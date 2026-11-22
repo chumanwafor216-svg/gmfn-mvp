@@ -11,7 +11,8 @@ from app.db.database import engine
 
 
 PREVIOUS_REVISION = "20261030_market_dir_scale"
-HEAD_REVISION = "20261121_spotlight_slice4a_completion"
+TAXONOMY_INSTALLATION_REVISION = "20261121_spotlight_slice4a_completion"
+HEAD_REVISION = "20261122_taxonomy_repair"
 
 
 EXPECTED_TABLES = {
@@ -98,7 +99,7 @@ def test_additive_upgrade_and_empty_rollback_preserve_existing_shop_records(tmp_
             )
 
         with isolated_engine.begin() as conn:
-            _upgrade(conn, HEAD_REVISION)
+            _upgrade(conn, TAXONOMY_INSTALLATION_REVISION)
 
         inspector = inspect(isolated_engine)
         assert EXPECTED_TABLES.issubset(set(inspector.get_table_names()))
@@ -124,7 +125,7 @@ def test_downgrade_refuses_to_destroy_taxonomy_data(tmp_path) -> None:
     isolated_engine = create_engine(f"sqlite:///{database_path.as_posix()}")
     try:
         with isolated_engine.begin() as conn:
-            _upgrade(conn, HEAD_REVISION)
+            _upgrade(conn, TAXONOMY_INSTALLATION_REVISION)
             conn.execute(
                 text(
                     """

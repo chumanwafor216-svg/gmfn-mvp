@@ -7438,3 +7438,24 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Verification passed: DemandBox phone smoke at 360/390/430, DemandBox front-package audit, DemandBox expanded-search audit, Community Home button inventory, Community Home phone-button audit, production frontend build and the complete protected-button freeze suite.
 - The protected suite still emits the pre-existing duplicate React key 0 browser warnings and Babel large-file notes outside this DemandBox correction; all protected contracts passed.
 - No push, merge, migration, production deployment or environment change was performed.
+
+# Commerce taxonomy corrective migration preparation - 2026-11-22
+
+- Prepared forward-only PostgreSQL repair revision `20261122_taxonomy_repair`, descending from the live recorded parent `20261121_spotlight_slice4a_completion`. It never stamps or rewrites historical revisions.
+- The migration requires either a completely valid existing installation or a completely empty target. It refuses any partial table/object state, validates restricted authority roles and ownership, and pins the reviewed foundation/authority migration files by SHA-256 before reusing their `upgrade()` definitions.
+- Rollback is deliberately unavailable through Alembic because the historical authority downgrade is unsafe. Recovery must use a verified pre-migration export/PITR checkpoint under a hard write freeze.
+- Added a localhost-only disposable PostgreSQL proof that builds the parent schema, inserts sentinel user/community/Shop/product records, reproduces the missing-taxonomy drift, performs custom-format backup/restore, applies the repair, verifies 10 tables/89 indexes/34 named constraints/3 public guards/8 authority functions/5 authority triggers, confirms unchanged business rows and application health, then proves a partial state is rejected without revision or business-data changes.
+- Verification passed: repair rehearsal `1 passed` with zero skips; independent authority proof `10 passed` with zero skips; focused DemandBox/taxonomy/Public Shop/Spotlight/community/Protected Trade regressions `150 passed`.
+- Existing protected Render recovery evidence remains GitHub run `44392776302`, job `135114557767`, export `dpg-d7h15li8qa3s73crpcr0-a/2026-11-18T20:36Z`, PITR clone `dpg-dbv0p7psrm7s73b2hfmg-a`. It proves export/PITR mechanics but the new repair has not been executed against actual production rows because that clone has no external access and no secure runner path was authorised.
+- Full execution record, recovery truth, role-separation proposal and production checklist: `docs/GSN_COMMERCE_TAXONOMY_REPAIR_PREPARATION_2026-11-22.md`.
+- Genuine blockers remain: actual-row clone rehearsal, Render managed-role provisioning feasibility, runtime privilege inventory, approved hard write freeze, and an explicit recovery/promotion decision. No production schema/data/role/env/service change, push, merge, deployment or feature activation occurred.
+
+# Commerce taxonomy repair readiness closure - 2026-11-22
+
+- Isolated branch: `codex/taxonomy-repair-readiness-20261122`.
+- The corrective migration now fails before DDL unless `gsn_migrator` has the required database privileges, `public` schema privileges and grant options, the role/schema contract, and `REFERENCES` on `users`, `marketplace_shops` and `marketplace_products`.
+- PostgreSQL proof deliberately exercised missing schema grant options and missing `REFERENCES`; both attempts left the parent revision, zero repair objects and sentinel business rows unchanged. The permitted path then succeeded: repair proof `1 passed`, authority proof `10 passed`, zero skips.
+- Alembic now prefers `MIGRATION_DATABASE_URL`; the application still reads only `DATABASE_URL`. Credential-selection tests: `3 passed`.
+- Founder-directed schema fidelity is preserved: all 89 indexes remain, including 17 potentially redundant access paths reserved for a separate future index review.
+- Production-derived rehearsal did not run. Available Render MCP access is read-only for PostgreSQL and exposes no PITR/private-runner creation; Render CLI is absent; the existing recovery workflow has no secure private runner or clone-only secret injection after external access is disabled. The safeguard was not bypassed.
+- Production remains NO-GO pending a fresh protected PITR clone, private clone-only runner, actual-row migration/recovery evidence, and named write-freeze/recovery operators. No production role, credential, schema, data, allowlist, service or environment setting was changed.

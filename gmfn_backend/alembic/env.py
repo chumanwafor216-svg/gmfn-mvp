@@ -1,10 +1,9 @@
 from logging.config import fileConfig
-import os
-
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from app.db.base import Base
+from app.db.migration_credentials import migration_database_url
 from app.db import models  # noqa: F401  (ensure core models are registered)
 from app.db import bank_models  # noqa: F401  (ensure bank models are registered)
 from app.db import notification_models  # noqa: F401  (ensure notification models are registered)
@@ -25,13 +24,9 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 
-def _database_url_from_env() -> str:
-    return str(os.getenv("DATABASE_URL", "") or "").strip()
-
-
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode."""
-    url = _database_url_from_env() or config.get_main_option("sqlalchemy.url")
+    url = migration_database_url() or config.get_main_option("sqlalchemy.url")
 
     context.configure(
         url=url,
@@ -53,8 +48,8 @@ def run_migrations_online() -> None:
     # If a test injected a connection, use it
     connection = config.attributes.get("connection", None)
 
-    # Prefer env var DATABASE_URL if present (Docker / deploy)
-    db_url = _database_url_from_env()
+    # A dedicated migration credential takes priority over the runtime credential.
+    db_url = migration_database_url()
     if db_url:
         config.set_main_option("sqlalchemy.url", db_url)
 
