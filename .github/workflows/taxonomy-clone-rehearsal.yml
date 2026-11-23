@@ -1,0 +1,111 @@
+name: Taxonomy Clone Rehearsal
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type CREATE_ISOLATED_TAXONOMY_REHEARSAL"
+        required: true
+        type: string
+      candidate_sha:
+        description: "Exact founder-approved rehearsal-package commit (must descend from the accepted repair baseline)"
+        required: true
+        type: string
+      candidate_branch:
+        description: "Dedicated non-production branch containing the candidate"
+        required: true
+        default: "codex/taxonomy-repair-readiness-20261122"
+        type: string
+      project_id:
+        description: "Render project that will contain the isolated temporary environment"
+        required: true
+        type: string
+      restore_time:
+        description: "Approved UTC PITR timestamp (ISO 8601)"
+        required: true
+        type: string
+      region:
+        description: "Render region shared by clone and runner"
+        required: true
+        default: "frankfurt"
+        type: string
+      estimated_max_usd:
+        description: "Conservative maximum cost for this one rehearsal"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: taxonomy-clone-rehearsal
+  cancel-in-progress: false
+
+jobs:
+  protected-rehearsal:
+    name: Protected production-derived clone rehearsal
+    runs-on: ubuntu-latest
+    environment: taxonomy-clone-rehearsal-approval
+    timeout-minutes: 180
+    env:
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      RENDER_WORKSPACE_ID: ${{ secrets.RENDER_WORKSPACE_ID }}
+      RENDER_PROJECT_ID: ${{ inputs.project_id }}
+      RENDER_PRODUCTION_POSTGRES_ID: ${{ secrets.RENDER_PRODUCTION_POSTGRES_ID }}
+      RENDER_PRODUCTION_DATABASE_HOST_SHA256: ${{ secrets.RENDER_PRODUCTION_DATABASE_HOST_SHA256 }}
+      REHEARSAL_CONFIRMATION: ${{ inputs.confirmation }}
+      REHEARSAL_CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+      REHEARSAL_CANDIDATE_BRANCH: ${{ inputs.candidate_branch }}
+      REHEARSAL_RESTORE_TIME: ${{ inputs.restore_time }}
+      REHEARSAL_REGION: ${{ inputs.region }}
+      REHEARSAL_APPROVED_MAX_USD: ${{ secrets.TAXONOMY_REHEARSAL_MAX_USD }}
+      REHEARSAL_ESTIMATED_MAX_USD: ${{ inputs.estimated_max_usd }}
+      REHEARSAL_RUNNER_PLAN: starter
+    steps:
+      - name: Require protected approval and exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$REHEARSAL_CONFIRMATION" = "CREATE_ISOLATED_TAXONOMY_REHEARSAL"
+          [[ "$REHEARSAL_CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test -n "$RENDER_API_KEY"
+          test -n "$RENDER_WORKSPACE_ID"
+          test -n "$RENDER_PRODUCTION_POSTGRES_ID"
+          test -n "$RENDER_PRODUCTION_DATABASE_HOST_SHA256"
+          test -n "$REHEARSAL_APPROVED_MAX_USD"
+
+      - name: Checkout exact reviewed candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.candidate_sha }}
+          fetch-depth: 0
+
+      - name: Verify checked-out commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REHEARSAL_CANDIDATE_SHA"
+          git merge-base --is-ancestor 5cd08d5109e6fe5a47416a198dd5305f51ecf30a "$REHEARSAL_CANDIDATE_SHA"
+          echo "669aaff57fc8246023d71c13fa4de690c739538331b180d11aa56788c96c0560  gmfn_backend/alembic/versions/20261122_repair_commerce_taxonomy_installation.py" | sha256sum --check --strict
+
+      - name: Run isolated clone rehearsal controller
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd gmfn_backend
+          python -m tools.render_taxonomy_clone_rehearsal
+
+      - name: Record bounded result
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### Taxonomy clone rehearsal"
+            echo
+            echo "- Candidate: $REHEARSAL_CANDIDATE_SHA"
+            echo "- Region: $REHEARSAL_REGION"
+            echo "- External clone access required: no"
+            echo "- Production database URL supplied to runner: no"
+            echo "- Temporary-resource cleanup: enforced by controller"
+            echo "- Detailed verifier output: redacted Render job log"
+          } >> "$GITHUB_STEP_SUMMARY"

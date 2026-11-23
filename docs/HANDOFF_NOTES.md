@@ -7459,3 +7459,25 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Founder-directed schema fidelity is preserved: all 89 indexes remain, including 17 potentially redundant access paths reserved for a separate future index review.
 - Production-derived rehearsal did not run. Available Render MCP access is read-only for PostgreSQL and exposes no PITR/private-runner creation; Render CLI is absent; the existing recovery workflow has no secure private runner or clone-only secret injection after external access is disabled. The safeguard was not bypassed.
 - Production remains NO-GO pending a fresh protected PITR clone, private clone-only runner, actual-row migration/recovery evidence, and named write-freeze/recovery operators. No production role, credential, schema, data, allowlist, service or environment setting was changed.
+
+# Secure taxonomy clone-rehearsal package - 2026-11-22
+
+- Added a separate transaction-read-only clone verifier, fail-closed runner contract and manual `taxonomy_clone_rehearsal` workflow package. The accepted repair migration itself is unchanged.
+- Safety identity now binds clone service ID, isolated Render environment ID, internal hostname, database name, starting Alembic revision, exact approved SHA and the SHA-256 fingerprint of the known production host before any role or migration operation.
+- The prepared controller creates two temporary production-derived clones only after approval: one repair rehearsal and one independent PITR recovery verification. It closes external access before retrieving clone credentials and removes workers, clones and the isolated environment in reverse order.
+- Added adversarial local tests for production-host rejection, wrong clone/environment/SHA/revision, inherited or missing credentials, disabled feature flags, partial schema, ownership failure, business-fingerprint drift, exact-commit deployment, cost ceilings and cleanup ordering.
+- Prepared operational package and current NO-GO gate in `docs/GSN_TAXONOMY_CLONE_REHEARSAL_PACKAGE_2026-11-22.md`.
+- Cloud rehearsal remains prohibited and unexecuted. Render payload acceptance, account-specific scoped permissions, exact source-plan cost, required GitHub environment reviewers and cleanup incident ownership remain genuine approval gates.
+- Final local safety verification passed: `13 passed` for verifier/workflow and documented-payload adversarial checks, and the disposable PostgreSQL repair proof passed `1 passed` with zero skips after exercising the verifier against the real repaired authority contract.
+- Corrected an important packaging flaw: `5cd08d5109e6fe5a47416a198dd5305f51ecf30a` remains the immutable accepted repair baseline, while any future cloud run requires a new founder-approved package commit that descends from that baseline and preserves repair-migration SHA-256 `669aaff57fc8246023d71c13fa4de690c739538331b180d11aa56788c96c0560`.
+- A local-only rehearsal-package candidate was created, but it was not pushed, merged or registered, so the cloud decision remains NO-GO. No Render call, resource creation, credential provisioning, production access or deployment occurred.
+- GitHub manual dispatch is also blocked until the inert workflow is separately approved for registration on the default branch or wired through an existing registered protected orchestrator.
+# Taxonomy repair reconciliation closure - 2026-11-23
+
+- Retained the repository-native clone-rehearsal package and rejected ZIP integration. No standalone package files were imported.
+- Reconciled the prepared Render environment, PITR, connection-info, service, exact-commit deploy and one-off-job payloads against the current public Render contracts. The package uses documented fields and does not depend on synthetic source-clone fields.
+- Added the concise readiness and least-privilege decision record at `docs/GSN_TAXONOMY_REPAIR_RECONCILIATION_READINESS_2026-11-23.md`.
+- Locked rehearsal worker compute to Render's minimum `starter`/`0.5c-512mb` plan. The repository source database remains declared as `basic-1gb`, currently USD 19/month, but live plan and storage remain unverified because cloud access is prohibited.
+- The entered spending ceiling is not a Render billing cap. Cleanup failure leaves unbounded financial exposure until an administrator deletes leaked databases/workers; cloud execution therefore remains NO-GO pending a named cleanup owner, hard deadline and approved ceiling.
+- No Render API call, production or clone database access, credential operation, push, merge, deployment, workflow execution or product change occurred.
+- Final focused local verification: `13 passed in 4.87s`; disposable PostgreSQL authority proof: `1 passed in 53.71s` with zero skips.

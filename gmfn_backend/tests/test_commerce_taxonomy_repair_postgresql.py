@@ -15,6 +15,12 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.pool import NullPool
 
+from tools.taxonomy_clone_contract import (
+    CloneIdentity,
+    hostname_sha256,
+)
+from tools.taxonomy_clone_verifier import verify_clone
+
 
 PARENT_REVISION = "20261121_spotlight_slice4a_completion"
 REPAIR_REVISION = "20261122_taxonomy_repair"
@@ -540,6 +546,32 @@ def test_repair_restored_drift_clone_preserves_records_and_fails_closed() -> Non
         username=str(admin_url.username),
         password=str(admin_url.password),
     )
+    clone_identity = CloneIdentity.from_mapping(
+        {
+            "clone_id": "dpg-localrepair00000000001",
+            "environment_id": "evm-localrepair00000000001",
+            "internal_hostname": str(admin_url.host),
+            "database_name": restored_database,
+            "expected_revision": PARENT_REVISION,
+            "candidate_sha": "a" * 40,
+            "production_hostname_sha256": hostname_sha256("production.invalid"),
+        }
+    )
+    verifier_environment = {
+        "GSN_COMMERCE_TAXONOMY_OWNER_API_ENABLED": "false",
+        "GSN_COMMERCE_TAXONOMY_ADMIN_API_ENABLED": "false",
+        "GSN_COMMERCE_TAXONOMY_PUBLICATION_ENABLED": "false",
+        "GSN_PUBLIC_MERCHANT_DISCOVERY_V1_ENABLED": "false",
+    }
+    before_report = verify_clone(
+        database_url=restored_admin_url,
+        identity=clone_identity,
+        phase="before",
+        actual_clone_id=clone_identity.clone_id,
+        actual_environment_id=clone_identity.environment_id,
+        actual_candidate_sha=clone_identity.candidate_sha,
+        environment=verifier_environment,
+    )
     _verify_failed_preflight(
         restored_migrator_url,
         expected_business_records,
@@ -562,6 +594,21 @@ def test_repair_restored_drift_clone_preserves_records_and_fails_closed() -> Non
     _verify_repaired_schema(restored_migrator_url)
     assert _business_snapshot(restored_migrator_url) == expected_business_records
     _verify_application_startup(restored_runtime_url)
+
+    repaired_identity = CloneIdentity.from_mapping(
+        {**clone_identity.__dict__, "expected_revision": REPAIR_REVISION}
+    )
+    after_report = verify_clone(
+        database_url=restored_admin_url,
+        identity=repaired_identity,
+        phase="after",
+        actual_clone_id=repaired_identity.clone_id,
+        actual_environment_id=repaired_identity.environment_id,
+        actual_candidate_sha=repaired_identity.candidate_sha,
+        baseline_fingerprints=before_report["business_fingerprints"],
+        environment=verifier_environment,
+    )
+    assert after_report["taxonomy_inventory"]["indexes"]["count"] == 89
 
     admin_engine = _engine(restored_admin_url)
     try:
