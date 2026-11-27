@@ -1,4 +1,4 @@
-﻿# Screen Specs
+# Screen Specs
 
 ## Global Decision-First Screen Rule
 
@@ -251,7 +251,28 @@ Rules:
   no-fifth-reading restrictions. The 45-second timing, card geometry,
   Shop Analytics handoff, actions, routes, permissions, APIs, and data
   contracts remain unchanged.
-- Owner-approved presentation exception (2026-11-10): polish the approved
+- Founder-approved deterministic mentorship exception (2026-11-27):
+  - The existing recommendation response may add one mentorship_context
+    containing a server-selected observation, reviewed lesson, reflection
+    question and optional action from the same recommendation decision.
+  - Keep the five-reading order and 45-second timing. Market may show the
+    bounded observation, Guide the reviewed lesson plus reflection question,
+    and Now the optional action. GSN and GSN capability keep their established
+    roles.
+  - The question is reflection unless the reviewed entry already names Focus
+    Commitments; only then may the existing Focus Commitments action be offered
+    as an optional goal choice.
+  - Keep feedback behind one closed disclosure. Save it only against the exact
+    signed-in user's shown exposure. Explain every option before use and state
+    that feedback cannot affect access, visibility, trust, credit or standing.
+  - Useful may improve future preference. Already doing this and Not relevant
+    suppress only that reviewed entry for 30 days. Wrong context suppresses it
+    only for the same bounded context. Use another approved entry after
+    suppression.
+  - A paused or absent Shop is not a repeated corrective mentorship signal.
+    Keep the existing truthful Shop Analytics handoff separate.
+  - No schema, provider, live AI, member charge, Pipeline Credit deduction,
+    new analytics engine or additional Dashboard fetch is authorised.- Owner-approved presentation exception (2026-11-10): polish the approved
   five-reading Market Wisdom card with a deeper navy phone stage, luminous
   cyan-gold-violet title treatment, and one signal-aware static neon rim around
   the currently visible reading. Desktop keeps the same treatment at soft

@@ -288,11 +288,11 @@ def test_explicit_and_inferred_unauthorized_scopes_fail_before_any_write(
         ),
         client.post(
             "/market-wisdom/feedback",
-            json={"public_id": "MW-NOT-SEEDED", "action": "opened", "clan_id": 2},
+            json={"exposure_id": 999, "public_id": "MW-NOT-SEEDED", "clan_id": 2, "feedback": "helpful"},
         ),
         client.post(
             "/market-wisdom/feedback",
-            json={"public_id": "MW-NOT-SEEDED", "action": "opened"},
+            json={"exposure_id": 999, "public_id": "MW-NOT-SEEDED", "feedback": "helpful"},
         ),
     ]
     for response in requests:
@@ -330,7 +330,11 @@ def test_general_scope_without_shop_or_community_remains_valid(
     )
     feedback = client.post(
         "/market-wisdom/feedback",
-        json={"public_id": public_id, "action": "opened", "feedback": "helpful"},
+        json={
+            "exposure_id": exposure.json()["exposure_id"],
+            "public_id": public_id,
+            "feedback": "helpful",
+        },
     )
     assert exposure.status_code == 200, exposure.text
     assert feedback.status_code == 200, feedback.text
@@ -339,7 +343,7 @@ def test_general_scope_without_shop_or_community_remains_valid(
         clan_ids = conn.execute(
             text("SELECT clan_id FROM market_wisdom_exposures ORDER BY id")
         ).scalars().all()
-    assert clan_ids == [None, None]
+    assert clan_ids == [None]
 
 
 def test_authorized_explicit_scope_preserves_shop_community_mismatch(

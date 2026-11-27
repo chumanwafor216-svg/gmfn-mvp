@@ -46,6 +46,31 @@ MARKET_WISDOM_EXPOSURE_ACTIONS = {
     "acted_on": "acted_on_at",
 }
 
+MARKET_WISDOM_FEEDBACK_OPTIONS = {
+    "helpful": {
+        "label": "Useful",
+        "effect": "Helps GSN prefer this reviewed lesson when similar facts return.",
+        "suppression_scope": "none",
+    },
+    "already_doing": {
+        "label": "Already doing this",
+        "effect": "Hides this exact lesson for 30 days and shows another reviewed lesson. It does not affect access, visibility, or trust.",
+        "suppression_scope": "entry",
+    },
+    "not_relevant": {
+        "label": "Not relevant",
+        "effect": "Hides this exact lesson for 30 days and shows another reviewed lesson. It does not affect access, visibility, or trust.",
+        "suppression_scope": "entry",
+    },
+    "wrong_context": {
+        "label": "Wrong context",
+        "effect": "Hides this lesson for this context for 30 days and shows another reviewed lesson. It does not affect access, visibility, or trust.",
+        "suppression_scope": "context",
+    },
+}
+
+MARKET_WISDOM_FEEDBACK_SUPPRESSION_DAYS = 30
+
 PROHIBITED_MARKERS = {
     "revenge",
     "humiliate",
@@ -1264,6 +1289,139 @@ def _resolve_market_wisdom_community_scope(
     return resolved_clan_id
 
 
+def _market_wisdom_feedback_context_key(
+    *,
+    clan_id: Optional[int],
+    signal_terms: Iterable[str],
+) -> str:
+    context = "|".join(
+        [
+            f"clan:{int(clan_id) if clan_id is not None else 'general'}",
+            *sorted({_normalise_text(term) for term in signal_terms if _safe_str(term)}),
+        ]
+    )
+    digest = hashlib.sha256(context.encode("utf-8")).hexdigest()[:20]
+    return f"mentorship-context:{digest}"
+
+
+def _market_wisdom_feedback_preferences(
+    db: Session,
+    *,
+    user: Optional[User],
+    context_key: str,
+) -> Dict[str, set[int]]:
+    user_id = int(getattr(user, "id", 0) or 0)
+    preferences = {
+        "helpful": set(),
+        "suppressed": set(),
+    }
+    if not user_id:
+        return preferences
+
+    feedback_since = _now() - timedelta(days=MARKET_WISDOM_FEEDBACK_SUPPRESSION_DAYS)
+    rows = (
+        db.query(MarketWisdomExposure)
+        .filter(MarketWisdomExposure.user_id == user_id)
+        .filter(MarketWisdomExposure.feedback.isnot(None))
+        .filter(MarketWisdomExposure.created_at >= feedback_since)
+        .order_by(MarketWisdomExposure.created_at.desc(), MarketWisdomExposure.id.desc())
+        .all()
+    )
+    seen_entry_ids: set[int] = set()
+    for row in rows:
+        entry_id = int(row.wisdom_entry_id)
+        if entry_id in seen_entry_ids:
+            continue
+        seen_entry_ids.add(entry_id)
+        feedback = _safe_str(row.feedback)
+        if feedback == "helpful":
+            preferences["helpful"].add(entry_id)
+        elif feedback in {"already_doing", "not_relevant", "not_helpful"}:
+            preferences["suppressed"].add(entry_id)
+        elif feedback == "wrong_context" and _safe_str(row.outcome_signal) == context_key:
+            preferences["suppressed"].add(entry_id)
+    return preferences
+
+
+def _build_market_wisdom_mentorship_context(
+    entry: MarketWisdomEntry,
+    *,
+    commerce_signal: Dict[str, Any],
+    context_key: str,
+) -> Dict[str, Any]:
+    commerce_state = _safe_str(commerce_signal.get("state"))
+    commerce_is_usable = (
+        bool(commerce_signal.get("available")) and commerce_state != "shop_paused"
+    )
+    observation = (
+        _safe_str(commerce_signal.get("headline"))
+        if commerce_is_usable
+        else "This is a reviewed general lesson, not a finding about your Shop."
+    )
+    lesson = _safe_str(entry.short_message) or _safe_str(entry.principle)
+    action_text = (
+        _safe_str(entry.action_prompt)
+        or "Choose one small next step only if it fits your situation."
+    )
+    category = _safe_str(entry.category).lower() or "next"
+    question = f"What would this lesson change about your next {category} decision?"
+    related_modules = {
+        _normalise_text(item)
+        for item in _read_json_list(entry.related_gsn_modules_json)
+        if _safe_str(item)
+    }
+    goal_supported = "focus commitments" in related_modules
+
+    return {
+        "public_id": entry.public_id,
+        "observation": observation,
+        "observation_basis": (
+            "authorised_commerce" if commerce_is_usable else "reviewed_general"
+        ),
+        "lesson": lesson,
+        "reflection_question": question,
+        "action": {
+            "text": action_text,
+            "label": (
+                _safe_str(commerce_signal.get("first_action_label"))
+                if commerce_is_usable
+                else ""
+            ),
+            "route": (
+                _safe_str(commerce_signal.get("first_action_route"))
+                if commerce_is_usable
+                else ""
+            ),
+            "optional": True,
+        },
+        "goal_choice": {
+            "supported": goal_supported,
+            "label": "Use Focus Commitments" if goal_supported else "",
+            "route": (
+                "/app/dashboard#focus-commitments" if goal_supported else ""
+            ),
+            "reflection_only": not goal_supported,
+        },
+        "presentation_mapping": {
+            "market": "observation",
+            "guide": "lesson_and_reflection_question",
+            "now": "action",
+        },
+        "feedback": {
+            "context_key": context_key,
+            "requires_exposure_id": True,
+            "options": [
+                {"value": value, **details}
+                for value, details in MARKET_WISDOM_FEEDBACK_OPTIONS.items()
+            ],
+            "boundary": (
+                "Feedback changes future guidance selection only. It never changes "
+                "access, visibility, trust, credit, or standing."
+            ),
+        },
+    }
+
+
 def recommend_market_wisdom(
     db: Session,
     *,
@@ -1287,11 +1445,23 @@ def recommend_market_wisdom(
     for signal in signals or []:
         if _safe_str(signal):
             signal_terms.add(_normalise_text(signal))
-    if commerce_signal.get("available"):
+    if (
+        commerce_signal.get("available")
+        and _safe_str(commerce_signal.get("state")) != "shop_paused"
+    ):
         for signal in commerce_signal.get("ranking_signals") or []:
             if _safe_str(signal):
                 signal_terms.add(_normalise_text(signal))
     signal_terms = {term for term in signal_terms if term}
+    feedback_context_key = _market_wisdom_feedback_context_key(
+        clan_id=resolved_clan_id,
+        signal_terms=signal_terms,
+    )
+    feedback_preferences = _market_wisdom_feedback_preferences(
+        db,
+        user=user,
+        context_key=feedback_context_key,
+    )
 
     cooldown_since = _now() - timedelta(days=7)
     exposed_ids: set[int] = set()
@@ -1394,11 +1564,19 @@ def recommend_market_wisdom(
                 value += 8
         if entry.id in exposed_ids:
             value -= 20
+        if entry.id in feedback_preferences["helpful"]:
+            value += 6
         if _safe_str(entry.ethical_risk_level) == "low":
             value += 2
         return value
 
-    ranked = sorted(entries, key=lambda item: (score(item), item.public_id), reverse=True)
+    unsuppressed_entries = [
+        entry for entry in entries if entry.id not in feedback_preferences["suppressed"]
+    ]
+    candidate_entries = unsuppressed_entries or entries
+    ranked = sorted(
+        candidate_entries, key=lambda item: (score(item), item.public_id), reverse=True
+    )
     selected = ranked[0]
     why = "Selected from approved Market Wisdom entries."
     signal_basis = "server_commerce" if commerce_signal.get("available") else (
@@ -1408,6 +1586,14 @@ def recommend_market_wisdom(
         why = "Selected because the current context overlaps with approved behaviour and module tags."
     if selected.id in exposed_ids:
         why = "Selected as fallback after recent exposure cooldown reduced closer matches."
+    if feedback_preferences["suppressed"]:
+        why = "Selected as a reviewed fallback after your recent guidance feedback."
+
+    mentorship_context = _build_market_wisdom_mentorship_context(
+        selected,
+        commerce_signal=commerce_signal,
+        context_key=feedback_context_key,
+    )
 
     return {
         "ok": True,
@@ -1418,12 +1604,76 @@ def recommend_market_wisdom(
         "confidence_level": selected.confidence_level,
         "recommended_next_action": selected.action_prompt,
         "commerce_signal": commerce_signal,
+        "mentorship_context": mentorship_context,
         "policy": {
             "describes_behaviour_not_character": True,
             "no_social_scoring": True,
             "no_public_behavioural_surveillance": True,
             "cooldown_days": 7,
         },
+    }
+
+
+def record_market_wisdom_feedback(
+    db: Session,
+    *,
+    exposure_id: int,
+    public_id: str,
+    user: Optional[User] = None,
+    clan_id: Optional[int] = None,
+    feedback: str,
+    outcome_signal: Optional[str] = None,
+) -> Dict[str, Any]:
+    resolved_clan_id = _resolve_market_wisdom_community_scope(
+        db,
+        user=user,
+        requested_clan_id=clan_id,
+    )
+    feedback_key = _safe_str(feedback)
+    if feedback_key not in MARKET_WISDOM_FEEDBACK_OPTIONS:
+        raise ValueError("Invalid Market Wisdom feedback option.")
+
+    entry = (
+        db.query(MarketWisdomEntry)
+        .filter(MarketWisdomEntry.public_id == public_id)
+        .first()
+    )
+    if not entry:
+        raise LookupError("Market Wisdom entry not found.")
+
+    user_id = int(getattr(user, "id", 0) or 0)
+    exposure = (
+        db.query(MarketWisdomExposure)
+        .filter(MarketWisdomExposure.id == int(exposure_id))
+        .filter(MarketWisdomExposure.wisdom_entry_id == int(entry.id))
+        .filter(MarketWisdomExposure.user_id == user_id)
+        .first()
+    )
+    if exposure is None or (
+        exposure.clan_id is None and resolved_clan_id is not None
+    ) or (
+        exposure.clan_id is not None
+        and int(exposure.clan_id) != int(resolved_clan_id or 0)
+    ):
+        raise LookupError("Market Wisdom exposure not found.")
+
+    exposure.feedback = feedback_key
+    exposure.outcome_signal = _safe_str(outcome_signal) or None
+    if exposure.opened_at is None:
+        exposure.opened_at = _now()
+    db.add(exposure)
+    db.commit()
+    db.refresh(exposure)
+    option = MARKET_WISDOM_FEEDBACK_OPTIONS[feedback_key]
+    return {
+        "ok": True,
+        "exposure_id": exposure.id,
+        "public_id": entry.public_id,
+        "action": "opened",
+        "feedback": exposure.feedback,
+        "outcome_signal": exposure.outcome_signal,
+        "effect": option["effect"],
+        "suppression_scope": option["suppression_scope"],
     }
 
 

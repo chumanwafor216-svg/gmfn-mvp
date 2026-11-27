@@ -337,7 +337,7 @@ def test_marketplace_recommendation_prefers_marketplace_tagged_entries(
     )
 
 
-def test_exposure_and_feedback_are_recorded(
+def test_feedback_updates_the_exact_exposure_without_creating_a_duplicate(
     client,
     override_current_user_user,
     seed_clan_member_membership,
@@ -348,21 +348,188 @@ def test_exposure_and_feedback_are_recorded(
         "/market-wisdom/exposures",
         json={"public_id": daily["public_id"], "action": "shown", "clan_id": 1},
     )
+    exposure_id = shown.json()["exposure_id"]
     feedback = client.post(
         "/market-wisdom/feedback",
         json={
+            "exposure_id": exposure_id,
             "public_id": daily["public_id"],
-            "action": "opened",
             "clan_id": 1,
             "feedback": "helpful",
-            "outcome_signal": "read-more",
+            "outcome_signal": "mentorship-context:test",
         },
     )
 
     assert shown.status_code == 200
     assert feedback.status_code == 200
     assert feedback.json()["feedback"] == "helpful"
+    assert feedback.json()["exposure_id"] == exposure_id
+    assert feedback.json()["suppression_scope"] == "none"
 
     with engine.begin() as conn:
-        count = conn.execute(text("SELECT COUNT(*) FROM market_wisdom_exposures")).scalar_one()
-    assert count == 2
+        rows = conn.execute(
+            text(
+                """
+                SELECT id, feedback, outcome_signal, opened_at
+                FROM market_wisdom_exposures
+                """
+            )
+        ).mappings().all()
+    assert len(rows) == 1
+    assert rows[0]["id"] == exposure_id
+    assert rows[0]["feedback"] == "helpful"
+    assert rows[0]["outcome_signal"] == "mentorship-context:test"
+    assert rows[0]["opened_at"] is not None
+
+
+def test_recommendation_returns_one_bounded_mentorship_context(
+    client,
+    override_current_user_user,
+    seed_clan_member_membership,
+):
+    response = client.get("/market-wisdom/recommendation?context=dashboard&clan_id=1")
+
+    assert response.status_code == 200
+    body = response.json()
+    context = body["mentorship_context"]
+    assert context["public_id"] == body["recommendation"]["public_id"]
+    assert context["observation_basis"] == "reviewed_general"
+    assert "not a finding about your Shop" in context["observation"]
+    assert context["lesson"]
+    assert context["reflection_question"].endswith("?")
+    assert context["action"]["text"]
+    assert context["action"]["optional"] is True
+    assert context["presentation_mapping"] == {
+        "market": "observation",
+        "guide": "lesson_and_reflection_question",
+        "now": "action",
+    }
+    feedback = context["feedback"]
+    assert feedback["requires_exposure_id"] is True
+    assert [option["value"] for option in feedback["options"]] == [
+        "helpful",
+        "already_doing",
+        "not_relevant",
+        "wrong_context",
+    ]
+    assert "never changes access, visibility, trust, credit, or standing" in feedback["boundary"]
+
+
+def test_feedback_suppression_returns_another_reviewed_entry(
+    client,
+    override_current_user_user,
+    seed_clan_member_membership,
+):
+    first = client.get(
+        "/market-wisdom/recommendation?context=marketplace&clan_id=1&signals=shop"
+    ).json()
+    first_public_id = first["recommendation"]["public_id"]
+    shown = client.post(
+        "/market-wisdom/exposures",
+        json={"public_id": first_public_id, "action": "shown", "clan_id": 1},
+    )
+    feedback = client.post(
+        "/market-wisdom/feedback",
+        json={
+            "exposure_id": shown.json()["exposure_id"],
+            "public_id": first_public_id,
+            "clan_id": 1,
+            "feedback": "not_relevant",
+            "outcome_signal": first["mentorship_context"]["feedback"]["context_key"],
+        },
+    )
+    second = client.get(
+        "/market-wisdom/recommendation?context=marketplace&clan_id=1&signals=shop"
+    )
+
+    assert feedback.status_code == 200
+    assert feedback.json()["suppression_scope"] == "entry"
+    assert second.status_code == 200
+    second_body = second.json()
+    assert second_body["recommendation"]["public_id"] != first_public_id
+    assert second_body["recommendation"]["market_wisdom_entry"] is True
+    assert second_body["mentorship_context"]["public_id"] == second_body["recommendation"]["public_id"]
+    assert "reviewed fallback" in second_body["why_selected"]
+
+
+def test_feedback_rejects_an_unrelated_exposure_id(
+    client,
+    override_current_user_user,
+    seed_clan_member_membership,
+):
+    daily = client.get("/public/daily-insight").json()
+
+    response = client.post(
+        "/market-wisdom/feedback",
+        json={
+            "exposure_id": 999999,
+            "public_id": daily["public_id"],
+            "clan_id": 1,
+            "feedback": "helpful",
+        },
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Market Wisdom exposure not found."
+    with engine.begin() as conn:
+        assert conn.execute(
+            text("SELECT COUNT(*) FROM market_wisdom_exposures")
+        ).scalar_one() == 0
+
+
+def test_exposure_endpoint_rejects_feedback_without_exact_exposure_binding(
+    client,
+    override_current_user_user,
+    seed_clan_member_membership,
+):
+    daily = client.get("/public/daily-insight").json()
+
+    response = client.post(
+        "/market-wisdom/exposures",
+        json={
+            "public_id": daily["public_id"],
+            "action": "shown",
+            "clan_id": 1,
+            "feedback": "helpful",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == (
+        "Record feedback through /market-wisdom/feedback with an exposure_id."
+    )
+    with engine.begin() as conn:
+        assert conn.execute(
+            text("SELECT COUNT(*) FROM market_wisdom_exposures")
+        ).scalar_one() == 0
+
+
+def test_paused_shop_does_not_become_repeated_mentorship_correction(
+    client,
+    override_current_user_user,
+    seed_clan_member_membership,
+):
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_shops (
+                    id, clan_id, owner_user_id, shop_name, is_active, created_at
+                )
+                VALUES (11, 1, 1, 'Paused Owner Shop', 0, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+
+    response = client.get(
+        "/market-wisdom/recommendation?context=dashboard&clan_id=1"
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["commerce_signal"]["state"] == "shop_paused"
+    context = body["mentorship_context"]
+    assert context["observation_basis"] == "reviewed_general"
+    assert "paused" not in context["observation"].lower()
+    assert context["action"]["label"] == ""
+    assert context["action"]["route"] == ""

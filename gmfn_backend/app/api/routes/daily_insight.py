@@ -18,6 +18,7 @@ from app.services.daily_insight_service import (
     list_market_wisdom_entries,
     recommend_market_wisdom,
     record_market_wisdom_exposure,
+    record_market_wisdom_feedback,
     update_market_wisdom_entry,
 )
 
@@ -129,6 +130,14 @@ class MarketWisdomExposureIn(BaseModel):
     outcome_signal: Optional[str] = Field(default=None, max_length=160)
 
 
+class MarketWisdomFeedbackIn(BaseModel):
+    exposure_id: int = Field(..., ge=1)
+    public_id: str = Field(..., min_length=2, max_length=64)
+    clan_id: Optional[int] = None
+    feedback: str = Field(..., min_length=2, max_length=40)
+    outcome_signal: Optional[str] = Field(default=None, max_length=160)
+
+
 @router.get("/public/daily-insight")
 def daily_insight(db: Session = Depends(get_db)) -> Dict[str, Any]:
     return get_daily_market_wisdom(db)
@@ -160,6 +169,11 @@ def market_wisdom_exposure(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
+    if payload.feedback:
+        raise HTTPException(
+            status_code=400,
+            detail="Record feedback through /market-wisdom/feedback with an exposure_id.",
+        )
     if payload.action not in MARKET_WISDOM_EXPOSURE_ACTIONS:
         raise HTTPException(status_code=400, detail="Invalid Market Wisdom exposure action.")
     try:
@@ -180,19 +194,18 @@ def market_wisdom_exposure(
 
 @router.post("/market-wisdom/feedback")
 def market_wisdom_feedback(
-    payload: MarketWisdomExposureIn,
+    payload: MarketWisdomFeedbackIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
-    feedback = payload.feedback or "helpful"
     try:
-        return record_market_wisdom_exposure(
+        return record_market_wisdom_feedback(
             db,
+            exposure_id=payload.exposure_id,
             public_id=payload.public_id,
-            action=payload.action if payload.action in MARKET_WISDOM_EXPOSURE_ACTIONS else "opened",
             user=current_user,
             clan_id=payload.clan_id,
-            feedback=feedback,
+            feedback=payload.feedback,
             outcome_signal=payload.outcome_signal,
         )
     except LookupError as exc:

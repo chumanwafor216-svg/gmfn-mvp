@@ -46,6 +46,36 @@ function assertNotContains(file, pattern, message) {
 }
 
 assertContains(
+  "gmfn_backend/app/services/daily_insight_service.py",
+  /MARKET_WISDOM_FEEDBACK_OPTIONS[\s\S]*?"helpful"[\s\S]*?"already_doing"[\s\S]*?"not_relevant"[\s\S]*?"wrong_context"[\s\S]*?def _build_market_wisdom_mentorship_context[\s\S]*?"observation"[\s\S]*?"lesson"[\s\S]*?"reflection_question"[\s\S]*?"action"[\s\S]*?"presentation_mapping"[\s\S]*?"feedback"[\s\S]*?def record_market_wisdom_feedback[\s\S]*?MarketWisdomExposure\.id == int\(exposure_id\)[\s\S]*?MarketWisdomExposure\.user_id == user_id/,
+  "Market Wisdom mentorship must select one bounded observation/lesson/question/action package and bind optional feedback to the signed-in user's exact exposure."
+);
+
+assertContains(
+  "gmfn_backend/app/services/daily_insight_service.py",
+  /commerce_signal\.get\("state"\)\) != "shop_paused"[\s\S]*?feedback_preferences\["suppressed"\][\s\S]*?Selected as a reviewed fallback[\s\S]*?"mentorship_context": mentorship_context/,
+  "Paused shops must not become repeated corrective mentorship prompts, and suppression must return another reviewed entry in the same response contract."
+);
+
+assertContains(
+  "frontend/src/pages/DashboardPage.tsx",
+  /setMarketWisdomMentorshipContext\([\s\S]*?marketWisdomMentorshipObservation \|\| signalText[\s\S]*?marketWisdomMentorshipLesson \|\| marketWisdomGuideLine[\s\S]*?marketWisdomMentorshipAction \|\| marketWisdomNowLine[\s\S]*?<DashboardMarketWisdomFeedback[\s\S]*?onSubmit=\{submitMarketWisdomFeedback\}/,
+  "Dashboard must map the server mentorship package into the existing Market, Guide and Now readings and keep feedback inside one optional disclosure."
+);
+
+assertContains(
+  "frontend/src/components/dashboard/DashboardMarketWisdomFeedback.tsx",
+  /data-dashboard-market-wisdom-feedback="optional"[\s\S]*?StableDisclosureSummary[\s\S]*?dashboard\.market-wisdom\.feedback[\s\S]*?changes guidance selection,[\s\S]*?not your standing/,
+  "Market Wisdom feedback must stay collapsed, stable, optional and explicit about its limited effect."
+);
+
+assertNotContains(
+  "frontend/src/components/dashboard/DashboardMarketWisdomFeedback.tsx",
+  /\/app\//g,
+  "Market Wisdom feedback must not introduce another route action or bypass the existing commerce and Focus Commitments handoffs."
+);
+
+assertContains(
   "frontend/src/lib/api.ts",
   /export async function getDailyInsight\(\): Promise<any> \{[\s\S]*?httpJsonPaths\([\s\S]*?"\/public\/daily-insight"[\s\S]*?"\/daily-insight"[\s\S]*?"GET"[\s\S]*?includeAuth: false,[\s\S]*?quiet: true,[\s\S]*?source: "GSN Market Wisdom"/,
   "Frontend daily insight must read the backend public Market Wisdom route before using the local fallback."
@@ -199,5 +229,5 @@ if (findings.length > 0) {
 }
 
 console.log(
-  "Market Wisdom contract audit passed: backend source, bounded commerce evidence, smart weighting, five-signal capability display, and approved action scope are caged."
+  "Market Wisdom contract audit passed: backend source, bounded commerce mentorship, exact-exposure feedback, five-signal capability display, and approved action scope are caged."
 );

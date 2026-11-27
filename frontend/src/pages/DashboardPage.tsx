@@ -4,6 +4,10 @@ import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import PictureFrameToolsControl from "../components/PictureFrameToolsControl";
 import DashboardCompactIdentityHero from "../components/dashboard/DashboardCompactIdentityHero";
 import DashboardCommerceAnalyticsCard from "../components/dashboard/DashboardCommerceAnalyticsCard";
+import DashboardMarketWisdomFeedback, {
+  type MarketWisdomFeedbackOption,
+  type MarketWisdomFeedbackValue,
+} from "../components/dashboard/DashboardMarketWisdomFeedback";
 import {
   AUTHENTICATED_STATIC_NEON_STAGE,
   authenticatedStaticNeonAction,
@@ -35,6 +39,7 @@ import {
   removeMyProfileImage,
   recordMarketWisdomExposure,
   recordFocusCommitmentTrustEvent,
+  sendMarketWisdomFeedback,
   uploadMyProfileImageFile,
 } from "../lib/api";
 import {
@@ -3512,8 +3517,17 @@ export default function DashboardPage() {
   );
   const [marketWisdomCommerceSignal, setMarketWisdomCommerceSignal] =
     useState<any>(null);
+  const [marketWisdomMentorshipContext, setMarketWisdomMentorshipContext] =
+    useState<any>(null);
+  const [marketWisdomExposure, setMarketWisdomExposure] = useState<{
+    id: number;
+    key: string;
+  } | null>(null);
+  const [marketWisdomFeedbackRefresh, setMarketWisdomFeedbackRefresh] =
+    useState<number>(0);
   const marketWisdomExposureRef = useRef<string>("");
-  const marketWisdomRecommendationKeyRef = useRef<string>("");  const [demandGuideOpen] = useState<boolean>(false);
+  const marketWisdomRecommendationKeyRef = useRef<string>("");
+  const [demandGuideOpen] = useState<boolean>(false);
 
   const [avatarSrc, setAvatarSrc] = useState<string>("");
   const [failedAvatarSrc, setFailedAvatarSrc] = useState<string>("");
@@ -4136,14 +4150,27 @@ export default function DashboardPage() {
   useEffect(() => {
     const publicId = safeStr(activeWisdom?.publicId);
     if (!publicId) return;
-    if (marketWisdomExposureRef.current === publicId) return;
-    marketWisdomExposureRef.current = publicId;
+    const exposureKey = publicId + "|" + String(selectedClanId || "general");
+    if (marketWisdomExposureRef.current === exposureKey) return;
+    marketWisdomExposureRef.current = exposureKey;
+    setMarketWisdomExposure(null);
 
     recordMarketWisdomExposure({
       public_id: publicId,
       action: "shown",
       clan_id: selectedClanId || undefined,
-    }).catch(() => undefined);
+    })
+      .then((response) => {
+        const exposureId = Number((response as any)?.exposure_id || 0);
+        if (
+          marketWisdomExposureRef.current === exposureKey &&
+          Number.isInteger(exposureId) &&
+          exposureId > 0
+        ) {
+          setMarketWisdomExposure({ id: exposureId, key: exposureKey });
+        }
+      })
+      .catch(() => undefined);
   }, [activeWisdom?.publicId, selectedClanId]);
 
   const greetingName = useMemo(() => resolveUserName(me), [me]);
@@ -5305,11 +5332,21 @@ export default function DashboardPage() {
       selectedClanId ? `community-${selectedClanId}` : "no-community",
       signals.join(",") || "general",
     ].join("|");
-    const key = `${context}|${unreadCount}|${pendingRequests.length}|false|${safeStr(cci.tone)}|${demandItems.length}|${urgentDemandItems.length}`;
+    const key = [
+      context,
+      unreadCount,
+      pendingRequests.length,
+      false,
+      safeStr(cci.tone),
+      demandItems.length,
+      urgentDemandItems.length,
+      "feedback-" + marketWisdomFeedbackRefresh,
+    ].join("|");
 
     if (marketWisdomRecommendationKeyRef.current === key) return;
     marketWisdomRecommendationKeyRef.current = key;
     setMarketWisdomCommerceSignal(null);
+    setMarketWisdomMentorshipContext(null);
 
     const timer = window.setTimeout(() => {
       getMarketWisdomRecommendation({
@@ -5323,6 +5360,13 @@ export default function DashboardPage() {
             (res as any)?.commerce_signal || null
           );
           const recommendation = (res as any)?.recommendation || res;
+          const mentorshipContext = (res as any)?.mentorship_context || null;
+          setMarketWisdomMentorshipContext(
+            safeStr(mentorshipContext?.public_id) ===
+              safeStr(recommendation?.public_id)
+              ? mentorshipContext
+              : null
+          );
           if (marketWisdomPairFromDailyInsight(recommendation)) {
             setInsight(recommendation);
           }
@@ -5330,6 +5374,7 @@ export default function DashboardPage() {
         .catch(() => {
           if (marketWisdomRecommendationKeyRef.current === key) {
             setMarketWisdomCommerceSignal(null);
+            setMarketWisdomMentorshipContext(null);
           }
         });
     }, 1200);
@@ -5338,6 +5383,7 @@ export default function DashboardPage() {
   }, [
     cci.tone,
     demandItems.length,
+    marketWisdomFeedbackRefresh,
     me,
     notices,
     pendingRequests.length,
@@ -5347,6 +5393,63 @@ export default function DashboardPage() {
 
   const activeWisdomCapability = safeStr((activeWisdom as any)?.capability || "");
   const activeWisdomTitle = safeStr((activeWisdom as any)?.title || "");
+  const activeWisdomPublicId = safeStr((activeWisdom as any)?.publicId || "");
+  const activeMentorshipContext =
+    activeWisdomPublicId &&
+    activeWisdomPublicId === safeStr(marketWisdomMentorshipContext?.public_id)
+      ? marketWisdomMentorshipContext
+      : null;
+  const marketWisdomMentorshipObservation = safeStr(
+    activeMentorshipContext?.observation
+  );
+  const marketWisdomMentorshipLesson = safeStr(activeMentorshipContext?.lesson);
+  const marketWisdomMentorshipQuestion = safeStr(
+    activeMentorshipContext?.reflection_question
+  );
+  const marketWisdomMentorshipAction = safeStr(
+    activeMentorshipContext?.action?.text
+  );
+  const marketWisdomGoalChoiceSupported =
+    Boolean(activeMentorshipContext?.goal_choice?.supported) &&
+    safeStr(activeMentorshipContext?.goal_choice?.route) ===
+      "/app/dashboard#focus-commitments";
+  const marketWisdomFeedbackOptions = Array.isArray(
+    activeMentorshipContext?.feedback?.options
+  )
+    ? (activeMentorshipContext.feedback.options as MarketWisdomFeedbackOption[])
+    : [];
+  const marketWisdomFeedbackBoundary = safeStr(
+    activeMentorshipContext?.feedback?.boundary
+  );
+  const marketWisdomFeedbackContextKey = safeStr(
+    activeMentorshipContext?.feedback?.context_key
+  );
+  const marketWisdomExposureKey =
+    activeWisdomPublicId + "|" + String(selectedClanId || "general");
+  const marketWisdomFeedbackReady =
+    Boolean(marketWisdomExposure?.id) &&
+    marketWisdomExposure?.key === marketWisdomExposureKey &&
+    marketWisdomFeedbackOptions.length > 0 &&
+    Boolean(marketWisdomFeedbackContextKey);
+
+  async function submitMarketWisdomFeedback(
+    feedback: MarketWisdomFeedbackValue
+  ) {
+    if (!marketWisdomFeedbackReady || !marketWisdomExposure) {
+      throw new Error("Market Wisdom exposure is not ready.");
+    }
+    const response = await sendMarketWisdomFeedback({
+      exposure_id: marketWisdomExposure.id,
+      public_id: activeWisdomPublicId,
+      clan_id: selectedClanId || undefined,
+      feedback,
+      outcome_signal: marketWisdomFeedbackContextKey,
+    });
+    if (feedback !== "helpful") {
+      setMarketWisdomFeedbackRefresh((current) => current + 1);
+    }
+    return response;
+  }
 
   const signalText = safeStr(
     (activeWisdom as any)?.proverb ||
@@ -5366,10 +5469,15 @@ export default function DashboardPage() {
   const marketWisdomCommerceAvailable = Boolean(
     marketWisdomCommerceSignal?.available
   );
-  const marketWisdomCommerceHeadline = marketWisdomCommerceAvailable
+  const marketWisdomCommerceState = safeStr(
+    marketWisdomCommerceSignal?.state
+  );
+  const marketWisdomCommerceMentorshipAvailable =
+    marketWisdomCommerceAvailable && marketWisdomCommerceState !== "shop_paused";
+  const marketWisdomCommerceHeadline = marketWisdomCommerceMentorshipAvailable
     ? safeStr(marketWisdomCommerceSignal?.headline)
     : "";
-  const marketWisdomCommerceWhy = marketWisdomCommerceAvailable
+  const marketWisdomCommerceWhy = marketWisdomCommerceMentorshipAvailable
     ? safeStr(marketWisdomCommerceSignal?.why_it_matters)
     : "";
   const marketWisdomCommerceActionLabel = marketWisdomCommerceAvailable
@@ -5695,7 +5803,7 @@ export default function DashboardPage() {
         label: "Market",
         title: activeWisdomTitle || "Market reading",
         detail: `${activeWisdomCategoryLabel} context is shaping this reading.`,
-        text: signalText,
+        text: marketWisdomMentorshipObservation || signalText,
         accent: "#1D4ED8",
         border: "rgba(29,78,216,0.16)",
         background:
@@ -5718,8 +5826,10 @@ export default function DashboardPage() {
         key: "guide",
         label: "Guide",
         title: "Decision guide",
-        detail: "The guide turns this reading into one careful decision rule.",
-        text: marketWisdomGuideLine,
+        detail:
+          marketWisdomMentorshipQuestion ||
+          "The guide turns this reading into one careful decision rule.",
+        text: marketWisdomMentorshipLesson || marketWisdomGuideLine,
         accent: DASHBOARD_BRAND.goldText,
         border: "rgba(184,137,45,0.18)",
         background:
@@ -5730,7 +5840,7 @@ export default function DashboardPage() {
         label: "Now",
         title: marketWisdomAttentionState.label,
         detail: marketWisdomAttentionState.detail,
-        text: marketWisdomNowLine,
+        text: marketWisdomMentorshipAction || marketWisdomNowLine,
         accent: marketWisdomAttentionState.accent,
         border: marketWisdomAttentionState.border,
         background: marketWisdomAttentionState.background,
@@ -5760,6 +5870,10 @@ export default function DashboardPage() {
       activeWisdomTitle,
       marketWisdomAttentionState,
       marketWisdomCapabilityLine,
+      marketWisdomMentorshipAction,
+      marketWisdomMentorshipLesson,
+      marketWisdomMentorshipObservation,
+      marketWisdomMentorshipQuestion,
       marketWisdomExplainedCapability?.id,
       marketWisdomExplainedCapability?.title,
       marketWisdomGuideLine,
@@ -11237,7 +11351,7 @@ export default function DashboardPage() {
             </div>
           ) : null}
 
-          {activeWisdomCapability === "22" ? (
+          {activeWisdomCapability === "22" || marketWisdomGoalChoiceSupported ? (
             <div
               style={{
                 marginTop: 10,
@@ -11307,6 +11421,15 @@ export default function DashboardPage() {
               </StableButton>
             </div>
           ) : null}
+
+        {marketWisdomFeedbackReady ? (
+          <DashboardMarketWisdomFeedback
+            options={marketWisdomFeedbackOptions}
+            boundary={marketWisdomFeedbackBoundary}
+            onSubmit={submitMarketWisdomFeedback}
+          />
+        ) : null}
+
         {marketWisdomCommerceActionLabel &&
         marketWisdomCommerceActionRoute ? (
           <DashboardCommerceAnalyticsCard

@@ -9282,10 +9282,10 @@ export async function recordMarketWisdomExposure(payload: {
 }
 
 export async function sendMarketWisdomFeedback(payload: {
+  exposure_id: number;
   public_id: string;
-  action?: "shown" | "opened" | "dismissed" | "acted_on";
   clan_id?: number | string | null;
-  feedback?: "helpful" | "not_helpful" | string | null;
+  feedback: "helpful" | "already_doing" | "not_relevant" | "wrong_context";
   outcome_signal?: string | null;
 }): Promise<any> {
   return httpJson("/market-wisdom/feedback", "POST", payload);
