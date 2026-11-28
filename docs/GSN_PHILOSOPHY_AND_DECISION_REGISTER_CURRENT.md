@@ -2566,3 +2566,38 @@ Mocked HTTP evidence does not establish real-model fidelity, current pricing, mo
 This work does not change the agreed definitions of GSN, trust, Marketplace, Market Wisdom or Community Domain. It implements a bounded optional tool while preserving member judgment, truthful uncertainty and one existing commerce architecture.
 
 - [S70] Founder provider-preparation instruction supplied 28 November 2026; local implementation, mocked HTTP tests, cumulative allowance tests and Community Domain audit profiling performed on `codex/ai-assistance-20261128`.
+
+43. Bounded voice/chat assistant and practical analytics explanation - GSN-E-020
+
+Date: 28 November 2026
+Contributor: Codex, applying the founder-authorised continuation from `582cb645bd1cab0e0037ccdbed09179a1d06f757`.
+Decision status: The bounded local connection is agreed implementation work. Live provider calls, physical-device voice acceptance, external publication and production action remain separately controlled.
+Implementation status: Locally implemented at `0d706d6f4030379783282a71d2ae057bd34b63b9`; not production-delivered.
+
+43.1 Existing-engine finding
+
+GSN already had typed route guidance, a reusable voice-note recorder, the complete Spotlight composer, deterministic Shop Analytics wisdom, durable provider attempts and atomic allowances. The missing work was connection, not another assistant, task, analytics or advertising engine.
+
+43.2 Agreed behaviour
+
+The optional Spotlight guide now routes typed and transcribed answers through one editable field and deterministic follow-up stages. A member may correct misunderstood speech and change between recording and typing without losing the matching community, Shop, product, draft, message, media or Spotlight stage. The existing review and publish controls remain separate and explicit.
+
+Optional Shop Analytics assistance may restate the current authorised observation more plainly while preserving uncertainty, possible explanations as unproven, one achievable action and a review point. The deterministic reading remains authoritative. This does not change the frozen Dashboard Market Wisdom presentation.
+
+43.3 Truth, permissions and cost boundary
+
+Fake results are labelled simulated. Disabled real providers fail closed. Active Shop ownership, clan membership and feature policy are revalidated before provider work; explicit non-owner tests return `403`. Models cannot publish, confirm transactions, alter permissions or change transaction state.
+
+Writing, analytics guidance and speech share the existing member/day, global/day and pilot-period reservation path. Logical member attempts remain distinct from actual provider submissions. Every outbound submission, retry and unknown outcome consumes the shared allowance; exact replay does not.
+
+At official standard prices checked on 28 November 2026, the selected text ceilings are at most USD 0.010 per submission and the 30-second speech ceiling is at most USD 0.00225. The 1,000-submission application cap therefore bounds application-requested exposure at USD 10 under those prices. This does not verify provider billing, tax, regional uplift or the required external USD 15 project budget.
+
+43.4 Evidence and remaining gap
+
+Focused backend tests pass `22/22`; voice/chat, writing, bounded-integration and Spotlight audits pass; the TypeScript/Vite production build passes with 342 modules. Mocked multipart transcription proves the application boundary but not a real microphone, accent, phone browser or provider. Current speech duration is browser-measured and server-size-bounded; independent server decoding of duration remains absent and must be accepted or corrected before live speech activation.
+
+No migration, Pipeline Credit charge, member charge, push, merge, live provider call or production deployment is included.
+
+Source:
+
+- [S71] Founder bounded voice/chat continuation supplied 28 November 2026; local implementation and verification performed on `codex/ai-assistance-20261128`.

@@ -2,112 +2,103 @@
 
 Date: 28 November 2026
 
-Status: Local provider adapter and application budget controls implemented. Live execution remains disabled and is not authorised.
+Status: Backend text and transcription adapters, shared application allowances, and local fake-provider surfaces are implemented. Live execution remains disabled and is not authorised.
 
-Implementation checkpoint: `2a6eea2882f9144aca9087d03954612967d02f2f`
+Implementation successor: `0d706d6f4030379783282a71d2ae057bd34b63b9`
 
-## Decision summary
+Preserved authorised base: `582cb645bd1cab0e0037ccdbed09179a1d06f757`
 
-The backend now has a real Responses API adapter behind a separate kill switch, but no live provider call was made. Mocked HTTP tests prove the application request, response, retry, fidelity, expiry, duplicate and unknown-outcome boundaries; they do not prove model quality, provider availability, current pricing or external account controls.
+## Unabated truth
 
-The only current provider-wired user surface is optional Shop Update writing assistance in the existing Shop Assets composer. Market Wisdom remains deterministic and reviewed. Shop Analytics, navigation guidance, Focus Commitments, Community Domain guidance and sharing do not call this adapter.
+Mocked HTTP tests prove GSN's request construction, response parsing, duplicate handling, bounded retry, durable unknown outcome, fidelity, permission, expiry, cleanup and allowance boundaries. They do not prove external account configuration, model quality, accent recognition, mobile microphone compatibility, provider availability or actual voice acceptance.
 
-## Actual activation table
+The application has a provable submission-count cost envelope under the selected ceilings. The external provider budget and automatic-top-up settings remain activation blockers until inspected in the provider account.
 
-| Control | Current local implementation | Activation status |
+## Actual non-secret activation settings
+
+| Control | Actual setting | Current state |
 |---|---|---|
-| Provider adapter | Backend-only `POST /v1/responses`; browser receives no key or direct provider access | Implemented, live disabled |
-| Provider selector | `GMFN_AI_WRITING_PROVIDER=openai_responses`; default remains `fake` | Real selection disabled by default |
-| Model | `GMFN_AI_OPENAI_MODEL`, default `gpt-6.2-sol` | Must be reverified as available before activation |
-| Input ceiling | `GMFN_AI_MAX_INPUT_TOKENS=2000`; application applies a conservative 2,000 UTF-8-byte ceiling to instruction plus draft before reserving budget | Implemented; may reject below the provider's true token capacity rather than exceed the stated ceiling |
-| Output ceiling | `GMFN_AI_MAX_OUTPUT_TOKENS=600` sent to the provider | Implemented |
-| Maximum model exposure per submission | Approximately USD 0.010 using the proposal's USD 2/M input and USD 10/M output assumptions | Cost assumption only; reverify current official pricing |
-| Maximum model exposure per attempt | Approximately USD 0.020 when both permitted submissions are used | Cost assumption only; the second submission is allowed only for an explicit transient HTTP outcome |
+| Global assistance gate | `GMFN_AI_ASSISTANCE_ENABLED=0` for live environments | Live disabled |
+| Real-provider kill switch | `GMFN_AI_REAL_PROVIDER_ENABLED=0` | Live disabled and fails closed |
+| Writing feature gate | `GMFN_AI_SHOP_UPDATE_ENABLED` | Local fake-provider pilot available |
+| Analytics guidance gate | `GMFN_AI_GUIDANCE_ENABLED` | Local fake-provider pilot available |
+| Spotlight transcription gate | `GMFN_AI_TRANSCRIPTION_ENABLED` | Local fake-provider pilot available |
+| Writing provider | `GMFN_AI_WRITING_PROVIDER=fake`; live candidate `openai_responses` | Fake default |
+| Guidance provider | `GMFN_AI_GUIDANCE_PROVIDER=fake`; live candidate `openai_responses` | Fake default |
+| Transcription provider | `GMFN_AI_TRANSCRIPTION_PROVIDER=fake`; live candidate `openai_transcriptions` | Fake default |
+| Text model | `GMFN_AI_OPENAI_MODEL=gpt-6.2-sol` | Official model confirmed; live use not tested |
+| Transcription model | `GMFN_AI_OPENAI_TRANSCRIPTION_MODEL=gpt-transcribe` | Official model confirmed; live use not tested |
+| Text input ceiling | `GMFN_AI_MAX_INPUT_TOKENS=2000` | Legacy variable name; implementation enforces 2,000 UTF-8 bytes, conservatively no more than 2,000 tokens |
+| Text output ceiling | `GMFN_AI_MAX_OUTPUT_TOKENS=600` | Sent to Responses API |
+| Speech ceiling | `GMFN_AI_TRANSCRIPTION_MAX_SECONDS=30`; `GMFN_AI_TRANSCRIPTION_MAX_BYTES=10485760` | Enforced before provider submission; server does not independently decode audio duration |
+| Writing submissions | `GMFN_AI_PROVIDER_MAX_SUBMISSIONS=2` | Initial plus one explicit transient-status retry |
+| Guidance submissions | `GMFN_AI_GUIDANCE_MAX_SUBMISSIONS=1` | No retry by default |
+| Speech submissions | `GMFN_AI_TRANSCRIPTION_MAX_SUBMISSIONS=1` | No blind retry |
+| Text timeout | `GMFN_AI_PROVIDER_TIMEOUT_SECONDS=15` | Timeout becomes durable `unknown` |
+| Speech timeout | `GMFN_AI_TRANSCRIPTION_TIMEOUT_SECONDS=20` | Timeout becomes durable `unknown` |
 | Member allowance | `GMFN_AI_MEMBER_DAILY_LIMIT=3` provider submissions per UTC day | Atomically enforced |
-| Shared/global allowance | `GMFN_AI_GLOBAL_DAILY_LIMIT=100` provider submissions per UTC day | Atomically enforced |
-| Total pilot allowance | `GMFN_AI_TOTAL_PILOT_LIMIT=1000`, scoped by `GMFN_AI_PILOT_PERIOD_KEY=pilot-v1` | Atomically enforced through the existing allowance table |
-| Application pilot exposure | 1,000 submissions, approximately USD 10 under the stated price assumptions | Enforced by submission count, not by provider billing data |
-| Provider project budget | Proposed USD 15 hard external backstop | Not verified; activation blocker |
-| Provider retries | `GMFN_AI_PROVIDER_MAX_SUBMISSIONS=2`: initial submission plus one retry only for HTTP 429, 500, 502, 503 or 504 | Implemented; each submission consumes all three allowances |
-| Timeout | `GMFN_AI_PROVIDER_TIMEOUT_SECONDS=15` | Implemented |
-| Unknown outcome | Timeout, transport loss, unreadable success or missing output text becomes durable `unknown`; no blind retry | Implemented |
-| Duplicate handling | Same member, feature and client request identity returns the persisted attempt | Implemented |
-| Permitted provider test data | Synthetic Shop Update drafts only; no production data, private conversation, bank detail, Trust record, contact list or membership list | Required for pre-activation evaluation |
-| Provider retention request | `store: false` | Implemented in request body; external provider retention controls still require verification |
-| Application content retention | Usable result 15 minutes; private original/suggestion content 60 minutes by default | Implemented |
-| Kill switches | `GMFN_AI_ASSISTANCE_ENABLED`, `GMFN_AI_SHOP_UPDATE_ENABLED`, and `GMFN_AI_REAL_PROVIDER_ENABLED` must all permit execution | Implemented; real-provider switch defaults off |
-| Automatic top-up | No application top-up mechanism exists | External provider-account setting remains unverified and must be disabled before activation |
+| Shared daily allowance | `GMFN_AI_GLOBAL_DAILY_LIMIT=100` provider submissions per UTC day | Atomically enforced |
+| Total pilot allowance | `GMFN_AI_TOTAL_PILOT_LIMIT=1000`, keyed by `GMFN_AI_PILOT_PERIOD_KEY=pilot-v1` | Atomically enforced across writing, guidance and speech |
+| Result availability | `GMFN_AI_RESULT_TTL_MINUTES=15` | Enforced |
+| Private content retention | `GMFN_AI_PRIVATE_CONTENT_TTL_MINUTES=60` | Original, suggestion or transcript is cleared after the bounded window |
+| Member billing | None | No Pipeline Credit or member charge |
+| Automatic top-up | No application mechanism | Provider-account automatic top-up must be confirmed off |
 
-## Atomic budget behaviour
+## Priced cumulative envelope
 
-The existing `ai_assistance_allowances` table now carries three scopes for every actual provider submission: member/day, global/day and pilot-period. All three conditional increments occur in one database transaction. If any scope is exhausted, all increments roll back.
+Official pricing checked on 28 November 2026:
 
-The durable attempt is marked `unknown` and the submission count is committed before the HTTP request leaves the application. This means a timeout or process interruption cannot be misreported as free or safely retryable. Explicit transient retries reserve all three scopes again. If the retry cannot reserve allowance, the attempt finishes as `provider_retry_allowance_exhausted` and no second HTTP call is made.
+- `gpt-6.2-sol`: USD 2.00 per million input tokens and USD 10.00 per million output tokens.
+- `gpt-transcribe`: USD 0.0045 per audio minute.
 
-Exact replay does not consume another allowance. A new client request identity is a new operation and is subject to all current limits.
+The maximum standard-priced text submission is `(2,000 / 1,000,000 * 2) + (600 / 1,000,000 * 10) = USD 0.010`.
 
-## Provider request and fidelity contract
+The maximum 30-second transcription submission is `0.5 * 0.0045 = USD 0.00225`.
 
-The provider receives only:
+The conservative shared maximum is therefore USD 0.010 for any counted provider submission. Every real provider submission, including a retry and an uncertain outcome, reserves the same member, global and pilot scopes before the HTTP call. The 1,000-submission total-pilot cap therefore bounds application-requested model exposure at USD 10.00 at these standard prices, excluding tax, regional uplift, future price changes and any activity outside this application.
 
-- the current Shop Update draft
-- the approved faithful-rewrite instruction
-- the selected model and output ceiling
-- the server-generated client request identity in a request header
+An external provider-project hard budget of USD 15 remains required as a second control. It is not verified by this local candidate. Price and model availability must be rechecked immediately before activation.
 
-The request sends `store: false`. The response may use top-level `output_text` or a Responses API output-content block. A successful provider response is still rejected locally when the existing fidelity checker detects removed prices, quantities, dates or conditions, or invented availability, guarantees or delivery claims.
+Official references:
 
-Applying a suggestion changes only the local draft. Publishing remains a separate explicit action. A delayed suggestion cannot overwrite newer edits, and the exact original remains restorable during the bounded private-content window.
+- https://developers.openai.com/api/docs/models/gpt-6.2-sol
+- https://developers.openai.com/api/docs/models/gpt-transcribe
 
-## Actual surface wiring
+## Logical attempts and provider submissions
 
-| Surface | Current capability | Provider relationship |
-|---|---|---|
-| Shop Assets: Shop Update composer | Optional `Make this clearer`, explicit apply and restore | Wired to the adapter through `/shop-diaries/writing-assistance` |
-| Market Wisdom | Reviewed teaching plus authorised commerce signals, exact exposure feedback and deterministic selection | Not wired to the adapter |
-| Shop Analytics | Deterministic observation, possible explanations and existing-route next actions | Not wired to the adapter |
-| Navigation/personal guidance | Existing route explanation and handoff | Not wired to the adapter |
-| Focus Commitments | Existing member-entered obstacle note and replanning control | Not wired to the adapter |
-| Community Domain guidance | Read-only comparison of intention and current settings | Not wired to the adapter |
-| Sharing | Native share sheet with truthful prepared/opened/submitted distinctions | Not wired to the adapter; external publication is deferred |
-| Voice transcription | Not implemented | Deferred separate capability |
-| Current-fact retrieval | Not implemented | Deferred separate capability |
+A logical attempt is one member intention identified by member, feature and `client_request_id`. Exact replay returns that durable attempt and consumes no new allowance.
 
-## Focused mocked-boundary evidence
+A provider submission is one outbound HTTP request. It consumes one member/day, global/day and pilot-period unit before leaving GSN. A writing logical attempt can contain two provider submissions only when the first response is an explicit retryable HTTP status. Guidance and transcription default to one submission. Timeout, connection loss, unreadable success or missing output becomes `unknown`; GSN does not call again automatically.
 
-The focused backend suite proves:
+The frontend reports both values so a simulated or retried result is not disguised as a single external operation.
 
-- exact request URL, server-only bearer header, request identity, selected model, `store: false`, output ceiling and draft payload
-- top-level and nested Responses API text handling
-- local rejection of a mocked response that invents free delivery
-- one bounded retry for explicit transient HTTP status
-- no blind retry after timeout
-- durable duplicate, expiry and private cleanup behaviour
-- member, global and pilot counters charged once per provider submission, including retries and unknown outcomes
-- rollback of all scope increments and the new attempt when the pilot limit is exhausted before first submission
-- no second HTTP call when pilot budget blocks a retry
-- no attempt or allowance when the conservative input ceiling rejects the draft
-- live-provider construction fails closed while `GMFN_AI_REAL_PROVIDER_ENABLED` is off
+## Provider request boundaries
 
-## Remaining activation blockers
+Writing and analytics guidance use backend-only `POST /v1/responses`. Requests include the configured model, output ceiling, a server-only bearer token, `store: false`, and the durable request identity. The browser never receives the provider key.
 
-Live activation remains blocked until all of the following are concrete and verified:
+Transcription uses backend-only multipart `POST /v1/audio/transcriptions`. Audio bytes are not written to the attempt record. The record retains only bounded metadata, status, transcript/result during its retention window and non-content evidence required for duplicate and incident handling.
 
-1. Confirm the selected model exists for the provider project and recheck official model pricing.
-2. Configure a dedicated provider project, server-only secret, retention controls, USD 15 hard budget and disabled automatic top-ups.
-3. Run the planned synthetic 30-case fidelity evaluation with no production data.
-4. Record exact model version, latency, accepted/rejected cases and calculated exposure.
-5. Confirm zero invented protected facts, zero automatic publication, zero overwrite of newer edits and exact original restoration.
-6. Approve named pilot accounts and a production rollout separately.
+Writing fidelity checks reject removed prices, quantities, dates or conditions and invented availability, guarantees or delivery claims. Analytics assistance receives the already-authorised deterministic observation, uncertainty, possible explanations, next action and review point. It does not retrieve new facts or change the authoritative reading.
 
-Mocked HTTP success is not evidence that these external conditions are satisfied.
+## Permitted activation test data
 
-## Rollback and kill procedure
+Only named pilot accounts and synthetic or explicitly authorised isolated data may be used. Exclude production private conversations, bank details, Trust records, contact lists, membership lists and real payment evidence. Speech tests should use harmless synthetic Spotlight setup phrases and must not contain sensitive personal information.
 
-1. Set `GMFN_AI_REAL_PROVIDER_ENABLED=false` for the narrowest stop.
-2. Set `GMFN_AI_SHOP_UPDATE_ENABLED=false` to remove Shop Update assistance while preserving other bounded local work.
-3. Set `GMFN_AI_ASSISTANCE_ENABLED=false` for the global assistance stop.
-4. Revoke the provider project secret and disable its project if external access was ever activated.
-5. Preserve member drafts and non-content attempt evidence required for duplicate handling or incident review.
+## Activation blockers
 
-Ordinary Shop Update editing, publication and all commerce journeys continue without the provider. No live activation, external publication or production action is authorised by this document.
+1. Inspect the dedicated provider project and confirm its server-only secret, retention controls, USD 15 hard budget and disabled automatic top-ups.
+2. Recheck current official model availability and prices.
+3. Complete the planned synthetic fidelity evaluation for writing and analytics guidance.
+4. Run authorised physical-device voice acceptance across intended browsers, accents, corrections and voice-to-typing switches.
+5. Independently verify actual audio duration or accept and document the current browser-measured duration boundary before live speech activation.
+6. Approve named pilot accounts and live activation separately.
+
+## Kill and rollback procedure
+
+1. Set `GMFN_AI_REAL_PROVIDER_ENABLED=false` for the narrowest immediate stop.
+2. Set the affected feature flag false to stop writing, guidance or transcription independently.
+3. Set `GMFN_AI_ASSISTANCE_ENABLED=false` for the global stop.
+4. Revoke the provider secret and disable the provider project if external access was ever activated.
+5. Preserve member drafts and required non-content attempt evidence; no database rollback is required.
+
+Live calls, external publication, production migration and deployment remain unauthorised.

@@ -1,4 +1,15 @@
 # Active Handoff Notes
+## Bounded voice/chat, analytics guidance and shared pilot successor - 2026-11-28
+
+- Preserve latest authorised base `582cb645bd1cab0e0037ccdbed09179a1d06f757`. The local implementation successor is `0d706d6f4030379783282a71d2ae057bd34b63b9` on `codex/ai-assistance-20261128`. No push, merge, migration, production write, provider call or deployment occurred.
+- Shop Control now has one optional Spotlight setup guide that reuses the existing Spotlight product selector, draft setters, media, preview and publish flow. Typed and transcribed answers use the same editable field; the member corrects speech before applying it and may switch modes without losing matching Shop/community, product, draft, message, media or stage context.
+- A backend-only transcription adapter reuses the existing AI attempt and allowance tables. Fake remains default; real execution requires the global, transcription and real-provider gates plus a server-only key. Fake output is visibly simulated and cannot masquerade as live AI.
+- Optional Shop Analytics assistance receives only the already-displayed deterministic observation, uncertainty, possible explanations, achievable next action and review point. It does not retrieve facts or replace the authoritative reading. The frozen Dashboard Market Wisdom presentation is untouched.
+- Writing, guidance and speech share atomic 3/member/day, 100/global/day and 1,000/total-pilot submission limits. Retries and unknown outcomes count. Official standard prices checked 28 November give a conservative application ceiling of USD 10; the USD 15 external provider budget and disabled automatic top-up remain unverified activation blockers.
+- Focused backend evidence is `22 passed`, including mocked multipart transcription, shared cumulative allowance, duplicate/unknown handling and explicit non-owner `403`. Voice/chat, writing, bounded-integration, Spotlight controls and Spotlight completion audits pass. The production build passes with 342 modules.
+- Actual microphone, accent, browser-permission and physical-device voice-to-typing acceptance remains outstanding. Server-side independent audio-duration decoding is also absent; current duration enforcement uses browser-measured duration plus a server file-size limit.
+- Exact capabilities and activation settings are in `docs/AI_VOICE_CHAT_ASSISTANT_CAPABILITY_MATRIX_2026-11-28.md` and `docs/AI_LIVE_PROVIDER_ACTIVATION_PACKAGE_2026-11-28.md`.
+
 ## Disabled real-provider and cumulative pilot controls - 2026-11-28
 
 - Preserve prior candidate `2a443de9344738628af0bc79aca297c9e7af89ae`. Provider-preparation implementation is locally committed at `2a6eea2882f9144aca9087d03954612967d02f2f` on `codex/ai-assistance-20261128`; no push, merge, migration, production write or deployment occurred.
