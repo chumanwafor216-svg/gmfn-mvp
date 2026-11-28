@@ -267,11 +267,11 @@ async function run() {
       loadingText: "Loading Trust Passport",
     },
     {
-      name: "Live production TrustSlip holder bundle",
+      name: "Live production TrustSlip setup bundle",
       mode: "trust-slip",
       path: "/app/trust-slip?community=8",
-      selector: '[data-gsn-trust-document-certificate="trustslip-holder"]',
-      text: "TrustSlip holder",
+      selector: '[data-gsn-trustslip-setup-only="true"]',
+      text: "Choose purpose and community first.",
       loadingText: "Loading TrustSlip",
     },
   ];

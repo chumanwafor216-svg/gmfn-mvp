@@ -138,9 +138,14 @@ GitHub repository secrets:
     hook
 - `RENDER_API_DEPLOY_HOOK_URL`
   - Render deploy hook URL for `gmfn-api`
+  - store only as a GitHub Actions secret; never store a deploy hook URL as an
+    ordinary Actions variable
   - legacy only; do not use it for backend-impacting deploys during the pilot
     because the hook has accepted requests while `gmfn-api` continued serving
     stale backend code
+  - if exposed, use **Regenerate Hook** in the Render service dashboard, replace
+    the Actions secret directly, and remove any ordinary variable without
+    printing or invoking either URL
 
 The active `gmfn-frontend` Render service should track `main`. A temporary
 workflow mirror to `feature/vault-shops` was used during pilot recovery when
