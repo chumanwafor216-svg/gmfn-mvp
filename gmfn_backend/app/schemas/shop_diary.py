@@ -97,3 +97,25 @@ class ShopDiaryEntryOut(BaseModel):
 
 class ShopDiaryEntryListOut(BaseModel):
     items: list[ShopDiaryEntryOut]
+
+
+class ShopUpdateWritingAssistanceIn(BaseModel):
+    shop_id: int = Field(gt=0)
+    client_request_id: str = Field(min_length=8, max_length=96)
+    original_text: str = Field(min_length=1, max_length=4000)
+
+
+class ShopUpdateWritingAssistanceOut(BaseModel):
+    attempt_id: int
+    client_request_id: str
+    source_fingerprint: str
+    status: str
+    original_text: Optional[str] = None
+    suggestion_text: Optional[str] = None
+    rejection_code: Optional[str] = None
+    provider: str
+    provider_attempt_count: int
+    duplicate: bool = False
+    publishes_automatically: bool = False
+    member_charge: Optional[str] = None
+    expires_at: Optional[datetime] = None

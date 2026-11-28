@@ -3892,6 +3892,87 @@ class ShopDiaryEntry(Base):
     )
 
 
+class AIAssistanceAttempt(Base):
+    __tablename__ = "ai_assistance_attempts"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "feature_key",
+            "client_request_id",
+            name="uq_ai_assistance_attempt_identity",
+        ),
+        Index("ix_ai_assistance_attempt_owner_created", "user_id", "created_at"),
+        Index("ix_ai_assistance_attempt_status_expiry", "status", "result_expires_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    clan_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("clans.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    shop_id: Mapped[int] = mapped_column(
+        ForeignKey("marketplace_shops.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    feature_key: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    client_request_id: Mapped[str] = mapped_column(String(96), nullable=False)
+    source_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    original_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    suggestion_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    provider_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    provider_request_id: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    provider_attempt_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    rejection_code: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    result_expires_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    content_purge_after: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    completed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now(), onupdate=utcnow
+    )
+
+
+class AIAssistanceAllowance(Base):
+    __tablename__ = "ai_assistance_allowances"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "feature_key",
+            "scope_type",
+            "scope_id",
+            "period_key",
+            name="uq_ai_assistance_allowance_scope_period",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    feature_key: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    scope_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    scope_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    period_key: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
+    used_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    limit_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now(), onupdate=utcnow
+    )
+
+
 class ShopVoiceAttachment(Base):
     __tablename__ = "shop_voice_attachments"
 

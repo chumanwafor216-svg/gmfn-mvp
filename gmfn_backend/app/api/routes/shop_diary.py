@@ -16,7 +16,17 @@ from app.db.models import (
     ShopDiaryEntry,
     User,
 )
-from app.schemas.shop_diary import ShopDiaryEntryCreateIn, ShopDiaryEntryListOut, ShopDiaryEntryOut
+from app.schemas.shop_diary import (
+    ShopDiaryEntryCreateIn,
+    ShopDiaryEntryListOut,
+    ShopDiaryEntryOut,
+    ShopUpdateWritingAssistanceIn,
+    ShopUpdateWritingAssistanceOut,
+)
+from app.services.ai_writing_assistance_service import (
+    AIAssistanceError,
+    request_shop_update_assistance,
+)
 from app.services.community_domain_feature_policy import require_domain_shop_diary_enabled
 from app.services.protected_trade_service import derive_protected_trade_outcome
 from app.services.shop_voice_service import SHOP_VOICE_UPDATE, shop_voice_payload
@@ -51,6 +61,41 @@ EVIDENCE_BOUNDARIES = {
 
 CONFIRMED_TRADE_STATES = {"MUTUALLY_CONFIRMED", "PROVIDER_REPORTED_COMPLETED", "REQUESTER_REPORTED_RECEIVED"}
 PUBLIC_SHOP_DIARY_LIVE_HOURS = 24
+
+
+@router.post(
+    "/writing-assistance",
+    response_model=ShopUpdateWritingAssistanceOut,
+)
+def create_shop_update_writing_assistance(
+    payload: ShopUpdateWritingAssistanceIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    shop = _require_owner_shop(db, shop_id=int(payload.shop_id), current_user=current_user)
+    clan_id = int(shop.clan_id or 0) or None
+    if clan_id is not None and not _is_admin(current_user):
+        membership = _active_membership(db, user_id=int(current_user.id), clan_id=clan_id)
+        if not membership:
+            raise HTTPException(
+                status_code=403,
+                detail="Use a community where this shop owner is an active member",
+            )
+        require_domain_shop_diary_enabled(db, clan_id=clan_id)
+    try:
+        return request_shop_update_assistance(
+            db,
+            user_id=int(current_user.id),
+            clan_id=clan_id,
+            shop_id=int(shop.id),
+            client_request_id=payload.client_request_id,
+            original_text=payload.original_text,
+        )
+    except AIAssistanceError as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"code": exc.code, "message": exc.message},
+        ) from exc
 
 
 def _now_utc() -> datetime:

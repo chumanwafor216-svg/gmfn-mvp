@@ -106,6 +106,7 @@
     "test:shop-hero-selection": "node tools/test-shop-hero-selection.mjs",
     "audit:shop-diary-phase1": "node tools/audit-shop-diary-phase1.mjs",
     "audit:shop-diary-phase2": "node tools/audit-shop-diary-phase2.mjs",
+    "audit:shop-update-writing-assistance": "node tools/audit-shop-update-writing-assistance.mjs",
     "audit:shop-assets-slots": "node tools/audit-shop-assets-slots.mjs",
     "audit:community-home-button-inventory": "node tools/audit-community-home-button-inventory.mjs",
     "audit:community-home-phone-buttons": "node tools/audit-community-home-phone-buttons.mjs",

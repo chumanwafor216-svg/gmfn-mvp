@@ -37,6 +37,7 @@ import {
   getPublicMarketplaceShopByGmfnId,
   getMyShopDiaryEntries,
   createShopDiaryEntry,
+  requestShopUpdateWritingAssistance,
   createShopDiaryVoiceEntry,
   uploadProductVoice,
   uploadShopWelcomeVoice,
@@ -47,6 +48,7 @@ import {
   safeCopy,
   type ProtectedTradeRecord,
   type ShopDiaryEntryRecord,
+  type ShopUpdateWritingAssistanceResult,
   uploadMarketplaceImageFile as uploadMarketplaceImageFileApi,
   uploadMarketplaceVideoFile as uploadMarketplaceVideoFileApi,
   type MarketplaceVideoSoundOptions,
@@ -1179,6 +1181,15 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
     new Date().toISOString().slice(0, 10)
   );
   const [diaryNote, setDiaryNote] = useState("");
+  const [writingAssistance, setWritingAssistance] =
+    useState<ShopUpdateWritingAssistanceResult | null>(null);
+  const [writingAssistanceBusy, setWritingAssistanceBusy] = useState(false);
+  const [writingRestoreState, setWritingRestoreState] = useState<{
+    original: string;
+    appliedSuggestion: string;
+    newerDraft: string;
+  } | null>(null);
+  const writingRequestRef = useRef<{ source: string; requestId: string } | null>(null);
   const [diaryVoice, setDiaryVoice] = useState<File | null>(null);
   const [diaryLinkedProductId, setDiaryLinkedProductId] = useState("");
   const [diaryLinkedTradeId, setDiaryLinkedTradeId] = useState("");
@@ -1807,9 +1818,102 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
     setDiaryActivityType("other_update");
     setDiaryOccurredAt(new Date().toISOString().slice(0, 10));
     setDiaryNote("");
+    setWritingAssistance(null);
+    setWritingRestoreState(null);
+    writingRequestRef.current = null;
     setDiaryLinkedProductId("");
     setDiaryLinkedTradeId("");
     setDiaryVoice(null);
+  }
+
+  async function requestWritingHelp() {
+    const original = safeStr(diaryNote);
+    if (!shop?.id || !original) {
+      setDiaryNotice({ tone: "error", text: "Write your Shop Update first." });
+      return;
+    }
+    const existingIdentity = writingRequestRef.current;
+    const requestId =
+      existingIdentity?.source === original
+        ? existingIdentity.requestId
+        : typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `shop-writing-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    writingRequestRef.current = { source: original, requestId };
+    setWritingAssistanceBusy(true);
+    setDiaryNotice(null);
+    try {
+      const result = await requestShopUpdateWritingAssistance({
+        shop_id: Number(shop.id),
+        client_request_id: requestId,
+        original_text: original,
+      });
+      setWritingAssistance(result);
+      if (result.status === "succeeded") {
+        setDiaryNotice({
+          tone: "success",
+          text: "A clearer option is ready. Check it before applying it to your draft.",
+        });
+      } else if (result.status === "unknown") {
+        setDiaryNotice({
+          tone: "error",
+          text: "GSN cannot confirm whether that writing request finished. Your draft is unchanged. Retry checks the same request; it does not spend another allowance.",
+        });
+      } else if (result.status === "rejected") {
+        setDiaryNotice({
+          tone: "error",
+          text: "GSN rejected that suggestion because it may have changed your meaning. Your original draft is unchanged.",
+        });
+      } else {
+        setDiaryNotice({
+          tone: "error",
+          text: "Writing assistance could not finish. Your original draft is unchanged.",
+        });
+      }
+    } catch (err: any) {
+      setDiaryNotice({
+        tone: "error",
+        text: shopAssetsRequestErrorMessage(
+          err,
+          "Writing assistance could not finish. Your draft is unchanged."
+        ),
+      });
+    } finally {
+      setWritingAssistanceBusy(false);
+    }
+  }
+
+  function applyWritingSuggestion() {
+    const original = safeStr(writingAssistance?.original_text);
+    const suggestion = safeStr(writingAssistance?.suggestion_text);
+    if (!original || !suggestion || diaryNote !== original) {
+      setDiaryNotice({
+        tone: "error",
+        text: "Your draft changed after this suggestion was prepared. Nothing was replaced.",
+      });
+      return;
+    }
+    setDiaryNote(suggestion);
+    setWritingRestoreState({ original, appliedSuggestion: suggestion, newerDraft: "" });
+    setDiaryNotice({
+      tone: "success",
+      text: "Suggestion applied to the draft only. Publish remains a separate action.",
+    });
+  }
+
+  function restoreWritingOriginal() {
+    if (!writingRestoreState) return;
+    const newerDraft =
+      diaryNote !== writingRestoreState.appliedSuggestion && diaryNote !== writingRestoreState.original
+        ? diaryNote
+        : writingRestoreState.newerDraft;
+    setWritingRestoreState({ ...writingRestoreState, newerDraft });
+    setDiaryNote(writingRestoreState.original);
+  }
+
+  function restoreNewerWritingDraft() {
+    if (!writingRestoreState?.newerDraft) return;
+    setDiaryNote(writingRestoreState.newerDraft);
   }
 
   async function saveWelcomeVoice() {
@@ -3588,6 +3692,90 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
               <div>
                 <div style={sectionLabel()}>What should visitors know?</div>
                 <textarea value={diaryNote} onChange={(event) => setDiaryNote(event.target.value)} placeholder="For example: Available today. Message me to order." style={{ ...textAreaStyle(), marginTop: 8, minHeight: 96, fontSize: isCompact ? 16 : 15 }} />
+                <div style={{ marginTop: 8, display: "grid", gap: 8 }}>
+                  <SecondaryButton
+                    onClick={() => void requestWritingHelp()}
+                    disabled={writingAssistanceBusy || !safeStr(diaryNote)}
+                    busy={writingAssistanceBusy}
+                    busyLabel="Checking your words..."
+                    fullWidth={isCompact}
+                    stableHeight={isCompact ? 48 : 42}
+                    debugId="shop-assets.diary.writing-assistance"
+                  >
+                    Make this clearer (optional)
+                  </SecondaryButton>
+                  <div style={{ ...helperText(), fontSize: 12.5, lineHeight: 1.45 }}>
+                    GSN may suggest clearer wording. It does not publish, change your draft, or charge Pipeline Credit unless you explicitly apply the suggestion.
+                  </div>
+                </div>
+                {writingAssistance ? (
+                  <div
+                    data-shop-update-writing-assistance-result={writingAssistance.status}
+                    style={{ ...innerCard("#F8FBFF"), marginTop: 10, padding: 12 }}
+                  >
+                    <div style={{ color: "#0B1F33", fontSize: 13.5, fontWeight: 950 }}>
+                      {writingAssistance.status === "succeeded"
+                        ? "Check the suggestion"
+                        : writingAssistance.status === "unknown"
+                        ? "Outcome not confirmed"
+                        : writingAssistance.status === "rejected"
+                        ? "Suggestion not offered"
+                        : "Writing help unavailable"}
+                    </div>
+                    {writingAssistance.status === "succeeded" && writingAssistance.suggestion_text ? (
+                      <>
+                        <div style={{ marginTop: 8, display: "grid", gap: 7 }}>
+                          <div style={{ ...helperText(), fontSize: 12 }}>Your original remains saved in this form.</div>
+                          <div style={{ color: "#10243A", fontSize: 13.5, lineHeight: 1.5, fontWeight: 750 }}>
+                            {writingAssistance.suggestion_text}
+                          </div>
+                        </div>
+                        <div style={{ marginTop: 10, ...ownerActionGrid(isCompact) }}>
+                          <StableButton
+                            type="button"
+                            onClick={applyWritingSuggestion}
+                            disabled={diaryNote !== safeStr(writingAssistance.original_text)}
+                            stableHeight={isCompact ? 46 : 42}
+                            debugId="shop-assets.diary.writing-assistance.apply"
+                          >
+                            Apply to draft
+                          </StableButton>
+                          {writingRestoreState ? (
+                            <SecondaryButton
+                              onClick={restoreWritingOriginal}
+                              stableHeight={isCompact ? 46 : 42}
+                              debugId="shop-assets.diary.writing-assistance.restore-original"
+                            >
+                              Restore original
+                            </SecondaryButton>
+                          ) : null}
+                          {writingRestoreState?.newerDraft ? (
+                            <SecondaryButton
+                              onClick={restoreNewerWritingDraft}
+                              stableHeight={isCompact ? 46 : 42}
+                              debugId="shop-assets.diary.writing-assistance.restore-newer"
+                            >
+                              Restore newer edits
+                            </SecondaryButton>
+                          ) : null}
+                        </div>
+                        {diaryNote !== safeStr(writingAssistance.original_text) && !writingRestoreState ? (
+                          <div style={{ marginTop: 8, ...helperText(), color: "#8A4B08" }}>
+                            Your draft changed after this suggestion was prepared, so GSN will not replace it.
+                          </div>
+                        ) : null}
+                      </>
+                    ) : (
+                      <div style={{ marginTop: 7, ...helperText(), fontSize: 12.5 }}>
+                        {writingAssistance.status === "unknown"
+                          ? "Retry checks this same request. Your original draft remains unchanged."
+                          : writingAssistance.status === "rejected"
+                          ? "The suggestion may have changed a price, condition, availability, delivery detail, or other meaning."
+                          : "Keep editing your original draft or try again later."}
+                      </div>
+                    )}
+                  </div>
+                ) : null}
               </div>
               <VoiceNoteRecorder
                 value={diaryVoice}

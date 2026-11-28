@@ -7276,6 +7276,30 @@ export async function createShopDiaryEntry(payload: {
   return httpJson("/shop-diaries", "POST", payload);
 }
 
+export type ShopUpdateWritingAssistanceResult = {
+  attempt_id: number;
+  client_request_id: string;
+  source_fingerprint: string;
+  status: "reserved" | "succeeded" | "rejected" | "failed" | "unknown" | "expired" | string;
+  original_text?: string | null;
+  suggestion_text?: string | null;
+  rejection_code?: string | null;
+  provider: string;
+  provider_attempt_count: number;
+  duplicate: boolean;
+  publishes_automatically: false;
+  member_charge?: null;
+  expires_at?: string | null;
+};
+
+export async function requestShopUpdateWritingAssistance(payload: {
+  shop_id: number;
+  client_request_id: string;
+  original_text: string;
+}): Promise<ShopUpdateWritingAssistanceResult> {
+  return httpJson("/shop-diaries/writing-assistance", "POST", payload);
+}
+
 async function uploadShopVoice(
   path: string,
   audio: File
