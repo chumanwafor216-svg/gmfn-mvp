@@ -31,6 +31,10 @@ const accepted = new Map([
     "/shop/GSN-U-ACCEPTSELLER?product_id=141&clan_id=1&gsn_purchase=buy_now&gsn_source=shop",
   ],
   [" /shop/seller_1-uk/?product_id=9 ", "/shop/seller_1-uk/?product_id=9"],
+  [
+    "/vault/MWUQ3UMkIyC7WOwJyhYTNngkJMr_P9Lq?candidate=6afb1b3e",
+    "/vault/MWUQ3UMkIyC7WOwJyhYTNngkJMr_P9Lq?candidate=6afb1b3e",
+  ],
 ]);
 
 for (const [input, expected] of accepted) {
@@ -46,6 +50,10 @@ for (const input of [
   "/shop/seller/products",
   "/shop/seller%2Fproducts",
   "/shop/seller\\products",
+  "/vault",
+  "/vault/token/products",
+  "/vault/token%2Fproducts",
+  "/vault/token\\products",
   "shop/seller",
 ]) {
   assert.equal(safeTarget(input), "", `Expected unsafe or unsupported target to be rejected: ${input}`);

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -13,6 +14,7 @@ from app.db.models import (
     ClanMembership,
     MarketplaceProduct,
     MarketplaceRequest,
+    MarketplaceRequestActivity,
     MarketplaceShop,
     OpportunityRelayRun,
     User,
@@ -30,6 +32,7 @@ REASON_PRODUCT_TITLE_MATCH = "PRODUCT_TITLE_MATCH"
 REASON_PRODUCT_DESCRIPTION_MATCH = "PRODUCT_DESCRIPTION_MATCH"
 REASON_SHOP_CONTEXT_MATCH = "SHOP_CONTEXT_MATCH"
 REASON_RELEVANCE_RELIABLE = "RELEVANCE_RELIABLE"
+REASON_PERSISTED_PURCHASE_INTENTION = "PERSISTED_PURCHASE_INTENTION"
 
 PRODUCT_VISIBILITY_COMMUNITY = "community_visible"
 PRODUCT_VISIBLE_MODES = {PRODUCT_VISIBILITY_COMMUNITY, "community", "public"}
@@ -281,21 +284,29 @@ def resolve_demand_supply_trade_handoff(
         return None
 
     product, shop = row
-    if not _is_active_visible_supply(product=product, shop=shop):
-        return None
-
-    relay_authorized = int(product.clan_id or 0) in _relay_authorized_target_clan_ids_for_demand(
+    match, has_persisted_purchase_intention = _persisted_purchase_intention_match(
         db,
-        demand=demand,
-        current_user_id=visibility_user_id,
-    )
-    match = _build_match_for_supply_clan(
         demand=demand,
         product=product,
         shop=shop,
-        supply_clan_id=int(product.clan_id or 0),
-        relay_authorized=relay_authorized,
     )
+    if (
+        not match
+        and not has_persisted_purchase_intention
+        and _is_active_visible_supply(product=product, shop=shop)
+    ):
+        relay_authorized = int(product.clan_id or 0) in _relay_authorized_target_clan_ids_for_demand(
+            db,
+            demand=demand,
+            current_user_id=visibility_user_id,
+        )
+        match = _build_match_for_supply_clan(
+            demand=demand,
+            product=product,
+            shop=shop,
+            supply_clan_id=int(product.clan_id or 0),
+            relay_authorized=relay_authorized,
+        )
     if not match:
         return None
 
@@ -313,6 +324,89 @@ def resolve_demand_supply_trade_handoff(
         return None
     return handoff
 
+
+def _persisted_purchase_intention_match(
+    db: Session,
+    *,
+    demand: MarketplaceRequest,
+    product: MarketplaceProduct,
+    shop: MarketplaceShop,
+) -> tuple[DemandSupplyMatch | None, bool]:
+    activity = (
+        db.query(MarketplaceRequestActivity)
+        .filter(
+            MarketplaceRequestActivity.marketplace_request_id == int(demand.id),
+            MarketplaceRequestActivity.actor_user_id == int(demand.user_id),
+            MarketplaceRequestActivity.event_type == "purchase_intention_created",
+        )
+        .order_by(
+            MarketplaceRequestActivity.created_at.desc(),
+            MarketplaceRequestActivity.id.desc(),
+        )
+        .first()
+    )
+    if not activity:
+        return None, False
+    detail = _clean_text(getattr(activity, "detail", None))
+    prefix = "purchase_intention:v1:"
+    if not detail.startswith(prefix):
+        return None, False
+    if (
+        not bool(getattr(product, "is_active", False))
+        or not bool(getattr(shop, "is_active", False))
+        or int(getattr(product, "shop_id", 0) or 0) != int(getattr(shop, "id", 0) or 0)
+        or int(getattr(product, "clan_id", 0) or 0) != int(getattr(shop, "clan_id", 0) or 0)
+        or int(getattr(demand, "clan_id", 0) or 0) != int(getattr(product, "clan_id", 0) or 0)
+        or int(getattr(product, "seller_user_id", 0) or 0)
+        != int(getattr(shop, "owner_user_id", 0) or 0)
+    ):
+        return None, True
+
+    try:
+        payload = json.loads(detail[len(prefix):])
+        selected_product_id = int(payload.get("product_id") or 0)
+        selected_shop_id = int(payload.get("shop_id") or 0)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return None, True
+    origin_source = _clean_text(payload.get("origin_source")).lower()
+    if (
+        selected_product_id != int(product.id)
+        or selected_shop_id != int(shop.id)
+        or not re.fullmatch(r"[a-z][a-z0-9_]{1,31}", origin_source)
+        or _clean_text(payload.get("status")).lower() != "purchase_requested"
+    ):
+        return None, True
+
+    reason_codes = (
+        REASON_SAME_COMMUNITY,
+        REASON_LIVE_DEMAND,
+        REASON_ACTIVE_SUPPLY,
+        REASON_LISTED_OFFERING,
+        REASON_AVAILABILITY_UNCONFIRMED,
+        REASON_PERSISTED_PURCHASE_INTENTION,
+        f"{origin_source.upper()}_ORIGIN",
+    )
+    return (
+        DemandSupplyMatch(
+            demand_id=int(demand.id),
+            product_id=int(product.id),
+            shop_id=int(shop.id),
+            clan_id=int(product.clan_id),
+            demand_category=_clean_text(getattr(demand, "category", None)) or None,
+            demand_area=_clean_text(getattr(demand, "area", None)) or None,
+            product_title=_clean_text(getattr(product, "name", None)) or "Marketplace item",
+            shop_name=_clean_text(getattr(shop, "name", None)) or "Marketplace shop",
+            listed_price=(
+                str(getattr(product, "price", None))
+                if getattr(product, "price", None) is not None
+                else None
+            ),
+            currency=_clean_text(getattr(product, "currency", None)) or None,
+            reason_codes=reason_codes,
+            created_at=getattr(product, "created_at", None),
+        ),
+        True,
+    )
 
 def find_relay_supply_target_candidates(
     db: Session,

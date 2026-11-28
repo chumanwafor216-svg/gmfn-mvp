@@ -561,8 +561,8 @@ assertContains(
 
 assertContains(
   "src/lib/nav.ts",
-  /safeAuthenticatedReturnTarget[\s\S]*?isSafeInternalPath\(target\)[\s\S]*?target\.includes\("\\\\"\)[\s\S]*?pathname === "\/app"[\s\S]*?pathname\.startsWith\("\/app\/"\)[\s\S]*?isPublicShopTarget[\s\S]*?return `\$\{pathname\}\$\{parsed\.search\}\$\{parsed\.hash\}`/,
-  "Authenticated return targets must allow existing app routes and one exact Public Shop while rejecting external, malformed, or nested Shop paths."
+  /safeAuthenticatedReturnTarget[\s\S]*?isSafeInternalPath\(target\)[\s\S]*?target\.includes\("\\\\"\)[\s\S]*?pathname === "\/app"[\s\S]*?pathname\.startsWith\("\/app\/"\)[\s\S]*?isPublicShopTarget[\s\S]*?isVaultTarget[\s\S]*?return `\$\{pathname\}\$\{parsed\.search\}\$\{parsed\.hash\}`/,
+  "Authenticated return targets must allow existing app routes, one exact Public Shop, and one exact signed Vault path while rejecting external, malformed, or nested public paths."
 );
 
 assertContains(

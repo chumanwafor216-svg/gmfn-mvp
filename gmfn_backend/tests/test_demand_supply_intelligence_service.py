@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -883,6 +884,152 @@ def test_demand_supply_trade_handoff_rejects_tampered_or_inaccessible_context(cl
     assert _table_count("protected_trade_records") == 0
     assert _table_count("trust_events") == 0
 
+
+def test_persisted_vault_purchase_intention_allows_exact_private_trade_handoff(
+    client,
+    override_current_user_user,
+):
+    _seed_base()
+    _seed_request(
+        request_id=64,
+        title="Purchase request: Private Plumbing Vault",
+        description=(
+            "Purchase request: Private Plumbing Vault\n"
+            "Shop: Blessed Plumbing Shop\n"
+            "Quantity: 2\n"
+            "Fulfilment: Collection\n"
+            "[GSN_VISIBILITY_SCOPE:protected_target] @GSN-U-SELLER"
+        ),
+        category="buying",
+    )
+    detail = "purchase_intention:v1:" + json.dumps(
+        {
+            "product_id": 104,
+            "shop_id": 10,
+            "intent_type": "buy_now",
+            "quantity": 2,
+            "fulfilment_method": "collection",
+            "origin_source": "vault",
+            "status": "purchase_requested",
+            "unit_price": "12000",
+            "currency": "NGN",
+        },
+        separators=(",", ":"),
+    )
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_request_activities (
+                    marketplace_request_id, actor_user_id, event_type, detail, created_at
+                ) VALUES (
+                    64, 1, 'purchase_intention_created', :detail, CURRENT_TIMESTAMP
+                )
+                """
+            ),
+            {"detail": detail},
+        )
+
+    app.dependency_overrides[get_current_user] = lambda: Obj(
+        id=2,
+        email="seller@example.com",
+        role="user",
+    )
+    handoff_response = client.get(
+        "/marketplace/requests/64/supply-matches/104/trade-handoff?shop_id=10"
+    )
+    assert handoff_response.status_code == 200, handoff_response.text
+    handoff = handoff_response.json()
+    assert handoff["product_id"] == 104
+    assert handoff["shop_id"] == 10
+    assert handoff["reason_codes"][-2:] == [
+        "PERSISTED_PURCHASE_INTENTION",
+        "VAULT_ORIGIN",
+    ]
+    assert _table_count("protected_trade_records") == 0
+
+    created = client.post(
+        "/protected-trades",
+        json={
+            "clan_id": 1,
+            "participant_role": "seller",
+            "source_demand_id": 64,
+            "source_match_product_id": 104,
+            "source_match_shop_id": 10,
+            "source_match_reason_codes": handoff["reason_codes"],
+            "item_title": handoff["item_title"],
+            "terms_summary": "Collection place and time must be confirmed in the private conversation.",
+            "currency": "NGN",
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["buyer_user_id"] == 1
+    assert created.json()["seller_user_id"] == 2
+    assert created.json()["product_id"] == 104
+    assert _table_count("protected_trade_records") == 1
+
+
+def test_persisted_vault_purchase_intention_rejects_tampering_and_nonparticipants(
+    client,
+    override_current_user_user,
+):
+    _seed_base()
+    _seed_request(
+        request_id=65,
+        title="Purchase request: Private Plumbing Vault",
+        description="[GSN_VISIBILITY_SCOPE:protected_target] @GSN-U-SELLER",
+        category="buying",
+    )
+    detail = "purchase_intention:v1:" + json.dumps(
+        {
+            "product_id": 104,
+            "shop_id": 10,
+            "intent_type": "buy_now",
+            "quantity": 1,
+            "fulfilment_method": "collection",
+            "origin_source": "vault",
+            "status": "purchase_requested",
+        },
+        separators=(",", ":"),
+    )
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_request_activities (
+                    marketplace_request_id, actor_user_id, event_type, detail, created_at
+                ) VALUES (
+                    65, 1, 'purchase_intention_created', :detail, CURRENT_TIMESTAMP
+                )
+                """
+            ),
+            {"detail": detail},
+        )
+
+    app.dependency_overrides[get_current_user] = lambda: Obj(
+        id=5,
+        email="other@example.com",
+        role="user",
+    )
+    nonparticipant = client.get(
+        "/marketplace/requests/65/supply-matches/104/trade-handoff?shop_id=10"
+    )
+    assert nonparticipant.status_code == 404, nonparticipant.text
+
+    app.dependency_overrides[get_current_user] = lambda: Obj(
+        id=2,
+        email="seller@example.com",
+        role="user",
+    )
+    wrong_product = client.get(
+        "/marketplace/requests/65/supply-matches/100/trade-handoff?shop_id=10"
+    )
+    assert wrong_product.status_code == 404, wrong_product.text
+    wrong_shop = client.get(
+        "/marketplace/requests/65/supply-matches/104/trade-handoff?shop_id=11"
+    )
+    assert wrong_shop.status_code == 404, wrong_shop.text
+    assert _table_count("protected_trade_records") == 0
 
 
 def test_demand_supply_seller_contact_is_requester_only_and_read_only(

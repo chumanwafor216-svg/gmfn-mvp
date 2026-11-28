@@ -35,7 +35,8 @@ export function safeAuthenticatedReturnTarget(value: unknown): string {
     const pathname = parsed.pathname;
     const isAppTarget = pathname === "/app" || pathname.startsWith("/app/");
     const isPublicShopTarget = /^\/shop\/[A-Za-z0-9_-]+\/?$/.test(pathname);
-    if (!isAppTarget && !isPublicShopTarget) return "";
+    const isVaultTarget = /^\/vault\/[A-Za-z0-9_-]+\/?$/.test(pathname);
+    if (!isAppTarget && !isPublicShopTarget && !isVaultTarget) return "";
 
     return `${pathname}${parsed.search}${parsed.hash}`;
   } catch {
