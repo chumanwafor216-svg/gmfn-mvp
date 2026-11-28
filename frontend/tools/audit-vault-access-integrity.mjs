@@ -17,6 +17,10 @@ const source = Object.fromEntries(
   ])
 );
 const findings = [];
+const vaultAccessNormalizer = source.api.slice(
+  source.api.indexOf("function normalizeVaultAccessView"),
+  source.api.indexOf("export async function createVaultShopAccessLink")
+);
 
 function assertContains(fileKey, pattern, message) {
   if (pattern.test(source[fileKey])) return;
@@ -56,6 +60,22 @@ assertContains(
   "the content-opening request must return a normalized Vault view"
 );
 assertContains(
+  "api",
+  /export async function resumeVaultShopAccess/,
+  "authenticated Vault continuation must have an explicit resume API"
+);
+assertContains(
+  "api",
+  /purchase_access_token/,
+  "authenticated Vault continuation must return a buyer-bound purchase proof"
+);
+if (/viewsUsed >= maxViews/.test(vaultAccessNormalizer)) {
+  findings.push(
+    files.api +
+      ": the access-view normalizer must not erase a successful final allowed Vault opening"
+  );
+}
+assertContains(
   "access",
   /const res = await recordVaultShopAccessOpen\(token\)/,
   "the public Vault page must consume a view before rendering content"
@@ -64,6 +84,36 @@ assertNotContains(
   "access",
   /getVaultShopAccessView\(token\)/,
   "the public Vault page must not fetch private content through the metadata route"
+);
+assertContains(
+  "access",
+  /\/login\?next=\$\{encodeURIComponent\(returnPath\)\}/,
+  "Vault purchase intent must return to the exact opened link after sign-in"
+);
+assertContains(
+  "access",
+  /origin_source: "vault"/,
+  "the reused commerce request must retain Vault attribution"
+);
+assertContains(
+  "access",
+  /vault_purchase_access_token: purchaseAccessToken/,
+  "the write must carry the freshly revalidated buyer-bound proof"
+);
+assertContains(
+  "access",
+  /Sending this request is not an agreement/,
+  "the compact confirmation must separate request, agreement and payment"
+);
+assertContains(
+  "access",
+  /Confirm request/,
+  "sign-in and confirmation-card opening must not auto-write the request"
+);
+assertNotContains(
+  "access",
+  /whatsapp|wa\.me/i,
+  "Vault purchase recovery must not divert to WhatsApp"
 );
 assertContains(
   "control",

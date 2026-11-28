@@ -1,4 +1,14 @@
 # Active Handoff Notes
+## Vault commerce continuation local candidate - 2026-11-28
+
+- Preserved baseline `074249d3aabae65e84131992106d27ff3f047eb0` on `codex/vault-commerce-20261128`. This is a local implementation only; no push, merge, migration, production write, Render trigger or deployment is authorised or performed.
+- A successfully opened exact private Vault offer now uses `Request to buy` when priced or `Request quote` when unpriced. It preserves quantity, fulfilment and one stable request identity through sign-in, reopens a write-free check and writes only after explicit `Confirm request`.
+- The public open issues a short-lived signed continuation scoped to the exact link, block, product and Shop. Authenticated resume consumes no additional view and issues a short-lived buyer-bound purchase proof. The purchase route revalidates buyer, exact scope, revocation, link expiry, product/block/Shop state, Community Domain policy and entitlement immediately before reusing the existing Demand Box transaction engine.
+- The final allowed view remains visible and can complete its bounded continuation; a later open is exhausted. Revocation and other live-state failures still stop continuation. Vault attribution is stored in existing purchase activity, while signed continuation/purchase tokens are not persisted there.
+- Replay with the same client request identity returns one request, one initial private thread and one actionable seller notification. The existing Trade Record, seller banking, payment reporting and fulfilment lifecycle remain unchanged. There is no schema, migration, new messaging engine, payment guarantee or inspection guarantee.
+- Honest boundary: the Vault URL remains a bearer invitation, not a named-recipient invitation. The commercial continuation becomes bound only after a member signs in.
+- Passed: 11 focused Vault/purchase tests, Vault access integrity audit, Python compilation, `git diff --check`, TypeScript and Vite production build (`339 modules`). Physical two-account phone acceptance remains pending and is not claimed.
+
 ## Community Demand Box matched-product sales-first local candidate - 2026-11-27
 
 - Preserved base `0a42bffc5a3a7e868f9bb66988239b13f2a1430a` on `codex/demand-box-complete-journey-20261126`. AI and writing-assistance work are suspended. No push, merge, migration, production write or deployment is authorised by this batch.

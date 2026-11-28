@@ -216,6 +216,11 @@ class MarketplacePurchaseIntentionCreate(BaseModel):
     )
     origin_campaign_id: Optional[int] = Field(default=None, ge=1)
     origin_broadcast_id: Optional[int] = Field(default=None, ge=1)
+    vault_purchase_access_token: Optional[str] = Field(
+        default=None,
+        min_length=20,
+        max_length=4096,
+    )
     start_new_transaction: bool = False
     note: Optional[str] = Field(default=None, max_length=1000)
 
@@ -237,6 +242,7 @@ class MarketplacePurchaseIntentionCreate(BaseModel):
         "intent_type",
         "fulfilment_method",
         "origin_source",
+        "vault_purchase_access_token",
         "note",
         mode="before",
     )

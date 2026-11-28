@@ -1,16 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import ExplainToggle from "../components/ExplainToggle";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import SpotlightMediaFrame from "../components/SpotlightMediaFrame";
-import { StableCtaLink } from "../components/StableButton";
+import { StableButton, StableCtaLink } from "../components/StableButton";
 import {
   TrustPaperAuthorityStrip,
   TrustPaperSecurityNote,
   TrustPaperWatermark,
 } from "../components/TrustPaperMarks";
 import {
+  createMarketplacePurchaseIntention,
+  getAccessToken,
   recordVaultShopAccessOpen,
+  resumeVaultShopAccess,
   type VaultShopAccessProduct,
   type VaultShopAccessView,
 } from "../lib/api";
@@ -18,8 +21,94 @@ import { publicShopPath } from "../lib/publicLinks";
 
 type NoticeTone = "error" | "info";
 
+type VaultPurchaseDraft = {
+  vaultToken: string;
+  productId: number;
+  shopId: number;
+  clanId: number | null;
+  intentType: "buy_now" | "request_quote";
+  quantity: number;
+  fulfilmentMethod: "collection" | "delivery" | "on_request";
+  clientRequestId: string;
+  continuationToken: string;
+  purchaseAccessToken: string | null;
+};
+
+const VAULT_PURCHASE_DRAFT_KEY = "gsn.vault.purchase-draft.v1";
+
 function safeStr(value: unknown): string {
   return String(value ?? "").trim();
+}
+
+function positiveNumber(value: unknown): number | null {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function newVaultPurchaseRequestId(productId: number): string {
+  const randomPart =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : Date.now() + "-" + Math.random().toString(36).slice(2, 12);
+  return ("vault-purchase-" + productId + "-" + randomPart).slice(0, 80);
+}
+
+function readVaultPurchaseDraft(vaultToken: string): VaultPurchaseDraft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const parsed = JSON.parse(
+      window.sessionStorage.getItem(VAULT_PURCHASE_DRAFT_KEY) || "null"
+    );
+    const productId = positiveNumber(parsed?.productId);
+    const shopId = positiveNumber(parsed?.shopId);
+    const quantity = positiveNumber(parsed?.quantity);
+    const continuationToken = safeStr(parsed?.continuationToken);
+    const clientRequestId = safeStr(parsed?.clientRequestId);
+    if (
+      safeStr(parsed?.vaultToken) !== vaultToken ||
+      !productId ||
+      !shopId ||
+      !quantity ||
+      !continuationToken ||
+      clientRequestId.length < 8
+    ) {
+      return null;
+    }
+    return {
+      vaultToken,
+      productId,
+      shopId,
+      clanId: positiveNumber(parsed?.clanId),
+      intentType:
+        parsed?.intentType === "request_quote" ? "request_quote" : "buy_now",
+      quantity: Math.min(quantity, 99),
+      fulfilmentMethod: ["collection", "delivery", "on_request"].includes(
+        parsed?.fulfilmentMethod
+      )
+        ? parsed.fulfilmentMethod
+        : "collection",
+      clientRequestId,
+      continuationToken,
+      purchaseAccessToken: safeStr(parsed?.purchaseAccessToken) || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeVaultPurchaseDraft(draft: VaultPurchaseDraft | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (!draft) {
+      window.sessionStorage.removeItem(VAULT_PURCHASE_DRAFT_KEY);
+      return;
+    }
+    window.sessionStorage.setItem(
+      VAULT_PURCHASE_DRAFT_KEY,
+      JSON.stringify(draft)
+    );
+  } catch {
+  }
 }
 
 function firstTruthy(...values: unknown[]): string {
@@ -240,10 +329,16 @@ function productPriceText(product: VaultShopAccessProduct): string {
 export default function ShopAccessPage() {
   const params = useParams<{ token?: string }>();
   const token = safeStr(params.token);
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const [loading, setLoading] = useState(true);
   const [errorText, setErrorText] = useState("");
   const [view, setView] = useState<VaultShopAccessView | null>(null);
+  const [purchaseDraft, setPurchaseDraft] =
+    useState<VaultPurchaseDraft | null>(null);
+  const [purchaseBusy, setPurchaseBusy] = useState(false);
+  const [purchaseNotice, setPurchaseNotice] = useState("");
   const accessLoadSeqRef = useRef(0);
   const accessLoadContextRef = useRef("");
 
@@ -281,8 +376,27 @@ export default function ShopAccessPage() {
       setView(null);
 
       try {
+        const savedDraft = readVaultPurchaseDraft(token);
+        if (getAccessToken() && savedDraft) {
+          const resumed = await resumeVaultShopAccess(
+            token,
+            savedDraft.continuationToken
+          );
+          if (!isCurrentAccessLoad()) return;
+          const resumedDraft = {
+            ...savedDraft,
+            purchaseAccessToken:
+              safeStr(resumed?.purchase_access_token) || null,
+          };
+          writeVaultPurchaseDraft(resumedDraft);
+          setPurchaseDraft(resumedDraft);
+          setView(resumed || null);
+          return;
+        }
+
         const res = await recordVaultShopAccessOpen(token);
         if (!isCurrentAccessLoad()) return;
+        setPurchaseDraft(savedDraft);
         setView(res || null);
 
         const nextStatus = safeStr(res?.status).toLowerCase();
@@ -300,7 +414,11 @@ export default function ShopAccessPage() {
         if (!isCurrentAccessLoad()) return;
         setView(null);
         setErrorText(
-          safeStr(err?.message) || "This Vault access link could not be opened."
+          (safeStr(err?.message) ||
+            "This Vault access link could not be opened.") +
+            (readVaultPurchaseDraft(token)
+              ? " Your saved request was not submitted. Ask the sender for a fresh Vault link if this access has expired or been withdrawn."
+              : "")
         );
       } finally {
         if (isCurrentAccessLoad()) setLoading(false);
@@ -337,6 +455,142 @@ export default function ShopAccessPage() {
       `Watermark: ${policy.watermark_enabled === false ? "Off" : "On"}`,
     ];
   }, [view]);
+
+  function updateVaultPurchaseDraft(
+    update: Partial<
+      Pick<VaultPurchaseDraft, "quantity" | "fulfilmentMethod">
+    >
+  ) {
+    setPurchaseDraft((current) => {
+      if (!current) return current;
+      const next = { ...current, ...update };
+      writeVaultPurchaseDraft(next);
+      return next;
+    });
+  }
+
+  async function beginVaultPurchase(product: VaultShopAccessProduct) {
+    const productId = positiveNumber(product?.id);
+    const shopId = positiveNumber(product?.shop_id || view?.shop_id);
+    const clanId = positiveNumber(product?.clan_id);
+    const continuationToken = safeStr(
+      view?.transaction_continuation_token ||
+        purchaseDraft?.continuationToken
+    );
+    if (!productId || !shopId || !continuationToken) {
+      setPurchaseNotice(
+        "GSN could not revalidate this exact private offer. Ask the sender for a fresh Vault link."
+      );
+      return;
+    }
+
+    const intentType = safeStr(product?.price)
+      ? "buy_now"
+      : "request_quote";
+    const saved = readVaultPurchaseDraft(token);
+    const draft: VaultPurchaseDraft =
+      saved &&
+      saved.productId === productId &&
+      saved.shopId === shopId &&
+      saved.intentType === intentType
+        ? saved
+        : {
+            vaultToken: token,
+            productId,
+            shopId,
+            clanId,
+            intentType,
+            quantity: 1,
+            fulfilmentMethod:
+              intentType === "request_quote" ? "on_request" : "collection",
+            clientRequestId: newVaultPurchaseRequestId(productId),
+            continuationToken,
+            purchaseAccessToken: null,
+          };
+    writeVaultPurchaseDraft(draft);
+    setPurchaseDraft(draft);
+    setPurchaseNotice("");
+
+    if (!getAccessToken()) {
+      const returnPath = location.pathname + location.search;
+      navigate(`/login?next=${encodeURIComponent(returnPath)}`);
+      return;
+    }
+
+    setPurchaseBusy(true);
+    try {
+      const resumed = await resumeVaultShopAccess(
+        token,
+        draft.continuationToken
+      );
+      const next = {
+        ...draft,
+        purchaseAccessToken:
+          safeStr(resumed?.purchase_access_token) || null,
+      };
+      writeVaultPurchaseDraft(next);
+      setPurchaseDraft(next);
+      setView(resumed);
+    } catch (error: any) {
+      setPurchaseNotice(
+        (safeStr(error?.message) ||
+          "GSN could not revalidate this private offer.") +
+          " Your choices are still saved. Ask the sender for a fresh link if access has expired or been withdrawn."
+      );
+    } finally {
+      setPurchaseBusy(false);
+    }
+  }
+
+  async function submitVaultPurchase(product: VaultShopAccessProduct) {
+    const draft = purchaseDraft;
+    if (!draft || purchaseBusy || !getAccessToken()) return;
+    setPurchaseBusy(true);
+    setPurchaseNotice("");
+    try {
+      const resumed = await resumeVaultShopAccess(
+        token,
+        draft.continuationToken
+      );
+      const purchaseAccessToken = safeStr(
+        resumed?.purchase_access_token
+      );
+      if (!purchaseAccessToken) {
+        throw new Error("GSN could not confirm private purchase access.");
+      }
+      const created = await createMarketplacePurchaseIntention({
+        product_id: draft.productId,
+        shop_id: draft.shopId,
+        clan_id: draft.clanId,
+        client_request_id: draft.clientRequestId,
+        intent_type: draft.intentType,
+        quantity: draft.quantity,
+        fulfilment_method: draft.fulfilmentMethod,
+        origin_source: "vault",
+        vault_purchase_access_token: purchaseAccessToken,
+      });
+      writeVaultPurchaseDraft(null);
+      setPurchaseDraft(null);
+      navigate(
+        `/app/demand-box?demand_id=${created.id}&queue=mine&focus=conversation`,
+        {
+          state: {
+            originPath: location.pathname + location.search,
+            originSource: "vault",
+            productTitle: firstTruthy(product?.name, "Vault product"),
+          },
+        }
+      );
+    } catch (error: any) {
+      setPurchaseNotice(
+        (safeStr(error?.message) ||
+          "GSN could not record this purchase request right now.") +
+          " Your choices are still here. Retry will use the same request identity and will not intentionally create a duplicate."
+      );
+    } finally {
+      setPurchaseBusy(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -577,6 +831,12 @@ export default function ShopAccessPage() {
             </div>
           ) : null}
 
+          {purchaseNotice && !purchaseDraft ? (
+            <div role="alert" style={{ marginTop: 14, ...noticeCard("error") }}>
+              {purchaseNotice}
+            </div>
+          ) : null}
+
           <div
             style={{
               marginTop: 16,
@@ -598,6 +858,13 @@ export default function ShopAccessPage() {
                 const productImageUrl = resolveAssetSrc(product?.image_url);
                 const productVideoUrl = resolveAssetSrc(product?.video_url);
                 const productTitle = firstTruthy(product?.name, "Vault product");
+                const productId = positiveNumber(product?.id);
+                const isDraftProduct =
+                  Boolean(productId) &&
+                  purchaseDraft?.productId === productId;
+                const actionLabel = safeStr(product?.price)
+                  ? "Request to buy"
+                  : "Request quote";
 
                 return (
                   <div
@@ -705,6 +972,138 @@ export default function ShopAccessPage() {
                     >
                       {shopAccessIconText("wallet", productPriceText(product), 22)}
                     </div>
+
+                    <div style={{ marginTop: 14 }}>
+                      <StableButton
+                        kind="primary"
+                        fullWidth
+                        stableHeight={52}
+                        busy={purchaseBusy && isDraftProduct}
+                        busyLabel="Checking private access..."
+                        debugId={`shop-access.product.${productId || index}.purchase`}
+                        onClick={() => beginVaultPurchase(product)}
+                      >
+                        {shopAccessIconText("cart", actionLabel, 22)}
+                      </StableButton>
+                    </div>
+
+                    {isDraftProduct && purchaseDraft ? (
+                      <div
+                        style={{
+                          marginTop: 14,
+                          ...innerCard("#F8FBFF"),
+                          color: "#0B1F33",
+                        }}
+                      >
+                        <div style={{ fontSize: 17, fontWeight: 950 }}>
+                          Check before sending
+                        </div>
+                        <div style={{ marginTop: 6, ...helperText() }}>
+                          Confirm this exact private offer, then send one private
+                          request to the seller.
+                        </div>
+                        <div
+                          style={{
+                            marginTop: 12,
+                            display: "grid",
+                            gridTemplateColumns:
+                              "repeat(auto-fit, minmax(150px, 1fr))",
+                            gap: 10,
+                          }}
+                        >
+                          <label style={{ display: "grid", gap: 6 }}>
+                            <span style={{ fontSize: 13, fontWeight: 900 }}>
+                              Quantity
+                            </span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={99}
+                              value={purchaseDraft.quantity}
+                              onChange={(event) =>
+                                updateVaultPurchaseDraft({
+                                  quantity: Math.max(
+                                    1,
+                                    Math.min(
+                                      99,
+                                      Number(event.target.value) || 1
+                                    )
+                                  ),
+                                })
+                              }
+                              style={{
+                                minHeight: 48,
+                                borderRadius: 12,
+                                border: "1px solid rgba(11,31,51,0.18)",
+                                padding: "0 12px",
+                                fontSize: 16,
+                              }}
+                            />
+                          </label>
+                          <label style={{ display: "grid", gap: 6 }}>
+                            <span style={{ fontSize: 13, fontWeight: 900 }}>
+                              Fulfilment
+                            </span>
+                            <select
+                              value={purchaseDraft.fulfilmentMethod}
+                              onChange={(event) =>
+                                updateVaultPurchaseDraft({
+                                  fulfilmentMethod: event.target.value as
+                                    | "collection"
+                                    | "delivery"
+                                    | "on_request",
+                                })
+                              }
+                              style={{
+                                minHeight: 48,
+                                borderRadius: 12,
+                                border: "1px solid rgba(11,31,51,0.18)",
+                                padding: "0 12px",
+                                fontSize: 16,
+                                background: "#FFFFFF",
+                              }}
+                            >
+                              <option value="collection">Collection</option>
+                              <option value="delivery">Delivery</option>
+                              <option value="on_request">To be agreed</option>
+                            </select>
+                          </label>
+                        </div>
+                        <div style={{ marginTop: 10, ...helperText(), fontSize: 13 }}>
+                          Sending this request is not an agreement. Any later
+                          agreement is not payment, and a payment report is not
+                          bank verification.
+                        </div>
+                        {purchaseNotice ? (
+                          <div
+                            role="alert"
+                            style={{
+                              marginTop: 10,
+                              color: "#991B1B",
+                              fontSize: 13,
+                              lineHeight: 1.55,
+                              fontWeight: 750,
+                            }}
+                          >
+                            {purchaseNotice}
+                          </div>
+                        ) : null}
+                        <div style={{ marginTop: 12 }}>
+                          <StableButton
+                            kind="primary"
+                            fullWidth
+                            stableHeight={52}
+                            busy={purchaseBusy}
+                            busyLabel="Sending request..."
+                            disabled={!purchaseDraft.purchaseAccessToken}
+                            debugId={`shop-access.product.${productId || index}.confirm-purchase`}
+                            onClick={() => submitVaultPurchase(product)}
+                          >
+                            Confirm request
+                          </StableButton>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 );
               })

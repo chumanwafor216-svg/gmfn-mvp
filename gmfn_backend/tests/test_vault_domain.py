@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 from sqlalchemy import text
 
+from app.core.auth import get_current_user
 from app.db.database import engine
 from app.db.models import (
     CommunityDomain,
@@ -18,6 +20,7 @@ from app.db.models import (
     VaultOrder,
     VaultPrivateOffer,
 )
+from app.main import app
 
 
 def _future(days: int = 30) -> datetime:
@@ -215,6 +218,32 @@ def _seed_private_vault_product() -> None:
         )
 
 
+def _seed_vault_buyers() -> None:
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO users (
+                    id, email, hashed_password, display_name, role, gmfn_id
+                ) VALUES
+                    (2, 'vault-buyer@example.com', 'hashed', 'Vault Buyer', 'user', 'GSN-U-VAULTBUYER'),
+                    (3, 'vault-other@example.com', 'hashed', 'Other Buyer', 'user', 'GSN-U-VAULTOTHER')
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO clan_memberships (
+                    clan_id, user_id, role, personal_pool_balance
+                ) VALUES
+                    (1, 2, 'member', 0),
+                    (1, 3, 'member', 0)
+                """
+            )
+        )
+
+
 def test_vault_status_creates_blocks_and_syncs_legacy_entitlement(
     client,
     override_current_user_user,
@@ -238,7 +267,9 @@ def test_vault_status_creates_blocks_and_syncs_legacy_entitlement(
 def test_vault_access_link_requires_and_returns_one_active_block_scope(
     client,
     override_current_user_user,
+    monkeypatch,
 ):
+    monkeypatch.setenv("GMFN_SECRET_KEY", "pytest-vault-commerce-secret")
     _seed_vault_owner(entitlement_quantity=1)
     _seed_private_vault_product()
 
@@ -301,6 +332,172 @@ def test_vault_access_link_requires_and_returns_one_active_block_scope(
     with engine.begin() as conn:
         log_count = conn.execute(text("SELECT COUNT(*) FROM vault_access_logs")).scalar_one()
     assert log_count == 3
+
+
+def test_vault_purchase_continuation_is_exact_buyer_bound_and_idempotent(
+    client,
+    override_current_user_user,
+    monkeypatch,
+):
+    monkeypatch.setenv("GMFN_SECRET_KEY", "pytest-vault-commerce-secret")
+    _seed_vault_owner(entitlement_quantity=1)
+    _seed_private_vault_product()
+    _seed_vault_buyers()
+
+    created = client.post(
+        "/marketplace/shops/1/vault-access-links",
+        json={"product_id": 1, "max_views": 1},
+    )
+    assert created.status_code == 200, created.text
+    link = created.json()["item"]
+
+    opened = client.post(f"/marketplace/vault-access/{link['token']}/open")
+    assert opened.status_code == 200, opened.text
+    opened_body = opened.json()
+    assert opened_body["status"] == "active"
+    assert opened_body["views_used"] == 1
+    continuation_token = opened_body["transaction_continuation_token"]
+    assert continuation_token
+
+    exhausted = client.post(f"/marketplace/vault-access/{link['token']}/open")
+    assert exhausted.status_code == 200, exhausted.text
+    assert exhausted.json()["status"] == "exhausted"
+
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(
+        id=2,
+        email="vault-buyer@example.com",
+        role="user",
+        gmfn_id="GSN-U-VAULTBUYER",
+    )
+    resumed = client.post(
+        f"/marketplace/vault-access/{link['token']}/resume",
+        json={"continuation_token": continuation_token},
+    )
+    assert resumed.status_code == 200, resumed.text
+    purchase_token = resumed.json()["purchase_access_token"]
+    assert purchase_token
+
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(
+        id=3,
+        email="vault-other@example.com",
+        role="user",
+        gmfn_id="GSN-U-VAULTOTHER",
+    )
+    wrong_buyer = client.post(
+        "/marketplace/requests/product-purchase-intentions",
+        json={
+            "product_id": 1,
+            "shop_id": 1,
+            "clan_id": 1,
+            "client_request_id": "vault-purchase-wrong-buyer",
+            "intent_type": "buy_now",
+            "quantity": 1,
+            "fulfilment_method": "collection",
+            "origin_source": "vault",
+            "vault_purchase_access_token": purchase_token,
+        },
+    )
+    assert wrong_buyer.status_code == 403, wrong_buyer.text
+    assert "another member" in wrong_buyer.json()["detail"]
+
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(
+        id=2,
+        email="vault-buyer@example.com",
+        role="user",
+        gmfn_id="GSN-U-VAULTBUYER",
+    )
+    purchase_payload = {
+        "product_id": 1,
+        "shop_id": 1,
+        "clan_id": 1,
+        "client_request_id": "vault-purchase-exact-1001",
+        "intent_type": "buy_now",
+        "quantity": 2,
+        "fulfilment_method": "collection",
+        "origin_source": "vault",
+        "vault_purchase_access_token": purchase_token,
+    }
+    purchased = client.post(
+        "/marketplace/requests/product-purchase-intentions",
+        json=purchase_payload,
+    )
+    assert purchased.status_code == 200, purchased.text
+    replayed = client.post(
+        "/marketplace/requests/product-purchase-intentions",
+        json=purchase_payload,
+    )
+    assert replayed.status_code == 200, replayed.text
+    assert replayed.json()["id"] == purchased.json()["id"]
+    assert replayed.json()["purchase_continuation"]["reused_existing"] is True
+    assert purchased.json()["commercial_intent"]["origin_source"] == "vault"
+
+    request_id = int(purchased.json()["id"])
+    with engine.begin() as conn:
+        request_count = conn.execute(
+            text(
+                """
+                SELECT COUNT(*) FROM marketplace_requests
+                WHERE user_id = 2
+                  AND client_request_id = 'vault-purchase-exact-1001'
+                """
+            )
+        ).scalar_one()
+        response_count = conn.execute(
+            text(
+                """
+                SELECT COUNT(*) FROM marketplace_request_responses
+                WHERE marketplace_request_id = :request_id
+                """
+            ),
+            {"request_id": request_id},
+        ).scalar_one()
+        notification_count = conn.execute(
+            text(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE user_id = 1
+                  AND title = 'Private request for you'
+                  AND action_url LIKE '%focus=conversation'
+                """
+            )
+        ).scalar_one()
+        activity_detail = conn.execute(
+            text(
+                """
+                SELECT detail FROM marketplace_request_activities
+                WHERE marketplace_request_id = :request_id
+                  AND event_type = 'purchase_intention_created'
+                """
+            ),
+            {"request_id": request_id},
+        ).scalar_one()
+        conn.execute(
+            text(
+                """
+                UPDATE vault_access_links
+                SET status = 'revoked', revoked_at = CURRENT_TIMESTAMP
+                WHERE id = :link_id
+                """
+            ),
+            {"link_id": int(link["id"])},
+        )
+
+    assert request_count == 1
+    assert response_count == 1
+    assert notification_count == 1
+    assert '"origin_source":"vault"' in activity_detail
+    assert continuation_token not in activity_detail
+    assert purchase_token not in activity_detail
+
+    revoked_purchase = client.post(
+        "/marketplace/requests/product-purchase-intentions",
+        json={
+            **purchase_payload,
+            "client_request_id": "vault-purchase-after-revoke",
+        },
+    )
+    assert revoked_purchase.status_code == 403, revoked_purchase.text
+    assert "revoked" in revoked_purchase.json()["detail"]
 
 
 def test_vault_access_link_with_missing_product_scope_fails_closed(

@@ -59,6 +59,7 @@ from app.services.marketplace_shop_privacy_service import (
     project_shop_contact_fields,
     resolve_shop_privacy_decision,
 )
+from app.services.vault_access_service import resolve_vault_purchase_access
 from app.schemas.marketplace_requests import (
     DemandSupplyMatchesOut,
     DemandSupplyMatchOut,
@@ -1141,11 +1142,30 @@ def create_marketplace_purchase_intention(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    product = _require_visible_supply_for_intelligence(
-        db,
-        product_id=int(payload.product_id),
-        current_user_id=int(current_user.id),
-    )
+    if payload.origin_source == "vault":
+        try:
+            product = resolve_vault_purchase_access(
+                db,
+                purchase_access_token=_safe_text(
+                    payload.vault_purchase_access_token
+                ),
+                buyer_user_id=int(current_user.id),
+                product_id=int(payload.product_id),
+                shop_id=int(payload.shop_id),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+    else:
+        if payload.vault_purchase_access_token:
+            raise HTTPException(
+                status_code=400,
+                detail="Vault transaction access can only be used for a Vault request",
+            )
+        product = _require_visible_supply_for_intelligence(
+            db,
+            product_id=int(payload.product_id),
+            current_user_id=int(current_user.id),
+        )
     shop = db.get(MarketplaceShop, int(payload.shop_id))
     if (
         not shop

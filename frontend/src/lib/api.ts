@@ -10537,6 +10537,7 @@ export async function createMarketplacePurchaseIntention(payload: {
   origin_source: "shop" | "spotlight" | "vault" | "demand_box" | "business_demand";
   origin_campaign_id?: number | null;
   origin_broadcast_id?: number | null;
+  vault_purchase_access_token?: string | null;
   start_new_transaction?: boolean;
   note?: string;
 }): Promise<MarketplaceRequestItem> {
@@ -11140,6 +11141,9 @@ export type ExtendVaultShopAccessLinkInput = {
 
 export type VaultShopAccessProduct = {
   id?: number | string;
+  shop_id?: number | string;
+  clan_id?: number | string;
+  seller_user_id?: number | string;
   block_id?: number | string | null;
   vault_block_id?: number | string | null;
   name?: string | null;
@@ -11202,6 +11206,10 @@ export type VaultShopAccessView = {
   policy?: VaultAccessPolicy;
   disclaimer?: string | null;
   watermark_text?: string | null;
+  transaction_continuation_token?: string | null;
+  transaction_continuation_expires_at?: string | null;
+  purchase_access_token?: string | null;
+  purchase_access_expires_at?: string | null;
   raw?: any;
 };
 
@@ -11403,6 +11411,9 @@ function normalizeVaultAccessProduct(raw: any): VaultShopAccessProduct {
 
   return {
     id: src?.id ?? src?.product_id,
+    shop_id: src?.shop_id,
+    clan_id: src?.clan_id,
+    seller_user_id: src?.seller_user_id,
     block_id: src?.block_id ?? src?.vault_block_id ?? src?.vault_block?.id ?? null,
     vault_block_id: src?.vault_block_id ?? src?.block_id ?? src?.vault_block?.id ?? null,
     name: vaultFirstTruthy(src?.name, src?.title, src?.product_name),
@@ -11472,15 +11483,6 @@ function normalizeVaultAccessView(raw: any): VaultShopAccessView {
     if (Number.isFinite(d.getTime()) && d.getTime() < Date.now()) {
       status = "expired";
     }
-  }
-
-  if (
-    status === "active" &&
-    maxViews !== null &&
-    viewsUsed !== null &&
-    viewsUsed >= maxViews
-  ) {
-    status = "exhausted";
   }
 
   const rawProductRows = vaultRowsOf<any>(
@@ -11560,6 +11562,14 @@ function normalizeVaultAccessView(raw: any): VaultShopAccessView {
       shop?.watermark_text,
       vaultFirstTruthy(shop?.name, src?.code, src?.token)
     ),
+    transaction_continuation_token:
+      vaultFirstTruthy(src?.transaction_continuation_token) || null,
+    transaction_continuation_expires_at:
+      vaultFirstTruthy(src?.transaction_continuation_expires_at) || null,
+    purchase_access_token:
+      vaultFirstTruthy(src?.purchase_access_token) || null,
+    purchase_access_expires_at:
+      vaultFirstTruthy(src?.purchase_access_expires_at) || null,
     raw: raw,
   };
 }
@@ -11816,5 +11826,23 @@ export async function recordVaultShopAccessOpen(
     false
   );
 
+  return normalizeVaultAccessView(res);
+}
+
+export async function resumeVaultShopAccess(
+  token: string,
+  continuationToken: string
+): Promise<VaultShopAccessView> {
+  const safeToken = vaultSafeStr(token);
+  const res = await vaultTryJson<any>(
+    [
+      {
+        method: "POST",
+        path: `/marketplace/vault-access/${encodeURIComponent(safeToken)}/resume`,
+        body: { continuation_token: continuationToken },
+      },
+    ],
+    true
+  );
   return normalizeVaultAccessView(res);
 }

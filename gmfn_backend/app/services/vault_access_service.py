@@ -4,8 +4,10 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
+from jose import JWTError
 from sqlalchemy.orm import Session
 
+from app.core.security import create_access_token, decode_token
 from app.db.models import MarketplaceProduct, MarketplaceShop, VaultAccessLink, VaultBlock
 from app.services.community_domain_feature_policy import (
     COMMUNITY_DOMAIN_FEATURE_MODE_OFF,
@@ -21,6 +23,9 @@ from app.services.vault_domain_service import (
 FEATURE_VAULT_SLOT = "vault_slot"
 VISIBILITY_VAULT = "vault_private"
 DEFAULT_LINK_EXPIRY_HOURS = 72
+VAULT_TRANSACTION_TOKEN_MINUTES = 60
+VAULT_OPEN_CONTINUATION_TOKEN_TYPE = "vault_open_continuation"
+VAULT_PURCHASE_ACCESS_TOKEN_TYPE = "vault_purchase_access"
 
 
 def _now_utc() -> datetime:
@@ -82,6 +87,7 @@ def _link_status(
     *,
     link: VaultAccessLink,
     shop: Optional[MarketplaceShop] = None,
+    ignore_view_limit: bool = False,
 ) -> str:
     current_time = _now_utc()
 
@@ -95,7 +101,7 @@ def _link_status(
 
     max_views = getattr(link, "max_views", None)
     views_used = int(getattr(link, "views_used", 0) or 0)
-    if max_views is not None and views_used >= int(max_views):
+    if not ignore_view_limit and max_views is not None and views_used >= int(max_views):
         return "exhausted"
 
     shop_row = shop
@@ -232,6 +238,233 @@ def _vault_product_for_link_scope(
         .filter(MarketplaceProduct.is_active.is_(True))
         .first()
     )
+
+
+def _vault_transaction_expiry() -> datetime:
+    return _now_utc() + timedelta(minutes=VAULT_TRANSACTION_TOKEN_MINUTES)
+
+
+def _issue_vault_transaction_token(
+    *,
+    token_type: str,
+    link: VaultAccessLink,
+    buyer_user_id: Optional[int] = None,
+) -> tuple[str, datetime]:
+    expires_at = _vault_transaction_expiry()
+    claims: Dict[str, Any] = {
+        "token_type": token_type,
+        "vault_link_id": int(link.id),
+        "shop_id": int(link.shop_id),
+        "product_id": int(link.product_id),
+        "block_id": int(link.block_id),
+    }
+    if buyer_user_id is not None:
+        claims["buyer_user_id"] = int(buyer_user_id)
+    return (
+        create_access_token(
+            claims,
+            expires_delta=timedelta(minutes=VAULT_TRANSACTION_TOKEN_MINUTES),
+        ),
+        expires_at,
+    )
+
+
+def _decode_vault_transaction_token(
+    value: str,
+    *,
+    expected_type: str,
+) -> Dict[str, Any]:
+    token = _safe_str(value)
+    if not token:
+        raise ValueError("Vault transaction access is required")
+    try:
+        claims = decode_token(token)
+    except (JWTError, RuntimeError, TypeError, ValueError) as exc:
+        raise ValueError("Vault transaction access is invalid or expired") from exc
+    if _safe_str(claims.get("token_type")) != expected_type:
+        raise ValueError("Vault transaction access is invalid")
+    return claims
+
+
+def _required_claim_int(claims: Dict[str, Any], key: str) -> int:
+    value = claims.get(key)
+    if isinstance(value, bool):
+        raise ValueError("Vault transaction access is invalid")
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Vault transaction access is invalid") from exc
+    if parsed <= 0:
+        raise ValueError("Vault transaction access is invalid")
+    return parsed
+
+
+def _vault_products_for_link(
+    db: Session,
+    *,
+    link: VaultAccessLink,
+) -> List[MarketplaceProduct]:
+    return (
+        db.query(MarketplaceProduct)
+        .filter(MarketplaceProduct.shop_id == int(link.shop_id))
+        .filter(MarketplaceProduct.is_active.is_(True))
+        .filter(MarketplaceProduct.visibility_mode == VISIBILITY_VAULT)
+        .filter(MarketplaceProduct.id == int(link.product_id))
+        .order_by(
+            MarketplaceProduct.created_at.desc(),
+            MarketplaceProduct.id.desc(),
+        )
+        .all()
+    )
+
+
+def _vault_access_payload(
+    *,
+    link: VaultAccessLink,
+    shop: Optional[MarketplaceShop],
+    products: List[MarketplaceProduct],
+) -> Dict[str, Any]:
+    return {
+        "ok": True,
+        "status": "active",
+        "detail": "Vault access active.",
+        "token": link.token,
+        "product_id": int(link.product_id),
+        "block_id": int(link.block_id),
+        "shop": _shop_payload(shop) if shop else None,
+        "products": [_product_payload(product) for product in products],
+        "restrictions": {
+            "allow_download": bool(getattr(link, "allow_download", False)),
+            "allow_print": bool(getattr(link, "allow_print", False)),
+            "allow_reshare": bool(getattr(link, "allow_reshare", False)),
+            "watermark_enabled": bool(getattr(link, "watermark_enabled", True)),
+        },
+        "expires_at": (
+            link.expires_at.isoformat()
+            if getattr(link, "expires_at", None)
+            else None
+        ),
+        "max_views": getattr(link, "max_views", None),
+        "views_used": int(getattr(link, "views_used", 0) or 0),
+        "last_opened_at": (
+            link.last_opened_at.isoformat()
+            if getattr(link, "last_opened_at", None)
+            else None
+        ),
+        "api_view_url": f"/marketplace/vault-access/{link.token}",
+        "frontend_hint_path": f"/vault/{link.token}",
+    }
+
+
+def resume_vault_transaction_access(
+    db: Session,
+    *,
+    token: str,
+    continuation_token: str,
+    buyer_user_id: int,
+) -> Dict[str, Any]:
+    claims = _decode_vault_transaction_token(
+        continuation_token,
+        expected_type=VAULT_OPEN_CONTINUATION_TOKEN_TYPE,
+    )
+    link = get_vault_link_by_id(
+        db,
+        link_id=_required_claim_int(claims, "vault_link_id"),
+    )
+    if not link or not secrets.compare_digest(_safe_str(link.token), _safe_str(token)):
+        raise ValueError("Vault transaction access does not match this link")
+
+    expected_scope = {
+        "shop_id": int(link.shop_id),
+        "product_id": int(link.product_id),
+        "block_id": int(link.block_id),
+    }
+    if any(
+        _required_claim_int(claims, key) != expected
+        for key, expected in expected_scope.items()
+    ):
+        raise ValueError("Vault transaction access scope does not match")
+
+    shop = db.get(MarketplaceShop, int(link.shop_id))
+    status = _link_status(
+        db,
+        link=link,
+        shop=shop,
+        ignore_view_limit=True,
+    )
+    if status != "active":
+        raise ValueError(f"Vault transaction access is no longer available: {status}")
+
+    products = _vault_products_for_link(db, link=link)
+    if len(products) != 1:
+        raise ValueError("Vault product is no longer available")
+
+    purchase_token, purchase_expires_at = _issue_vault_transaction_token(
+        token_type=VAULT_PURCHASE_ACCESS_TOKEN_TYPE,
+        link=link,
+        buyer_user_id=int(buyer_user_id),
+    )
+    result = _vault_access_payload(link=link, shop=shop, products=products)
+    result.update(
+        {
+            "purchase_access_token": purchase_token,
+            "purchase_access_expires_at": purchase_expires_at.isoformat(),
+        }
+    )
+    return result
+
+
+def resolve_vault_purchase_access(
+    db: Session,
+    *,
+    purchase_access_token: str,
+    buyer_user_id: int,
+    product_id: int,
+    shop_id: int,
+) -> MarketplaceProduct:
+    claims = _decode_vault_transaction_token(
+        purchase_access_token,
+        expected_type=VAULT_PURCHASE_ACCESS_TOKEN_TYPE,
+    )
+    if _required_claim_int(claims, "buyer_user_id") != int(buyer_user_id):
+        raise ValueError("Vault transaction access belongs to another member")
+    if (
+        _required_claim_int(claims, "product_id") != int(product_id)
+        or _required_claim_int(claims, "shop_id") != int(shop_id)
+    ):
+        raise ValueError("Vault transaction access does not match this product")
+
+    link = get_vault_link_by_id(
+        db,
+        link_id=_required_claim_int(claims, "vault_link_id"),
+    )
+    if not link:
+        raise ValueError("Vault transaction access link was not found")
+    if (
+        int(link.product_id) != int(product_id)
+        or int(link.shop_id) != int(shop_id)
+        or _required_claim_int(claims, "block_id") != int(link.block_id)
+    ):
+        raise ValueError("Vault transaction access scope does not match")
+
+    shop = db.get(MarketplaceShop, int(link.shop_id))
+    status = _link_status(
+        db,
+        link=link,
+        shop=shop,
+        ignore_view_limit=True,
+    )
+    if status != "active":
+        raise ValueError(f"Vault transaction access is no longer available: {status}")
+
+    product = _vault_product_for_link_scope(
+        db,
+        shop_id=int(link.shop_id),
+        product_id=int(link.product_id),
+    )
+    if product is None:
+        raise ValueError("Vault product is no longer available")
+    return product
 
 
 def create_vault_access_link(
@@ -495,39 +728,21 @@ def resolve_vault_access_view(
     db.add(link)
     log_vault_access(db, link=link, token=token, result="opened")
 
-    product_query = (
-        db.query(MarketplaceProduct)
-        .filter(MarketplaceProduct.shop_id == int(link.shop_id))
-        .filter(MarketplaceProduct.is_active.is_(True))
-        .filter(MarketplaceProduct.visibility_mode == VISIBILITY_VAULT)
-    )
-    product_query = product_query.filter(MarketplaceProduct.id == int(link.product_id))
-    products = product_query.order_by(
-        MarketplaceProduct.created_at.desc(),
-        MarketplaceProduct.id.desc(),
-    ).all()
+    products = _vault_products_for_link(db, link=link)
     db.commit()
     db.refresh(link)
 
-    return {
-        "ok": True,
-        "status": "active",
-        "detail": "Vault access active.",
-        "token": link.token,
-        "product_id": int(link.product_id) if getattr(link, "product_id", None) is not None else None,
-        "block_id": int(link.block_id) if getattr(link, "block_id", None) is not None else None,
-        "shop": _shop_payload(shop) if shop else None,
-        "products": [_product_payload(p) for p in products],
-        "restrictions": {
-            "allow_download": bool(getattr(link, "allow_download", False)),
-            "allow_print": bool(getattr(link, "allow_print", False)),
-            "allow_reshare": bool(getattr(link, "allow_reshare", False)),
-            "watermark_enabled": bool(getattr(link, "watermark_enabled", True)),
-        },
-        "expires_at": link.expires_at.isoformat() if getattr(link, "expires_at", None) else None,
-        "max_views": getattr(link, "max_views", None),
-        "views_used": int(getattr(link, "views_used", 0) or 0),
-        "last_opened_at": link.last_opened_at.isoformat() if getattr(link, "last_opened_at", None) else None,
-        "api_view_url": f"/marketplace/vault-access/{link.token}",
-        "frontend_hint_path": f"/vault/{link.token}",
-    }
+    continuation_token, continuation_expires_at = _issue_vault_transaction_token(
+        token_type=VAULT_OPEN_CONTINUATION_TOKEN_TYPE,
+        link=link,
+    )
+    result = _vault_access_payload(link=link, shop=shop, products=products)
+    result.update(
+        {
+            "transaction_continuation_token": continuation_token,
+            "transaction_continuation_expires_at": (
+                continuation_expires_at.isoformat()
+            ),
+        }
+    )
+    return result

@@ -17,6 +17,7 @@ from app.services.vault_access_service import (
     get_vault_link_by_id,
     list_vault_links_for_shop,
     resolve_vault_access_view,
+    resume_vault_transaction_access,
     revoke_vault_access_link,
 )
 from app.services.vault_domain_service import vault_status_for_shop
@@ -75,6 +76,10 @@ class VaultAccessLinkExtendIn(BaseModel):
         if isinstance(value, str) or isinstance(value, datetime):
             return value
         raise ValueError("expires_at must be an ISO datetime string.")
+
+
+class VaultAccessResumeIn(BaseModel):
+    continuation_token: str = Field(..., min_length=20)
 
 
 def _is_admin(user: Any) -> bool:
@@ -266,3 +271,21 @@ def record_shop_vault_access_open(
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     return resolve_vault_access_view(db, token=token, increment_view=True)
+
+
+@router.post("/vault-access/{token}/resume")
+def resume_shop_vault_transaction(
+    token: str,
+    payload: VaultAccessResumeIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    try:
+        return resume_vault_transaction_access(
+            db,
+            token=token,
+            continuation_token=payload.continuation_token,
+            buyer_user_id=int(current_user.id),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
