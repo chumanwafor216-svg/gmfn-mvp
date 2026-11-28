@@ -70,6 +70,7 @@ MARKET_WISDOM_FEEDBACK_OPTIONS = {
 }
 
 MARKET_WISDOM_FEEDBACK_SUPPRESSION_DAYS = 30
+MARKET_WISDOM_EXPOSURE_VERSION_PREFIX = "mwv:"
 
 PROHIBITED_MARKERS = {
     "revenge",
@@ -804,6 +805,7 @@ def public_market_wisdom_entry(entry: MarketWisdomEntry, *, why_selected: Option
     text = _safe_str(entry.short_message) or _safe_str(entry.principle)
     return {
         "public_id": entry.public_id,
+        "content_version": int(entry.version or 1),
         "title": entry.title,
         "principle": entry.principle,
         "short_message": text,
@@ -1304,6 +1306,43 @@ def _market_wisdom_feedback_context_key(
     return f"mentorship-context:{digest}"
 
 
+def _market_wisdom_exposure_signal(
+    *,
+    content_version: int,
+    context_key: Optional[str] = None,
+    outcome_signal: Optional[str] = None,
+) -> str:
+    parts = [f"{MARKET_WISDOM_EXPOSURE_VERSION_PREFIX}{int(content_version)}"]
+    clean_context = _safe_str(context_key)
+    clean_signal = _safe_str(outcome_signal)
+    if clean_context:
+        parts.append(f"ctx:{clean_context}")
+    if clean_signal and clean_signal != clean_context:
+        parts.append(f"sig:{clean_signal}")
+    return "|".join(parts)[:160]
+
+
+def _market_wisdom_exposure_signal_parts(value: Optional[str]) -> Dict[str, Any]:
+    result: Dict[str, Any] = {
+        "content_version": None,
+        "context_key": "",
+        "outcome_signal": "",
+    }
+    for part in _safe_str(value).split("|"):
+        if part.startswith(MARKET_WISDOM_EXPOSURE_VERSION_PREFIX):
+            try:
+                result["content_version"] = int(
+                    part[len(MARKET_WISDOM_EXPOSURE_VERSION_PREFIX) :]
+                )
+            except (TypeError, ValueError):
+                result["content_version"] = None
+        elif part.startswith("ctx:"):
+            result["context_key"] = part[4:]
+        elif part.startswith("sig:"):
+            result["outcome_signal"] = part[4:]
+    return result
+
+
 def _market_wisdom_feedback_preferences(
     db: Session,
     *,
@@ -1338,7 +1377,9 @@ def _market_wisdom_feedback_preferences(
             preferences["helpful"].add(entry_id)
         elif feedback in {"already_doing", "not_relevant", "not_helpful"}:
             preferences["suppressed"].add(entry_id)
-        elif feedback == "wrong_context" and _safe_str(row.outcome_signal) == context_key:
+        elif feedback == "wrong_context" and _safe_str(
+            _market_wisdom_exposure_signal_parts(row.outcome_signal).get("context_key")
+        ) == context_key:
             preferences["suppressed"].add(entry_id)
     return preferences
 
@@ -1374,6 +1415,7 @@ def _build_market_wisdom_mentorship_context(
 
     return {
         "public_id": entry.public_id,
+        "content_version": int(entry.version or 1),
         "observation": observation,
         "observation_basis": (
             "authorised_commerce" if commerce_is_usable else "reviewed_general"
@@ -1410,13 +1452,16 @@ def _build_market_wisdom_mentorship_context(
         "feedback": {
             "context_key": context_key,
             "requires_exposure_id": True,
+            "requires_content_version": True,
+            "reversible": True,
             "options": [
                 {"value": value, **details}
                 for value, details in MARKET_WISDOM_FEEDBACK_OPTIONS.items()
             ],
             "boundary": (
                 "Feedback changes future guidance selection only. It never changes "
-                "access, visibility, trust, credit, or standing."
+                "access, visibility, trust, credit, or standing. You can replace "
+                "your choice on this same reading."
             ),
         },
     }
@@ -1657,8 +1702,18 @@ def record_market_wisdom_feedback(
     ):
         raise LookupError("Market Wisdom exposure not found.")
 
+    exposure_signal = _market_wisdom_exposure_signal_parts(exposure.outcome_signal)
+    if exposure_signal.get("content_version") != int(entry.version or 1):
+        raise ValueError(
+            "This Market Wisdom reading changed after it was shown. Open the current reading before leaving feedback."
+        )
+
     exposure.feedback = feedback_key
-    exposure.outcome_signal = _safe_str(outcome_signal) or None
+    exposure.outcome_signal = _market_wisdom_exposure_signal(
+        content_version=int(entry.version or 1),
+        context_key=_safe_str(outcome_signal),
+        outcome_signal=_safe_str(exposure_signal.get("outcome_signal")),
+    )
     if exposure.opened_at is None:
         exposure.opened_at = _now()
     db.add(exposure)
@@ -1707,7 +1762,10 @@ def record_market_wisdom_exposure(
         user_id=getattr(user, "id", None),
         clan_id=resolved_clan_id,
         feedback=_safe_str(feedback) or None,
-        outcome_signal=_safe_str(outcome_signal) or None,
+        outcome_signal=_market_wisdom_exposure_signal(
+            content_version=int(entry.version or 1),
+            outcome_signal=outcome_signal,
+        ),
     )
     setattr(exposure, timestamp_field, _now())
     db.add(exposure)

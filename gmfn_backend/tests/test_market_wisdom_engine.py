@@ -378,7 +378,7 @@ def test_feedback_updates_the_exact_exposure_without_creating_a_duplicate(
     assert len(rows) == 1
     assert rows[0]["id"] == exposure_id
     assert rows[0]["feedback"] == "helpful"
-    assert rows[0]["outcome_signal"] == "mentorship-context:test"
+    assert rows[0]["outcome_signal"] == "mwv:1|ctx:mentorship-context:test"
     assert rows[0]["opened_at"] is not None
 
 
@@ -393,6 +393,7 @@ def test_recommendation_returns_one_bounded_mentorship_context(
     body = response.json()
     context = body["mentorship_context"]
     assert context["public_id"] == body["recommendation"]["public_id"]
+    assert context["content_version"] == body["recommendation"]["content_version"]
     assert context["observation_basis"] == "reviewed_general"
     assert "not a finding about your Shop" in context["observation"]
     assert context["lesson"]
@@ -406,6 +407,8 @@ def test_recommendation_returns_one_bounded_mentorship_context(
     }
     feedback = context["feedback"]
     assert feedback["requires_exposure_id"] is True
+    assert feedback["requires_content_version"] is True
+    assert feedback["reversible"] is True
     assert [option["value"] for option in feedback["options"]] == [
         "helpful",
         "already_doing",
@@ -413,6 +416,86 @@ def test_recommendation_returns_one_bounded_mentorship_context(
         "wrong_context",
     ]
     assert "never changes access, visibility, trust, credit, or standing" in feedback["boundary"]
+
+
+def test_feedback_rejects_an_exposure_after_reviewed_content_changes(
+    client,
+    override_current_user_user,
+    seed_clan_member_membership,
+):
+    first = client.get("/market-wisdom/recommendation?context=dashboard&clan_id=1").json()
+    public_id = first["recommendation"]["public_id"]
+    shown = client.post(
+        "/market-wisdom/exposures",
+        json={"public_id": public_id, "action": "shown", "clan_id": 1},
+    )
+
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE market_wisdom_entries SET version = version + 1 WHERE public_id = :public_id"
+            ),
+            {"public_id": public_id},
+        )
+
+    feedback = client.post(
+        "/market-wisdom/feedback",
+        json={
+            "exposure_id": shown.json()["exposure_id"],
+            "public_id": public_id,
+            "clan_id": 1,
+            "feedback": "helpful",
+            "outcome_signal": first["mentorship_context"]["feedback"]["context_key"],
+        },
+    )
+
+    assert feedback.status_code == 400
+    assert "changed after it was shown" in feedback.json()["detail"]
+
+
+def test_feedback_can_be_replaced_on_the_same_versioned_exposure(
+    client,
+    override_current_user_user,
+    seed_clan_member_membership,
+):
+    first = client.get("/market-wisdom/recommendation?context=dashboard&clan_id=1").json()
+    public_id = first["recommendation"]["public_id"]
+    context_key = first["mentorship_context"]["feedback"]["context_key"]
+    shown = client.post(
+        "/market-wisdom/exposures",
+        json={"public_id": public_id, "action": "shown", "clan_id": 1},
+    )
+    exposure_id = shown.json()["exposure_id"]
+
+    first_feedback = client.post(
+        "/market-wisdom/feedback",
+        json={
+            "exposure_id": exposure_id,
+            "public_id": public_id,
+            "clan_id": 1,
+            "feedback": "not_relevant",
+            "outcome_signal": context_key,
+        },
+    )
+    replacement = client.post(
+        "/market-wisdom/feedback",
+        json={
+            "exposure_id": exposure_id,
+            "public_id": public_id,
+            "clan_id": 1,
+            "feedback": "helpful",
+            "outcome_signal": context_key,
+        },
+    )
+
+    assert first_feedback.status_code == 200
+    assert replacement.status_code == 200
+    assert replacement.json()["exposure_id"] == exposure_id
+    assert replacement.json()["feedback"] == "helpful"
+    with engine.begin() as conn:
+        assert conn.execute(
+            text("SELECT COUNT(*) FROM market_wisdom_exposures")
+        ).scalar_one() == 1
 
 
 def test_feedback_suppression_returns_another_reviewed_entry(
