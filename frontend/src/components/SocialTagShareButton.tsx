@@ -344,7 +344,11 @@ export default function SocialTagShareButton({
         title: channelTarget.title,
         text: buildPublicShareText(channelTarget),
       });
-      report("success", "Phone share completed.", "native");
+      report(
+        "success",
+        "Phone share completed. GSN records only that the share sheet returned; it cannot guarantee delivery, submission, or publication.",
+        "native"
+      );
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       report("error", "Phone share did not complete. Choose another option.");
@@ -386,8 +390,8 @@ export default function SocialTagShareButton({
       report(
         "success",
         statusLinkCopied
-          ? `${nativeFileLabelCapitalized} shared. The Open Shop link was copied for WhatsApp Status.`
-          : `${nativeFileLabelCapitalized} shared from your phone.`,
+          ? `${nativeFileLabelCapitalized} sharing opened and returned. The Open Shop link was copied for WhatsApp Status. GSN cannot confirm submission or publication.`
+          : `${nativeFileLabelCapitalized} sharing opened and returned. GSN cannot confirm submission or publication.`,
         "native"
       );
     } catch (error) {

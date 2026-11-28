@@ -5683,10 +5683,11 @@ export default function CommunityDomainDashboardPage() {
     effectiveFeaturePolicy,
     "payments_contributions"
   );
-  const activeDomainPermissionFacts = DOMAIN_FEATURE_POLICY_ROWS.map((row) => [
-    row.label,
-    featurePolicyModeLabel(effectiveFeaturePolicy.features[row.key]),
-  ]);
+  const activeDomainPermissionFacts: Array<[string, string]> =
+    DOMAIN_FEATURE_POLICY_ROWS.map((row) => [
+      row.label,
+      featurePolicyModeLabel(effectiveFeaturePolicy.features[row.key]),
+    ]);
   const activeSetupTemplateOption = setupTemplateOptionForDraft(setupDraft);
   const activeSetupStepDisplay = setupStepDisplay(activeSetupStep, setupDraft);
   const setupIdentityNameReady = setupDomainNameCheckIsReady(
@@ -9547,6 +9548,14 @@ export default function CommunityDomainDashboardPage() {
                   iconHeaderStyle,
                   isAdmin,
                   isBaseReadinessLoading,
+                  setupIntention: [
+                    cleanText(setupDraft.public_profile),
+                    cleanText(setupDraft.governance_note),
+                    cleanText(setupDraft.services_note),
+                  ]
+                    .filter(Boolean)
+                    .join(" "),
+                  selectedSettings: activeDomainPermissionFacts,
                   mainActionCopy,
                   mainActionLaneLabel,
                   moduleCount: moduleKeys.length,

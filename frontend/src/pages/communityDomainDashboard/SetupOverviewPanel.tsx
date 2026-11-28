@@ -81,6 +81,8 @@ export type SetupOverviewPanelData = {
   iconHeaderStyle: () => React.CSSProperties;
   isAdmin: boolean;
   isBaseReadinessLoading: boolean;
+  setupIntention: string;
+  selectedSettings: Array<[string, string]>;
   mainActionCopy: string;
   mainActionLaneLabel: string;
   moduleCount: number;
@@ -298,6 +300,8 @@ export default function CommunityDomainSetupOverviewPanel({ data }: Props) {
     iconHeaderStyle,
     isAdmin,
     isBaseReadinessLoading,
+    setupIntention,
+    selectedSettings,
     mainActionCopy,
     mainActionLaneLabel,
     moduleCount,
@@ -953,8 +957,11 @@ export default function CommunityDomainSetupOverviewPanel({ data }: Props) {
           >
             <CommunityDomainSetupIntelligenceCards
               isBaseReadinessLoading={isBaseReadinessLoading}
+              isAdmin={isAdmin}
               setupReadiness={setupReadiness}
               setupPlan={setupPlan}
+              setupIntention={setupIntention}
+              selectedSettings={selectedSettings}
             />
           </Suspense>
         </section>

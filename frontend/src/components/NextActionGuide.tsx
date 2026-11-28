@@ -345,6 +345,7 @@ export default function NextActionGuide({
     item: NextActionGuideItem;
     resolution: NextActionGuideResolution | null;
   } | null>(null);
+  const [assistanceView, setAssistanceView] = useState<"explain" | "guide" | null>(null);
   const lastPressRef = useRef<{ key: string; at: number } | null>(null);
   const eyebrowText = eyebrow.trim();
 
@@ -383,6 +384,7 @@ export default function NextActionGuide({
 
   useEffect(() => {
     setSelection(null);
+    setAssistanceView(null);
     setResolvingId("");
   }, [visibleItems, branchItems]);
 
@@ -422,6 +424,7 @@ export default function NextActionGuide({
 
     setNotice("");
     setSelection(null);
+    setAssistanceView(null);
 
     if ((item.children || []).length > 0) {
       setBranchItem(item);
@@ -446,6 +449,7 @@ export default function NextActionGuide({
       setResolvingId(item.id);
       const resolution = await resolveSelection(item);
       setSelection({ item, resolution });
+      setAssistanceView(null);
     } catch (error: any) {
       setSelection(null);
       setNotice(
@@ -701,7 +705,7 @@ export default function NextActionGuide({
                 gap: 10,
               }}
             >
-              <div style={labelStyle()}>GSN will lead this step</div>
+              <div style={labelStyle()}>Choose how GSN should help</div>
               <div
                 style={{
                   color: "#10253B",
@@ -712,10 +716,58 @@ export default function NextActionGuide({
               >
                 {selection.resolution?.title || selection.item.label}
               </div>
-              <div style={helperStyle()}>
-                {selection.resolution?.detail || selection.item.detail}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: compact ? "1fr" : "repeat(3, minmax(0, 1fr))",
+                  gap: 8,
+                }}
+              >
+                <StableButton
+                  {...guidePressProps("guide-explain", () => {
+                    setAssistanceView("explain");
+                  })}
+                  stableHeight={48}
+                  debugId="next-action-guide.explain"
+                  style={guideButtonStyle("secondary")}
+                >
+                  Explain what I need
+                </StableButton>
+                <StableButton
+                  {...guidePressProps("guide-guide-me", () => {
+                    setAssistanceView("guide");
+                  })}
+                  stableHeight={48}
+                  debugId="next-action-guide.guide-me"
+                  style={guideButtonStyle("secondary")}
+                >
+                  Guide me
+                </StableButton>
+                <StableButton
+                  kind={selection.resolution?.continueTone || "primary"}
+                  {...guidePressProps(
+                    `guide-continue-${selection.item.id}`,
+                    (event) => {
+                      onSelect(selection.item, event, selection.resolution);
+                      setSelection(null);
+                      setAssistanceView(null);
+                    }
+                  )}
+                  stableHeight={48}
+                  debugId={`next-action-guide.continue.${selection.item.id}`}
+                  style={guideButtonStyle(
+                    selection.resolution?.continueTone || "primary"
+                  )}
+                >
+                  Take me there
+                </StableButton>
               </div>
-              {selection.resolution?.firstStep ? (
+              {assistanceView === "explain" ? (
+                <div style={helperStyle()}>
+                  {selection.resolution?.detail || selection.item.detail}
+                </div>
+              ) : null}
+              {assistanceView === "guide" ? (
                 <div
                   style={{
                     ...helperStyle(),
@@ -724,7 +776,10 @@ export default function NextActionGuide({
                     fontWeight: 850,
                   }}
                 >
-                  First step: {selection.resolution.firstStep}
+                  First useful step: {selection.resolution?.firstStep || selection.item.detail}
+                  <div style={{ marginTop: 5, color: "#52677C", fontWeight: 700 }}>
+                    GSN has not created, published, spent, or submitted anything. Use Take me there when you are ready to continue in the existing workflow.
+                  </div>
                 </div>
               ) : null}
               <div
@@ -735,26 +790,9 @@ export default function NextActionGuide({
                 }}
               >
                 <StableButton
-                  kind={selection.resolution?.continueTone || "primary"}
-                  {...guidePressProps(
-                    `guide-continue-${selection.item.id}`,
-                    (event) => {
-                    onSelect(selection.item, event, selection.resolution);
-                    setSelection(null);
-                    }
-                  )}
-                  stableHeight={54}
-                  debugId={`next-action-guide.continue.${selection.item.id}`}
-                  style={guideButtonStyle(
-                    selection.resolution?.continueTone || "primary"
-                  )}
-                >
-                  {selection.resolution?.continueLabel ||
-                    `Continue to ${selection.item.label}`}
-                </StableButton>
-                <StableButton
                   {...guidePressProps("guide-choose-something-else", () => {
                     setSelection(null);
+                    setAssistanceView(null);
                   })}
                   stableHeight={48}
                   debugId="next-action-guide.choose-something-else"

@@ -3659,7 +3659,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                 Ready to share
               </div>
               <div style={{ marginTop: 4, ...helperText(), fontSize: 12.5, lineHeight: 1.4 }}>
-                Choose WhatsApp, phone share, or a social channel. You review before sending.
+                GSN prepared the caption and correct Shop destination. Choose WhatsApp, phone share, or a social channel and review before sending. Opening sharing is not proof that anything was submitted or published.
               </div>
             </div>
             <SocialTagShareButton

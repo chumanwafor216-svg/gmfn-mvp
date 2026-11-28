@@ -40,8 +40,11 @@ type SetupPlanSurface = UnknownRecord & {
 
 type SetupIntelligenceCardsProps = {
   isBaseReadinessLoading?: boolean;
+  isAdmin?: boolean;
   setupReadiness?: SetupReadinessSurface | null;
   setupPlan?: SetupPlanSurface | null;
+  setupIntention?: string;
+  selectedSettings?: Array<[string, string]>;
 };
 
 function cleanText(value: unknown, fallback = ""): string {
@@ -135,14 +138,29 @@ const SETUP_SCOPE_NOTE =
 
 export default function CommunityDomainSetupIntelligenceCards({
   isBaseReadinessLoading = false,
+  isAdmin = false,
   setupReadiness,
   setupPlan,
+  setupIntention = "",
+  selectedSettings = [],
 }: SetupIntelligenceCardsProps): React.ReactElement {
   const blockedSetupReadinessItems = setupReadinessItems(setupReadiness).filter(
     (item) => !item.ready
   );
   const visibleSetupPlanSteps = setupPlanSteps(setupPlan);
   const openSetupPlanSteps = visibleSetupPlanSteps.filter((step) => !step.completed);
+  const cleanIntention = cleanText(setupIntention);
+  const intentionMentionsMemberAction =
+    /\b(member|members|people|participant|participants)\b[\s\S]{0,80}\b(post|submit|contribute|invite|sell|buy|pay|vote|manage|organise|organize)\b/i.test(
+      cleanIntention
+    );
+  const selectedSettingsAreRestricted =
+    selectedSettings.length > 0 &&
+    selectedSettings.every(([, value]) =>
+      /^(off|admin only)$/i.test(cleanText(value))
+    );
+  const possibleIntentionMismatch =
+    intentionMentionsMemberAction && selectedSettingsAreRestricted;
 
   return (
     <>
@@ -208,6 +226,73 @@ export default function CommunityDomainSetupIntelligenceCards({
               No setup blocker is visible in this readiness checklist.
             </div>
           ) : null}
+          <div style={{ ...helperText(), fontSize: 13 }}>{SETUP_SCOPE_NOTE}</div>
+        </div>
+      </div>
+
+      <div style={whiteCard()}>
+        <div style={{ display: "grid", gap: 10 }}>
+          <div style={sectionLabel()}>Intention and real settings</div>
+          <h2 style={{ margin: 0, fontSize: 23, lineHeight: 1.12 }}>
+            Check that the setup matches the community you described
+          </h2>
+          <div style={helperText()}>
+            {cleanIntention
+              ? cleanIntention
+              : "No intended-community description is saved in the current setup draft yet."}
+          </div>
+          {selectedSettings.length ? (
+            <div style={{ display: "grid", gap: 7 }}>
+              {selectedSettings.slice(0, 6).map(([label, value]) => (
+                <div
+                  key={`community-setting-${label}`}
+                  style={{
+                    borderRadius: 13,
+                    border: "1px solid rgba(9,27,46,0.10)",
+                    background: "rgba(248,251,255,0.86)",
+                    padding: "9px 10px",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span style={{ fontWeight: 900 }}>{label}</span>
+                  <span style={statusBadge(value)}>{value}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ ...helperText(), fontSize: 13 }}>
+              Current feature-policy settings are not available in this view.
+            </div>
+          )}
+          <div
+            style={{
+              ...helperText(),
+              fontSize: 13,
+              borderRadius: 13,
+              padding: "9px 10px",
+              background: possibleIntentionMismatch
+                ? "rgba(255,247,226,0.76)"
+                : "rgba(240,253,244,0.72)",
+              border: possibleIntentionMismatch
+                ? "1px solid rgba(146,94,8,0.18)"
+                : "1px solid rgba(22,101,52,0.14)",
+            }}
+          >
+            {possibleIntentionMismatch
+              ? "Possible mismatch: the description appears to expect member participation, while all visible feature settings are Off or Admin only. Review the existing feature-policy controls before applying changes."
+              : cleanIntention
+              ? "This bounded check found no obvious participation mismatch in the visible settings. That is not approval: an authorised organiser must still review each real setting before applying changes."
+              : "First useful step: add a clear public profile or governance/services description, then compare it with the existing feature-policy controls."}
+          </div>
+          <div style={{ ...helperText(), fontSize: 13 }}>
+            {isAdmin
+              ? "You may review and change settings through the existing setup controls. This guidance has not changed them."
+              : "Only an authorised organiser/admin may change these settings. This guidance is read-only for your current role."}
+          </div>
           <div style={{ ...helperText(), fontSize: 13 }}>{SETUP_SCOPE_NOTE}</div>
         </div>
       </div>

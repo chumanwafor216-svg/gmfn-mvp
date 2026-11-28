@@ -2708,6 +2708,35 @@ export default function MyGMFNAndIPage() {
     ],
     [routes]
   );
+  const appGuidedActionItems = useMemo<NextActionGuideItem[]>(
+    () => [
+      {
+        id: "prepare-spotlight",
+        label: "Advertise an item with Spotlight",
+        detail:
+          "Open the existing Spotlight workflow for your selected community and Shop. You will still choose the product, prepare media, review the message, and publish explicitly.",
+        technical: "Free Spotlight",
+        to: routes.freeSpotlight,
+        keywords: ["advertise", "promotion", "spotlight", "promote item", "shop advert"],
+        tone: "primary",
+      },
+      {
+        id: "open-shop",
+        label: "Work on my Shop",
+        detail: "Open the existing Shop controls, products, services, and updates.",
+        to: routes.shop,
+        keywords: ["shop", "product", "service", "update"],
+      },
+      {
+        id: "open-demand-box",
+        label: "Open Demand Box",
+        detail: "Review needs, matches, purchase requests, and private conversations.",
+        to: routes.demandBox,
+        keywords: ["demand", "request", "buy", "sell", "need"],
+      },
+    ],
+    [routes]
+  );
 
   function showNotice(tone: NoticeTone, text: string) {
     setNotice({ tone, text });
@@ -4823,6 +4852,30 @@ export default function MyGMFNAndIPage() {
 
             {isAppRoute ? (
               <div style={{ marginTop: 18, display: "grid", gap: 12 }}>
+                <NextActionGuide
+                  compact={isCompact}
+                  defaultOpen={false}
+                  storageKey="gmfn.my-gsn.guided-actions.v1"
+                  eyebrow="Guided next step"
+                  title="What do you want GSN to help you do?"
+                  intro="Choose a supported action. GSN can explain it, show the first useful step, or open the existing permitted workflow. Guidance alone never publishes or spends."
+                  placeholder="Try: advertise my item, open my Shop, check a request..."
+                  items={appGuidedActionItems}
+                  resolveSelection={(item) => ({
+                    title: item.label,
+                    detail: item.detail,
+                    firstStep:
+                      item.id === "prepare-spotlight"
+                        ? "Confirm the selected community and Shop, then choose an existing product or use the explicit Post item workflow. Your Spotlight draft remains subject to the existing preparation and review checks."
+                        : item.detail,
+                    continueLabel: `Open ${item.label}`,
+                    continueTone: item.tone,
+                  })}
+                  onSelect={(item) => {
+                    if (!item.to) return;
+                    window.location.assign(item.to);
+                  }}
+                />
                 {appGuideRoutes.map((item) => (
                   <StableCtaLink
                     key={item.label}

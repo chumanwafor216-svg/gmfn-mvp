@@ -10978,13 +10978,20 @@ export default function ShopControlPage() {
                 <strong style={{ color: "#061827" }}>Observation:</strong> {shopAnalyticsWisdom.observation}
               </div>
               <div style={{ color: "#24415C", fontSize: 13, fontWeight: 850, lineHeight: 1.4 }}>
-                <strong style={{ color: "#061827" }}>Reading:</strong> {shopAnalyticsWisdom.interpretation}
+                <strong style={{ color: "#061827" }}>Implication:</strong> {shopAnalyticsWisdom.interpretation}
+              </div>
+              <div style={{ color: "#24415C", fontSize: 12.5, fontWeight: 800, lineHeight: 1.4 }}>
+                <strong style={{ color: "#061827" }}>Other possible explanations:</strong>{" "}
+                {shopAnalyticsWisdom.possibleExplanations.join(" ")}
               </div>
               <div style={{ borderRadius: 14, padding: 11, background: "linear-gradient(180deg, #F7FBFF 0%, #EAF4FF 100%)", color: "#17426B", fontSize: 12, fontWeight: 800, lineHeight: 1.4 }}>
-                Recheck: {shopAnalyticsWisdom.recheckPoint}
+                Review after trying a change: {shopAnalyticsWisdom.recheckPoint}
               </div>
             </div>
             <div style={{ marginTop: 12, display: activeOpportunityEnginePanel === "signals" && !isCompact ? "grid" : "none", gap: 8 }}>
+              <div style={{ color: "#061827", fontSize: 12, fontWeight: 950, textTransform: "uppercase" }}>
+                Practical next actions
+              </div>
               {shopAnalyticsWisdom.actions.slice(0, 3).map((item, index) => {
                 const actionKey = marketIntelligenceActionKey(item, index);
                 const actionLogged = loggedRecommendationActionKeys.has(actionKey);

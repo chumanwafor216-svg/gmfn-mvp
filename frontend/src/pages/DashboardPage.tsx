@@ -3554,6 +3554,9 @@ export default function DashboardPage() {
   const [focusProgressDrafts, setFocusProgressDrafts] = useState<
     Record<string, string>
   >({});
+  const [focusObstacleDrafts, setFocusObstacleDrafts] = useState<
+    Record<string, string>
+  >({});
   const [roscaObligations, setRoscaObligations] = useState<
     RoscaFocusObligation[]
   >([]);
@@ -6891,6 +6894,7 @@ export default function DashboardPage() {
     if (!item) return;
 
     const now = isoNow();
+    const obstacle = safeStr(focusObstacleDrafts[commitmentId]);
     const proposedNextCheckIn = nextCheckInForCadence(item.cadence, new Date());
     const dueIn = daysUntil(item.dueDate);
     const nextDueDate =
@@ -6905,9 +6909,14 @@ export default function DashboardPage() {
       createdAt: now,
       progressValue: null,
       note:
-        eventKind === "missed-reported"
-          ? "Reported a missed checkpoint and moved the review"
-          : "Replanned the next review date",
+        [
+          eventKind === "missed-reported"
+            ? "Reported a missed checkpoint and moved the review"
+            : "Replanned the next review date",
+          obstacle ? `Obstacle recorded by member: ${obstacle}` : "",
+        ]
+          .filter(Boolean)
+          .join(". "),
     };
 
     setFocusCommitments((prev) =>
@@ -6927,6 +6936,10 @@ export default function DashboardPage() {
     );
 
     setFocusEvents((prev) => [replanEvent, ...prev].slice(0, 120));
+    setFocusObstacleDrafts((prev) => ({
+      ...prev,
+      [commitmentId]: "",
+    }));
     syncFocusCommitmentTrustEvent(
       { ...item, dueDate: nextDueDate, nextCheckInDate: minDateInputValue(nextDueDate, proposedNextCheckIn), updatedAt: now },
       replanEvent
@@ -7995,6 +8008,20 @@ export default function DashboardPage() {
                   first currency
                 </span>
               </div>
+            </div>
+
+            <div
+              style={{
+                marginTop: isPhone ? 9 : 12,
+                borderRadius: 14,
+                border: "1px solid rgba(11,99,209,0.12)",
+                background: "linear-gradient(180deg, #F8FBFF 0%, #EEF6FF 100%)",
+                padding: isPhone ? "9px 10px" : "10px 12px",
+                ...helperText(),
+                fontSize: isPhone ? 12 : 13,
+              }}
+            >
+              A suggestion is not a commitment. A commitment exists only after you choose and save it here. This screen only knows updates recorded in GSN; if you completed work elsewhere, check in or complete it honestly.
             </div>
 
             <div
@@ -12553,6 +12580,21 @@ export default function DashboardPage() {
                           alignItems: "center",
                         }}
                       >
+                        <input
+                          value={focusObstacleDrafts[item.id] ?? ""}
+                          onChange={(event) =>
+                            setFocusObstacleDrafts((prev) => ({
+                              ...prev,
+                              [item.id]: event.target.value,
+                            }))
+                          }
+                          placeholder="Optional: what is blocking or slowing this?"
+                          style={{
+                            ...fieldInputStyle(),
+                            minHeight: 38,
+                            gridColumn: "1 / -1",
+                          }}
+                        />
                         <input
                           type="number"
                           min="0"
