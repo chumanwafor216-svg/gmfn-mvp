@@ -1,4 +1,14 @@
 # Active Handoff Notes
+## Disabled real-provider and cumulative pilot controls - 2026-11-28
+
+- Preserve prior candidate `2a443de9344738628af0bc79aca297c9e7af89ae`. Provider-preparation implementation is locally committed at `2a6eea2882f9144aca9087d03954612967d02f2f` on `codex/ai-assistance-20261128`; no push, merge, migration, production write or deployment occurred.
+- The existing Shop Update service now supports a backend-only `openai_responses` adapter, but the default remains fake and `GMFN_AI_REAL_PROVIDER_ENABLED` defaults off. No live provider request was made.
+- Every provider submission atomically reserves member/day, global/day and pilot-period allowance scopes in the existing table. Explicit transient retries count again; timeout/transport ambiguity is durable `unknown` and receives no blind retry. Default limits are 3/member/day, 100/global/day and 1,000/total pilot.
+- Only the existing Shop Assets Shop Update composer is wired to the adapter. Market Wisdom and Shop Analytics remain deterministic; navigation, Focus, Community Domain and sharing use existing non-provider paths. Transcription, retrieval and direct external publication remain absent.
+- Focused evidence: 55 backend tests passed, including mocked HTTP request/response, invented-response rejection, retry/unknown, expiry, cleanup and atomic cumulative budget cases. Writing-assistance, bounded-integration and Market Wisdom audits passed.
+- Community Domain audit runtime dropped from about 112 seconds to about 0.5 seconds by replacing pathological greedy backtracking with equivalent ordered-fragment evaluation. The same single active-domain `OperatingSummaryPanel` presentation-contract failure remains; relevant product sources are unchanged from the preserved candidate, so it is baseline debt, not a regression or pass.
+- Live activation remains blocked on official model/price verification, a dedicated provider project with a verified hard budget and automatic top-ups disabled, provider retention controls, synthetic 30-case evaluation and separate rollout approval. See `docs/AI_LIVE_PROVIDER_ACTIVATION_PACKAGE_2026-11-28.md`.
+
 ## Consolidated bounded AI local candidate - 2026-11-28
 
 - Work continues only in isolated branch codex/ai-assistance-20261128, preserving commerce base 8d3a4f7894a82c3986025113b4c84b4d468f41bf. The root worktree and production remain untouched.

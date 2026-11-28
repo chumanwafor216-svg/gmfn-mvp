@@ -2539,3 +2539,30 @@ GSN remains an organising and support system, not an authority that acts silentl
 The combined candidate is local and production remains unchanged. No push, merge, production migration, production-data use, live provider call, external publication or deployment is reported. The concrete provider proposal and rollback procedure are maintained in `docs/AI_LIVE_PROVIDER_ACTIVATION_PACKAGE_2026-11-28.md` and `docs/AI_COMBINED_LOCAL_RELEASE_CANDIDATE_2026-11-28.md`.
 
 - [S69] Founder consolidated implementation instruction and reconciliation supplement supplied 28 November 2026; repository inspection, focused tests, audits and production build performed on `codex/ai-assistance-20261128`.
+
+42. Disabled real-provider adapter and cumulative pilot controls - GSN-E-019
+Recorded: 28 November 2026.
+Contributor: Codex, applying the founder-authorised local provider-preparation successor.
+Decision status: The bounded local adapter, mocked-boundary verification and cumulative application limits are agreed implementation work. Live provider use, external provider-account spending, production rollout and external publication remain unapproved.
+Implementation status: Complete locally at `2a6eea2882f9144aca9087d03954612967d02f2f`; production remains untouched.
+Preserved prior candidate: `2a443de9344738628af0bc79aca297c9e7af89ae`.
+
+42.1 Actual capability and wiring
+The existing Shop Update writing-assistance service now has a backend-only Responses API adapter behind a separate disabled real-provider switch. It reuses the existing attempt and allowance infrastructure; no second engine or migration was created. The default provider remains fake.
+
+Only the optional Shop Update composer is wired to this provider boundary. Market Wisdom remains deterministic reviewed mentorship based on authorised facts and existing commerce signals. Shop Analytics, navigation guidance, Focus Commitments, Community Domain guidance and native sharing remain deterministic or existing-route capabilities and do not call the provider. Voice transcription, current-fact retrieval and direct external publication remain deferred.
+
+42.2 Budget and truthfulness safeguards
+Every actual provider submission, including an explicit transient retry, atomically reserves the member daily, shared daily and total-pilot scopes. A timeout or transport loss is persisted as an unknown outcome before any replay decision; it is not represented as a free failure and is not blindly retried. Exact duplicate reopening returns the persisted attempt without another reservation.
+
+The provider response remains subordinate to the existing fidelity check. A provider-generated sentence that removes a protected fact or invents availability, guarantee or delivery meaning is withheld. Suggestions remain optional draft text; publishing remains separate and newer edits cannot be overwritten silently.
+
+42.3 Community Domain audit finding
+The broad Community Domain audit timeout was caused by pathological regular-expression backtracking across large source files. The audit now evaluates the same ordered contract fragments sequentially and completes in about half a second instead of roughly 112 seconds. One presentation-contract failure remains: active-domain settings-summary facts and live-lane/edit callbacks are not all detected through the lazy `OperatingSummaryPanel` contract. The relevant product sources are unchanged from the preserved candidate, so this remains explicit baseline debt rather than a new regression or a false pass.
+
+42.4 Activation boundary
+Mocked HTTP evidence does not establish real-model fidelity, current pricing, model availability, provider retention configuration or account-budget enforcement. Live activation remains blocked pending official model/price verification, a dedicated provider project with automatic top-ups disabled, a hard external budget, the synthetic fidelity evaluation and a separate rollout decision. The non-secret control table is maintained in `docs/AI_LIVE_PROVIDER_ACTIVATION_PACKAGE_2026-11-28.md`.
+
+This work does not change the agreed definitions of GSN, trust, Marketplace, Market Wisdom or Community Domain. It implements a bounded optional tool while preserving member judgment, truthful uncertainty and one existing commerce architecture.
+
+- [S70] Founder provider-preparation instruction supplied 28 November 2026; local implementation, mocked HTTP tests, cumulative allowance tests and Community Domain audit profiling performed on `codex/ai-assistance-20261128`.

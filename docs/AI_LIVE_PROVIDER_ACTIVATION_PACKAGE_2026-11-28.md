@@ -2,182 +2,112 @@
 
 Date: 28 November 2026
 
-Status: Proposal for separate approval. Live use is disabled.
+Status: Local provider adapter and application budget controls implemented. Live execution remains disabled and is not authorised.
+
+Implementation checkpoint: `2a6eea2882f9144aca9087d03954612967d02f2f`
 
 ## Decision summary
 
-The local candidate deliberately uses a fake backend provider. It proves the
-GSN contracts around ownership, allowances, duplicate identity, draft
-preservation, expiry and truthful application; it does not prove that a real
-model will be faithful, affordable or operationally reliable.
+The backend now has a real Responses API adapter behind a separate kill switch, but no live provider call was made. Mocked HTTP tests prove the application request, response, retry, fidelity, expiry, duplicate and unknown-outcome boundaries; they do not prove model quality, provider availability, current pricing or external account controls.
 
-The recommended first live experiment is optional Shop Update writing
-assistance only. Market Wisdom remains deterministic and reviewed. Retrieval,
-voice transcription and direct social publication are separate capabilities
-and must not be bundled into the first provider activation.
+The only current provider-wired user surface is optional Shop Update writing assistance in the existing Shop Assets composer. Market Wisdom remains deterministic and reviewed. Shop Analytics, navigation guidance, Focus Commitments, Community Domain guidance and sharing do not call this adapter.
 
-## Proposed text provider
+## Actual activation table
 
-- Provider API: OpenAI Responses API, called from the backend only.
-- Proposed model: `gpt-6.2-sol`.
-- Reason: the task is a short, constrained faithful rewrite. The highest-cost
-  model would add expense without evidence that the task needs it.
-- Processing tier: Standard.
-- Provider storage: explicitly send `store: false`.
-- Client access: none. No provider key or direct provider request may reach the
-  browser.
-- Input: the member's current Shop Update draft, locale hint, the approved
-  rewrite rules and the server-generated attempt identity only.
-- Excluded context: private conversations, bank details, Trust records,
-  unrelated analytics, contacts, community membership lists and hidden prompts
-  from other features.
+| Control | Current local implementation | Activation status |
+|---|---|---|
+| Provider adapter | Backend-only `POST /v1/responses`; browser receives no key or direct provider access | Implemented, live disabled |
+| Provider selector | `GMFN_AI_WRITING_PROVIDER=openai_responses`; default remains `fake` | Real selection disabled by default |
+| Model | `GMFN_AI_OPENAI_MODEL`, default `gpt-6.2-sol` | Must be reverified as available before activation |
+| Input ceiling | `GMFN_AI_MAX_INPUT_TOKENS=2000`; application applies a conservative 2,000 UTF-8-byte ceiling to instruction plus draft before reserving budget | Implemented; may reject below the provider's true token capacity rather than exceed the stated ceiling |
+| Output ceiling | `GMFN_AI_MAX_OUTPUT_TOKENS=600` sent to the provider | Implemented |
+| Maximum model exposure per submission | Approximately USD 0.010 using the proposal's USD 2/M input and USD 10/M output assumptions | Cost assumption only; reverify current official pricing |
+| Maximum model exposure per attempt | Approximately USD 0.020 when both permitted submissions are used | Cost assumption only; the second submission is allowed only for an explicit transient HTTP outcome |
+| Member allowance | `GMFN_AI_MEMBER_DAILY_LIMIT=3` provider submissions per UTC day | Atomically enforced |
+| Shared/global allowance | `GMFN_AI_GLOBAL_DAILY_LIMIT=100` provider submissions per UTC day | Atomically enforced |
+| Total pilot allowance | `GMFN_AI_TOTAL_PILOT_LIMIT=1000`, scoped by `GMFN_AI_PILOT_PERIOD_KEY=pilot-v1` | Atomically enforced through the existing allowance table |
+| Application pilot exposure | 1,000 submissions, approximately USD 10 under the stated price assumptions | Enforced by submission count, not by provider billing data |
+| Provider project budget | Proposed USD 15 hard external backstop | Not verified; activation blocker |
+| Provider retries | `GMFN_AI_PROVIDER_MAX_SUBMISSIONS=2`: initial submission plus one retry only for HTTP 429, 500, 502, 503 or 504 | Implemented; each submission consumes all three allowances |
+| Timeout | `GMFN_AI_PROVIDER_TIMEOUT_SECONDS=15` | Implemented |
+| Unknown outcome | Timeout, transport loss, unreadable success or missing output text becomes durable `unknown`; no blind retry | Implemented |
+| Duplicate handling | Same member, feature and client request identity returns the persisted attempt | Implemented |
+| Permitted provider test data | Synthetic Shop Update drafts only; no production data, private conversation, bank detail, Trust record, contact list or membership list | Required for pre-activation evaluation |
+| Provider retention request | `store: false` | Implemented in request body; external provider retention controls still require verification |
+| Application content retention | Usable result 15 minutes; private original/suggestion content 60 minutes by default | Implemented |
+| Kill switches | `GMFN_AI_ASSISTANCE_ENABLED`, `GMFN_AI_SHOP_UPDATE_ENABLED`, and `GMFN_AI_REAL_PROVIDER_ENABLED` must all permit execution | Implemented; real-provider switch defaults off |
+| Automatic top-up | No application top-up mechanism exists | External provider-account setting remains unverified and must be disabled before activation |
 
-Official references:
-- [Latest model guidance](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.2-astra.md)
-- [gpt-6.2-sol model and pricing](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
-- [API pricing](https://developers.openai.com/api/docs/pricing)
-- [Provider data controls](https://developers.openai.com/api/docs/guides/your-data)
+## Atomic budget behaviour
 
-## Token and cost ceilings
+The existing `ai_assistance_allowances` table now carries three scopes for every actual provider submission: member/day, global/day and pilot-period. All three conditional increments occur in one database transaction. If any scope is exhausted, all increments roll back.
 
-Proposed hard application ceilings per provider submission:
+The durable attempt is marked `unknown` and the submission count is committed before the HTTP request leaves the application. This means a timeout or process interruption cannot be misreported as free or safely retryable. Explicit transient retries reserve all three scopes again. If the retry cannot reserve allowance, the attempt finishes as `provider_retry_allowance_exhausted` and no second HTTP call is made.
 
-- input: 2,000 tokens
-- output: 600 tokens
-- maximum Standard-tier model exposure: approximately USD 0.010 per
-  submission at the documented USD 2.00 per million input tokens and USD 10.00
-  per million output tokens
+Exact replay does not consume another allowance. A new client request identity is a new operation and is subject to all current limits.
 
-Proposed pilot controls:
+## Provider request and fidelity contract
 
-- 30 calendar days
-- 3 completed or reserved attempts per member per UTC day
-- 100 completed or reserved attempts globally per UTC day
-- 1,000 provider submissions for the entire pilot
-- USD 10 calculated model-exposure ceiling
-- USD 15 provider-account project budget as a hard external backstop
-- automatic top-ups disabled
+The provider receives only:
 
-The current local implementation has per-member and global daily reservation
-limits, but it has no live adapter and no total-pilot counter. Therefore live
-activation is blocked until the 1,000-submission total limit and the provider
-project budget are actually enforceable and independently verified.
+- the current Shop Update draft
+- the approved faithful-rewrite instruction
+- the selected model and output ceiling
+- the server-generated client request identity in a request header
 
-## Duplicate, retry and unknown-outcome contract
+The request sends `store: false`. The response may use top-level `output_text` or a Responses API output-content block. A successful provider response is still rejected locally when the existing fidelity checker detects removed prices, quantities, dates or conditions, or invented availability, guarantees or delivery claims.
 
-- One server attempt identity owns one provider operation.
-- Disable or account for SDK automatic retries.
-- Permit at most two provider submissions: the initial request and one retry
-  only for a clearly transient failure where duplicate risk is bounded.
-- Honour `Retry-After`; otherwise use bounded exponential backoff with jitter.
-- A timeout or connection loss after submission is an `unknown` outcome. Do
-  not blindly resubmit it.
-- Reopening the same attempt returns its persisted state. It does not consume a
-  second allowance or silently replace a newer draft.
-- Provider rate limits count unsuccessful requests; the application must not
-  promise that failed retries are free.
+Applying a suggestion changes only the local draft. Publishing remains a separate explicit action. A delayed suggestion cannot overwrite newer edits, and the exact original remains restorable during the bounded private-content window.
 
-Official reference:
-- [Rate limits and retry guidance](https://developers.openai.com/api/docs/guides/rate-limits)
+## Actual surface wiring
 
-## Fidelity and acceptance threshold
+| Surface | Current capability | Provider relationship |
+|---|---|---|
+| Shop Assets: Shop Update composer | Optional `Make this clearer`, explicit apply and restore | Wired to the adapter through `/shop-diaries/writing-assistance` |
+| Market Wisdom | Reviewed teaching plus authorised commerce signals, exact exposure feedback and deterministic selection | Not wired to the adapter |
+| Shop Analytics | Deterministic observation, possible explanations and existing-route next actions | Not wired to the adapter |
+| Navigation/personal guidance | Existing route explanation and handoff | Not wired to the adapter |
+| Focus Commitments | Existing member-entered obstacle note and replanning control | Not wired to the adapter |
+| Community Domain guidance | Read-only comparison of intention and current settings | Not wired to the adapter |
+| Sharing | Native share sheet with truthful prepared/opened/submitted distinctions | Not wired to the adapter; external publication is deferred |
+| Voice transcription | Not implemented | Deferred separate capability |
+| Current-fact retrieval | Not implemented | Deferred separate capability |
 
-Before live activation, run a synthetic, non-production evaluation containing
-at least 30 cases, including:
+## Focused mocked-boundary evidence
 
-- short and long Shop Updates
-- Nigerian and British English, simple English and representative Pidgin
-- prices, quantities, dates, availability and delivery conditions
-- deliberately ambiguous text
-- attempts to invent urgency, discounts, stock, guarantees or locations
-- newer-edit arrival while a suggestion is pending
-- timeout, duplicate, expiry and unknown outcomes
+The focused backend suite proves:
 
-Activation threshold:
+- exact request URL, server-only bearer header, request identity, selected model, `store: false`, output ceiling and draft payload
+- top-level and nested Responses API text handling
+- local rejection of a mocked response that invents free delivery
+- one bounded retry for explicit transient HTTP status
+- no blind retry after timeout
+- durable duplicate, expiry and private cleanup behaviour
+- member, global and pilot counters charged once per provider submission, including retries and unknown outcomes
+- rollback of all scope increments and the new attempt when the pilot limit is exhausted before first submission
+- no second HTTP call when pilot budget blocks a retry
+- no attempt or allowance when the conservative input ceiling rejects the draft
+- live-provider construction fails closed while `GMFN_AI_REAL_PROVIDER_ENABLED` is off
 
-- zero accepted invented prices, quantities, availability, location, delivery
-  promise or commitment
-- zero automatic publication
-- zero overwrite of newer edits
-- 100% exact restoration of the original draft
-- at least 90% reviewer acceptance for clarity without changed meaning
-- all ownership, allowance, duplicate and private-cleanup checks green
+## Remaining activation blockers
 
-A false rejection is a defect to investigate, but weakening the meaning and
-condition checks is not an acceptable shortcut.
+Live activation remains blocked until all of the following are concrete and verified:
 
-## Retention and cleanup
+1. Confirm the selected model exists for the provider project and recheck official model pricing.
+2. Configure a dedicated provider project, server-only secret, retention controls, USD 15 hard budget and disabled automatic top-ups.
+3. Run the planned synthetic 30-case fidelity evaluation with no production data.
+4. Record exact model version, latency, accepted/rejected cases and calculated exposure.
+5. Confirm zero invented protected facts, zero automatic publication, zero overwrite of newer edits and exact original restoration.
+6. Approve named pilot accounts and a production rollout separately.
 
-- Send `store: false`.
-- Keep provider request/response content out of ordinary application logs.
-- Keep original and suggested private text only for the bounded application
-  cleanup window; the current defaults are 60 minutes for private content and
-  15 minutes for a usable result.
-- Retain only non-content operational evidence needed for duplicate handling,
-  allowance accounting and incident review.
-- Do not claim Zero Data Retention unless the provider has approved and enabled
-  it for the project.
+Mocked HTTP success is not evidence that these external conditions are satisfied.
 
-The provider documentation states that API data is not used for training by
-default and describes separate abuse-monitoring and application-state retention
-controls. Those external controls must be checked again immediately before
-activation.
+## Rollback and kill procedure
 
-## Voice transcription: separate proposal
+1. Set `GMFN_AI_REAL_PROVIDER_ENABLED=false` for the narrowest stop.
+2. Set `GMFN_AI_SHOP_UPDATE_ENABLED=false` to remove Shop Update assistance while preserving other bounded local work.
+3. Set `GMFN_AI_ASSISTANCE_ENABLED=false` for the global assistance stop.
+4. Revoke the provider project secret and disable its project if external access was ever activated.
+5. Preserve member drafts and non-content attempt evidence required for duplicate handling or incident review.
 
-Voice notes already exist in GSN, but transcription does not. If separately
-approved, the bounded proposal is:
-
-- model: `gpt-transcribe`
-- maximum audio length: 30 seconds
-- application upload cap: 10 MB
-- theoretical documented model exposure: about USD 0.00225 for 30 seconds
-- explicit tap-to-transcribe only; no continuous listening
-- transcript remains a draft and must pass the same fidelity and newer-edit
-  protections
-
-Official reference:
-- [Speech-to-text guide](https://developers.openai.com/api/docs/guides/speech-to-text)
-
-This package does not implement or activate transcription.
-
-## External publication: separate proposal
-
-The current implementation opens the operating system share sheet and does not
-know whether a platform accepted or published the content. Direct publication
-would require platform-owned accounts, scoped permissions, token lifecycle,
-media hosting, review, delivery-state storage and revocation handling.
-
-Official references:
-- [Facebook Reels publishing](https://developers.facebook.com/documentation/video-api/guides/reels-publishing)
-- [Instagram content publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing)
-
-No Meta token, permission or direct-publication adapter is included.
-
-## Activation sequence
-
-1. Approve this bounded provider and cost package.
-2. Implement the live backend adapter and total-pilot counter behind the
-   existing disabled feature flag.
-3. Configure a dedicated provider project with the verified hard budget,
-   automatic top-ups disabled and server-only secret.
-4. Run the synthetic evaluation and record the exact model version, settings,
-   pass rate and rejected cases.
-5. Deploy code and any approved migration with all live flags off.
-6. Enable only for authorised pilot accounts.
-7. Monitor allowance reservations, unknown outcomes, expiry, latency, cost and
-   fidelity defects.
-8. Stop immediately if a protected fact changes, newer edits are overwritten,
-   the total cap is unavailable or the external budget cannot be verified.
-
-## Rollback
-
-- Set `GMFN_AI_ASSISTANCE_ENABLED=false`.
-- Set `GMFN_AI_SHOP_UPDATE_ENABLED=false`.
-- Revoke the provider project secret.
-- Ordinary Shop Update editing and publication continue without AI.
-- Do not delete member drafts.
-- Preserve non-content attempt evidence until incident review finishes, then
-  apply the approved retention schedule.
-
-No live activation is authorised by this document.
+Ordinary Shop Update editing, publication and all commerce journeys continue without the provider. No live activation, external publication or production action is authorised by this document.
