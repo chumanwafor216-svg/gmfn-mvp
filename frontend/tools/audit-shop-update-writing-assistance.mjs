@@ -18,8 +18,8 @@ function expect(relativePath, pattern, message) {
 
 expect(
   "gmfn_backend/app/services/ai_writing_assistance_service.py",
-  /SHOP_UPDATE_FEATURE[\s\S]*?source_fingerprint[\s\S]*?publishes_automatically[\s\S]*?_reserve_allowance[\s\S]*?writing_fidelity_issues[\s\S]*?provider_outcome_unknown/,
-  "durable identity, atomic allowance, unknown outcomes, fidelity checks, and publication separation are required"
+  /SHOP_UPDATE_FEATURE[\s\S]*?source_fingerprint[\s\S]*?publishes_automatically[\s\S]*?_reserve_provider_submission[\s\S]*?GMFN_AI_TOTAL_PILOT_LIMIT[\s\S]*?writing_fidelity_issues[\s\S]*?provider_outcome_unknown/,
+  "durable identity, cumulative atomic allowances, unknown outcomes, fidelity checks, and publication separation are required"
 );
 expect(
   "gmfn_backend/app/api/routes/shop_diary.py",

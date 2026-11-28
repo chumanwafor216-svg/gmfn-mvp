@@ -9,6 +9,9 @@ const repoRoot = join(toolDir, "..", "..");
 const frontendRoot = join(toolDir, "..");
 
 const findings = [];
+const rootSourceCache = new Map();
+const rawFrontendSourceCache = new Map();
+const frontendAuditSourceCache = new Map();
 const communityDomainDashboardFile = "src/pages/CommunityDomainDashboardPage.tsx";
 const communityDomainRealLifeRecordFile =
   "src/pages/communityDomainDashboard/RealLifeRecordPanel.tsx";
@@ -30,11 +33,20 @@ const marketplaceFile = "src/pages/MarketplacePage.tsx";
 const marketplaceRoscaFile = "src/pages/marketplace/MarketplaceRoscaSection.tsx";
 
 function readFromRoot(relativePath) {
-  return readFileSync(join(repoRoot, relativePath), "utf8");
+  if (!rootSourceCache.has(relativePath)) {
+    rootSourceCache.set(relativePath, readFileSync(join(repoRoot, relativePath), "utf8"));
+  }
+  return rootSourceCache.get(relativePath);
 }
 
 function readRawFromFrontend(relativePath) {
-  return readFileSync(join(frontendRoot, relativePath), "utf8");
+  if (!rawFrontendSourceCache.has(relativePath)) {
+    rawFrontendSourceCache.set(
+      relativePath,
+      readFileSync(join(frontendRoot, relativePath), "utf8")
+    );
+  }
+  return rawFrontendSourceCache.get(relativePath);
 }
 
 function readCommunityDomainDashboardAuditSource() {
@@ -70,21 +82,48 @@ function readMarketplaceAuditSource() {
 }
 
 function readFromFrontend(relativePath) {
+  if (frontendAuditSourceCache.has(relativePath)) {
+    return frontendAuditSourceCache.get(relativePath);
+  }
+  let source;
   if (relativePath === communityDomainDashboardFile) {
-    return readCommunityDomainDashboardAuditSource();
+    source = readCommunityDomainDashboardAuditSource();
+  } else if (relativePath === marketplaceFile) {
+    source = readMarketplaceAuditSource();
+  } else {
+    source = readRawFromFrontend(relativePath);
   }
-  if (relativePath === marketplaceFile) {
-    return readMarketplaceAuditSource();
-  }
-  return readRawFromFrontend(relativePath);
+  frontendAuditSourceCache.set(relativePath, source);
+  return source;
 }
+
+function matchesOrderedContract(text, pattern) {
+  const separatorPattern = /\[\\s\\S\]\*\??/;
+  if (!separatorPattern.test(pattern.source)) {
+    pattern.lastIndex = 0;
+    return pattern.test(text);
+  }
+  const flags = pattern.flags.replace("g", "").replace("y", "");
+  const fragments = pattern.source.split(separatorPattern).filter(Boolean);
+  let cursor = 0;
+  for (const fragment of fragments) {
+    const fragmentPattern = new RegExp(fragment, flags);
+    const match = fragmentPattern.exec(text.slice(cursor));
+    if (!match) {
+      return false;
+    }
+    cursor += match.index + match[0].length;
+  }
+  return true;
+}
+
 function assertContains(rootedPath, pattern, message, options = {}) {
   const text = options.frontend
     ? readFromFrontend(rootedPath)
     : readFromRoot(rootedPath);
 
   pattern.lastIndex = 0;
-  if (!pattern.test(text)) {
+  if (!matchesOrderedContract(text, pattern)) {
     findings.push({
       file: rootedPath,
       message,

@@ -3,8 +3,11 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any, Optional, Protocol
+
+import httpx
 
 from sqlalchemy import text, update
 from sqlalchemy.exc import IntegrityError
@@ -13,7 +16,34 @@ from sqlalchemy.orm import Session
 from app.db.models import AIAssistanceAllowance, AIAssistanceAttempt
 
 
-SHOP_UPDATE_FEATURE = "shop_update_writing"
+SHOP_UPDATE_FEATURE = 'shop_update_writing'
+
+
+FAKE_PROVIDER_KEY = 'fake'
+OPENAI_PROVIDER_KEY = 'openai_responses'
+RETRYABLE_PROVIDER_STATUSES = {429, 500, 502, 503, 504}
+SHOP_UPDATE_REWRITE_INSTRUCTION = (
+    'Rewrite this Shop Update clearly and briefly. Preserve every price, quantity, date, '
+    'availability condition, delivery or collection condition, uncertainty, and customer '
+    'instruction. Do not invent stock, discounts, guarantees, payment, delivery, or other facts. '
+    'Return only the suggested Shop Update text.'
+)
+
+
+@dataclass(frozen=True)
+class WritingProviderOutcome:
+    status: str
+    suggestion: Optional[str] = None
+    rejection_code: Optional[str] = None
+    provider_request_id: Optional[str] = None
+    retryable: bool = False
+
+
+class WritingAssistanceProvider(Protocol):
+    key: str
+
+    def generate(self, original: str, *, request_id: str) -> WritingProviderOutcome:
+        ...
 
 
 class AIAssistanceError(Exception):
@@ -132,13 +162,21 @@ def _ensure_allowance_row(
     )
 
 
-def _reserve_allowance(db: Session, *, user_id: int, now: datetime) -> None:
-    period_key = now.strftime("%Y-%m-%d")
+def _reserve_provider_submission(db: Session, *, user_id: int, now: datetime) -> None:
+    daily_period = now.strftime('%Y-%m-%d')
+    pilot_period = str(os.getenv('GMFN_AI_PILOT_PERIOD_KEY', 'pilot-v1') or '').strip()
+    if not pilot_period or len(pilot_period) > 24:
+        raise AIAssistanceError(
+            'invalid_pilot_period',
+            'Writing assistance is temporarily unavailable. Your draft is unchanged.',
+            status_code=503,
+        )
     scopes = (
-        ("member", int(user_id), _limit("GMFN_AI_MEMBER_DAILY_LIMIT", 5)),
-        ("global", 0, _limit("GMFN_AI_GLOBAL_DAILY_LIMIT", 100)),
+        ('member', int(user_id), daily_period, _limit('GMFN_AI_MEMBER_DAILY_LIMIT', 3)),
+        ('global', 0, daily_period, _limit('GMFN_AI_GLOBAL_DAILY_LIMIT', 100)),
+        ('pilot', 0, pilot_period, _limit('GMFN_AI_TOTAL_PILOT_LIMIT', 1000)),
     )
-    for scope_type, scope_id, limit_count in scopes:
+    for scope_type, scope_id, period_key, limit_count in scopes:
         _ensure_allowance_row(
             db,
             scope_type=scope_type,
@@ -161,8 +199,8 @@ def _reserve_allowance(db: Session, *, user_id: int, now: datetime) -> None:
         )
         if int(result.rowcount or 0) != 1:
             raise AIAssistanceError(
-                "allowance_exhausted",
-                "The platform-funded writing allowance is finished for today. Your draft is unchanged.",
+                'allowance_exhausted',
+                'The platform-funded writing allowance is finished. Your draft is unchanged.',
                 status_code=429,
             )
 
@@ -202,6 +240,168 @@ def writing_fidelity_issues(original: str, suggestion: str) -> list[str]:
     return sorted(set(issues))
 
 
+class FakeWritingAssistanceProvider:
+    key = FAKE_PROVIDER_KEY
+
+    def generate(self, original: str, *, request_id: str) -> WritingProviderOutcome:
+        status, suggestion, rejection_code = _fake_provider(original, request_id=request_id)
+        return WritingProviderOutcome(
+            status=status,
+            suggestion=suggestion,
+            rejection_code=rejection_code,
+            provider_request_id=f'fake-{request_id}',
+        )
+
+
+class OpenAIResponsesWritingProvider:
+    key = OPENAI_PROVIDER_KEY
+
+    def __init__(self, *, http_client: Optional[httpx.Client] = None):
+        self._http_client = http_client
+        self._base_url = str(
+            os.getenv('GMFN_AI_OPENAI_BASE_URL', 'https://api.openai.com/v1') or ''
+        ).rstrip('/')
+        self._api_key = str(os.getenv('GMFN_AI_OPENAI_API_KEY', '') or '').strip()
+        self._model = str(os.getenv('GMFN_AI_OPENAI_MODEL', 'gpt-6.2-sol') or '').strip()
+        self._max_input_tokens = _limit('GMFN_AI_MAX_INPUT_TOKENS', 2000)
+        self._max_output_tokens = _limit('GMFN_AI_MAX_OUTPUT_TOKENS', 600)
+        self._timeout_seconds = float(_limit('GMFN_AI_PROVIDER_TIMEOUT_SECONDS', 15))
+
+    def _extract_suggestion(self, payload: Any) -> Optional[str]:
+        if not isinstance(payload, dict):
+            return None
+        direct = str(payload.get('output_text') or '').strip()
+        if direct:
+            return direct
+        for output_item in payload.get('output') or []:
+            if not isinstance(output_item, dict):
+                continue
+            for content_item in output_item.get('content') or []:
+                if not isinstance(content_item, dict):
+                    continue
+                if content_item.get('type') != 'output_text':
+                    continue
+                candidate = str(content_item.get('text') or '').strip()
+                if candidate:
+                    return candidate
+        return None
+
+    def generate(self, original: str, *, request_id: str) -> WritingProviderOutcome:
+        input_bytes = len(
+            f'{SHOP_UPDATE_REWRITE_INSTRUCTION}\n{original}'.encode('utf-8')
+        )
+        if input_bytes > self._max_input_tokens:
+            return WritingProviderOutcome(
+                status='failed',
+                rejection_code='provider_input_ceiling_exceeded',
+            )
+        request_body = {
+            'model': self._model,
+            'store': False,
+            'max_output_tokens': self._max_output_tokens,
+            'input': [
+                {
+                    'role': 'developer',
+                    'content': [
+                        {'type': 'input_text', 'text': SHOP_UPDATE_REWRITE_INSTRUCTION}
+                    ],
+                },
+                {
+                    'role': 'user',
+                    'content': [{'type': 'input_text', 'text': original}],
+                },
+            ],
+        }
+        headers = {
+            'Authorization': f'Bearer {self._api_key}',
+            'Content-Type': 'application/json',
+            'X-Client-Request-Id': request_id,
+        }
+        owns_client = self._http_client is None
+        client = self._http_client or httpx.Client(timeout=self._timeout_seconds)
+        try:
+            response = client.post(
+                f'{self._base_url}/responses',
+                headers=headers,
+                json=request_body,
+                timeout=self._timeout_seconds,
+            )
+        except (httpx.TimeoutException, httpx.TransportError):
+            return WritingProviderOutcome(
+                status='unknown',
+                rejection_code='provider_outcome_unknown',
+            )
+        finally:
+            if owns_client:
+                client.close()
+        provider_request_id = str(response.headers.get('x-request-id') or '').strip() or None
+        if response.status_code in RETRYABLE_PROVIDER_STATUSES:
+            return WritingProviderOutcome(
+                status='failed',
+                rejection_code=f'provider_http_{response.status_code}',
+                provider_request_id=provider_request_id,
+                retryable=True,
+            )
+        if response.status_code < 200 or response.status_code >= 300:
+            return WritingProviderOutcome(
+                status='failed',
+                rejection_code=f'provider_http_{response.status_code}',
+                provider_request_id=provider_request_id,
+            )
+        try:
+            response_payload = response.json()
+        except ValueError:
+            return WritingProviderOutcome(
+                status='unknown',
+                rejection_code='provider_response_unreadable',
+                provider_request_id=provider_request_id,
+            )
+        provider_request_id = (
+            provider_request_id
+            or str(response_payload.get('id') or '').strip()
+            or None
+        )
+        suggestion = self._extract_suggestion(response_payload)
+        if not suggestion:
+            return WritingProviderOutcome(
+                status='unknown',
+                rejection_code='provider_response_missing_text',
+                provider_request_id=provider_request_id,
+            )
+        return WritingProviderOutcome(
+            status='succeeded',
+            suggestion=suggestion,
+            provider_request_id=provider_request_id,
+        )
+
+
+def build_writing_assistance_provider(
+    *, http_client: Optional[httpx.Client] = None
+) -> WritingAssistanceProvider:
+    provider_key = str(os.getenv('GMFN_AI_WRITING_PROVIDER', FAKE_PROVIDER_KEY) or '').strip()
+    if provider_key == FAKE_PROVIDER_KEY:
+        return FakeWritingAssistanceProvider()
+    if provider_key != OPENAI_PROVIDER_KEY:
+        raise AIAssistanceError(
+            'provider_not_configured',
+            'Writing assistance is temporarily unavailable. Your draft is unchanged.',
+            status_code=503,
+        )
+    if not _flag('GMFN_AI_REAL_PROVIDER_ENABLED'):
+        raise AIAssistanceError(
+            'real_provider_disabled',
+            'Live writing assistance is switched off. Your draft is unchanged.',
+            status_code=503,
+        )
+    if not str(os.getenv('GMFN_AI_OPENAI_API_KEY', '') or '').strip():
+        raise AIAssistanceError(
+            'provider_credentials_missing',
+            'Writing assistance is temporarily unavailable. Your draft is unchanged.',
+            status_code=503,
+        )
+    return OpenAIResponsesWritingProvider(http_client=http_client)
+
+
 def _fake_provider(original: str, *, request_id: str) -> tuple[str, Optional[str], Optional[str]]:
     if "[FAKE:UNKNOWN]" in original:
         return "unknown", None, "provider_outcome_unknown"
@@ -222,21 +422,22 @@ def request_shop_update_assistance(
     shop_id: int,
     client_request_id: str,
     original_text: str,
+    provider: Optional[WritingAssistanceProvider] = None,
 ) -> dict[str, Any]:
     if not writing_assistance_enabled():
         raise AIAssistanceError(
-            "feature_disabled",
-            "Writing assistance is switched off. Your draft is unchanged.",
+            'feature_disabled',
+            'Writing assistance is switched off. Your draft is unchanged.',
             status_code=503,
         )
-    source = str(original_text or "").strip()
+    source = str(original_text or '').strip()
     if not source:
-        raise AIAssistanceError("empty_draft", "Write your Shop Update first.")
+        raise AIAssistanceError('empty_draft', 'Write your Shop Update first.')
     if len(source) > 4000:
-        raise AIAssistanceError("draft_too_long", "Keep the Shop Update within 4,000 characters.")
-    request_key = str(client_request_id or "").strip()
+        raise AIAssistanceError('draft_too_long', 'Keep the Shop Update within 4,000 characters.')
+    request_key = str(client_request_id or '').strip()
     if not request_key or len(request_key) > 96:
-        raise AIAssistanceError("invalid_request_id", "Start a new writing-assistance request.")
+        raise AIAssistanceError('invalid_request_id', 'Start a new writing-assistance request.')
 
     now = _now()
     _cleanup_private_content(db, now=now)
@@ -251,14 +452,25 @@ def request_shop_update_assistance(
     if existing is not None:
         if existing.source_fingerprint != fingerprint or int(existing.shop_id) != int(shop_id):
             raise AIAssistanceError(
-                "request_identity_conflict",
-                "That request belongs to a different draft. Start a new assistance request.",
+                'request_identity_conflict',
+                'That request belongs to a different draft. Start a new assistance request.',
                 status_code=409,
             )
         return _attempt_payload(existing, duplicate=True)
 
-    result_minutes = _limit("GMFN_AI_RESULT_TTL_MINUTES", 15)
-    purge_minutes = _limit("GMFN_AI_PRIVATE_CONTENT_TTL_MINUTES", 60)
+    selected_provider = provider or build_writing_assistance_provider()
+    if selected_provider.key == OPENAI_PROVIDER_KEY:
+        input_bytes = len(
+            f'{SHOP_UPDATE_REWRITE_INSTRUCTION}\n{source}'.encode('utf-8')
+        )
+        if input_bytes > _limit('GMFN_AI_MAX_INPUT_TOKENS', 2000):
+            raise AIAssistanceError(
+                'provider_input_ceiling_exceeded',
+                'This draft is too long for the writing-assistance pilot. Your draft is unchanged.',
+            )
+
+    result_minutes = _limit('GMFN_AI_RESULT_TTL_MINUTES', 15)
+    purge_minutes = _limit('GMFN_AI_PRIVATE_CONTENT_TTL_MINUTES', 60)
     attempt = AIAssistanceAttempt(
         user_id=int(user_id),
         clan_id=int(clan_id) if clan_id else None,
@@ -268,8 +480,8 @@ def request_shop_update_assistance(
         source_fingerprint=fingerprint,
         original_text=source,
         suggestion_text=None,
-        status="reserved",
-        provider_key="fake",
+        status='reserved',
+        provider_key=selected_provider.key,
         provider_attempt_count=0,
         result_expires_at=now + timedelta(minutes=result_minutes),
         content_purge_after=now + timedelta(minutes=purge_minutes),
@@ -292,25 +504,76 @@ def request_shop_update_assistance(
             raise
         return _attempt_payload(duplicate, duplicate=True)
 
-    _reserve_allowance(db, user_id=int(user_id), now=now)
-    status, suggestion, rejection_code = _fake_provider(source, request_id=request_key)
-    attempt.provider_attempt_count = 1
-    attempt.provider_request_id = f"fake-{request_key}"
-    if status == "succeeded" and suggestion is not None:
-        fidelity_issues = writing_fidelity_issues(source, suggestion)
-        if fidelity_issues:
-            attempt.status = "rejected"
-            attempt.rejection_code = "meaning_changed"
+    attempt_id = int(attempt.id)
+    max_submissions = _limit('GMFN_AI_PROVIDER_MAX_SUBMISSIONS', 2)
+    while int(attempt.provider_attempt_count or 0) < max_submissions:
+        submission_now = _now()
+        try:
+            _reserve_provider_submission(db, user_id=int(user_id), now=submission_now)
+        except AIAssistanceError:
+            db.rollback()
+            if int(attempt.provider_attempt_count or 0) == 0:
+                raise
+            attempt = db.get(AIAssistanceAttempt, attempt_id)
+            if attempt is None:
+                raise
+            attempt.status = 'failed'
+            attempt.rejection_code = 'provider_retry_allowance_exhausted'
+            attempt.completed_at = submission_now
+            attempt.updated_at = submission_now
+            db.add(attempt)
+            db.commit()
+            db.refresh(attempt)
+            return _attempt_payload(attempt)
+
+        attempt.provider_attempt_count = int(attempt.provider_attempt_count or 0) + 1
+        attempt.status = 'unknown'
+        attempt.rejection_code = 'provider_outcome_unknown'
+        attempt.updated_at = submission_now
+        db.add(attempt)
+        db.commit()
+        db.refresh(attempt)
+
+        try:
+            outcome = selected_provider.generate(source, request_id=request_key)
+        except Exception:
+            outcome = WritingProviderOutcome(
+                status='unknown',
+                rejection_code='provider_adapter_exception',
+            )
+        attempt.provider_request_id = outcome.provider_request_id
+        if outcome.retryable and attempt.provider_attempt_count < max_submissions:
+            continue
+        if outcome.retryable:
+            attempt.status = 'failed'
+            attempt.rejection_code = 'provider_retry_exhausted'
             attempt.suggestion_text = None
+        elif outcome.status == 'succeeded' and outcome.suggestion is not None:
+            fidelity_issues = writing_fidelity_issues(source, outcome.suggestion)
+            if fidelity_issues:
+                attempt.status = 'rejected'
+                attempt.rejection_code = 'meaning_changed'
+                attempt.suggestion_text = None
+            else:
+                attempt.status = 'succeeded'
+                attempt.suggestion_text = outcome.suggestion
+                attempt.rejection_code = None
         else:
-            attempt.status = "succeeded"
-            attempt.suggestion_text = suggestion
-            attempt.rejection_code = None
-    else:
-        attempt.status = status
-        attempt.rejection_code = rejection_code
-    attempt.completed_at = now if attempt.status != "unknown" else None
-    attempt.updated_at = now
+            attempt.status = outcome.status
+            attempt.rejection_code = outcome.rejection_code
+            attempt.suggestion_text = None
+        completed_now = _now()
+        attempt.completed_at = completed_now if attempt.status != 'unknown' else None
+        attempt.updated_at = completed_now
+        db.add(attempt)
+        db.commit()
+        db.refresh(attempt)
+        return _attempt_payload(attempt)
+
+    attempt.status = 'failed'
+    attempt.rejection_code = 'provider_retry_exhausted'
+    attempt.completed_at = _now()
+    attempt.updated_at = attempt.completed_at
     db.add(attempt)
     db.commit()
     db.refresh(attempt)
