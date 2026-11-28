@@ -1,4 +1,15 @@
 # Active Handoff Notes
+## Outstanding completed-work release preparation - 2026-11-28
+
+- Confirmed production frontend and backend are both live on `074249d3aabae65e84131992106d27ff3f047eb0`. The production PostgreSQL `alembic_version` is `20261126_add_demand_response_read_state`.
+- The migration-safe release boundary is `36c7d67b2ab5e5b637cc5f626382c8430b75353f` on `codex/release-outstanding-20261128`. It contains only the completed Vault commerce continuation and deterministic Market Wisdom mentorship commits `6afb1b3e`, `8d3a4f78`, `883eda91` and `36c7d67b`.
+- This release boundary adds no migration and changes no dependency manifest. Render's normal `alembic upgrade head` pre-deploy command should therefore be a no-op at the existing production head.
+- The later AI writing/provider/voice candidate remains preserved at `7761b5e79dd04dfee98fa73aeb7b0ef45be108c4` and is excluded from this release. Its `20261128_ai_assistance_attempts` migration was authorised only for isolated testing, not production. Live AI calls, external posting, automatic top-ups and unapproved financial capabilities remain disabled and absent from this release.
+- Focused release evidence passed: `75` Vault, Demand Supply, Market Wisdom and privacy backend tests; Vault, Market Wisdom, authenticated-return, entry/auth and route-fallthrough audits; single Alembic head; backend compilation; production TypeScript/Vite build (`340 modules`); and the three browser visual audits when run in an authorised execution environment.
+- Broad protected-button freeze remains red on exactly the production-baseline signatures: three Demand Box smooth-scroll calls, the Demand Box no-jump expectation, Marketplace overscroll and four raw `VoiceNoteRecorder` buttons. The candidate and `074249d3` produced the same signatures. The three sandbox `spawn EPERM` blockers passed when rerun outside the sandbox.
+- The broad link audit also remains red on the same nine production-baseline expectations in `pwaInstall`, Shop Assets and Shop Gallery. None of those product files or dependency manifests changes in this candidate.
+- Local rollback/reference branches preserve `backup/production-20261128-074249d3` and `backup/ai-local-20261128-7761b5e7`. The dirty root worktree and all existing local worktrees remain untouched.
+
 ## Vault commerce sign-in and Trade Record handoff correction - 2026-11-28
 
 - Preserved Vault candidate `6afb1b3edfbc765626fc04d58941ecc51f288312` and baseline `074249d3aabae65e84131992106d27ff3f047eb0` on `codex/vault-commerce-20261128`. This correction remains local; production, Render, GitHub, schemas and migrations are untouched.
