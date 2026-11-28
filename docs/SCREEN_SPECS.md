@@ -272,7 +272,8 @@ Rules:
   - A paused or absent Shop is not a repeated corrective mentorship signal.
     Keep the existing truthful Shop Analytics handoff separate.
   - No schema, provider, live AI, member charge, Pipeline Credit deduction,
-    new analytics engine or additional Dashboard fetch is authorised.- Owner-approved presentation exception (2026-11-10): polish the approved
+    new analytics engine or additional Dashboard fetch is authorised.
+- Owner-approved presentation exception (2026-11-10): polish the approved
   five-reading Market Wisdom card with a deeper navy phone stage, luminous
   cyan-gold-violet title treatment, and one signal-aware static neon rim around
   the currently visible reading. Desktop keeps the same treatment at soft
@@ -3403,3 +3404,78 @@ Rules:
 - Private Vault products, inactive products and inactive/private shops cannot be
   published.
 - This screen must not activate payments, Pipeline Credits or Spotlight.
+
+## Bounded assistance integration contract - 2026-11-28
+
+This contract applies to the locally implemented deterministic Market Wisdom,
+fake-provider Shop Update writing assistance and the bounded guidance added to
+existing screens. It does not authorise a live model, automatic publication or
+an additional product engine.
+
+### Dashboard Market Wisdom
+
+- Preserve the frozen five-reading order, timing, geometry and existing Shop
+  Analytics handoff.
+- Select the observation, reviewed lesson, reflection and optional action as
+  one server decision. Feedback must identify the exact exposure and reviewed
+  content version.
+- Reflection is not a Focus commitment. A Focus action may use only the
+  existing Focus route and existing commitment controls.
+- A suppressed lesson must be replaced by another reviewed entry. An absent or
+  paused Shop alone must not cause repeated corrective prompts.
+
+### Shop Update writing assistance
+
+- Writing help is optional. Ordinary draft editing and publication must remain
+  usable without it.
+- Preserve the exact original draft, show the suggestion separately and apply
+  it only after an explicit member action. Restore changes only the draft.
+- A delayed or expired suggestion must never overwrite newer edits.
+- Applying or restoring a suggestion does not publish, submit, advertise or
+  establish the truth of its contents.
+- The provider is backend-only. The browser receives no provider key and no
+  direct provider route.
+- Reject invented prices, availability, delivery promises, locations,
+  commitments or changed conditions. Do not charge Pipeline Credits or members.
+
+### Explain, guide and navigate
+
+- `Explain what I need` describes the problem and why it matters.
+- `Guide me` gives bounded steps but cannot create, submit, publish, pay or
+  spend.
+- `Take me there` opens the existing authorised route. The destination keeps
+  its existing authentication, permission, confirmation and validation rules.
+
+### Focus Commitments
+
+- Optional obstacle text may be stored only through the existing Focus event
+  note and existing replanning action.
+- A suggestion is not a commitment, a replan is not verified completion and a
+  personal note cannot amend another participant's agreement.
+- Do not introduce a new memory store, scheduler, notification contract or
+  standing score.
+
+### Shop Analytics
+
+- Use the current authorised analytics summaries to distinguish observation,
+  implication, other possible explanations, practical next action and what to
+  review next.
+- Do not assert causation, verified sales, stock, customer intent or a
+  projection unsupported by the existing evidence.
+- Do not create a second analytics engine or default the member to paid
+  promotion.
+
+### Community Domain setup
+
+- Compare stated intention with actual current settings as read-only guidance.
+- Actual adopted settings and permissions govern. Guidance cannot appoint an
+  officer, change authority, manufacture consent or invent a meeting outcome.
+- Any change must continue through the existing authorised governance control.
+
+### Sharing
+
+- Keep `prepared`, `share sheet opened`, `submitted` and `published`
+  distinct.
+- Opening or returning from the native share sheet is not proof of external
+  delivery or publication.
+- Direct Facebook or Instagram publication is not part of this local candidate.

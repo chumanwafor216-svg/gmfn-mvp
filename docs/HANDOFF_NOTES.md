@@ -1,4 +1,14 @@
 # Active Handoff Notes
+## Consolidated bounded AI local candidate - 2026-11-28
+
+- Work continues only in isolated branch codex/ai-assistance-20261128, preserving commerce base 8d3a4f7894a82c3986025113b4c84b4d468f41bf. The root worktree and production remain untouched.
+- Deterministic Market Wisdom Part A is preserved at 883eda91 plus feedback-binding correction 36c7d67b. Fake-provider Shop Update Part B is preserved at 1957495.
+- Bounded integrations reuse existing navigation, Shop Analytics, Focus event notes, Community Domain settings and native sharing. They add no commerce, analytics, governance, memory, scheduler, notification or publication engine.
+- Focused backend evidence is 40 passed. Frontend Market Wisdom, writing-assistance, sharing, bounded-integration and Dashboard inventory audits pass. The production build passes with 340 modules.
+- Broad Community Domain audit runtime timed out; focused Domain coverage passes. Broad Demand Box, Marketplace and VoiceNoteRecorder protected-audit failures are unchanged baseline debt. No blocked audit is represented as passed.
+- Live providers remain disabled. The local provider is fake; real transcription, retrieval and direct social publication are absent. See docs/AI_LIVE_PROVIDER_ACTIVATION_PACKAGE_2026-11-28.md.
+- No push, merge, production migration, production-data use, external publication or deployment occurred. See docs/AI_COMBINED_LOCAL_RELEASE_CANDIDATE_2026-11-28.md and register section 41.
+
 ## Production acceptance closure and deploy-hook incident - 2026-11-28
 
 - Production frontend and backend remain live on d95453c7ea89f29235ac4511ff6a2d9cd99f81e7. This acceptance cleanup does not authorise or trigger another deployment.
