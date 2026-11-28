@@ -115,6 +115,9 @@ class ShopUpdateWritingAssistanceOut(BaseModel):
     rejection_code: Optional[str] = None
     provider: str
     provider_attempt_count: int
+    logical_attempt_count: int = 1
+    provider_submissions: int
+    simulated: bool
     duplicate: bool = False
     publishes_automatically: bool = False
     member_charge: Optional[str] = None

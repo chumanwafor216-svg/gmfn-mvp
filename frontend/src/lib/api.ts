@@ -7286,6 +7286,9 @@ export type ShopUpdateWritingAssistanceResult = {
   rejection_code?: string | null;
   provider: string;
   provider_attempt_count: number;
+  logical_attempt_count: number;
+  provider_submissions: number;
+  simulated: boolean;
   duplicate: boolean;
   publishes_automatically: false;
   member_charge?: null;
@@ -7298,6 +7301,32 @@ export async function requestShopUpdateWritingAssistance(payload: {
   original_text: string;
 }): Promise<ShopUpdateWritingAssistanceResult> {
   return httpJson("/shop-diaries/writing-assistance", "POST", payload);
+}
+
+export type BoundedAIAssistanceResult = ShopUpdateWritingAssistanceResult;
+
+export async function requestShopAnalyticsGuidance(payload: {
+  shop_id: number;
+  client_request_id: string;
+  context_text: string;
+}): Promise<BoundedAIAssistanceResult> {
+  return httpJson("/ai-assistance/shop-analytics-guidance", "POST", payload);
+}
+
+export async function requestSpotlightTranscription(payload: {
+  shop_id: number;
+  client_request_id: string;
+  duration_seconds: number;
+  audio: File;
+}): Promise<BoundedAIAssistanceResult> {
+  const form = new FormData();
+  form.append("shop_id", String(payload.shop_id));
+  form.append("client_request_id", payload.client_request_id);
+  form.append("duration_seconds", String(payload.duration_seconds));
+  form.append("audio", payload.audio, payload.audio.name || "spotlight-answer.webm");
+  return httpMultipart("/ai-assistance/spotlight-transcriptions", form, {
+    timeoutMs: 30_000,
+  });
 }
 
 async function uploadShopVoice(

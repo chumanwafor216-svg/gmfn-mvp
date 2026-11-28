@@ -1,0 +1,329 @@
+from __future__ import annotations
+
+import httpx
+import pytest
+from sqlalchemy import text
+
+from app.db.database import SessionLocal, engine
+from app.services.ai_writing_assistance_service import (
+    AIAssistanceError,
+    OpenAITranscriptionAssistanceProvider,
+    build_transcription_assistance_provider,
+    request_shop_analytics_guidance,
+    request_shop_update_assistance,
+    request_spotlight_transcription,
+)
+
+
+def _seed_shop() -> None:
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT OR IGNORE INTO users (id, email, hashed_password, role, gmfn_id)
+                VALUES (1, 'ai-owner@example.test', 'hashed', 'user', 'GSN-U-AI-OWNER')
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_shops (
+                    id, clan_id, owner_user_id, shop_name, description, is_active, created_at
+                ) VALUES (
+                    101, 1, 1, 'AI Test Shop', 'Isolated assistant test', 1, CURRENT_TIMESTAMP
+                )
+                """
+            )
+        )
+
+
+def _enable_fake_pilot(monkeypatch) -> None:
+    monkeypatch.setenv('GMFN_AI_ASSISTANCE_ENABLED', '1')
+    monkeypatch.setenv('GMFN_AI_SHOP_UPDATE_ENABLED', '1')
+    monkeypatch.setenv('GMFN_AI_GUIDANCE_ENABLED', '1')
+    monkeypatch.setenv('GMFN_AI_TRANSCRIPTION_ENABLED', '1')
+    monkeypatch.setenv('GMFN_AI_WRITING_PROVIDER', 'fake')
+    monkeypatch.setenv('GMFN_AI_GUIDANCE_PROVIDER', 'fake')
+    monkeypatch.setenv('GMFN_AI_TRANSCRIPTION_PROVIDER', 'fake')
+    monkeypatch.setenv('GMFN_AI_FAKE_TRANSCRIPT', 'Set up Spotlight for Acceptance leather shoes.')
+    monkeypatch.setenv('GMFN_AI_MEMBER_DAILY_LIMIT', '3')
+    monkeypatch.setenv('GMFN_AI_GLOBAL_DAILY_LIMIT', '100')
+    monkeypatch.setenv('GMFN_AI_TOTAL_PILOT_LIMIT', '1000')
+    monkeypatch.setenv('GMFN_AI_PILOT_PERIOD_KEY', 'voice-guidance-test')
+
+
+def _guidance_context() -> str:
+    return (
+        'Authorised observation: 5 people opened this product. '
+        'Possible explanations, not proven causes: the picture may be unclear. '
+        'Achievable next action: replace one picture. Review after 24 hours.'
+    )
+
+
+def test_spotlight_transcription_route_is_explicitly_simulated_and_idempotent(
+    client,
+    override_current_user_user,
+    seed_clan_member_membership,
+    monkeypatch,
+):
+    _enable_fake_pilot(monkeypatch)
+    _seed_shop()
+    files = {'audio': ('answer.webm', b'isolated-audio', 'audio/webm')}
+    data = {
+        'shop_id': '101',
+        'client_request_id': 'voice-logical-001',
+        'duration_seconds': '2.5',
+    }
+
+    first = client.post('/ai-assistance/spotlight-transcriptions', data=data, files=files)
+    replay = client.post('/ai-assistance/spotlight-transcriptions', data=data, files=files)
+
+    assert first.status_code == 200, first.text
+    assert first.json()['status'] == 'succeeded'
+    assert first.json()['simulated'] is True
+    assert first.json()['suggestion_text'] == 'Set up Spotlight for Acceptance leather shoes.'
+    assert first.json()['logical_attempt_count'] == 1
+    assert first.json()['provider_submissions'] == 1
+    assert replay.status_code == 200, replay.text
+    assert replay.json()['duplicate'] is True
+    assert replay.json()['attempt_id'] == first.json()['attempt_id']
+    assert replay.json()['provider_submissions'] == 1
+
+
+def test_guidance_route_preserves_authorised_facts_and_labels_fake_provider(
+    client,
+    override_current_user_user,
+    seed_clan_member_membership,
+    monkeypatch,
+):
+    _enable_fake_pilot(monkeypatch)
+    _seed_shop()
+    context = _guidance_context()
+
+    response = client.post(
+        '/ai-assistance/shop-analytics-guidance',
+        json={
+            'shop_id': 101,
+            'client_request_id': 'guidance-logical-001',
+            'context_text': context,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()['status'] == 'succeeded'
+    assert response.json()['simulated'] is True
+    assert '5 people' in response.json()['suggestion_text']
+    assert 'not proven causes' in response.json()['suggestion_text']
+    assert 'replace one picture' in response.json()['suggestion_text']
+
+
+def test_voice_and_guidance_routes_reject_a_non_owner(
+    client,
+    override_current_user_user,
+    seed_clan_member_membership,
+    monkeypatch,
+):
+    _enable_fake_pilot(monkeypatch)
+    _seed_shop()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT OR IGNORE INTO users (id, email, hashed_password, role, gmfn_id)
+                VALUES (2, 'different-owner@example.test', 'hashed', 'user', 'GSN-U-DIFFERENT')
+                """
+            )
+        )
+        conn.execute(
+            text('UPDATE marketplace_shops SET owner_user_id = 2 WHERE id = 101')
+        )
+
+    guidance = client.post(
+        '/ai-assistance/shop-analytics-guidance',
+        json={
+            'shop_id': 101,
+            'client_request_id': 'guidance-non-owner-001',
+            'context_text': _guidance_context(),
+        },
+    )
+    voice = client.post(
+        '/ai-assistance/spotlight-transcriptions',
+        data={
+            'shop_id': '101',
+            'client_request_id': 'voice-non-owner-001',
+            'duration_seconds': '2.5',
+        },
+        files={'audio': ('answer.webm', b'isolated-audio', 'audio/webm')},
+    )
+
+    assert guidance.status_code == 403
+    assert voice.status_code == 403
+
+
+def test_writing_voice_and_guidance_share_one_cumulative_allowance(monkeypatch):
+    _enable_fake_pilot(monkeypatch)
+    monkeypatch.setenv('GMFN_AI_MEMBER_DAILY_LIMIT', '2')
+    _seed_shop()
+
+    with SessionLocal() as db:
+        writing = request_shop_update_assistance(
+            db,
+            user_id=1,
+            clan_id=1,
+            shop_id=101,
+            client_request_id='shared-writing-001',
+            original_text='Shoes are GBP 15. Ask about sizes first.',
+        )
+    with SessionLocal() as db:
+        voice = request_spotlight_transcription(
+            db,
+            user_id=1,
+            clan_id=1,
+            shop_id=101,
+            client_request_id='shared-voice-001',
+            audio_bytes=b'voice-bytes',
+            filename='voice.webm',
+            mime_type='audio/webm',
+            duration_seconds=2,
+        )
+    with SessionLocal() as db:
+        with pytest.raises(AIAssistanceError) as raised:
+            request_shop_analytics_guidance(
+                db,
+                user_id=1,
+                clan_id=1,
+                shop_id=101,
+                client_request_id='shared-guidance-001',
+                context_text=_guidance_context(),
+            )
+        db.rollback()
+
+    assert writing['provider_submissions'] == 1
+    assert voice['provider_submissions'] == 1
+    assert raised.value.code == 'allowance_exhausted'
+    with engine.begin() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT scope_type, used_count, limit_count "
+                "FROM ai_assistance_allowances "
+                "WHERE feature_key = 'shop_update_writing' ORDER BY scope_type"
+            )
+        ).all()
+    assert [(row[0], row[1], row[2]) for row in rows] == [
+        ('global', 2, 100),
+        ('member', 2, 2),
+        ('pilot', 2, 1000),
+    ]
+
+
+def _configure_real_transcription(monkeypatch) -> None:
+    monkeypatch.setenv('GMFN_AI_ASSISTANCE_ENABLED', '1')
+    monkeypatch.setenv('GMFN_AI_TRANSCRIPTION_ENABLED', '1')
+    monkeypatch.setenv('GMFN_AI_TRANSCRIPTION_PROVIDER', 'openai_transcriptions')
+    monkeypatch.setenv('GMFN_AI_REAL_PROVIDER_ENABLED', '1')
+    monkeypatch.setenv('GMFN_AI_OPENAI_API_KEY', 'test-key-not-live')
+    monkeypatch.setenv('GMFN_AI_OPENAI_TRANSCRIPTION_MODEL', 'gpt-transcribe')
+    monkeypatch.setenv('GMFN_AI_TRANSCRIPTION_MAX_SUBMISSIONS', '1')
+    monkeypatch.setenv('GMFN_AI_MEMBER_DAILY_LIMIT', '3')
+    monkeypatch.setenv('GMFN_AI_GLOBAL_DAILY_LIMIT', '100')
+    monkeypatch.setenv('GMFN_AI_TOTAL_PILOT_LIMIT', '1000')
+    monkeypatch.setenv('GMFN_AI_PILOT_PERIOD_KEY', 'voice-boundary-test')
+
+
+def test_real_transcription_mock_boundary_sends_multipart_and_parses_text(monkeypatch):
+    _configure_real_transcription(monkeypatch)
+    _seed_shop()
+    observed: dict[str, object] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        observed['url'] = str(request.url)
+        observed['authorization'] = request.headers.get('Authorization')
+        observed['content_type'] = request.headers.get('Content-Type')
+        observed['body'] = request.content
+        return httpx.Response(
+            200,
+            headers={'x-request-id': 'transcription-provider-001'},
+            json={'text': 'Set up Spotlight for leather shoes.'},
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as http_client:
+        provider = OpenAITranscriptionAssistanceProvider(http_client=http_client)
+        with SessionLocal() as db:
+            result = request_spotlight_transcription(
+                db,
+                user_id=1,
+                clan_id=1,
+                shop_id=101,
+                client_request_id='real-voice-001',
+                audio_bytes=b'bounded-audio-body',
+                filename='answer.webm',
+                mime_type='audio/webm',
+                duration_seconds=3,
+                provider=provider,
+            )
+
+    assert result['status'] == 'succeeded'
+    assert result['simulated'] is False
+    assert result['suggestion_text'] == 'Set up Spotlight for leather shoes.'
+    assert observed['url'] == 'https://api.openai.com/v1/audio/transcriptions'
+    assert observed['authorization'] == 'Bearer test-key-not-live'
+    assert str(observed['content_type']).startswith('multipart/form-data; boundary=')
+    assert b'gpt-transcribe' in observed['body']
+    assert b'bounded-audio-body' in observed['body']
+
+
+def test_real_transcription_timeout_is_unknown_and_not_blindly_retried(monkeypatch):
+    _configure_real_transcription(monkeypatch)
+    _seed_shop()
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        raise httpx.ReadTimeout('simulated timeout', request=request)
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as http_client:
+        provider = OpenAITranscriptionAssistanceProvider(http_client=http_client)
+        with SessionLocal() as db:
+            first = request_spotlight_transcription(
+                db,
+                user_id=1,
+                clan_id=1,
+                shop_id=101,
+                client_request_id='real-voice-timeout-001',
+                audio_bytes=b'bounded-audio-body',
+                filename='answer.webm',
+                mime_type='audio/webm',
+                duration_seconds=3,
+                provider=provider,
+            )
+        with SessionLocal() as db:
+            replay = request_spotlight_transcription(
+                db,
+                user_id=1,
+                clan_id=1,
+                shop_id=101,
+                client_request_id='real-voice-timeout-001',
+                audio_bytes=b'bounded-audio-body',
+                filename='answer.webm',
+                mime_type='audio/webm',
+                duration_seconds=3,
+                provider=provider,
+            )
+
+    assert calls == 1
+    assert first['status'] == 'unknown'
+    assert first['provider_submissions'] == 1
+    assert replay['duplicate'] is True
+    assert replay['provider_submissions'] == 1
+
+
+def test_real_transcription_cannot_activate_with_kill_switch_off(monkeypatch):
+    _configure_real_transcription(monkeypatch)
+    monkeypatch.setenv('GMFN_AI_REAL_PROVIDER_ENABLED', '0')
+
+    with pytest.raises(AIAssistanceError) as raised:
+        build_transcription_assistance_provider()
+
+    assert raised.value.code == 'real_provider_disabled'

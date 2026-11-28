@@ -12,6 +12,7 @@ import { GsnLegacyIcon } from "../../components/GsnLegacyIcon";
 import { navigateWithOrigin } from "../../lib/nav";
 import { buildPublicShareText, shareTargetForChannel } from "../../lib/share";
 import { isPrivateFrontendHost, publicApiOrigin } from "../../lib/publicLinks";
+import SpotlightGuidedAssistant from "./SpotlightGuidedAssistant";
 import type { ShopControlSpotlightBroadcast, ShopControlSpotlightWorkflowProps } from "./ShopControlSpotlightWorkflowTypes";
 
 function safeSpotlightText(value: unknown): string {
@@ -888,6 +889,28 @@ export default function ShopControlSpotlightWorkflow(props: ShopControlSpotlight
               <div style={{ marginTop: 8, ...helperText(), fontSize: 13 }}>
                 Add the item, a picture or short video, and how customers should contact you.
               </div>
+
+              {shop?.id && !correctionHoldActive ? (
+                <SpotlightGuidedAssistant
+                  shopId={Number(shop.id)}
+                  clanId={shop.clan_id}
+                  communityName={communityName}
+                  products={products}
+                  selectedProductId={spotlightSelectedProductId}
+                  onProductSelected={onSpotlightProductSelected}
+                  productName={spotlightProductName}
+                  setProductName={setSpotlightProductName}
+                  priceNote={spotlightPriceNote}
+                  setPriceNote={setSpotlightPriceNote}
+                  message={spotlightMessage}
+                  setMessage={setSpotlightMessage}
+                  mediaChoice={spotlightMediaChoice}
+                  setMediaChoice={setSpotlightMediaChoice}
+                  flowStep={spotlightFlowStep}
+                  setFlowStep={setSpotlightFlowStep}
+                  isCompact={isCompact}
+                />
+              ) : null}
 
               {correctionHoldActive ? (
                 <div style={{ marginTop: 14 }}>

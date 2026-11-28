@@ -108,6 +108,7 @@ import type {
   ShopControlSpotlightStepBadge,
   ShopControlSpotlightWorkflowProps,
 } from "./shopControl/ShopControlSpotlightWorkflowTypes";
+import ShopAnalyticsGuidanceAssistant from "./shopControl/ShopAnalyticsGuidanceAssistant";
 
 const ShopControlSpotlightWorkflow = React.lazy(() => import("./shopControl/ShopControlSpotlightWorkflow"));
 const SHOP_CONTROL_BACKGROUND_REFRESH_MS = 5 * 60 * 1000;
@@ -10987,6 +10988,13 @@ export default function ShopControlPage() {
               <div style={{ borderRadius: 14, padding: 11, background: "linear-gradient(180deg, #F7FBFF 0%, #EAF4FF 100%)", color: "#17426B", fontSize: 12, fontWeight: 800, lineHeight: 1.4 }}>
                 Review after trying a change: {shopAnalyticsWisdom.recheckPoint}
               </div>
+              {shop?.id ? (
+                <ShopAnalyticsGuidanceAssistant
+                  shopId={Number(shop.id)}
+                  wisdom={shopAnalyticsWisdom}
+                  isCompact={isCompact}
+                />
+              ) : null}
             </div>
             <div style={{ marginTop: 12, display: activeOpportunityEnginePanel === "signals" && !isCompact ? "grid" : "none", gap: 8 }}>
               <div style={{ color: "#061827", fontSize: 12, fontWeight: 950, textTransform: "uppercase" }}>

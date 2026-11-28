@@ -1852,7 +1852,9 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
       if (result.status === "succeeded") {
         setDiaryNotice({
           tone: "success",
-          text: "A clearer option is ready. Check it before applying it to your draft.",
+          text: result.simulated
+            ? "A local test suggestion is ready. It is not live AI. Check it before applying it to your draft."
+            : "A clearer option is ready. Check it before applying it to your draft.",
         });
       } else if (result.status === "unknown") {
         setDiaryNotice({
@@ -3722,6 +3724,11 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                         ? "Suggestion not offered"
                         : "Writing help unavailable"}
                     </div>
+                    {writingAssistance.simulated ? (
+                      <div style={{ marginTop: 7, ...helperText(), color: "#8A4B08", fontSize: 12.5 }}>
+                        Local test suggestion — not live AI assistance.
+                      </div>
+                    ) : null}
                     {writingAssistance.status === "succeeded" && writingAssistance.suggestion_text ? (
                       <>
                         <div style={{ marginTop: 8, display: "grid", gap: 7 }}>

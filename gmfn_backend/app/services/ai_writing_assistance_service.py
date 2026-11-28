@@ -17,16 +17,26 @@ from app.db.models import AIAssistanceAllowance, AIAssistanceAttempt
 
 
 SHOP_UPDATE_FEATURE = 'shop_update_writing'
+SPOTLIGHT_TRANSCRIPTION_FEATURE = 'spotlight_voice_transcription'
+SHOP_ANALYTICS_GUIDANCE_FEATURE = 'shop_analytics_guidance'
+SHARED_ALLOWANCE_LEDGER_FEATURE = SHOP_UPDATE_FEATURE
 
 
 FAKE_PROVIDER_KEY = 'fake'
 OPENAI_PROVIDER_KEY = 'openai_responses'
+OPENAI_TRANSCRIPTION_PROVIDER_KEY = 'openai_transcriptions'
 RETRYABLE_PROVIDER_STATUSES = {429, 500, 502, 503, 504}
 SHOP_UPDATE_REWRITE_INSTRUCTION = (
     'Rewrite this Shop Update clearly and briefly. Preserve every price, quantity, date, '
     'availability condition, delivery or collection condition, uncertainty, and customer '
     'instruction. Do not invent stock, discounts, guarantees, payment, delivery, or other facts. '
     'Return only the suggested Shop Update text.'
+)
+SHOP_ANALYTICS_GUIDANCE_INSTRUCTION = (
+    'Explain the supplied GSN Shop analytics guidance in plain, practical language. '
+    'Preserve every number, uncertainty, possible explanation, review point, and next action. '
+    'Do not claim a cause, sale, customer intention, availability, payment, or outcome that the '
+    'supplied guidance does not establish. Return only the explanation.'
 )
 
 
@@ -43,6 +53,29 @@ class WritingAssistanceProvider(Protocol):
     key: str
 
     def generate(self, original: str, *, request_id: str) -> WritingProviderOutcome:
+        ...
+
+
+@dataclass(frozen=True)
+class TranscriptionProviderOutcome:
+    status: str
+    transcript: Optional[str] = None
+    rejection_code: Optional[str] = None
+    provider_request_id: Optional[str] = None
+    retryable: bool = False
+
+
+class TranscriptionAssistanceProvider(Protocol):
+    key: str
+
+    def transcribe(
+        self,
+        audio_bytes: bytes,
+        *,
+        filename: str,
+        mime_type: str,
+        request_id: str,
+    ) -> TranscriptionProviderOutcome:
         ...
 
 
@@ -85,9 +118,30 @@ def writing_assistance_enabled() -> bool:
     )
 
 
+def guidance_assistance_enabled() -> bool:
+    dev_mode = _flag('GMFN_DEV_MODE')
+    return _flag('GMFN_AI_ASSISTANCE_ENABLED', dev_mode) and _flag(
+        'GMFN_AI_GUIDANCE_ENABLED', dev_mode
+    )
+
+
+def transcription_assistance_enabled() -> bool:
+    dev_mode = _flag('GMFN_DEV_MODE')
+    return _flag('GMFN_AI_ASSISTANCE_ENABLED', dev_mode) and _flag(
+        'GMFN_AI_TRANSCRIPTION_ENABLED', dev_mode
+    )
+
+
 def source_fingerprint(value: str) -> str:
     normalised = " ".join(str(value or "").strip().split())
     return hashlib.sha256(normalised.encode("utf-8")).hexdigest()
+
+
+def source_fingerprint_bytes(value: bytes, *, context: str = '') -> str:
+    digest = hashlib.sha256()
+    digest.update(bytes(value or b''))
+    digest.update(str(context or '').encode('utf-8'))
+    return digest.hexdigest()
 
 
 def _cleanup_private_content(db: Session, *, now: datetime) -> None:
@@ -124,6 +178,9 @@ def _attempt_payload(row: AIAssistanceAttempt, *, duplicate: bool = False) -> di
         "rejection_code": row.rejection_code,
         "provider": row.provider_key,
         "provider_attempt_count": int(row.provider_attempt_count or 0),
+        "logical_attempt_count": 1,
+        "provider_submissions": int(row.provider_attempt_count or 0),
+        "simulated": row.provider_key == FAKE_PROVIDER_KEY,
         "duplicate": duplicate,
         "publishes_automatically": False,
         "member_charge": None,
@@ -153,7 +210,7 @@ def _ensure_allowance_row(
             """
         ),
         {
-            "feature_key": SHOP_UPDATE_FEATURE,
+            "feature_key": SHARED_ALLOWANCE_LEDGER_FEATURE,
             "scope_type": scope_type,
             "scope_id": scope_id,
             "period_key": period_key,
@@ -162,13 +219,13 @@ def _ensure_allowance_row(
     )
 
 
-def _reserve_provider_submission(db: Session, *, user_id: int, now: datetime) -> None:
+def reserve_ai_provider_submission(db: Session, *, user_id: int, now: datetime) -> None:
     daily_period = now.strftime('%Y-%m-%d')
     pilot_period = str(os.getenv('GMFN_AI_PILOT_PERIOD_KEY', 'pilot-v1') or '').strip()
     if not pilot_period or len(pilot_period) > 24:
         raise AIAssistanceError(
             'invalid_pilot_period',
-            'Writing assistance is temporarily unavailable. Your draft is unchanged.',
+            'Platform-funded assistance is temporarily unavailable. Your work is unchanged.',
             status_code=503,
         )
     scopes = (
@@ -186,7 +243,7 @@ def _reserve_provider_submission(db: Session, *, user_id: int, now: datetime) ->
         )
         result = db.execute(
             update(AIAssistanceAllowance)
-            .where(AIAssistanceAllowance.feature_key == SHOP_UPDATE_FEATURE)
+            .where(AIAssistanceAllowance.feature_key == SHARED_ALLOWANCE_LEDGER_FEATURE)
             .where(AIAssistanceAllowance.scope_type == scope_type)
             .where(AIAssistanceAllowance.scope_id == scope_id)
             .where(AIAssistanceAllowance.period_key == period_key)
@@ -200,7 +257,7 @@ def _reserve_provider_submission(db: Session, *, user_id: int, now: datetime) ->
         if int(result.rowcount or 0) != 1:
             raise AIAssistanceError(
                 'allowance_exhausted',
-                'The platform-funded writing allowance is finished. Your draft is unchanged.',
+                'The shared platform-funded assistance allowance is finished. Your work is unchanged.',
                 status_code=429,
             )
 
@@ -256,8 +313,14 @@ class FakeWritingAssistanceProvider:
 class OpenAIResponsesWritingProvider:
     key = OPENAI_PROVIDER_KEY
 
-    def __init__(self, *, http_client: Optional[httpx.Client] = None):
+    def __init__(
+        self,
+        *,
+        http_client: Optional[httpx.Client] = None,
+        instruction: str = SHOP_UPDATE_REWRITE_INSTRUCTION,
+    ):
         self._http_client = http_client
+        self._instruction = str(instruction or SHOP_UPDATE_REWRITE_INSTRUCTION).strip()
         self._base_url = str(
             os.getenv('GMFN_AI_OPENAI_BASE_URL', 'https://api.openai.com/v1') or ''
         ).rstrip('/')
@@ -288,7 +351,7 @@ class OpenAIResponsesWritingProvider:
 
     def generate(self, original: str, *, request_id: str) -> WritingProviderOutcome:
         input_bytes = len(
-            f'{SHOP_UPDATE_REWRITE_INSTRUCTION}\n{original}'.encode('utf-8')
+            f'{self._instruction}\n{original}'.encode('utf-8')
         )
         if input_bytes > self._max_input_tokens:
             return WritingProviderOutcome(
@@ -303,7 +366,7 @@ class OpenAIResponsesWritingProvider:
                 {
                     'role': 'developer',
                     'content': [
-                        {'type': 'input_text', 'text': SHOP_UPDATE_REWRITE_INSTRUCTION}
+                        {'type': 'input_text', 'text': self._instruction}
                     ],
                 },
                 {
@@ -375,8 +438,141 @@ class OpenAIResponsesWritingProvider:
         )
 
 
+class FakeGuidanceAssistanceProvider:
+    key = FAKE_PROVIDER_KEY
+
+    def generate(self, original: str, *, request_id: str) -> WritingProviderOutcome:
+        if '[FAKE:UNKNOWN]' in original:
+            return WritingProviderOutcome(
+                status='unknown',
+                rejection_code='provider_outcome_unknown',
+                provider_request_id=f'fake-{request_id}',
+            )
+        cleaned = original.replace('[FAKE:UNKNOWN]', '').strip()
+        return WritingProviderOutcome(
+            status='succeeded',
+            suggestion=f'Plain-language guide: {cleaned}',
+            provider_request_id=f'fake-{request_id}',
+        )
+
+
+class FakeTranscriptionAssistanceProvider:
+    key = FAKE_PROVIDER_KEY
+
+    def transcribe(
+        self,
+        audio_bytes: bytes,
+        *,
+        filename: str,
+        mime_type: str,
+        request_id: str,
+    ) -> TranscriptionProviderOutcome:
+        transcript = str(
+            os.getenv(
+                'GMFN_AI_FAKE_TRANSCRIPT',
+                'Set up Spotlight for my shop.',
+            )
+            or ''
+        ).strip()
+        if not transcript:
+            return TranscriptionProviderOutcome(
+                status='failed',
+                rejection_code='fake_transcript_missing',
+                provider_request_id=f'fake-{request_id}',
+            )
+        return TranscriptionProviderOutcome(
+            status='succeeded',
+            transcript=transcript,
+            provider_request_id=f'fake-{request_id}',
+        )
+
+
+class OpenAITranscriptionAssistanceProvider:
+    key = OPENAI_TRANSCRIPTION_PROVIDER_KEY
+
+    def __init__(self, *, http_client: Optional[httpx.Client] = None):
+        self._http_client = http_client
+        self._base_url = str(
+            os.getenv('GMFN_AI_OPENAI_BASE_URL', 'https://api.openai.com/v1') or ''
+        ).rstrip('/')
+        self._api_key = str(os.getenv('GMFN_AI_OPENAI_API_KEY', '') or '').strip()
+        self._model = str(
+            os.getenv('GMFN_AI_OPENAI_TRANSCRIPTION_MODEL', 'gpt-transcribe') or ''
+        ).strip()
+        self._timeout_seconds = float(
+            _limit('GMFN_AI_TRANSCRIPTION_TIMEOUT_SECONDS', 20)
+        )
+
+    def transcribe(
+        self,
+        audio_bytes: bytes,
+        *,
+        filename: str,
+        mime_type: str,
+        request_id: str,
+    ) -> TranscriptionProviderOutcome:
+        headers = {
+            'Authorization': f'Bearer {self._api_key}',
+            'X-Client-Request-Id': request_id,
+        }
+        owns_client = self._http_client is None
+        client = self._http_client or httpx.Client(timeout=self._timeout_seconds)
+        try:
+            response = client.post(
+                f'{self._base_url}/audio/transcriptions',
+                headers=headers,
+                data={'model': self._model, 'response_format': 'json'},
+                files={'file': (filename, audio_bytes, mime_type)},
+                timeout=self._timeout_seconds,
+            )
+        except (httpx.TimeoutException, httpx.TransportError):
+            return TranscriptionProviderOutcome(
+                status='unknown',
+                rejection_code='provider_outcome_unknown',
+            )
+        finally:
+            if owns_client:
+                client.close()
+        provider_request_id = str(response.headers.get('x-request-id') or '').strip() or None
+        if response.status_code in RETRYABLE_PROVIDER_STATUSES:
+            return TranscriptionProviderOutcome(
+                status='failed',
+                rejection_code=f'provider_http_{response.status_code}',
+                provider_request_id=provider_request_id,
+                retryable=True,
+            )
+        if response.status_code < 200 or response.status_code >= 300:
+            return TranscriptionProviderOutcome(
+                status='failed',
+                rejection_code=f'provider_http_{response.status_code}',
+                provider_request_id=provider_request_id,
+            )
+        try:
+            payload = response.json()
+        except ValueError:
+            return TranscriptionProviderOutcome(
+                status='unknown',
+                rejection_code='provider_response_unreadable',
+                provider_request_id=provider_request_id,
+            )
+        transcript = str(payload.get('text') or '').strip() if isinstance(payload, dict) else ''
+        if not transcript:
+            return TranscriptionProviderOutcome(
+                status='unknown',
+                rejection_code='provider_response_missing_text',
+                provider_request_id=provider_request_id,
+            )
+        return TranscriptionProviderOutcome(
+            status='succeeded',
+            transcript=transcript,
+            provider_request_id=provider_request_id,
+        )
+
+
 def build_writing_assistance_provider(
-    *, http_client: Optional[httpx.Client] = None
+    *,
+    http_client: Optional[httpx.Client] = None,
+    instruction: str = SHOP_UPDATE_REWRITE_INSTRUCTION,
 ) -> WritingAssistanceProvider:
     provider_key = str(os.getenv('GMFN_AI_WRITING_PROVIDER', FAKE_PROVIDER_KEY) or '').strip()
     if provider_key == FAKE_PROVIDER_KEY:
@@ -399,7 +595,69 @@ def build_writing_assistance_provider(
             'Writing assistance is temporarily unavailable. Your draft is unchanged.',
             status_code=503,
         )
-    return OpenAIResponsesWritingProvider(http_client=http_client)
+    return OpenAIResponsesWritingProvider(
+        http_client=http_client,
+        instruction=instruction,
+    )
+
+
+def build_guidance_assistance_provider(
+    *, http_client: Optional[httpx.Client] = None
+) -> WritingAssistanceProvider:
+    provider_key = str(os.getenv('GMFN_AI_GUIDANCE_PROVIDER', FAKE_PROVIDER_KEY) or '').strip()
+    if provider_key == FAKE_PROVIDER_KEY:
+        return FakeGuidanceAssistanceProvider()
+    if provider_key != OPENAI_PROVIDER_KEY:
+        raise AIAssistanceError(
+            'provider_not_configured',
+            'Guidance assistance is temporarily unavailable. The factual reading is unchanged.',
+            status_code=503,
+        )
+    if not _flag('GMFN_AI_REAL_PROVIDER_ENABLED'):
+        raise AIAssistanceError(
+            'real_provider_disabled',
+            'Live guidance assistance is switched off. The factual reading is unchanged.',
+            status_code=503,
+        )
+    if not str(os.getenv('GMFN_AI_OPENAI_API_KEY', '') or '').strip():
+        raise AIAssistanceError(
+            'provider_credentials_missing',
+            'Guidance assistance is temporarily unavailable. The factual reading is unchanged.',
+            status_code=503,
+        )
+    return OpenAIResponsesWritingProvider(
+        http_client=http_client,
+        instruction=SHOP_ANALYTICS_GUIDANCE_INSTRUCTION,
+    )
+
+
+def build_transcription_assistance_provider(
+    *, http_client: Optional[httpx.Client] = None
+) -> TranscriptionAssistanceProvider:
+    provider_key = str(
+        os.getenv('GMFN_AI_TRANSCRIPTION_PROVIDER', FAKE_PROVIDER_KEY) or ''
+    ).strip()
+    if provider_key == FAKE_PROVIDER_KEY:
+        return FakeTranscriptionAssistanceProvider()
+    if provider_key != OPENAI_TRANSCRIPTION_PROVIDER_KEY:
+        raise AIAssistanceError(
+            'provider_not_configured',
+            'Voice transcription is temporarily unavailable. Your recording is unchanged.',
+            status_code=503,
+        )
+    if not _flag('GMFN_AI_REAL_PROVIDER_ENABLED'):
+        raise AIAssistanceError(
+            'real_provider_disabled',
+            'Live voice transcription is switched off. Your recording is unchanged.',
+            status_code=503,
+        )
+    if not str(os.getenv('GMFN_AI_OPENAI_API_KEY', '') or '').strip():
+        raise AIAssistanceError(
+            'provider_credentials_missing',
+            'Voice transcription is temporarily unavailable. Your recording is unchanged.',
+            status_code=503,
+        )
+    return OpenAITranscriptionAssistanceProvider(http_client=http_client)
 
 
 def _fake_provider(original: str, *, request_id: str) -> tuple[str, Optional[str], Optional[str]]:
@@ -509,7 +767,7 @@ def request_shop_update_assistance(
     while int(attempt.provider_attempt_count or 0) < max_submissions:
         submission_now = _now()
         try:
-            _reserve_provider_submission(db, user_id=int(user_id), now=submission_now)
+            reserve_ai_provider_submission(db, user_id=int(user_id), now=submission_now)
         except AIAssistanceError:
             db.rollback()
             if int(attempt.provider_attempt_count or 0) == 0:
@@ -558,6 +816,372 @@ def request_shop_update_assistance(
                 attempt.status = 'succeeded'
                 attempt.suggestion_text = outcome.suggestion
                 attempt.rejection_code = None
+        else:
+            attempt.status = outcome.status
+            attempt.rejection_code = outcome.rejection_code
+            attempt.suggestion_text = None
+        completed_now = _now()
+        attempt.completed_at = completed_now if attempt.status != 'unknown' else None
+        attempt.updated_at = completed_now
+        db.add(attempt)
+        db.commit()
+        db.refresh(attempt)
+        return _attempt_payload(attempt)
+
+    attempt.status = 'failed'
+    attempt.rejection_code = 'provider_retry_exhausted'
+    attempt.completed_at = _now()
+    attempt.updated_at = attempt.completed_at
+    db.add(attempt)
+    db.commit()
+    db.refresh(attempt)
+    return _attempt_payload(attempt)
+
+
+def request_shop_analytics_guidance(
+    db: Session,
+    *,
+    user_id: int,
+    clan_id: Optional[int],
+    shop_id: int,
+    client_request_id: str,
+    context_text: str,
+    provider: Optional[WritingAssistanceProvider] = None,
+) -> dict[str, Any]:
+    if not guidance_assistance_enabled():
+        raise AIAssistanceError(
+            'feature_disabled',
+            'Optional guidance assistance is switched off. The factual reading is unchanged.',
+            status_code=503,
+        )
+    source = str(context_text or '').strip()
+    if not source:
+        raise AIAssistanceError('empty_context', 'Open a factual Shop reading first.')
+    if len(source) > 6000:
+        raise AIAssistanceError(
+            'context_too_long',
+            'This factual reading is too long for the guidance pilot.',
+        )
+    request_key = str(client_request_id or '').strip()
+    if not request_key or len(request_key) > 96:
+        raise AIAssistanceError('invalid_request_id', 'Start a new guidance request.')
+
+    now = _now()
+    _cleanup_private_content(db, now=now)
+    existing = (
+        db.query(AIAssistanceAttempt)
+        .filter(AIAssistanceAttempt.user_id == int(user_id))
+        .filter(AIAssistanceAttempt.feature_key == SHOP_ANALYTICS_GUIDANCE_FEATURE)
+        .filter(AIAssistanceAttempt.client_request_id == request_key)
+        .first()
+    )
+    fingerprint = source_fingerprint(source)
+    if existing is not None:
+        if existing.source_fingerprint != fingerprint or int(existing.shop_id) != int(shop_id):
+            raise AIAssistanceError(
+                'request_identity_conflict',
+                'That request belongs to a different factual reading. Start a new request.',
+                status_code=409,
+            )
+        return _attempt_payload(existing, duplicate=True)
+
+    selected_provider = provider or build_guidance_assistance_provider()
+    if selected_provider.key == OPENAI_PROVIDER_KEY:
+        input_bytes = len(
+            f'{SHOP_ANALYTICS_GUIDANCE_INSTRUCTION}\n{source}'.encode('utf-8')
+        )
+        if input_bytes > _limit('GMFN_AI_MAX_INPUT_TOKENS', 2000):
+            raise AIAssistanceError(
+                'provider_input_ceiling_exceeded',
+                'This factual reading is too long for the guidance pilot.',
+            )
+
+    result_minutes = _limit('GMFN_AI_RESULT_TTL_MINUTES', 15)
+    purge_minutes = _limit('GMFN_AI_PRIVATE_CONTENT_TTL_MINUTES', 60)
+    attempt = AIAssistanceAttempt(
+        user_id=int(user_id),
+        clan_id=int(clan_id) if clan_id else None,
+        shop_id=int(shop_id),
+        feature_key=SHOP_ANALYTICS_GUIDANCE_FEATURE,
+        client_request_id=request_key,
+        source_fingerprint=fingerprint,
+        original_text=source,
+        suggestion_text=None,
+        status='reserved',
+        provider_key=selected_provider.key,
+        provider_attempt_count=0,
+        result_expires_at=now + timedelta(minutes=result_minutes),
+        content_purge_after=now + timedelta(minutes=purge_minutes),
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(attempt)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        duplicate = (
+            db.query(AIAssistanceAttempt)
+            .filter(AIAssistanceAttempt.user_id == int(user_id))
+            .filter(AIAssistanceAttempt.feature_key == SHOP_ANALYTICS_GUIDANCE_FEATURE)
+            .filter(AIAssistanceAttempt.client_request_id == request_key)
+            .first()
+        )
+        if duplicate is None:
+            raise
+        return _attempt_payload(duplicate, duplicate=True)
+
+    attempt_id = int(attempt.id)
+    max_submissions = _limit('GMFN_AI_GUIDANCE_MAX_SUBMISSIONS', 1)
+    while int(attempt.provider_attempt_count or 0) < max_submissions:
+        submission_now = _now()
+        try:
+            reserve_ai_provider_submission(db, user_id=int(user_id), now=submission_now)
+        except AIAssistanceError:
+            db.rollback()
+            if int(attempt.provider_attempt_count or 0) == 0:
+                raise
+            attempt = db.get(AIAssistanceAttempt, attempt_id)
+            if attempt is None:
+                raise
+            attempt.status = 'failed'
+            attempt.rejection_code = 'provider_retry_allowance_exhausted'
+            attempt.completed_at = submission_now
+            attempt.updated_at = submission_now
+            db.add(attempt)
+            db.commit()
+            db.refresh(attempt)
+            return _attempt_payload(attempt)
+
+        attempt.provider_attempt_count = int(attempt.provider_attempt_count or 0) + 1
+        attempt.status = 'unknown'
+        attempt.rejection_code = 'provider_outcome_unknown'
+        attempt.updated_at = submission_now
+        db.add(attempt)
+        db.commit()
+        db.refresh(attempt)
+        try:
+            outcome = selected_provider.generate(source, request_id=request_key)
+        except Exception:
+            outcome = WritingProviderOutcome(
+                status='unknown',
+                rejection_code='provider_adapter_exception',
+            )
+        attempt.provider_request_id = outcome.provider_request_id
+        if outcome.retryable and attempt.provider_attempt_count < max_submissions:
+            continue
+        if outcome.retryable:
+            attempt.status = 'failed'
+            attempt.rejection_code = 'provider_retry_exhausted'
+            attempt.suggestion_text = None
+        elif outcome.status == 'succeeded' and outcome.suggestion is not None:
+            fidelity_issues = writing_fidelity_issues(source, outcome.suggestion)
+            if fidelity_issues:
+                attempt.status = 'rejected'
+                attempt.rejection_code = 'meaning_changed'
+                attempt.suggestion_text = None
+            else:
+                attempt.status = 'succeeded'
+                attempt.rejection_code = None
+                attempt.suggestion_text = outcome.suggestion
+        else:
+            attempt.status = outcome.status
+            attempt.rejection_code = outcome.rejection_code
+            attempt.suggestion_text = None
+        completed_now = _now()
+        attempt.completed_at = completed_now if attempt.status != 'unknown' else None
+        attempt.updated_at = completed_now
+        db.add(attempt)
+        db.commit()
+        db.refresh(attempt)
+        return _attempt_payload(attempt)
+
+    attempt.status = 'failed'
+    attempt.rejection_code = 'provider_retry_exhausted'
+    attempt.completed_at = _now()
+    attempt.updated_at = attempt.completed_at
+    db.add(attempt)
+    db.commit()
+    db.refresh(attempt)
+    return _attempt_payload(attempt)
+
+
+def request_spotlight_transcription(
+    db: Session,
+    *,
+    user_id: int,
+    clan_id: Optional[int],
+    shop_id: int,
+    client_request_id: str,
+    audio_bytes: bytes,
+    filename: str,
+    mime_type: str,
+    duration_seconds: float,
+    provider: Optional[TranscriptionAssistanceProvider] = None,
+) -> dict[str, Any]:
+    if not transcription_assistance_enabled():
+        raise AIAssistanceError(
+            'feature_disabled',
+            'Voice transcription is switched off. Your recording is unchanged.',
+            status_code=503,
+        )
+    request_key = str(client_request_id or '').strip()
+    if not request_key or len(request_key) > 96:
+        raise AIAssistanceError('invalid_request_id', 'Start a new transcription request.')
+    audio = bytes(audio_bytes or b'')
+    max_audio_bytes = _limit('GMFN_AI_TRANSCRIPTION_MAX_BYTES', 10 * 1024 * 1024)
+    if not audio:
+        raise AIAssistanceError('empty_audio', 'Record a voice answer first.')
+    if len(audio) > max_audio_bytes:
+        raise AIAssistanceError(
+            'audio_too_large',
+            'Keep the voice answer within the 10 MB pilot limit.',
+        )
+    try:
+        duration = float(duration_seconds)
+    except (TypeError, ValueError):
+        duration = 0
+    max_duration = float(_limit('GMFN_AI_TRANSCRIPTION_MAX_SECONDS', 30))
+    if duration <= 0 or duration > max_duration:
+        raise AIAssistanceError(
+            'invalid_audio_duration',
+            f'Keep the voice answer within {int(max_duration)} seconds.',
+        )
+    resolved_mime = str(mime_type or '').strip().lower().split(';', 1)[0]
+    allowed_mime_types = {
+        'audio/webm',
+        'audio/ogg',
+        'audio/mp4',
+        'audio/mpeg',
+        'audio/wav',
+        'audio/x-m4a',
+    }
+    if resolved_mime not in allowed_mime_types:
+        raise AIAssistanceError(
+            'unsupported_audio_type',
+            'Use a normal phone voice recording and try again.',
+        )
+    resolved_filename = str(filename or 'spotlight-answer.webm').strip()[:180]
+    fingerprint = source_fingerprint_bytes(
+        audio,
+        context=f'{resolved_mime}:{duration:.3f}',
+    )
+
+    now = _now()
+    _cleanup_private_content(db, now=now)
+    existing = (
+        db.query(AIAssistanceAttempt)
+        .filter(AIAssistanceAttempt.user_id == int(user_id))
+        .filter(AIAssistanceAttempt.feature_key == SPOTLIGHT_TRANSCRIPTION_FEATURE)
+        .filter(AIAssistanceAttempt.client_request_id == request_key)
+        .first()
+    )
+    if existing is not None:
+        if existing.source_fingerprint != fingerprint or int(existing.shop_id) != int(shop_id):
+            raise AIAssistanceError(
+                'request_identity_conflict',
+                'That request belongs to a different recording. Start a new transcription request.',
+                status_code=409,
+            )
+        return _attempt_payload(existing, duplicate=True)
+
+    selected_provider = provider or build_transcription_assistance_provider()
+    result_minutes = _limit('GMFN_AI_RESULT_TTL_MINUTES', 15)
+    purge_minutes = _limit('GMFN_AI_PRIVATE_CONTENT_TTL_MINUTES', 60)
+    attempt = AIAssistanceAttempt(
+        user_id=int(user_id),
+        clan_id=int(clan_id) if clan_id else None,
+        shop_id=int(shop_id),
+        feature_key=SPOTLIGHT_TRANSCRIPTION_FEATURE,
+        client_request_id=request_key,
+        source_fingerprint=fingerprint,
+        original_text=(
+            f'Voice answer: {resolved_filename}; {resolved_mime}; '
+            f'{duration:.2f} seconds; {len(audio)} bytes'
+        ),
+        suggestion_text=None,
+        status='reserved',
+        provider_key=selected_provider.key,
+        provider_attempt_count=0,
+        result_expires_at=now + timedelta(minutes=result_minutes),
+        content_purge_after=now + timedelta(minutes=purge_minutes),
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(attempt)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        duplicate = (
+            db.query(AIAssistanceAttempt)
+            .filter(AIAssistanceAttempt.user_id == int(user_id))
+            .filter(AIAssistanceAttempt.feature_key == SPOTLIGHT_TRANSCRIPTION_FEATURE)
+            .filter(AIAssistanceAttempt.client_request_id == request_key)
+            .first()
+        )
+        if duplicate is None:
+            raise
+        return _attempt_payload(duplicate, duplicate=True)
+
+    attempt_id = int(attempt.id)
+    max_submissions = _limit('GMFN_AI_TRANSCRIPTION_MAX_SUBMISSIONS', 1)
+    while int(attempt.provider_attempt_count or 0) < max_submissions:
+        submission_now = _now()
+        try:
+            reserve_ai_provider_submission(db, user_id=int(user_id), now=submission_now)
+        except AIAssistanceError:
+            db.rollback()
+            if int(attempt.provider_attempt_count or 0) == 0:
+                raise
+            attempt = db.get(AIAssistanceAttempt, attempt_id)
+            if attempt is None:
+                raise
+            attempt.status = 'failed'
+            attempt.rejection_code = 'provider_retry_allowance_exhausted'
+            attempt.completed_at = submission_now
+            attempt.updated_at = submission_now
+            db.add(attempt)
+            db.commit()
+            db.refresh(attempt)
+            return _attempt_payload(attempt)
+
+        attempt.provider_attempt_count = int(attempt.provider_attempt_count or 0) + 1
+        attempt.status = 'unknown'
+        attempt.rejection_code = 'provider_outcome_unknown'
+        attempt.updated_at = submission_now
+        db.add(attempt)
+        db.commit()
+        db.refresh(attempt)
+        try:
+            outcome = selected_provider.transcribe(
+                audio,
+                filename=resolved_filename,
+                mime_type=resolved_mime,
+                request_id=request_key,
+            )
+        except Exception:
+            outcome = TranscriptionProviderOutcome(
+                status='unknown',
+                rejection_code='provider_adapter_exception',
+            )
+        attempt.provider_request_id = outcome.provider_request_id
+        if outcome.retryable and attempt.provider_attempt_count < max_submissions:
+            continue
+        if outcome.retryable:
+            attempt.status = 'failed'
+            attempt.rejection_code = 'provider_retry_exhausted'
+            attempt.suggestion_text = None
+        elif outcome.status == 'succeeded' and outcome.transcript is not None:
+            transcript = str(outcome.transcript or '').strip()
+            if not transcript or len(transcript) > 4000:
+                attempt.status = 'rejected'
+                attempt.rejection_code = 'transcript_unusable'
+                attempt.suggestion_text = None
+            else:
+                attempt.status = 'succeeded'
+                attempt.rejection_code = None
+                attempt.suggestion_text = transcript
         else:
             attempt.status = outcome.status
             attempt.rejection_code = outcome.rejection_code
