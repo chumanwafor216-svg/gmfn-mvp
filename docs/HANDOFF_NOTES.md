@@ -1,4 +1,14 @@
 # Active Handoff Notes
+## Spotlight AI final acceptance preparation - 2026-11-29
+
+- Preserve `33961bedb5d67f62a993df06f1684db8279e97a1`; active successor branch is `codex/spotlight-ai-final-acceptance-20261129`.
+- Inventory confirms the Spotlight line already contains the completed TrustSlip first-paint audit correction and the bounded writing, guidance, voice/chat, allowance and coaching work. No other clean descendant branch contains a separate completed job missing from this candidate.
+- Added the exact no-help beginner phone procedure and bounded real-provider matrix in `docs/SPOTLIGHT_AI_FINAL_ACCEPTANCE_PREPARATION_2026-11-29.md`.
+- Rechecked official model pricing and retention documentation on 29 November 2026. Current standard ceilings remain USD 0.010/text submission, USD 0.00225/30-second transcription and USD 10/application pilot. The external USD 15 budget, automatic-top-up state and provider-project retention control remain account-level blockers.
+- Tightened the existing fidelity guard against common unsupported performance claims and added mocked truthful-wording, invented-performance and Nigerian-English transcript-preservation evidence.
+- Verification: `26` backend tests passed; all seven affected frontend audits passed; the production TypeScript/Vite build passed with `344` modules. The locked dependency audit still reports 17 inherited advisories (`1 low`, `3 moderate`, `13 high`); no dependency file changes in this successor.
+- No physical phone, beginner comprehension test, live provider request, push, merge, migration, external publication or production deployment is included.
+
 ## Spotlight Intelligence founder acceptance candidate - 2026-11-29
 
 - Preserved implementation: `718e6368710fbd411e979620dedd3c06e2136cea`.

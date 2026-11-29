@@ -2653,3 +2653,26 @@ The coaching still receives only seller-authorised text and media type. It canno
 Focused automated acceptance now covers one-phone-photo liquid soap, useful liquid-soap video, incomplete product description, novice/plain-language fallback and the existing five business categories. Real physical-phone comprehension, live model quality, real microphone/accent handling, provider retention/account budget and current price verification remain unproven and must be completed under the unified programme in `docs/SPOTLIGHT_INTELLIGENCE_FOUNDER_ACCEPTANCE_2026-11-29.md`.
 
 - [S73] Founder Spotlight Intelligence acceptance direction supplied 29 November 2026; candidate ancestry reconciliation, focused correction and acceptance programme prepared locally.
+
+46. Spotlight AI final acceptance preparation - GSN-I-016
+
+Recorded: 29 November 2026
+Contributor: Codex, applying the founder's final acceptance-preparation direction while preserving `33961bedb5d67f62a993df06f1684db8279e97a1`.
+Decision status: Practical phone and bounded provider acceptance are agreed preparation work. Paid provider calls, production deployment, automatic top-up and external publication remain unapproved.
+Implementation status: Local final-acceptance successor prepared on `codex/spotlight-ai-final-acceptance-20261129`; human comprehension and live-provider acceptance remain outstanding.
+
+46.1 Release inventory and continuity
+
+The preserved candidate already contains the completed TrustSlip first-paint audit correction and the bounded writing, guidance, voice/chat, allowance and Spotlight coaching work. No additional clean descendant branch contains a separate completed job missing from this line. Older unmerged branches remain excluded rather than being assumed release-ready.
+
+46.2 Truthfulness correction
+
+The deterministic fidelity guard now withholds several common unsupported product-performance claims, including germ-killing, antibacterial, instant, all-stain, all-day and clinically-proven wording when the seller-authorised source does not contain them. This is a narrow safety improvement, not a complete fact checker. The seller's facts, explicit review and separate publication remain authoritative.
+
+46.3 Acceptance boundary
+
+The practical phone procedure requires a beginner to interpret and act on one suggestion without observer explanation, understand that media was not inspected, continue without AI and preserve the same draft through preview. Mocked Nigerian-English transcription proves only exact response preservation through GSN's adapter. Actual accent recognition, phone permissions, model quality, account retention and billing remain unproven.
+
+Official provider prices and data controls were rechecked on 29 November 2026. The application envelope remains USD 10 at the configured ceilings and submission cap, but activation still requires direct account confirmation of the external USD 15 project budget, disabled automatic top-ups and the selected retention control.
+
+- [S74] Founder final AI acceptance-preparation direction supplied 29 November 2026; release inventory, provider documentation verification, bounded safety correction and no-help phone protocol prepared locally.

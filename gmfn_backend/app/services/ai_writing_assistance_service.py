@@ -305,6 +305,13 @@ def writing_fidelity_issues(original: str, suggestion: str) -> list[str]:
         "always available",
         "all sizes available",
         "in stock now",
+        "kills germs",
+        "germ-killing",
+        "antibacterial",
+        "removes all stains",
+        "works instantly",
+        "lasts all day",
+        "clinically proven",
     )
     for claim in invented_claims:
         if claim in candidate and claim not in source:

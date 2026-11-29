@@ -141,6 +141,8 @@ Require all focused backend provider/allowance tests, Spotlight coaching audit, 
 
 The next release candidate is the final commit on `codex/spotlight-intelligence-acceptance-20261129`. It is suitable for local founder acceptance preparation only. Production deployment and live-provider activation remain unauthorised.
 
+Final no-help phone procedure, current provider facts, finished-work inventory and bounded live-test matrix continue in `docs/SPOTLIGHT_AI_FINAL_ACCEPTANCE_PREPARATION_2026-11-29.md`.
+
 ## Focused verification
 
 - Backend provider, fidelity, permission, duplicate, unknown-outcome and cumulative-allowance tests: `24 passed`.

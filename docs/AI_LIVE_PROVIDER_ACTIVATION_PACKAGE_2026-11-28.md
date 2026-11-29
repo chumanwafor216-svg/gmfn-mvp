@@ -48,7 +48,7 @@ The application has a provable submission-count cost envelope under the selected
 
 ## Priced cumulative envelope
 
-Official pricing checked on 28 November 2026:
+Official pricing rechecked on 29 November 2026:
 
 - `gpt-6.2-sol`: USD 2.00 per million input tokens and USD 10.00 per million output tokens.
 - `gpt-transcribe`: USD 0.0045 per audio minute.
@@ -65,6 +65,13 @@ Official references:
 
 - https://developers.openai.com/api/docs/models/gpt-6.2-sol
 - https://developers.openai.com/api/docs/models/gpt-transcribe
+- https://developers.openai.com/api/docs/guides/your-data
+
+## Provider privacy and retention boundary
+
+Official OpenAI documentation states that API inputs are not used to train OpenAI models unless the customer explicitly opts in. GSN Responses requests set `store: false`, so response application state is not retained for later retrieval. That setting does not by itself remove default abuse-monitoring retention: customer content may remain in those logs for up to 30 days unless the organisation has approved Modified Abuse Monitoring or Zero Data Retention. The `/v1/audio/transcriptions` endpoint is documented with no abuse-monitoring retention and no application-state retention.
+
+The selected provider project's actual retention control has not been inspected. Activation therefore requires account-level confirmation; repository code and `store: false` are not sufficient evidence of Zero Data Retention.
 
 ## Logical attempts and provider submissions
 

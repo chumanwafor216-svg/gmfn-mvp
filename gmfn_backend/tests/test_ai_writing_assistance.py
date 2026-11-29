@@ -194,6 +194,10 @@ def test_fidelity_checker_accepts_safe_pidgin_and_rejects_false_claims():
 
     assert writing_fidelity_issues(original, safe) == []
     assert "invented_claim:free delivery" in writing_fidelity_issues(original, invented)
+    assert "invented_claim:kills germs" in writing_fidelity_issues(
+        "Mama Ada liquid soap. Ask about sizes.",
+        "Mama Ada liquid soap kills germs. Ask about sizes.",
+    )
 
 
 def test_concurrent_allowance_reservation_never_exceeds_member_limit(monkeypatch):

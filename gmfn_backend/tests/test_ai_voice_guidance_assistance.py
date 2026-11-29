@@ -9,6 +9,7 @@ from app.services.ai_writing_assistance_service import (
     AIAssistanceError,
     OpenAITranscriptionAssistanceProvider,
     WritingProviderOutcome,
+    build_spotlight_value_coaching_provider,
     build_transcription_assistance_provider,
     request_shop_analytics_guidance,
     request_shop_update_assistance,
@@ -329,7 +330,7 @@ def test_real_transcription_mock_boundary_sends_multipart_and_parses_text(monkey
         return httpx.Response(
             200,
             headers={'x-request-id': 'transcription-provider-001'},
-            json={'text': 'Set up Spotlight for leather shoes.'},
+            json={'text': 'I wan show customers how my liquid soap dey clean greasy pot.'},
         )
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as http_client:
@@ -350,12 +351,91 @@ def test_real_transcription_mock_boundary_sends_multipart_and_parses_text(monkey
 
     assert result['status'] == 'succeeded'
     assert result['simulated'] is False
-    assert result['suggestion_text'] == 'Set up Spotlight for leather shoes.'
+    assert result['suggestion_text'] == (
+        'I wan show customers how my liquid soap dey clean greasy pot.'
+    )
     assert observed['url'] == 'https://api.openai.com/v1/audio/transcriptions'
     assert observed['authorization'] == 'Bearer test-key-not-live'
     assert str(observed['content_type']).startswith('multipart/form-data; boundary=')
     assert b'gpt-transcribe' in observed['body']
     assert b'bounded-audio-body' in observed['body']
+
+
+def test_real_spotlight_coaching_mock_boundary_accepts_truthful_wording(monkeypatch):
+    _enable_fake_pilot(monkeypatch)
+    monkeypatch.setenv('GMFN_AI_SPOTLIGHT_COACHING_PROVIDER', 'openai_responses')
+    monkeypatch.setenv('GMFN_AI_REAL_PROVIDER_ENABLED', '1')
+    monkeypatch.setenv('GMFN_AI_OPENAI_API_KEY', 'test-key-not-live')
+    _seed_shop()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={'x-request-id': 'spotlight-coaching-provider-001'},
+            json={
+                'output_text': (
+                    'Mama Ada liquid soap: see it used on a real everyday cleaning task. '
+                    'Message me to ask about sizes.'
+                )
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as http_client:
+        provider = build_spotlight_value_coaching_provider(http_client=http_client)
+        with SessionLocal() as db:
+            result = request_spotlight_value_coaching(
+                db,
+                user_id=1,
+                clan_id=1,
+                shop_id=101,
+                client_request_id='real-spotlight-truthful-001',
+                context_text=_spotlight_coaching_context(),
+                provider=provider,
+            )
+
+    assert result['status'] == 'succeeded'
+    assert result['simulated'] is False
+    assert result['suggestion_text'] == (
+        'Mama Ada liquid soap: see it used on a real everyday cleaning task. '
+        'Message me to ask about sizes.'
+    )
+
+
+def test_real_spotlight_coaching_mock_boundary_rejects_invented_performance(monkeypatch):
+    _enable_fake_pilot(monkeypatch)
+    monkeypatch.setenv('GMFN_AI_SPOTLIGHT_COACHING_PROVIDER', 'openai_responses')
+    monkeypatch.setenv('GMFN_AI_REAL_PROVIDER_ENABLED', '1')
+    monkeypatch.setenv('GMFN_AI_OPENAI_API_KEY', 'test-key-not-live')
+    _seed_shop()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={'x-request-id': 'spotlight-coaching-provider-002'},
+            json={
+                'output_text': (
+                    'Mama Ada liquid soap kills germs on every greasy pot. '
+                    'Message me to ask about sizes.'
+                )
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as http_client:
+        provider = build_spotlight_value_coaching_provider(http_client=http_client)
+        with SessionLocal() as db:
+            result = request_spotlight_value_coaching(
+                db,
+                user_id=1,
+                clan_id=1,
+                shop_id=101,
+                client_request_id='real-spotlight-invention-001',
+                context_text=_spotlight_coaching_context(),
+                provider=provider,
+            )
+
+    assert result['status'] == 'rejected'
+    assert result['rejection_code'] == 'meaning_changed'
+    assert result['suggestion_text'] is None
 
 
 def test_real_transcription_timeout_is_unknown_and_not_blindly_retried(monkeypatch):
