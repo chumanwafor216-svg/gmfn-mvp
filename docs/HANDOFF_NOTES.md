@@ -1,4 +1,13 @@
 # Active Handoff Notes
+## Community Announcement unified composer - 2026-11-29
+
+- Founder-approved local UI retrofit is implemented on branch `codex/community-announcement-unified-composer-20261129`, based on preserved local candidate `23528536`.
+- The existing Community Announcement system now presents one message/recording box with Paperclip, microphone and Continue controls. Continue only prepares the draft; the sticky `Post notice` action remains the sole publication control.
+- The paperclip opens one compact menu for the already-supported photo/video, document, public link, choice poll, availability, board duration, public QR and notice settings. Standalone Event and Location actions were not added because the current announcement contract does not support them.
+- Existing posting permissions, review flow, upload limits, 60-second voice lifecycle, poll/availability behavior, expiry, Community Memory, public-link privacy and backend routes are unchanged. Repeat final taps are blocked locally while one submission is active.
+- Focused composer, notice-board notification, Community Home inventory/phone, WhatsApp bridge and audio-waveform audits pass. The frontend production build passes. The broad protected-button audit still reports inherited Demand Box/Marketplace tap findings and raw buttons in the unchanged shared `VoiceNoteRecorder`; its browser visual checks are also blocked in this environment by `spawn EPERM`. No reported protected-audit failure is in the changed composer file. Physical-phone keyboard, microphone, attachment-failure and small-screen acceptance remain to be completed.
+- This successor is local only. No push, merge, GitHub workflow, Render deployment or pipeline-credit use is authorised until the founder explicitly says to deploy.
+
 ## Personal Assistant movable launcher correction - 2026-11-29
 
 - Founder phone evidence showed the closed GSN assistant launcher overlapping the authenticated Profile bottom-navigation item. Root cause: the launcher was fixed to the bottom-right with no user-controlled position.

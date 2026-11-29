@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { StableButton } from "./StableButton";
 import VideoSoundEditor from "./VideoSoundEditor";
-import VoiceNoteRecorder from "./VoiceNoteRecorder";
+import VoiceNoteRecorder, { type VoiceNoteRecorderHandle } from "./VoiceNoteRecorder";
+import GsnMicrophoneIcon from "./GsnMicrophoneIcon";
 import {
   uploadMarketplaceImageFile,
   uploadMarketplaceVideoFile,
@@ -21,6 +22,16 @@ import {
 
 type NoticeAttachmentKind = "link" | "video" | "poster" | "document";
 type CommunityNoticeModalMode = "notice" | "market_need_pulse";
+type ComposerPanel =
+  | "media"
+  | "document"
+  | "link"
+  | "poll"
+  | "availability"
+  | "duration"
+  | "public"
+  | "settings"
+  | null;
 
 type Props = {
   open: boolean;
@@ -97,6 +108,94 @@ function uploadResultUrl(data: any, mediaKind: "image" | "video"): string {
   return value;
 }
 
+function PaperclipIcon({ size = 24 }: { size?: number }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <path d="m20.5 11.5-8.7 8.7a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7L9 17.4a2 2 0 0 1-2.8-2.8l8.3-8.3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ArrowRightIcon({ size = 26 }: { size?: number }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+type AttachmentOptionIconKind =
+  | "media"
+  | "document"
+  | "poll"
+  | "availability"
+  | "duration"
+  | "qr"
+  | "link"
+  | "settings";
+
+function AttachmentOptionIcon({ kind }: { kind: AttachmentOptionIconKind }) {
+  const common = {
+    stroke: "currentColor",
+    strokeWidth: 1.8,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+  return (
+    <span style={attachmentOptionIconStyle} aria-hidden="true">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none">
+        {kind === "media" ? (
+          <>
+            <rect x="3" y="4" width="18" height="16" rx="3" {...common} />
+            <path d="m6 16 4-4 3 3 2-2 3 3" {...common} />
+            <circle cx="16.5" cy="8.5" r="1.5" {...common} />
+          </>
+        ) : null}
+        {kind === "document" ? (
+          <>
+            <path d="M6 2.8h8l4 4V21H6z" {...common} />
+            <path d="M14 3v4h4M9 12h6M9 16h6" {...common} />
+          </>
+        ) : null}
+        {kind === "poll" ? (
+          <>
+            <path d="M5 20V11M12 20V5M19 20v-7" {...common} />
+            <path d="M3 20h18" {...common} />
+          </>
+        ) : null}
+        {kind === "availability" ? (
+          <>
+            <circle cx="9" cy="8" r="3" {...common} />
+            <path d="M3.5 20c.5-4 2.3-6 5.5-6 2.1 0 3.7.9 4.6 2.6M15 10l2 2 4-4" {...common} />
+          </>
+        ) : null}
+        {kind === "duration" ? (
+          <>
+            <circle cx="12" cy="12" r="8.5" {...common} />
+            <path d="M12 7v5l3 2" {...common} />
+          </>
+        ) : null}
+        {kind === "qr" ? (
+          <>
+            <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v6h-6v-2" {...common} />
+          </>
+        ) : null}
+        {kind === "link" ? (
+          <>
+            <path d="m10 14 4-4M8.5 16.5l-1 1a3.5 3.5 0 0 1-5-5l3-3a3.5 3.5 0 0 1 5 0M15.5 7.5l1-1a3.5 3.5 0 0 1 5 5l-3 3a3.5 3.5 0 0 1-5 0" {...common} />
+          </>
+        ) : null}
+        {kind === "settings" ? (
+          <>
+            <circle cx="12" cy="12" r="3" {...common} />
+            <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" {...common} />
+          </>
+        ) : null}
+      </svg>
+    </span>
+  );
+}
+
 export default function CommunityNoticeModal({
   open,
   communityName,
@@ -135,6 +234,11 @@ export default function CommunityNoticeModal({
   const [pendingVideoSound, setPendingVideoSound] = useState<MarketplaceVideoSoundOptions | null>(null);
   const [submitError, setSubmitError] = useState("");
   const [voiceNote, setVoiceNote] = useState<File | null>(null);
+  const [voiceRecording, setVoiceRecording] = useState(false);
+  const [composerPanel, setComposerPanel] = useState<ComposerPanel>(null);
+  const [composerPrepared, setComposerPrepared] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const voiceRecorderRef = useRef<VoiceNoteRecorderHandle>(null);
   const voiceEnabled = !isMarketNeedPulse;
   const words = useMemo(() => countWords(body), [body]);
   const bodyNeedsCompactPreview = words > 50;
@@ -173,7 +277,8 @@ export default function CommunityNoticeModal({
     attachmentUploading ||
     pollInvalid ||
     eventExpiryMissing ||
-    busy;
+    busy ||
+    submitting;
   const isReviewSubmission = submitMode === "review";
 
   if (!open) return null;
@@ -289,6 +394,7 @@ export default function CommunityNoticeModal({
   async function submitNotice() {
     if (blocked) return;
     setSubmitError("");
+    setSubmitting(true);
     try {
       await onSubmit(submittedBody, {
         expiry_policy: expiryPolicy,
@@ -313,6 +419,7 @@ export default function CommunityNoticeModal({
         String(error?.detail?.message || error?.detail || error?.message || error)
           .trim() || "This message could not be posted. Please check the notice and try again."
       );
+      setSubmitting(false);
       return;
     }
     setBody("");
@@ -328,8 +435,34 @@ export default function CommunityNoticeModal({
     setPollSelectionMode("single");
     setPollAudience("members");
     setAttachmentPanelOpen(false);
+    setComposerPanel(null);
+    setComposerPrepared(false);
+    setSubmitting(false);
     setVoiceNote(null);
     clearAttachmentState();
+  }
+
+  function openComposerPanel(panel: Exclude<ComposerPanel, null>) {
+    setComposerPrepared(false);
+    setAttachmentPanelOpen(false);
+    setComposerPanel(panel);
+    if (panel === "poll") setPollEnabled(true);
+    if (panel === "media" && attachmentKind !== "video" && attachmentKind !== "poster") {
+      clearAttachmentState("poster");
+    }
+    if (panel === "document" && attachmentKind !== "document") {
+      clearAttachmentState("document");
+    }
+    if (panel === "link" && attachmentKind !== "link") {
+      clearAttachmentState("link");
+    }
+  }
+
+  function prepareComposer() {
+    if (!body.trim() && !(voiceNote && voiceEnabled)) return;
+    setAttachmentPanelOpen(false);
+    setComposerPanel(null);
+    setComposerPrepared(true);
   }
 
   const dialog = (
@@ -339,62 +472,191 @@ export default function CommunityNoticeModal({
       aria-modal="true"
       aria-label={isMarketNeedPulse ? "Ask community question" : isReviewSubmission ? "Submit community record" : "Post community notice"}
     >
-      <div style={modalStyle}>
-        <div style={eyebrowStyle}>{isMarketNeedPulse ? "DemandBox question" : "Community announcement"}</div>
-        <h3 style={titleStyle}>
-          {isMarketNeedPulse ? "Ask" : isReviewSubmission ? "Submit for review" : "Post to"} {communityName || "this community"}
-        </h3>
+      <div style={modalStyle} data-gsn-community-announcement-composer={isMarketNeedPulse ? "legacy-pulse" : "unified"}>
+        <div style={headerStyle}>
+          <div style={{ minWidth: 0 }}>
+            <div style={eyebrowStyle}>{isMarketNeedPulse ? "DemandBox question" : "Community announcement"}</div>
+            <h3 style={titleStyle}>
+              {isMarketNeedPulse ? "Ask" : isReviewSubmission ? "Submit for review" : "Post to"} {communityName || "this community"}
+            </h3>
+          </div>
+          <StableButton
+            type="button"
+            debugId="community-notice-modal.close"
+            onClick={onClose}
+            disabled={busy || submitting}
+            kind="secondary"
+            stableHeight={44}
+            minWidth={44}
+            aria-label="Close announcement composer"
+            style={closeButtonStyle}
+          >
+            <span aria-hidden="true">&times;</span>
+          </StableButton>
+        </div>
         <p style={copyStyle}>
           {isDemandBoxPulse
             ? "Ask one simple community-need question. GSN posts it in DemandBox, where responders use the private contact path instead of turning the Community Bulletin into a reply thread."
             : isMarketNeedPulse
             ? "Ask one simple market-need question from the official board. Members answer yes, maybe, or no. GSN records a demand signal, not a buyer list or sales proof."
-            : isReviewSubmission
-            ? "Keep it short. GSN records your submission, then a community officer approves it before it appears on the active board."
-            : "Write or record the announcement, then add only the actions readers need. Expired notices leave the active board but remain in Community Memory."}
+            : "Write or record your announcement. Tap the paperclip for more options."}
         </p>
 
-        <textarea
-          value={body}
-          onChange={(event) => setBody(event.target.value)}
-          maxLength={500}
-          placeholder={isMarketNeedPulse ? "Do you need this service this month?" : "Meeting Saturday 4 pm."}
-          style={textareaStyle}
-        />
-
-        {voiceEnabled ? (
-          <div style={attachmentPanelStyle} data-debug-id="community-notice-modal.voice">
-            <div style={fieldLabelStyle}>Voice announcement</div>
-            <p style={{ ...attachmentHelpStyle, margin: 0 }}>
-              Record up to 60 seconds. You may use voice instead of typing the announcement.
-            </p>
+        {isMarketNeedPulse ? (
+          <textarea
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+            maxLength={500}
+            placeholder="Do you need this service this month?"
+            style={textareaStyle}
+          />
+        ) : (
+          <div style={composerShellStyle} data-debug-id="community-notice-modal.unified-composer">
+            {!voiceRecording ? (
+              <textarea
+                value={body}
+                onChange={(event) => {
+                  setBody(event.target.value);
+                  setComposerPrepared(false);
+                }}
+                maxLength={500}
+                placeholder="Meeting Saturday 4 pm."
+                aria-label="Announcement message"
+                style={composerTextareaStyle}
+              />
+            ) : null}
             <VoiceNoteRecorder
+              ref={voiceRecorderRef}
               value={voiceNote}
-              onChange={setVoiceNote}
+              onChange={(file) => {
+                setVoiceNote(file);
+                setComposerPrepared(false);
+              }}
+              onRecordingChange={setVoiceRecording}
               maxSeconds={60}
-              disabled={busy}
+              disabled={busy || submitting}
               debugPrefix="community-notice-modal.voice.record"
-              compact
+              embeddedComposer
+              startLabel="Record announcement"
             />
+            <div style={composerControlsStyle}>
+              <StableButton
+                type="button"
+                debugId="community-notice-modal.attachment-toggle"
+                onClick={() => {
+                  setComposerPrepared(false);
+                  setComposerPanel(null);
+                  setAttachmentPanelOpen((current) => !current);
+                }}
+                disabled={busy || submitting || voiceRecording}
+                kind="secondary"
+                stableHeight={48}
+                minWidth={48}
+                aria-label="Add to announcement"
+                aria-expanded={attachmentPanelOpen}
+                style={composerIconButtonStyle}
+              >
+                <PaperclipIcon />
+              </StableButton>
+              <StableButton
+                type="button"
+                debugId="community-notice-modal.voice-start"
+                onClick={() => void voiceRecorderRef.current?.start()}
+                disabled={busy || submitting || voiceRecording}
+                kind="secondary"
+                stableHeight={48}
+                minWidth={48}
+                aria-label={voiceNote ? "Record announcement again" : "Record announcement"}
+                style={composerIconButtonStyle}
+              >
+                <GsnMicrophoneIcon size={24} />
+              </StableButton>
+              <StableButton
+                type="button"
+                debugId="community-notice-modal.continue"
+                onClick={prepareComposer}
+                disabled={(!body.trim() && !voiceNote) || busy || submitting || voiceRecording}
+                kind="primary"
+                stableHeight={48}
+                minWidth={54}
+                aria-label="Continue to review announcement"
+                style={composerContinueStyle}
+              >
+                <ArrowRightIcon />
+              </StableButton>
+            </div>
           </div>
+        )}
+
+        {composerPrepared && !isMarketNeedPulse ? (
+          <p data-debug-id="community-notice-modal.ready" style={readyNoteStyle}>
+            Ready to review. Check any options below, then tap {isReviewSubmission ? "Submit record" : "Post notice"}.
+          </p>
         ) : null}
 
         {submitError ? <p style={submitErrorStyle}>{submitError}</p> : null}
 
-        <StableButton
-          type="button"
-          debugId="community-notice-modal.attachment-toggle"
-          onClick={() => setAttachmentPanelOpen((current) => !current)}
-          disabled={busy}
-          kind="secondary"
-          stableHeight={44}
-          fullWidth
-          style={attachmentToggleStyle}
-        >
-          {attachmentPanelOpen ? "Close attachment" : "+ Add attachment"}
-        </StableButton>
+        {isMarketNeedPulse ? (
+          <StableButton
+            type="button"
+            debugId="community-notice-modal.attachment-toggle"
+            onClick={() => setAttachmentPanelOpen((current) => !current)}
+            disabled={busy}
+            kind="secondary"
+            stableHeight={44}
+            fullWidth
+            style={attachmentToggleStyle}
+          >
+            {attachmentPanelOpen ? "Close attachment" : "+ Add attachment"}
+          </StableButton>
+        ) : null}
 
-        {attachmentPanelOpen ? (
+        {attachmentPanelOpen && !isMarketNeedPulse ? (
+          <div style={attachmentMenuStyle} data-debug-id="community-notice-modal.attachment-menu">
+            <div style={attachmentMenuTitleStyle}>Add to announcement</div>
+            <div style={attachmentMenuGridStyle}>
+              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-media" onClick={() => openComposerPanel("media")}>
+                <AttachmentOptionIcon kind="media" />
+                <span>Photo / video</span>
+              </StableButton>
+              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-document" onClick={() => openComposerPanel("document")}>
+                <AttachmentOptionIcon kind="document" />
+                <span>Document</span>
+              </StableButton>
+              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-poll" onClick={() => openComposerPanel("poll")}>
+                <AttachmentOptionIcon kind="poll" />
+                <span>Choice poll</span>
+              </StableButton>
+              {!isReviewSubmission ? (
+                <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-availability" onClick={() => openComposerPanel("availability")}>
+                  <AttachmentOptionIcon kind="availability" />
+                  <span>Ask availability</span>
+                </StableButton>
+              ) : null}
+              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-duration" onClick={() => openComposerPanel("duration")}>
+                <AttachmentOptionIcon kind="duration" />
+                <span>Board duration</span>
+              </StableButton>
+              {!isReviewSubmission ? (
+                <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-public-qr" onClick={() => openComposerPanel("public")}>
+                  <AttachmentOptionIcon kind="qr" />
+                  <span>Public QR</span>
+                </StableButton>
+              ) : null}
+              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-link" onClick={() => openComposerPanel("link")}>
+                <AttachmentOptionIcon kind="link" />
+                <span>Public link</span>
+              </StableButton>
+              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-settings" onClick={() => openComposerPanel("settings")}>
+                <AttachmentOptionIcon kind="settings" />
+                <span>Notice settings</span>
+              </StableButton>
+            </div>
+          </div>
+        ) : null}
+
+        {(isMarketNeedPulse && attachmentPanelOpen) ||
+        (!isMarketNeedPulse && (composerPanel === "media" || composerPanel === "document" || composerPanel === "link")) ? (
           <div style={attachmentPanelStyle}>
             <div style={fieldGroupStyle}>
               <label style={fieldLabelStyle} htmlFor="community-notice-attachment-kind">
@@ -406,10 +668,10 @@ export default function CommunityNoticeModal({
                 onChange={(event) => clearAttachmentState(event.target.value as NoticeAttachmentKind)}
                 style={fieldStyle}
               >
-                <option value="link">Public link</option>
-                <option value="video">Video from phone</option>
-                <option value="poster">Poster image from phone</option>
-                <option value="document">Document link</option>
+                {isMarketNeedPulse || composerPanel === "link" ? <option value="link">Public link</option> : null}
+                {isMarketNeedPulse || composerPanel === "media" ? <option value="video">Video from phone</option> : null}
+                {isMarketNeedPulse || composerPanel === "media" ? <option value="poster">Poster image from phone</option> : null}
+                {isMarketNeedPulse || composerPanel === "document" ? <option value="document">Document link</option> : null}
               </select>
             </div>
             {attachmentKind === "video" || attachmentKind === "poster" ? (
@@ -520,19 +782,38 @@ export default function CommunityNoticeModal({
             <p style={attachmentHelpStyle}>
               Video and poster choices open your phone gallery. Document attachments use a public document link for now.
             </p>
+            {isMarketNeedPulse ? (
+              <label style={checkboxRowStyle}>
+                <input
+                  type="checkbox"
+                  checked={includeFullBody}
+                  onChange={(event) => setIncludeFullBody(event.target.checked)}
+                  disabled={busy}
+                />
+                <span>Attach longer text</span>
+              </label>
+            ) : null}
+          </div>
+        ) : null}
+
+        {!isMarketNeedPulse && composerPanel === "settings" ? (
+          <div style={attachmentPanelStyle} data-debug-id="community-notice-modal.settings-panel">
             <label style={checkboxRowStyle}>
               <input
                 type="checkbox"
                 checked={includeFullBody}
                 onChange={(event) => setIncludeFullBody(event.target.checked)}
-                disabled={busy}
+                disabled={busy || submitting}
               />
               <span>Attach longer text</span>
             </label>
+            <p style={attachmentHelpStyle}>
+              The board stays short. Members can open the notice to read the complete message.
+            </p>
           </div>
         ) : null}
 
-        {includeFullBody ? (
+        {includeFullBody && (isMarketNeedPulse || composerPanel === "settings") ? (
           <textarea
             value={fullBody}
             onChange={(event) => setFullBody(event.target.value)}
@@ -542,78 +823,106 @@ export default function CommunityNoticeModal({
           />
         ) : null}
 
-        <div style={fieldGroupStyle}>
-          <label style={fieldLabelStyle} htmlFor="community-notice-expiry">
-            Active board time
-          </label>
-          <select
-            id="community-notice-expiry"
-            value={expiryPolicy}
-            onChange={(event) => setExpiryPolicy(event.target.value as NoticeExpiryPolicy)}
-            style={fieldStyle}
-          >
-            <option value="standard">Normal - 7 days</option>
-            <option value="urgent">Urgent - 48 hours</option>
-            <option value="event">Until event date</option>
-            <option value="pinned">Pinned until admin changes it</option>
-          </select>
-        </div>
-
-        {expiryPolicy === "event" ? (
-          <div style={fieldGroupStyle}>
-            <label style={fieldLabelStyle} htmlFor="community-notice-event-expiry">
-              Event ends
-            </label>
-            <input
-              id="community-notice-event-expiry"
-              type="datetime-local"
-              value={eventExpiresAt}
-              onChange={(event) => setEventExpiresAt(event.target.value)}
-              style={fieldStyle}
-            />
+        {isMarketNeedPulse || composerPanel === "duration" ? (
+          <div style={attachmentPanelStyle} data-debug-id="community-notice-modal.duration-panel">
+            <p style={attachmentHelpStyle}>
+              Expired notices leave the active board but remain in Community Memory.
+            </p>
+            <div style={fieldGroupStyle}>
+              <label style={fieldLabelStyle} htmlFor="community-notice-expiry">
+                Active board time
+              </label>
+              <select
+                id="community-notice-expiry"
+                value={expiryPolicy}
+                onChange={(event) => setExpiryPolicy(event.target.value as NoticeExpiryPolicy)}
+                style={fieldStyle}
+              >
+                <option value="standard">Normal - 7 days</option>
+                <option value="urgent">Urgent - 48 hours</option>
+                <option value="event">Until event date</option>
+                <option value="pinned">Pinned until admin changes it</option>
+              </select>
+            </div>
+            {expiryPolicy === "event" ? (
+              <div style={fieldGroupStyle}>
+                <label style={fieldLabelStyle} htmlFor="community-notice-event-expiry">
+                  Event ends
+                </label>
+                <input
+                  id="community-notice-event-expiry"
+                  type="datetime-local"
+                  value={eventExpiresAt}
+                  onChange={(event) => setEventExpiresAt(event.target.value)}
+                  style={fieldStyle}
+                />
+              </div>
+            ) : null}
           </div>
         ) : null}
 
-        {!isReviewSubmission ? (
+        {!isReviewSubmission && !isMarketNeedPulse && composerPanel === "availability" ? (
+          <div style={attachmentPanelStyle} data-debug-id="community-notice-modal.availability-panel">
+            <label style={checkboxRowStyle}>
+              <input
+                type="checkbox"
+                checked={availabilityEnabled}
+                onChange={(event) => setAvailabilityEnabled(event.target.checked)}
+                disabled={busy || submitting}
+              />
+              <span>Ask members if they are available</span>
+            </label>
+            <p style={attachmentHelpStyle}>
+              Members can answer without turning the announcement into a reply thread.
+            </p>
+          </div>
+        ) : null}
+
+        {!isReviewSubmission && !isMarketNeedPulse && composerPanel === "public" ? (
+          <div style={attachmentPanelStyle} data-debug-id="community-notice-modal.public-panel">
+            <label style={checkboxRowStyle}>
+              <input
+                type="checkbox"
+                checked={publicQrEnabled}
+                onChange={(event) => setPublicQrEnabled(event.target.checked)}
+                disabled={busy || submitting || (pollEnabled && pollAudience === "public_link")}
+              />
+              <span>
+                {pollEnabled && pollAudience === "public_link"
+                  ? "Public announcement link required for this poll"
+                  : "Create public QR for this message"}
+              </span>
+            </label>
+            <p style={attachmentHelpStyle}>
+              The QR opens only the public announcement. It does not open private community areas.
+            </p>
+          </div>
+        ) : null}
+
+        {!isReviewSubmission && isMarketNeedPulse ? (
           <>
-            {isMarketNeedPulse ? (
-              <div style={checkboxRowStyle}>
-                <span>
-                  {isDemandBoxPulse
-                    ? "Responses stay in DemandBox or the approved private contact path"
-                    : "Collect yes, maybe, or no responses"}
-                </span>
-              </div>
-            ) : (
-              <label style={checkboxRowStyle}>
-                <input
-                  type="checkbox"
-                  checked={availabilityEnabled}
-                  onChange={(event) => setAvailabilityEnabled(event.target.checked)}
-                  disabled={busy}
-                />
-                <span>Ask members if they are available</span>
-              </label>
-            )}
+            <div style={checkboxRowStyle}>
+              <span>
+                {isDemandBoxPulse
+                  ? "Responses stay in DemandBox or the approved private contact path"
+                  : "Collect yes, maybe, or no responses"}
+              </span>
+            </div>
             {!isDemandBoxPulse ? (
               <label style={checkboxRowStyle}>
                 <input
                   type="checkbox"
                   checked={publicQrEnabled}
                   onChange={(event) => setPublicQrEnabled(event.target.checked)}
-                  disabled={busy || (pollEnabled && pollAudience === "public_link")}
+                  disabled={busy}
                 />
-                <span>
-                  {pollEnabled && pollAudience === "public_link"
-                    ? "Public announcement link required for this poll"
-                    : "Create public QR for this message"}
-                </span>
+                <span>Create public QR for this message</span>
               </label>
             ) : null}
           </>
         ) : null}
 
-        {!isMarketNeedPulse ? (
+        {!isMarketNeedPulse && composerPanel === "poll" ? (
           <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
             <StableButton
               type="button"
@@ -625,7 +934,7 @@ export default function CommunityNoticeModal({
               debugId="community-notice-modal.poll-toggle"
               aria-expanded={pollEnabled}
             >
-              {pollEnabled ? "Remove choice poll" : "+ Add choice poll"}
+              {pollEnabled ? "Remove choice poll" : "Add choice poll"}
             </StableButton>
             {pollEnabled ? (
               <div style={attachmentPanelStyle} data-debug-id="community-notice-modal.poll-panel">
@@ -754,6 +1063,33 @@ export default function CommunityNoticeModal({
           </div>
         ) : null}
 
+        {!isMarketNeedPulse &&
+        (voiceNote ||
+          attachmentUrlTrimmed ||
+          pollEnabled ||
+          availabilityEnabled ||
+          expiryPolicy !== "standard" ||
+          publicQrEnabled ||
+          includeFullBody) ? (
+          <div style={composerSummaryStyle} data-debug-id="community-notice-modal.summary">
+            {voiceNote ? <span style={summaryChipStyle}>Voice ready</span> : null}
+            {attachmentUrlTrimmed ? <span style={summaryChipStyle}>Attachment ready</span> : null}
+            {pollEnabled ? <span style={summaryChipStyle}>Choice poll</span> : null}
+            {availabilityEnabled ? <span style={summaryChipStyle}>Availability</span> : null}
+            {expiryPolicy !== "standard" ? (
+              <span style={summaryChipStyle}>
+                {expiryPolicy === "urgent"
+                  ? "48 hours"
+                  : expiryPolicy === "event"
+                  ? "Until event date"
+                  : "Pinned"}
+              </span>
+            ) : null}
+            {publicQrEnabled ? <span style={summaryChipStyle}>Public QR</span> : null}
+            {includeFullBody ? <span style={summaryChipStyle}>Long text</span> : null}
+          </div>
+        ) : null}
+
         {bodyNeedsCompactPreview ? (
           <p
             data-debug-id="community-notice-modal.compact-preview-note"
@@ -764,6 +1100,7 @@ export default function CommunityNoticeModal({
           </p>
         ) : null}
 
+        {isMarketNeedPulse || composerPanel === "settings" ? (
         <details
           data-debug-id="community-notice-modal.settings-summary"
           style={settingsDetailsStyle}
@@ -806,6 +1143,7 @@ export default function CommunityNoticeModal({
           {attachmentUrlTrimmed ? <span style={chipStyle}>Attachment ready</span> : null}
           </div>
         </details>
+        ) : null}
 
         {!isReviewSubmission && publicQrEnabled ? (
           <p data-debug-id="community-notice-modal.share-after-post" style={shareAfterPostStyle}>
@@ -818,7 +1156,7 @@ export default function CommunityNoticeModal({
             type="button"
             debugId="community-notice-modal.cancel"
             onClick={onClose}
-            disabled={busy}
+            disabled={busy || submitting}
             stableHeight={48}
           >
             Cancel
@@ -828,7 +1166,7 @@ export default function CommunityNoticeModal({
             debugId="community-notice-modal.post"
             onClick={submitNotice}
             disabled={blocked}
-            busy={busy || attachmentUploading}
+            busy={busy || submitting || attachmentUploading}
             busyLabel={attachmentUploading ? "Uploading..." : isReviewSubmission ? "Submitting..." : "Posting..."}
             stableHeight={48}
             kind="primary"
@@ -868,6 +1206,142 @@ const modalStyle: React.CSSProperties = {
   overflowY: "auto",
   overscrollBehavior: "contain",
   WebkitOverflowScrolling: "touch",
+};
+
+const headerStyle: React.CSSProperties = {
+  display: "flex",
+  alignItems: "flex-start",
+  justifyContent: "space-between",
+  gap: 12,
+};
+
+const closeButtonStyle: React.CSSProperties = {
+  padding: 0,
+  borderRadius: 14,
+  fontSize: 26,
+  lineHeight: 1,
+};
+
+const composerShellStyle: React.CSSProperties = {
+  position: "relative",
+  borderRadius: 20,
+  border: "1px solid rgba(25, 164, 170, 0.34)",
+  background: "linear-gradient(180deg, #FFFFFF 0%, #F8FCFF 100%)",
+  boxShadow: "0 8px 24px rgba(7, 23, 44, 0.08), 0 0 0 2px rgba(26, 190, 184, 0.05)",
+  padding: "12px 12px 72px",
+  minHeight: 154,
+};
+
+const composerTextareaStyle: React.CSSProperties = {
+  width: "100%",
+  minHeight: 74,
+  maxHeight: 190,
+  resize: "vertical",
+  border: 0,
+  background: "transparent",
+  color: "#07172C",
+  fontSize: 18,
+  fontWeight: 750,
+  lineHeight: 1.45,
+  outline: "none",
+  boxSizing: "border-box",
+};
+
+const composerControlsStyle: React.CSSProperties = {
+  position: "absolute",
+  right: 12,
+  bottom: 12,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "flex-end",
+  gap: 8,
+};
+
+const composerIconButtonStyle: React.CSSProperties = {
+  padding: 0,
+  borderRadius: 15,
+  color: "#0B2D4A",
+  background: "#FFFFFF",
+  border: "1px solid rgba(16,37,59,0.14)",
+};
+
+const composerContinueStyle: React.CSSProperties = {
+  padding: 0,
+  borderRadius: 15,
+  color: "#FFFFFF",
+  background: "linear-gradient(135deg, #0977DF 0%, #0758C7 100%)",
+};
+
+const readyNoteStyle: React.CSSProperties = {
+  margin: "8px 0 0",
+  color: "#155A32",
+  fontSize: 12.5,
+  fontWeight: 850,
+  lineHeight: 1.4,
+};
+
+const attachmentMenuStyle: React.CSSProperties = {
+  position: "relative",
+  marginTop: 10,
+  borderRadius: 20,
+  border: "1px solid rgba(25, 164, 170, 0.24)",
+  background: "linear-gradient(180deg, #F9FDFF 0%, #F2F8FC 100%)",
+  boxShadow: "0 16px 34px rgba(7,23,44,0.14)",
+  padding: 12,
+};
+
+const attachmentMenuTitleStyle: React.CSSProperties = {
+  color: "#0B2D4A",
+  fontSize: 13,
+  fontWeight: 950,
+  marginBottom: 9,
+};
+
+const attachmentMenuGridStyle: React.CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  gap: 8,
+};
+
+const attachmentMenuItemStyle: React.CSSProperties = {
+  minWidth: 0,
+  padding: "8px 7px",
+  borderRadius: 15,
+  display: "flex",
+  flexDirection: "column",
+  gap: 4,
+  fontSize: 11.5,
+  fontWeight: 900,
+  background: "#FFFFFF",
+};
+
+const attachmentOptionIconStyle: React.CSSProperties = {
+  width: 34,
+  height: 34,
+  borderRadius: 12,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  color: "#0B5C5A",
+  background: "linear-gradient(145deg, #F1FBFA 0%, #FFF8DF 100%)",
+  border: "1px solid rgba(162,118,26,0.18)",
+};
+
+const composerSummaryStyle: React.CSSProperties = {
+  marginTop: 9,
+  display: "flex",
+  flexWrap: "wrap",
+  gap: 6,
+};
+
+const summaryChipStyle: React.CSSProperties = {
+  borderRadius: 999,
+  border: "1px solid rgba(25,164,170,0.22)",
+  background: "#F1FBFA",
+  color: "#0B5C5A",
+  padding: "5px 8px",
+  fontSize: 11.5,
+  fontWeight: 900,
 };
 
 const eyebrowStyle: React.CSSProperties = {
