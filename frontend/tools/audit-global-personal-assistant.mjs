@@ -53,7 +53,16 @@ includes(assistant, 'data-gsn-assistant-unified-composer="true"');
 includes(assistant, "GsnMicrophoneIcon");
 includes(assistant, "gsn-personal-assistant-logo.png");
 includes(assistant, 'data-gsn-assistant-logo="true"');
-includes(assistant, 'title="Ask GSN"');
+includes(assistant, 'title="Ask GSN. Drag to move."');
+includes(assistant, 'data-gsn-personal-assistant-launcher-draggable="true"');
+includes(assistant, 'LAUNCHER_POSITION_KEY = "gsn.personal-assistant.launcher-position.v1"');
+includes(assistant, 'top: launcherPosition ? launcherPosition.y : "50%"');
+includes(assistant, 'touchAction: "none"');
+includes(assistant, "setPointerCapture(event.pointerId)");
+includes(assistant, "clampLauncherPosition");
+includes(assistant, "saveLauncherPosition(snapped)");
+includes(assistant, 'aria-label="Open GSN personal assistant. Drag to move."');
+excludes(assistant, 'bottom: isCompact ? "calc(76px + env(safe-area-inset-bottom, 0px))" : 22');
 includes(assistant, 'aria-label="Use microphone"');
 excludes(assistant, ">Speak</SecondaryButton>");
 includes(assistant, 'aria-label="Send to GSN"');
@@ -98,5 +107,5 @@ includes(dashboard, "<DashboardCompactIdentityHero");
 includes(dashboard, "{false ? (");
 
 console.log(
-  "Global personal assistant audit passed: plain-language teaching, six common tasks, deterministic routing, explicit confirmation, a unified voice/text composer, temporary task history, and bounded voice transcription are preserved."
+  "Global personal assistant audit passed: plain-language teaching, six common tasks, deterministic routing, explicit confirmation, a unified voice/text composer, temporary task history, bounded voice transcription, and a movable edge-safe launcher are preserved."
 );

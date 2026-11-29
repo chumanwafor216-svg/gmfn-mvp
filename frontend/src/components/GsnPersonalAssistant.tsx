@@ -26,6 +26,18 @@ type AssistantMessage = {
   text: string;
 };
 
+type LauncherPosition = {
+  x: number;
+  y: number;
+};
+
+type LauncherDragState = LauncherPosition & {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  moved: boolean;
+};
+
 type Props = {
   communityId?: number | null;
   isCompact: boolean;
@@ -40,6 +52,36 @@ const QUICK_ACTIONS = [
   "View my ID card",
   "Send my ID card",
 ] as const;
+
+const LAUNCHER_POSITION_KEY = "gsn.personal-assistant.launcher-position.v1";
+const LAUNCHER_SIZE = 56;
+const LAUNCHER_EDGE_GAP = 12;
+const LAUNCHER_TOP_GAP = 72;
+const LAUNCHER_BOTTOM_GAP = 96;
+
+function clampLauncherPosition(position: LauncherPosition): LauncherPosition {
+  if (typeof window === "undefined") return position;
+  const maximumX = Math.max(
+    LAUNCHER_EDGE_GAP,
+    window.innerWidth - LAUNCHER_SIZE - LAUNCHER_EDGE_GAP
+  );
+  const maximumY = Math.max(
+    LAUNCHER_TOP_GAP,
+    window.innerHeight - LAUNCHER_SIZE - LAUNCHER_BOTTOM_GAP
+  );
+  return {
+    x: Math.min(maximumX, Math.max(LAUNCHER_EDGE_GAP, position.x)),
+    y: Math.min(maximumY, Math.max(LAUNCHER_TOP_GAP, position.y)),
+  };
+}
+
+function saveLauncherPosition(position: LauncherPosition) {
+  try {
+    window.localStorage.setItem(LAUNCHER_POSITION_KEY, JSON.stringify(position));
+  } catch {
+    // The launcher still works for this visit when storage is unavailable.
+  }
+}
 
 const NAVIGATION_ITEMS: NextActionGuideItem[] = [
   {
@@ -302,9 +344,80 @@ export default function GsnPersonalAssistant({
   const [voiceBusy, setVoiceBusy] = React.useState(false);
   const [voiceError, setVoiceError] = React.useState("");
   const [feedbackOpen, setFeedbackOpen] = React.useState(false);
+  const [launcherPosition, setLauncherPosition] = React.useState<LauncherPosition | null>(null);
+  const [launcherDragging, setLauncherDragging] = React.useState(false);
   const voiceIdentity = React.useRef<{ file: File; id: string } | null>(null);
   const voiceRecorderRef = React.useRef<VoiceNoteRecorderHandle | null>(null);
   const sendLockRef = React.useRef(false);
+  const launcherDragRef = React.useRef<LauncherDragState | null>(null);
+  const suppressLauncherClickRef = React.useRef(false);
+
+  React.useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(LAUNCHER_POSITION_KEY);
+      if (!saved) return;
+      const parsed = JSON.parse(saved) as Partial<LauncherPosition>;
+      if (Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) {
+        setLauncherPosition(
+          clampLauncherPosition({ x: Number(parsed.x), y: Number(parsed.y) })
+        );
+      }
+    } catch {
+      // Ignore a damaged or unavailable saved position and use the safe default.
+    }
+  }, []);
+
+  React.useEffect(() => {
+    function keepLauncherOnScreen() {
+      setLauncherPosition((current) => {
+        if (!current) return null;
+        const next = clampLauncherPosition(current);
+        saveLauncherPosition(next);
+        return next;
+      });
+    }
+    window.addEventListener("resize", keepLauncherOnScreen);
+    return () => window.removeEventListener("resize", keepLauncherOnScreen);
+  }, []);
+
+  function moveLauncher(event: React.PointerEvent<HTMLDivElement>) {
+    const drag = launcherDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const deltaX = event.clientX - drag.startX;
+    const deltaY = event.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(deltaX, deltaY) < 5) return;
+    drag.moved = true;
+    setLauncherDragging(true);
+    event.preventDefault();
+    setLauncherPosition(
+      clampLauncherPosition({ x: drag.x + deltaX, y: drag.y + deltaY })
+    );
+  }
+
+  function finishLauncherMove(event: React.PointerEvent<HTMLDivElement>) {
+    const drag = launcherDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    launcherDragRef.current = null;
+    setLauncherDragging(false);
+    if (!drag.moved) return;
+    suppressLauncherClickRef.current = true;
+    window.setTimeout(() => {
+      suppressLauncherClickRef.current = false;
+    }, 250);
+    const moved = clampLauncherPosition({
+      x: drag.x + event.clientX - drag.startX,
+      y: drag.y + event.clientY - drag.startY,
+    });
+    const snapped = clampLauncherPosition({
+      x:
+        moved.x + LAUNCHER_SIZE / 2 < window.innerWidth / 2
+          ? LAUNCHER_EDGE_GAP
+          : window.innerWidth - LAUNCHER_SIZE - LAUNCHER_EDGE_GAP,
+      y: moved.y,
+    });
+    setLauncherPosition(snapped);
+    saveLauncherPosition(snapped);
+  }
 
   function submit(raw = draft) {
     const memberText = safeText(raw);
@@ -654,37 +767,80 @@ export default function GsnPersonalAssistant({
       ) : null}
 
       {!open ? (
-        <PrimaryButton
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-expanded="false"
-          aria-label="Open GSN personal assistant"
-          debugId="gsn-assistant.launcher"
-          data-gsn-personal-assistant-launcher="true"
+        <div
+          data-gsn-personal-assistant-launcher-positioner="true"
+          data-gsn-personal-assistant-launcher-draggable="true"
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            const bounds = event.currentTarget.getBoundingClientRect();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            launcherDragRef.current = {
+              pointerId: event.pointerId,
+              startX: event.clientX,
+              startY: event.clientY,
+              x: bounds.left,
+              y: bounds.top,
+              moved: false,
+            };
+          }}
+          onPointerMove={moveLauncher}
+          onPointerUp={finishLauncherMove}
+          onPointerCancel={(event) => {
+            if (launcherDragRef.current?.pointerId !== event.pointerId) return;
+            launcherDragRef.current = null;
+            setLauncherDragging(false);
+          }}
           style={{
             position: "fixed",
-            right: isCompact ? 12 : 24,
-            bottom: isCompact ? "calc(76px + env(safe-area-inset-bottom, 0px))" : 22,
+            left: launcherPosition ? launcherPosition.x : undefined,
+            right: launcherPosition ? undefined : isCompact ? 12 : 24,
+            top: launcherPosition ? launcherPosition.y : "50%",
+            transform: launcherPosition ? undefined : "translateY(-50%)",
             zIndex: 211,
             width: 56,
-            minWidth: 56,
-            minHeight: 56,
-            borderRadius: 999,
-            padding: 0,
-            boxShadow: "0 14px 34px rgba(2,20,38,0.32)",
-            border: "1px solid rgba(242,209,111,0.72)",
-            background: "#071B2D",
+            height: 56,
+            touchAction: "none",
+            cursor: launcherDragging ? "grabbing" : "grab",
+            userSelect: "none",
           }}
-          title="Ask GSN"
         >
-          <img
-            src="/gsn-personal-assistant-logo.png"
-            alt=""
-            aria-hidden="true"
-            data-gsn-assistant-logo="true"
-            style={{ width: 52, height: 52, borderRadius: "50%", objectFit: "cover" }}
-          />
-        </PrimaryButton>
+          <PrimaryButton
+            type="button"
+            onClick={() => {
+              if (suppressLauncherClickRef.current) {
+                suppressLauncherClickRef.current = false;
+                return;
+              }
+              setOpen(true);
+            }}
+            aria-expanded="false"
+            aria-label="Open GSN personal assistant. Drag to move."
+            debugId="gsn-assistant.launcher"
+            data-gsn-personal-assistant-launcher="true"
+            style={{
+              width: 56,
+              minWidth: 56,
+              minHeight: 56,
+              borderRadius: 999,
+              padding: 0,
+              boxShadow: launcherDragging
+                ? "0 18px 42px rgba(2,20,38,0.4)"
+                : "0 14px 34px rgba(2,20,38,0.32)",
+              border: "1px solid rgba(242,209,111,0.72)",
+              background: "#071B2D",
+            }}
+            title="Ask GSN. Drag to move."
+          >
+            <img
+              src="/gsn-personal-assistant-logo.png"
+              alt=""
+              aria-hidden="true"
+              data-gsn-assistant-logo="true"
+              draggable="false"
+              style={{ width: 52, height: 52, borderRadius: "50%", objectFit: "cover", pointerEvents: "none" }}
+            />
+          </PrimaryButton>
+        </div>
       ) : null}
     </div>
   );

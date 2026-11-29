@@ -1,4 +1,12 @@
 # Active Handoff Notes
+## Personal Assistant movable launcher correction - 2026-11-29
+
+- Founder phone evidence showed the closed GSN assistant launcher overlapping the authenticated Profile bottom-navigation item. Root cause: the launcher was fixed to the bottom-right with no user-controlled position.
+- Local successor branch `codex/gsn-assistant-movable-launcher-20261129` defaults the closed launcher to the right-middle edge. A member can drag it; release snaps it to the nearest side, preserves a header safety gap, reserves 96px above the bottom rail, stores only the device position and reclamps it after resize or rotation. A drag does not open the assistant.
+- Only `frontend/src/components/GsnPersonalAssistant.tsx`, the focused assistant audit and governing documentation are affected. Frozen bottom-navigation layout, Market Wisdom presentation, routes, permissions, assistant task behavior and the open panel remain unchanged.
+- Focused global-assistant, voice/chat and bounded-integration audits pass. The TypeScript/Vite production build passes with 346 modules. The broad protected freeze retains unrelated baseline Demand Box/Marketplace scroll findings and raw `VoiceNoteRecorder` button findings; browser sub-audits were blocked by local `spawn EPERM`.
+- This successor is local only. No push, GitHub workflow, Render deployment or pipeline-credit use is authorised until the founder explicitly says to deploy.
+
 ## Personal Assistant one-box voice correction - 2026-11-29
 
 - Based on deployed candidate `a5742f214cd152b4091e10cec94bdffbbfd81c7a`, production evidence showed a valid 6.60-second, 106,890-byte WebM phone recording reached the OpenAI transcription adapter but ended in a retryable provider failure. The old UI falsely implied that the member's recording itself was unqualified.

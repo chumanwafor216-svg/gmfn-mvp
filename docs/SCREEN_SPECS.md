@@ -3479,9 +3479,13 @@ an additional product engine.
 ### Authenticated-shell personal assistant - 2026-11-29
 
 - The authenticated application shell exposes one persistent compact GSN
-  identity-mark launcher above the phone bottom rail and on desktop. Its
-  accessible name is `Ask GSN`. Voice entry uses the microphone inside the
-  opened assistant. The launcher is not mounted on
+  identity-mark launcher on authenticated pages. Its safe default is the
+  right-middle edge, not the bottom navigation. A member may drag it vertically
+  or across the screen; it snaps to the nearest side, stays inside header and
+  bottom-rail safety boundaries, remembers the device position and is clamped
+  back on screen after a resize or rotation. Dragging must not open the
+  assistant. Its accessible name identifies both opening and moving it. Voice
+  entry uses the microphone inside the opened assistant. The launcher is not mounted on
   Cover, Welcome, Sign In or other pre-authentication screens and it does not
   create a separately registered page.
 - The opened panel asks what the member wants to do through one shared composer.
