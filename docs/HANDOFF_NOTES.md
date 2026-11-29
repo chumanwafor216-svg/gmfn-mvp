@@ -8064,3 +8064,13 @@ under `docs/` or `docs/archive/`, then link that file here.
 - The deployment workflow now has an explicit GitHub-controlled public-AI switch, fail-closed Render kill switch and bounded settings: 3/member/day, 25/global/day and 100 total pilot submissions.
 - Full evidence and activation settings: `docs/AI_LIVE_PROVIDER_ACCEPTANCE_2026-11-29.md`.
 - Remaining truth: physical-phone browser microphone acceptance, provider-dashboard automatic-top-up state and provider organisation retention settings are not independently proven by the repository.
+
+# Global authenticated GSN personal assistant - 2026-11-29
+
+- Preserved starting candidate: `31445c7729d2ed12fa0ed6e3afceadf676777f57` on `codex/spotlight-ai-final-acceptance-20261129`.
+- Added one authenticated-shell `Ask GSN` launcher in `AppLayout`; no pre-auth screen or new route/page is introduced. The compact floating-pill interaction is informed by the founder's Messenger reference but keeps GSN navy/gold identity and stable GSN controls.
+- The panel asks what the member wants to do, preserves recent messages and the editable draft in member-scoped session storage, accepts typed or optional voice input and uses the existing deterministic `NextActionGuide` matcher plus canonical route registry. Another member signing into the same browser tab cannot inherit that history.
+- `I want to send my TrustSlip` resolves to the existing TrustSlip purpose-selection anchor. The member must select `Take me there`; navigation performs no sharing or other write, and the destination keeps its own permissions and confirmations.
+- Voice transcription reuses the existing provider/attempt/allowance engine. Migration `20261129_global_assistant_scope` permits a user-scoped attempt without inventing a Shop; a supplied community is revalidated and Spotlight remains Shop-scoped.
+- Focused evidence: AI/voice suite `16 passed`; migration suite `3 passed`; global-assistant, existing voice/chat, Trust action and TrustSlip first-viewport audits passed; Python compilation and TypeScript/Vite production build passed. Dashboard, Shop Control analytics and Trust mobile visual checks passed when rerun in the authorised browser environment. The broad protected-button freeze retains its documented Demand Box, Marketplace and raw `VoiceNoteRecorder` baseline failures.
+- Remaining acceptance: physical-phone launcher geometry, browser microphone permission and real spoken navigation have not been manually accepted. No provider setting, member charge, production data, push, merge or deployment is changed by this batch.

@@ -1,6 +1,6 @@
 # GSN Voice and Chat Assistant Capability Matrix
 
-Date: 28 November 2026
+Updated: 29 November 2026
 
 Implementation successor: `0d706d6f4030379783282a71d2ae057bd34b63b9`
 
@@ -8,6 +8,10 @@ Implementation successor: `0d706d6f4030379783282a71d2ae057bd34b63b9`
 
 | Capability | Existing capability reused | Connection completed | Evidence | Honest status |
 |---|---|---|---|---|
+| Global authenticated access | Existing `AppLayout` shell and stable actions | Compact `Ask GSN` launcher is available across authenticated pages and absent from pre-authentication entry | Shell contract audit and production build | Implemented locally; physical-phone layout acceptance outstanding |
+| Deterministic GSN navigation | Existing route registry and `NextActionGuide` matcher | Ordinary requests such as `I want to send my TrustSlip` resolve to reviewed existing destinations and require `Take me there` | TrustSlip route/anchor audit and global-assistant audit | Implemented locally; no action is executed by the assistant |
+| Cross-page assistant continuity | Existing browser session state | Recent assistant messages and the editable draft persist across authenticated route changes in the same session | Shell contract audit | Implemented locally; not durable cross-device memory |
+| Global typed/voice input | Existing editable guide pattern, recorder and transcription adapter | A member can type or load a transcript into the same editable request without owning a Shop | Route tests, nullable-scope migration and production build | Implemented locally; real phone microphone acceptance outstanding |
 | Typed Spotlight goal | Existing Spotlight workflow and draft setters | Optional guide places typed answers into the existing workflow | Frontend audit and build | Implemented locally |
 | Spoken Spotlight goal | Existing voice recorder | Recorded file goes to bounded transcription route and returns into the same editable answer field | Mocked multipart HTTP and frontend audit | Implemented with fake provider; live voice unaccepted |
 | Correct misunderstood speech | Existing editable text controls | Transcript is never applied automatically; member edits before `Use this answer` | Frontend audit | Implemented locally |
@@ -55,8 +59,12 @@ Example contract:
 
 ## Explicit exclusions
 
-- No autonomous assistant, new task engine or new analytics engine.
+- No autonomous execution engine, new task engine or new analytics engine. The
+  personal-assistant shell explains and navigates; it does not perform the
+  destination action.
 - No purchase, publication, payment, transaction-state or permission decision by a model.
-- No live provider calls, production data, external posting or member billing.
+- This local batch makes no live provider call, production-data write,
+  external post or member charge. Provider availability follows the existing
+  separately controlled deployment configuration.
 - No claim that fake output is genuine AI output.
 - No image/video understanding: the coaching adapter receives only the media type and seller-authorised text.

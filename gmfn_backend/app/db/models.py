@@ -3913,8 +3913,8 @@ class AIAssistanceAttempt(Base):
     clan_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("clans.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    shop_id: Mapped[int] = mapped_column(
-        ForeignKey("marketplace_shops.id", ondelete="CASCADE"), nullable=False, index=True
+    shop_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("marketplace_shops.id", ondelete="CASCADE"), nullable=True, index=True
     )
     feature_key: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     client_request_id: Mapped[str] = mapped_column(String(96), nullable=False)

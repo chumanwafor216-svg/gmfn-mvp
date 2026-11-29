@@ -11,6 +11,7 @@ from app.services.ai_writing_assistance_service import (
     WritingProviderOutcome,
     build_spotlight_value_coaching_provider,
     build_transcription_assistance_provider,
+    request_personal_assistant_transcription,
     request_shop_analytics_guidance,
     request_shop_update_assistance,
     request_spotlight_value_coaching,
@@ -106,6 +107,147 @@ def test_spotlight_transcription_route_is_explicitly_simulated_and_idempotent(
     assert replay.json()['duplicate'] is True
     assert replay.json()['attempt_id'] == first.json()['attempt_id']
     assert replay.json()['provider_submissions'] == 1
+
+
+def test_personal_assistant_transcription_route_reuses_voice_engine_without_shop(
+    client,
+    override_current_user_user,
+    seed_clan_member_membership,
+    monkeypatch,
+):
+    _enable_fake_pilot(monkeypatch)
+    files = {'audio': ('request.webm', b'global-assistant-audio', 'audio/webm')}
+    data = {
+        'clan_id': '1',
+        'client_request_id': 'personal-assistant-voice-001',
+        'duration_seconds': '2.5',
+    }
+
+    first = client.post(
+        '/ai-assistance/personal-assistant-transcriptions',
+        data=data,
+        files=files,
+    )
+    replay = client.post(
+        '/ai-assistance/personal-assistant-transcriptions',
+        data=data,
+        files=files,
+    )
+
+    assert first.status_code == 200, first.text
+    assert first.json()['status'] == 'succeeded'
+    assert first.json()['simulated'] is True
+    assert first.json()['logical_attempt_count'] == 1
+    assert first.json()['provider_submissions'] == 1
+    assert replay.status_code == 200, replay.text
+    assert replay.json()['duplicate'] is True
+    assert replay.json()['attempt_id'] == first.json()['attempt_id']
+    assert replay.json()['provider_submissions'] == 1
+    with engine.connect() as conn:
+        row = conn.execute(
+            text(
+                "SELECT shop_id, clan_id, feature_key "
+                "FROM ai_assistance_attempts WHERE id = :attempt_id"
+            ),
+            {'attempt_id': first.json()['attempt_id']},
+        ).one()
+    assert row.shop_id is None
+    assert row.clan_id == 1
+    assert row.feature_key == 'personal_assistant_voice_transcription'
+
+
+def test_personal_assistant_transcription_revalidates_supplied_community(
+    client,
+    override_current_user_user,
+    seed_clan_member_membership,
+    monkeypatch,
+):
+    _enable_fake_pilot(monkeypatch)
+    response = client.post(
+        '/ai-assistance/personal-assistant-transcriptions',
+        data={
+            'clan_id': '999',
+            'client_request_id': 'personal-assistant-wrong-community-001',
+            'duration_seconds': '2.5',
+        },
+        files={'audio': ('request.webm', b'global-assistant-audio', 'audio/webm')},
+    )
+
+    assert response.status_code == 403
+    assert response.json()['detail'] == 'Use a community where you are an active member'
+
+
+def test_personal_assistant_request_identity_cannot_cross_community(
+    client,
+    override_current_user_user,
+    seed_clan_member_membership,
+    monkeypatch,
+):
+    _enable_fake_pilot(monkeypatch)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO clans (id, name, invite_code, status, created_at) "
+                "VALUES (2, 'Second Test Clan', 'second-test-clan', 'active', CURRENT_TIMESTAMP)"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO clan_memberships "
+                "(id, clan_id, user_id, role, personal_pool_balance) "
+                "VALUES (2, 2, 1, 'user', 0)"
+            )
+        )
+    files = {'audio': ('request.webm', b'community-bound-audio', 'audio/webm')}
+    request_data = {
+        'client_request_id': 'personal-assistant-community-bound-001',
+        'duration_seconds': '2.5',
+    }
+
+    first = client.post(
+        '/ai-assistance/personal-assistant-transcriptions',
+        data={**request_data, 'clan_id': '1'},
+        files=files,
+    )
+    crossed = client.post(
+        '/ai-assistance/personal-assistant-transcriptions',
+        data={**request_data, 'clan_id': '2'},
+        files=files,
+    )
+
+    assert first.status_code == 200, first.text
+    assert crossed.status_code == 409, crossed.text
+    assert crossed.json()['detail']['code'] == 'request_identity_conflict'
+
+
+def test_personal_assistant_transcription_service_does_not_require_shop(
+    seed_clan_member_membership,
+    monkeypatch,
+):
+    _enable_fake_pilot(monkeypatch)
+    with SessionLocal() as db:
+        result = request_personal_assistant_transcription(
+            db,
+            user_id=1,
+            clan_id=None,
+            client_request_id='personal-assistant-service-001',
+            audio_bytes=b'global-assistant-service-audio',
+            filename='request.webm',
+            mime_type='audio/webm',
+            duration_seconds=2.5,
+        )
+
+    assert result['status'] == 'succeeded'
+    assert result['simulated'] is True
+    with engine.connect() as conn:
+        shop_id = conn.execute(
+            text(
+                "SELECT shop_id FROM ai_assistance_attempts "
+                "WHERE id = :attempt_id"
+            ),
+            {'attempt_id': result['attempt_id']},
+        ).scalar_one()
+    assert shop_id is None
 
 
 def test_guidance_route_preserves_authorised_facts_and_labels_fake_provider(

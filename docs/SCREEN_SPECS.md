@@ -3449,6 +3449,38 @@ an additional product engine.
 - `Take me there` opens the existing authorised route. The destination keeps
   its existing authentication, permission, confirmation and validation rules.
 
+### Authenticated-shell personal assistant - 2026-11-29
+
+- The authenticated application shell exposes one persistent compact `Ask GSN`
+  launcher above the phone bottom rail and on desktop. It is not mounted on
+  Cover, Welcome, Sign In or other pre-authentication screens and it does not
+  create a separately registered page.
+- The opened panel asks what the member wants to do and accepts ordinary typed
+  wording or an optional voice note. Its conversation and editable draft remain
+  available while the member moves between authenticated pages in the same
+  browser session. Session continuity is scoped to the authenticated member so
+  a later sign-in in the same tab cannot inherit another member's assistant
+  history.
+- Navigation intent is resolved by reviewed deterministic GSN route rules, not
+  by allowing a model to guess a URL. For example, `I want to send my
+  TrustSlip` resolves to the existing TrustSlip purpose choices. The assistant
+  explains the destination and requires `Take me there` before navigation.
+- Opening a destination performs no share, publication, payment, purchase,
+  agreement, trust, permission or transaction-state write. The destination
+  retains all existing authentication, ownership, community, review and
+  confirmation rules.
+- Voice transcription reuses the existing server-only provider adapter,
+  idempotent attempt record, shared member/global/pilot allowances, bounded
+  retries, unknown-outcome handling and kill switches. A member does not need
+  to own a Shop to ask for navigation help. If a community context is supplied,
+  active membership is revalidated before provider work.
+- The transcript returns to the same editable text box and is never treated as
+  an instruction until the member reviews it and selects `Ask GSN`. Simulated
+  output must remain labelled; disabled or failed provider work must not be
+  presented as genuine AI assistance.
+- This shell extends the existing guide, voice and navigation architecture. It
+  is not a second task, commerce, trust, analytics, payment or AI engine.
+
 ### Focus Commitments
 
 - Optional obstacle text may be stored only through the existing Focus event

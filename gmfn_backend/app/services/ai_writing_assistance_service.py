@@ -18,6 +18,7 @@ from app.db.models import AIAssistanceAllowance, AIAssistanceAttempt
 
 SHOP_UPDATE_FEATURE = 'shop_update_writing'
 SPOTLIGHT_TRANSCRIPTION_FEATURE = 'spotlight_voice_transcription'
+PERSONAL_ASSISTANT_TRANSCRIPTION_FEATURE = 'personal_assistant_voice_transcription'
 SHOP_ANALYTICS_GUIDANCE_FEATURE = 'shop_analytics_guidance'
 SPOTLIGHT_VALUE_COACHING_FEATURE = 'spotlight_value_coaching'
 SHARED_ALLOWANCE_LEDGER_FEATURE = SHOP_UPDATE_FEATURE
@@ -1203,12 +1204,13 @@ def request_spotlight_value_coaching(
     )
 
 
-def request_spotlight_transcription(
+def _request_transcription_assistance(
     db: Session,
     *,
     user_id: int,
     clan_id: Optional[int],
-    shop_id: int,
+    shop_id: Optional[int],
+    feature_key: str,
     client_request_id: str,
     audio_bytes: bytes,
     filename: str,
@@ -1272,12 +1274,16 @@ def request_spotlight_transcription(
     existing = (
         db.query(AIAssistanceAttempt)
         .filter(AIAssistanceAttempt.user_id == int(user_id))
-        .filter(AIAssistanceAttempt.feature_key == SPOTLIGHT_TRANSCRIPTION_FEATURE)
+        .filter(AIAssistanceAttempt.feature_key == feature_key)
         .filter(AIAssistanceAttempt.client_request_id == request_key)
         .first()
     )
     if existing is not None:
-        if existing.source_fingerprint != fingerprint or int(existing.shop_id) != int(shop_id):
+        if (
+            existing.source_fingerprint != fingerprint
+            or int(existing.shop_id or 0) != int(shop_id or 0)
+            or int(existing.clan_id or 0) != int(clan_id or 0)
+        ):
             raise AIAssistanceError(
                 'request_identity_conflict',
                 'That request belongs to a different recording. Start a new transcription request.',
@@ -1291,8 +1297,8 @@ def request_spotlight_transcription(
     attempt = AIAssistanceAttempt(
         user_id=int(user_id),
         clan_id=int(clan_id) if clan_id else None,
-        shop_id=int(shop_id),
-        feature_key=SPOTLIGHT_TRANSCRIPTION_FEATURE,
+        shop_id=int(shop_id) if shop_id else None,
+        feature_key=feature_key,
         client_request_id=request_key,
         source_fingerprint=fingerprint,
         original_text=(
@@ -1316,12 +1322,22 @@ def request_spotlight_transcription(
         duplicate = (
             db.query(AIAssistanceAttempt)
             .filter(AIAssistanceAttempt.user_id == int(user_id))
-            .filter(AIAssistanceAttempt.feature_key == SPOTLIGHT_TRANSCRIPTION_FEATURE)
+            .filter(AIAssistanceAttempt.feature_key == feature_key)
             .filter(AIAssistanceAttempt.client_request_id == request_key)
             .first()
         )
         if duplicate is None:
             raise
+        if (
+            duplicate.source_fingerprint != fingerprint
+            or int(duplicate.shop_id or 0) != int(shop_id or 0)
+            or int(duplicate.clan_id or 0) != int(clan_id or 0)
+        ):
+            raise AIAssistanceError(
+                'request_identity_conflict',
+                'That request belongs to a different recording. Start a new transcription request.',
+                status_code=409,
+            )
         return _attempt_payload(duplicate, duplicate=True)
 
     attempt_id = int(attempt.id)
@@ -1402,3 +1418,58 @@ def request_spotlight_transcription(
     db.commit()
     db.refresh(attempt)
     return _attempt_payload(attempt)
+
+
+def request_spotlight_transcription(
+    db: Session,
+    *,
+    user_id: int,
+    clan_id: Optional[int],
+    shop_id: int,
+    client_request_id: str,
+    audio_bytes: bytes,
+    filename: str,
+    mime_type: str,
+    duration_seconds: float,
+    provider: Optional[TranscriptionAssistanceProvider] = None,
+) -> dict[str, Any]:
+    return _request_transcription_assistance(
+        db,
+        user_id=user_id,
+        clan_id=clan_id,
+        shop_id=shop_id,
+        feature_key=SPOTLIGHT_TRANSCRIPTION_FEATURE,
+        client_request_id=client_request_id,
+        audio_bytes=audio_bytes,
+        filename=filename,
+        mime_type=mime_type,
+        duration_seconds=duration_seconds,
+        provider=provider,
+    )
+
+
+def request_personal_assistant_transcription(
+    db: Session,
+    *,
+    user_id: int,
+    clan_id: Optional[int],
+    client_request_id: str,
+    audio_bytes: bytes,
+    filename: str,
+    mime_type: str,
+    duration_seconds: float,
+    provider: Optional[TranscriptionAssistanceProvider] = None,
+) -> dict[str, Any]:
+    return _request_transcription_assistance(
+        db,
+        user_id=user_id,
+        clan_id=clan_id,
+        shop_id=None,
+        feature_key=PERSONAL_ASSISTANT_TRANSCRIPTION_FEATURE,
+        client_request_id=client_request_id,
+        audio_bytes=audio_bytes,
+        filename=filename,
+        mime_type=mime_type,
+        duration_seconds=duration_seconds,
+        provider=provider,
+    )

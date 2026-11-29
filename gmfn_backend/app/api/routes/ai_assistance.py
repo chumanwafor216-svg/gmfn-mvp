@@ -13,6 +13,7 @@ from app.schemas.ai_assistance import (
 )
 from app.services.ai_writing_assistance_service import (
     AIAssistanceError,
+    request_personal_assistant_transcription,
     request_shop_analytics_guidance,
     request_spotlight_value_coaching,
     request_spotlight_transcription,
@@ -194,6 +195,43 @@ def create_spotlight_value_coaching(
             shop_id=int(shop.id),
             client_request_id=payload.client_request_id,
             context_text=payload.context_text,
+        )
+    except AIAssistanceError as exc:
+        _raise_assistance_error(exc)
+
+
+@router.post('/personal-assistant-transcriptions', response_model=AIAssistanceResultOut)
+async def create_personal_assistant_transcription(
+    client_request_id: str = Form(...),
+    duration_seconds: float = Form(...),
+    clan_id: Optional[int] = Form(None),
+    audio: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    resolved_clan_id = int(clan_id or 0) or None
+    if resolved_clan_id is not None and not _is_admin(current_user):
+        membership = _active_membership(
+            db,
+            user_id=int(current_user.id),
+            clan_id=resolved_clan_id,
+        )
+        if membership is None:
+            raise HTTPException(
+                status_code=403,
+                detail='Use a community where you are an active member',
+            )
+    audio_bytes = await audio.read(MAX_TRANSCRIPTION_BYTES + 1)
+    try:
+        return request_personal_assistant_transcription(
+            db,
+            user_id=int(current_user.id),
+            clan_id=resolved_clan_id,
+            client_request_id=client_request_id,
+            audio_bytes=audio_bytes,
+            filename=audio.filename or 'assistant-request.webm',
+            mime_type=audio.content_type or '',
+            duration_seconds=duration_seconds,
         )
     except AIAssistanceError as exc:
         _raise_assistance_error(exc)

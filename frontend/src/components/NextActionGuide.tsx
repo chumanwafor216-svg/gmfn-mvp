@@ -126,7 +126,7 @@ function writeOpenState(storageKey: string | undefined, open: boolean) {
   }
 }
 
-function matchGuideItem(
+export function matchGuideItem(
   query: string,
   items: NextActionGuideItem[]
 ): NextActionGuideItem | null {

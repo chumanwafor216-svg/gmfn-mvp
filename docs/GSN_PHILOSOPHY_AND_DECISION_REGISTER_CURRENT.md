@@ -1,6 +1,6 @@
 GSN Philosophy and Decision Register
-Version: 0.35 — Working register
-Date: 28 November 2026
+Version: 0.36 — Working register
+Date: 29 November 2026
 Status: Discussion record; not a ratified constitutional policy or implementation authorisation
 Purpose: Preserve philosophical insights, feature-specific applications, disagreements, evidence requirements, and decisions as GSN evolves. This document separates founder-stated commitments from proposals requiring debate.
 Codex handoff — use this working register now
@@ -2676,3 +2676,77 @@ The practical phone procedure requires a beginner to interpret and act on one su
 Official provider prices and data controls were rechecked on 29 November 2026. The application envelope remains USD 10 at the configured ceilings and submission cap, but activation still requires direct account confirmation of the external USD 15 project budget, disabled automatic top-ups and the selected retention control.
 
 - [S74] Founder final AI acceptance-preparation direction supplied 29 November 2026; release inventory, provider documentation verification, bounded safety correction and no-help phone protocol prepared locally.
+
+47. Global authenticated GSN personal assistant - GSN-E-021
+
+Recorded: 29 November 2026
+Contributor: Codex, applying the founder's direction to extend the existing AI,
+voice and navigation architecture without undoing completed commerce or
+Spotlight work.
+Decision status: The persistent authenticated assistant and bounded navigation
+connection are agreed local implementation work. Production release remains a
+separate decision.
+Implementation status: Implemented and focused-verified locally from preserved
+candidate `31445c7729d2ed12fa0ed6e3afceadf676777f57`; final successor is reported
+in the completion record.
+
+47.1 Existing-capability finding
+
+GSN already had an authenticated application shell, canonical route registry,
+deterministic next-action matcher, voice recorder, server-only transcription
+adapter, durable attempt records and shared allowance controls. The correct
+change is one shell-level connection, not separate assistants on every page or
+a new navigation/AI engine.
+
+47.2 Agreed behaviour
+
+One compact `Ask GSN` launcher is available across authenticated pages. It asks
+what the member wants to do, retains the recent exchange and draft during the
+browser session without crossing authenticated member identity, accepts typed
+wording or an editable transcript, and proposes one reviewed existing GSN
+destination. `I want to send my TrustSlip` opens the
+existing TrustSlip purpose choices only after explicit `Take me there`
+confirmation.
+
+The assistant may explain and navigate. It cannot itself share a TrustSlip,
+publish Spotlight, send a purchase request, create or accept a Trade Record,
+report payment, change trust, spend money or bypass destination permissions.
+These actions remain governed by their existing screens, validated routes and
+explicit confirmations.
+
+47.3 Voice, permissions and cost boundary
+
+Global voice transcription reuses the existing provider, idempotency, expiry,
+unknown-outcome, bounded-retry and member/global/pilot allowance infrastructure.
+The attempt model now permits a user-scoped transcription without fabricating a
+Shop. A supplied community remains permission-checked. Spotlight transcription
+continues to require and preserve its real owner Shop.
+
+This implementation does not activate a provider, change existing provider
+flags, charge Pipeline Credit, add automatic top-up or create durable personal
+memory. Fake results remain labelled and a failed/disabled provider cannot be
+presented as genuine assistance.
+
+47.4 Devil's-advocate boundary
+
+A friendly global assistant can reduce learning burden, but it can also become
+a dangerous authority if natural-language confidence is mistaken for route or
+transaction authority. GSN therefore uses AI only where language help is useful
+and deterministic reviewed rules for route selection. Every consequential
+action remains visible and confirmable at the destination.
+
+47.5 Evidence and remaining limitation
+
+Focused backend evidence proves no-Shop voice use, active-community
+revalidation, exact replay without a second provider submission and preserved
+Shop-scoped Spotlight transcription. The global shell, TrustSlip anchor,
+explicit navigation confirmation, session continuity and no-write boundary
+pass the focused frontend audit; the TypeScript/Vite production build passes.
+The protected Dashboard, Shop Control analytics and Trust mobile visual checks
+also pass with the global launcher mounted.
+Physical-phone layout, microphone permission and real spoken navigation remain
+unaccepted in this local batch.
+
+- [S75] Founder global-assistant navigation direction and Messenger interaction
+  reference supplied 29 November 2026; local implementation and focused
+  verification performed on `codex/spotlight-ai-final-acceptance-20261129`.

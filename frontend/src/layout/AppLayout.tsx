@@ -9,6 +9,7 @@ import { StableButton, StableCtaLink } from "../components/StableButton";
 import { GsnRealisticIcon, type Gsn3DIconKey } from "../components/GsnRealisticIcon";
 import WorkspaceSettingsBridge from "../components/WorkspaceSettingsBridge";
 import WorkspaceCompanionBridge from "../components/WorkspaceCompanionBridge";
+import GsnPersonalAssistant from "../components/GsnPersonalAssistant";
 import { currentPath, isSafeInternalPath } from "../lib/nav";
 import { APP_ROUTES, routeWithCommunity } from "../lib/appRoutes";
 import { communityIdFromSearch } from "../lib/communityRouteContext";
@@ -3088,6 +3089,13 @@ export default function AppLayout({ initialAuthContext }: AppLayoutProps) {
         <WorkspaceSettingsBridge />
         <Outlet context={{ myShopGalleryTo, myShopGalleryDisabled }} />
       </main>
+
+      <GsnPersonalAssistant
+        key={myGmfnId || String(initialAuthContext?.me?.id || "authenticated-member")}
+        communityId={activeCommunityId || null}
+        isCompact={isMobile}
+        memberKey={myGmfnId || String(initialAuthContext?.me?.id || "")}
+      />
 
       {showMobileBottomRail ? (
         <nav
