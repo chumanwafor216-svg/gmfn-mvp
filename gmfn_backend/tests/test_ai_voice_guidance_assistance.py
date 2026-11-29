@@ -8,9 +8,11 @@ from app.db.database import SessionLocal, engine
 from app.services.ai_writing_assistance_service import (
     AIAssistanceError,
     OpenAITranscriptionAssistanceProvider,
+    WritingProviderOutcome,
     build_transcription_assistance_provider,
     request_shop_analytics_guidance,
     request_shop_update_assistance,
+    request_spotlight_value_coaching,
     request_spotlight_transcription,
 )
 
@@ -42,9 +44,11 @@ def _enable_fake_pilot(monkeypatch) -> None:
     monkeypatch.setenv('GMFN_AI_ASSISTANCE_ENABLED', '1')
     monkeypatch.setenv('GMFN_AI_SHOP_UPDATE_ENABLED', '1')
     monkeypatch.setenv('GMFN_AI_GUIDANCE_ENABLED', '1')
+    monkeypatch.setenv('GMFN_AI_SPOTLIGHT_COACHING_ENABLED', '1')
     monkeypatch.setenv('GMFN_AI_TRANSCRIPTION_ENABLED', '1')
     monkeypatch.setenv('GMFN_AI_WRITING_PROVIDER', 'fake')
     monkeypatch.setenv('GMFN_AI_GUIDANCE_PROVIDER', 'fake')
+    monkeypatch.setenv('GMFN_AI_SPOTLIGHT_COACHING_PROVIDER', 'fake')
     monkeypatch.setenv('GMFN_AI_TRANSCRIPTION_PROVIDER', 'fake')
     monkeypatch.setenv('GMFN_AI_FAKE_TRANSCRIPT', 'Set up Spotlight for Acceptance leather shoes.')
     monkeypatch.setenv('GMFN_AI_MEMBER_DAILY_LIMIT', '3')
@@ -58,6 +62,18 @@ def _guidance_context() -> str:
         'Authorised observation: 5 people opened this product. '
         'Possible explanations, not proven causes: the picture may be unclear. '
         'Achievable next action: replace one picture. Review after 24 hours.'
+    )
+
+
+def _spotlight_coaching_context() -> str:
+    return (
+        'Product: Mama Ada liquid soap\n'
+        'Saved product detail: For household cleaning\n'
+        'Current seller message: Message me to ask about sizes.\n'
+        'Selected media type: video\n'
+        'Reviewed short wording: Mama Ada liquid soap: see it used on a real '
+        'everyday cleaning task. Message me to ask about sizes.\n'
+        'The selected media has not been inspected or verified by AI.'
     )
 
 
@@ -118,6 +134,66 @@ def test_guidance_route_preserves_authorised_facts_and_labels_fake_provider(
     assert 'replace one picture' in response.json()['suggestion_text']
 
 
+def test_spotlight_value_coaching_reuses_shared_attempt_path_and_is_idempotent(
+    client,
+    override_current_user_user,
+    seed_clan_member_membership,
+    monkeypatch,
+):
+    _enable_fake_pilot(monkeypatch)
+    _seed_shop()
+    payload = {
+        'shop_id': 101,
+        'client_request_id': 'spotlight-coaching-logical-001',
+        'context_text': _spotlight_coaching_context(),
+    }
+
+    first = client.post('/ai-assistance/spotlight-value-coaching', json=payload)
+    replay = client.post('/ai-assistance/spotlight-value-coaching', json=payload)
+
+    assert first.status_code == 200, first.text
+    assert first.json()['status'] == 'succeeded'
+    assert first.json()['simulated'] is True
+    assert first.json()['publishes_automatically'] is False
+    assert first.json()['member_charge'] is None
+    assert first.json()['suggestion_text'].startswith('Mama Ada liquid soap:')
+    assert replay.status_code == 200, replay.text
+    assert replay.json()['duplicate'] is True
+    assert replay.json()['attempt_id'] == first.json()['attempt_id']
+    assert replay.json()['provider_submissions'] == 1
+
+
+class _InventingCoachingProvider:
+    key = 'fake'
+
+    def generate(self, original: str, *, request_id: str) -> WritingProviderOutcome:
+        return WritingProviderOutcome(
+            status='succeeded',
+            suggestion='Guaranteed germ-killing soap. Always available with free delivery.',
+            provider_request_id=f'inventing-{request_id}',
+        )
+
+
+def test_spotlight_value_coaching_rejects_invented_claims(monkeypatch):
+    _enable_fake_pilot(monkeypatch)
+    _seed_shop()
+
+    with SessionLocal() as db:
+        result = request_spotlight_value_coaching(
+            db,
+            user_id=1,
+            clan_id=1,
+            shop_id=101,
+            client_request_id='spotlight-coaching-invention-001',
+            context_text=_spotlight_coaching_context(),
+            provider=_InventingCoachingProvider(),
+        )
+
+    assert result['status'] == 'rejected'
+    assert result['rejection_code'] == 'meaning_changed'
+    assert result['suggestion_text'] is None
+
+
 def test_voice_and_guidance_routes_reject_a_non_owner(
     client,
     override_current_user_user,
@@ -156,9 +232,18 @@ def test_voice_and_guidance_routes_reject_a_non_owner(
         },
         files={'audio': ('answer.webm', b'isolated-audio', 'audio/webm')},
     )
+    coaching = client.post(
+        '/ai-assistance/spotlight-value-coaching',
+        json={
+            'shop_id': 101,
+            'client_request_id': 'spotlight-coaching-non-owner-001',
+            'context_text': _spotlight_coaching_context(),
+        },
+    )
 
     assert guidance.status_code == 403
     assert voice.status_code == 403
+    assert coaching.status_code == 403
 
 
 def test_writing_voice_and_guidance_share_one_cumulative_allowance(monkeypatch):

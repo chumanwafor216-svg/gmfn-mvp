@@ -7765,6 +7765,7 @@ export default function ShopControlPage() {
     setSpotlightPriceNote,
     spotlightMessage,
     setSpotlightMessage,
+    spotlightLearningSignal: shopAnalyticsWisdom,
     preparingSpotlightImage,
     creatingSpotlight,
     showNotice,

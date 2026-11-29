@@ -7,6 +7,8 @@ The goal is to let the assistant work autonomously in safe zones without damagin
 
 Owner-approved 2026-10-27 GSN Shop Reel direct test-entry exception: the compact Reel card's empty state must expose one primary `Choose picture for Reel` control wired to the existing Spotlight picture-preparation handler, then expose `Create Reel from picture` after selection. This is a second control surface for the same engine, not a second uploader or media system. A selected picture remains eligible for picture-Reel creation when a video is also selected. No payment, Pipeline Credit, Shop navigation, Spotlight publication, media-verification, serving, pacing, entitlement, or Dashboard Market Wisdom contract changes.
 
+Founder-approved 2026-11-28 Spotlight Intelligence Priority 1 exception: the existing Free Spotlight composer may place one compact product-demonstration coaching panel after actual media selection and before the short-description field. It must reuse the existing Spotlight workflow, reviewed deterministic coaching, Shop Analytics wisdom and shared optional provider/allowance infrastructure. Ordinary reviewed advice remains available when AI is disabled. Provider output may refine only the short wording, must be visibly simulated when fake, must disclose that the media was not inspected, and requires explicit apply/restore. It must not process media, invent claims or prices, publish, alter rotation or the twelve-second schedule, count exposure, change entitlement, or modify Protected Sales. This exception is caged by `frontend/tools/audit-spotlight-intelligence-coaching.mjs`, focused AI route tests, existing Spotlight controls/completion audits, protected-button freeze and the production build.
+
 ---
 
 ## How to interpret freeze levels

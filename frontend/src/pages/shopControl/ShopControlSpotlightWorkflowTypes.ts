@@ -84,6 +84,16 @@ export type ShopControlSpotlightRoutes = {
   subscriptionSpotlight: string;
 };
 
+export type ShopControlSpotlightLearningSignal = {
+  diagnosisCode: string;
+  confidence: "low" | "medium" | "high";
+  observation: string;
+  interpretation: string;
+  possibleExplanations: string[];
+  actions: string[];
+  recheckPoint: string;
+};
+
 export type ShopControlSpotlightWorkflowProps = {
   isCompact: boolean;
   pageCard: (bg?: string) => CSSProperties;
@@ -161,6 +171,7 @@ export type ShopControlSpotlightWorkflowProps = {
   setSpotlightPriceNote: Dispatch<SetStateAction<string>>;
   spotlightMessage: string;
   setSpotlightMessage: Dispatch<SetStateAction<string>>;
+  spotlightLearningSignal?: ShopControlSpotlightLearningSignal | null;
   preparingSpotlightImage: boolean;
   creatingSpotlight: boolean;
   showNotice: (tone: ShopControlNoticeTone, text: string) => void;

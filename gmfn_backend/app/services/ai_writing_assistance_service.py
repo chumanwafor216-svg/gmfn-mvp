@@ -5,7 +5,7 @@ import os
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional, Protocol
+from typing import Any, Callable, Optional, Protocol
 
 import httpx
 
@@ -19,6 +19,7 @@ from app.db.models import AIAssistanceAllowance, AIAssistanceAttempt
 SHOP_UPDATE_FEATURE = 'shop_update_writing'
 SPOTLIGHT_TRANSCRIPTION_FEATURE = 'spotlight_voice_transcription'
 SHOP_ANALYTICS_GUIDANCE_FEATURE = 'shop_analytics_guidance'
+SPOTLIGHT_VALUE_COACHING_FEATURE = 'spotlight_value_coaching'
 SHARED_ALLOWANCE_LEDGER_FEATURE = SHOP_UPDATE_FEATURE
 
 
@@ -37,6 +38,13 @@ SHOP_ANALYTICS_GUIDANCE_INSTRUCTION = (
     'Preserve every number, uncertainty, possible explanation, review point, and next action. '
     'Do not claim a cause, sale, customer intention, availability, payment, or outcome that the '
     'supplied guidance does not establish. Return only the explanation.'
+)
+SPOTLIGHT_VALUE_COACHING_INSTRUCTION = (
+    'Suggest one short Spotlight advert description using only the supplied product facts, '
+    'current seller message, selected media type and reviewed wording. Keep it to two short '
+    'sentences. Preserve every price, quantity, condition, uncertainty and customer instruction. '
+    'Do not claim that you inspected the media. Do not invent performance, availability, stock, '
+    'discounts, guarantees, payment, delivery, customer results or sales. Return only the wording.'
 )
 
 
@@ -122,6 +130,13 @@ def guidance_assistance_enabled() -> bool:
     dev_mode = _flag('GMFN_DEV_MODE')
     return _flag('GMFN_AI_ASSISTANCE_ENABLED', dev_mode) and _flag(
         'GMFN_AI_GUIDANCE_ENABLED', dev_mode
+    )
+
+
+def spotlight_coaching_assistance_enabled() -> bool:
+    dev_mode = _flag('GMFN_DEV_MODE')
+    return _flag('GMFN_AI_ASSISTANCE_ENABLED', dev_mode) and _flag(
+        'GMFN_AI_SPOTLIGHT_COACHING_ENABLED', dev_mode
     )
 
 
@@ -297,6 +312,17 @@ def writing_fidelity_issues(original: str, suggestion: str) -> list[str]:
     return sorted(set(issues))
 
 
+def spotlight_coaching_fidelity_issues(context: str, suggestion: str) -> list[str]:
+    preserved_lines = []
+    for line in str(context or '').splitlines():
+        if line.startswith('Current seller message:') or line.startswith(
+            'Reviewed short wording:'
+        ):
+            preserved_lines.append(line.split(':', 1)[1].strip())
+    source = ' '.join(value for value in preserved_lines if value and value != 'none supplied')
+    return writing_fidelity_issues(source, suggestion)
+
+
 class FakeWritingAssistanceProvider:
     key = FAKE_PROVIDER_KEY
 
@@ -452,6 +478,34 @@ class FakeGuidanceAssistanceProvider:
         return WritingProviderOutcome(
             status='succeeded',
             suggestion=f'Plain-language guide: {cleaned}',
+            provider_request_id=f'fake-{request_id}',
+        )
+
+
+class FakeSpotlightValueCoachingProvider:
+    key = FAKE_PROVIDER_KEY
+
+    def generate(self, original: str, *, request_id: str) -> WritingProviderOutcome:
+        if '[FAKE:UNKNOWN]' in original:
+            return WritingProviderOutcome(
+                status='unknown',
+                rejection_code='provider_outcome_unknown',
+                provider_request_id=f'fake-{request_id}',
+            )
+        reviewed = ''
+        for line in str(original or '').splitlines():
+            if line.startswith('Reviewed short wording:'):
+                reviewed = line.split(':', 1)[1].strip()
+                break
+        if not reviewed:
+            return WritingProviderOutcome(
+                status='failed',
+                rejection_code='reviewed_wording_missing',
+                provider_request_id=f'fake-{request_id}',
+            )
+        return WritingProviderOutcome(
+            status='succeeded',
+            suggestion=reviewed,
             provider_request_id=f'fake-{request_id}',
         )
 
@@ -628,6 +682,42 @@ def build_guidance_assistance_provider(
     return OpenAIResponsesWritingProvider(
         http_client=http_client,
         instruction=SHOP_ANALYTICS_GUIDANCE_INSTRUCTION,
+    )
+
+
+def build_spotlight_value_coaching_provider(
+    *, http_client: Optional[httpx.Client] = None
+) -> WritingAssistanceProvider:
+    provider_key = str(
+        os.getenv(
+            'GMFN_AI_SPOTLIGHT_COACHING_PROVIDER',
+            os.getenv('GMFN_AI_GUIDANCE_PROVIDER', FAKE_PROVIDER_KEY),
+        )
+        or ''
+    ).strip()
+    if provider_key == FAKE_PROVIDER_KEY:
+        return FakeSpotlightValueCoachingProvider()
+    if provider_key != OPENAI_PROVIDER_KEY:
+        raise AIAssistanceError(
+            'provider_not_configured',
+            'Optional Spotlight wording is unavailable. The reviewed advice is unchanged.',
+            status_code=503,
+        )
+    if not _flag('GMFN_AI_REAL_PROVIDER_ENABLED'):
+        raise AIAssistanceError(
+            'real_provider_disabled',
+            'Live Spotlight wording assistance is switched off. The reviewed advice is unchanged.',
+            status_code=503,
+        )
+    if not str(os.getenv('GMFN_AI_OPENAI_API_KEY', '') or '').strip():
+        raise AIAssistanceError(
+            'provider_credentials_missing',
+            'Optional Spotlight wording is unavailable. The reviewed advice is unchanged.',
+            status_code=503,
+        )
+    return OpenAIResponsesWritingProvider(
+        http_client=http_client,
+        instruction=SPOTLIGHT_VALUE_COACHING_INSTRUCTION,
     )
 
 
@@ -838,7 +928,7 @@ def request_shop_update_assistance(
     return _attempt_payload(attempt)
 
 
-def request_shop_analytics_guidance(
+def _request_text_guidance(
     db: Session,
     *,
     user_id: int,
@@ -846,21 +936,30 @@ def request_shop_analytics_guidance(
     shop_id: int,
     client_request_id: str,
     context_text: str,
+    feature_key: str,
+    feature_enabled: bool,
+    instruction: str,
+    provider_builder: Callable[[], WritingAssistanceProvider],
+    fidelity_validator: Callable[[str, str], list[str]],
+    disabled_message: str,
+    empty_message: str,
+    too_long_message: str,
+    identity_conflict_message: str,
     provider: Optional[WritingAssistanceProvider] = None,
 ) -> dict[str, Any]:
-    if not guidance_assistance_enabled():
+    if not feature_enabled:
         raise AIAssistanceError(
             'feature_disabled',
-            'Optional guidance assistance is switched off. The factual reading is unchanged.',
+            disabled_message,
             status_code=503,
         )
     source = str(context_text or '').strip()
     if not source:
-        raise AIAssistanceError('empty_context', 'Open a factual Shop reading first.')
+        raise AIAssistanceError('empty_context', empty_message)
     if len(source) > 6000:
         raise AIAssistanceError(
             'context_too_long',
-            'This factual reading is too long for the guidance pilot.',
+            too_long_message,
         )
     request_key = str(client_request_id or '').strip()
     if not request_key or len(request_key) > 96:
@@ -871,7 +970,7 @@ def request_shop_analytics_guidance(
     existing = (
         db.query(AIAssistanceAttempt)
         .filter(AIAssistanceAttempt.user_id == int(user_id))
-        .filter(AIAssistanceAttempt.feature_key == SHOP_ANALYTICS_GUIDANCE_FEATURE)
+        .filter(AIAssistanceAttempt.feature_key == feature_key)
         .filter(AIAssistanceAttempt.client_request_id == request_key)
         .first()
     )
@@ -880,20 +979,20 @@ def request_shop_analytics_guidance(
         if existing.source_fingerprint != fingerprint or int(existing.shop_id) != int(shop_id):
             raise AIAssistanceError(
                 'request_identity_conflict',
-                'That request belongs to a different factual reading. Start a new request.',
+                identity_conflict_message,
                 status_code=409,
             )
         return _attempt_payload(existing, duplicate=True)
 
-    selected_provider = provider or build_guidance_assistance_provider()
+    selected_provider = provider or provider_builder()
     if selected_provider.key == OPENAI_PROVIDER_KEY:
         input_bytes = len(
-            f'{SHOP_ANALYTICS_GUIDANCE_INSTRUCTION}\n{source}'.encode('utf-8')
+            f'{instruction}\n{source}'.encode('utf-8')
         )
         if input_bytes > _limit('GMFN_AI_MAX_INPUT_TOKENS', 2000):
             raise AIAssistanceError(
                 'provider_input_ceiling_exceeded',
-                'This factual reading is too long for the guidance pilot.',
+                too_long_message,
             )
 
     result_minutes = _limit('GMFN_AI_RESULT_TTL_MINUTES', 15)
@@ -902,7 +1001,7 @@ def request_shop_analytics_guidance(
         user_id=int(user_id),
         clan_id=int(clan_id) if clan_id else None,
         shop_id=int(shop_id),
-        feature_key=SHOP_ANALYTICS_GUIDANCE_FEATURE,
+        feature_key=feature_key,
         client_request_id=request_key,
         source_fingerprint=fingerprint,
         original_text=source,
@@ -923,7 +1022,7 @@ def request_shop_analytics_guidance(
         duplicate = (
             db.query(AIAssistanceAttempt)
             .filter(AIAssistanceAttempt.user_id == int(user_id))
-            .filter(AIAssistanceAttempt.feature_key == SHOP_ANALYTICS_GUIDANCE_FEATURE)
+            .filter(AIAssistanceAttempt.feature_key == feature_key)
             .filter(AIAssistanceAttempt.client_request_id == request_key)
             .first()
         )
@@ -975,7 +1074,7 @@ def request_shop_analytics_guidance(
             attempt.rejection_code = 'provider_retry_exhausted'
             attempt.suggestion_text = None
         elif outcome.status == 'succeeded' and outcome.suggestion is not None:
-            fidelity_issues = writing_fidelity_issues(source, outcome.suggestion)
+            fidelity_issues = fidelity_validator(source, outcome.suggestion)
             if fidelity_issues:
                 attempt.status = 'rejected'
                 attempt.rejection_code = 'meaning_changed'
@@ -1004,6 +1103,74 @@ def request_shop_analytics_guidance(
     db.commit()
     db.refresh(attempt)
     return _attempt_payload(attempt)
+
+
+def request_shop_analytics_guidance(
+    db: Session,
+    *,
+    user_id: int,
+    clan_id: Optional[int],
+    shop_id: int,
+    client_request_id: str,
+    context_text: str,
+    provider: Optional[WritingAssistanceProvider] = None,
+) -> dict[str, Any]:
+    return _request_text_guidance(
+        db,
+        user_id=user_id,
+        clan_id=clan_id,
+        shop_id=shop_id,
+        client_request_id=client_request_id,
+        context_text=context_text,
+        feature_key=SHOP_ANALYTICS_GUIDANCE_FEATURE,
+        feature_enabled=guidance_assistance_enabled(),
+        instruction=SHOP_ANALYTICS_GUIDANCE_INSTRUCTION,
+        provider_builder=build_guidance_assistance_provider,
+        fidelity_validator=writing_fidelity_issues,
+        disabled_message=(
+            'Optional guidance assistance is switched off. The factual reading is unchanged.'
+        ),
+        empty_message='Open a factual Shop reading first.',
+        too_long_message='This factual reading is too long for the guidance pilot.',
+        identity_conflict_message=(
+            'That request belongs to a different factual reading. Start a new request.'
+        ),
+        provider=provider,
+    )
+
+
+def request_spotlight_value_coaching(
+    db: Session,
+    *,
+    user_id: int,
+    clan_id: Optional[int],
+    shop_id: int,
+    client_request_id: str,
+    context_text: str,
+    provider: Optional[WritingAssistanceProvider] = None,
+) -> dict[str, Any]:
+    return _request_text_guidance(
+        db,
+        user_id=user_id,
+        clan_id=clan_id,
+        shop_id=shop_id,
+        client_request_id=client_request_id,
+        context_text=context_text,
+        feature_key=SPOTLIGHT_VALUE_COACHING_FEATURE,
+        feature_enabled=spotlight_coaching_assistance_enabled(),
+        instruction=SPOTLIGHT_VALUE_COACHING_INSTRUCTION,
+        provider_builder=build_spotlight_value_coaching_provider,
+        fidelity_validator=spotlight_coaching_fidelity_issues,
+        disabled_message=(
+            'Optional Spotlight wording is switched off. The reviewed advice is unchanged.'
+        ),
+        empty_message='Choose Spotlight media and open the reviewed advice first.',
+        too_long_message='This Spotlight context is too long for the optional wording pilot.',
+        identity_conflict_message=(
+            'That request belongs to a different Spotlight draft. Start a new request.'
+        ),
+        provider=provider,
+    )
 
 
 def request_spotlight_transcription(

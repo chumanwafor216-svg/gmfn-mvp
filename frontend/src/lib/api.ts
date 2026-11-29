@@ -7313,6 +7313,14 @@ export async function requestShopAnalyticsGuidance(payload: {
   return httpJson("/ai-assistance/shop-analytics-guidance", "POST", payload);
 }
 
+export async function requestSpotlightValueCoaching(payload: {
+  shop_id: number;
+  client_request_id: string;
+  context_text: string;
+}): Promise<BoundedAIAssistanceResult> {
+  return httpJson("/ai-assistance/spotlight-value-coaching", "POST", payload);
+}
+
 export async function requestSpotlightTranscription(payload: {
   shop_id: number;
   client_request_id: string;

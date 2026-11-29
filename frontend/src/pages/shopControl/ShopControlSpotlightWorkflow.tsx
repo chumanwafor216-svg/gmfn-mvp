@@ -13,6 +13,7 @@ import { navigateWithOrigin } from "../../lib/nav";
 import { buildPublicShareText, shareTargetForChannel } from "../../lib/share";
 import { isPrivateFrontendHost, publicApiOrigin } from "../../lib/publicLinks";
 import SpotlightGuidedAssistant from "./SpotlightGuidedAssistant";
+import SpotlightValueCoach from "./SpotlightValueCoach";
 import type { ShopControlSpotlightBroadcast, ShopControlSpotlightWorkflowProps } from "./ShopControlSpotlightWorkflowTypes";
 
 function safeSpotlightText(value: unknown): string {
@@ -176,6 +177,7 @@ export default function ShopControlSpotlightWorkflow(props: ShopControlSpotlight
     setSpotlightPriceNote,
     spotlightMessage,
     setSpotlightMessage,
+    spotlightLearningSignal,
     preparingSpotlightImage,
     creatingSpotlight,
     showNotice,
@@ -1140,38 +1142,59 @@ export default function ShopControlSpotlightWorkflow(props: ShopControlSpotlight
                   style={{ display: "none" }}
                 />
                 {spotlightHasImage || spotlightHasVideo ? (
-                  <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    {spotlightImageFile ? (
-                      <span style={badge(true)}>
-                        {labelWithIcon("check", <>Picture - {formatFileSize(spotlightImageFile.size)}</>)}
-                      </span>
+                  <>
+                    <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      {spotlightImageFile ? (
+                        <span style={badge(true)}>
+                          {labelWithIcon("check", <>Picture - {formatFileSize(spotlightImageFile.size)}</>)}
+                        </span>
+                      ) : null}
+                      {spotlightVideoFile ? (
+                        <span style={badge(true)}>
+                          {labelWithIcon("check", <>Video - {formatFileSize(spotlightVideoFile.size)}</>)}
+                          {spotlightVideoDurationSeconds != null
+                            ? ` - ${spotlightVideoDurationSeconds.toFixed(1)}s`
+                            : ""}
+                        </span>
+                      ) : null}
+                      {spotlightHasImage && !spotlightImageFile ? (
+                        <span style={badge(true)}>
+                          {labelWithIcon('check', 'Saved picture ready')}
+                        </span>
+                      ) : null}
+                      {spotlightHasVideo && !spotlightVideoFile ? (
+                        <span style={badge(true)}>
+                          {labelWithIcon('check', 'Saved video ready')}
+                        </span>
+                      ) : null}
+                    </div>
+                    {shop?.id ? (
+                      <SpotlightValueCoach
+                        shopId={Number(shop.id)}
+                        productName={spotlightProductName}
+                        productDescription={spotlightSelectedProduct?.description}
+                        commercialGoal={spotlightMessage}
+                        mediaKind={
+                          spotlightHasImage && spotlightHasVideo
+                            ? "both"
+                            : spotlightHasVideo
+                              ? "video"
+                              : "picture"
+                        }
+                        learningSignal={spotlightLearningSignal}
+                        setCommercialGoal={setSpotlightMessage}
+                        onDraftWordsChanged={() => setSpotlightFinishedVideoUrl("")}
+                        isCompact={isCompact}
+                      />
                     ) : null}
-                    {spotlightVideoFile ? (
-                      <span style={badge(true)}>
-                        {labelWithIcon("check", <>Video - {formatFileSize(spotlightVideoFile.size)}</>)}
-                        {spotlightVideoDurationSeconds != null
-                          ? ` - ${spotlightVideoDurationSeconds.toFixed(1)}s`
-                          : ""}
-                      </span>
-                    ) : null}
-                    {spotlightHasImage && !spotlightImageFile ? (
-                      <span style={badge(true)}>
-                        {labelWithIcon('check', 'Saved picture ready')}
-                      </span>
-                    ) : null}
-                    {spotlightHasVideo && !spotlightVideoFile ? (
-                      <span style={badge(true)}>
-                        {labelWithIcon('check', 'Saved video ready')}
-                      </span>
-                    ) : null}
-                  </div>
+                  </>
                 ) : null}
               </div>
 
               <div style={{ marginTop: 14 }}>
-                <div style={sectionLabel()}>{labelWithIcon("pen", "How should customers contact you?")}</div>
+                <div style={sectionLabel()}>{labelWithIcon("pen", "Add a short description and next step")}</div>
                 <div style={{ marginTop: 7, ...helperText(), fontSize: 13 }}>
-                  Give one simple next step.
+                  How should customers contact you? Say what customers should understand, then give one simple next step.
                 </div>
                 <textarea
                   id="shop-control-spotlight-customer-message"

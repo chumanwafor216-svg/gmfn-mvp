@@ -1,4 +1,14 @@
 # Active Handoff Notes
+## Spotlight Intelligence Priority 1 local retrofit - 2026-11-28
+
+- The founder-authorised local batch preserves the current production release and the latest authorised commerce/AI base. It adds no migration, second assistant, new analytics engine, live provider call, push or deployment.
+- Free Spotlight now follows the approved post-selection sequence: real picture/video selection, one compact reviewed value-demonstration suggestion, short description, existing review and explicit publish. Advice covers the customer problem, truthful proof to show, short wording and one affordable phone-friendly improvement.
+- Reviewed deterministic examples cover soap, tailoring, catering, hairdressing, plumbing and a truthful general fallback. A photograph is recommended where it explains value better than demonstration video. The advice never claims that GSN or AI inspected the file.
+- Optional wording refinement reuses the existing backend-only provider adapter, durable attempt, owner permissions and atomic member/global/pilot allowance. Fake remains default and visibly simulated; live execution requires the existing global, feature and real-provider switches.
+- Applying wording is explicit and reversible. It changes only the description draft; product, price, Shop, community, media, rotation, twelve-second showing, exposure accounting and Protected Sales remain authoritative and unchanged.
+- Existing Shop Analytics wisdom may contribute one practical experiment only when its current confidence/state supports it. The UI says the evidence does not establish causation.
+- Focused acceptance must retain the five-business coaching audit, AI route/fidelity/idempotency tests, Spotlight controls/completion audits, protected-button baseline classification and the production build. Physical seller comprehension and real-model quality remain unproven.
+
 ## Bounded voice/chat, analytics guidance and shared pilot successor - 2026-11-28
 
 - Preserve latest authorised base `582cb645bd1cab0e0037ccdbed09179a1d06f757`. The local implementation successor is `0d706d6f4030379783282a71d2ae057bd34b63b9` on `codex/ai-assistance-20261128`. No push, merge, migration, production write, provider call or deployment occurred.

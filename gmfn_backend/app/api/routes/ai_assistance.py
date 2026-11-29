@@ -6,10 +6,15 @@ from sqlalchemy.orm import Session
 from app.core.auth import get_current_user
 from app.db.database import get_db
 from app.db.models import ClanMembership, MarketplaceShop, User
-from app.schemas.ai_assistance import AIAssistanceResultOut, ShopAnalyticsGuidanceIn
+from app.schemas.ai_assistance import (
+    AIAssistanceResultOut,
+    ShopAnalyticsGuidanceIn,
+    SpotlightValueCoachingIn,
+)
 from app.services.ai_writing_assistance_service import (
     AIAssistanceError,
     request_shop_analytics_guidance,
+    request_spotlight_value_coaching,
     request_spotlight_transcription,
 )
 from app.services.community_domain_feature_policy import (
@@ -159,6 +164,36 @@ async def create_spotlight_transcription(
             filename=audio.filename or 'spotlight-answer.webm',
             mime_type=audio.content_type or '',
             duration_seconds=duration_seconds,
+        )
+    except AIAssistanceError as exc:
+        _raise_assistance_error(exc)
+
+
+@router.post('/spotlight-value-coaching', response_model=AIAssistanceResultOut)
+def create_spotlight_value_coaching(
+    payload: SpotlightValueCoachingIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    shop = _require_owner_shop(
+        db,
+        shop_id=int(payload.shop_id),
+        current_user=current_user,
+    )
+    clan_id = _require_member_feature(
+        db,
+        shop=shop,
+        current_user=current_user,
+        feature='spotlight',
+    )
+    try:
+        return request_spotlight_value_coaching(
+            db,
+            user_id=int(current_user.id),
+            clan_id=clan_id,
+            shop_id=int(shop.id),
+            client_request_id=payload.client_request_id,
+            context_text=payload.context_text,
         )
     except AIAssistanceError as exc:
         _raise_assistance_error(exc)

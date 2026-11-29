@@ -464,7 +464,7 @@ assertShopContains(
   );
 assertShopContains(
   /Tell customers what you have\.[\s\S]*?What are you selling\?[\s\S]*?Add a picture or short video[\s\S]*?debugId="shop-control\.spotlight\.media\.image"[\s\S]*?Add picture[\s\S]*?debugId="shop-control\.spotlight\.media\.video"[\s\S]*?Add video[\s\S]*?id="shop-control-spotlight-image-file"[\s\S]*?data-cta-id="shop-control\.spotlight\.image-file"[\s\S]*?id="shop-control-spotlight-video-file"[\s\S]*?data-cta-id="shop-control\.spotlight\.video-file"[\s\S]*?How should customers contact you\?/,
-  "Shop Control free Spotlight must keep one plain-language outside flow with item, media and customer-contact guidance."
+  "Shop Control free Spotlight must keep one plain-language media-first flow with item, media, bounded coaching, description and customer-next-step guidance."
 );
 assertShopContains(
   /data-spotlight-video-options[\s\S]*?debugId="shop-control\.spotlight\.video-options"[\s\S]*?Improve my video automatically[\s\S]*?Short · 5 seconds[\s\S]*?Full · 10 seconds[\s\S]*?<VideoSoundEditor/,

@@ -16,6 +16,9 @@ Implementation successor: `0d706d6f4030379783282a71d2ae057bd34b63b9`
 | Follow-up questions | Existing product selector and workflow facts | Deterministic stages ask goal, product, item/price, message and media questions | Frontend audit | Implemented locally |
 | Deterministic permissions | Existing active Shop, owner, clan membership and feature-policy checks | New routes revalidate all authorities before provider work | Explicit non-owner test returns `403` | Implemented locally |
 | No automatic publication | Existing Spotlight review and publish controls | Assistant changes only draft inputs; preview and publish stay explicit | Spotlight controls/completion audits | Preserved |
+| Reviewed post-media value coaching | Existing Free Spotlight composer and selected-media state | One compact deterministic suggestion appears after picture/video selection and before the description | Five-business audit and build | Implemented locally; no media understanding claimed |
+| Optional Spotlight wording refinement | Existing backend provider, attempt and allowance path | Refines only reviewed short wording, requires explicit apply, supports restore and preserves separate product/price facts | Route, fidelity, duplicate and frontend audits | Fake provider only; live disabled |
+| One evidence-bounded experiment | Existing Shop Analytics wisdom | Medium/high-confidence existing evidence may supply one practical experiment with an explicit non-causal boundary | Frontend audit | Implemented locally |
 | Practical analytics guidance | Existing Shop Analytics summary and deterministic wisdom builder | Optional explanation receives the exact observation, uncertainty, explanations, next action and review point | Route test and integration audit | Implemented locally |
 | Bounded writing assistance | Existing Shop Update composer | Real/fake adapter, fidelity gate, apply/restore and newer-edit protection retained | Existing writing suite and audit | Implemented locally |
 | Shared pilot control | Existing attempt and allowance tables | Writing, guidance and speech use one atomic member/global/pilot reservation path | Cumulative allowance tests | Implemented locally |
@@ -31,9 +34,10 @@ The bounded demonstration is `Set up Spotlight for my shop`.
 3. A fake or later authorised transcription appears in the same editable answer box. It is labelled as simulated when fake.
 4. Correct any misunderstood words before selecting `Use this answer`.
 5. Answer the product follow-up using the existing Shop product list, or type the general offer details when no product is linked.
-6. Continue through customer message and media follow-ups. Switch between recording and typing at any stage.
-7. Close and reopen the optional guide for the same Shop/community. The product, draft, message, media and workflow stage are restored from bounded session state.
-8. Review through the existing Spotlight preview. Publication still requires the existing explicit publish action and is not part of the assistant request.
+6. Choose a real picture or video through the existing media controls. The composer presents one reviewed problem/proof/message/improvement suggestion before the short-description field.
+7. Continue without AI, use the reviewed wording, or request optional wording refinement. Nothing is applied automatically; the previous wording can be restored.
+8. Switch between recording and typing at any guided stage, then close and reopen the optional guide for the same Shop/community. Product, draft, message, media and workflow stage remain in bounded session state.
+9. Review through the existing Spotlight preview. Publication still requires the existing explicit publish action and is not part of the assistant request.
 
 This demonstrates code and mocked-provider continuity. It does not claim a real microphone, real provider or physical-phone pass.
 
@@ -55,3 +59,4 @@ Example contract:
 - No purchase, publication, payment, transaction-state or permission decision by a model.
 - No live provider calls, production data, external posting or member billing.
 - No claim that fake output is genuine AI output.
+- No image/video understanding: the coaching adapter receives only the media type and seller-authorised text.

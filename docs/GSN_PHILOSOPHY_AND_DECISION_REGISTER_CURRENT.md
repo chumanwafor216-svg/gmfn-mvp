@@ -2601,3 +2601,32 @@ No migration, Pipeline Credit charge, member charge, push, merge, live provider 
 Source:
 
 - [S71] Founder bounded voice/chat continuation supplied 28 November 2026; local implementation and verification performed on `codex/ai-assistance-20261128`.
+
+44. Spotlight Intelligence Priority 1 - GSN-I-014
+
+Recorded: 28 November 2026
+Contributor: Codex, applying the founder-authorised local Spotlight intelligence directive.
+Decision status: Agreed for bounded local implementation. Live provider activation and production deployment remain separately controlled.
+Implementation status: Implemented locally on `codex/spotlight-intelligence-priority1-20261128`; focused verification is recorded with the final local completion report. It is not production-delivered behaviour.
+
+44.1 Reason and definition impact
+
+GSN should reduce the advertising disadvantage faced by ordinary entrepreneurs without taking over their judgment or inventing evidence. Spotlight therefore helps a seller explain the real problem addressed, choose truthful proof that can be captured with an ordinary phone, write one understandable message and improve one practical detail.
+
+This refines Spotlight's existing definition as a truthful route from a usable offer to possible customer action. Trust still means bounded claims and visible evidence, not AI endorsement. Marketplace and Protected Sales definitions are unchanged. Selection, preparation, publication, delivered exposure, enquiry, agreement, payment and established outcome remain distinct states.
+
+44.2 Agreed and implemented local behaviour
+
+- After actual picture/video selection, the existing Free Spotlight composer presents one compact reviewed suggestion before the short-description field.
+- Reviewed advice remains available without AI and covers realistic soap, tailoring, catering, hairdressing, plumbing and made-product demonstrations, plus a safe general fallback.
+- Optional provider assistance refines only the short wording from seller-authorised text, selected media type and reviewed wording. It does not receive or inspect media.
+- Applying or restoring wording changes only the draft. Media, product, price, Shop, community, review and publication remain under existing controls.
+- Existing authorised Shop Analytics wisdom may recommend one practical experiment when enough comparable evidence exists. It preserves uncertainty and does not claim an advert caused or prevented a sale.
+
+44.3 Boundaries and challenge
+
+No computer-vision or media-understanding capability was added. Advice is category- and fact-informed, not proof that the selected picture/video actually demonstrates the suggested value. A fake provider passing fidelity checks does not establish live-model quality. Physical seller comprehension and live provider behaviour remain separate acceptance work.
+
+The batch adds no migration, second engine, automatic media alteration, automatic publication, ranking change, exposure credit, entitlement change, transaction write, member charge or production action. Fair rotation, the twelve-second scheduled showing and the existing Protected Sales journey remain unchanged.
+
+- [S72] Founder Spotlight Intelligence Priority 1 directive supplied 28 November 2026; local repository implementation and focused evidence on `codex/spotlight-intelligence-priority1-20261128`.
