@@ -54,11 +54,13 @@ export function buildSpotlightValueCoaching(
     return {
       category: "cleaning",
       problem: "Customers need to understand the real cleaning task this product is meant for.",
-      show: "Show the product being used on a genuinely greasy cooking pot or another honest everyday cleaning task, then show the real result.",
+      show: pictureSelected
+        ? "Photograph one genuinely cleaned greasy cooking pot beside the product in good daylight. Do not stage or exaggerate the result."
+        : "Show the product being used on a genuinely greasy cooking pot or another honest everyday cleaning task, then show the real result.",
       shortMessage: wording(productName, "see it used on a real everyday cleaning task.", goal),
       improvement: "Use good daylight, keep the pot and product in the same view, and avoid claims the demonstration does not prove.",
       mediaFit: pictureSelected
-        ? "A clear before-and-after pair can work. A short steady video is better when the cleaning action matters."
+        ? "One clear result photograph can work. A short steady video is better when the cleaning action matters."
         : "Keep the useful action inside the first 10 seconds and hold the phone steady.",
       truthBoundary: "Do not invent germ-killing, medical, speed or guarantee claims.",
     };

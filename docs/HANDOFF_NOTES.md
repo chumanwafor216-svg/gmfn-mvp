@@ -1,4 +1,15 @@
 # Active Handoff Notes
+## Spotlight Intelligence founder acceptance candidate - 2026-11-29
+
+- Preserved implementation: `718e6368710fbd411e979620dedd3c06e2136cea`.
+- Active local branch: `codex/spotlight-intelligence-acceptance-20261129`.
+- Voice/chat reconciliation is complete without a merge: `0d706d6f` equals the patch in `68b5385e`, and `7761b5e7` equals the completion-record patch in `c0270508`.
+- Corrected the liquid-soap photograph advice to fit the existing one-picture uploader: one honest cleaned-pot result photo beside the product, rather than an assumed before/after pair.
+- Expanded focused evidence for a liquid-soap photograph, useful demonstration video, incomplete description, novice fallback and no-media-inspection truth boundary.
+- Unified physical-phone, isolated real-provider and cost-controlled acceptance programme: `docs/SPOTLIGHT_INTELLIGENCE_FOUNDER_ACCEPTANCE_2026-11-29.md`.
+- Verification: `24` backend tests passed; seven focused frontend audits passed; production build passed with `344` modules. Protected freeze retains only baseline-identical Demand Box/Marketplace tap and raw `VoiceNoteRecorder` findings; all browser sub-audits passed.
+- Live provider calls, push, merge, migration and production deployment remain unauthorised.
+
 ## Spotlight Intelligence Priority 1 local retrofit - 2026-11-28
 
 - The founder-authorised local batch preserves the current production release and the latest authorised commerce/AI base. It adds no migration, second assistant, new analytics engine, live provider call, push or deployment.

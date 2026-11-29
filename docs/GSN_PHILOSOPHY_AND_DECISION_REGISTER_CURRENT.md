@@ -2630,3 +2630,26 @@ No computer-vision or media-understanding capability was added. Advice is catego
 The batch adds no migration, second engine, automatic media alteration, automatic publication, ranking change, exposure credit, entitlement change, transaction write, member charge or production action. Fair rotation, the twelve-second scheduled showing and the existing Protected Sales journey remain unchanged.
 
 - [S72] Founder Spotlight Intelligence Priority 1 directive supplied 28 November 2026; local repository implementation and focused evidence on `codex/spotlight-intelligence-priority1-20261128`.
+
+45. Spotlight Intelligence founder acceptance preparation - GSN-I-015
+
+Recorded: 29 November 2026
+Contributor: Codex, applying the founder acceptance direction while preserving `718e6368710fbd411e979620dedd3c06e2136cea`.
+Decision status: Focused local acceptance preparation is agreed. Live provider activation and production deployment remain unapproved.
+Implementation status: Local acceptance correction and evidence prepared on `codex/spotlight-intelligence-acceptance-20261129`; physical-phone and real-provider acceptance remain outstanding.
+
+45.1 Finding and correction
+
+The accepted coaching path was already relevant, optional and truthful about not inspecting media. One practical mismatch remained for the priority liquid-soap photograph case: reviewed advice suggested a before-and-after pair while the existing Spotlight path accepts one picture. The advice now asks for one honest result photograph of a genuinely cleaned greasy pot beside the product. Video advice continues to recommend showing the actual cleaning action and result within the first ten seconds.
+
+45.2 Reconciliation and boundary
+
+The preserved voice/chat implementation was not lost. Its implementation and completion commits are patch-equivalent to commits already in the Spotlight branch, so no duplicate merge, assistant or provider engine was created. Typed and spoken guided setup, correction before use, voice-to-typing continuity, reviewed post-media coaching and optional bounded wording refinement remain inside the same existing composer.
+
+The coaching still receives only seller-authorised text and media type. It cannot claim to have examined the picture or video, publish, change rotation, allocate exposure, alter Protected Sales or create a transaction.
+
+45.3 Evidence and outstanding acceptance
+
+Focused automated acceptance now covers one-phone-photo liquid soap, useful liquid-soap video, incomplete product description, novice/plain-language fallback and the existing five business categories. Real physical-phone comprehension, live model quality, real microphone/accent handling, provider retention/account budget and current price verification remain unproven and must be completed under the unified programme in `docs/SPOTLIGHT_INTELLIGENCE_FOUNDER_ACCEPTANCE_2026-11-29.md`.
+
+- [S73] Founder Spotlight Intelligence acceptance direction supplied 29 November 2026; candidate ancestry reconciliation, focused correction and acceptance programme prepared locally.

@@ -11,7 +11,8 @@ const apiPath = path.join(root, "src", "lib", "api.ts");
 
 const source = fs.readFileSync(coachingPath, "utf8");
 const runtimeSource = source
-  .replace(/export type[\s\S]*?\n};\n/g, "")
+  .replace(/^export type [^\r\n]+;\r?$/gm, "")
+  .replace(/export type[\s\S]*?\r?\n};\r?\n/g, "")
   .replace("function clean(value: unknown): string", "function clean(value)")
   .replace(
     "function lowerFacts(input: SpotlightValueCoachingInput): string",
@@ -34,7 +35,7 @@ const temporaryModule = path.join(root, "tools", ".tmp-spotlight-value-coaching-
 fs.writeFileSync(temporaryModule, runtimeSource, "utf8");
 
 try {
-  const { buildSpotlightValueCoaching } = await import(
+  const { buildSpotlightValueCoaching, spotlightCoachingContext } = await import(
     `${pathToFileURL(temporaryModule).href}?audit=${Date.now()}`
   );
 
@@ -85,6 +86,54 @@ try {
     );
   }
 
+  const liquidSoapPhoto = buildSpotlightValueCoaching({
+    productName: "Mama Ada liquid soap",
+    productDescription: "",
+    commercialGoal: "",
+    mediaKind: "picture",
+  });
+  assert.match(liquidSoapPhoto.show, /one genuinely cleaned greasy cooking pot/i);
+  assert.match(liquidSoapPhoto.show, /beside the product/i);
+  assert.match(liquidSoapPhoto.mediaFit, /one clear result photograph/i);
+  assert.match(liquidSoapPhoto.shortMessage, /Message the shop to ask about availability and terms/i);
+  assert.doesNotMatch(liquidSoapPhoto.shortMessage, /guarantee|kills germs|available today/i);
+
+  const liquidSoapVideo = buildSpotlightValueCoaching({
+    productName: "Mama Ada liquid soap",
+    productDescription: "For washing greasy cooking pots",
+    commercialGoal: "Message me to ask about sizes.",
+    mediaKind: "video",
+  });
+  assert.match(liquidSoapVideo.show, /being used on a genuinely greasy cooking pot/i);
+  assert.match(liquidSoapVideo.show, /real result/i);
+  assert.match(liquidSoapVideo.mediaFit, /first 10 seconds/i);
+  assert.match(liquidSoapVideo.improvement, /good daylight/i);
+
+  const incompleteDescription = buildSpotlightValueCoaching({
+    productName: "Handmade beaded bag",
+    productDescription: "",
+    commercialGoal: "Ask me about colours.",
+    mediaKind: "picture",
+  });
+  assert.match(incompleteDescription.show, /real item in good light/i);
+  assert.match(incompleteDescription.mediaFit, /sharp photograph/i);
+  assert.match(incompleteDescription.truthBoundary, /has not stated/i);
+  assert.doesNotMatch(incompleteDescription.shortMessage, /leather|guaranteed|in stock/i);
+
+  const noviceContext = spotlightCoachingContext(
+    {
+      productName: "Mama Ada liquid soap",
+      productDescription: "",
+      commercialGoal: "",
+      mediaKind: "picture",
+    },
+    liquidSoapPhoto
+  );
+  assert.match(noviceContext, /Saved product detail: none supplied/);
+  assert.match(noviceContext, /Current seller message: none supplied/);
+  assert.match(noviceContext, /selected media has not been inspected or verified by AI/i);
+  assert.doesNotMatch(liquidSoapPhoto.show, /conversion|engagement rate|creative asset|call to action/i);
+
   const workflow = fs.readFileSync(workflowPath, "utf8");
   const coach = fs.readFileSync(coachPath, "utf8");
   const api = fs.readFileSync(apiPath, "utf8");
@@ -96,10 +145,16 @@ try {
   assert.match(coach, /currentContextRef\.current !== requestContext/);
   assert.match(coach, /cannot change your media, submit the advert or publish it/);
   assert.match(coach, /does not establish what caused the result/);
+  assert.match(coach, /reviewed-fallback-with-optional-ai/);
+  assert.match(coach, /Refine the short wording \(optional\)/);
+  assert.match(coach, /Local test suggestion .* not live AI/);
   assert.match(api, /\/ai-assistance\/spotlight-value-coaching/);
   assert.doesNotMatch(coach, /handleCreateSpotlight|publishSpotlight|createSpotlight/);
+  assert.equal((workflow.match(/<SpotlightGuidedAssistant/g) || []).length, 1);
+  assert.equal((workflow.match(/<SpotlightValueCoach/g) || []).length, 1);
+  assert.doesNotMatch(workflow, /SpotlightIntelligencePage|SpotlightCoachingPage/);
 
-  console.log("Spotlight intelligence coaching audit passed for 5 realistic business examples.");
+  console.log("Spotlight intelligence coaching audit passed for 5 business categories and 4 founder-acceptance scenarios.");
 } finally {
   fs.rmSync(temporaryModule, { force: true });
 }
