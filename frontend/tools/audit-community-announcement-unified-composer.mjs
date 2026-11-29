@@ -33,8 +33,16 @@ const checks = [
   ["public poll enables QR", "setPublicQrEnabled(true);"],
   ["expiry policies preserved", '<option value="standard">Normal - 7 days</option>'],
   ["long text preserved", ">Attach longer text<"],
-  ["submit guard", "if (blocked) return;"],
+  ["synchronous submit guard", "if (blocked || submitInFlightRef.current) return;"],
+  ["synchronous submit lock", "submitInFlightRef.current = true;"],
   ["submitting blocks repeat taps", "busy ||\n    submitting;"],
+  ["auto-growing composer", "composerTextareaRef.current"],
+  ["bounded textarea growth", 'textarea.style.height = String(nextHeight) + "px";'],
+  ["voice remains usable without transcription", "Voice note ready. It will stay attached as audio; no transcript is required."],
+  ["clear posting state", "Posting your announcement. Please wait."],
+  ["phone overflow guard", 'overflowX: "hidden"'],
+  ["phone box sizing guard", 'boxSizing: "border-box"'],
+  ["stable phone footer grid", 'gridTemplateColumns: "minmax(0, 0.82fr) minmax(0, 1.18fr)"'],
   ["sticky final footer", 'position: "sticky"'],
 ];
 

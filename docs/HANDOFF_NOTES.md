@@ -1,4 +1,12 @@
 # Active Handoff Notes
+## Cover phone-shortcut wording and Community Announcement phone safeguards - 2026-11-29
+
+- Founder-approved entry wording now uses the existing compact three-step install helper to say `Put GSN nearby in 3 steps`; no extra cover action or competing installation engine was added.
+- The unified Community Announcement composer now uses border-box phone geometry, blocks horizontal overflow, auto-grows text only to the existing bounded height, keeps a two-column sticky final footer, and exposes plain recording/uploading/posting status.
+- A synchronous in-flight lock now closes the same-frame repeat-tap gap before React state updates. Completed announcement voice notes remain attached as audio and do not depend on a transcription service that this route does not have.
+- Focused Community Announcement, notice-board phone notification, entry-flow, entry-copy and member-entry audits pass. The frontend production build passes with 346 modules. The broad protected-button audit retains inherited failures in unchanged shared and commerce files; none is in this batch.
+- Physical-phone keyboard, microphone, attachment-failure and smallest-screen acceptance remain unverified. This local successor is not pushed or deployed.
+
 ## Community Announcement unified composer - 2026-11-29
 
 - Founder-approved local UI retrofit is implemented on branch `codex/community-announcement-unified-composer-20261129`, based on preserved local candidate `23528536`.

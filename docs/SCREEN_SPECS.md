@@ -41,7 +41,7 @@ Must show:
 - Continue button
 - About GSN & I button
 - Secure / Verified / Global badges
-- one compact persistent `Save GSN on your phone` launcher that opens the
+- one compact persistent `Put GSN nearby in 3 steps` launcher that opens the
   established three manual phone steps without competing with Continue
 
 Must not show:
@@ -908,6 +908,7 @@ Must show, in phone-first order:
   - after posting, confirm the exact destination community and say that only members of that community can see the announcement; DemandBox voice-request confirmation must explicitly say it appears in DemandBox, not the Community Bulletin
   - the existing announcement composer may add one optional voice note of no more than 60 seconds. A member may post text, voice, or both; when voice is used without typed text, the compact board summary truthfully says `Voice announcement`
   - the Community Announcement composer uses one writing/recording box. Paperclip, microphone and Continue sit inside that box; Continue prepares the draft and never publishes it. The paperclip opens one compact menu for the existing photo/video, document, public link, choice poll, availability, board-duration, public-QR and notice-settings capabilities. Selected options return as compact summaries. Final publication remains only in the fixed `Post notice` footer action. Do not add standalone Event or Location actions until an existing announcement contract supports them
+  - on Android and iPhone widths, that composer must remain within the viewport, grow its writing area only to a bounded height, keep microphone and Continue reachable, preserve a scrollable message/options area above the sticky final actions, describe recording/uploading/submitting states plainly, and synchronously reject repeated final taps. A completed voice recording remains an audio attachment and does not depend on transcription
   - voice uses the existing member-posting and officer-review rules. A pending member recording is available only to its sender and authorised community officers; approval moves that same attributed recording onto the published notice without changing its speaker
   - authenticated playback is deliberate through `Listen` for active members of that selected community. Public playback exists only when the creator enabled the existing public announcement link and only while that notice remains unexpired
   - all opened voice-note playback surfaces use the shared compact GSN waveform control instead of browser-native audio controls. Playback is the dominant action; elapsed and total time remain visible without expanding the card

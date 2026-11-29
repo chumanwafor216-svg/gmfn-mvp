@@ -183,6 +183,7 @@ export default function GsnInstallPrompt({
   const label = isIos ? "Show iPhone screen steps" : "Show 3 phone steps";
   const describedBy = `gsn-install-${surface.replace(/[^a-z0-9-]+/gi, "-")}`;
   const steps = manualSteps(isIos);
+  const collapsedTitleIncludesSteps = /\b3\s+steps\b/i.test(title);
 
   if (collapsedLauncher && !manualOpen) {
     return (
@@ -215,7 +216,9 @@ export default function GsnInstallPrompt({
               '0 16px 34px rgba(0,8,18,0.30), inset 0 1px 0 rgba(255,255,255,0.14)',
             color: tone === 'dark' ? '#F8FBFF' : '#0B1F33',
             display: 'grid',
-            gridTemplateColumns: '38px minmax(0, 1fr) auto',
+            gridTemplateColumns: collapsedTitleIncludesSteps
+              ? '38px minmax(0, 1fr)'
+              : '38px minmax(0, 1fr) auto',
             alignItems: 'center',
             gap: 10,
             textAlign: 'left',
@@ -236,12 +239,14 @@ export default function GsnInstallPrompt({
           >
             {title}
           </span>
-          <span
-            aria-hidden='true'
-            style={{ color: '#F3D06A', fontSize: 12, fontWeight: 1000 }}
-          >
-            3 steps
-          </span>
+          {!collapsedTitleIncludesSteps ? (
+            <span
+              aria-hidden='true'
+              style={{ color: '#F3D06A', fontSize: 12, fontWeight: 1000 }}
+            >
+              3 steps
+            </span>
+          ) : null}
         </SubtleButton>
       </section>
     );

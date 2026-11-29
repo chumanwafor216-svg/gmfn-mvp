@@ -127,7 +127,7 @@ assertContains(
 
 assertContains(
   "src/pages/CoverPage.tsx",
-  /<GsnInstallPrompt[\s\S]*?surface=['"]cover['"][\s\S]*?title=['"]Save GSN on your phone['"][\s\S]*?collapsedLauncher/,
+  /<GsnInstallPrompt[\s\S]*?surface=['"]cover['"][\s\S]*?title=['"]Put GSN nearby in 3 steps['"][\s\S]*?collapsedLauncher/,
   "Cover must keep one persistent, compact phone-shortcut launcher that opens the existing manual steps."
 );
 

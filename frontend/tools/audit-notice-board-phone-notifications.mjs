@@ -447,8 +447,28 @@ assertContains(
 
 assertContains(
   files.communityNoticeModal,
-  /createPortal\(dialog, document\.body\)[\s\S]*?const overlayStyle[\s\S]*?zIndex:\s*5600[\s\S]*?alignItems:\s*"center"[\s\S]*?padding:\s*"max\(14px, env\(safe-area-inset-top\)\) 14px max\(22px, env\(safe-area-inset-bottom\)\)"[\s\S]*?const modalStyle[\s\S]*?maxHeight:\s*"calc\(100dvh - 36px\)"[\s\S]*?paddingBottom:\s*0[\s\S]*?const textareaStyle[\s\S]*?minHeight:\s*96[\s\S]*?const actionsStyle[\s\S]*?position:\s*"sticky"[\s\S]*?padding:\s*"10px 16px max\(14px, env\(safe-area-inset-bottom\)\)"/,
-  "Community notice modal must render through a viewport portal and keep post/cancel actions above the phone bottom navigation."
+  /createPortal\(dialog, document\.body\)/,
+  "Community notice modal must render through a viewport portal."
+);
+assertContains(
+  files.communityNoticeModal,
+  /const overlayStyle[\s\S]*?zIndex:\s*5600[\s\S]*?alignItems:\s*"center"[\s\S]*?padding:\s*"max\(14px, env\(safe-area-inset-top\)\) 14px max\(22px, env\(safe-area-inset-bottom\)\)"[\s\S]*?overflowX:\s*"hidden"/,
+  "Community notice modal overlay must stay inside the phone viewport and safe areas."
+);
+assertContains(
+  files.communityNoticeModal,
+  /const modalStyle[\s\S]*?maxHeight:\s*"calc\(100dvh - max\(36px, env\(safe-area-inset-top\) \+ env\(safe-area-inset-bottom\)\)\)"[\s\S]*?paddingBottom:\s*0[\s\S]*?overflowX:\s*"hidden"/,
+  "Community notice modal must scroll vertically without horizontal overflow."
+);
+assertContains(
+  files.communityNoticeModal,
+  /const composerTextareaStyle[\s\S]*?minHeight:\s*74[\s\S]*?maxHeight:\s*190[\s\S]*?resize:\s*"none"/,
+  "Community notice composer must grow naturally within a bounded phone height."
+);
+assertContains(
+  files.communityNoticeModal,
+  /const actionsStyle[\s\S]*?position:\s*"sticky"[\s\S]*?padding:\s*"10px 16px max\(14px, env\(safe-area-inset-bottom\)\)"[\s\S]*?gridTemplateColumns:\s*"minmax\(0, 0\.82fr\) minmax\(0, 1\.18fr\)"/,
+  "Community notice actions must remain reachable above the phone bottom navigation."
 );
 
 assertContains(

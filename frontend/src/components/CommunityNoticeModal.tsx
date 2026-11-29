@@ -239,6 +239,8 @@ export default function CommunityNoticeModal({
   const [composerPrepared, setComposerPrepared] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const voiceRecorderRef = useRef<VoiceNoteRecorderHandle>(null);
+  const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const submitInFlightRef = useRef(false);
   const voiceEnabled = !isMarketNeedPulse;
   const words = useMemo(() => countWords(body), [body]);
   const bodyNeedsCompactPreview = words > 50;
@@ -266,8 +268,18 @@ export default function CommunityNoticeModal({
     }
     if (open) {
       setSubmitError("");
+      submitInFlightRef.current = false;
     }
   }, [isMarketNeedPulse, open]);
+
+  useEffect(() => {
+    const textarea = composerTextareaRef.current;
+    if (!open || isMarketNeedPulse || voiceRecording || !textarea) return;
+    textarea.style.height = "auto";
+    const nextHeight = Math.min(Math.max(textarea.scrollHeight, 74), 190);
+    textarea.style.height = String(nextHeight) + "px";
+    textarea.style.overflowY = textarea.scrollHeight > 190 ? "auto" : "hidden";
+  }, [body, isMarketNeedPulse, open, voiceRecording]);
 
   const blocked =
     (!body.trim() && !(voiceNote && voiceEnabled)) ||
@@ -392,7 +404,8 @@ export default function CommunityNoticeModal({
   }
 
   async function submitNotice() {
-    if (blocked) return;
+    if (blocked || submitInFlightRef.current) return;
+    submitInFlightRef.current = true;
     setSubmitError("");
     setSubmitting(true);
     try {
@@ -420,6 +433,7 @@ export default function CommunityNoticeModal({
           .trim() || "This message could not be posted. Please check the notice and try again."
       );
       setSubmitting(false);
+      submitInFlightRef.current = false;
       return;
     }
     setBody("");
@@ -438,6 +452,7 @@ export default function CommunityNoticeModal({
     setComposerPanel(null);
     setComposerPrepared(false);
     setSubmitting(false);
+    submitInFlightRef.current = false;
     setVoiceNote(null);
     clearAttachmentState();
   }
@@ -514,6 +529,7 @@ export default function CommunityNoticeModal({
           <div style={composerShellStyle} data-debug-id="community-notice-modal.unified-composer">
             {!voiceRecording ? (
               <textarea
+                ref={composerTextareaRef}
                 value={body}
                 onChange={(event) => {
                   setBody(event.target.value);
@@ -539,6 +555,11 @@ export default function CommunityNoticeModal({
               embeddedComposer
               startLabel="Record announcement"
             />
+            {voiceNote && !voiceRecording ? (
+              <p role="status" aria-live="polite" style={voiceReadyStatusStyle}>
+                Voice note ready. It will stay attached as audio; no transcript is required.
+              </p>
+            ) : null}
             <div style={composerControlsStyle}>
               <StableButton
                 type="button"
@@ -1151,6 +1172,16 @@ export default function CommunityNoticeModal({
           </p>
         ) : null}
 
+        {attachmentUploading || submitting || busy ? (
+          <p role="status" aria-live="polite" style={sendingStatusStyle}>
+            {attachmentUploading
+              ? "Preparing your attachment. Please wait."
+              : isReviewSubmission
+              ? "Submitting your announcement for review. Please wait."
+              : "Posting your announcement. Please wait."}
+          </p>
+        ) : null}
+
         <div style={actionsStyle}>
           <StableButton
             type="button"
@@ -1158,6 +1189,7 @@ export default function CommunityNoticeModal({
             onClick={onClose}
             disabled={busy || submitting}
             stableHeight={48}
+            fullWidth
           >
             Cancel
           </StableButton>
@@ -1170,6 +1202,7 @@ export default function CommunityNoticeModal({
             busyLabel={attachmentUploading ? "Uploading..." : isReviewSubmission ? "Submitting..." : "Posting..."}
             stableHeight={48}
             kind="primary"
+            fullWidth
           >
             {isMarketNeedPulse ? "Ask Community" : isReviewSubmission ? "Submit record" : "Post notice"}
           </StableButton>
@@ -1190,20 +1223,28 @@ const overlayStyle: React.CSSProperties = {
   justifyContent: "center",
   padding: "max(14px, env(safe-area-inset-top)) 14px max(22px, env(safe-area-inset-bottom))",
   overflowY: "auto",
+  overflowX: "hidden",
+  boxSizing: "border-box",
   overscrollBehavior: "contain",
   background: "rgba(7, 23, 44, 0.54)",
 };
 
 const modalStyle: React.CSSProperties = {
-  width: "min(440px, 100%)",
+  width: "100%",
+  maxWidth: 440,
+  minWidth: 0,
   borderRadius: 18,
   border: "1px solid rgba(16,37,59,0.14)",
   background: "#FFFFFF",
   boxShadow: "0 24px 60px rgba(7,23,44,0.24)",
   padding: 16,
-  maxHeight: "calc(100dvh - 36px)",
+  maxHeight: "calc(100dvh - max(36px, env(safe-area-inset-top) + env(safe-area-inset-bottom)))",
   paddingBottom: 0,
   overflowY: "auto",
+  overflowX: "hidden",
+  scrollPaddingBottom: 86,
+  boxSizing: "border-box",
+  touchAction: "pan-y",
   overscrollBehavior: "contain",
   WebkitOverflowScrolling: "touch",
 };
@@ -1234,9 +1275,11 @@ const composerShellStyle: React.CSSProperties = {
 
 const composerTextareaStyle: React.CSSProperties = {
   width: "100%",
+  height: 74,
   minHeight: 74,
   maxHeight: 190,
-  resize: "vertical",
+  resize: "none",
+  overflowY: "hidden",
   border: 0,
   background: "transparent",
   color: "#07172C",
@@ -1275,6 +1318,22 @@ const composerContinueStyle: React.CSSProperties = {
 const readyNoteStyle: React.CSSProperties = {
   margin: "8px 0 0",
   color: "#155A32",
+  fontSize: 12.5,
+  fontWeight: 850,
+  lineHeight: 1.4,
+};
+
+const voiceReadyStatusStyle: React.CSSProperties = {
+  margin: "6px 164px 0 2px",
+  color: "#48657D",
+  fontSize: 12,
+  fontWeight: 800,
+  lineHeight: 1.35,
+};
+
+const sendingStatusStyle: React.CSSProperties = {
+  margin: "10px 0 0",
+  color: "#0B4778",
   fontSize: 12.5,
   fontWeight: 850,
   lineHeight: 1.4,
@@ -1551,10 +1610,9 @@ const actionsStyle: React.CSSProperties = {
   zIndex: 2,
   margin: "14px -16px 0",
   padding: "10px 16px max(14px, env(safe-area-inset-bottom))",
-  display: "flex",
-  justifyContent: "flex-end",
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 0.82fr) minmax(0, 1.18fr)",
   gap: 8,
-  flexWrap: "wrap",
   background: "linear-gradient(180deg, rgba(255,255,255,0.82), #FFFFFF 24%)",
   borderTop: "1px solid rgba(16,37,59,0.08)",
 };
