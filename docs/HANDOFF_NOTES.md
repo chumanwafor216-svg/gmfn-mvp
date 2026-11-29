@@ -8052,3 +8052,15 @@ under `docs/` or `docs/archive/`, then link that file here.
 - The only failure was the new two-user reauthentication acceptance test. The protected route already required `get_current_user`; the test removed its override and then encountered the intentional development-mode seeded-user fallback, so its supposed signed-out request returned `200` instead of `401`.
 - The test now installs an explicit unauthenticated dependency for the signed-out step, then restores the authorised buyer before checking recovery of the same transaction. No production authentication, route, permission or commerce behavior changed.
 - Verification after correction: exact failed test `1 passed`; focused commerce backend suite `133 passed`. The successor must pass the complete GitHub gate before any Render trigger.
+
+# GSN AI live-provider acceptance - 2026-11-29
+
+- Starting candidate: `202b76f40e00f52bc324748086925e6c143b0679`; production baseline: `d95453c7ea89f29235ac4511ff6a2d9cd99f81e7`.
+- Four authorised provider submissions were consumed: one `.opus` HTTP 400, the same audio successfully transcribed in a supported container, and two successful bounded text responses. No fifth live call is authorised or claimed.
+- Actual text usage was 260 input and 204 output tokens, calculated at USD 0.00256. Successful voice cost is approximately USD 0.000971. Failed-request billing remains unknown.
+- WhatsApp Ogg Opus uploads are now relabelled as `.ogg` / `audio/ogg` without changing audio bytes. Focused coverage proves unchanged multipart bytes.
+- Real Spotlight optional wording preserved GBP 15 and the size enquiry. Reviewed deterministic coaching remains the source of demonstration advice; the model does not inspect media.
+- Real Shop Update wording preserved price, conditions and the no-guarantee statement. Neither result publishes automatically or charges a member.
+- The deployment workflow now has an explicit GitHub-controlled public-AI switch, fail-closed Render kill switch and bounded settings: 3/member/day, 25/global/day and 100 total pilot submissions.
+- Full evidence and activation settings: `docs/AI_LIVE_PROVIDER_ACCEPTANCE_2026-11-29.md`.
+- Remaining truth: physical-phone browser microphone acceptance, provider-dashboard automatic-top-up state and provider organisation retention settings are not independently proven by the repository.

@@ -361,6 +361,43 @@ def test_real_transcription_mock_boundary_sends_multipart_and_parses_text(monkey
     assert b'bounded-audio-body' in observed['body']
 
 
+def test_real_transcription_relabels_verified_ogg_opus_without_changing_audio(monkeypatch):
+    _configure_real_transcription(monkeypatch)
+    _seed_shop()
+    observed: dict[str, object] = {}
+    audio = b'OggSbounded-whatsapp-opus-body'
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        observed['body'] = request.content
+        return httpx.Response(
+            200,
+            headers={'x-request-id': 'transcription-provider-opus-001'},
+            json={'text': 'The price is fifteen pounds.'},
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as http_client:
+        provider = OpenAITranscriptionAssistanceProvider(http_client=http_client)
+        with SessionLocal() as db:
+            result = request_spotlight_transcription(
+                db,
+                user_id=1,
+                clan_id=1,
+                shop_id=101,
+                client_request_id='real-voice-opus-001',
+                audio_bytes=audio,
+                filename='whatsapp-answer.opus',
+                mime_type='audio/opus',
+                duration_seconds=3,
+                provider=provider,
+            )
+
+    body = bytes(observed['body'])
+    assert result['status'] == 'succeeded'
+    assert b'filename="whatsapp-answer.ogg"' in body
+    assert b'Content-Type: audio/ogg' in body
+    assert audio in body
+
+
 def test_real_spotlight_coaching_mock_boundary_accepts_truthful_wording(monkeypatch):
     _enable_fake_pilot(monkeypatch)
     monkeypatch.setenv('GMFN_AI_SPOTLIGHT_COACHING_PROVIDER', 'openai_responses')

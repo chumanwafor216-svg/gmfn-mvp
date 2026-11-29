@@ -41,6 +41,8 @@ jobs:
       GSN_WEB_PUSH_PUBLIC_KEY: ${{ secrets.GSN_WEB_PUSH_PUBLIC_KEY }}
       GSN_WEB_PUSH_PRIVATE_KEY: ${{ secrets.GSN_WEB_PUSH_PRIVATE_KEY }}
       GSN_WEB_PUSH_SUBJECT: ${{ secrets.GSN_WEB_PUSH_SUBJECT }}
+      GMFN_AI_OPENAI_API_KEY: ${{ secrets.GMFN_AI_OPENAI_API_KEY }}
+      GSN_AI_PUBLIC_ENABLED: ${{ vars.GSN_AI_PUBLIC_ENABLED || 'false' }}
       DEPLOY_API_INPUT: ${{ github.event.inputs.deploy_api || 'false' }}
       API_PLAN_INPUT: ${{ github.event.inputs.api_plan || 'keep' }}
     steps:
@@ -358,6 +360,78 @@ jobs:
         if: ${{ steps.backend.outputs.should_deploy_api == 'true' && (env.GSN_WEB_PUSH_PUBLIC_KEY == '' || env.GSN_WEB_PUSH_PRIVATE_KEY == '' || env.GSN_WEB_PUSH_SUBJECT == '') }}
         run: |
           echo "::warning::GSN Web Push secrets are incomplete. Backend deploy can continue, but /web-push/status will not report configured=true until GSN_WEB_PUSH_PUBLIC_KEY, GSN_WEB_PUSH_PRIVATE_KEY, and GSN_WEB_PUSH_SUBJECT are configured."
+
+      - name: Require GSN AI provider secret for public activation
+        if: ${{ steps.backend.outputs.should_deploy_api == 'true' && env.GSN_AI_PUBLIC_ENABLED == 'true' && env.GMFN_AI_OPENAI_API_KEY == '' }}
+        run: |
+          echo "::error::GSN_AI_PUBLIC_ENABLED is true, but GMFN_AI_OPENAI_API_KEY is not configured as a GitHub Actions secret."
+          exit 1
+
+      - name: Sync bounded GSN AI provider env vars
+        if: ${{ steps.backend.outputs.should_deploy_api == 'true' && env.RENDER_API_KEY != '' && steps.api_service.outputs.api_service_id != '' && env.GSN_AI_PUBLIC_ENABLED == 'true' && env.GMFN_AI_OPENAI_API_KEY != '' }}
+        run: |
+          set -euo pipefail
+
+          sync_env_var() {
+            key="$1"
+            value="$2"
+            encoded_key="$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$key")"
+            payload="$(ENV_VALUE="$value" node -e 'process.stdout.write(JSON.stringify({ value: process.env.ENV_VALUE || "" }))')"
+            curl -fsS -X PUT "https://api.render.com/v1/services/${API_SERVICE_ID}/env-vars/${encoded_key}" \
+              -H "accept: application/json" \
+              -H "authorization: Bearer ${RENDER_API_KEY}" \
+              -H "content-type: application/json" \
+              --data "$payload" \
+              -o /dev/null
+            echo "Synced ${key} to gmfn-api."
+          }
+
+          sync_env_var "GMFN_AI_OPENAI_API_KEY" "$GMFN_AI_OPENAI_API_KEY"
+          sync_env_var "GMFN_AI_ASSISTANCE_ENABLED" "1"
+          sync_env_var "GMFN_AI_SHOP_UPDATE_ENABLED" "1"
+          sync_env_var "GMFN_AI_GUIDANCE_ENABLED" "1"
+          sync_env_var "GMFN_AI_SPOTLIGHT_COACHING_ENABLED" "1"
+          sync_env_var "GMFN_AI_TRANSCRIPTION_ENABLED" "1"
+          sync_env_var "GMFN_AI_REAL_PROVIDER_ENABLED" "1"
+          sync_env_var "GMFN_AI_WRITING_PROVIDER" "openai_responses"
+          sync_env_var "GMFN_AI_GUIDANCE_PROVIDER" "openai_responses"
+          sync_env_var "GMFN_AI_SPOTLIGHT_COACHING_PROVIDER" "openai_responses"
+          sync_env_var "GMFN_AI_TRANSCRIPTION_PROVIDER" "openai_transcriptions"
+          sync_env_var "GMFN_AI_OPENAI_MODEL" "gpt-6.2-sol"
+          sync_env_var "GMFN_AI_OPENAI_TRANSCRIPTION_MODEL" "gpt-transcribe"
+          sync_env_var "GMFN_AI_MEMBER_DAILY_LIMIT" "3"
+          sync_env_var "GMFN_AI_GLOBAL_DAILY_LIMIT" "25"
+          sync_env_var "GMFN_AI_TOTAL_PILOT_LIMIT" "100"
+          sync_env_var "GMFN_AI_PILOT_PERIOD_KEY" "public-pilot-20261129"
+          sync_env_var "GMFN_AI_PROVIDER_MAX_SUBMISSIONS" "1"
+          sync_env_var "GMFN_AI_GUIDANCE_MAX_SUBMISSIONS" "1"
+          sync_env_var "GMFN_AI_TRANSCRIPTION_MAX_SUBMISSIONS" "1"
+          sync_env_var "GMFN_AI_MAX_INPUT_TOKENS" "2000"
+          sync_env_var "GMFN_AI_MAX_OUTPUT_TOKENS" "300"
+          sync_env_var "GMFN_AI_PROVIDER_TIMEOUT_SECONDS" "30"
+          sync_env_var "GMFN_AI_TRANSCRIPTION_TIMEOUT_SECONDS" "30"
+          sync_env_var "GMFN_AI_TRANSCRIPTION_MAX_SECONDS" "30"
+          sync_env_var "GMFN_AI_TRANSCRIPTION_MAX_BYTES" "10485760"
+          sync_env_var "GMFN_AI_RESULT_TTL_MINUTES" "15"
+          sync_env_var "GMFN_AI_PRIVATE_CONTENT_TTL_MINUTES" "60"
+          echo "Bounded GSN AI public pilot configuration is ready for the exact API deploy."
+        env:
+          API_SERVICE_ID: ${{ steps.api_service.outputs.api_service_id }}
+
+      - name: Enforce disabled real-provider kill switch
+        if: ${{ steps.backend.outputs.should_deploy_api == 'true' && env.RENDER_API_KEY != '' && steps.api_service.outputs.api_service_id != '' && env.GSN_AI_PUBLIC_ENABLED != 'true' }}
+        run: |
+          set -euo pipefail
+          encoded_key="$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' 'GMFN_AI_REAL_PROVIDER_ENABLED')"
+          curl -fsS -X PUT "https://api.render.com/v1/services/${API_SERVICE_ID}/env-vars/${encoded_key}" \
+            -H "accept: application/json" \
+            -H "authorization: Bearer ${RENDER_API_KEY}" \
+            -H "content-type: application/json" \
+            --data '{"value":"0"}' \
+            -o /dev/null
+          echo "GSN real-provider kill switch is disabled for this API deploy."
+        env:
+          API_SERVICE_ID: ${{ steps.api_service.outputs.api_service_id }}
 
       - name: Trigger API deploy through Render API
         if: ${{ steps.backend.outputs.should_deploy_api == 'true' && env.RENDER_API_KEY != '' && steps.api_service.outputs.api_service_id != '' }}

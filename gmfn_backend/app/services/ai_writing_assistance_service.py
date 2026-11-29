@@ -99,6 +99,24 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _normalise_ogg_opus_upload(
+    audio_bytes: bytes,
+    *,
+    filename: str,
+    mime_type: str,
+) -> tuple[str, str]:
+    resolved_filename = str(filename or 'spotlight-answer.webm').strip()[:180]
+    resolved_mime = str(mime_type or '').strip().lower().split(';', 1)[0]
+    if bytes(audio_bytes or b'').startswith(b'OggS') and (
+        resolved_mime in {'audio/opus', 'audio/x-opus'}
+        or resolved_filename.lower().endswith('.opus')
+    ):
+        resolved_mime = 'audio/ogg'
+        if resolved_filename.lower().endswith('.opus'):
+            resolved_filename = f'{resolved_filename[:-5]}.ogg'
+    return resolved_filename, resolved_mime
+
+
 def _as_utc(value: Optional[datetime]) -> Optional[datetime]:
     if value is None:
         return None
@@ -572,6 +590,11 @@ class OpenAITranscriptionAssistanceProvider:
         mime_type: str,
         request_id: str,
     ) -> TranscriptionProviderOutcome:
+        upload_filename, upload_mime_type = _normalise_ogg_opus_upload(
+            audio_bytes,
+            filename=filename,
+            mime_type=mime_type,
+        )
         headers = {
             'Authorization': f'Bearer {self._api_key}',
             'X-Client-Request-Id': request_id,
@@ -583,7 +606,7 @@ class OpenAITranscriptionAssistanceProvider:
                 f'{self._base_url}/audio/transcriptions',
                 headers=headers,
                 data={'model': self._model, 'response_format': 'json'},
-                files={'file': (filename, audio_bytes, mime_type)},
+                files={'file': (upload_filename, audio_bytes, upload_mime_type)},
                 timeout=self._timeout_seconds,
             )
         except (httpx.TimeoutException, httpx.TransportError):
@@ -1221,7 +1244,11 @@ def request_spotlight_transcription(
             'invalid_audio_duration',
             f'Keep the voice answer within {int(max_duration)} seconds.',
         )
-    resolved_mime = str(mime_type or '').strip().lower().split(';', 1)[0]
+    resolved_filename, resolved_mime = _normalise_ogg_opus_upload(
+        audio,
+        filename=filename,
+        mime_type=mime_type,
+    )
     allowed_mime_types = {
         'audio/webm',
         'audio/ogg',
@@ -1235,7 +1262,6 @@ def request_spotlight_transcription(
             'unsupported_audio_type',
             'Use a normal phone voice recording and try again.',
         )
-    resolved_filename = str(filename or 'spotlight-answer.webm').strip()[:180]
     fingerprint = source_fingerprint_bytes(
         audio,
         context=f'{resolved_mime}:{duration:.3f}',

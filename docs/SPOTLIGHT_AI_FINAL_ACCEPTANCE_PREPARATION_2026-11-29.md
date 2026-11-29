@@ -1,3 +1,4 @@
+> **Superseded live evidence:** Real-provider acceptance was completed later on 29 November 2026. See `docs/AI_LIVE_PROVIDER_ACCEPTANCE_2026-11-29.md`. The untested statements below are preserved as the pre-test record, not current implementation status.
 # GSN Spotlight AI Final Acceptance Preparation
 
 Date: 29 November 2026
