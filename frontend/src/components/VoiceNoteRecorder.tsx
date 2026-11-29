@@ -1,7 +1,18 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import AudioWavePlayer, { AudioWaveSignal } from "./AudioWavePlayer";
 import { GsnLegacyIcon } from "./GsnLegacyIcon";
 import { PrimaryButton, SecondaryButton, SubtleButton } from "./StableButton";
+
+export type VoiceNoteRecorderHandle = {
+  start: () => Promise<void>;
+  stop: () => void;
+};
 
 type VoiceNoteRecorderProps = {
   value: File | null;
@@ -12,6 +23,7 @@ type VoiceNoteRecorderProps = {
   debugPrefix: string;
   compact?: boolean;
   heroWaveform?: boolean;
+  embeddedComposer?: boolean;
   startLabel?: string;
 };
 
@@ -32,17 +44,21 @@ function extensionForMime(mimeType: string): string {
   return "webm";
 }
 
-export default function VoiceNoteRecorder({
-  value,
-  onChange,
-  onRecordingChange,
-  maxSeconds = 60,
-  disabled = false,
-  debugPrefix,
-  compact = false,
-  heroWaveform = false,
-  startLabel = "Record a voice message",
-}: VoiceNoteRecorderProps) {
+const VoiceNoteRecorder = React.forwardRef<
+  VoiceNoteRecorderHandle,
+  VoiceNoteRecorderProps
+>(function VoiceNoteRecorder({
+    value,
+    onChange,
+    onRecordingChange,
+    maxSeconds = 60,
+    disabled = false,
+    debugPrefix,
+    compact = false,
+    heroWaveform = false,
+    embeddedComposer = false,
+    startLabel = "Record a voice message",
+  }, forwardedRef) {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -144,21 +160,33 @@ export default function VoiceNoteRecorder({
     }
   }
 
+  useImperativeHandle(
+    forwardedRef,
+    () => ({
+      start: startRecording,
+      stop: stopRecording,
+    }),
+    [disabled, maxSeconds, onChange, onRecordingChange]
+  );
+
   return (
     <div
       data-gsn-voice-note-recorder="true"
       data-gsn-voice-recording={recording ? "true" : "false"}
       data-gsn-voice-recorder-presentation={heroWaveform ? "hero" : "standard"}
+      data-gsn-voice-recorder-embedded={embeddedComposer ? "true" : "false"}
       style={{
-        padding: compact ? 12 : 14,
-        borderRadius: 18,
-        border: "1px solid rgba(13,95,168,0.18)",
-        background: "linear-gradient(180deg, #F8FBFF 0%, #FFFFFF 100%)",
+        padding: embeddedComposer ? 0 : compact ? 12 : 14,
+        borderRadius: embeddedComposer ? 0 : 18,
+        border: embeddedComposer ? "none" : "1px solid rgba(13,95,168,0.18)",
+        background: embeddedComposer
+          ? "transparent"
+          : "linear-gradient(180deg, #F8FBFF 0%, #FFFFFF 100%)",
         display: "grid",
-        gap: 10,
+        gap: embeddedComposer ? 7 : 10,
       }}
     >
-      {heroWaveform || recording || value ? (
+      {!embeddedComposer && (heroWaveform || recording || value) ? (
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {heroWaveform ? null : <GsnLegacyIcon name="audio" size={24} />}
           <div style={{ minWidth: 0 }}>
@@ -293,7 +321,7 @@ export default function VoiceNoteRecorder({
             </SubtleButton>
           </div>
         </>
-      ) : heroWaveform ? null : (
+      ) : heroWaveform || embeddedComposer ? null : (
         <button
           key="start-recording"
           type="button"
@@ -333,4 +361,6 @@ export default function VoiceNoteRecorder({
       ) : null}
     </div>
   );
-}
+});
+
+export default VoiceNoteRecorder;

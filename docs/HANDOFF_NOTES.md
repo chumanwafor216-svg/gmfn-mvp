@@ -1,4 +1,12 @@
 # Active Handoff Notes
+## Personal Assistant one-box voice correction - 2026-11-29
+
+- Based on deployed candidate `a5742f214cd152b4091e10cec94bdffbbfd81c7a`, production evidence showed a valid 6.60-second, 106,890-byte WebM phone recording reached the OpenAI transcription adapter but ended in a retryable provider failure. The old UI falsely implied that the member's recording itself was unqualified.
+- The assistant now uses one composer for typing and voice. Tapping the microphone starts the existing recorder in that box; stop keeps compact playback, delete and record-again controls; the existing send arrow transcribes and immediately processes the understood wording through the same deterministic GSN intent rules. Recording never auto-submits.
+- A definite provider failure keeps the recording and permits an explicit new retry. An unknown outcome retains the same request identity and does not blindly resubmit. Rapid repeated Send is locked while one submission is active.
+- The visible message trail is task-scoped only. `Finish and clear`, close, and confirmed navigation clear it; session storage is no longer used for assistant messages.
+- Focused evidence: assistant audit passed, backend voice suite passed `17/17`, and the TypeScript/Vite production build passed with `346` modules.
+
 ## Spotlight AI final acceptance preparation - 2026-11-29
 
 - Release-candidate Market Wisdom context correction based on `06c6c5a9`: the five existing readings no longer repeat one backend finance action. Market keeps the reviewed lesson action; Guide uses approved decision guidance; Now uses live attention context; GSN capability uses that capability's own decision guide and `whyItMatters`. This specifically prevents Community Finance review copy from appearing under Recognised Community Identity or Continuity and Handover.

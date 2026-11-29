@@ -1386,7 +1386,11 @@ def _request_transcription_assistance(
             continue
         if outcome.retryable:
             attempt.status = 'failed'
-            attempt.rejection_code = 'provider_retry_exhausted'
+            attempt.rejection_code = (
+                f'{outcome.rejection_code}_retry_exhausted'
+                if outcome.rejection_code
+                else 'provider_retry_exhausted'
+            )
             attempt.suggestion_text = None
         elif outcome.status == 'succeeded' and outcome.transcript is not None:
             transcript = str(outcome.transcript or '').strip()

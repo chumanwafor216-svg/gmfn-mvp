@@ -2756,3 +2756,26 @@ unaccepted in this local batch.
 - [S75] Founder global-assistant navigation direction and Messenger interaction
   reference supplied 29 November 2026; local implementation and focused
   verification performed on `codex/spotlight-ai-final-acceptance-20261129`.
+
+47.6 One-box voice and temporary task trail correction
+
+Recorded: 29 November 2026
+Decision status: Agreed by the founder for implementation and deployment.
+Implementation status: Implemented locally; production status must be reported
+from the release evidence.
+
+Typing and voice now share one composer. The microphone changes that composer
+into a compact recorder; stopping preserves playback, delete and record-again
+controls, while the same send arrow asks GSN to understand the recording and
+continue through the reviewed intent rules. Recording does not auto-submit.
+
+Assistant messages are useful working context, not a permanent social chat.
+They remain only for the active help task and are cleared when the member
+finishes, closes the assistant or follows the confirmed destination.
+
+Production evidence established that the founder's phone created a valid WebM
+recording and the backend submitted it to the provider. The provider returned a
+retryable failure. Calling that event an untranscribable recording was
+misleading. The correction preserves the exact provider failure class, keeps
+the recording available and offers an explicit retry without weakening unknown
+outcome or duplicate-submission protection.

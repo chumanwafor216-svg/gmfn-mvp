@@ -44,20 +44,26 @@ includes(assistant, "Prepare or share my TrustSlip");
 includes(assistant, "Take me there");
 includes(assistant, "You will review the next step before anything is completed");
 includes(assistant, "guide you one step at a time");
-includes(assistant, "sessionStorage");
-includes(assistant, "sessionKey(memberKey)");
+excludes(assistant, "sessionStorage");
+excludes(assistant, "sessionKey(memberKey)");
 includes(assistant, "VoiceNoteRecorder");
+includes(assistant, "VoiceNoteRecorderHandle");
+includes(assistant, "embeddedComposer");
+includes(assistant, 'data-gsn-assistant-unified-composer="true"');
 includes(assistant, "GsnMicrophoneIcon");
 includes(assistant, "gsn-personal-assistant-logo.png");
 includes(assistant, 'data-gsn-assistant-logo="true"');
 includes(assistant, 'title="Ask GSN"');
-includes(
-  assistant,
-  'aria-label={voiceOpen ? "Close voice controls" : "Use microphone"}'
-);
+includes(assistant, 'aria-label="Use microphone"');
 excludes(assistant, ">Speak</SecondaryButton>");
 includes(assistant, 'aria-label="Send to GSN"');
 includes(assistant, 'event.key === "Enter" && !event.shiftKey');
+includes(assistant, "void sendCurrent()");
+includes(assistant, "Understanding your voice...");
+includes(assistant, "Your recording is still here");
+includes(assistant, "Finish and clear");
+excludes(assistant, "Put voice into the text box");
+excludes(assistant, "Start again</SubtleButton>");
 includes(assistant, "Guide me to onboard");
 includes(assistant, "Sign up");
 includes(assistant, "Create a Reel");
@@ -81,7 +87,6 @@ includes(
 );
 includes(assistant, "isFeatureExplanationRequest");
 includes(assistant, "matchGsnFeature");
-includes(assistant, "Correct misunderstood words before asking GSN");
 includes(api, "/ai-assistance/personal-assistant-transcriptions");
 excludes(assistant, "publishSpotlight");
 excludes(assistant, "createTradeRecord");
@@ -93,5 +98,5 @@ includes(dashboard, "<DashboardCompactIdentityHero");
 includes(dashboard, "{false ? (");
 
 console.log(
-  "Global personal assistant audit passed: plain-language teaching, six common tasks, deterministic routing, explicit confirmation, session continuity, and bounded voice transcription are preserved."
+  "Global personal assistant audit passed: plain-language teaching, six common tasks, deterministic routing, explicit confirmation, a unified voice/text composer, temporary task history, and bounded voice transcription are preserved."
 );

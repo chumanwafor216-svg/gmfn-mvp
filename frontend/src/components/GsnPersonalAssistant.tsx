@@ -4,7 +4,9 @@ import {
   matchGuideItem,
   type NextActionGuideItem,
 } from "./NextActionGuide";
-import VoiceNoteRecorder from "./VoiceNoteRecorder";
+import VoiceNoteRecorder, {
+  type VoiceNoteRecorderHandle,
+} from "./VoiceNoteRecorder";
 import GsnMicrophoneIcon from "./GsnMicrophoneIcon";
 import {
   isFeatureExplanationRequest,
@@ -16,10 +18,7 @@ import {
   SubtleButton,
 } from "./StableButton";
 import { GsnRealisticIcon } from "./GsnRealisticIcon";
-import {
-  requestPersonalAssistantTranscription,
-  type BoundedAIAssistanceResult,
-} from "../lib/api";
+import { requestPersonalAssistantTranscription } from "../lib/api";
 import { APP_ROUTES, routeWithCommunity } from "../lib/appRoutes";
 
 type AssistantMessage = {
@@ -27,19 +26,11 @@ type AssistantMessage = {
   text: string;
 };
 
-type PersistedAssistantState = {
-  version: 1;
-  messages: AssistantMessage[];
-  draft: string;
-};
-
 type Props = {
   communityId?: number | null;
   isCompact: boolean;
   memberKey: string;
 };
-
-const SESSION_KEY_PREFIX = "gsn.personal-assistant.v1";
 
 const QUICK_ACTIONS = [
   "Guide me to onboard",
@@ -294,38 +285,6 @@ async function audioDurationSeconds(file: File): Promise<number> {
   }
 }
 
-function sessionKey(memberKey: string): string {
-  return `${SESSION_KEY_PREFIX}:${safeText(memberKey)}`;
-}
-
-function initialState(memberKey: string): PersistedAssistantState {
-  const fallback: PersistedAssistantState = {
-    version: 1,
-    messages: [
-      {
-        role: "assistant",
-        text: "How can I help? Ask me about GSN or tell me what you want to do. For example: What is TrustSlip?",
-      },
-    ],
-    draft: "",
-  };
-  if (typeof window === "undefined") return fallback;
-  try {
-    if (!safeText(memberKey)) return fallback;
-    const parsed = JSON.parse(
-      window.sessionStorage.getItem(sessionKey(memberKey)) || "null"
-    );
-    if (parsed?.version !== 1 || !Array.isArray(parsed.messages)) return fallback;
-    return {
-      version: 1,
-      messages: parsed.messages.slice(-12),
-      draft: safeText(parsed.draft),
-    };
-  } catch {
-    return fallback;
-  }
-}
-
 export default function GsnPersonalAssistant({
   communityId = null,
   isCompact,
@@ -333,30 +292,19 @@ export default function GsnPersonalAssistant({
 }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
-  const restored = React.useMemo(() => initialState(memberKey), [memberKey]);
   const [open, setOpen] = React.useState(false);
-  const [messages, setMessages] = React.useState<AssistantMessage[]>(restored.messages);
-  const [draft, setDraft] = React.useState(restored.draft);
+  const [messages, setMessages] = React.useState<AssistantMessage[]>([]);
+  const [draft, setDraft] = React.useState("");
   const [pendingItem, setPendingItem] = React.useState<NextActionGuideItem | null>(null);
   const [voiceOpen, setVoiceOpen] = React.useState(false);
   const [voiceFile, setVoiceFile] = React.useState<File | null>(null);
-  const [voiceResult, setVoiceResult] = React.useState<BoundedAIAssistanceResult | null>(null);
+  const [voiceRecording, setVoiceRecording] = React.useState(false);
   const [voiceBusy, setVoiceBusy] = React.useState(false);
   const [voiceError, setVoiceError] = React.useState("");
   const [feedbackOpen, setFeedbackOpen] = React.useState(false);
   const voiceIdentity = React.useRef<{ file: File; id: string } | null>(null);
-
-  React.useEffect(() => {
-    if (!safeText(memberKey)) return;
-    try {
-      window.sessionStorage.setItem(
-        sessionKey(memberKey),
-        JSON.stringify({ version: 1, messages: messages.slice(-12), draft })
-      );
-    } catch {
-      // The assistant remains usable when storage is blocked.
-    }
-  }, [draft, memberKey, messages]);
+  const voiceRecorderRef = React.useRef<VoiceNoteRecorderHandle | null>(null);
+  const sendLockRef = React.useRef(false);
 
   function submit(raw = draft) {
     const memberText = safeText(raw);
@@ -394,17 +342,13 @@ export default function GsnPersonalAssistant({
   function openPendingItem() {
     if (!pendingItem?.to) return;
     const target = routeWithCommunity(pendingItem.to, communityId);
-    setMessages((current) => [
-      ...current.slice(-11),
-      { role: "assistant", text: `Let us continue in ${pendingItem.label}. You will stay in control of the next step.` },
-    ]);
-    setPendingItem(null);
+    resetConversation();
     setOpen(false);
     navigate(target, { state: { gsnAssistantOrigin: `${location.pathname}${location.search}` } });
   }
 
-  async function transcribeVoice() {
-    if (!voiceFile) return;
+  async function transcribeVoice(): Promise<string | null> {
+    if (!voiceFile) return null;
     setVoiceBusy(true);
     setVoiceError("");
     try {
@@ -418,39 +362,68 @@ export default function GsnPersonalAssistant({
         clan_id: communityId,
         audio: voiceFile,
       });
-      setVoiceResult(result);
       if (result.status === "succeeded" && safeText(result.suggestion_text)) {
-        setDraft(safeText(result.suggestion_text));
+        return safeText(result.suggestion_text);
       } else if (result.status === "unknown") {
-        setVoiceError("GSN cannot confirm whether transcription finished. Retry checks the same attempt.");
+        setVoiceError("GSN is still checking this recording. It is safe here. Tap Send again to check the same attempt.");
       } else {
-        setVoiceError("That recording could not be transcribed. Record again or type your request.");
+        const code = safeText(result.rejection_code);
+        setVoiceError(
+          code.includes("provider_http_") || code.includes("retry_exhausted")
+            ? "The voice service is busy right now. Your recording is still here. Wait a moment, then tap Send again."
+            : "GSN could not understand this recording yet. It is still here, so you can play it, record again, or tap Send to retry."
+        );
+        voiceIdentity.current = null;
       }
+      return null;
     } catch (error) {
-      setVoiceError(error instanceof Error && error.message ? error.message : "Voice transcription could not finish.");
+      setVoiceError(
+        error instanceof Error && error.message
+          ? error.message + " Your recording is still here."
+          : "Voice understanding could not finish. Your recording is still here."
+      );
+      return null;
     } finally {
       setVoiceBusy(false);
     }
   }
 
+  async function sendCurrent() {
+    if (sendLockRef.current || voiceBusy || voiceRecording) return;
+    if (!voiceFile) {
+      submit();
+      return;
+    }
+    sendLockRef.current = true;
+    try {
+      const transcript = await transcribeVoice();
+      if (!transcript) return;
+      submit(transcript);
+      setVoiceFile(null);
+      setVoiceOpen(false);
+      voiceIdentity.current = null;
+    } finally {
+      sendLockRef.current = false;
+    }
+  }
+
   function resetConversation() {
-    setMessages([
-      {
-        role: "assistant",
-        text: "How can I help? You can ask about GSN or tell me what you want to do.",
-      },
-    ]);
+    setMessages([]);
     setDraft("");
     setPendingItem(null);
     setVoiceFile(null);
-    setVoiceResult(null);
+    setVoiceOpen(false);
+    setVoiceRecording(false);
     setVoiceError("");
     setFeedbackOpen(false);
     voiceIdentity.current = null;
   }
 
   return (
-    <div data-gsn-personal-assistant-shell="true">
+    <div
+      data-gsn-personal-assistant-shell="true"
+      data-gsn-assistant-member={safeText(memberKey) ? "member" : "unknown"}
+    >
       {open ? (
         <section
           role="dialog"
@@ -479,7 +452,7 @@ export default function GsnPersonalAssistant({
               <div style={{ color: "#F2D16F", fontSize: 12, fontWeight: 950, letterSpacing: 0.8 }}>GSN PERSONAL ASSISTANT</div>
               <div style={{ fontSize: 20, fontWeight: 950 }}>How can I help?</div>
             </div>
-            <SubtleButton type="button" onClick={() => setOpen(false)} debugId="gsn-assistant.close" stableHeight={40} minWidth={40} aria-label="Close GSN assistant">×</SubtleButton>
+            <SubtleButton type="button" onClick={() => { resetConversation(); setOpen(false); }} debugId="gsn-assistant.close" stableHeight={40} minWidth={40} aria-label="Finish and close GSN assistant">×</SubtleButton>
           </div>
 
           <div style={{ marginTop: 10, color: "#D6E5F1", fontSize: 12.5, lineHeight: 1.45 }}>
@@ -578,47 +551,91 @@ export default function GsnPersonalAssistant({
             </div>
           ) : null}
 
-          <div style={{ position: "relative", marginTop: 12 }}>
+          <div
+            data-gsn-assistant-unified-composer="true"
+            style={{
+              position: "relative",
+              marginTop: 12,
+              borderRadius: 18,
+              border: "1px solid rgba(16,42,67,0.16)",
+              background: "#FFFFFF",
+              color: "#102A43",
+              padding: "10px 108px 48px 10px",
+              minHeight: 88,
+            }}
+          >
             <textarea
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault();
-                  submit();
+                  void sendCurrent();
                 }
               }}
               placeholder="Ask a question or tell me what you want to do"
               aria-label="Tell the GSN assistant what you want to do"
               style={{
+                display: voiceOpen || voiceFile ? "none" : "block",
                 width: "100%",
-                minHeight: 88,
-                borderRadius: 18,
-                border: "1px solid rgba(16,42,67,0.16)",
-                background: "#FFFFFF",
+                minHeight: 64,
+                border: "none",
+                background: "transparent",
                 color: "#102A43",
-                padding: "12px 108px 48px 12px",
+                padding: 2,
                 font: "inherit",
                 resize: "vertical",
                 boxSizing: "border-box",
+                outline: "none",
               }}
             />
+            <div style={{ display: voiceOpen || voiceFile ? "block" : "none" }}>
+              <VoiceNoteRecorder
+                ref={voiceRecorderRef}
+                value={voiceFile}
+                onChange={(file) => {
+                  setVoiceFile(file);
+                  setVoiceError("");
+                  voiceIdentity.current = null;
+                  if (!file && !voiceRecording) setVoiceOpen(false);
+                }}
+                onRecordingChange={(recording) => {
+                  setVoiceRecording(recording);
+                  if (recording) setVoiceOpen(true);
+                }}
+                maxSeconds={30}
+                compact
+                embeddedComposer
+                debugPrefix="gsn-assistant.voice"
+                startLabel="Record what you want to do"
+              />
+              {voiceBusy ? <div aria-live="polite" style={{ fontSize: 12, color: "#35566F", fontWeight: 800 }}>Understanding your voice...</div> : null}
+              {voiceError ? <div role="alert" style={{ marginTop: 7, fontSize: 12, color: "#9C2F1A", fontWeight: 800 }}>{voiceError}</div> : null}
+            </div>
             <div style={{ position: "absolute", right: 8, bottom: 8, display: "flex", gap: 7 }}>
             <SecondaryButton
               type="button"
-              onClick={() => setVoiceOpen((current) => !current)}
+              onClick={() => {
+                if (voiceOpen || voiceFile) return;
+                setVoiceOpen(true);
+                setVoiceError("");
+                void voiceRecorderRef.current?.start();
+              }}
+              disabled={voiceBusy || voiceRecording || Boolean(voiceFile)}
               debugId="gsn-assistant.voice.toggle"
               stableHeight={46}
               minWidth={52}
-              aria-label={voiceOpen ? "Close voice controls" : "Use microphone"}
-              title={voiceOpen ? "Close voice controls" : "Use microphone"}
+              aria-label="Use microphone"
+              title="Use microphone"
             >
               <GsnMicrophoneIcon size={24} />
             </SecondaryButton>
               <PrimaryButton
                 type="button"
-                onClick={() => submit()}
-                disabled={!safeText(draft)}
+                onClick={() => void sendCurrent()}
+                disabled={voiceBusy || voiceRecording || (!safeText(draft) && !voiceFile)}
+                busy={voiceBusy}
+                busyLabel="..."
                 debugId="gsn-assistant.submit"
                 stableHeight={46}
                 minWidth={52}
@@ -632,16 +649,7 @@ export default function GsnPersonalAssistant({
             </div>
           </div>
 
-          {voiceOpen ? (
-            <div style={{ marginTop: 10, borderRadius: 18, background: "#FFFFFF", color: "#102A43", padding: 10 }}>
-              <VoiceNoteRecorder value={voiceFile} onChange={(file) => { setVoiceFile(file); setVoiceResult(null); setVoiceError(""); voiceIdentity.current = null; }} maxSeconds={30} compact debugPrefix="gsn-assistant.voice" startLabel="Record what you want to do" />
-              {voiceFile ? <PrimaryButton type="button" onClick={() => void transcribeVoice()} busy={voiceBusy} busyLabel="Transcribing..." disabled={voiceBusy} debugId="gsn-assistant.voice.transcribe" fullWidth stableHeight={44} style={{ marginTop: 8 }}>Put voice into the text box</PrimaryButton> : null}
-              {voiceResult?.status === "succeeded" ? <div style={{ marginTop: 7, fontSize: 12, color: "#35566F" }}>{voiceResult.simulated ? "Local simulated transcript loaded. Correct it before asking GSN." : "Voice transcript loaded. Correct misunderstood words before asking GSN."}</div> : null}
-              {voiceError ? <div role="alert" style={{ marginTop: 7, fontSize: 12, color: "#9C2F1A" }}>{voiceError}</div> : null}
-            </div>
-          ) : null}
-
-          <SubtleButton type="button" onClick={resetConversation} debugId="gsn-assistant.reset" fullWidth stableHeight={38} style={{ marginTop: 9 }}>Start again</SubtleButton>
+          <SubtleButton type="button" onClick={resetConversation} debugId="gsn-assistant.reset" fullWidth stableHeight={38} style={{ marginTop: 9 }}>Finish and clear</SubtleButton>
         </section>
       ) : null}
 

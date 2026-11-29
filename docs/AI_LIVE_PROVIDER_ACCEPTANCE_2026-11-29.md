@@ -34,7 +34,18 @@ Accepted transcript:
 
 > I want to show customers how my liquid soap cleans a greasy pot. Ask me about available sizes. The price is fifteen pounds.
 
-The successful ad-hoc transcription call did not retain a trustworthy client latency measurement. Its provider request ID and transcript are retained; response time is therefore reported as unavailable rather than invented. Browser microphone permission and direct in-browser recording remain separate physical-phone acceptance items.
+The successful ad-hoc transcription call did not retain a trustworthy client
+latency measurement. Its provider request ID and transcript are retained;
+response time is therefore reported as unavailable rather than invented.
+
+The later production phone check created a valid 6.60-second, 106,890-byte WebM
+recording and the backend submitted it to the real transcription adapter. That
+attempt ended in a retryable provider failure after one bounded submission, so
+it did not establish a successful live browser transcript. The failure was not
+evidence of bad speech or an unsupported browser file. The successor UI keeps
+the audio available, reports the temporary provider problem honestly and lets
+the member explicitly retry; a successful direct phone transcript remains a
+post-release acceptance item.
 
 ### Spotlight optional refinement
 

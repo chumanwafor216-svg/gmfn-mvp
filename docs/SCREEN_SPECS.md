@@ -3484,12 +3484,15 @@ an additional product engine.
   opened assistant. The launcher is not mounted on
   Cover, Welcome, Sign In or other pre-authentication screens and it does not
   create a separately registered page.
-- The opened panel asks what the member wants to do and accepts ordinary typed
-  wording or an optional voice note. Its conversation and editable draft remain
-  available while the member moves between authenticated pages in the same
-  browser session. Session continuity is scoped to the authenticated member so
-  a later sign-in in the same tab cannot inherit another member's assistant
-  history.
+- The opened panel asks what the member wants to do through one shared composer.
+  The member may type or tap the microphone in that same box. Stopping a
+  recording keeps compact playback, delete and record-again controls inside the
+  composer; the existing send arrow submits either typed words or the recording.
+  Recording never submits automatically.
+- Messages form a temporary trail only while the member is completing the
+  current help task. `Finish and clear`, closing the assistant, or accepting
+  `Take me there` clears that trail. Do not persist an assistant chat history
+  into a later task or sign-in.
 - Navigation intent is resolved by reviewed deterministic GSN route rules, not
   by allowing a model to guess a URL. For example, `I want to send my
   TrustSlip` resolves to the existing TrustSlip purpose choices. The assistant
@@ -3503,10 +3506,14 @@ an additional product engine.
   retries, unknown-outcome handling and kill switches. A member does not need
   to own a Shop to ask for navigation help. If a community context is supplied,
   active membership is revalidated before provider work.
-- The transcript returns to the same editable text box and is never treated as
-  an instruction until the member reviews it and selects `Ask GSN`. Simulated
-  output must remain labelled; disabled or failed provider work must not be
-  presented as genuine AI assistance.
+- The send action transcribes an attached recording and passes the resulting
+  wording through the same reviewed intent and route rules as typed wording.
+  It may explain or propose a destination but cannot perform the destination's
+  consequential action. A temporary provider failure keeps the recording in
+  the composer for playback or explicit retry and must not be described as bad
+  speech. Unknown outcomes reuse the same attempt rather than making a blind
+  second provider submission. Simulated output must remain labelled; disabled
+  or failed provider work must not be presented as genuine AI assistance.
 - This shell extends the existing guide, voice and navigation architecture. It
   is not a second task, commerce, trust, analytics, payment or AI engine.
 
