@@ -1,8 +1,105 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
 from sqlalchemy import text
 
 from app.db.database import engine
+from app.services.daily_insight_service import (
+    REVIEWED_CONTEXT_WISDOM_PUBLIC_IDS,
+    SEED_WISDOM_ENTRIES,
+    _build_market_wisdom_mentorship_context,
+    _reviewed_context_wisdom_is_due,
+    _select_reviewed_context_wisdom_entry,
+    public_market_wisdom_entry,
+)
+
+
+def _review_pattern_entry():
+    return SimpleNamespace(
+        public_id="MW-PILOT-FINANCE-REVIEW",
+        version=1,
+        title="Review The Pattern",
+        principle="Repeated behaviour is easier to improve when it is reviewed as a pattern.",
+        short_message="Look for the pattern before judging the latest event.",
+        explanation=(
+            "One event may be noise; a pattern can show where process, support, or repair is needed."
+        ),
+        when_to_apply="Use when the same issue appears more than once.",
+        action_prompt="Review the last three related records in Community Finance.",
+        warning="A pattern describes behaviour; it is not a character label.",
+        category="Finance",
+        subcategory="Pattern review",
+        source_type="research_field",
+        source_title="small business cash discipline",
+        source_author="",
+        confidence_level="reviewed",
+        evidence_level="practical",
+        related_gsn_modules_json='["Community Finance"]',
+    )
+
+
+def test_review_pattern_action_always_explains_why_without_migrating_old_rows():
+    entry = _review_pattern_entry()
+
+    public = public_market_wisdom_entry(entry)
+    mentorship = _build_market_wisdom_mentorship_context(
+        entry,
+        commerce_signal={"available": False, "state": "no_owned_shop"},
+        context_key="finance-review",
+    )
+
+    expected_reason = (
+        "One record can mislead you. Three records help you see if the same problem "
+        "keeps happening, so you know what to fix first."
+    )
+    assert public["explanation"] == expected_reason
+    assert public["action_reason"] == expected_reason
+    assert mentorship["action"]["text"] == (
+        "Review the last three related records in Community Finance."
+    )
+    assert mentorship["action"]["reason"] == expected_reason
+
+
+def test_reviewed_context_library_covers_roots_regions_economics_and_motivation():
+    entries = {
+        item["public_id"]: item
+        for item in SEED_WISDOM_ENTRIES
+        if item["public_id"] in REVIEWED_CONTEXT_WISDOM_PUBLIC_IDS
+    }
+
+    assert entries.keys() == REVIEWED_CONTEXT_WISDOM_PUBLIC_IDS
+    assert any(public_id.startswith("MW-ROOTS-") for public_id in entries)
+    assert any(public_id.startswith("MW-REGION-") for public_id in entries)
+    assert any(public_id.startswith("MW-ECON-") for public_id in entries)
+    assert any(public_id.startswith("MW-GSN-MOTIVATION-") for public_id in entries)
+    assert all(item["action_prompt"] for item in entries.values())
+    assert all(item["explanation"] for item in entries.values())
+    assert all(item["source_note"] for item in entries.values())
+
+
+def test_reviewed_context_rotation_is_bounded_and_deterministic():
+    monday = datetime(2026, 11, 30, 12, tzinfo=timezone.utc)
+    tuesday = datetime(2026, 12, 1, 12, tzinfo=timezone.utc)
+    thursday = datetime(2026, 12, 3, 12, tzinfo=timezone.utc)
+    sunday = datetime(2026, 12, 6, 12, tzinfo=timezone.utc)
+    entries = [
+        SimpleNamespace(public_id=item["public_id"])
+        for item in SEED_WISDOM_ENTRIES
+    ]
+
+    assert _reviewed_context_wisdom_is_due(monday) is False
+    assert _reviewed_context_wisdom_is_due(tuesday) is True
+    assert _reviewed_context_wisdom_is_due(thursday) is True
+    assert _reviewed_context_wisdom_is_due(sunday) is True
+
+    first = _select_reviewed_context_wisdom_entry(entries, day=tuesday)
+    second = _select_reviewed_context_wisdom_entry(entries, day=tuesday)
+    assert first is not None
+    assert first.public_id in REVIEWED_CONTEXT_WISDOM_PUBLIC_IDS
+    assert second is not None
+    assert second.public_id == first.public_id
 
 
 def test_public_daily_insight_is_mounted_and_governed(client):

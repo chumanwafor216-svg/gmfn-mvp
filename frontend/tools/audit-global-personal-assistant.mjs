@@ -1,4 +1,4 @@
-/* global console, process */
+/* global console */
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,30 +12,86 @@ function read(relativePath) {
   return readFileSync(join(repoRoot, relativePath), "utf8");
 }
 
+function includes(source, expected) {
+  assert.ok(source.includes(expected), `Missing expected text: ${expected}`);
+}
+
+function excludes(source, unexpected) {
+  assert.ok(!source.includes(unexpected), `Found forbidden text: ${unexpected}`);
+}
+
 const assistant = read("frontend/src/components/GsnPersonalAssistant.tsx");
+const featureGuide = read("frontend/src/components/GsnFeatureGuide.ts");
 const appLayout = read("frontend/src/layout/AppLayout.tsx");
 const routes = read("frontend/src/lib/appRoutes.ts");
 const api = read("frontend/src/lib/api.ts");
 const preAuthCover = read("frontend/src/pages/CoverPage.tsx");
+const dashboard = read("frontend/src/pages/DashboardPage.tsx");
+const shopControl = read("frontend/src/pages/ShopControlPage.tsx");
+const shopSpotlightWorkflow = read(
+  "frontend/src/pages/shopControl/ShopControlSpotlightWorkflow.tsx"
+);
+const identity = read("frontend/src/pages/IdentityIntegrityPage.tsx");
 
-assert.match(appLayout, /<GsnPersonalAssistant[\s\S]*communityId=/);
-assert.doesNotMatch(preAuthCover, /GsnPersonalAssistant/);
-assert.match(routes, /TRUST_SLIP:\s*"\/app\/trust-slip"/);
-assert.match(assistant, /send trustslip/);
-assert.match(assistant, /send trust slip/);
-assert.match(assistant, /trust-slip-purpose-selection/);
-assert.match(assistant, /I want to send my TrustSlip/);
-assert.match(assistant, /Take me there/);
-assert.match(assistant, /Opening the page does not complete the action/);
-assert.match(assistant, /Nothing is sent, published, paid or confirmed here/);
-assert.match(assistant, /sessionStorage/);
-assert.match(assistant, /sessionKey\(memberKey\)/);
-assert.match(appLayout, /memberKey=\{myGmfnId/);
-assert.match(assistant, /VoiceNoteRecorder/);
-assert.match(assistant, /Correct misunderstood words before asking GSN/);
-assert.match(api, /\/ai-assistance\/personal-assistant-transcriptions/);
-assert.doesNotMatch(assistant, /publishSpotlight|createTradeRecord|payment\.claimed/);
+includes(appLayout, "<GsnPersonalAssistant");
+includes(appLayout, "memberKey={myGmfnId");
+excludes(preAuthCover, "GsnPersonalAssistant");
+includes(routes, 'TRUST_SLIP: "/app/trust-slip"');
+includes(assistant, "send trustslip");
+includes(assistant, "send trust slip");
+includes(assistant, "trust-slip-purpose-selection");
+includes(assistant, "Prepare or share my TrustSlip");
+includes(assistant, "Take me there");
+includes(assistant, "You will review the next step before anything is completed");
+includes(assistant, "guide you one step at a time");
+includes(assistant, "sessionStorage");
+includes(assistant, "sessionKey(memberKey)");
+includes(assistant, "VoiceNoteRecorder");
+includes(assistant, "GsnMicrophoneIcon");
+includes(assistant, "gsn-personal-assistant-logo.png");
+includes(assistant, 'data-gsn-assistant-logo="true"');
+includes(assistant, 'title="Ask GSN"');
+includes(
+  assistant,
+  'aria-label={voiceOpen ? "Close voice controls" : "Use microphone"}'
+);
+excludes(assistant, ">Speak</SecondaryButton>");
+includes(assistant, 'aria-label="Send to GSN"');
+includes(assistant, 'event.key === "Enter" && !event.shiftKey');
+includes(assistant, "Guide me to onboard");
+includes(assistant, "Sign up");
+includes(assistant, "Create a Reel");
+includes(assistant, "Invite a friend");
+includes(assistant, "View my ID card");
+includes(assistant, "Send my ID card");
+includes(assistant, "Why it matters:");
+includes(assistant, "For example:");
+includes(assistant, "It connects with");
+includes(featureGuide, "whyItMatters:");
+includes(featureGuide, "example:");
+includes(featureGuide, "nextStep:");
+includes(featureGuide, "connectsTo:");
+includes(featureGuide, "GSN helps people join a community");
+includes(featureGuide, "TrustSlip lets you share");
+includes(featureGuide, "Demand Box helps people say what they need");
+includes(featureGuide, "without GSN pretending it has checked a bank transfer");
+includes(
+  featureGuide,
+  "A small clear step is easier to finish than a large promise with no plan"
+);
+includes(assistant, "isFeatureExplanationRequest");
+includes(assistant, "matchGsnFeature");
+includes(assistant, "Correct misunderstood words before asking GSN");
+includes(api, "/ai-assistance/personal-assistant-transcriptions");
+excludes(assistant, "publishSpotlight");
+excludes(assistant, "createTradeRecord");
+excludes(assistant, "payment.claimed");
+includes(shopSpotlightWorkflow, 'id="gsn-shop-reel"');
+includes(shopControl, 'targetId === "gsn-shop-reel"');
+includes(identity, 'params.get("action") === "share"');
+includes(dashboard, "<DashboardCompactIdentityHero");
+includes(dashboard, "{false ? (");
 
 console.log(
-  "Global personal assistant audit passed: authenticated shell access, deterministic TrustSlip routing, explicit confirmation, session continuity, and bounded voice transcription are preserved."
+  "Global personal assistant audit passed: plain-language teaching, six common tasks, deterministic routing, explicit confirmation, session continuity, and bounded voice transcription are preserved."
 );

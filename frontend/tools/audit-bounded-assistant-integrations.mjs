@@ -29,7 +29,7 @@ expect(
 );
 expect(
   "src/pages/DashboardPage.tsx",
-  /A suggestion is not a commitment[\s\S]*completed work elsewhere/,
+  /This is a helpful suggestion[\s\S]*you are always in control[\s\S]*save it when you are ready[\s\S]*Already made progress elsewhere/,
   "Focus must distinguish suggestions from saved commitments and record member-stated obstacles honestly"
 );
 expect(

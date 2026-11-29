@@ -127,6 +127,8 @@ export default function DashboardCompactIdentityHero({
         gridColumn: "1 / -1",
         order,
         width: "100%",
+        maxWidth: 560,
+        margin: "0 auto",
         minWidth: 0,
         borderRadius: radius.lg,
         border: "1px solid rgba(52,211,255,0.76)",

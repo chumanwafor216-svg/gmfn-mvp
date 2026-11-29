@@ -2062,6 +2062,11 @@ export default function IdentityIntegrityPage() {
     return params.get("display") === "card-only";
   }, [location.search]);
 
+  const requestedIdentityCardAction = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get("action") === "share" ? "share" : "";
+  }, [location.search]);
+
   const [isCompact, setIsCompact] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return window.innerWidth <= 980;
@@ -2089,6 +2094,12 @@ export default function IdentityIntegrityPage() {
   const [identityCardRefreshing, setIdentityCardRefreshing] = useState(false);
   const identityCardRefreshingRef = useRef(false);
   const lastIdentityCardAutoRefreshAt = useRef(0);
+
+  useEffect(() => {
+    if (requestedIdentityCardAction !== "share") return;
+    setIdentityCardActionsOpen(true);
+    setIdentityCardShareOptionsOpen(true);
+  }, [requestedIdentityCardAction]);
 
   const [me, setMe] = useState<any>(null);
   const [currentClan, setCurrentClan] = useState<any>(null);

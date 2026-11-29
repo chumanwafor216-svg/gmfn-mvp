@@ -273,6 +273,29 @@ Rules:
     Keep the existing truthful Shop Analytics handoff separate.
   - No schema, provider, live AI, member charge, Pipeline Credit deduction,
     new analytics engine or additional Dashboard fetch is authorised.
+- Founder-approved Market Wisdom clarity exception (2026-11-29): every visible
+  reading keeps one compact `Next practical step` and one plain-language `Why`
+  that belong to that reading. Market keeps the selected lesson's action. Guide
+  uses its approved decision guidance. Now uses the current live situation.
+  GSN capability uses that capability's own decision guide and reason. Never
+  copy an unrelated finance action onto identity, handover, trust, trade or
+  another capability. For example, `Review the last three related records in
+  Community Finance` belongs with the repeated-record lesson and must explain:
+  `One record can mislead you. Three records help you see if the same problem
+  keeps happening, so you know what to fix first.` This exception does not
+  change the five-reading order, 45-second timing, card action scope,
+  permissions, routes or exposure accounting.
+- Founder-approved reviewed-context expansion (2026-11-29): the existing
+  Market reading may draw from a larger reviewed base containing rooted
+  regional market wisdom, contemporary economic lessons and short practical
+  motivation. Initial coverage includes West and East Africa, South Asia,
+  Japanese lean operations, cooperative economics, information gaps,
+  behavioural economics and opportunity cost. Use original GSN explanations
+  unless a brief quotation is clearly identified and sourced. Show only one
+  lesson through the existing reading; do not add a sixth card. Give reviewed
+  context lessons a bounded Tuesday, Thursday and Sunday UTC cadence, but do
+  not force one over a more relevant live signal. This starter set does not
+  claim to represent every region, culture or school of economic thought.
 - Owner-approved presentation exception (2026-11-10): polish the approved
   five-reading Market Wisdom card with a deeper navy phone stage, luminous
   cyan-gold-violet title treatment, and one signal-aware static neon rim around
@@ -3443,6 +3466,10 @@ an additional product engine.
 
 ### Explain, guide and navigate
 
+- The authenticated GSN Personal Assistant answers ordinary feature questions from reviewed product definitions and the current philosophy register. Explanations use simple English, state the useful purpose and preserve important limits without leading with warning language.
+- The assistant helps with onboarding, feature understanding, navigation and completing an existing task one step at a time. Where an authoritative route exists, it may offer that route after explaining the feature. It must not create a second workflow or describe a planned capability as delivered.
+- The closed floating launcher uses the approved GSN identity mark. Inside the open assistant, voice entry uses the microphone icon with an accessible label instead of an exposed `Speak` text button.
+- The writing area keeps its microphone and send-arrow controls inside the composer. Enter sends; Shift+Enter starts a new line. Do not use a detached full-width action bar as the ordinary chat send control.
 - `Explain what I need` describes the problem and why it matters.
 - `Guide me` gives bounded steps but cannot create, submit, publish, pay or
   spend.
@@ -3451,8 +3478,10 @@ an additional product engine.
 
 ### Authenticated-shell personal assistant - 2026-11-29
 
-- The authenticated application shell exposes one persistent compact `Ask GSN`
-  launcher above the phone bottom rail and on desktop. It is not mounted on
+- The authenticated application shell exposes one persistent compact GSN
+  identity-mark launcher above the phone bottom rail and on desktop. Its
+  accessible name is `Ask GSN`. Voice entry uses the microphone inside the
+  opened assistant. The launcher is not mounted on
   Cover, Welcome, Sign In or other pre-authentication screens and it does not
   create a separately registered page.
 - The opened panel asks what the member wants to do and accepts ordinary typed
@@ -3487,6 +3516,9 @@ an additional product engine.
   note and existing replanning action.
 - A suggestion is not a commitment, a replan is not verified completion and a
   personal note cannot amend another participant's agreement.
+- Present that boundary in warm, simple and encouraging language. Invite the
+  member to choose a useful step, save it when ready and record honest progress
+  made outside GSN; do not lead with defensive warning copy.
 - Do not introduce a new memory store, scheduler, notification contract or
   standing score.
 

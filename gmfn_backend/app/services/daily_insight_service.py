@@ -143,6 +143,13 @@ LEGACY_INSIGHTS: List[str] = [
     "People support traders who honour commitments.",
 ]
 
+MARKET_WISDOM_PUBLIC_COPY_REPLACEMENTS = {
+    "One event may be noise; a pattern can show where process, support, or repair is needed.": (
+        "One record can mislead you. Three records help you see if the same problem "
+        "keeps happening, so you know what to fix first."
+    ),
+}
+
 SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
     {
         "public_id": "MW-SEED-TRUST-001",
@@ -294,7 +301,313 @@ SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
         "evidence_level": "practical",
         "confidence_level": "medium",
     },
+    {
+        "public_id": "MW-ROOTS-WEST-AFRICA-ACTION-001",
+        "title": "Fill The Basket With Action",
+        "principle": "Useful work turns a good intention into visible progress.",
+        "short_message": "Talking doesn't fill the basket in the farm.",
+        "explanation": "Good plans matter, but people see progress when you finish the next useful job.",
+        "business_application": "Move one useful customer, stock, delivery, or record task from talk to completion.",
+        "community_application": "Help members name one small action they can complete instead of adding more pressure.",
+        "leadership_application": "Ask what was completed and what support is needed before adding another instruction.",
+        "action_prompt": "Choose one useful business task you can finish today.",
+        "warning": "Being busy is not the same as finishing the task that matters.",
+        "when_to_apply": "Use when planning or discussion has not yet become action.",
+        "when_not_to_apply": "Do not use it to blame someone who lacks the tools, time, safety, or support to act.",
+        "category": "Work",
+        "subcategory": "west-african-action-wisdom",
+        "behaviour_tags": ["action", "follow-through", "regional-wisdom"],
+        "context_tags": ["roots", "west-africa", "small-business"],
+        "audience_tags": ["member", "merchant", "leader"],
+        "related_gsn_modules": ["Focus Commitments", "Shop", "Community Home"],
+        "source_type": "general_practical_wisdom",
+        "source_title": "West African proverb recorded by Smithsonian National Museum of African Art",
+        "source_url": "https://africa.si.edu/wp-content/uploads/smit-wages-proverb.pdf",
+        "source_note": "Brief traditional proverb quoted from Smithsonian teaching material. The source identifies it as West African but does not narrow the origin. The GSN explanation is original.",
+        "evidence_level": "traditional_wisdom",
+        "confidence_level": "medium",
+    },
+    {
+        "public_id": "MW-ROOTS-WEST-AFRICA-RISK-001",
+        "title": "Test The Water Carefully",
+        "principle": "A small test can protect a person from risking everything at once.",
+        "short_message": "No one tests the depth of a river with both feet.",
+        "explanation": "Do not risk everything at once. A small test helps you learn before you spend more.",
+        "business_application": "Try a small batch, short pilot, or limited offer before committing all your stock or cash.",
+        "community_application": "Let members learn from a small safe trial before the community expects a large result.",
+        "leadership_application": "Create room for a bounded test before asking people to carry a bigger risk.",
+        "action_prompt": "Test the next idea on a small scale before spending more.",
+        "warning": "Careful testing should reduce avoidable risk; it should not become fear that blocks every useful step.",
+        "when_to_apply": "Use before a new product, larger order, unfamiliar supplier, or bigger commitment.",
+        "when_not_to_apply": "Do not delay an urgent safety response that needs immediate human action.",
+        "category": "Finance",
+        "subcategory": "west-african-risk-wisdom",
+        "behaviour_tags": ["small-test", "risk", "regional-wisdom"],
+        "context_tags": ["roots", "west-africa", "small-business"],
+        "audience_tags": ["member", "merchant", "leader"],
+        "related_gsn_modules": ["Community Finance", "Shop", "Market Wisdom"],
+        "source_type": "general_practical_wisdom",
+        "source_title": "West African proverb recorded by Smithsonian National Museum of African Art",
+        "source_url": "https://africa.si.edu/wp-content/uploads/smit-wages-proverb.pdf",
+        "source_note": "Brief traditional proverb quoted from Smithsonian teaching material. The source identifies it as West African but does not narrow the origin. The GSN explanation is original.",
+        "evidence_level": "traditional_wisdom",
+        "confidence_level": "medium",
+    },
+    {
+        "public_id": "MW-ROOTS-EQUIANO-REINVEST-001",
+        "title": "Grow From A Small Start",
+        "principle": "Careful learning and reinvestment can help a small beginning become more useful over time.",
+        "short_message": "Start with what you have, keep the proceeds clear, and reinvest in what proves useful.",
+        "explanation": "Equiano described starting with very little, learning from each trade, and using the returns carefully.",
+        "business_application": "Keep the money for stock separate, record each small result, and reinvest only what the business can safely use.",
+        "community_application": "Respect small beginnings and help members learn from real results without pretending effort removes every barrier.",
+        "leadership_application": "Support evidence-led growth while recognising hardship, unfair conditions, and the need for practical support.",
+        "action_prompt": "Write down what came in, what went out, and what you can safely reinvest.",
+        "warning": "Equiano's experience was shaped by enslavement and injustice. Do not turn it into a claim that effort alone solves poverty.",
+        "when_to_apply": "Use when deciding what a small business can safely reinvest after a real sale or completed job.",
+        "when_not_to_apply": "Do not advise reinvestment when the money is needed for immediate safety or basic survival.",
+        "category": "Finance",
+        "subcategory": "african-merchant-history",
+        "behaviour_tags": ["reinvestment", "cash-discipline", "regional-wisdom"],
+        "context_tags": ["roots", "african-history", "small-business"],
+        "audience_tags": ["member", "merchant", "founder"],
+        "related_gsn_modules": ["Community Finance", "Shop Diary", "Market Wisdom"],
+        "source_type": "named_source",
+        "source_title": "The Interesting Narrative of the Life of Olaudah Equiano",
+        "source_author": "Olaudah Equiano",
+        "source_year": "1789",
+        "source_url": "https://www.gutenberg.org/files/15399/15399-h/15399-h.htm",
+        "source_note": "Original GSN paraphrase of Equiano's public-domain account of beginning with very small trading capital and learning through successive trades. This is not a quotation.",
+        "evidence_level": "historical_source",
+        "confidence_level": "medium",
+    },
+    {
+        "public_id": "MW-REGION-EAST-AFRICA-DIGITAL-RECORD-001",
+        "title": "Keep The Payment Story Together",
+        "principle": "Convenient payment becomes more useful when the basic record remains clear.",
+        "short_message": "A payment is easier to trust when the amount, person, purpose, and date stay together.",
+        "explanation": "Mobile money can widen access, but a clear record still helps the buyer and seller remember what the payment was for.",
+        "business_application": "Keep the payment reference beside the customer, item, amount, and date.",
+        "community_application": "Teach members to keep a simple transaction record even when payment happens quickly by phone.",
+        "leadership_application": "Do not confuse easy payment with verified purpose, delivery, or completion.",
+        "action_prompt": "Match one recent mobile payment to its customer, purpose, amount, and date.",
+        "warning": "A payment record does not prove delivery, quality, or agreement by itself.",
+        "when_to_apply": "Use after a mobile-money or digital payment connected to a sale or service.",
+        "when_not_to_apply": "Do not expose private payment details to people who are not part of the transaction.",
+        "category": "Finance",
+        "subcategory": "east-african-digital-trade",
+        "behaviour_tags": ["mobile-money", "records", "regional-wisdom"],
+        "context_tags": ["east-africa", "digital-finance", "small-business"],
+        "audience_tags": ["member", "merchant", "buyer"],
+        "related_gsn_modules": ["Trade Records", "Community Finance", "Shop"],
+        "source_type": "research_field",
+        "source_title": "World Bank digital-finance guidance and Kenya digital-finance indicators",
+        "source_url": "https://digitalfinance.worldbank.org/country/kenya",
+        "source_note": "Original GSN lesson informed by World Bank evidence on mobile money and digital financial inclusion. This is not a quotation and does not claim that digital payment proves fulfilment.",
+        "evidence_level": "institutional_evidence",
+        "confidence_level": "medium",
+    },
+    {
+        "public_id": "MW-REGION-SOUTH-ASIA-MICROBUSINESS-001",
+        "title": "Understand The Kind Of Business First",
+        "principle": "A survival business, a stable small business, and a growth-ready business do not need the same advice.",
+        "short_message": "Do not push every small business in the same direction. First learn what the owner is trying to survive, steady, or grow.",
+        "explanation": "Small firms start from different pressures. Advice works better when it fits the owner's real capacity and goal.",
+        "business_application": "Separate the next survival need from the next stability step and the next growth investment.",
+        "community_application": "Offer support that fits the member's current reality instead of assuming every business should expand immediately.",
+        "leadership_application": "Ask what kind of constraint the owner faces before prescribing registration, borrowing, or expansion.",
+        "action_prompt": "Name whether the next need is survival, stability, or growth before choosing support.",
+        "warning": "Do not label a person by hardship or assume a small informal business lacks ambition.",
+        "when_to_apply": "Use before advising a microbusiness about finance, formalisation, equipment, or growth.",
+        "when_not_to_apply": "Do not use categories to deny a member the chance to explain their own goal.",
+        "category": "Support",
+        "subcategory": "south-asian-microbusiness-reality",
+        "behaviour_tags": ["capacity", "support-fit", "regional-wisdom"],
+        "context_tags": ["south-asia", "microbusiness", "informal-economy"],
+        "audience_tags": ["member", "merchant", "leader"],
+        "related_gsn_modules": ["Market Wisdom", "Community Finance", "Focus Commitments"],
+        "source_type": "research_field",
+        "source_title": "World Bank research on informality and microenterprises in South Asia",
+        "source_url": "https://www.worldbank.org/en/region/sar/publication/hidden-potential-rethinking-informality-in-south-asia",
+        "source_note": "Original GSN lesson informed by World Bank findings that informal firms are diverse and do not share one cause or one suitable remedy. This is not a quotation.",
+        "evidence_level": "institutional_evidence",
+        "confidence_level": "medium",
+    },
+    {
+        "public_id": "MW-REGION-JAPAN-LEAN-STOCK-001",
+        "title": "Let Stock Follow Real Need",
+        "principle": "Stock should support demand instead of trapping cash in items that are not moving.",
+        "short_message": "Stock that waits too long holds cash that the business may need elsewhere.",
+        "explanation": "Lean operations reduce waste by matching what is prepared or replaced to what is actually needed.",
+        "business_application": "Check which item moves, which item waits, and which item should not be reordered yet.",
+        "community_application": "Help sellers compare real demand before encouraging a larger stock purchase.",
+        "leadership_application": "Treat unsold stock as tied-up cash, not as proof that the business is growing.",
+        "action_prompt": "List the three slowest-moving items before the next stock purchase.",
+        "warning": "Very low stock can also lose sales; the goal is a workable level, not zero stock.",
+        "when_to_apply": "Use before restocking, expanding product lines, or tying up more working cash.",
+        "when_not_to_apply": "Do not apply just-in-time assumptions where supply is unreliable or essential safety stock is needed.",
+        "category": "Work",
+        "subcategory": "japanese-lean-operations",
+        "behaviour_tags": ["inventory", "waste", "regional-wisdom"],
+        "context_tags": ["japan", "lean-operations", "small-business"],
+        "audience_tags": ["merchant", "maker", "leader"],
+        "related_gsn_modules": ["Shop Diaries", "Shop", "Market Wisdom"],
+        "source_type": "named_source",
+        "source_title": "Toyota Production System",
+        "source_author": "Toyota Motor Corporation",
+        "source_url": "https://www.toyota-global.com/company/history_of_toyota/75years/text/entering_the_automotive_business/chapter1/section4/item4.html",
+        "source_note": "Original GSN small-business adaptation of Toyota's documented just-in-time and waste-reduction principles. This is not a quotation and is not a claim that every small firm should hold minimal stock.",
+        "evidence_level": "operating_system",
+        "confidence_level": "medium",
+    },
+    {
+        "public_id": "MW-ECON-COOPERATIVE-RULES-001",
+        "title": "Shared Effort Needs Clear Rules",
+        "principle": "Cooperation becomes stronger when ownership, decisions, records, and benefits are understood.",
+        "short_message": "People can achieve more together when everyone knows the rules, the record, and their part.",
+        "explanation": "Cooperatives can widen opportunity, but shared ownership works through clear participation and responsibility.",
+        "business_application": "Write who contributes, who decides, how records are kept, and how benefits or losses are handled.",
+        "community_application": "Make the shared rule readable before asking members to contribute money, stock, or work.",
+        "leadership_application": "Do not rely on goodwill where a clear democratic rule and usable record are needed.",
+        "action_prompt": "Check that one shared activity clearly names the members, rule, record, and decision owner.",
+        "warning": "A group name alone does not guarantee fairness, consent, or good governance.",
+        "when_to_apply": "Use before a cooperative purchase, contribution, shared project, or member-owned activity.",
+        "when_not_to_apply": "Do not present a proposed group arrangement as already approved by its members.",
+        "category": "Community",
+        "subcategory": "cooperative-economics",
+        "behaviour_tags": ["cooperation", "shared-rules", "economic-theory"],
+        "context_tags": ["cooperative", "local-economy", "governance"],
+        "audience_tags": ["member", "leader", "merchant"],
+        "related_gsn_modules": ["Community Domain", "Community Finance", "Focus Commitments"],
+        "source_type": "research_field",
+        "source_title": "International Labour Organization guidance on cooperatives and local development",
+        "source_url": "https://www.ilo.org/publications/building-local-development-rural-areas-through-cooperatives-and-other",
+        "source_note": "Original GSN lesson informed by ILO guidance on cooperatives, rural enterprise, employment, representation, and shared economic development. This is not a quotation.",
+        "evidence_level": "institutional_guidance",
+        "confidence_level": "medium",
+    },
+    {
+        "public_id": "MW-ECON-INFORMATION-GAP-001",
+        "title": "Reduce The Information Gap",
+        "principle": "Markets work less well when one side knows important facts that the other side cannot check.",
+        "short_message": "When the seller knows more than the buyer, clear evidence helps the buyer decide with less fear.",
+        "explanation": "Economists call this an information gap. Useful identity, product, price, and condition evidence can reduce uncertainty without promising certainty.",
+        "business_application": "Show the buyer the important product facts, limits, price, and contact route before asking for a decision.",
+        "community_application": "Help members distinguish a checkable fact from a claim that still needs confirmation.",
+        "leadership_application": "Improve the information available instead of pretending trust removes all risk.",
+        "action_prompt": "Add one missing fact a careful buyer would need before deciding.",
+        "warning": "More information is useful only when it is relevant, truthful, current, and safe to share.",
+        "when_to_apply": "Use when a buyer or supporter is hesitant because important facts are unclear.",
+        "when_not_to_apply": "Do not expose private information that the decision does not require.",
+        "category": "Trade",
+        "subcategory": "information-asymmetry",
+        "behaviour_tags": ["buyer-evidence", "uncertainty", "economic-theory"],
+        "context_tags": ["market", "trust", "trade"],
+        "audience_tags": ["buyer", "seller", "leader"],
+        "related_gsn_modules": ["Shop", "TrustSlip", "Marketplace"],
+        "source_type": "research_field",
+        "source_title": "Economic research on markets with asymmetric information",
+        "source_url": "https://www.nobelprize.org/prizes/themes/the-sveriges-riksbank-prize-in-economic-sciences-in-memory-of-alfred-nobel-1969-2007/",
+        "source_note": "Original GSN plain-English explanation informed by Nobel-recognised research on asymmetric information. This is not a quotation and does not claim that evidence removes all risk.",
+        "evidence_level": "economic_theory",
+        "confidence_level": "high",
+    },
+    {
+        "public_id": "MW-ECON-BEHAVIOUR-EASY-CHOICE-001",
+        "title": "Make The Helpful Choice Easier",
+        "principle": "People do not always follow a good plan when the useful action is difficult to remember or complete.",
+        "short_message": "Make the helpful choice easier before willpower is tested.",
+        "explanation": "Behavioural economics shows that attention, self-control, and the way choices are presented can affect what people do.",
+        "business_application": "Reduce one unnecessary step between the customer or worker and the useful action.",
+        "community_application": "Use reminders and simple choices to support a member without taking the decision away from them.",
+        "leadership_application": "Improve the path before blaming the person for every missed action.",
+        "action_prompt": "Remove one avoidable step from the next useful action.",
+        "warning": "A nudge should help understanding and choice; it should not hide terms or manipulate people.",
+        "when_to_apply": "Use when a useful action is repeatedly forgotten, delayed, or abandoned.",
+        "when_not_to_apply": "Do not use design pressure to manufacture consent or a financial commitment.",
+        "category": "Operating",
+        "subcategory": "behavioural-economics",
+        "behaviour_tags": ["choice-design", "follow-through", "economic-theory"],
+        "context_tags": ["behaviour", "small-business", "community"],
+        "audience_tags": ["member", "merchant", "leader"],
+        "related_gsn_modules": ["Focus Commitments", "Onboarding", "Market Wisdom"],
+        "source_type": "research_field",
+        "source_title": "Richard H. Thaler's contributions to behavioural economics",
+        "source_url": "https://www.nobelprize.org/uploads/2018/06/press-43.pdf",
+        "source_note": "Original GSN lesson informed by Nobel-recognised research on limited rationality, self-control, social preferences, and choice design. This is not a quotation.",
+        "evidence_level": "economic_theory",
+        "confidence_level": "high",
+    },
+    {
+        "public_id": "MW-ECON-OPPORTUNITY-COST-001",
+        "title": "Count What The Choice Replaces",
+        "principle": "Using time or money for one choice means another useful option must wait.",
+        "short_message": "Every use of time or money closes another option for now.",
+        "explanation": "Economists call the next-best option you give up the opportunity cost. Seeing it helps you compare choices more honestly.",
+        "business_application": "Compare the chosen purchase or task with the best useful alternative it will delay.",
+        "community_application": "Let members see what a shared project may postpone before they commit resources.",
+        "leadership_application": "State both the chosen benefit and the strongest alternative being set aside.",
+        "action_prompt": "Name the best alternative you will delay before spending the money or time.",
+        "warning": "Opportunity cost helps comparison; it does not reduce every decision to money.",
+        "when_to_apply": "Use before a purchase, project, deadline, or commitment that consumes scarce time or cash.",
+        "when_not_to_apply": "Do not use it to undervalue safety, dignity, care, or an urgent human need.",
+        "category": "Finance",
+        "subcategory": "opportunity-cost",
+        "behaviour_tags": ["trade-off", "choice", "economic-theory"],
+        "context_tags": ["finance", "planning", "small-business"],
+        "audience_tags": ["member", "merchant", "leader"],
+        "related_gsn_modules": ["Community Finance", "Focus Commitments", "Shop Diaries"],
+        "source_type": "research_field",
+        "source_title": "Opportunity cost in World Bank economic analysis guidance",
+        "source_url": "https://ppp.worldbank.org/sites/default/files/2022-05/handbook-for-economic-analysis-of-water-supply-projects.pdf",
+        "source_note": "Original GSN plain-English adaptation of the established opportunity-cost principle. This is not a quotation or a complete project appraisal method.",
+        "evidence_level": "economic_theory",
+        "confidence_level": "high",
+    },
+    {
+        "public_id": "MW-GSN-MOTIVATION-SMALL-FINISH-001",
+        "title": "Finish One Useful Step",
+        "principle": "Progress becomes easier to trust when a useful step is small enough to finish and record.",
+        "short_message": "A small useful step finished today is stronger than a perfect plan that never starts.",
+        "explanation": "Finishing one honest step creates evidence, confidence, and a clearer place to continue tomorrow.",
+        "business_application": "Turn the next large plan into one call, record, photo, delivery, or customer follow-up.",
+        "community_application": "Encourage visible progress without shaming a member whose circumstances slow them down.",
+        "leadership_application": "Ask what support would make the next useful step possible.",
+        "action_prompt": "Choose one useful step you can finish and record today.",
+        "warning": "Motivation should not hide a missing tool, unsafe condition, or need for practical support.",
+        "when_to_apply": "Use when a person understands the goal but feels stuck by the size of the work.",
+        "when_not_to_apply": "Do not use encouragement as a substitute for resources, safety, or fair opportunity.",
+        "category": "Work",
+        "subcategory": "gsn-motivational-guidance",
+        "behaviour_tags": ["encouragement", "small-step", "motivational-guidance"],
+        "context_tags": ["progress", "work", "small-business"],
+        "audience_tags": ["member", "merchant", "leader"],
+        "related_gsn_modules": ["Focus Commitments", "Market Wisdom", "Dashboard"],
+        "source_type": "general_practical_wisdom",
+        "source_title": "Original GSN guidance",
+        "source_url": "",
+        "source_note": "Original GSN motivational guidance. It is not attributed to a book, proverb, or named thinker.",
+        "evidence_level": "practical",
+        "confidence_level": "medium",
+    },
 ]
+
+REVIEWED_CONTEXT_WISDOM_PUBLIC_IDS = frozenset(
+    {
+        "MW-ROOTS-WEST-AFRICA-ACTION-001",
+        "MW-ROOTS-WEST-AFRICA-RISK-001",
+        "MW-ROOTS-EQUIANO-REINVEST-001",
+        "MW-REGION-EAST-AFRICA-DIGITAL-RECORD-001",
+        "MW-REGION-SOUTH-ASIA-MICROBUSINESS-001",
+        "MW-REGION-JAPAN-LEAN-STOCK-001",
+        "MW-ECON-COOPERATIVE-RULES-001",
+        "MW-ECON-INFORMATION-GAP-001",
+        "MW-ECON-BEHAVIOUR-EASY-CHOICE-001",
+        "MW-ECON-OPPORTUNITY-COST-001",
+        "MW-GSN-MOTIVATION-SMALL-FINISH-001",
+    }
+)
+REVIEWED_CONTEXT_WISDOM_WEEKDAYS_UTC = frozenset({1, 3, 6})
 
 PILOT_WISDOM_DOMAIN_SEEDS: List[Dict[str, Any]] = [
     {
@@ -550,7 +863,10 @@ PILOT_WISDOM_MOVE_SEEDS: List[Dict[str, Any]] = [
         "focus": "pattern",
         "principle": "A {scenario} becomes easier to improve when repeated behaviour is reviewed as a pattern.",
         "short_message": "Look for the {scenario} pattern before judging the latest event.",
-        "explanation": "One event may be noise; a pattern can show where process, support, or repair is needed.",
+        "explanation": (
+            "One record can mislead you. Three records help you see if the same problem "
+            "keeps happening, so you know what to fix first."
+        ),
         "business_application": "Compare the {business_area} with earlier dates, updates, and outcomes.",
         "community_application": "Let the {community_area} learn from the pattern without labelling the person.",
         "leadership_application": "Use the {leadership_area} to decide whether the pattern needs guidance or a boundary.",
@@ -775,6 +1091,33 @@ def _today_seed(day: Optional[datetime] = None) -> int:
     return int(digest[:8], 16)
 
 
+def _reviewed_context_wisdom_is_due(day: Optional[datetime] = None) -> bool:
+    target = day or _now()
+    return (
+        target.astimezone(timezone.utc).weekday()
+        in REVIEWED_CONTEXT_WISDOM_WEEKDAYS_UTC
+    )
+
+
+def _select_reviewed_context_wisdom_entry(
+    entries: Iterable[MarketWisdomEntry],
+    *,
+    day: Optional[datetime] = None,
+) -> Optional[MarketWisdomEntry]:
+    reviewed_entries = sorted(
+        [
+            entry
+            for entry in entries
+            if entry.public_id in REVIEWED_CONTEXT_WISDOM_PUBLIC_IDS
+        ],
+        key=lambda entry: entry.public_id,
+    )
+    if not reviewed_entries:
+        return None
+    target = (day or _now()).astimezone(timezone.utc)
+    return reviewed_entries[target.date().toordinal() % len(reviewed_entries)]
+
+
 def _legacy_daily_market_wisdom() -> Dict[str, str]:
     idx = _today_seed() % len(LEGACY_INSIGHTS)
     return {
@@ -800,6 +1143,21 @@ def _source_attribution(entry: MarketWisdomEntry) -> str:
     return "Source context: General practical wisdom"
 
 
+def _public_market_wisdom_explanation(entry: MarketWisdomEntry) -> str:
+    explanation = _safe_str(entry.explanation)
+    return MARKET_WISDOM_PUBLIC_COPY_REPLACEMENTS.get(explanation, explanation)
+
+
+def _market_wisdom_action_reason(entry: MarketWisdomEntry) -> str:
+    explanation = _public_market_wisdom_explanation(entry)
+    if explanation:
+        return explanation
+    when_to_apply = _safe_str(entry.when_to_apply)
+    if when_to_apply:
+        return when_to_apply
+    return "This helps you turn the lesson into one clear action you can check."
+
+
 def public_market_wisdom_entry(entry: MarketWisdomEntry, *, why_selected: Optional[str] = None) -> Dict[str, Any]:
     attribution = _source_attribution(entry)
     text = _safe_str(entry.short_message) or _safe_str(entry.principle)
@@ -810,9 +1168,10 @@ def public_market_wisdom_entry(entry: MarketWisdomEntry, *, why_selected: Option
         "principle": entry.principle,
         "short_message": text,
         "text": text,
-        "explanation": entry.explanation,
+        "explanation": _public_market_wisdom_explanation(entry),
         "why_it_may_matter_now": why_selected or entry.when_to_apply,
         "action_prompt": entry.action_prompt,
+        "action_reason": _market_wisdom_action_reason(entry),
         "warning": entry.warning,
         "category": entry.category,
         "subcategory": entry.subcategory,
@@ -1133,7 +1492,11 @@ def get_daily_market_wisdom(db: Optional[Session] = None) -> Dict[str, Any]:
     if not entries:
         return _legacy_daily_market_wisdom()
 
-    entry = entries[_today_seed() % len(entries)]
+    entry = (
+        _select_reviewed_context_wisdom_entry(entries)
+        if _reviewed_context_wisdom_is_due()
+        else None
+    ) or entries[_today_seed() % len(entries)]
     public = public_market_wisdom_entry(entry)
     return {
         "date": _now().strftime("%Y-%m-%d"),
@@ -1424,6 +1787,7 @@ def _build_market_wisdom_mentorship_context(
         "reflection_question": question,
         "action": {
             "text": action_text,
+            "reason": _market_wisdom_action_reason(entry),
             "label": (
                 _safe_str(commerce_signal.get("first_action_label"))
                 if commerce_is_usable
@@ -1622,12 +1986,29 @@ def recommend_market_wisdom(
     ranked = sorted(
         candidate_entries, key=lambda item: (score(item), item.public_id), reverse=True
     )
-    selected = ranked[0]
+    reviewed_context_candidates: List[MarketWisdomEntry] = []
+    if _reviewed_context_wisdom_is_due():
+        if signal_terms:
+            best_score = score(ranked[0])
+            reviewed_context_candidates = [
+                entry
+                for entry in candidate_entries
+                if entry.public_id in REVIEWED_CONTEXT_WISDOM_PUBLIC_IDS
+                and score(entry) >= best_score - 4
+            ]
+        else:
+            reviewed_context_candidates = candidate_entries
+    regional_selection = _select_reviewed_context_wisdom_entry(
+        reviewed_context_candidates
+    )
+    selected = regional_selection or ranked[0]
     why = "Selected from approved Market Wisdom entries."
     signal_basis = "server_commerce" if commerce_signal.get("available") else (
         "inferred" if signal_terms else "general"
     )
-    if signal_terms:
+    if regional_selection is not None:
+        why = "Today's reading brings a reviewed regional, economic, or practical lesson into GSN."
+    elif signal_terms:
         why = "Selected because the current context overlaps with approved behaviour and module tags."
     if selected.id in exposed_ids:
         why = "Selected as fallback after recent exposure cooldown reduced closer matches."
@@ -1648,6 +2029,7 @@ def recommend_market_wisdom(
         "signal_basis": signal_basis,
         "confidence_level": selected.confidence_level,
         "recommended_next_action": selected.action_prompt,
+        "recommended_next_action_reason": _market_wisdom_action_reason(selected),
         "commerce_signal": commerce_signal,
         "mentorship_context": mentorship_context,
         "policy": {

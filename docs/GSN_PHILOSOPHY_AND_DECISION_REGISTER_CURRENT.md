@@ -2,6 +2,10 @@ GSN Philosophy and Decision Register
 Version: 0.36 — Working register
 Date: 29 November 2026
 Status: Discussion record; not a ratified constitutional policy or implementation authorisation
+29 November 2026 — Founder-approved Market Wisdom context rule: the practical step and reason must belong to the visible message. A Community Finance pattern review must not appear under Recognised Community Identity or Continuity and Handover. Market, Guide, Now and GSN capability readings use their own approved lesson, live context or capability guidance rather than one static action.
+29 November 2026 — Founder-approved Market Wisdom library direction: GSN should connect members to rooted regional market experience, contemporary economic lessons and short honest motivation. Sources and adaptations must be labelled truthfully, explanations must use simple English, and every lesson must lead to one practical next step with a reason. The first local starter set covers selected African, South Asian and Japanese contexts plus cooperative economics, information asymmetry, behavioural economics and opportunity cost. This is useful initial coverage, not a claim that all regions or traditions are represented.
+29 November 2026 — Founder-approved Market Wisdom clarity rule: practical guidance must not stop at an instruction. Every suggested action must also state, in simple human language, why the action matters. The local implementation carries the reason with the reviewed recommendation and shows `Next practical step` followed by `Why` in the existing five-reading card. It does not change recommendation authority, timing, routes, permissions or transaction state.
+29 November 2026 — Founder direction for the authenticated GSN Personal Assistant: its primary purpose is to make onboarding, feature understanding, navigation, questions and ordinary task completion easier. It should encourage members in simple English, explain features from agreed GSN definitions and philosophy, and guide one existing step at a time. It remains a helper rather than an authority: it does not invent product meaning, create a second workflow or take consequential actions for the member. Implementation status remains separate and must be reported from repository evidence.
 Purpose: Preserve philosophical insights, feature-specific applications, disagreements, evidence requirements, and decisions as GSN evolves. This document separates founder-stated commitments from proposals requiring debate.
 Codex handoff — use this working register now
 Role: Shared, evolving philosophy and decision register for GSN. Codex is invited to contribute technical findings, challenges and proposals alongside the founder and this assistant. Dated agreed decisions should guide work and be carried into the existing definitions of GSN and every affected feature. Discussion remains open; sharing this file does not ratify every proposal or create unrelated implementation, spending or release permission.
@@ -2700,7 +2704,9 @@ a new navigation/AI engine.
 
 47.2 Agreed behaviour
 
-One compact `Ask GSN` launcher is available across authenticated pages. It asks
+One compact GSN-logo launcher named `Ask GSN` is available across
+authenticated pages. Voice entry uses the microphone inside the opened
+assistant. It asks
 what the member wants to do, retains the recent exchange and draft during the
 browser session without crossing authenticated member identity, accepts typed
 wording or an editable transcript, and proposes one reviewed existing GSN

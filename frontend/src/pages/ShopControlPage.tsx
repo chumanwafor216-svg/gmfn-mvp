@@ -4483,6 +4483,11 @@ export default function ShopControlPage() {
     if (targetId === "gallery-tools") targetId = "shop-control-gallery-tools";
     if (targetId === "products") targetId = "shop-control-gallery-tools";
     if (targetId === "spotlight") targetId = "shop-control-spotlight";
+    if (targetId === "gsn-shop-reel") {
+      setSpotlightPriorityMode("free");
+      setSpotlightFlowStep("upload");
+      setSpotlightOpen(true);
+    }
     if (targetId === "paid-spotlight") targetId = "shop-control-paid-spotlight";
     if (targetId === "vault") targetId = "shop-control-vault";
     if (lastAutoScrolledHashRef.current === targetId) return;
@@ -4502,7 +4507,7 @@ export default function ShopControlPage() {
       setSpotlightOpen(true);
     }
 
-    if (targetId !== "shop-control-spotlight") {
+    if (targetId !== "shop-control-spotlight" && targetId !== "gsn-shop-reel") {
       setSpotlightOpen(false);
       setSpotlightFlowStep("upload");
       setActiveOwnerLayer(ownerShopLayerForTarget(targetId));

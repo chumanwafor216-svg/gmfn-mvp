@@ -5412,6 +5412,9 @@ export default function DashboardPage() {
   const marketWisdomMentorshipAction = safeStr(
     activeMentorshipContext?.action?.text
   );
+  const marketWisdomMentorshipActionReason = safeStr(
+    activeMentorshipContext?.action?.reason
+  );
   const marketWisdomGoalChoiceSupported =
     Boolean(activeMentorshipContext?.goal_choice?.supported) &&
     safeStr(activeMentorshipContext?.goal_choice?.route) ===
@@ -5466,6 +5469,12 @@ export default function DashboardPage() {
       (!activeWisdom && (guidance as any)?.marketWisdomCard?.title
         ? (guidance as any).marketWisdomCard.title
         : "")
+  );
+  const activeWisdomActionPrompt = safeStr(
+    (activeWisdom as any)?.actionPrompt
+  );
+  const activeWisdomActionReason = safeStr(
+    (activeWisdom as any)?.actionReason
   );
 
   const activeWisdomCategory = safeStr((activeWisdom as any)?.category || "");
@@ -5557,6 +5566,19 @@ export default function DashboardPage() {
       .filter(Boolean)
       .join(" ");
   }, [marketWisdomExplainedCapability]);
+
+  const marketWisdomCapabilityNextStep = safeStr(
+    marketWisdomExplainedCapability?.decisionGuideLine
+  );
+  const marketWisdomCapabilityNextStepReason = safeStr(
+    marketWisdomExplainedCapability?.whyItMatters
+  );
+  const marketWisdomGuideNextStep = safeStr(
+    activeWisdomGuideCapability?.decisionGuideLine
+  );
+  const marketWisdomGuideNextStepReason = safeStr(
+    activeWisdomGuideCapability?.whyItMatters
+  );
 
   const activeWisdomCategoryLabel = useMemo(() => {
     switch (activeWisdomCategory) {
@@ -5800,13 +5822,37 @@ export default function DashboardPage() {
   ]);
 
   const marketWisdomSignals = useMemo(
-    () => [
+    () => {
+      const selectedLessonStep =
+        marketWisdomMentorshipAction ||
+        activeWisdomActionPrompt ||
+        marketWisdomNowLine;
+      const selectedLessonReason =
+        marketWisdomMentorshipActionReason ||
+        activeWisdomActionReason ||
+        "This helps you turn the lesson into one clear action you can check.";
+      const guideStep = marketWisdomGuideNextStep || selectedLessonStep;
+      const guideReason =
+        marketWisdomGuideNextStepReason || selectedLessonReason;
+      const nowStep = marketWisdomNowLine || selectedLessonStep;
+      const nowReason =
+        safeStr(marketWisdomAttentionState.detail) || selectedLessonReason;
+      const capabilityStep =
+        marketWisdomCapabilityNextStep ||
+        "Open the relevant GSN feature and check the first required fact.";
+      const capabilityReason =
+        marketWisdomCapabilityNextStepReason ||
+        "This helps you use the feature for the purpose it was designed to serve.";
+
+      return [
       {
         key: "market",
         label: "Market",
         title: activeWisdomTitle || "Market reading",
         detail: `${activeWisdomCategoryLabel} context is shaping this reading.`,
         text: marketWisdomMentorshipObservation || signalText,
+        nextStep: selectedLessonStep,
+        nextStepReason: selectedLessonReason,
         accent: "#1D4ED8",
         border: "rgba(29,78,216,0.16)",
         background:
@@ -5820,6 +5866,8 @@ export default function DashboardPage() {
         text:
           signalSupport ||
           "GSN keeps identity, trust, and community readable before movement.",
+        nextStep: guideStep,
+        nextStepReason: guideReason,
         accent: "#0F766E",
         border: "rgba(15,118,110,0.16)",
         background:
@@ -5833,6 +5881,8 @@ export default function DashboardPage() {
           marketWisdomMentorshipQuestion ||
           "The guide turns this reading into one careful decision rule.",
         text: marketWisdomMentorshipLesson || marketWisdomGuideLine,
+        nextStep: guideStep,
+        nextStepReason: guideReason,
         accent: DASHBOARD_BRAND.goldText,
         border: "rgba(184,137,45,0.18)",
         background:
@@ -5844,6 +5894,8 @@ export default function DashboardPage() {
         title: marketWisdomAttentionState.label,
         detail: marketWisdomAttentionState.detail,
         text: marketWisdomMentorshipAction || marketWisdomNowLine,
+        nextStep: nowStep,
+        nextStepReason: nowReason,
         accent: marketWisdomAttentionState.accent,
         border: marketWisdomAttentionState.border,
         background: marketWisdomAttentionState.background,
@@ -5861,26 +5913,36 @@ export default function DashboardPage() {
           GMFN_CAPABILITY_COUNT +
           " - one explained at a time.",
         text: marketWisdomCapabilityLine,
+        nextStep: capabilityStep,
+        nextStepReason: capabilityReason,
         accent: "#6D28D9",
         border: "rgba(109,40,217,0.18)",
         background:
           "linear-gradient(180deg, rgba(237,233,254,0.90) 0%, rgba(255,255,255,0.96) 100%)",
       },
-    ],
+      ];
+    },
     [
+      activeWisdomActionPrompt,
+      activeWisdomActionReason,
       activeWisdomGuideCapability?.title,
       activeWisdomCategoryLabel,
       activeWisdomTitle,
       marketWisdomAttentionState,
       marketWisdomCapabilityLine,
       marketWisdomMentorshipAction,
+      marketWisdomMentorshipActionReason,
       marketWisdomMentorshipLesson,
       marketWisdomMentorshipObservation,
       marketWisdomMentorshipQuestion,
       marketWisdomExplainedCapability?.id,
       marketWisdomExplainedCapability?.title,
       marketWisdomGuideLine,
+      marketWisdomGuideNextStep,
+      marketWisdomGuideNextStepReason,
       marketWisdomNowLine,
+      marketWisdomCapabilityNextStep,
+      marketWisdomCapabilityNextStepReason,
       signalSupport,
       signalText,
     ]
@@ -7864,8 +7926,7 @@ export default function DashboardPage() {
           gap: isPhone ? 8 : 18,
         }}
       >
-        {isPhone ? (
-          <DashboardCompactIdentityHero
+        <DashboardCompactIdentityHero
               order={dashboardIdentityOrder}
               name={greetingName}
               avatarSrc={avatarSrc}
@@ -7917,7 +7978,7 @@ export default function DashboardPage() {
               onPointerDown={consumeDashboardPointerEvent}
               onDisclosurePointerDown={stopDashboardPointerEvent}
           />
-        ) : (
+        {false ? (
         <section
           data-dashboard-passport-reference="gsn-trust-card"
           data-dashboard-neon-surface="identity"
@@ -8021,7 +8082,7 @@ export default function DashboardPage() {
                 fontSize: isPhone ? 12 : 13,
               }}
             >
-              A suggestion is not a commitment. A commitment exists only after you choose and save it here. This screen only knows updates recorded in GSN; if you completed work elsewhere, check in or complete it honestly.
+              This is a helpful suggestion, and you are always in control. Choose a step that feels right for you, then save it when you are ready. Already made progress elsewhere? Add a quick update so GSN can support your next step.
             </div>
 
             <div
@@ -9073,7 +9134,7 @@ export default function DashboardPage() {
             </span>
           </StableButton>
         </section>
-        )}
+        ) : null}
 
       <section
         style={{
@@ -11373,6 +11434,26 @@ export default function DashboardPage() {
                   }}
                 >
                   {activeMarketWisdomSignal.text}
+                </div>
+
+                <div
+                  style={{
+                    marginTop: 10,
+                    paddingTop: 10,
+                    borderTop: `1px solid ${activeMarketWisdomSignal.border}`,
+                    color: "#0B1F33",
+                    fontSize: 12.5,
+                    lineHeight: 1.55,
+                  }}
+                >
+                  <div>
+                    <strong>Next practical step:</strong>{" "}
+                    {activeMarketWisdomSignal.nextStep}
+                  </div>
+                  <div style={{ marginTop: 4 }}>
+                    <strong>Why:</strong>{" "}
+                    {activeMarketWisdomSignal.nextStepReason}
+                  </div>
                 </div>
               </div>
             </div>

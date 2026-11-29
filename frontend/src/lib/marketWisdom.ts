@@ -20,6 +20,7 @@ export type MarketWisdomPair = {
   publicId?: string;
   sourceAttribution?: string;
   actionPrompt?: string;
+  actionReason?: string;
   warning?: string;
 };
 
@@ -338,6 +339,30 @@ function toneForBackendWisdom(value: any): MarketWisdomTone {
   return "focus";
 }
 
+function marketWisdomSourceLine(value: any): string {
+  const attribution = safeStr(value);
+  if (!attribution) return "";
+  if (/^inspired by\b/i.test(attribution)) return attribution;
+
+  const source = attribution.replace(/^source context:\s*/i, "").trim();
+  if (!source) return "";
+  return `Source: ${source.charAt(0).toUpperCase()}${source.slice(1)}`;
+}
+
+function plainMarketWisdomExplanation(value: any): string {
+  const explanation = safeStr(value);
+  if (
+    explanation ===
+    "One event may be noise; a pattern can show where process, support, or repair is needed."
+  ) {
+    return (
+      "One record can mislead you. Three records help you see if the same problem " +
+      "keeps happening, so you know what to fix first."
+    );
+  }
+  return explanation;
+}
+
 export function marketWisdomPairFromDailyInsight(input: any): MarketWisdomPair | null {
   const publicId = safeStr(input?.public_id || input?.publicId);
   const title = safeStr(input?.title);
@@ -345,7 +370,7 @@ export function marketWisdomPairFromDailyInsight(input: any): MarketWisdomPair |
 
   if (!publicId || !title || !message) return null;
 
-  const explanation = safeStr(
+  const explanation = plainMarketWisdomExplanation(
     input?.explanation ||
       input?.why_it_may_matter_now ||
       input?.whyItMayMatterNow ||
@@ -353,8 +378,14 @@ export function marketWisdomPairFromDailyInsight(input: any): MarketWisdomPair |
   );
   const attribution = safeStr(input?.source_attribution || input?.source);
   const actionPrompt = safeStr(input?.action_prompt || input?.actionPrompt);
+  const actionReason = safeStr(
+    input?.action_reason ||
+      input?.recommended_next_action_reason ||
+      explanation ||
+      "This helps you understand what to fix first."
+  );
   const warning = safeStr(input?.warning);
-  const support = [explanation, attribution ? `Source: ${attribution}` : ""]
+  const support = [explanation, marketWisdomSourceLine(attribution)]
     .filter(Boolean)
     .join(" ");
 
@@ -369,6 +400,7 @@ export function marketWisdomPairFromDailyInsight(input: any): MarketWisdomPair |
     priority: 9,
     sourceAttribution: attribution,
     actionPrompt,
+    actionReason,
     warning,
   };
 }

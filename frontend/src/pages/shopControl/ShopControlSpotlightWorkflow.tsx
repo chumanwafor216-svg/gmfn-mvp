@@ -1479,6 +1479,7 @@ export default function ShopControlSpotlightWorkflow(props: ShopControlSpotlight
       </div>
       {!isPaidDraft ? (
         <div
+          id="gsn-shop-reel"
           data-gsn-shop-reel="free-pilot"
           style={{
             marginTop: 14,

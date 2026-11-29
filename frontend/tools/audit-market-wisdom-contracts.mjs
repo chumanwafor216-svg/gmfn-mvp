@@ -184,6 +184,42 @@ assertContains(
 );
 
 assertContains(
+  "gmfn_backend/app/services/daily_insight_service.py",
+  /"action_prompt": "Review the last three related records in \{module\}\."[\s\S]*?"action_reason": _market_wisdom_action_reason\(entry\)[\s\S]*?"reason": _market_wisdom_action_reason\(entry\)/,
+  "Every reviewed Market Wisdom action must carry a plain-language reason through the public and mentorship contracts."
+);
+
+assertContains(
+  "frontend/src/lib/marketWisdom.ts",
+  /marketWisdomSourceLine[\s\S]*?replace\(\/\^source context:[\s\S]*?actionReason[\s\S]*?marketWisdomSourceLine\(attribution\)/,
+  "Frontend Market Wisdom must avoid duplicated source labels and retain the backend action reason."
+);
+
+assertContains(
+  "frontend/src/pages/DashboardPage.tsx",
+  /const selectedLessonStep[\s\S]*?const guideStep[\s\S]*?const nowStep[\s\S]*?const capabilityStep[\s\S]*?nextStep: selectedLessonStep[\s\S]*?nextStep: guideStep[\s\S]*?nextStep: nowStep[\s\S]*?nextStep: capabilityStep[\s\S]*?<strong>Next practical step:<\/strong>[\s\S]*?<strong>Why:<\/strong>/,
+  "The existing five-reading card must show a contextual practical step and reason instead of copying one action across unrelated readings."
+);
+
+assertContains(
+  "frontend/src/pages/DashboardPage.tsx",
+  /marketWisdomCapabilityNextStep = safeStr\([\s\S]*?decisionGuideLine[\s\S]*?marketWisdomCapabilityNextStepReason = safeStr\([\s\S]*?whyItMatters/,
+  "GSN capability readings must use their own approved decision guide and reason."
+);
+
+assertContains(
+  "gmfn_backend/app/services/daily_insight_service.py",
+  /MW-ROOTS-WEST-AFRICA[\s\S]*?MW-REGION-EAST-AFRICA[\s\S]*?MW-REGION-SOUTH-ASIA[\s\S]*?MW-REGION-JAPAN[\s\S]*?MW-ECON-INFORMATION-GAP[\s\S]*?MW-ECON-BEHAVIOUR[\s\S]*?MW-ECON-OPPORTUNITY-COST[\s\S]*?MW-GSN-MOTIVATION-SMALL-FINISH/,
+  "The reviewed base must include rooted, regional, contemporary economic, and short motivational guidance."
+);
+
+assertContains(
+  "gmfn_backend/app/services/daily_insight_service.py",
+  /REVIEWED_CONTEXT_WISDOM_WEEKDAYS_UTC = frozenset\(\{1, 3, 6\}\)[\s\S]*?_select_reviewed_context_wisdom_entry[\s\S]*?Today's reading brings a reviewed regional, economic, or practical lesson into GSN\./,
+  "Reviewed context lessons must have a bounded visible cadence and truthful selection explanation."
+);
+
+assertContains(
   "frontend/src/pages/DashboardPage.tsx",
   /debugId="dashboard\.market-wisdom\.open-focus-commitments"[\s\S]*?openDashboardRoute\([\s\S]*?`\$\{DASHBOARD_TARGETS\.DASHBOARD\}#focus-commitments`[\s\S]*?Open Focus Commitments/,
   "Market Wisdom Commitment Builder action must stay scoped to Dashboard Focus Commitments."
