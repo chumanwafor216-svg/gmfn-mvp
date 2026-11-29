@@ -83,14 +83,20 @@ assertContains(
 
 assertContains(
   "src/components/BackgroundSessionGuard.tsx",
-  /getAccessToken\(\)[\s\S]*setPrivacyCovered\(true\)[\s\S]*filePickerOpenRef\.current[\s\S]*sessionClosedRef\.current = true[\s\S]*clearAuthSession\(\)[\s\S]*document\.visibilityState === "hidden"[\s\S]*navigate\("\/login\?session=closed"/,
-  "Authenticated sessions must hide member data, clear local authentication on background exit, and require sign-in on return."
+  /(?=[\s\S]*const BACKGROUND_SESSION_GRACE_MS = 10 \* 60 \* 1_000;)(?=[\s\S]*setPrivacyCovered\(true\))(?=[\s\S]*window\.setTimeout\([\s\S]*closeExpiredBackgroundSession[\s\S]*BACKGROUND_SESSION_GRACE_MS)(?=[\s\S]*clearAuthSession\(\))(?=[\s\S]*document\.visibilityState === "hidden")(?=[\s\S]*cancelBackgroundTimer\(\))(?=[\s\S]*navigate\("\/login\?session=closed")/,
+  "Authenticated sessions must hide member data immediately, allow a bounded background return, and close only after the grace period."
+);
+
+assertNotContains(
+  "src/components/BackgroundSessionGuard.tsx",
+  /pagehide|clearAuthSession\(\)[\s\S]{0,300}visibilitychange/,
+  "Ordinary page hiding must not immediately destroy a valid sign-in."
 );
 
 assertContains(
-  "src/components/BackgroundSessionGuard.tsx",
-  /candidate instanceof HTMLInputElement[\s\S]*candidate\.type\.toLowerCase\(\) === "file"[\s\S]*document\.addEventListener\("click", markFilePicker, true\)/,
-  "The background guard must treat GSN file and camera pickers as internal actions rather than accidental app exits."
+  "src/pages/LoginPage.tsx",
+  /<form onSubmit=\{onSubmit\} autoComplete="on">[\s\S]*id="gsn-sign-in-identifier"[\s\S]*name="username"[\s\S]*autoComplete="username"[\s\S]*id="gsn-sign-in-password"[\s\S]*name="password"[\s\S]*autoComplete="current-password"/,
+  "Sign in must expose stable password-manager fields without storing credentials in GSN."
 );
 
 assertContains(

@@ -28,9 +28,28 @@ async function runPreparationCase(page, mode) {
         preload: "",
         muted: true,
         playsInline: true,
-        videoWidth: selectedMode === "low-resolution" ? 320 : selectedMode === "known-good" ? 576 : 0,
-        videoHeight: selectedMode === "low-resolution" ? 640 : selectedMode === "known-good" ? 1296 : 0,
-        duration: selectedMode === "known-good" ? 7 : selectedMode === "low-resolution" ? 5 : 0,
+        videoWidth:
+          selectedMode === "low-resolution"
+            ? 320
+            : selectedMode === "reported-portrait"
+              ? 570
+              : selectedMode === "known-good"
+                ? 576
+                : 0,
+        videoHeight:
+          selectedMode === "low-resolution"
+            ? 640
+            : selectedMode === "reported-portrait"
+              ? 1280
+              : selectedMode === "known-good"
+                ? 1296
+                : 0,
+        duration:
+          selectedMode === "known-good" || selectedMode === "reported-portrait"
+            ? 7
+            : selectedMode === "low-resolution"
+              ? 5
+              : 0,
         onloadedmetadata: null,
         onerror: null,
         set src(_value) {
@@ -54,7 +73,7 @@ async function runPreparationCase(page, mode) {
         maxBytes: 15 * 1024 * 1024,
         maxSourceBytes: 100 * 1024 * 1024,
         maxDurationSeconds: 12,
-        minShortEdge: 576,
+        minShortEdge: 540,
       });
       return {
         ok: true,
@@ -77,12 +96,23 @@ try {
   const page = await browser.newPage();
   await page.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 60_000 });
   const knownGood = await runPreparationCase(page, "known-good");
+  const reportedPortrait = await runPreparationCase(page, "reported-portrait");
   const delayedMetadata = await runPreparationCase(page, "delayed-metadata");
   const metadataError = await runPreparationCase(page, "metadata-error");
   const lowResolution = await runPreparationCase(page, "low-resolution");
 
   if (!knownGood.ok || !knownGood.sameFile || knownGood.requiresServerPreparation || knownGood.durationSeconds !== 7) {
     throw new Error(`Known-good video did not remain locally ready: ${JSON.stringify(knownGood)}`);
+  }
+  if (
+    !reportedPortrait.ok ||
+    !reportedPortrait.sameFile ||
+    reportedPortrait.requiresServerPreparation ||
+    reportedPortrait.durationSeconds !== 7
+  ) {
+    throw new Error(
+      `Reported 570x1280 portrait video was falsely rejected: ${JSON.stringify(reportedPortrait)}`
+    );
   }
   for (const result of [delayedMetadata, metadataError]) {
     if (!result.ok || !result.sameFile || !result.requiresServerPreparation || !/server|upload|publication/i.test(result.message)) {
@@ -97,6 +127,7 @@ try {
     ok: true,
     environment: "local Vite + Chromium browser metadata simulation",
     knownGood,
+    reportedPortrait,
     delayedMetadata,
     metadataError,
     lowResolution,

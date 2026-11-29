@@ -885,11 +885,238 @@ export default function ShopControlSpotlightWorkflow(props: ShopControlSpotlight
           <>
             <div style={innerCard("linear-gradient(180deg, #FFFFFF 0%, #F8FBFF 58%, #EAF4FF 100%)")}>
               <div style={sectionLabel()}>{labelWithIcon("megaphone", "Promote one item or offer")}</div>
-              <div style={{ marginTop: 8, color: "#0B1F33", fontSize: isCompact ? 21 : 24, fontWeight: 950, lineHeight: 1.1 }}>
-                Tell customers what you have.
+              <div style={{ marginTop: 8, color: "#0B1F33", fontSize: isCompact ? 24 : 30, fontWeight: 950, lineHeight: 1.08 }}>
+                Show customers your item first.
               </div>
-              <div style={{ marginTop: 8, ...helperText(), fontSize: 13 }}>
-                Add the item, a picture or short video, and how customers should contact you.
+              <div style={{ marginTop: 8, ...helperText(), fontSize: isCompact ? 14 : 15 }}>
+                A picture or short video helps customers understand the item faster.
+              </div>
+
+              <div
+                data-spotlight-compact-composer="media-first"
+                style={{
+                  marginTop: 14,
+                  borderRadius: 22,
+                  border: "1px solid rgba(13,95,168,0.18)",
+                  background: "linear-gradient(145deg, rgba(255,252,242,0.98) 0%, rgba(242,250,255,0.98) 52%, rgba(238,255,251,0.98) 100%)",
+                  padding: isCompact ? 10 : 14,
+                  boxShadow: "0 16px 32px rgba(6,24,39,0.08), inset 0 1px 0 rgba(255,255,255,0.96)",
+                }}
+              >
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: isCompact ? "minmax(0, 1.15fr) minmax(118px, 0.85fr)" : "minmax(0, 1.3fr) minmax(190px, 0.7fr)",
+                    gap: 10,
+                    alignItems: "stretch",
+                  }}
+                >
+                  <div
+                    style={{
+                      minWidth: 0,
+                      minHeight: isCompact ? 142 : 190,
+                      borderRadius: 18,
+                      overflow: "hidden",
+                      border: "1px solid rgba(184,137,45,0.30)",
+                      background: "linear-gradient(180deg, #102A43 0%, #071B2D 100%)",
+                    }}
+                  >
+                    {previewHasMedia ? (
+                      <SpotlightMediaFrame
+                        imageUrl={resolvedPreviewImageUrl}
+                        videoUrl={resolvedPreviewVideoUrl}
+                        videoPoster={resolvedPreviewImageUrl}
+                        alt="Your Spotlight draft media"
+                        frameStyle={{
+                          width: "100%",
+                          height: isCompact ? 142 : 190,
+                          minHeight: isCompact ? 142 : 190,
+                          borderRadius: 18,
+                          background: "transparent",
+                        }}
+                        mediaStyle={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        contentPadding={0}
+                        showVideoControls={Boolean(resolvedPreviewVideoUrl)}
+                        autoPlayVideo={false}
+                        mutedVideo={false}
+                        loopVideo={false}
+                        maxVideoSeconds={spotlightPilotMaxVideoSeconds}
+                        fallback={
+                          <div
+                            style={{
+                              minHeight: isCompact ? 142 : 190,
+                              display: "grid",
+                              placeItems: "center",
+                              padding: 14,
+                              color: "#FFFFFF",
+                              textAlign: "center",
+                              fontSize: 12,
+                              fontWeight: 850,
+                            }}
+                          >
+                            Your media is saved. Check it again before publishing.
+                          </div>
+                        }
+                      />
+                    ) : (
+                      <div
+                        data-spotlight-media-empty="true"
+                        style={{
+                          minHeight: isCompact ? 142 : 190,
+                          display: "grid",
+                          placeItems: "center",
+                          padding: 14,
+                          color: "#F8FBFF",
+                          textAlign: "center",
+                        }}
+                      >
+                        <div>
+                          <GsnLegacyIcon name="image" size={isCompact ? 34 : 42} />
+                          <div style={{ marginTop: 8, fontSize: 12, fontWeight: 900, lineHeight: 1.35 }}>
+                            Your picture or video will appear here.
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: "grid", gap: 10, alignContent: "center", minWidth: 0 }}>
+                    <StableButton
+                      type="button"
+                      kind={spotlightImageFile ? "primary" : "secondary"}
+                      onClick={() => {
+                        setSpotlightMediaChoice(spotlightVideoFile ? "both" : "image");
+                        const input = document.getElementById("shop-control-spotlight-image-file") as HTMLInputElement | null;
+                        if (input) {
+                          input.value = "";
+                          input.click();
+                        }
+                      }}
+                      disabled={preparingSpotlightImage || creatingSpotlight}
+                      busy={preparingSpotlightImage}
+                      busyLabel="Preparing..."
+                      fullWidth
+                      debugId="shop-control.spotlight.media.image"
+                    >
+                      {labelWithIcon("image", spotlightImageFile ? "Picture ready" : "Add picture")}
+                    </StableButton>
+                    <StableButton
+                      type="button"
+                      kind={spotlightVideoFile ? "primary" : "secondary"}
+                      onClick={() => {
+                        setSpotlightMediaChoice(spotlightImageFile ? "both" : "video");
+                        const input = document.getElementById("shop-control-spotlight-video-file") as HTMLInputElement | null;
+                        if (input) {
+                          input.value = "";
+                          input.click();
+                        }
+                      }}
+                      disabled={preparingSpotlightVideo || creatingSpotlight}
+                      busy={preparingSpotlightVideo}
+                      busyLabel="Preparing..."
+                      fullWidth
+                      debugId="shop-control.spotlight.media.video"
+                    >
+                      {labelWithIcon("video", spotlightVideoFile ? "Video ready" : "Add video")}
+                    </StableButton>
+                  </div>
+                </div>
+
+                <div style={{ marginTop: 9, ...helperText(), fontSize: 12 }}>
+                  Use good light, hold the phone steady, and keep the item in view. GSN uses the first 10 seconds of a video.
+                </div>
+                {spotlightMediaFeedback ? (
+                  <div
+                    data-spotlight-media-feedback={spotlightMediaFeedback.tone}
+                    style={{ marginTop: 10, ...noticeCard(spotlightMediaFeedback.tone) }}
+                  >
+                    {spotlightMediaFeedback.text}
+                  </div>
+                ) : null}
+                <input
+                  id="shop-control-spotlight-image-file"
+                  key={spotlightImageInputKey}
+                  type="file"
+                  data-gmfn-action-root="true"
+                  data-cta-id="shop-control.spotlight.image-file"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/jpg,image/png,image/webp"
+                  aria-disabled={preparingSpotlightImage || creatingSpotlight || undefined}
+                  onClick={(e) => {
+                    if (preparingSpotlightImage || creatingSpotlight) {
+                      e.preventDefault();
+                      showNotice("info", "GSN is still preparing the current Spotlight media.");
+                    }
+                  }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    void handleSpotlightImagePicked(file);
+                  }}
+                  style={{ display: "none" }}
+                />
+                <input
+                  id="shop-control-spotlight-video-file"
+                  key={spotlightVideoInputKey}
+                  type="file"
+                  data-gmfn-action-root="true"
+                  data-cta-id="shop-control.spotlight.video-file"
+                  accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime,video/mov"
+                  aria-disabled={preparingSpotlightVideo || creatingSpotlight || undefined}
+                  onClick={(e) => {
+                    if (preparingSpotlightVideo || creatingSpotlight) {
+                      e.preventDefault();
+                      showNotice("info", "GSN is still preparing the current Spotlight media.");
+                    }
+                  }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    void handleSpotlightVideoPicked(file);
+                  }}
+                  style={{ display: "none" }}
+                />
+                {spotlightHasImage || spotlightHasVideo ? (
+                  <>
+                    <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      {spotlightImageFile ? (
+                        <span style={badge(true)}>
+                          {labelWithIcon("check", <>Picture - {formatFileSize(spotlightImageFile.size)}</>)}
+                        </span>
+                      ) : null}
+                      {spotlightVideoFile ? (
+                        <span style={badge(true)}>
+                          {labelWithIcon("check", <>Video - {formatFileSize(spotlightVideoFile.size)}</>)}
+                          {spotlightVideoDurationSeconds != null
+                            ? ` - ${spotlightVideoDurationSeconds.toFixed(1)}s`
+                            : ""}
+                        </span>
+                      ) : null}
+                      {spotlightHasImage && !spotlightImageFile ? (
+                        <span style={badge(true)}>{labelWithIcon("check", "Saved picture ready")}</span>
+                      ) : null}
+                      {spotlightHasVideo && !spotlightVideoFile ? (
+                        <span style={badge(true)}>{labelWithIcon("check", "Saved video ready")}</span>
+                      ) : null}
+                    </div>
+                    {shop?.id ? (
+                      <SpotlightValueCoach
+                        shopId={Number(shop.id)}
+                        productName={spotlightProductName}
+                        productDescription={spotlightSelectedProduct?.description}
+                        commercialGoal={spotlightMessage}
+                        mediaKind={
+                          spotlightHasImage && spotlightHasVideo
+                            ? "both"
+                            : spotlightHasVideo
+                              ? "video"
+                              : "picture"
+                        }
+                        learningSignal={spotlightLearningSignal}
+                        setCommercialGoal={setSpotlightMessage}
+                        onDraftWordsChanged={() => setSpotlightFinishedVideoUrl("")}
+                        isCompact={isCompact}
+                      />
+                    ) : null}
+                  </>
+                ) : null}
               </div>
 
               {shop?.id && !correctionHoldActive ? (
@@ -1026,175 +1253,12 @@ export default function ShopControlSpotlightWorkflow(props: ShopControlSpotlight
                 </div>
               </div>
 
-              <div
-                style={{
-                  marginTop: 14,
-                  borderRadius: 20,
-                  border: "1px solid rgba(13,95,168,0.14)",
-                  background: "linear-gradient(180deg, #FFFFFF 0%, #F2F8FF 100%)",
-                  padding: isCompact ? 12 : 14,
-                  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.92)",
-                }}
-              >
-                <div style={sectionLabel()}>{labelWithIcon("image", "Add a picture or short video")}</div>
-                <div style={{ marginTop: 7, ...helperText(), fontSize: 13 }}>
-                  Choose what helps customers understand the item fastest.
-                </div>
-                <div style={{ marginTop: 7, ...helperText(), fontSize: 12 }}>
-                  For video: use good light, hold the phone steady and keep the item in view. GSN uses the first 10 seconds.
-                </div>
-                {spotlightMediaFeedback ? (
-                  <div
-                    data-spotlight-media-feedback={spotlightMediaFeedback.tone}
-                    style={{
-                      marginTop: 10,
-                      ...noticeCard(spotlightMediaFeedback.tone),
-                    }}
-                  >
-                    {spotlightMediaFeedback.text}
-                  </div>
-                ) : null}
-                <div
-                  style={{
-                    marginTop: 12,
-                    display: "grid",
-                    gridTemplateColumns: isCompact ? "1fr 1fr" : "repeat(2, minmax(160px, 1fr))",
-                    gap: 10,
-                  }}
-                >
-                  <StableButton
-                    type="button"
-                    kind={spotlightImageFile ? "primary" : "secondary"}
-                    onClick={() => {
-                      setSpotlightMediaChoice(spotlightVideoFile ? "both" : "image");
-                      const input = document.getElementById("shop-control-spotlight-image-file") as HTMLInputElement | null;
-                      if (input) {
-                        input.value = "";
-                        input.click();
-                      }
-                    }}
-                    disabled={preparingSpotlightImage || creatingSpotlight}
-                    busy={preparingSpotlightImage}
-                    busyLabel="Preparing..."
-                    fullWidth
-                    debugId="shop-control.spotlight.media.image"
-                  >
-                    {labelWithIcon("image", spotlightImageFile ? "Picture ready" : "Add picture")}
-                  </StableButton>
-                  <StableButton
-                    type="button"
-                    kind={spotlightVideoFile ? "primary" : "secondary"}
-                    onClick={() => {
-                      setSpotlightMediaChoice(spotlightImageFile ? "both" : "video");
-                      const input = document.getElementById("shop-control-spotlight-video-file") as HTMLInputElement | null;
-                      if (input) {
-                        input.value = "";
-                        input.click();
-                      }
-                    }}
-                    disabled={preparingSpotlightVideo || creatingSpotlight}
-                    busy={preparingSpotlightVideo}
-                    busyLabel="Preparing..."
-                    fullWidth
-                    debugId="shop-control.spotlight.media.video"
-                  >
-                    {labelWithIcon("video", spotlightVideoFile ? "Video ready" : "Add video")}
-                  </StableButton>
-                </div>
-                <input
-                  id="shop-control-spotlight-image-file"
-                  key={spotlightImageInputKey}
-                  type="file"
-                  data-gmfn-action-root="true"
-                  data-cta-id="shop-control.spotlight.image-file"
-                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/jpg,image/png,image/webp"
-                  aria-disabled={preparingSpotlightImage || creatingSpotlight || undefined}
-                  onClick={(e) => {
-                    if (preparingSpotlightImage || creatingSpotlight) {
-                      e.preventDefault();
-                      showNotice("info", "GSN is still preparing the current spotlight media.");
-                    }
-                  }}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] || null;
-                    void handleSpotlightImagePicked(file);
-                  }}
-                  style={{ display: "none" }}
-                />
-                <input
-                  id="shop-control-spotlight-video-file"
-                  key={spotlightVideoInputKey}
-                  type="file"
-                  data-gmfn-action-root="true"
-                  data-cta-id="shop-control.spotlight.video-file"
-                  accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime,video/mov"
-                  aria-disabled={preparingSpotlightVideo || creatingSpotlight || undefined}
-                  onClick={(e) => {
-                    if (preparingSpotlightVideo || creatingSpotlight) {
-                      e.preventDefault();
-                      showNotice("info", "GSN is still preparing the current spotlight media.");
-                    }
-                  }}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] || null;
-                    void handleSpotlightVideoPicked(file);
-                  }}
-                  style={{ display: "none" }}
-                />
-                {spotlightHasImage || spotlightHasVideo ? (
-                  <>
-                    <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                      {spotlightImageFile ? (
-                        <span style={badge(true)}>
-                          {labelWithIcon("check", <>Picture - {formatFileSize(spotlightImageFile.size)}</>)}
-                        </span>
-                      ) : null}
-                      {spotlightVideoFile ? (
-                        <span style={badge(true)}>
-                          {labelWithIcon("check", <>Video - {formatFileSize(spotlightVideoFile.size)}</>)}
-                          {spotlightVideoDurationSeconds != null
-                            ? ` - ${spotlightVideoDurationSeconds.toFixed(1)}s`
-                            : ""}
-                        </span>
-                      ) : null}
-                      {spotlightHasImage && !spotlightImageFile ? (
-                        <span style={badge(true)}>
-                          {labelWithIcon('check', 'Saved picture ready')}
-                        </span>
-                      ) : null}
-                      {spotlightHasVideo && !spotlightVideoFile ? (
-                        <span style={badge(true)}>
-                          {labelWithIcon('check', 'Saved video ready')}
-                        </span>
-                      ) : null}
-                    </div>
-                    {shop?.id ? (
-                      <SpotlightValueCoach
-                        shopId={Number(shop.id)}
-                        productName={spotlightProductName}
-                        productDescription={spotlightSelectedProduct?.description}
-                        commercialGoal={spotlightMessage}
-                        mediaKind={
-                          spotlightHasImage && spotlightHasVideo
-                            ? "both"
-                            : spotlightHasVideo
-                              ? "video"
-                              : "picture"
-                        }
-                        learningSignal={spotlightLearningSignal}
-                        setCommercialGoal={setSpotlightMessage}
-                        onDraftWordsChanged={() => setSpotlightFinishedVideoUrl("")}
-                        isCompact={isCompact}
-                      />
-                    ) : null}
-                  </>
-                ) : null}
-              </div>
+              {/* Media preparation, recovery and coaching remain in the media-first stage above. */}
 
               <div style={{ marginTop: 14 }}>
-                <div style={sectionLabel()}>{labelWithIcon("pen", "Add a short description and next step")}</div>
+                <div style={sectionLabel()}>{labelWithIcon("pen", "How should customers contact you?")}</div>
                 <div style={{ marginTop: 7, ...helperText(), fontSize: 13 }}>
-                  How should customers contact you? Say what customers should understand, then give one simple next step.
+                  Give customers one simple next step. Keep the message short and truthful.
                 </div>
                 <textarea
                   id="shop-control-spotlight-customer-message"
@@ -1210,19 +1274,7 @@ export default function ShopControlSpotlightWorkflow(props: ShopControlSpotlight
                 style={{
                   marginTop: 12,
                   ...controlGrid(isCompact, 150),
-                  ...(isCompact
-                    ? {
-                        position: "sticky",
-                        top: 68,
-                        zIndex: 8,
-                        padding: 8,
-                        borderRadius: 18,
-                        border: "1px solid rgba(13,95,168,0.14)",
-                        background: "rgba(248,251,255,0.96)",
-                        boxShadow: "0 12px 26px rgba(6,24,39,0.14)",
-                        backdropFilter: "blur(12px)",
-                      }
-                    : {}),
+                  paddingTop: 2,
                 }}
               >
                 <PrimaryButton

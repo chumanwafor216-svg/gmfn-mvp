@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { clearAuthSession, getAccessToken } from "../lib/authSession";
 import { gmfnBrand } from "../styles/gmfnBrand";
 
-const FILE_PICKER_RELEASE_MS = 1_500;
+const BACKGROUND_SESSION_GRACE_MS = 10 * 60 * 1_000;
 
 type ReturnLocation = {
   pathname: string;
@@ -20,17 +20,6 @@ function currentReturnLocation(): ReturnLocation {
   };
 }
 
-function isFilePickerTrigger(event: Event): boolean {
-  const path =
-    typeof event.composedPath === "function" ? event.composedPath() : [];
-
-  return path.some(
-    (candidate) =>
-      candidate instanceof HTMLInputElement &&
-      candidate.type.toLowerCase() === "file"
-  );
-}
-
 function announceSessionChange(): void {
   try {
     window.dispatchEvent(new CustomEvent("GSN_AUTH_SESSION_CHANGED"));
@@ -44,8 +33,7 @@ export default function BackgroundSessionGuard() {
   const navigate = useNavigate();
   const [privacyCovered, setPrivacyCovered] = useState(false);
   const sessionClosedRef = useRef(false);
-  const filePickerOpenRef = useRef(false);
-  const filePickerReleaseTimerRef = useRef<number | null>(null);
+  const backgroundTimerRef = useRef<number | null>(null);
   const returnLocationRef = useRef<ReturnLocation>(currentReturnLocation());
 
   useEffect(() => {
@@ -57,53 +45,41 @@ export default function BackgroundSessionGuard() {
   }, [location.hash, location.pathname, location.search]);
 
   useEffect(() => {
-    const releaseFilePicker = () => {
-      filePickerOpenRef.current = false;
-      if (filePickerReleaseTimerRef.current !== null) {
-        window.clearTimeout(filePickerReleaseTimerRef.current);
-        filePickerReleaseTimerRef.current = null;
-      }
+    const cancelBackgroundTimer = () => {
+      if (backgroundTimerRef.current === null) return;
+      window.clearTimeout(backgroundTimerRef.current);
+      backgroundTimerRef.current = null;
     };
 
-    const markFilePicker = (event: Event) => {
-      if (!isFilePickerTrigger(event)) return;
-
-      filePickerOpenRef.current = true;
-      if (filePickerReleaseTimerRef.current !== null) {
-        window.clearTimeout(filePickerReleaseTimerRef.current);
-      }
-      filePickerReleaseTimerRef.current = window.setTimeout(() => {
-        if (document.visibilityState === "visible") {
-          releaseFilePicker();
-        }
-      }, FILE_PICKER_RELEASE_MS);
-    };
-
-    const closeAuthenticatedSession = () => {
-      if (!getAccessToken()) return;
-
-      setPrivacyCovered(true);
-      returnLocationRef.current = currentReturnLocation();
-
-      if (filePickerOpenRef.current) return;
+    const closeExpiredBackgroundSession = () => {
+      backgroundTimerRef.current = null;
+      if (document.visibilityState !== "hidden" || !getAccessToken()) return;
 
       sessionClosedRef.current = true;
       clearAuthSession();
       announceSessionChange();
     };
 
+    const protectBackgroundSession = () => {
+      if (!getAccessToken()) return;
+
+      setPrivacyCovered(true);
+      returnLocationRef.current = currentReturnLocation();
+      cancelBackgroundTimer();
+      backgroundTimerRef.current = window.setTimeout(
+        closeExpiredBackgroundSession,
+        BACKGROUND_SESSION_GRACE_MS
+      );
+    };
+
     const handleVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
-        closeAuthenticatedSession();
+        protectBackgroundSession();
         return;
       }
 
+      cancelBackgroundTimer();
       setPrivacyCovered(false);
-
-      if (filePickerOpenRef.current) {
-        releaseFilePicker();
-        return;
-      }
 
       if (!sessionClosedRef.current) return;
 
@@ -114,21 +90,11 @@ export default function BackgroundSessionGuard() {
       });
     };
 
-    const handlePageHide = () => {
-      closeAuthenticatedSession();
-    };
-
-    document.addEventListener("click", markFilePicker, true);
     document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("pagehide", handlePageHide);
 
     return () => {
-      document.removeEventListener("click", markFilePicker, true);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("pagehide", handlePageHide);
-      if (filePickerReleaseTimerRef.current !== null) {
-        window.clearTimeout(filePickerReleaseTimerRef.current);
-      }
+      cancelBackgroundTimer();
     };
   }, [navigate]);
 
@@ -190,7 +156,8 @@ export default function BackgroundSessionGuard() {
             lineHeight: 1.6,
           }}
         >
-          Return to GSN to sign in again.
+          Return within 10 minutes to continue. GSN will still check that your
+          sign-in is valid.
         </div>
       </div>
     </div>

@@ -1386,7 +1386,7 @@ export default function LoginPage() {
             <div style={{ marginBottom: 16, ...noticeStyle("success") }}>{msg}</div>
           ) : null}
 
-          <form onSubmit={onSubmit}>
+          <form onSubmit={onSubmit} autoComplete="on">
             <div
               style={{
                 borderRadius: 26,
@@ -1423,11 +1423,16 @@ export default function LoginPage() {
                   }}
                 >
                   <input
+                    id="gsn-sign-in-identifier"
+                    name="username"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     aria-label="Phone number, email, or GSN ID"
                     placeholder="Enter phone, email, or GSN ID"
                     autoComplete="username"
+                    inputMode="text"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     style={{
                       ...inputStyle(),
                       border: "none",
@@ -1457,6 +1462,8 @@ export default function LoginPage() {
                   }}
                 >
                   <input
+                    id="gsn-sign-in-password"
+                    name="password"
                     type={passwordVisible ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}

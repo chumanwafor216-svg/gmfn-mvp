@@ -2618,6 +2618,22 @@ Rules:
   video before opening the required review. Recoverable blockers explain the
   first fix on tap, and review retains one explicit final `Publish now` action.
   This changes no media, quota, permission, payment, serving or pacing contract.
+- Founder-approved 2026-11-29 media-first compact composer refinement: the
+  existing Free Spotlight workflow begins with one truthful owner-media area,
+  followed by the existing Shop-product link, item, price/detail and customer
+  contact fields. `Add picture` and `Add video` reuse the existing preparation
+  controls; no example product image may be presented as the owner's draft.
+  Guided coaching, product creation/return, correction hold, video options,
+  Natural Finish, sound, review, final publication and the separate Shop Reel
+  remain reachable. The phone action area must stay above the authenticated
+  bottom navigation and must not become a content-covering sticky bar.
+- Founder-approved 2026-11-29 Spotlight portrait-video correction: a proven
+  short edge of 540 pixels or more is acceptable for Spotlight preparation.
+  This accepts the reported 570 x 1280 portrait class without inventing image
+  detail, while genuinely smaller sources such as 320 x 640 remain rejected.
+  The server remains authoritative when browser metadata is delayed, missing
+  or unsupported, and all existing duration, aspect, source-size, preview and
+  no-publication-before-review rules remain in force.
 
 
 Additional Community Domain lifecycle responsibility:

@@ -235,9 +235,9 @@ for (const action of actions) {
 const expectedActionOrder = [
   "shop-control.spotlight.setup.continue",
   "shop-control.spotlight.setup.cancel",
-  "shop-control.spotlight.add-product",
   "shop-control.spotlight.media.image",
   "shop-control.spotlight.media.video",
+  "shop-control.spotlight.add-product",
   "shop-control.spotlight.upload.preview",
   "shop-control.spotlight.upload.cancel",
   "shop-control.spotlight.preview.publish",
@@ -463,7 +463,7 @@ assertShopContains(
     "Shop Control must keep the rich owner-facing live Spotlight frame with public preview and the approved correction/permanent-withdrawal actions."
   );
 assertShopContains(
-  /Tell customers what you have\.[\s\S]*?What are you selling\?[\s\S]*?Add a picture or short video[\s\S]*?debugId="shop-control\.spotlight\.media\.image"[\s\S]*?Add picture[\s\S]*?debugId="shop-control\.spotlight\.media\.video"[\s\S]*?Add video[\s\S]*?id="shop-control-spotlight-image-file"[\s\S]*?data-cta-id="shop-control\.spotlight\.image-file"[\s\S]*?id="shop-control-spotlight-video-file"[\s\S]*?data-cta-id="shop-control\.spotlight\.video-file"[\s\S]*?How should customers contact you\?/,
+  /Show customers your item first\.[\s\S]*?A picture or short video helps customers understand the item faster\.[\s\S]*?data-spotlight-compact-composer="media-first"[\s\S]*?debugId="shop-control\.spotlight\.media\.image"[\s\S]*?Add picture[\s\S]*?debugId="shop-control\.spotlight\.media\.video"[\s\S]*?Add video[\s\S]*?id="shop-control-spotlight-image-file"[\s\S]*?data-cta-id="shop-control\.spotlight\.image-file"[\s\S]*?id="shop-control-spotlight-video-file"[\s\S]*?data-cta-id="shop-control\.spotlight\.video-file"[\s\S]*?What are you selling\?[\s\S]*?How should customers contact you\?/,
   "Shop Control free Spotlight must keep one plain-language media-first flow with item, media, bounded coaching, description and customer-next-step guidance."
 );
 assertShopContains(

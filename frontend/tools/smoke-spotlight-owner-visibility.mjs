@@ -1402,16 +1402,22 @@ async function testSpotlightPrivacyOnBackground(browser, baseUrl) {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await page.waitForURL(/\/login\?session=closed$/, { timeout: 10_000 });
-  await page.getByText('Sign in to GSN', { exact: true }).waitFor({
-    state: 'visible',
-    timeout: 10_000,
+  await page.locator('[data-gsn-background-session-cover="active"]').waitFor({
+    state: 'detached',
+    timeout: 5_000,
   });
+  if (!new URL(page.url()).pathname.startsWith('/shop/')) {
+    throw new Error(`Short background return left the exact Shop route: ${page.url()}`);
+  }
+  const retainedSession = await page.evaluate(() => localStorage.getItem('access_token'));
+  if (!retainedSession) {
+    throw new Error('Short background return cleared the stored session before the grace period.');
+  }
   if (
     scenario.qualifyCalls !== beforeBackground.qualifyCalls ||
     scenario.impressionCalls !== beforeBackground.impressionCalls
   ) {
-    throw new Error('Spotlight counted exposure while returning through the privacy sign-in gate.');
+    throw new Error('Spotlight counted exposure while returning through the privacy cover.');
   }
   await context.close();
   return scenario;

@@ -2784,3 +2784,27 @@ retryable failure. Calling that event an untranscribable recording was
 misleading. The correction preserves the exact provider failure class, keeps
 the recording available and offers an explicit retry without weakening unknown
 outcome or duplicate-submission protection.
+
+47.7 Calm mobile return and truthful Spotlight preparation
+
+Recorded: 29 November 2026
+Decision status: Agreed by the founder for local implementation.
+Implementation status: Implemented and focused-verified locally; not deployed.
+
+GSN should protect a hidden phone screen immediately without treating every
+short app switch as abandonment. The privacy cover therefore appears as soon
+as the app is hidden, while a valid signed-in route may resume for up to ten
+minutes. After that bounded grace period, or whenever the server rejects the
+session, the member signs in again and returns through the existing safe
+continuation. The global token lifetime remains unchanged.
+
+Sign-in fields use stable password-manager semantics so the member's phone or
+browser can offer to remember the GSN ID and password. GSN does not store the
+raw password on the device and cannot promise that every password manager will
+save it.
+
+The Free Spotlight composer now follows the approved media-first order without
+removing the established product, coaching, preparation, correction, review,
+Shop Reel or publication capabilities. A 570 x 1280 portrait video is no longer
+falsely rejected by the Spotlight-only short-edge rule; genuinely small media
+still fails, and accepted preparation is not publication or exposure.

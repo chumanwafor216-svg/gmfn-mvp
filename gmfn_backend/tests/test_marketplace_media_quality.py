@@ -26,6 +26,8 @@ from app.services.marketplace_media_quality_service import (
     MIN_VIDEO_FPS,
     MIN_VIDEO_SHORT_EDGE,
     SHOP_REEL_BRAND_SEGMENT_SECONDS,
+    SPOTLIGHT_MAX_VIDEO_LONG_EDGE,
+    SPOTLIGHT_MIN_VIDEO_SHORT_EDGE,
     MediaQualityError,
     VideoFinishProfile,
     VideoInspection,
@@ -245,6 +247,23 @@ def test_quality_gate_accepts_usable_576x1296_social_portrait(tmp_path: Path):
     assert output.is_file()
     assert result.output.short_edge >= MIN_VIDEO_SHORT_EDGE
     assert result.output.long_edge <= 1280
+
+
+def test_quality_gate_accepts_reported_570x1280_spotlight_portrait(tmp_path: Path):
+    source = _make_video(tmp_path / "reported-spotlight-portrait.mp4", size="570x1280")
+    output = tmp_path / "qv1_reported_spotlight_portrait.mp4"
+
+    result = normalize_marketplace_video(
+        source,
+        output,
+        delivery_profile="spotlight",
+    )
+
+    assert output.is_file()
+    assert result.source.width == 570
+    assert result.source.height == 1280
+    assert result.output.short_edge >= SPOTLIGHT_MIN_VIDEO_SHORT_EDGE
+    assert result.output.long_edge <= SPOTLIGHT_MAX_VIDEO_LONG_EDGE
 
 
 def test_quality_gate_rejects_extra_wide_video(tmp_path: Path):
