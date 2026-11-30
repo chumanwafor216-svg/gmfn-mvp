@@ -1,3 +1,10 @@
+# 2026-11-30 - Community Announcement neon hierarchy
+
+- The existing unified Community Announcement composer now uses the shared authenticated cyan-violet neon frame around one dominant white writing surface.
+- Paperclip options retain every approved capability and now use restrained colour families for faster recognition: media violet, document blue, poll gold, availability green, duration rose, QR violet, public link cyan and settings slate.
+- Continue and the enabled final publication action carry the stronger neon emphasis. Disabled publication remains visually quiet; Cancel and all posting/review behavior remain unchanged.
+- No Event or Location option was added, because those standalone actions have no approved announcement contract. Routes, permissions, upload rules, voice recording, poll accounting, QR privacy and submission idempotency are unchanged.
+- Validation passes: the Community Announcement contract audit, notice-board phone audit, Community Home phone-button audit, the corrected 390x844 Community Home browser smoke (including six or more distinct attachment colour families and successful post payload), git diff --check, and the production build with 353 modules. Screenshot proof: C:\tmp\gmfn-community-home\community-notice-attachments-neon-390x844.png.
 # 2026-11-30 - Legacy share now carries the member's GSN Shop first
 
 - Owner approved a Shop-to-Legacy share order: the existing public GSN Shop

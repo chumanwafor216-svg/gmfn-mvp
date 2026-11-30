@@ -687,7 +687,34 @@ async function run() {
 
     const longNotice = Array.from({ length: 74 }, () => "word").join(" ");
     await composerDialog.locator("textarea").first().fill(longNotice);
-    await composerDialog.locator('[data-cta-id="community-notice-modal.poll-toggle"]').click();
+    await composerDialog.locator('[data-cta-id="community-notice-modal.attachment-toggle"]').click();
+    const attachmentMenu = composerDialog.locator(
+      '[data-debug-id="community-notice-modal.attachment-menu"]'
+    );
+    await attachmentMenu.waitFor({ state: "visible", timeout: 30000 });
+    const neonPresentation = await composerDialog.evaluate((dialog) => {
+      const dialogStyle = window.getComputedStyle(dialog.firstElementChild || dialog);
+      const optionColors = Array.from(
+        dialog.querySelectorAll('[data-debug-id="community-notice-modal.attachment-menu"] button span[aria-hidden="true"]')
+      ).map((element) => window.getComputedStyle(element).color);
+      return {
+        frameShadow: dialogStyle.boxShadow,
+        optionColorCount: new Set(optionColors).size,
+      };
+    });
+    if (
+      !neonPresentation.frameShadow.includes("rgba") ||
+      neonPresentation.optionColorCount < 6
+    ) {
+      console.error("Community Announcement neon hierarchy is not visually distinct.", neonPresentation);
+      process.exitCode = 1;
+      return;
+    }
+    await composerPage.screenshot({
+      path: join(screenshotDir, "community-notice-attachments-neon-390x844.png"),
+      fullPage: false,
+    });
+    await composerDialog.locator('[data-cta-id="community-notice-modal.add-poll"]').click();
     const anyoneWithLinkButton = composerDialog.getByRole("button", { name: "Anyone with the link", exact: true });
     await anyoneWithLinkButton.click();
     if ((await anyoneWithLinkButton.getAttribute("aria-pressed")) !== "true") {
@@ -698,17 +725,14 @@ async function run() {
     await composerDialog.getByLabel("Poll choice 1").fill("Friday");
     await composerDialog.getByLabel("Poll choice 2").fill("Saturday");
 
-    const settingsSummary = composerDialog.locator(
-      '[data-debug-id="community-notice-modal.settings-summary"]'
-    );
-    if (
-      await settingsSummary.evaluate((element) => element.hasAttribute("open"))
-    ) {
-      console.error("Community Notice technical settings were open by default.");
+    const hiddenSettingsCount = await composerDialog
+      .locator('[data-debug-id="community-notice-modal.settings-summary"]')
+      .count();
+    if (hiddenSettingsCount !== 0) {
+      console.error("Community Notice settings appeared without being selected.");
       process.exitCode = 1;
       return;
-    }
-    await composerDialog
+    }    await composerDialog
       .locator('[data-debug-id="community-notice-modal.compact-preview-note"]')
       .waitFor({ state: "visible", timeout: 30000 });
     await composerDialog

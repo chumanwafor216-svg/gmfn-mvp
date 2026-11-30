@@ -19,6 +19,10 @@ import {
   prepareSpotlightImageFile,
   prepareSpotlightVideoFile,
 } from "../lib/spotlightMediaPrep";
+import {
+  authenticatedStaticNeonAction,
+  authenticatedStaticNeonFrame,
+} from "../design/authenticatedNeon";
 
 type NoticeAttachmentKind = "link" | "video" | "poster" | "document";
 type CommunityNoticeModalMode = "notice" | "market_need_pulse";
@@ -142,7 +146,7 @@ function AttachmentOptionIcon({ kind }: { kind: AttachmentOptionIconKind }) {
     strokeLinejoin: "round" as const,
   };
   return (
-    <span style={attachmentOptionIconStyle} aria-hidden="true">
+    <span style={attachmentOptionIconStyle(kind)} aria-hidden="true">
       <svg width="23" height="23" viewBox="0 0 24 24" fill="none">
         {kind === "media" ? (
           <>
@@ -636,39 +640,39 @@ export default function CommunityNoticeModal({
           <div style={attachmentMenuStyle} data-debug-id="community-notice-modal.attachment-menu">
             <div style={attachmentMenuTitleStyle}>Add to announcement</div>
             <div style={attachmentMenuGridStyle}>
-              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-media" onClick={() => openComposerPanel("media")}>
+              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle("media")} debugId="community-notice-modal.add-media" onClick={() => openComposerPanel("media")}>
                 <AttachmentOptionIcon kind="media" />
                 <span>Photo / video</span>
               </StableButton>
-              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-document" onClick={() => openComposerPanel("document")}>
+              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle("document")} debugId="community-notice-modal.add-document" onClick={() => openComposerPanel("document")}>
                 <AttachmentOptionIcon kind="document" />
                 <span>Document</span>
               </StableButton>
-              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-poll" onClick={() => openComposerPanel("poll")}>
+              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle("poll")} debugId="community-notice-modal.add-poll" onClick={() => openComposerPanel("poll")}>
                 <AttachmentOptionIcon kind="poll" />
                 <span>Choice poll</span>
               </StableButton>
               {!isReviewSubmission ? (
-                <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-availability" onClick={() => openComposerPanel("availability")}>
+                <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle("availability")} debugId="community-notice-modal.add-availability" onClick={() => openComposerPanel("availability")}>
                   <AttachmentOptionIcon kind="availability" />
                   <span>Ask availability</span>
                 </StableButton>
               ) : null}
-              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-duration" onClick={() => openComposerPanel("duration")}>
+              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle("duration")} debugId="community-notice-modal.add-duration" onClick={() => openComposerPanel("duration")}>
                 <AttachmentOptionIcon kind="duration" />
                 <span>Board duration</span>
               </StableButton>
               {!isReviewSubmission ? (
-                <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-public-qr" onClick={() => openComposerPanel("public")}>
+                <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle("qr")} debugId="community-notice-modal.add-public-qr" onClick={() => openComposerPanel("public")}>
                   <AttachmentOptionIcon kind="qr" />
                   <span>Public QR</span>
                 </StableButton>
               ) : null}
-              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-link" onClick={() => openComposerPanel("link")}>
+              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle("link")} debugId="community-notice-modal.add-link" onClick={() => openComposerPanel("link")}>
                 <AttachmentOptionIcon kind="link" />
                 <span>Public link</span>
               </StableButton>
-              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle} debugId="community-notice-modal.add-settings" onClick={() => openComposerPanel("settings")}>
+              <StableButton type="button" kind="secondary" stableHeight={58} style={attachmentMenuItemStyle("settings")} debugId="community-notice-modal.add-settings" onClick={() => openComposerPanel("settings")}>
                 <AttachmentOptionIcon kind="settings" />
                 <span>Notice settings</span>
               </StableButton>
@@ -1203,6 +1207,7 @@ export default function CommunityNoticeModal({
             stableHeight={48}
             kind="primary"
             fullWidth
+            style={blocked ? undefined : postButtonStyle}
           >
             {isMarketNeedPulse ? "Ask Community" : isReviewSubmission ? "Submit record" : "Post notice"}
           </StableButton>
@@ -1226,7 +1231,8 @@ const overlayStyle: React.CSSProperties = {
   overflowX: "hidden",
   boxSizing: "border-box",
   overscrollBehavior: "contain",
-  background: "rgba(7, 23, 44, 0.54)",
+  background:
+    "radial-gradient(circle at 12% 16%, rgba(31,220,255,0.20) 0%, rgba(31,220,255,0) 30%), radial-gradient(circle at 88% 76%, rgba(220,72,255,0.18) 0%, rgba(220,72,255,0) 32%), rgba(3, 14, 31, 0.78)",
 };
 
 const modalStyle: React.CSSProperties = {
@@ -1234,9 +1240,7 @@ const modalStyle: React.CSSProperties = {
   maxWidth: 440,
   minWidth: 0,
   borderRadius: 18,
-  border: "1px solid rgba(16,37,59,0.14)",
   background: "#FFFFFF",
-  boxShadow: "0 24px 60px rgba(7,23,44,0.24)",
   padding: 16,
   maxHeight: "calc(100dvh - max(36px, env(safe-area-inset-top) + env(safe-area-inset-bottom)))",
   paddingBottom: 0,
@@ -1247,6 +1251,7 @@ const modalStyle: React.CSSProperties = {
   touchAction: "pan-y",
   overscrollBehavior: "contain",
   WebkitOverflowScrolling: "touch",
+  ...authenticatedStaticNeonFrame("cyanViolet", "vivid"),
 };
 
 const headerStyle: React.CSSProperties = {
@@ -1266,11 +1271,10 @@ const closeButtonStyle: React.CSSProperties = {
 const composerShellStyle: React.CSSProperties = {
   position: "relative",
   borderRadius: 20,
-  border: "1px solid rgba(25, 164, 170, 0.34)",
   background: "linear-gradient(180deg, #FFFFFF 0%, #F8FCFF 100%)",
-  boxShadow: "0 8px 24px rgba(7, 23, 44, 0.08), 0 0 0 2px rgba(26, 190, 184, 0.05)",
   padding: "12px 12px 72px",
   minHeight: 154,
+  ...authenticatedStaticNeonAction("cyanViolet", "quiet"),
 };
 
 const composerTextareaStyle: React.CSSProperties = {
@@ -1312,7 +1316,8 @@ const composerContinueStyle: React.CSSProperties = {
   padding: 0,
   borderRadius: 15,
   color: "#FFFFFF",
-  background: "linear-gradient(135deg, #0977DF 0%, #0758C7 100%)",
+  background: "linear-gradient(135deg, #0B8EF2 0%, #315DDA 52%, #7B3FE4 100%)",
+  ...authenticatedStaticNeonAction("cyanViolet", "strong"),
 };
 
 const readyNoteStyle: React.CSSProperties = {
@@ -1343,10 +1348,10 @@ const attachmentMenuStyle: React.CSSProperties = {
   position: "relative",
   marginTop: 10,
   borderRadius: 20,
-  border: "1px solid rgba(25, 164, 170, 0.24)",
-  background: "linear-gradient(180deg, #F9FDFF 0%, #F2F8FC 100%)",
-  boxShadow: "0 16px 34px rgba(7,23,44,0.14)",
+  background:
+    "radial-gradient(circle at 8% 8%, rgba(31,220,255,0.10) 0%, rgba(31,220,255,0) 34%), radial-gradient(circle at 92% 86%, rgba(242,207,119,0.12) 0%, rgba(242,207,119,0) 36%), linear-gradient(180deg, #FCFEFF 0%, #F3F8FD 100%)",
   padding: 12,
+  ...authenticatedStaticNeonFrame("cyanGold", "soft"),
 };
 
 const attachmentMenuTitleStyle: React.CSSProperties = {
@@ -1362,29 +1367,97 @@ const attachmentMenuGridStyle: React.CSSProperties = {
   gap: 8,
 };
 
-const attachmentMenuItemStyle: React.CSSProperties = {
-  minWidth: 0,
-  padding: "8px 7px",
-  borderRadius: 15,
-  display: "flex",
-  flexDirection: "column",
-  gap: 4,
-  fontSize: 11.5,
-  fontWeight: 900,
-  background: "#FFFFFF",
+const attachmentOptionPalette: Record<
+  AttachmentOptionIconKind,
+  { color: string; background: string; border: string; shadow: string }
+> = {
+  media: {
+    color: "#6D28D9",
+    background: "linear-gradient(145deg, #F5F0FF 0%, #FCEEFF 100%)",
+    border: "rgba(168,85,247,0.30)",
+    shadow: "rgba(168,85,247,0.18)",
+  },
+  document: {
+    color: "#0758C7",
+    background: "linear-gradient(145deg, #EEF7FF 0%, #E9F5FF 100%)",
+    border: "rgba(14,165,233,0.30)",
+    shadow: "rgba(14,165,233,0.18)",
+  },
+  poll: {
+    color: "#A16207",
+    background: "linear-gradient(145deg, #FFF8DE 0%, #FFF2C7 100%)",
+    border: "rgba(234,179,8,0.34)",
+    shadow: "rgba(234,179,8,0.19)",
+  },
+  availability: {
+    color: "#16713B",
+    background: "linear-gradient(145deg, #ECFDF3 0%, #E8FFF6 100%)",
+    border: "rgba(34,197,94,0.30)",
+    shadow: "rgba(34,197,94,0.17)",
+  },
+  duration: {
+    color: "#B4235A",
+    background: "linear-gradient(145deg, #FFF0F6 0%, #FFF4EC 100%)",
+    border: "rgba(244,63,94,0.28)",
+    shadow: "rgba(244,63,94,0.16)",
+  },
+  qr: {
+    color: "#5B21B6",
+    background: "linear-gradient(145deg, #F3EFFF 0%, #EEF2FF 100%)",
+    border: "rgba(124,58,237,0.28)",
+    shadow: "rgba(124,58,237,0.17)",
+  },
+  link: {
+    color: "#0369A1",
+    background: "linear-gradient(145deg, #ECFEFF 0%, #EAF4FF 100%)",
+    border: "rgba(6,182,212,0.30)",
+    shadow: "rgba(6,182,212,0.17)",
+  },
+  settings: {
+    color: "#394A67",
+    background: "linear-gradient(145deg, #F2F5FA 0%, #F6F1FF 100%)",
+    border: "rgba(100,116,139,0.26)",
+    shadow: "rgba(100,116,139,0.15)",
+  },
 };
 
-const attachmentOptionIconStyle: React.CSSProperties = {
-  width: 34,
-  height: 34,
-  borderRadius: 12,
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  color: "#0B5C5A",
-  background: "linear-gradient(145deg, #F1FBFA 0%, #FFF8DF 100%)",
-  border: "1px solid rgba(162,118,26,0.18)",
-};
+function attachmentMenuItemStyle(
+  kind: AttachmentOptionIconKind
+): React.CSSProperties {
+  const palette = attachmentOptionPalette[kind];
+  return {
+    minWidth: 0,
+    padding: "8px 7px",
+    borderRadius: 15,
+    display: "flex",
+    flexDirection: "column",
+    gap: 4,
+    fontSize: 11.5,
+    fontWeight: 900,
+    color: "#13243D",
+    background: "rgba(255,255,255,0.94)",
+    border: `1px solid ${palette.border}`,
+    boxShadow: `0 0 11px ${palette.shadow}, inset 0 1px 0 rgba(255,255,255,0.95)`,
+  };
+}
+
+function attachmentOptionIconStyle(
+  kind: AttachmentOptionIconKind
+): React.CSSProperties {
+  const palette = attachmentOptionPalette[kind];
+  return {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    color: palette.color,
+    background: palette.background,
+    border: `1px solid ${palette.border}`,
+    boxShadow: `0 0 12px ${palette.shadow}`,
+  };
+}
 
 const composerSummaryStyle: React.CSSProperties = {
   marginTop: 9,
@@ -1404,10 +1477,17 @@ const summaryChipStyle: React.CSSProperties = {
 };
 
 const eyebrowStyle: React.CSSProperties = {
-  color: "#48657D",
+  width: "fit-content",
+  color: "#0758C7",
   fontSize: 12,
   fontWeight: 900,
   textTransform: "uppercase",
+  letterSpacing: "0.055em",
+  padding: "5px 9px",
+  borderRadius: 999,
+  background:
+    "linear-gradient(90deg, rgba(31,220,255,0.10), rgba(220,72,255,0.08), rgba(242,207,119,0.10))",
+  border: "1px solid rgba(91,226,255,0.32)",
 };
 
 const titleStyle: React.CSSProperties = {
@@ -1615,4 +1695,9 @@ const actionsStyle: React.CSSProperties = {
   gap: 8,
   background: "linear-gradient(180deg, rgba(255,255,255,0.82), #FFFFFF 24%)",
   borderTop: "1px solid rgba(16,37,59,0.08)",
+};
+const postButtonStyle: React.CSSProperties = {
+  color: "#FFFFFF",
+  background: "linear-gradient(135deg, #0758C7 0%, #315DDA 48%, #7B3FE4 100%)",
+  ...authenticatedStaticNeonAction("cyanGold", "strong"),
 };
