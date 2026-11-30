@@ -2627,6 +2627,18 @@ Rules:
   Natural Finish, sound, review, final publication and the separate Shop Reel
   remain reachable. The phone action area must stay above the authenticated
   bottom navigation and must not become a content-covering sticky bar.
+- Founder-approved 2026-11-30 voice-draft correction: Spotlight voice is one
+  bounded composer action, not a multi-answer setup wizard. After the owner
+  selects real media and supplies or links the product facts, `Transcribe and
+  draft` converts one recording into an editable transcript, uses that
+  transcript plus the selected media type and saved product facts to propose
+  short customer-facing wording, and waits for explicit `Use this draft and
+  continue` approval. The recording itself is not published, AI must not claim
+  to inspect the media, and provider quota or rate failures must not be
+  described as misunderstood speech. After approval, normal-flow `Check and
+  publish` must be brought back into the phone viewport without a fixed or
+  content-covering action bar. Required review and final `Publish now` remain
+  separate and unchanged.
 - Founder-approved 2026-11-29 Spotlight portrait-video correction: a proven
   short edge of 540 pixels or more is acceptable for Spotlight preparation.
   This accepts the reported 570 x 1280 portrait class without inventing image

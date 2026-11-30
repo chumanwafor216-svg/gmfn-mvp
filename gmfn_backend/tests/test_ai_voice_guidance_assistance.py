@@ -535,6 +535,44 @@ def test_real_transcription_preserves_retryable_provider_reason(monkeypatch):
     assert result['provider_submissions'] == 1
 
 
+def test_real_transcription_identifies_provider_quota_without_false_retry(monkeypatch):
+    _configure_real_transcription(monkeypatch)
+    _seed_shop()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            429,
+            headers={'x-request-id': 'transcription-provider-quota-001'},
+            json={
+                'error': {
+                    'message': 'quota exhausted',
+                    'type': 'insufficient_quota',
+                    'code': 'insufficient_quota',
+                }
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handler)) as http_client:
+        provider = OpenAITranscriptionAssistanceProvider(http_client=http_client)
+        with SessionLocal() as db:
+            result = request_spotlight_transcription(
+                db,
+                user_id=1,
+                clan_id=1,
+                shop_id=101,
+                client_request_id='real-voice-provider-quota-001',
+                audio_bytes=b'bounded-audio-body',
+                filename='answer.webm',
+                mime_type='audio/webm',
+                duration_seconds=3,
+                provider=provider,
+            )
+
+    assert result['status'] == 'failed'
+    assert result['rejection_code'] == 'provider_insufficient_quota'
+    assert result['provider_submissions'] == 1
+
+
 def test_real_transcription_relabels_verified_ogg_opus_without_changing_audio(monkeypatch):
     _configure_real_transcription(monkeypatch)
     _seed_shop()

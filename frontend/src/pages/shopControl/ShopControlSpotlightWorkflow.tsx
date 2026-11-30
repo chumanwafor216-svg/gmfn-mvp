@@ -1119,28 +1119,6 @@ export default function ShopControlSpotlightWorkflow(props: ShopControlSpotlight
                 ) : null}
               </div>
 
-              {shop?.id && !correctionHoldActive ? (
-                <SpotlightGuidedAssistant
-                  shopId={Number(shop.id)}
-                  clanId={shop.clan_id}
-                  communityName={communityName}
-                  products={products}
-                  selectedProductId={spotlightSelectedProductId}
-                  onProductSelected={onSpotlightProductSelected}
-                  productName={spotlightProductName}
-                  setProductName={setSpotlightProductName}
-                  priceNote={spotlightPriceNote}
-                  setPriceNote={setSpotlightPriceNote}
-                  message={spotlightMessage}
-                  setMessage={setSpotlightMessage}
-                  mediaChoice={spotlightMediaChoice}
-                  setMediaChoice={setSpotlightMediaChoice}
-                  flowStep={spotlightFlowStep}
-                  setFlowStep={setSpotlightFlowStep}
-                  isCompact={isCompact}
-                />
-              ) : null}
-
               {correctionHoldActive ? (
                 <div style={{ marginTop: 14 }}>
                   <div style={sectionLabel()}>What needs correcting? (optional)</div>
@@ -1268,6 +1246,25 @@ export default function ShopControlSpotlightWorkflow(props: ShopControlSpotlight
                   style={{ ...textAreaStyle(), marginTop: 10 }}
                 />
               </div>
+
+              {shop?.id && !correctionHoldActive ? (
+                <SpotlightGuidedAssistant
+                  shopId={Number(shop.id)}
+                  productName={spotlightProductName}
+                  productDescription={spotlightSelectedProduct?.description}
+                  message={spotlightMessage}
+                  setMessage={setSpotlightMessage}
+                  mediaKind={
+                    spotlightHasImage && spotlightHasVideo
+                      ? "both"
+                      : spotlightHasVideo
+                        ? "video"
+                        : "picture"
+                  }
+                  onDraftWordsChanged={() => setSpotlightFinishedVideoUrl("")}
+                  isCompact={isCompact}
+                />
+              ) : null}
 
               <div
                 data-spotlight-publish-actions="persistent"

@@ -1,108 +1,39 @@
 import React from "react";
 import VoiceNoteRecorder from "../../components/VoiceNoteRecorder";
-import {
-  PrimaryButton,
-  SecondaryButton,
-  StableDisclosureSummary,
-  SubtleButton,
-} from "../../components/StableButton";
+import { PrimaryButton, SecondaryButton, SubtleButton } from "../../components/StableButton";
 import {
   requestSpotlightTranscription,
+  requestSpotlightValueCoaching,
   type BoundedAIAssistanceResult,
 } from "../../lib/api";
-import type {
-  ShopControlSpotlightFlowStep,
-  ShopControlSpotlightMediaChoice,
-} from "./ShopControlSpotlightWorkflowTypes";
+import {
+  buildSpotlightValueCoaching,
+  spotlightCoachingContext,
+  type SpotlightCoachingMediaKind,
+} from "../../lib/spotlightValueCoaching";
 
-type AssistantStage = "goal" | "product" | "item" | "price" | "message" | "media" | "ready";
-type AssistantHistoryItem = {
-  role: "member" | "guide";
-  text: string;
-  source?: "voice" | "typing";
-};
-type AssistantProduct = {
-  id: number;
-  name?: string | null;
-  price?: string | null;
-  currency?: string | null;
-  is_active?: boolean;
-  visibility_mode?: string | null;
-};
-type PersistedAssistantSession = {
-  version: 1;
-  shopId: number;
-  clanId: number | null;
-  communityName: string;
-  stage: AssistantStage;
-  history: AssistantHistoryItem[];
-  input: string;
-  selectedProductId: number | null;
-  productName: string;
-  priceNote: string;
-  message: string;
-  mediaChoice: ShopControlSpotlightMediaChoice;
-  flowStep: ShopControlSpotlightFlowStep;
-};
 type Props = {
   shopId: number;
-  clanId?: number | null;
-  communityName: string;
-  products: AssistantProduct[];
-  selectedProductId: number | null;
-  onProductSelected: (productId: number | null) => void;
   productName: string;
-  setProductName: React.Dispatch<React.SetStateAction<string>>;
-  priceNote: string;
-  setPriceNote: React.Dispatch<React.SetStateAction<string>>;
+  productDescription?: string | null;
   message: string;
   setMessage: React.Dispatch<React.SetStateAction<string>>;
-  mediaChoice: ShopControlSpotlightMediaChoice;
-  setMediaChoice: React.Dispatch<React.SetStateAction<ShopControlSpotlightMediaChoice>>;
-  flowStep: ShopControlSpotlightFlowStep;
-  setFlowStep: React.Dispatch<React.SetStateAction<ShopControlSpotlightFlowStep>>;
+  mediaKind: SpotlightCoachingMediaKind;
+  onDraftWordsChanged: () => void;
   isCompact: boolean;
 };
 
-const SESSION_PREFIX = "gsn.spotlight.guided-assistant.v1";
-
-function sessionKey(shopId: number): string {
-  return SESSION_PREFIX + "." + shopId;
-}
+type BusyStage = "idle" | "transcribing" | "drafting";
 
 function safeText(value: unknown): string {
   return String(value ?? "").trim();
-}
-
-function normalised(value: unknown): string {
-  return safeText(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-}
-
-function visibleProducts(products: AssistantProduct[]): AssistantProduct[] {
-  return products.filter((product) => {
-    const mode = safeText(product.visibility_mode || "community_visible").toLowerCase();
-    return product.is_active !== false && ["community_visible", "community", "public"].includes(mode);
-  });
-}
-
-function promptForStage(stage: AssistantStage): string {
-  const prompts: Record<AssistantStage, string> = {
-    goal: "What do you want help with?",
-    product: "Which existing Shop product should this Spotlight promote?",
-    item: "What item or offer are you promoting?",
-    price: "What price or important detail should customers see?",
-    message: "What should the customer do next?",
-    media: "Will you add a picture, a short video, or both?",
-    ready: "Your words are prepared. Add the real media below, then use the existing preview.",
-  };
-  return prompts[stage];
 }
 
 function newRequestId(prefix: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
-  return prefix + "-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 async function audioDurationSeconds(file: File): Promise<number> {
@@ -129,437 +60,321 @@ async function audioDurationSeconds(file: File): Promise<number> {
   }
 }
 
+function transcriptionFailureMessage(codeValue: unknown): string {
+  const code = safeText(codeValue).toLowerCase();
+  if (code.includes("insufficient_quota")) {
+    return "GSN voice drafting is unavailable because the platform AI account has no provider allowance. Your recording remains on this phone and is not published. Type your message while the account is restored.";
+  }
+  if (code.includes("429") || code.includes("rate_limit")) {
+    return "GSN voice drafting is at provider capacity. Your recording remains on this phone and is not published. Wait before retrying, or type your message now.";
+  }
+  return "GSN could not transcribe this recording. It remains on this phone and is not published. Record again or type your message.";
+}
+
 export default function SpotlightGuidedAssistant({
   shopId,
-  clanId = null,
-  communityName,
-  products,
-  selectedProductId,
-  onProductSelected,
   productName,
-  setProductName,
-  priceNote,
-  setPriceNote,
+  productDescription,
   message,
   setMessage,
-  mediaChoice,
-  setMediaChoice,
-  flowStep,
-  setFlowStep,
+  mediaKind,
+  onDraftWordsChanged,
   isCompact,
 }: Props) {
-  const initialSession = React.useMemo<PersistedAssistantSession | null>(() => {
-    if (typeof window === "undefined") return null;
-    try {
-      const raw = window.sessionStorage.getItem(sessionKey(shopId));
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as PersistedAssistantSession;
-      if (
-        parsed?.version !== 1 ||
-        Number(parsed.shopId) !== Number(shopId) ||
-        Number(parsed.clanId || 0) !== Number(clanId || 0)
-      ) {
-        return null;
-      }
-      return parsed;
-    } catch {
-      return null;
-    }
-  }, [clanId, shopId]);
-  const [stage, setStage] = React.useState<AssistantStage>(initialSession?.stage || "goal");
-  const [history, setHistory] = React.useState<AssistantHistoryItem[]>(
-    initialSession?.history || [{
-      role: "guide",
-      text: "I can guide this Spotlight setup. I will not publish or confirm anything for you.",
-    }]
-  );
-  const [input, setInput] = React.useState(initialSession?.input || "");
-  const [inputSource, setInputSource] = React.useState<"voice" | "typing">("typing");
   const [voiceFile, setVoiceFile] = React.useState<File | null>(null);
-  const [transcribing, setTranscribing] = React.useState(false);
-  const [transcriptionResult, setTranscriptionResult] =
-    React.useState<BoundedAIAssistanceResult | null>(null);
-  const [voiceError, setVoiceError] = React.useState("");
+  const [recordedDuration, setRecordedDuration] = React.useState<number | null>(null);
+  const [busyStage, setBusyStage] = React.useState<BusyStage>("idle");
+  const [transcript, setTranscript] = React.useState("");
+  const [draft, setDraft] = React.useState("");
+  const [error, setError] = React.useState("");
+  const [transcriptionResult, setTranscriptionResult] = React.useState<BoundedAIAssistanceResult | null>(null);
+  const [draftResult, setDraftResult] = React.useState<BoundedAIAssistanceResult | null>(null);
   const voiceIdentityRef = React.useRef<{ file: File; requestId: string } | null>(null);
-  const availableProducts = React.useMemo(() => visibleProducts(products), [products]);
+  const draftIdentityRef = React.useRef<{ context: string; requestId: string } | null>(null);
+  const busy = busyStage !== "idle";
+  const mediaLabel = mediaKind === "both" ? "picture and video" : mediaKind;
+  const approved = Boolean(safeText(draft)) && safeText(draft) === safeText(message);
 
-  React.useEffect(() => {
-    if (!initialSession) return;
-    const restoredProduct = availableProducts.find(
-      (product) => Number(product.id) === Number(initialSession.selectedProductId || 0)
-    );
-    if (restoredProduct) onProductSelected(Number(restoredProduct.id));
-    else if (initialSession.selectedProductId === null) onProductSelected(null);
-    if (!safeText(productName) && safeText(initialSession.productName)) {
-      setProductName(initialSession.productName);
-    }
-    if (!safeText(priceNote) && safeText(initialSession.priceNote)) {
-      setPriceNote(initialSession.priceNote);
-    }
-    if (!safeText(message) && safeText(initialSession.message)) {
-      setMessage(initialSession.message);
-    }
-    setMediaChoice(initialSession.mediaChoice || "image");
-    if (initialSession.flowStep !== "preview") setFlowStep("upload");
-  }, []);
-
-  React.useEffect(() => {
-    if (typeof window === "undefined") return;
-    const snapshot: PersistedAssistantSession = {
-      version: 1,
-      shopId,
-      clanId: clanId ? Number(clanId) : null,
-      communityName,
-      stage,
-      history: history.slice(-12),
-      input,
-      selectedProductId,
+  function coachingContext(source: string): string {
+    const coaching = buildSpotlightValueCoaching({
       productName,
-      priceNote,
-      message,
-      mediaChoice,
-      flowStep,
-    };
-    window.sessionStorage.setItem(sessionKey(shopId), JSON.stringify(snapshot));
-  }, [
-    clanId, communityName, flowStep, history, input, mediaChoice, message,
-    priceNote, productName, selectedProductId, shopId, stage,
-  ]);
-
-  function addExchange(memberText: string, guideText: string, nextStage: AssistantStage) {
-    setHistory((current) => [
-      ...current,
-      { role: "member", text: memberText, source: inputSource },
-      { role: "guide", text: guideText },
-    ]);
-    setStage(nextStage);
-    setInput("");
-    setInputSource("typing");
-    setTranscriptionResult(null);
-    setVoiceFile(null);
-    voiceIdentityRef.current = null;
-  }
-
-  function chooseProduct(product: AssistantProduct) {
-    onProductSelected(Number(product.id));
-    addExchange(
-      safeText(product.name) || "Product " + product.id,
-      "That exact Shop product is linked. Its saved name and listed price remain the source of truth.",
-      "message"
+      productDescription,
+      commercialGoal: source,
+      mediaKind,
+    });
+    return spotlightCoachingContext(
+      { productName, productDescription, commercialGoal: source, mediaKind },
+      coaching
     );
   }
 
-  function useAnswer() {
-    const answer = safeText(input);
-    if (!answer) return;
-    if (stage === "goal") {
-      const goal = normalised(answer);
-      if (!["spotlight", "promote", "promotion", "advert", "advertise"].some((word) => goal.includes(word))) {
-        addExchange(
-          answer,
-          "This guide is limited to one Spotlight. Say or type that you want to set up or promote with Spotlight.",
-          "goal"
-        );
-        return;
-      }
-      addExchange(
-        answer,
-        "I will keep this inside " + (communityName || "your current community") + " and use the existing Spotlight workflow.",
-        "product"
-      );
-      return;
-    }
-    if (stage === "product") {
-      const answerKey = normalised(answer);
-      if (["general", "shop", "no product"].some((value) => answerKey.includes(value))) {
-        onProductSelected(null);
-        addExchange(
-          answer,
-          "This general Shop promotion will open the Shop instead of creating a product-specific purchase request.",
-          "item"
-        );
-        return;
-      }
-      const match = availableProducts.find((product) => {
-        const productKey = normalised(product.name);
-        return productKey && (answerKey.includes(productKey) || productKey.includes(answerKey));
-      });
-      if (!match) {
-        addExchange(
-          answer,
-          "I could not safely match that to a current visible Shop product. Choose an exact product button or type general promotion.",
-          "product"
-        );
-        return;
-      }
-      chooseProduct(match);
-      return;
-    }
-    if (stage === "item") {
-      setProductName(answer);
-      addExchange(answer, "Item saved in the existing Spotlight draft.", "price");
-      return;
-    }
-    if (stage === "price") {
-      setPriceNote(answer);
-      addExchange(answer, "Price or important detail saved in the existing Spotlight draft.", "message");
-      return;
-    }
-    if (stage === "message") {
-      setMessage(answer);
-      addExchange(answer, "Customer instruction saved. No request or publication was created.", "media");
-      return;
-    }
-    if (stage === "media") {
-      const mediaAnswer = normalised(answer);
-      const choice: ShopControlSpotlightMediaChoice = mediaAnswer.includes("both")
-        ? "both"
-        : mediaAnswer.includes("video")
-        ? "video"
-        : "image";
-      setMediaChoice(choice);
-      setFlowStep("upload");
-      const mediaLabel = choice === "both" ? "a picture and a short video" : "a " + choice;
-      addExchange(
-        answer,
-        "The draft expects " + mediaLabel + ". Choose the real file below; preview and publish remain separate.",
-        "ready"
-      );
-      return;
-    }
-    addExchange(
-      answer,
-      "Your correction is noted in this guide. Edit the existing Spotlight fields below before previewing.",
-      "ready"
-    );
-  }
-
-  async function transcribeVoice() {
-    if (!voiceFile) return;
-    setVoiceError("");
-    setTranscribing(true);
+  async function requestDraft(sourceValue: string): Promise<void> {
+    const source = safeText(sourceValue);
+    if (!source) return;
+    setBusyStage("drafting");
+    setError("");
+    const context = coachingContext(source);
+    const identity = draftIdentityRef.current?.context === context
+      ? draftIdentityRef.current
+      : { context, requestId: newRequestId("spotlight-voice-draft") };
+    draftIdentityRef.current = identity;
     try {
-      const duration = await audioDurationSeconds(voiceFile);
-      const currentIdentity = voiceIdentityRef.current;
-      const requestId = currentIdentity?.file === voiceFile
-        ? currentIdentity.requestId
-        : newRequestId("spotlight-voice");
-      voiceIdentityRef.current = { file: voiceFile, requestId };
+      const result = await requestSpotlightValueCoaching({
+        shop_id: shopId,
+        client_request_id: identity.requestId,
+        context_text: context,
+      });
+      setDraftResult(result);
+      if (result.status === "succeeded" && safeText(result.suggestion_text)) {
+        setDraft(safeText(result.suggestion_text));
+        return;
+      }
+      if (result.status === "unknown") {
+        setDraft(source);
+        setError("GSN cannot confirm whether the AI draft finished. Your transcript is safe below. Tap Draft these words again to check the same attempt.");
+        return;
+      }
+      setDraft(source);
+      setError("Your transcript is ready, but live AI drafting is unavailable. Edit it below or use it as your draft.");
+      draftIdentityRef.current = null;
+    } catch {
+      setDraft(source);
+      setError("Your transcript is ready, but live AI drafting is unavailable. Edit it below or use it as your draft.");
+      draftIdentityRef.current = null;
+    } finally {
+      setBusyStage("idle");
+    }
+  }
+
+  async function transcribeAndDraft(): Promise<void> {
+    if (!voiceFile || busy) return;
+    setBusyStage("transcribing");
+    setError("");
+    setTranscriptionResult(null);
+    setDraftResult(null);
+    try {
+      const duration = recordedDuration || await audioDurationSeconds(voiceFile);
+      const identity = voiceIdentityRef.current?.file === voiceFile
+        ? voiceIdentityRef.current
+        : { file: voiceFile, requestId: newRequestId("spotlight-voice") };
+      voiceIdentityRef.current = identity;
       const result = await requestSpotlightTranscription({
         shop_id: shopId,
-        client_request_id: requestId,
+        client_request_id: identity.requestId,
         duration_seconds: duration,
         audio: voiceFile,
       });
       setTranscriptionResult(result);
       if (result.status === "succeeded" && safeText(result.suggestion_text)) {
-        setInput(safeText(result.suggestion_text));
-        setInputSource("voice");
-      } else if (result.status === "unknown") {
-        setVoiceError(
-          "GSN cannot confirm whether transcription finished. Retry checks the same logical attempt."
-        );
-      } else {
-        setVoiceError("That recording could not be transcribed. Record again or type the answer.");
+        const nextTranscript = safeText(result.suggestion_text);
+        setTranscript(nextTranscript);
+        setDraft(nextTranscript);
+        draftIdentityRef.current = null;
+        await requestDraft(nextTranscript);
+        return;
       }
-    } catch (error) {
-      setVoiceError(
-        error instanceof Error && error.message
-          ? error.message
-          : "Voice transcription could not finish. Your draft is unchanged."
-      );
+      if (result.status === "unknown") {
+        setError("GSN cannot confirm whether transcription finished. Your recording remains here. Tap Transcribe and draft again to check the same attempt.");
+        return;
+      }
+      setError(transcriptionFailureMessage(result.rejection_code));
+      voiceIdentityRef.current = null;
+    } catch {
+      setError("Voice transcription could not finish. Your recording remains on this phone and is not published.");
+      voiceIdentityRef.current = null;
     } finally {
-      setTranscribing(false);
+      setBusyStage("idle");
     }
   }
 
-  function resetGuide() {
-    setStage("goal");
-    setHistory([{ role: "guide", text: "Guide restarted. Your existing Spotlight draft remains unchanged." }]);
-    setInput("");
-    setInputSource("typing");
+  function approveDraft(): void {
+    const nextDraft = safeText(draft);
+    if (!nextDraft) return;
+    setMessage(nextDraft);
+    onDraftWordsChanged();
+    window.requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>('[data-spotlight-publish-actions="persistent"]')
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }
+
+  function resetVoiceDraft(): void {
     setVoiceFile(null);
+    setRecordedDuration(null);
+    setTranscript("");
+    setDraft("");
+    setError("");
     setTranscriptionResult(null);
-    setVoiceError("");
+    setDraftResult(null);
     voiceIdentityRef.current = null;
+    draftIdentityRef.current = null;
   }
 
   return (
-    <details
-      data-gsn-spotlight-guided-assistant="shared-typed-voice-task"
+    <section
+      data-gsn-spotlight-guided-assistant="transcript-ai-draft-review"
       style={{
-        marginTop: 14,
-        borderRadius: 20,
+        marginTop: 12,
+        borderRadius: 18,
         border: "1px solid rgba(15,94,170,0.18)",
         background: "linear-gradient(180deg, #F7FBFF 0%, #FFFFFF 100%)",
         padding: isCompact ? 12 : 14,
+        display: "grid",
+        gap: 10,
       }}
     >
-      <StableDisclosureSummary
-        debugId="shop-control.spotlight.guide.toggle"
-        stableHeight={46}
-        style={{ color: "#0B1F33", fontWeight: 950 }}
-      >
-        Guide me with voice or typing (optional)
-      </StableDisclosureSummary>
-      <div style={{ marginTop: 12, display: "grid", gap: 12 }}>
-        <div style={{ borderRadius: 16, background: "#FFFFFF", border: "1px solid rgba(15,94,170,0.12)", padding: 12 }}>
-          <div style={{ color: "#0B1F33", fontSize: 15, fontWeight: 950 }}>{promptForStage(stage)}</div>
-          <div style={{ marginTop: 5, color: "#52677C", fontSize: 12.5, lineHeight: 1.45 }}>
-            Voice and typing use the same draft and deterministic next step. Nothing publishes here.
-          </div>
+      <div>
+        <div style={{ color: "#0B1F33", fontSize: 15, fontWeight: 950 }}>
+          Say what customers should know
         </div>
+        <div style={{ marginTop: 5, color: "#52677C", fontSize: 12.5, lineHeight: 1.45 }}>
+          Record once. GSN transcribes your words, drafts a short description for this {mediaLabel}, then waits for your approval. The recording is not published and AI does not inspect the media.
+        </div>
+      </div>
 
-        {stage === "product" && availableProducts.length ? (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {availableProducts.slice(0, 6).map((product) => (
-              <SubtleButton
-                key={"spotlight-guide-product-" + product.id}
-                type="button"
-                onClick={() => chooseProduct(product)}
-                debugId={"shop-control.spotlight.guide.product." + product.id}
-                stableHeight={36}
-                minWidth={0}
-              >
-                {safeText(product.name) || "Product " + product.id}
-              </SubtleButton>
-            ))}
-            <SubtleButton
-              type="button"
-              onClick={() => {
-                onProductSelected(null);
-                addExchange(
-                  "General promotion",
-                  "This will promote the Shop without a product-specific purchase request.",
-                  "item"
-                );
-              }}
-              debugId="shop-control.spotlight.guide.product.general"
-              stableHeight={36}
-              minWidth={0}
-            >
-              General promotion
-            </SubtleButton>
-          </div>
-        ) : null}
+      <VoiceNoteRecorder
+        value={voiceFile}
+        onChange={(file) => {
+          setVoiceFile(file);
+          setRecordedDuration(null);
+          setTranscript("");
+          setDraft("");
+          setError("");
+          setTranscriptionResult(null);
+          setDraftResult(null);
+          voiceIdentityRef.current = null;
+          draftIdentityRef.current = null;
+        }}
+        onDurationChange={setRecordedDuration}
+        maxSeconds={30}
+        disabled={busy}
+        debugPrefix="shop-control.spotlight.voice-draft"
+        compact
+        startLabel="Record what you want customers to know"
+      />
 
-        <textarea
-          value={input}
-          onChange={(event) => {
-            setInput(event.target.value);
-            setInputSource("typing");
-          }}
-          placeholder="Type your answer, or transcribe a voice answer below."
-          aria-label="Spotlight guide answer"
-          style={{
-            width: "100%",
-            minHeight: 84,
-            borderRadius: 16,
-            border: "1px solid rgba(15,94,170,0.22)",
-            padding: "12px 14px",
-            color: "#0B1F33",
-            background: "#FFFFFF",
-            font: "inherit",
-            resize: "vertical",
-            boxSizing: "border-box",
-          }}
-        />
-        {inputSource === "voice" ? (
-          <div style={{ color: "#17426B", fontSize: 12.5, fontWeight: 800 }}>
-            Transcript loaded into the same answer box. Correct misunderstood words before using it.
-          </div>
-        ) : null}
-
-        <VoiceNoteRecorder
-          value={voiceFile}
-          onChange={(file) => {
-            setVoiceFile(file);
-            setTranscriptionResult(null);
-            setVoiceError("");
-            voiceIdentityRef.current = null;
-          }}
-          maxSeconds={30}
-          disabled={transcribing}
-          debugPrefix="shop-control.spotlight.guide.voice"
-          compact
-          startLabel="Record this answer"
-        />
-        {voiceFile ? (
-          <SecondaryButton
-            type="button"
-            onClick={() => void transcribeVoice()}
-            disabled={transcribing}
-            busy={transcribing}
-            busyLabel="Transcribing..."
-            fullWidth
-            debugId="shop-control.spotlight.guide.voice.transcribe"
-          >
-            Put recording into answer box
-          </SecondaryButton>
-        ) : null}
-        {transcriptionResult?.simulated ? (
-          <div
-            data-gsn-ai-simulation-disclosure="spotlight-transcription"
-            style={{ color: "#8A4B08", fontSize: 12.5, fontWeight: 900, lineHeight: 1.4 }}
-          >
-            Local test transcript — not live AI transcription. Provider submissions:{" "}
-            {transcriptionResult.provider_submissions}; logical attempts:{" "}
-            {transcriptionResult.logical_attempt_count}.
-          </div>
-        ) : null}
-        {voiceError ? (
-          <div role="alert" style={{ color: "#9F2424", fontSize: 12.5, fontWeight: 850 }}>{voiceError}</div>
-        ) : null}
-
+      {voiceFile ? (
         <PrimaryButton
           type="button"
-          onClick={useAnswer}
-          disabled={!safeText(input)}
+          onClick={() => void transcribeAndDraft()}
+          disabled={busy}
+          busy={busy}
+          busyLabel={busyStage === "drafting" ? "Drafting your words..." : "Transcribing..."}
           fullWidth
-          debugId="shop-control.spotlight.guide.use-answer"
+          debugId="shop-control.spotlight.voice-draft.transcribe"
         >
-          Use this answer
+          Transcribe and draft
         </PrimaryButton>
+      ) : null}
 
-        {history.length > 1 ? (
-          <details>
-            <StableDisclosureSummary
-              debugId="shop-control.spotlight.guide.history"
-              stableHeight={40}
-              style={{ color: "#24415C", fontWeight: 900, fontSize: 13 }}
+      {transcript ? (
+        <div style={{ display: "grid", gap: 7 }}>
+          <label htmlFor="shop-control-spotlight-voice-transcript" style={{ color: "#17426B", fontSize: 12.5, fontWeight: 950 }}>
+            Your transcript
+          </label>
+          <textarea
+            id="shop-control-spotlight-voice-transcript"
+            value={transcript}
+            onChange={(event) => {
+              setTranscript(event.target.value);
+              setDraft("");
+              setDraftResult(null);
+              setError("");
+              draftIdentityRef.current = null;
+            }}
+            style={{
+              width: "100%",
+              minHeight: 82,
+              borderRadius: 14,
+              border: "1px solid rgba(15,94,170,0.22)",
+              padding: "11px 12px",
+              color: "#0B1F33",
+              background: "#FFFFFF",
+              font: "inherit",
+              resize: "vertical",
+              boxSizing: "border-box",
+            }}
+          />
+          <div style={{ color: "#52677C", fontSize: 11.5, lineHeight: 1.4 }}>
+            Correct any misunderstood words before approving the draft.
+          </div>
+          {!draft ? (
+            <SecondaryButton
+              type="button"
+              onClick={() => void requestDraft(transcript)}
+              disabled={busy || !safeText(transcript)}
+              busy={busyStage === "drafting"}
+              busyLabel="Drafting..."
+              fullWidth
+              debugId="shop-control.spotlight.voice-draft.redraft"
             >
-              Review this guided task
-            </StableDisclosureSummary>
-            <div style={{ marginTop: 8, display: "grid", gap: 7 }}>
-              {history.slice(-8).map((item, index) => (
-                <div
-                  key={item.role + "-" + index + "-" + item.text}
-                  style={{
-                    borderRadius: 12,
-                    padding: "8px 10px",
-                    background: item.role === "guide" ? "#EEF6FF" : "#FFF8E7",
-                    color: "#18324A",
-                    fontSize: 12.5,
-                    lineHeight: 1.4,
-                  }}
-                >
-                  <strong>{item.role === "guide" ? "GSN guide" : "You"}:</strong>{" "}
-                  {item.text}{item.source ? " (" + item.source + ")" : ""}
-                </div>
-              ))}
+              Draft these words
+            </SecondaryButton>
+          ) : null}
+        </div>
+      ) : null}
+
+      {draft ? (
+        <div style={{ display: "grid", gap: 7, borderRadius: 14, background: "#FFF9E8", padding: 11 }}>
+          <label htmlFor="shop-control-spotlight-ai-draft" style={{ color: "#704600", fontSize: 12.5, fontWeight: 950 }}>
+            Draft for customers
+          </label>
+          <textarea
+            id="shop-control-spotlight-ai-draft"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            style={{
+              width: "100%",
+              minHeight: 82,
+              borderRadius: 14,
+              border: "1px solid rgba(184,137,45,0.34)",
+              padding: "11px 12px",
+              color: "#0B1F33",
+              background: "#FFFFFF",
+              font: "inherit",
+              resize: "vertical",
+              boxSizing: "border-box",
+            }}
+          />
+          <PrimaryButton
+            type="button"
+            onClick={approveDraft}
+            disabled={!safeText(draft) || approved}
+            fullWidth
+            debugId="shop-control.spotlight.voice-draft.approve"
+          >
+            {approved ? "Draft added to Spotlight" : "Use this draft and continue"}
+          </PrimaryButton>
+          {approved ? (
+            <div style={{ color: "#17663D", fontSize: 12, fontWeight: 850, lineHeight: 1.4 }}>
+              Approved. Check the customer message, then use Check and publish.
             </div>
-          </details>
-        ) : null}
+          ) : null}
+        </div>
+      ) : null}
+
+      {transcriptionResult?.simulated || draftResult?.simulated ? (
+        <div data-gsn-ai-simulation-disclosure="spotlight-voice-draft" style={{ color: "#8A4B08", fontSize: 12, fontWeight: 900, lineHeight: 1.4 }}>
+          Local test result - not live AI transcription or drafting.
+        </div>
+      ) : null}
+      {error ? (
+        <div role="alert" style={{ color: "#9F2424", fontSize: 12.5, fontWeight: 850, lineHeight: 1.45 }}>
+          {error}
+        </div>
+      ) : null}
+      {(voiceFile || transcript || draft) && !busy ? (
         <SubtleButton
           type="button"
-          onClick={resetGuide}
-          debugId="shop-control.spotlight.guide.reset"
+          onClick={resetVoiceDraft}
+          debugId="shop-control.spotlight.voice-draft.reset"
           stableHeight={34}
           minWidth={0}
         >
-          Restart guide without clearing draft
+          Clear voice draft
         </SubtleButton>
-      </div>
-    </details>
+      ) : null}
+    </section>
   );
 }

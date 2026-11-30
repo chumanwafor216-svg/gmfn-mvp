@@ -18,6 +18,7 @@ type VoiceNoteRecorderProps = {
   value: File | null;
   onChange: (file: File | null) => void;
   onRecordingChange?: (recording: boolean) => void;
+  onDurationChange?: (durationSeconds: number | null) => void;
   maxSeconds?: number;
   disabled?: boolean;
   debugPrefix: string;
@@ -51,6 +52,7 @@ const VoiceNoteRecorder = React.forwardRef<
     value,
     onChange,
     onRecordingChange,
+    onDurationChange,
     maxSeconds = 60,
     disabled = false,
     debugPrefix,
@@ -62,6 +64,7 @@ const VoiceNoteRecorder = React.forwardRef<
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const recordedSecondsRef = useRef(0);
   const timerRef = useRef<number | null>(null);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -108,6 +111,8 @@ const VoiceNoteRecorder = React.forwardRef<
         ? new MediaRecorder(stream, { mimeType })
         : new MediaRecorder(stream);
       chunksRef.current = [];
+      recordedSecondsRef.current = 0;
+      onDurationChange?.(null);
       streamRef.current = stream;
       recorderRef.current = recorder;
       setSeconds(0);
@@ -130,6 +135,7 @@ const VoiceNoteRecorder = React.forwardRef<
         const blob = new Blob(chunksRef.current, { type: resolvedMimeType });
         chunksRef.current = [];
         if (blob.size > 0) {
+          onDurationChange?.(Math.max(1, recordedSecondsRef.current));
           onChange(
             new File(
               [blob],
@@ -147,6 +153,7 @@ const VoiceNoteRecorder = React.forwardRef<
       timerRef.current = window.setInterval(() => {
         setSeconds((current) => {
           const next = current + 1;
+          recordedSecondsRef.current = Math.min(next, maxSeconds);
           if (next >= maxSeconds) stopRecording();
           return Math.min(next, maxSeconds);
         });

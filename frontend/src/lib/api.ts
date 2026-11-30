@@ -7333,7 +7333,7 @@ export async function requestSpotlightTranscription(payload: {
   form.append("duration_seconds", String(payload.duration_seconds));
   form.append("audio", payload.audio, payload.audio.name || "spotlight-answer.webm");
   return httpMultipart("/ai-assistance/spotlight-transcriptions", form, {
-    timeoutMs: 30_000,
+    timeoutMs: 45_000,
   });
 }
 
@@ -7349,7 +7349,7 @@ export async function requestPersonalAssistantTranscription(payload: {
   if (payload.clan_id) form.append("clan_id", String(payload.clan_id));
   form.append("audio", payload.audio, payload.audio.name || "assistant-request.webm");
   return httpMultipart("/ai-assistance/personal-assistant-transcriptions", form, {
-    timeoutMs: 30_000,
+    timeoutMs: 45_000,
   });
 }
 

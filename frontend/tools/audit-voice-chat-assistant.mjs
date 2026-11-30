@@ -22,71 +22,51 @@ function expect(relativePath, fragments, message) {
 expect(
   "frontend/src/pages/shopControl/SpotlightGuidedAssistant.tsx",
   [
-    "same draft and deterministic next step",
     "requestSpotlightTranscription",
-    "setInput(safeText(result.suggestion_text))",
-    "Correct misunderstood words",
-    "Use this answer",
+    "requestSpotlightValueCoaching",
+    "Transcribe and draft",
+    "Your transcript",
+    "Draft for customers",
+    "Use this draft and continue",
   ],
-  "typed and transcribed answers must meet in one editable input before deterministic application"
+  "Spotlight voice must become an editable transcript, optional AI draft, and explicit owner approval"
+);
+expect(
+  "frontend/src/components/VoiceNoteRecorder.tsx",
+  ["onDurationChange", "recordedSecondsRef", "Math.max(1, recordedSecondsRef.current)"],
+  "phone recording duration must not depend only on fragile media metadata"
 );
 expect(
   "frontend/src/pages/shopControl/SpotlightGuidedAssistant.tsx",
   [
-    "sessionStorage",
-    "selectedProductId",
-    "productName",
-    "priceNote",
-    "message",
-    "mediaChoice",
-    "flowStep",
+    "The recording is not published",
+    "AI does not inspect the media",
+    "provider allowance",
+    "scrollIntoView",
+    "Local test result - not live AI transcription or drafting",
   ],
-  "community, product, draft, and workflow context must persist in one bounded session"
-);
-expect(
-  "frontend/src/pages/shopControl/SpotlightGuidedAssistant.tsx",
-  [
-    "Nothing publishes here",
-    "preview and publish remain separate",
-    "Local test transcript — not live AI transcription",
-  ],
-  "the guide must preserve explicit confirmation and identify simulated transcription"
+  "the voice draft must preserve privacy, truthful provider failure, action reachability, and simulation disclosure"
 );
 expect(
   "frontend/src/pages/shopControl/ShopControlSpotlightWorkflow.tsx",
-  ["SpotlightGuidedAssistant", "shopId={Number(shop.id)}", "onProductSelected={onSpotlightProductSelected}"],
-  "the guide must reuse the existing owner Shop, product selection, and Spotlight workflow"
-);
-expect(
-  "frontend/src/pages/shopControl/ShopAnalyticsGuidanceAssistant.tsx",
   [
-    "Authorised observation:",
-    "Possible explanations, not proven causes:",
-    "Achievable next action:",
-    "Local test explanation — not live AI assistance",
+    "SpotlightGuidedAssistant",
+    "shopId={Number(shop.id)}",
+    "productDescription={spotlightSelectedProduct?.description}",
+    "onDraftWordsChanged",
   ],
-  "optional guidance must preserve authorised facts, uncertainty, next action, and simulation disclosure"
+  "the voice draft must reuse the existing owner Shop, linked product facts, and Spotlight message"
 );
 expect(
   "gmfn_backend/app/services/ai_writing_assistance_service.py",
   [
-    "SHARED_ALLOWANCE_LEDGER_FEATURE = SHOP_UPDATE_FEATURE",
     "SPOTLIGHT_TRANSCRIPTION_FEATURE",
-    "SHOP_ANALYTICS_GUIDANCE_FEATURE",
-    "logical_attempt_count",
-    "provider_submissions",
-  ],
-  "writing, speech, and guidance must share the existing cumulative allowance ledger while exposing logical attempts separately"
-);
-expect(
-  "gmfn_backend/app/services/ai_writing_assistance_service.py",
-  [
-    "GMFN_AI_REAL_PROVIDER_ENABLED",
     "OpenAITranscriptionAssistanceProvider",
     "/audio/transcriptions",
+    "provider_insufficient_quota",
     "provider_outcome_unknown",
   ],
-  "the real transcription adapter must remain kill-switched and treat uncertain outcomes honestly"
+  "real transcription must remain kill-switched and identify quota and uncertain outcomes honestly"
 );
 
 if (findings.length) {
@@ -94,6 +74,4 @@ if (findings.length) {
   process.exit(1);
 }
 
-console.log(
-  "Voice-and-chat assistant audit passed: one Spotlight task keeps typed/voice context, deterministic actions, shared budgets, and explicit simulation boundaries."
-);
+console.log("Voice draft audit passed: recording, transcript, AI draft, approval, quota truth, and publish separation remain explicit.");

@@ -1,4 +1,13 @@
 # Active Handoff Notes
+## Spotlight voice-to-reviewed-draft correction - 2026-11-30
+
+- Founder phone evidence established the intended sequence: select the Spotlight media/product, speak the promotion idea, transcribe it, let AI prepare customer-facing wording, review or edit that wording, explicitly apply it, then continue through the existing `Check and publish` and `Publish now` controls.
+- Production evidence shows the failed recordings reached the configured OpenAI transcription provider but received HTTP `429`. The latest exact rejection was `provider_http_429_retry_exhausted`; repeated Personal Assistant transcription attempts failed the same way. This is an external provider-project allowance/rate-limit problem, not evidence that the member spoke incorrectly or that the phone recording never reached the backend.
+- The local correction replaces the multi-step Spotlight voice wizard with one bounded record -> transcript -> AI draft -> owner approval flow beside the customer message field. The transcript and draft remain editable, the recording is never published, AI does not claim to inspect the media, and the normal review/publication gates remain authoritative.
+- Recorded duration now comes from the recorder timer as well as the media blob. Transcription clients allow the backend provider timeout to finish. Backend `429 insufficient_quota` responses now become a truthful non-retryable `provider_insufficient_quota`; other provider `429` responses remain bounded retryable rate-limit failures.
+- Validation passes: `18` backend voice-guidance tests, the focused voice-assistant audit, Spotlight controls, Spotlight completion and Spotlight intelligence/coaching audits, `git diff --check`, and the TypeScript/Vite production build with `346` modules.
+- Remaining truth: code cannot restore the OpenAI project allowance. Live phone transcription is not proven working until the provider account has usable credit/rate capacity and the founder repeats the physical-phone flow. The corrected UI preserves the recording, explains the provider failure honestly and permits typed fallback instead of blaming the recording.
+
 ## Cover phone-shortcut wording and Community Announcement phone safeguards - 2026-11-29
 
 - Founder-approved entry wording now uses the existing compact three-step install helper to say `Put GSN nearby in 3 steps`; no extra cover action or competing installation engine was added.

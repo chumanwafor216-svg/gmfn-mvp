@@ -138,7 +138,7 @@ try {
   const coach = fs.readFileSync(coachPath, "utf8");
   const api = fs.readFileSync(apiPath, "utf8");
   assert.ok(workflow.indexOf("<SpotlightValueCoach") > workflow.indexOf("Saved video ready"));
-  assert.ok(workflow.indexOf("<SpotlightValueCoach") < workflow.indexOf("Add a short description and next step"));
+  assert.ok(workflow.indexOf("<SpotlightValueCoach") < workflow.indexOf("<SpotlightGuidedAssistant"));
   assert.match(coach, /GSN has not inspected the file or verified what it proves/);
   assert.match(coach, /Apply to my draft/);
   assert.match(coach, /Restore my previous wording/);

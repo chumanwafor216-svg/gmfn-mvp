@@ -118,6 +118,22 @@ def _normalise_ogg_opus_upload(
     return resolved_filename, resolved_mime
 
 
+def _provider_http_rejection_code(response: httpx.Response) -> str:
+    status_code = int(response.status_code)
+    if status_code != 429:
+        return f'provider_http_{status_code}'
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = {}
+    error = payload.get('error') if isinstance(payload, dict) else None
+    provider_code = str(error.get('code') or '').strip().lower() if isinstance(error, dict) else ''
+    provider_type = str(error.get('type') or '').strip().lower() if isinstance(error, dict) else ''
+    if 'insufficient_quota' in {provider_code, provider_type}:
+        return 'provider_insufficient_quota'
+    return 'provider_rate_limit'
+
+
 def _as_utc(value: Optional[datetime]) -> Optional[datetime]:
     if value is None:
         return None
@@ -620,16 +636,17 @@ class OpenAITranscriptionAssistanceProvider:
                 client.close()
         provider_request_id = str(response.headers.get('x-request-id') or '').strip() or None
         if response.status_code in RETRYABLE_PROVIDER_STATUSES:
+            rejection_code = _provider_http_rejection_code(response)
             return TranscriptionProviderOutcome(
                 status='failed',
-                rejection_code=f'provider_http_{response.status_code}',
+                rejection_code=rejection_code,
                 provider_request_id=provider_request_id,
-                retryable=True,
+                retryable=rejection_code != 'provider_insufficient_quota',
             )
         if response.status_code < 200 or response.status_code >= 300:
             return TranscriptionProviderOutcome(
                 status='failed',
-                rejection_code=f'provider_http_{response.status_code}',
+                rejection_code=_provider_http_rejection_code(response),
                 provider_request_id=provider_request_id,
             )
         try:
