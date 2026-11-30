@@ -4,6 +4,7 @@ import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import PictureFrameToolsControl from "../components/PictureFrameToolsControl";
 import DashboardCompactIdentityHero from "../components/dashboard/DashboardCompactIdentityHero";
 import DashboardCommerceAnalyticsCard from "../components/dashboard/DashboardCommerceAnalyticsCard";
+import DashboardLegacyThinkApply from "../components/dashboard/DashboardLegacyThinkApply";
 import DashboardMarketWisdomFeedback, {
   type MarketWisdomFeedbackOption,
   type MarketWisdomFeedbackValue,
@@ -16,6 +17,7 @@ import {
 import { StableButton, StableDisclosureSummary } from "../components/StableButton";
 import dashboardDemandMarket from "../assets/dashboard/dashboard-demand-market.jpg";
 import dashboardFocusGrowth from "../assets/dashboard/dashboard-focus-growth.jpg";
+import dashboardNetworkGlobe from "../assets/dashboard/dashboard-network-globe.jpg";
 import dashboardTrustSlipVerification from "../assets/dashboard/dashboard-trustslip-verification.jpg";
 import { useLocation, useNavigate } from "react-router-dom";
 import { navigateWithOrigin } from "../lib/nav";
@@ -5426,6 +5428,25 @@ export default function DashboardPage() {
   const marketWisdomMentorshipActionReason = safeStr(
     activeMentorshipContext?.action?.reason
   );
+  const legacyThinkApplyChallenge = activeMentorshipContext?.think_apply || {
+    label: "Think & Apply",
+    title: "Today's real-life challenge",
+    scenario_label: "Real-life situation",
+    scenario:
+      "You must make a real decision today. The facts are incomplete, and two sensible people could choose differently.",
+    question:
+      "How would you use today's lesson to identify the real problem, compare another possible explanation, choose a practical first step, and explain why your choice fits the situation?",
+    evaluation_dimensions: [
+      "Problem recognition",
+      "Use of the lesson",
+      "Quality of reasoning",
+      "Practical first step",
+      "Clear justification",
+    ],
+    evaluation_available: false,
+    evaluation_boundary:
+      "Your draft stays on this screen. GSN does not send or grade it because a Legacy reasoning evaluator has not been approved.",
+  };
   const marketWisdomGoalChoiceSupported =
     Boolean(activeMentorshipContext?.goal_choice?.supported) &&
     safeStr(activeMentorshipContext?.goal_choice?.route) ===
@@ -5535,24 +5556,25 @@ export default function DashboardPage() {
   const marketWisdomExplainedCapability = activeWisdomGuideCapability;
 
   const marketWisdomCapabilityLine = useMemo(() => {
-    const whatItIs = safeStr(marketWisdomExplainedCapability?.whatItIs);
-    const whyItMatters = safeStr(
-      marketWisdomExplainedCapability?.whyItMatters
-    );
-
-    if (!whatItIs && !whyItMatters) {
-      return (
-        "GSN connects this lesson to one practical capability you can use."
-      );
+    switch (activeWisdomCategory) {
+      case "trade":
+        return "GSN keeps the shop, item, seller, and contact details together so you can check them before you act.";
+      case "visibility":
+        return "GSN shows where people looked or asked for help. It does not pretend that attention is a sale.";
+      case "finance":
+        return "GSN helps you keep the amount, purpose, promise, and payment record together.";
+      case "support":
+        return "GSN gives you one place to see who needs help, what they need, and what should happen next.";
+      case "community":
+        return "GSN keeps important community messages, decisions, and next jobs in one place.";
+      case "identity":
+        return "GSN helps you check who a person is and what can safely be shared before you decide.";
+      case "work":
+        return "GSN helps you write down the job, the person doing it, and when it should be finished.";
+      default:
+        return "GSN keeps the useful facts together so you can check them before you take the next step.";
     }
-
-    return [
-      whatItIs,
-      whyItMatters ? "Why this helps: " + whyItMatters : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
-  }, [marketWisdomExplainedCapability]);
+  }, [activeWisdomCategory]);
 
   const marketWisdomCapabilityNextStep = safeStr(
     marketWisdomExplainedCapability?.decisionGuideLine
@@ -5920,26 +5942,34 @@ export default function DashboardPage() {
     const action = marketWisdomSignals[3];
     const capability = marketWisdomSignals[4];
     const reflection = marketWisdomMentorshipQuestion;
+    const nugget = guide?.text || signalText || lesson?.text;
+    const explanation =
+      connection?.text ||
+      "Here is the simple point: take one useful step, then check what happened.";
+    const actionText = action?.nextStep || marketWisdomNowLine;
+    const actionReason =
+      action?.nextStepReason ||
+      activeWisdomActionReason ||
+      "This helps you learn from one clear step instead of trying to solve everything at once.";
     const transcript = [
       `Today's Legacy lesson is ${lesson?.title || "Building to last"}.`,
-      lesson?.text,
-      guide?.text,
-      connection?.text ? `How this connects to GSN: ${connection.text}` : "",
-      action?.nextStep ? `Try this today: ${action.nextStep}` : "",
-      action?.nextStepReason ? `Why this matters: ${action.nextStepReason}` : "",
+      nugget ? `Here is the main idea: ${nugget}` : "",
+      explanation ? `In simple words: ${explanation}` : "",
+      actionText ? `Try this today: ${actionText}` : "",
+      actionReason ? `Why this helps: ${actionReason}` : "",
       reflection ? `Think about this: ${reflection}` : "",
-      capability?.text ? `GSN in practice: ${capability.text}` : "",
+      capability?.text ? `How GSN can help: ${capability.text}` : "",
     ]
       .filter(Boolean)
       .join(" ");
 
     return {
       title: lesson?.title || "Building to last",
-      nugget: lesson?.text || signalText,
-      explanation: guide?.text || signalSupport,
+      nugget,
+      explanation,
       connection: connection?.text || "",
-      action: action?.nextStep || marketWisdomNowLine,
-      reason: action?.nextStepReason || activeWisdomActionReason,
+      action: actionText,
+      reason: actionReason,
       reflection,
       capability: capability?.text || "",
       transcript,
@@ -5949,7 +5979,6 @@ export default function DashboardPage() {
     marketWisdomMentorshipQuestion,
     marketWisdomNowLine,
     marketWisdomSignals,
-    signalSupport,
     signalText,
   ]);
 
@@ -11303,52 +11332,82 @@ export default function DashboardPage() {
       </section>
       <section
         data-dashboard-surface="market-wisdom"
+        data-dashboard-legacy-shell="single-boundary"
         style={{
-          ...pageCard(
-            "radial-gradient(circle at top, rgba(243,208,106,0.10) 0%, rgba(243,208,106,0) 26%), linear-gradient(180deg, #F7FBFF 0%, #EAF3FF 52%, #DCEAFB 100%)"
-          ),
+          ...pageCard("linear-gradient(180deg, #FFFDF8 0%, #F7F0E4 100%)"),
           gridColumn: isPhone ? "1 / -1" : undefined,
           order: 80,
+          padding: 0,
+          border: "1px solid rgba(184,137,45,0.28)",
+          boxShadow:
+            "0 24px 52px rgba(2,12,27,0.14), 0 0 0 1px rgba(255,255,255,0.62), inset 0 1px 0 rgba(255,255,255,0.74)",
         }}
       >
         <div
+          data-dashboard-legacy-hero="network-library"
           style={{
             display: "flex",
             justifyContent: "space-between",
             gap: 12,
-            alignItems: "flex-start",
+            alignItems: "flex-end",
             flexWrap: "wrap",
+            minHeight: isPhone ? 108 : 142,
+            boxSizing: "border-box",
+            padding: isPhone ? "13px 14px 15px" : "20px 24px",
+            color: "#FFFFFF",
+            backgroundColor: "#03172B",
+            backgroundImage:
+              "linear-gradient(90deg, rgba(2,18,34,0.98) 0%, rgba(2,18,34,0.90) 42%, rgba(2,18,34,0.52) 72%, rgba(2,18,34,0.18) 100%), url(" +
+              dashboardNetworkGlobe +
+              ")",
+            backgroundPosition: "center, center right",
+            backgroundRepeat: "no-repeat, no-repeat",
+            backgroundSize: "cover, cover",
+            borderBottom: "1px solid rgba(243,208,106,0.52)",
+            boxShadow: "inset 0 -16px 34px rgba(2,12,27,0.16)",
           }}
         >
           <div>
             <DashboardSectionLabel
               label="Legacy"
-              style={{ color: "#0F3B74" }}
+              style={{ color: "#F7E3A2" }}
             />
             <div
               style={{
-                marginTop: 3,
-                color: DASHBOARD_BRAND.helper,
-                fontSize: 11.5,
-                fontWeight: 800,
-                lineHeight: 1.4,
+                marginTop: 10,
+                color: "#FFFFFF",
+                fontSize: isPhone ? 23 : 27,
+                fontWeight: 950,
+                lineHeight: 1.08,
+                letterSpacing: -0.35,
               }}
             >
-              Building to last - {activeLegacyStructure.department.name}
+              Building to last
+            </div>
+            <div
+              style={{
+                marginTop: 5,
+                color: "rgba(255,255,255,0.82)",
+                fontSize: 11.5,
+                fontWeight: 800,
+                lineHeight: 1.35,
+              }}
+            >
+              {activeLegacyStructure.department.name}
             </div>
           </div>
         </div>
 
         <div
+          data-dashboard-legacy-reading="open-width"
           style={{
-            marginTop: 10,
-            ...innerCard(
-              "linear-gradient(180deg, #FFFFFF 0%, #F4F9FF 100%)"
-            ),
-            border: "1px solid rgba(15,59,116,0.12)",
-            padding: 14,
-            boxShadow:
-              "inset 0 1px 0 rgba(255,255,255,0.78), 0 12px 24px rgba(2,12,27,0.08)",
+            marginTop: 0,
+            padding: isPhone ? "14px 14px 16px" : "20px 24px 24px",
+            border: 0,
+            borderRadius: 0,
+            background:
+              "radial-gradient(circle at 100% 0%, rgba(243,208,106,0.12) 0%, rgba(243,208,106,0) 28%), linear-gradient(180deg, #FFFDF8 0%, #F8F1E6 100%)",
+            boxShadow: "none",
           }}
         >
           <div
@@ -11385,14 +11444,13 @@ export default function DashboardPage() {
           {activeWisdom ? (
             <div style={{ marginTop: 10, display: "grid", gap: 10 }}>
               <div
+                data-dashboard-legacy-message="borderless"
                 style={{
-                  ...softCard(
-                    "linear-gradient(180deg, rgba(255,249,232,0.96) 0%, rgba(255,255,255,0.98) 100%)"
-                  ),
-                  border: "1px solid rgba(184,137,45,0.20)",
-                  boxShadow:
-                    "inset 0 1px 0 rgba(255,255,255,0.82), 0 14px 28px rgba(10,24,49,0.06)",
-                  padding: "12px 14px",
+                  border: 0,
+                  borderRadius: 0,
+                  background: "transparent",
+                  boxShadow: "none",
+                  padding: 0,
                 }}
               >
                 <div
@@ -11429,11 +11487,11 @@ export default function DashboardPage() {
 
                 <div
                   style={{
-                    marginTop: 12,
+                    marginTop: 10,
                     color: "#0B1F33",
                     fontSize: isPhone ? 20 : 22,
                     fontWeight: 950,
-                    lineHeight: 1.32,
+                    lineHeight: 1.26,
                   }}
                 >
                   {legacyLesson.nugget}
@@ -11441,11 +11499,11 @@ export default function DashboardPage() {
 
                 <div
                   style={{
-                    marginTop: 12,
+                    marginTop: 10,
                     color: DASHBOARD_BRAND.helper,
                     fontSize: 13,
                     fontWeight: 700,
-                    lineHeight: 1.62,
+                    lineHeight: 1.5,
                   }}
                 >
                   {legacyLesson.explanation}
@@ -11453,14 +11511,15 @@ export default function DashboardPage() {
 
                 <div
                   style={{
-                    marginTop: 12,
+                    marginTop: 10,
                     padding: "11px 12px",
                     borderRadius: 14,
-                    border: "1px solid rgba(15,118,110,0.16)",
-                    background: "rgba(220,252,231,0.54)",
+                    border: "1px solid rgba(184,137,45,0.22)",
+                    background:
+                      "linear-gradient(180deg, rgba(255,249,232,0.92) 0%, rgba(250,242,219,0.76) 100%)",
                     color: "#0B1F33",
                     fontSize: 12.5,
-                    lineHeight: 1.55,
+                    lineHeight: 1.48,
                   }}
                 >
                   <strong>Try this today:</strong> {legacyLesson.action}
@@ -11550,6 +11609,11 @@ export default function DashboardPage() {
               </div>
             </div>
           ) : null}
+
+          <DashboardLegacyThinkApply
+            key={activeWisdomPublicId || "legacy-daily-fallback"}
+            challenge={legacyThinkApplyChallenge}
+          />
 
           {activeWisdomCapability === "22" || marketWisdomGoalChoiceSupported ? (
             <div

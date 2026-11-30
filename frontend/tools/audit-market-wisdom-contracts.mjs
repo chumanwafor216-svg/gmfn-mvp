@@ -143,8 +143,8 @@ assertContains(
 
 assertContains(
   "gmfn_backend/app/services/daily_insight_service.py",
-  /existing_public_ids = \{[\s\S]*?missing_seed_payloads = \[[\s\S]*?if not missing_seed_payloads:[\s\S]*?return[\s\S]*?seeded\["generation_reason"\] = "Curated governed Market Wisdom pilot library\."/,
-  "Market Wisdom seeding must add missing curated entries by public_id without overwriting existing database rows."
+  /seed_payloads_by_id = \{[\s\S]*?_sync_governed_seed_copy\(entry, seed_payloads_by_id\[entry\.public_id\]\)[\s\S]*?missing_seed_payloads = \[[\s\S]*?if not missing_seed_payloads and updated_count == 0:[\s\S]*?seeded\["generation_reason"\] = "Curated governed Legacy mentor library\."/,
+  "Market Wisdom seeding must add missing curated entries and refresh only older versioned governed seed copy."
 );
 
 assertContains(
@@ -196,8 +196,37 @@ assertContains(
 );
 
 assertContains(
+  "frontend/src/pages/DashboardPage.tsx",
+  /dashboardNetworkGlobe[\s\S]*?data-dashboard-legacy-shell="single-boundary"[\s\S]*?data-dashboard-legacy-hero="network-library"[\s\S]*?dashboardNetworkGlobe[\s\S]*?data-dashboard-legacy-reading="open-width"[\s\S]*?data-dashboard-legacy-message="borderless"/,
+  "Dashboard Legacy must keep one premium outer boundary, one neutral photographic header and one open-width borderless reading surface."
+);
+
+assertContains(
   "gmfn_backend/app/services/daily_insight_service.py",
-  /"action_prompt": "Review the last three related records in \{module\}\."[\s\S]*?"action_reason": _market_wisdom_action_reason\(entry\)[\s\S]*?"reason": _market_wisdom_action_reason\(entry\)/,
+  /LEGACY_MENTOR_VISIBLE_FIELDS[\s\S]*?MARKET_WISDOM_SEED_COPY_VERSION = 2[\s\S]*?Start With One Small Step[\s\S]*?Big plans can feel hard\.[\s\S]*?_sync_governed_seed_copy[\s\S]*?beginner_mentor_copy/,
+  "All governed Legacy seeds must use beginner mentor copy and refresh older stored seed versions without a migration."
+);
+
+assertContains(
+  "gmfn_backend/app/services/daily_insight_service.py",
+  /LEGACY_THINK_APPLY_MOVE_CHALLENGES[\s\S]*?LEGACY_THINK_APPLY_CATEGORY_CHALLENGES[\s\S]*?LEGACY_THINK_APPLY_ENTRY_CHALLENGES[\s\S]*?def _legacy_think_apply[\s\S]*?"evaluation_available": False[\s\S]*?"think_apply": _legacy_think_apply\(entry\)/,
+  "Every Legacy mentorship package must include one deterministic real-life Think & Apply challenge without claiming live evaluation."
+);
+
+assertContains(
+  "frontend/src/components/dashboard/DashboardLegacyThinkApply.tsx",
+  /data-dashboard-legacy-think-apply="one-scenario-question"[\s\S]*?Today's real-life challenge[\s\S]*?data-dashboard-legacy-reasoning-draft="local-only"[\s\S]*?Before you finish, check that your answer shows[\s\S]*?Your draft stays on this screen/,
+  "Legacy Think & Apply must keep one scenario question, a local-only draft and an honest no-evaluation boundary."
+);
+
+assertNotContains(
+  "frontend/src/components/dashboard/DashboardLegacyThinkApply.tsx",
+  /fetch\(|httpJson|sendMarketWisdom|evaluate.*reasoning/gi,
+  "Legacy must not silently add a provider call or pretend to evaluate reasoning before approval."
+);
+assertContains(
+  "gmfn_backend/app/services/daily_insight_service.py",
+  /"action_prompt": "Open \{module\} and check the last three times this happened\."[\s\S]*?"action_reason": _market_wisdom_action_reason\(entry\)[\s\S]*?"reason": _market_wisdom_action_reason\(entry\)/,
   "Every reviewed Market Wisdom action must carry a plain-language reason through the public and mentorship contracts."
 );
 
@@ -209,7 +238,7 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /const selectedLessonStep[\s\S]*?const guideStep[\s\S]*?const nowStep[\s\S]*?const capabilityStep[\s\S]*?nextStep: selectedLessonStep[\s\S]*?nextStep: guideStep[\s\S]*?nextStep: nowStep[\s\S]*?nextStep: capabilityStep[\s\S]*?const transcript = \[[\s\S]*?Try this today:[\s\S]*?Why this matters:/,
+  /const selectedLessonStep[\s\S]*?const guideStep[\s\S]*?const nowStep[\s\S]*?const capabilityStep[\s\S]*?nextStep: selectedLessonStep[\s\S]*?nextStep: guideStep[\s\S]*?nextStep: nowStep[\s\S]*?nextStep: capabilityStep[\s\S]*?const transcript = \[[\s\S]*?Here is the main idea:[\s\S]*?Try this today:[\s\S]*?Why this helps:/,
   "The single Legacy transcript must retain the contextual action and reason from the five internal mentoring roles."
 );
 
@@ -289,5 +318,5 @@ if (findings.length > 0) {
 }
 
 console.log(
-  "Legacy contract audit passed: governed taxonomy, one daily mentor lesson, exact transcript audio, bounded commerce mentorship, feedback, and approved action scope are caged."
+  "Legacy contract audit passed: beginner mentor copy, one daily lesson, Think & Apply, exact transcript audio, bounded commerce mentorship, feedback, and approved action scope are caged."
 );

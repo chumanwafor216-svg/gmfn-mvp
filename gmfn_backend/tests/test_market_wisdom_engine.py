@@ -7,9 +7,13 @@ from sqlalchemy import text
 
 from app.db.database import engine
 from app.services.daily_insight_service import (
+    LEGACY_MENTOR_LANGUAGE_MARKERS,
+    LEGACY_MENTOR_VISIBLE_FIELDS,
+    MARKET_WISDOM_SEED_COPY_VERSION,
     REVIEWED_CONTEXT_WISDOM_PUBLIC_IDS,
     SEED_WISDOM_ENTRIES,
     _build_market_wisdom_mentorship_context,
+    _legacy_think_apply,
     _reviewed_context_wisdom_is_due,
     _select_reviewed_context_wisdom_entry,
     public_market_wisdom_entry,
@@ -101,6 +105,100 @@ def test_reviewed_context_rotation_is_bounded_and_deterministic():
     assert second is not None
     assert second.public_id == first.public_id
 
+
+def test_every_governed_legacy_lesson_uses_beginner_copy_and_one_real_life_question():
+    for payload in SEED_WISDOM_ENTRIES:
+        visible_copy = " ".join(
+            str(payload.get(field) or "").lower()
+            for field in LEGACY_MENTOR_VISIBLE_FIELDS
+        )
+        blocked_terms = {
+            marker
+            for marker in LEGACY_MENTOR_LANGUAGE_MARKERS
+            if marker in visible_copy
+        }
+        challenge = _legacy_think_apply(
+            SimpleNamespace(
+                public_id=payload["public_id"],
+                category=payload["category"],
+            )
+        )
+
+        assert payload["version"] == MARKET_WISDOM_SEED_COPY_VERSION
+        assert blocked_terms == set(), payload["public_id"]
+        assert challenge["scenario"]
+        assert challenge["question"].count("?") == 1
+        assert challenge["question"].lower().startswith(("how would", "what would"))
+        assert not challenge["question"].lower().startswith(("what is", "define", "is it"))
+        assert challenge["evaluation_dimensions"] == [
+            "Problem recognition",
+            "Use of the lesson",
+            "Quality of reasoning",
+            "Practical first step",
+            "Clear justification",
+        ]
+        assert challenge["evaluation_available"] is False
+        assert "does not send or grade" in challenge["evaluation_boundary"]
+
+
+def test_information_gap_lesson_uses_the_founder_approved_business_challenge():
+    challenge = _legacy_think_apply(
+        SimpleNamespace(
+            public_id="MW-ECON-INFORMATION-GAP-001",
+            category="Finance",
+        )
+    )
+
+    assert "NGN 15,000" in challenge["scenario"]
+    assert "NGN 18,000" in challenge["scenario"]
+    assert "without immediately reducing your price" in challenge["question"]
+    assert "other possible reasons" in challenge["question"]
+    assert challenge["question"].count("?") == 1
+
+
+def test_governed_seed_copy_refreshes_existing_old_rows(client):
+    client.get("/public/daily-insight")
+
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                UPDATE market_wisdom_entries
+                SET title = 'Make The Next Step Small In Governance',
+                    short_message = 'Operational alignment supports governance evidence.',
+                    explanation = 'Small finished steps create cleaner evidence than large plans that never move.',
+                    action_prompt = 'Create one small next step in Admin.',
+                    version = 1
+                WHERE public_id = 'MW-PILOT-GOVERNANCE-SMALL'
+                """
+            )
+        )
+
+    client.get("/public/daily-insight")
+
+    with engine.begin() as conn:
+        refreshed = conn.execute(
+            text(
+                """
+                SELECT title, short_message, explanation, action_prompt, version
+                FROM market_wisdom_entries
+                WHERE public_id = 'MW-PILOT-GOVERNANCE-SMALL'
+                """
+            )
+        ).mappings().one()
+
+    assert refreshed["title"] == "Start With One Small Step"
+    assert refreshed["short_message"] == (
+        "Choose one small community decision job you can finish today."
+    )
+    assert refreshed["explanation"] == (
+        "Big plans can feel hard. One finished job shows you what works and "
+        "makes the next step easier to see."
+    )
+    assert refreshed["action_prompt"] == (
+        "Open Admin, choose one small job, and write down when you will finish it."
+    )
+    assert refreshed["version"] == MARKET_WISDOM_SEED_COPY_VERSION
 
 def test_public_daily_insight_is_mounted_and_governed(client):
     res = client.get("/public/daily-insight")
@@ -554,7 +652,9 @@ def test_feedback_updates_the_exact_exposure_without_creating_a_duplicate(
     assert len(rows) == 1
     assert rows[0]["id"] == exposure_id
     assert rows[0]["feedback"] == "helpful"
-    assert rows[0]["outcome_signal"] == "mwv:1|ctx:mentorship-context:test"
+    assert rows[0]["outcome_signal"] == (
+        f"mwv:{MARKET_WISDOM_SEED_COPY_VERSION}|ctx:mentorship-context:test"
+    )
     assert rows[0]["opened_at"] is not None
 
 
@@ -571,7 +671,7 @@ def test_recommendation_returns_one_bounded_mentorship_context(
     assert context["public_id"] == body["recommendation"]["public_id"]
     assert context["content_version"] == body["recommendation"]["content_version"]
     assert context["observation_basis"] == "reviewed_general"
-    assert "not a finding about your Shop" in context["observation"]
+    assert "does not say that you or your Shop did anything wrong" in context["observation"]
     assert context["lesson"]
     assert context["reflection_question"].endswith("?")
     assert context["action"]["text"]

@@ -1,4 +1,19 @@
 # Active Handoff Notes
+## Legacy beginner mentor and Think & Apply contract - 2026-11-30
+
+- Founder-approved refinement makes the Dashboard Legacy lesson speak to a complete beginner: the actual governed lesson is now the visible nugget, while internal selection observations no longer appear as the teaching message. All `137` governed seeds use plain action-led wording, and stored version-1 governed seed copy refreshes safely to copy version `2`; non-governed content is not rewritten.
+- Every lesson now carries exactly one integrated `Think & Apply` real-life scenario question. It asks the learner to recognise the problem, consider another explanation, choose a practical response and justify it; the self-check names problem recognition, application, reasoning, practicality and justification without demanding academic vocabulary or claiming mastery.
+- The learner may draft an answer locally on the Dashboard. The draft is not sent, stored, scored or submitted to an AI/provider. No paid evaluation route exists for Legacy, so automated grading remains intentionally unavailable rather than being faked or silently creating API spend.
+- Validation passes: `30` focused backend tests; Legacy contract audit; Dashboard action, button-inventory, phone-button, attention-semantics and phone-frame/hitbox audits; and the TypeScript/Vite production build with `348` modules. Physical-phone review of the active lesson body and Think & Apply disclosure remains required because the inherited phone fixture does not render an active Legacy lesson.
+- On 2026-11-30 the owner explicitly authorised this verified successor for commit, push, promotion to `main` and deployment. That authorisation accepts the recorded physical-phone review as a post-deploy acceptance check rather than a release blocker.
+
+## Legacy premium library surface refinement - 2026-11-30
+
+- Owner phone review approved the Legacy lesson and device read-aloud but found the message narrow and unnecessarily tall because the Dashboard applied two visible inner card boundaries and three cumulative horizontal padding layers.
+- The successor keeps one outer Legacy boundary, converts the top into a deep-navy/gold photographic identity header using the existing neutral network/globe asset, and presents the lesson on one warm open-width reading surface. No photographed person is presented as the mentor or source.
+- The nested lesson borders, shadows and duplicate padding are removed; lesson copy, transcript, read-aloud controls, feedback, Focus Commitments and Shop Analytics handoffs remain unchanged.
+- Validation passes: Legacy contract audit; Dashboard action, button-inventory and phone-button audits; Dashboard attention semantics; authenticated Dashboard phone-frame audit; git diff --check; and the TypeScript/Vite production build with 347 modules. The phone capture confirms the compact photographic header, but the inherited audit fixture does not render an active lesson body, so physical-phone width, total-height and read-aloud acceptance remain required before deployment. This work stays isolated from the owner's root worktree and the separate Spotlight reconciliation worktree.
+
 ## Legacy daily mentor lesson and device audio - 2026-11-30
 
 - Owner-approved product transition changes the user-visible Dashboard `Market Wisdom` surface to `Legacy` with the line `Building to last`. Existing `market_wisdom` routes, database tables, API fields, permissions, exposure/feedback records, Focus Commitments and Shop Analytics handoffs remain intact.

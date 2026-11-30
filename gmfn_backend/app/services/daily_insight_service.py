@@ -59,11 +59,183 @@ LEGACY_SOURCE_STREAMS = {
 }
 
 LEGACY_MENTOR_LANGUAGE_MARKERS = {
+    "accountable structure",
+    "bounded evidence",
+    "capacity",
     "community context is shaping this reading",
     "context is shaping this reading",
-    "operational alignment",
-    "governance evidence",
     "current reading is being shaped",
+    "economic signal",
+    "evidence",
+    "governance",
+    "governance evidence",
+    "operational alignment",
+    "process signal",
+    "trust signal",
+}
+
+LEGACY_MENTOR_VISIBLE_FIELDS = (
+    "title",
+    "short_message",
+    "explanation",
+    "action_prompt",
+)
+
+MARKET_WISDOM_SEED_COPY_VERSION = 2
+
+LEGACY_THINK_APPLY_MOVE_CHALLENGES = {
+    "RECORD": {
+        "scenario": (
+            "You and another person remember the same agreement differently. "
+            "There is no complete note showing what was promised."
+        ),
+        "question": (
+            "How would you find out what happened, decide which facts matter, and write a fair next step that both people can understand?"
+        ),
+    },
+    "CAPACITY": {
+        "scenario": (
+            "A customer offers you a large job that could bring good money, but you are not sure your time, stock, and helpers are enough."
+        ),
+        "question": (
+            "How would you decide what you can honestly promise, what you may need to change, and how you would explain your decision to the customer?"
+        ),
+    },
+    "UPDATE": {
+        "scenario": (
+            "You promised to finish something today, but a real problem means it will be late and the other person has not heard from you."
+        ),
+        "question": (
+            "What would you tell the person now, what facts would you include, and why would your message help them decide what to do next?"
+        ),
+    },
+    "TIMING": {
+        "scenario": (
+            "An opportunity looks useful, but one important fact is still missing and waiting too long could also cost you."
+        ),
+        "question": (
+            "How would you decide whether to act now, wait, or take a smaller first step, and what would make your choice reasonable?"
+        ),
+    },
+    "REVIEW": {
+        "scenario": (
+            "The same kind of problem seems to have happened several times, but each event has a slightly different explanation."
+        ),
+        "question": (
+            "How would you check whether there is a real pattern, consider another explanation, and decide what practical response is fair?"
+        ),
+    },
+    "SMALL": {
+        "scenario": (
+            "You have a useful goal, but the work feels too large and you have already delayed starting it twice."
+        ),
+        "question": (
+            "How would you choose the first small job, show that it is useful, and decide what you should do after it is finished?"
+        ),
+    },
+    "BOUNDARY": {
+        "scenario": (
+            "Someone asks you for more time, money, or help after the first agreement has already become difficult."
+        ),
+        "question": (
+            "How would you decide what limit is fair, explain it without insulting the person, and identify what would need to happen before you reconsider?"
+        ),
+    },
+    "FOLLOWUP": {
+        "scenario": (
+            "A task may be finished, delayed, or passed to somebody else, but the people affected do not know which is true."
+        ),
+        "question": (
+            "How would you establish what happened, tell the right people, and decide whether another action is still needed?"
+        ),
+    },
+    "REPAIR": {
+        "scenario": (
+            "A customer or community member says that something you promised went wrong, but you do not yet know the full cause."
+        ),
+        "question": (
+            "How would you check the problem, consider the other person's experience, and choose a first repair step without making a promise you cannot keep?"
+        ),
+    },
+    "NEXT": {
+        "scenario": (
+            "Several people know about an important job, yet everyone seems to expect somebody else to do it."
+        ),
+        "question": (
+            "How would you choose the right person for the next job, make sure they can do it, and explain how the group will know it is complete?"
+        ),
+    },
+}
+
+LEGACY_THINK_APPLY_CATEGORY_CHALLENGES = {
+    "finance": {
+        "scenario": (
+            "You have limited money and two useful choices in front of you. Choosing one means delaying the other."
+        ),
+        "question": (
+            "How would you compare the choices, identify what you may be giving up, and defend the first action you would take?"
+        ),
+    },
+    "trust": {
+        "scenario": (
+            "You need to decide whether to rely on someone, but the information you have is useful and still incomplete."
+        ),
+        "question": (
+            "How would you check what is known, consider what may still be missing, and choose a fair next step without treating uncertainty as proof of bad character?"
+        ),
+    },
+    "customer behaviour": {
+        "scenario": (
+            "A customer is unhappy, but you are not yet sure whether the main problem is the product, the delivery, or the way you communicated."
+        ),
+        "question": (
+            "How would you find the real cause, compare the possible explanations, and choose the first action most likely to rebuild confidence?"
+        ),
+    },
+    "governance": {
+        "scenario": (
+            "A community concern needs a decision, but discussing every detail publicly could embarrass people and spread an untested claim."
+        ),
+        "question": (
+            "How would you protect private details, give the concern a fair hearing, and explain the first decision the leaders should make?"
+        ),
+    },
+    "negotiation": {
+        "scenario": (
+            "Someone is pressing you to agree quickly, but you are not sure that both of you mean the same thing."
+        ),
+        "question": (
+            "How would you discover the real request, compare the available choices, and explain the agreement or refusal you would make?"
+        ),
+    },
+    "innovation": {
+        "scenario": (
+            "People suggest adding a new feature, but it will take time and may make the product harder for beginners to use."
+        ),
+        "question": (
+            "How would you find out whether the need is real, compare the benefit with the extra difficulty, and decide what should be tested first?"
+        ),
+    },
+    "work": {
+        "scenario": (
+            "You have talked about an important job for several days, but no useful part of it has been completed."
+        ),
+        "question": (
+            "How would you identify what is blocking progress, choose a realistic first action, and explain how you will know that action helped?"
+        ),
+    },
+}
+
+LEGACY_THINK_APPLY_ENTRY_CHALLENGES = {
+    "MW-ECON-INFORMATION-GAP-001": {
+        "scenario": (
+            "You sell a product for NGN 15,000. Another seller offers something similar for NGN 18,000, yet customers keep buying from that seller. "
+            "Some potential customers tell you they are unsure about your product."
+        ),
+        "question": (
+            "How would you investigate why customers hesitate, consider other possible reasons, and decide what information could help them buy with greater confidence without immediately reducing your price?"
+        ),
+    },
 }
 
 MARKET_WISDOM_EXPOSURE_ACTIONS = {
@@ -187,7 +359,7 @@ SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
         "business_application": "Use identity, delivery, payment, and follow-up records before a trade decision.",
         "community_application": "Let community evidence support a decision without turning it into gossip.",
         "leadership_application": "Ask for evidence and context before approving risk for others.",
-        "action_prompt": "Check the visible GSN record before the next commitment.",
+        "action_prompt": "Before you make your next promise, open GSN and check what has been written down.",
         "warning": "A visible record supports judgement; it is not a guarantee.",
         "when_to_apply": "Use before trade, support, verification, or release decisions.",
         "when_not_to_apply": "Do not use it to shame, rank, or label a person.",
@@ -212,7 +384,7 @@ SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
         "business_application": "Set stock, delivery, and payment commitments around real cash and time limits.",
         "community_application": "Support members with plans that can survive ordinary life pressure.",
         "leadership_application": "Approve commitments that have room for follow-through, not only ambition.",
-        "action_prompt": "Review the next promise and reduce it if the evidence is thin.",
+        "action_prompt": "Look at your next promise. Make it smaller if you are not sure you can keep it.",
         "warning": "Do not use commitment records as public punishment.",
         "when_to_apply": "Use before savings, repayment, support, or business targets.",
         "when_not_to_apply": "Do not apply when an emergency requires human discretion.",
@@ -258,11 +430,11 @@ SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
         "title": "Separate Review From Rumour",
         "principle": "A community decision is safer when the review path is visible and the private details stay protected.",
         "short_message": "Use a review record before a concern becomes public noise.",
-        "explanation": "Good governance gives people a path to raise concerns without turning every issue into exposure.",
+        "explanation": "People need a safe place to explain a problem. The leaders can then check it without spreading private details.",
         "business_application": "Keep complaints attached to records, timelines, and resolution steps.",
         "community_application": "Protect members by separating evidence review from public accusation.",
         "leadership_application": "Make the next review step clear, owned, and time-bound.",
-        "action_prompt": "Move the concern into the correct review path.",
+        "action_prompt": "Write the concern in the private place where the right leader can check it.",
         "warning": "Do not publish private behavioural data to force compliance.",
         "when_to_apply": "Use for complaints, delayed approvals, disputes, or repeated unresolved issues.",
         "when_not_to_apply": "Do not use when there is immediate safety risk requiring direct human intervention.",
@@ -305,14 +477,14 @@ SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
     },
     {
         "public_id": "MW-SEED-INNOVATION-001",
-        "title": "Evidence Before Expansion",
+        "title": "Check The Need Before You Add More",
         "principle": "A product becomes stronger when each new feature is tied to real evidence of need.",
-        "short_message": "Do not expand faster than the evidence can explain.",
-        "explanation": "New features can make a system heavier if they are not connected to repeated user need.",
+        "short_message": "Before you add something new, check that people truly need it.",
+        "explanation": "More features can make an app harder to use. Add a feature only when the same real problem keeps coming back.",
         "business_application": "Before adding a new offer, check whether customers repeated the problem and acted on the solution.",
         "community_application": "Let community needs shape the next tool instead of adding every possible tool at once.",
         "leadership_application": "Approve expansion when the evidence shows pull, not only imagination.",
-        "action_prompt": "Name the evidence behind the next feature before building it.",
+        "action_prompt": "Write down the user problem the next feature will solve before you build it.",
         "warning": "Useful complexity still becomes harmful when it arrives before users can absorb it.",
         "when_to_apply": "Use before feature expansion, pilot scope changes, or heavy workflow additions.",
         "when_not_to_apply": "Do not use it to block urgent fixes that protect trust or safety.",
@@ -384,12 +556,12 @@ SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
         "public_id": "MW-ROOTS-EQUIANO-REINVEST-001",
         "title": "Grow From A Small Start",
         "principle": "Careful learning and reinvestment can help a small beginning become more useful over time.",
-        "short_message": "Start with what you have, keep the proceeds clear, and reinvest in what proves useful.",
+        "short_message": "Start with what you have. Keep some of the money you earn to help the work grow.",
         "explanation": "Equiano described starting with very little, learning from each trade, and using the returns carefully.",
         "business_application": "Keep the money for stock separate, record each small result, and reinvest only what the business can safely use.",
         "community_application": "Respect small beginnings and help members learn from real results without pretending effort removes every barrier.",
         "leadership_application": "Support evidence-led growth while recognising hardship, unfair conditions, and the need for practical support.",
-        "action_prompt": "Write down what came in, what went out, and what you can safely reinvest.",
+        "action_prompt": "Write down the money you received, the money you spent, and what is safe to put back into the work.",
         "warning": "Equiano's experience was shaped by enslavement and injustice. Do not turn it into a claim that effort alone solves poverty.",
         "when_to_apply": "Use when deciding what a small business can safely reinvest after a real sale or completed job.",
         "when_not_to_apply": "Do not advise reinvestment when the money is needed for immediate safety or basic survival.",
@@ -439,7 +611,7 @@ SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
         "title": "Understand The Kind Of Business First",
         "principle": "A survival business, a stable small business, and a growth-ready business do not need the same advice.",
         "short_message": "Do not push every small business in the same direction. First learn what the owner is trying to survive, steady, or grow.",
-        "explanation": "Small firms start from different pressures. Advice works better when it fits the owner's real capacity and goal.",
+        "explanation": "Every small business is different. First learn what the owner can manage and what the business needs most.",
         "business_application": "Separate the next survival need from the next stability step and the next growth investment.",
         "community_application": "Offer support that fits the member's current reality instead of assuming every business should expand immediately.",
         "leadership_application": "Ask what kind of constraint the owner faces before prescribing registration, borrowing, or expansion.",
@@ -465,7 +637,7 @@ SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
         "title": "Let Stock Follow Real Need",
         "principle": "Stock should support demand instead of trapping cash in items that are not moving.",
         "short_message": "Stock that waits too long holds cash that the business may need elsewhere.",
-        "explanation": "Lean operations reduce waste by matching what is prepared or replaced to what is actually needed.",
+        "explanation": "Buying too much stock can trap money on the shelf. Buy more of what people need and less of what sits for a long time.",
         "business_application": "Check which item moves, which item waits, and which item should not be reordered yet.",
         "community_application": "Help sellers compare real demand before encouraging a larger stock purchase.",
         "leadership_application": "Treat unsold stock as tied-up cash, not as proof that the business is growing.",
@@ -492,7 +664,7 @@ SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
         "title": "Shared Effort Needs Clear Rules",
         "principle": "Cooperation becomes stronger when ownership, decisions, records, and benefits are understood.",
         "short_message": "People can achieve more together when everyone knows the rules, the record, and their part.",
-        "explanation": "Cooperatives can widen opportunity, but shared ownership works through clear participation and responsibility.",
+        "explanation": "Working together can help everyone. It works best when each person knows the rules, their job, and how decisions are made.",
         "business_application": "Write who contributes, who decides, how records are kept, and how benefits or losses are handled.",
         "community_application": "Make the shared rule readable before asking members to contribute money, stock, or work.",
         "leadership_application": "Do not rely on goodwill where a clear democratic rule and usable record are needed.",
@@ -515,10 +687,10 @@ SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
     },
     {
         "public_id": "MW-ECON-INFORMATION-GAP-001",
-        "title": "Reduce The Information Gap",
+        "title": "Give The Buyer The Missing Facts",
         "principle": "Markets work less well when one side knows important facts that the other side cannot check.",
-        "short_message": "When the seller knows more than the buyer, clear evidence helps the buyer decide with less fear.",
-        "explanation": "Economists call this an information gap. Useful identity, product, price, and condition evidence can reduce uncertainty without promising certainty.",
+        "short_message": "Give the buyer the important facts so they can decide without guessing.",
+        "explanation": "The seller often knows more about an item than the buyer. Show who is selling, what the item is, its price, and its condition.",
         "business_application": "Show the buyer the important product facts, limits, price, and contact route before asking for a decision.",
         "community_application": "Help members distinguish a checkable fact from a claim that still needs confirmation.",
         "leadership_application": "Improve the information available instead of pretending trust removes all risk.",
@@ -544,7 +716,7 @@ SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
         "title": "Make The Helpful Choice Easier",
         "principle": "People do not always follow a good plan when the useful action is difficult to remember or complete.",
         "short_message": "Make the helpful choice easier before willpower is tested.",
-        "explanation": "Behavioural economics shows that attention, self-control, and the way choices are presented can affect what people do.",
+        "explanation": "People are more likely to do a useful task when the task is easy to see and easy to start.",
         "business_application": "Reduce one unnecessary step between the customer or worker and the useful action.",
         "community_application": "Use reminders and simple choices to support a member without taking the decision away from them.",
         "leadership_application": "Improve the path before blaming the person for every missed action.",
@@ -567,10 +739,10 @@ SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
     },
     {
         "public_id": "MW-ECON-OPPORTUNITY-COST-001",
-        "title": "Count What The Choice Replaces",
+        "title": "Remember What You Give Up",
         "principle": "Using time or money for one choice means another useful option must wait.",
-        "short_message": "Every use of time or money closes another option for now.",
-        "explanation": "Economists call the next-best option you give up the opportunity cost. Seeing it helps you compare choices more honestly.",
+        "short_message": "When you spend time or money on one thing, you cannot use it for something else at the same time.",
+        "explanation": "Before you choose, think about the best thing you will have to delay or leave behind.",
         "business_application": "Compare the chosen purchase or task with the best useful alternative it will delay.",
         "community_application": "Let members see what a shared project may postpone before they commit resources.",
         "leadership_application": "State both the chosen benefit and the strongest alternative being set aside.",
@@ -596,7 +768,7 @@ SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
         "title": "Finish One Useful Step",
         "principle": "Progress becomes easier to trust when a useful step is small enough to finish and record.",
         "short_message": "A small useful step finished today is stronger than a perfect plan that never starts.",
-        "explanation": "Finishing one honest step creates evidence, confidence, and a clearer place to continue tomorrow.",
+        "explanation": "Finishing one honest step helps you feel able to continue and makes tomorrow's next step easier to see.",
         "business_application": "Turn the next large plan into one call, record, photo, delivery, or customer follow-up.",
         "community_application": "Encourage visible progress without shaming a member whose circumstances slow them down.",
         "leadership_application": "Ask what support would make the next useful step possible.",
@@ -746,7 +918,7 @@ PILOT_WISDOM_DOMAIN_SEEDS: List[Dict[str, Any]] = [
         "code": "GOVERNANCE",
         "category": "Governance",
         "subcategory": "decision-boundary",
-        "scenario": "governance decision",
+        "scenario": "community decision",
         "business_area": "admin action",
         "community_area": "member confidence",
         "leadership_area": "approval path",
@@ -822,15 +994,15 @@ PILOT_WISDOM_DOMAIN_SEEDS: List[Dict[str, Any]] = [
 PILOT_WISDOM_MOVE_SEEDS: List[Dict[str, Any]] = [
     {
         "code": "RECORD",
-        "title": "Write The Record First",
+        "title": "Write It Down First",
         "focus": "record",
         "principle": "A {scenario} improves when the record is written before memory starts doing the work.",
-        "short_message": "Write the {scenario} record before the next promise is added.",
-        "explanation": "A simple record gives {business_area}, {community_area}, and {leadership_area} the same starting point.",
+        "short_message": "Before you make another promise, write down what happened with the {scenario}.",
+        "explanation": "This gives everyone the same facts. It also helps you remember what was agreed.",
         "business_application": "Attach the date, person, amount, item, or next step to the {business_area} before moving forward.",
         "community_application": "Let the {community_area} see the agreed fact without exposing private details.",
         "leadership_application": "Use the {leadership_area} to ask what is recorded, not who can speak loudest.",
-        "action_prompt": "Add one missing record to {module} before the next action.",
+        "action_prompt": "Open {module} and write down one missing fact before you continue.",
         "warning": "A record helps judgement; it does not replace human review.",
         "when_to_apply": "Use when facts may be forgotten, retold, or mixed with emotion.",
         "when_not_to_apply": "Do not record private details that the decision does not need.",
@@ -838,15 +1010,15 @@ PILOT_WISDOM_MOVE_SEEDS: List[Dict[str, Any]] = [
     },
     {
         "code": "CAPACITY",
-        "title": "Match The Promise To Capacity",
+        "title": "Promise Only What You Can Do",
         "focus": "capacity",
         "principle": "A {scenario} is stronger when the promise matches the capacity that can actually carry it.",
-        "short_message": "Reduce the {scenario} promise until it fits real capacity.",
-        "explanation": "Reliable movement usually comes from a clear fit between intention, time, cash, and support.",
+        "short_message": "Make the {scenario} promise small enough for you to keep.",
+        "explanation": "Look at the time, money, stock, and help you truly have. A smaller promise you keep is better than a big promise you break.",
         "business_application": "Size the {business_area} around available stock, cash, time, and ordinary pressure.",
         "community_application": "Help the {community_area} support a promise that can survive the week.",
         "leadership_application": "Use the {leadership_area} to check capacity before approving commitment.",
-        "action_prompt": "Name the capacity limit before expanding the next promise.",
+        "action_prompt": "Write down the time, money, stock, or help you have before you promise more.",
         "warning": "Ambition is useful only when it is carried by a workable plan.",
         "when_to_apply": "Use before borrowing, accepting orders, joining contributions, or setting deadlines.",
         "when_not_to_apply": "Do not use capacity language to dismiss a member who needs guidance.",
@@ -854,15 +1026,15 @@ PILOT_WISDOM_MOVE_SEEDS: List[Dict[str, Any]] = [
     },
     {
         "code": "UPDATE",
-        "title": "Update Before Silence Grows",
+        "title": "Tell People What Is Happening",
         "focus": "update",
         "principle": "A {scenario} loses less trust when people receive a clear update before silence becomes the story.",
-        "short_message": "Send one honest {scenario} update before people have to chase.",
-        "explanation": "A timely update protects attention, reduces guessing, and gives the next action a place to land.",
+        "short_message": "Tell people what is happening with the {scenario} before they have to ask you again.",
+        "explanation": "A short honest update stops people from guessing. Tell them what changed and what you will do next.",
         "business_application": "Tell the {business_area} what changed, what is still true, and what happens next.",
         "community_application": "Let the {community_area} see progress without turning delay into public noise.",
         "leadership_application": "Use the {leadership_area} to separate a late update from repeated avoidance.",
-        "action_prompt": "Send the next update through {module}.",
+        "action_prompt": "Use {module} to send one short update today.",
         "warning": "An update must be specific enough to be useful.",
         "when_to_apply": "Use when timing, stock, evidence, payment, or approval has changed.",
         "when_not_to_apply": "Do not use vague updates to hide a known unresolved issue.",
@@ -870,15 +1042,15 @@ PILOT_WISDOM_MOVE_SEEDS: List[Dict[str, Any]] = [
     },
     {
         "code": "TIMING",
-        "title": "Choose The Right Moment",
+        "title": "Do Not Rush The Next Step",
         "focus": "timing",
         "principle": "A {scenario} works better when the next step respects timing instead of forcing speed.",
-        "short_message": "Let the {scenario} timing match the evidence available now.",
-        "explanation": "Some decisions fail because they are too early, not because the idea is wrong.",
+        "short_message": "Do not rush the next {scenario} step. First check what you know and what is still missing.",
+        "explanation": "A good idea can still fail when you act too soon. It is fine to wait until the important facts are clear.",
         "business_application": "Move the {business_area} when the buyer, seller, stock, or payment state is clear.",
         "community_application": "Help the {community_area} avoid rushing a promise that needs one more fact.",
         "leadership_application": "Use the {leadership_area} to decide whether to act now, wait, or request evidence.",
-        "action_prompt": "Mark the next step as now, later, or waiting for evidence.",
+        "action_prompt": "Choose one answer for the next step: do it now, do it later, or wait for one missing fact.",
         "warning": "Waiting should have an owner and a time, or it becomes drift.",
         "when_to_apply": "Use when urgency is high but the decision still needs a clean next step.",
         "when_not_to_apply": "Do not delay urgent safety, care, or protection decisions.",
@@ -886,10 +1058,10 @@ PILOT_WISDOM_MOVE_SEEDS: List[Dict[str, Any]] = [
     },
     {
         "code": "REVIEW",
-        "title": "Review The Pattern",
+        "title": "Check What Keeps Happening",
         "focus": "pattern",
         "principle": "A {scenario} becomes easier to improve when repeated behaviour is reviewed as a pattern.",
-        "short_message": "Look for the {scenario} pattern before judging the latest event.",
+        "short_message": "Before you decide, check whether the same {scenario} problem has happened before.",
         "explanation": (
             "One record can mislead you. Three records help you see if the same problem "
             "keeps happening, so you know what to fix first."
@@ -897,7 +1069,7 @@ PILOT_WISDOM_MOVE_SEEDS: List[Dict[str, Any]] = [
         "business_application": "Compare the {business_area} with earlier dates, updates, and outcomes.",
         "community_application": "Let the {community_area} learn from the pattern without labelling the person.",
         "leadership_application": "Use the {leadership_area} to decide whether the pattern needs guidance or a boundary.",
-        "action_prompt": "Review the last three related records in {module}.",
+        "action_prompt": "Open {module} and check the last three times this happened.",
         "warning": "A pattern describes behaviour; it is not a character label.",
         "when_to_apply": "Use when the same issue appears more than once.",
         "when_not_to_apply": "Do not stretch a pattern from thin or unrelated evidence.",
@@ -905,15 +1077,15 @@ PILOT_WISDOM_MOVE_SEEDS: List[Dict[str, Any]] = [
     },
     {
         "code": "SMALL",
-        "title": "Make The Next Step Small",
+        "title": "Start With One Small Step",
         "focus": "small-step",
         "principle": "A {scenario} gains momentum when the next step is small enough to finish today.",
-        "short_message": "Choose one small {scenario} action that can be completed today.",
-        "explanation": "Small finished steps create cleaner evidence than large plans that never move.",
+        "short_message": "Choose one small {scenario} job you can finish today.",
+        "explanation": "Big plans can feel hard. One finished job shows you what works and makes the next step easier to see.",
         "business_application": "Turn the {business_area} into one message, record, delivery, payment, or confirmation.",
         "community_application": "Help the {community_area} support progress that can be seen quickly.",
         "leadership_application": "Use the {leadership_area} to assign the smallest useful next owner.",
-        "action_prompt": "Create one small next step in {module}.",
+        "action_prompt": "Open {module}, choose one small job, and write down when you will finish it.",
         "warning": "Small steps still need to point toward the real problem.",
         "when_to_apply": "Use when a member is stuck, overloaded, or avoiding a large task.",
         "when_not_to_apply": "Do not shrink a decision that needs a firm boundary.",
@@ -921,15 +1093,15 @@ PILOT_WISDOM_MOVE_SEEDS: List[Dict[str, Any]] = [
     },
     {
         "code": "BOUNDARY",
-        "title": "Set A Clean Boundary",
+        "title": "Say Clearly Where The Limit Is",
         "focus": "boundary",
         "principle": "A {scenario} protects trust when the boundary is clear before more value is committed.",
-        "short_message": "Name the {scenario} boundary before adding more support.",
-        "explanation": "A boundary can protect relationships by making the next acceptable action visible.",
+        "short_message": "Before you give more help with the {scenario}, say clearly what you can and cannot do.",
+        "explanation": "A clear limit helps everyone know what is allowed and what must happen next. This can prevent anger and confusion.",
         "business_application": "State the limit for the {business_area}: amount, time, item, access, or evidence.",
         "community_application": "Let the {community_area} understand the rule without exposing private detail.",
         "leadership_application": "Use the {leadership_area} to make the boundary fair, specific, and reviewable.",
-        "action_prompt": "Write the boundary and the review point in {module}.",
+        "action_prompt": "Use {module} to write the limit and when you will check it again.",
         "warning": "A boundary should guide conduct, not punish identity.",
         "when_to_apply": "Use when extra value, access, support, or visibility could increase risk.",
         "when_not_to_apply": "Do not use a boundary to avoid a necessary conversation.",
@@ -937,15 +1109,15 @@ PILOT_WISDOM_MOVE_SEEDS: List[Dict[str, Any]] = [
     },
     {
         "code": "FOLLOWUP",
-        "title": "Close The Loop",
+        "title": "Tell People How It Ended",
         "focus": "follow-up",
         "principle": "A {scenario} strengthens trust when the final follow-up is not left floating.",
-        "short_message": "Close the {scenario} loop so the record knows what happened.",
-        "explanation": "Completion becomes useful evidence when the result, delay, or next owner is recorded.",
+        "short_message": "When the {scenario} is finished or delayed, tell the people involved what happened.",
+        "explanation": "People should not have to guess whether the work ended, changed, or needs another step.",
         "business_application": "Confirm whether the {business_area} finished, changed, or needs another step.",
         "community_application": "Let the {community_area} see the outcome without chasing old uncertainty.",
         "leadership_application": "Use the {leadership_area} to keep unresolved items from becoming invisible.",
-        "action_prompt": "Add the outcome note in {module}.",
+        "action_prompt": "Open {module} and add one short note saying what happened and what comes next.",
         "warning": "A loop is not closed until the result is clear enough for the next person.",
         "when_to_apply": "Use after payment, delivery, support, approval, review, or repair.",
         "when_not_to_apply": "Do not mark closed when the affected person has not received the needed update.",
@@ -953,15 +1125,15 @@ PILOT_WISDOM_MOVE_SEEDS: List[Dict[str, Any]] = [
     },
     {
         "code": "REPAIR",
-        "title": "Repair Early",
+        "title": "Fix Problems Early",
         "focus": "repair",
         "principle": "A {scenario} recovers faster when repair begins before the issue becomes part of community memory.",
-        "short_message": "Start the {scenario} repair while the facts are still fresh.",
-        "explanation": "Early repair can turn an issue into a useful record instead of a lasting distrust signal.",
+        "short_message": "If something went wrong with the {scenario}, start fixing it while everyone still remembers what happened.",
+        "explanation": "A quick honest response can stop a small problem from becoming a bigger loss of trust.",
         "business_application": "Offer the {business_area} a clear correction, timeline, replacement, or next review.",
         "community_application": "Help the {community_area} protect relationship value while facts are checked.",
         "leadership_application": "Use the {leadership_area} to track repair without turning it into public blame.",
-        "action_prompt": "Record the repair step and owner in {module}.",
+        "action_prompt": "Use {module} to write the first fix and the name of the person who will do it.",
         "warning": "Repair requires action; explanation alone is not enough.",
         "when_to_apply": "Use after missed timing, wrong item, unclear support, or a broken expectation.",
         "when_not_to_apply": "Do not use repair language to erase evidence that still matters.",
@@ -969,15 +1141,15 @@ PILOT_WISDOM_MOVE_SEEDS: List[Dict[str, Any]] = [
     },
     {
         "code": "NEXT",
-        "title": "Make The Next Owner Visible",
+        "title": "Choose Who Will Do The Next Job",
         "focus": "next-owner",
         "principle": "A {scenario} moves with less confusion when the next owner is visible.",
-        "short_message": "Name who owns the next {scenario} step.",
-        "explanation": "Trust improves when responsibility is specific enough for action, not just intention.",
+        "short_message": "Choose the person who will do the next {scenario} job.",
+        "explanation": "Work moves more easily when one person knows the job is theirs and knows when it should be done.",
         "business_application": "Attach the {business_area} to one person, one time, and one expected result.",
         "community_application": "Let the {community_area} know where progress should come from next.",
         "leadership_application": "Use the {leadership_area} to prevent shared responsibility from becoming no responsibility.",
-        "action_prompt": "Assign the next owner in {module}.",
+        "action_prompt": "Open {module}, write the person's name, and add the time the job should be finished.",
         "warning": "Ownership should clarify responsibility, not isolate blame.",
         "when_to_apply": "Use when many people know the issue but nobody owns the next action.",
         "when_not_to_apply": "Do not assign ownership to someone without the authority or information to act.",
@@ -990,8 +1162,8 @@ def _pilot_wisdom_entry(domain: Dict[str, Any], move: Dict[str, Any]) -> Dict[st
     values = {**domain, **move}
     return {
         "public_id": f"MW-PILOT-{domain['code']}-{move['code']}",
-        "title": f"{move['title']} In {domain['category']}",
-        "principle": move["principle"].format(**values),
+        "title": move["title"],
+        "principle": move["short_message"].format(**values),
         "short_message": move["short_message"].format(**values),
         "explanation": move["explanation"].format(**values),
         "business_application": move["business_application"].format(**values),
@@ -1022,6 +1194,9 @@ SEED_WISDOM_ENTRIES.extend(
     for domain in PILOT_WISDOM_DOMAIN_SEEDS
     for move in PILOT_WISDOM_MOVE_SEEDS
 )
+
+for seed_payload in SEED_WISDOM_ENTRIES:
+    seed_payload["version"] = MARKET_WISDOM_SEED_COPY_VERSION
 
 
 def _now() -> datetime:
@@ -1458,8 +1633,13 @@ def validate_market_wisdom_payload(
             "blocked_terms": character_judgement,
         }
 
+    mentor_text = _normalise_text(
+        " ".join(_safe_str(payload.get(field)) for field in LEGACY_MENTOR_VISIBLE_FIELDS)
+    )
     mentor_language_markers = sorted(
-        marker for marker in LEGACY_MENTOR_LANGUAGE_MARKERS if _normalise_text(marker) in combined
+        marker
+        for marker in LEGACY_MENTOR_LANGUAGE_MARKERS
+        if _normalise_text(marker) in mentor_text
     )
     mentor_review_reasons: List[str] = []
     if mentor_language_markers:
@@ -1587,18 +1767,64 @@ def _public_id_for_payload(payload: Dict[str, Any]) -> str:
     return f"MW-{category or 'GENERAL'}-{digest}"
 
 
+GOVERNED_SEED_COPY_FIELDS = (
+    "title",
+    "principle",
+    "short_message",
+    "explanation",
+    "action_prompt",
+)
+
+
+def _sync_governed_seed_copy(entry: MarketWisdomEntry, payload: Dict[str, Any]) -> bool:
+    desired_version = int(payload.get("version") or 1)
+    if _safe_str(entry.generation_method) != "seeded_governed_library":
+        return False
+    if int(entry.version or 1) >= desired_version:
+        return False
+
+    for field in GOVERNED_SEED_COPY_FIELDS:
+        value = _safe_str(payload.get(field))
+        setattr(entry, field, value or None)
+
+    validation = _safe_json_dict(entry.validation_json)
+    validation.update(
+        {
+            "beginner_mentor_copy": True,
+            "seed_copy_version": desired_version,
+        }
+    )
+    entry.originality_hash = originality_hash_for_payload(payload)
+    entry.semantic_fingerprint = semantic_fingerprint_for_payload(payload)
+    entry.validation_json = json.dumps(validation, ensure_ascii=True, sort_keys=True)
+    entry.version = desired_version
+    entry.updated_at = _now()
+    return True
+
+
 def ensure_seed_market_wisdom(db: Session) -> None:
-    existing_public_ids = {
-        str(row[0])
-        for row in db.query(MarketWisdomEntry.public_id).all()
-        if row[0]
+    seed_payloads_by_id = {
+        _safe_str(payload.get("public_id")): payload
+        for payload in SEED_WISDOM_ENTRIES
+        if _safe_str(payload.get("public_id"))
     }
+    existing_seed_entries = (
+        db.query(MarketWisdomEntry)
+        .filter(MarketWisdomEntry.public_id.in_(list(seed_payloads_by_id)))
+        .all()
+    )
+    existing_public_ids = {entry.public_id for entry in existing_seed_entries}
+    updated_count = sum(
+        1
+        for entry in existing_seed_entries
+        if _sync_governed_seed_copy(entry, seed_payloads_by_id[entry.public_id])
+    )
     missing_seed_payloads = [
         payload
-        for payload in SEED_WISDOM_ENTRIES
-        if _safe_str(payload.get("public_id")) not in existing_public_ids
+        for public_id, payload in seed_payloads_by_id.items()
+        if public_id not in existing_public_ids
     ]
-    if not missing_seed_payloads:
+    if not missing_seed_payloads and updated_count == 0:
         return
 
     approved_count = 0
@@ -1607,7 +1833,7 @@ def ensure_seed_market_wisdom(db: Session) -> None:
         seeded = dict(payload)
         seeded["status"] = "approved"
         seeded["generation_method"] = "seeded_governed_library"
-        seeded["generation_reason"] = "Curated governed Market Wisdom pilot library."
+        seeded["generation_reason"] = "Curated governed Legacy mentor library."
         entry = create_market_wisdom_entry(db, seeded)
         if entry.status == "approved":
             approved_count += 1
@@ -1617,17 +1843,23 @@ def ensure_seed_market_wisdom(db: Session) -> None:
     run = MarketWisdomGenerationRun(
         run_type="seed",
         category="pilot-library",
-        requested_count=len(missing_seed_payloads),
+        requested_count=len(missing_seed_payloads) + updated_count,
         generated_count=len(missing_seed_payloads),
-        approved_count=approved_count,
+        approved_count=approved_count + updated_count,
         review_required_count=review_required_count,
         rejected_count=0,
-        stop_reason="Seeded missing curated entries only; no automatic generation run.",
+        stop_reason=(
+            "Added missing curated entries and refreshed older governed seed copy; "
+            "no automatic generation run."
+        ),
         validation_summary_json=json.dumps(
             {
+                "beginner_mentor_copy": True,
                 "curated_pilot_library": True,
                 "missing_seed_public_ids_only": True,
+                "seed_copy_version": MARKET_WISDOM_SEED_COPY_VERSION,
                 "seed_entry_count": len(SEED_WISDOM_ENTRIES),
+                "updated_seed_count": updated_count,
                 "source_policy": "metadata_and_general_context_only",
             },
             ensure_ascii=True,
@@ -1636,7 +1868,6 @@ def ensure_seed_market_wisdom(db: Session) -> None:
     )
     db.add(run)
     db.commit()
-
 
 def get_daily_market_wisdom(db: Optional[Session] = None) -> Dict[str, Any]:
     if db is None:
@@ -1908,6 +2139,44 @@ def _market_wisdom_feedback_preferences(
     return preferences
 
 
+def _legacy_think_apply(entry: MarketWisdomEntry) -> Dict[str, Any]:
+    challenge = LEGACY_THINK_APPLY_ENTRY_CHALLENGES.get(entry.public_id)
+    if challenge is None and entry.public_id.startswith("MW-PILOT-"):
+        move_code = entry.public_id.rsplit("-", 1)[-1]
+        challenge = LEGACY_THINK_APPLY_MOVE_CHALLENGES.get(move_code)
+    if challenge is None:
+        category = _normalise_text(entry.category)
+        challenge = LEGACY_THINK_APPLY_CATEGORY_CHALLENGES.get(category)
+    if challenge is None:
+        challenge = {
+            "scenario": (
+                "You must make a real decision today. The facts are incomplete, and two sensible people could choose differently."
+            ),
+            "question": (
+                "How would you use today's lesson to identify the real problem, compare another possible explanation, choose a practical first step, and explain why your choice fits the situation?"
+            ),
+        }
+
+    return {
+        "label": "Think & Apply",
+        "title": "Today's real-life challenge",
+        "scenario_label": "Real-life situation",
+        "scenario": challenge["scenario"],
+        "question": challenge["question"],
+        "evaluation_dimensions": [
+            "Problem recognition",
+            "Use of the lesson",
+            "Quality of reasoning",
+            "Practical first step",
+            "Clear justification",
+        ],
+        "evaluation_available": False,
+        "evaluation_boundary": (
+            "Your draft stays on this screen. GSN does not send or grade it because "
+            "a Legacy reasoning evaluator has not been approved."
+        ),
+    }
+
 def _build_market_wisdom_mentorship_context(
     entry: MarketWisdomEntry,
     *,
@@ -1921,15 +2190,17 @@ def _build_market_wisdom_mentorship_context(
     observation = (
         _safe_str(commerce_signal.get("headline"))
         if commerce_is_usable
-        else "This is a reviewed general lesson, not a finding about your Shop."
+        else (
+            "This lesson is here to help you think. It does not say that "
+            "you or your Shop did anything wrong."
+        )
     )
     lesson = _safe_str(entry.short_message) or _safe_str(entry.principle)
     action_text = (
         _safe_str(entry.action_prompt)
         or "Choose one small next step only if it fits your situation."
     )
-    category = _safe_str(entry.category).lower() or "next"
-    question = f"What would this lesson change about your next {category} decision?"
+    question = "What is one small thing you could do differently after this lesson?"
     related_modules = {
         _normalise_text(item)
         for item in _read_json_list(entry.related_gsn_modules_json)
@@ -1969,6 +2240,7 @@ def _build_market_wisdom_mentorship_context(
             ),
             "reflection_only": not goal_supported,
         },
+        "think_apply": _legacy_think_apply(entry),
         "presentation_mapping": {
             "market": "observation",
             "guide": "lesson_and_reflection_question",

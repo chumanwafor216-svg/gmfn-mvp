@@ -3476,11 +3476,32 @@ an additional product engine.
 - Present one coherent daily mentor lesson rather than five rapidly rotating
   messages. Keep one memorable nugget, one plain explanation, one practical
   action, one reason and one collapsed full transcript on the same card.
+- Teach as a patient mentor speaking to a complete beginner. Preserve the
+  lesson's meaning, but do not assume academic or technical vocabulary. Use
+  short ordinary words, explain one idea at a time and do not make a selection
+  note, system observation, warning or formal report the visible lesson.
+- End every daily lesson with exactly one `Think & Apply` real-life challenge.
+  It must present a believable situation, require the learner to identify the
+  real problem, consider circumstances or another possible explanation, choose
+  a practical response and defend that choice. Do not use definition recall,
+  yes/no prompts, memory tests or several separate questions disguised as one.
+- A learner may draft an answer locally on the open Dashboard. Until a separate
+  Legacy reasoning evaluator is explicitly approved, do not send, persist,
+  score or pretend to evaluate that answer and do not make a paid provider call.
+  A future approved evaluator must judge problem recognition, use of the lesson,
+  reasoning, practicality and justification without requiring academic English
+  or claiming mastery from one response.
 - Keep the former five-reading sequence as internal message composition:
   Lesson, GSN connection, Mentor's guide, Try this now and GSN in practice.
 - A member may explicitly start, pause and resume browser/device read-aloud of
   the exact visible transcript. Do not autoplay, create an audio recording,
   require a paid API, or hide different advice inside audio.
+- Present the lesson inside one premium outer surface. The header may use the
+  approved neutral network image with deep navy and gold treatment, but it
+  must not present a photographed person as the lesson's author or mentor.
+  Keep the reading body on one warm, open-width surface without stacked inner
+  card borders or duplicate horizontal padding so phone text is wider and the
+  lesson is materially shorter without removing content.
 - Organise every lesson under one derived department: Business & Enterprise;
   Economics & Finance; Leadership & Management; Psychology & Personal Growth;
   or Community, Society & Values.
