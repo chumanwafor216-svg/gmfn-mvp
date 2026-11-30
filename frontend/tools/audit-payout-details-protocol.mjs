@@ -63,6 +63,11 @@ assertContains(
 );
 
 assertContains(
+  /Source: \{loadedFromServer \? "System record" : loadedFromLocal \? "Only on this phone" : "Profile defaults"\}[\s\S]*?loadedFromLocal && !loadedFromServer[\s\S]*?data-gsn-payout-local-only="true"[\s\S]*?These details are only saved on this phone\. Tap Save details before using them in Demand Box Trade Records\./,
+  "Payout Details must warn when visible details exist only on this phone and cannot yet be used by server-backed Trade Records."
+);
+
+assertContains(
   /Review the payout destination record for the Money Out page\. This record does not approve or execute a withdrawal\./,
   "Payout copied summary must state that payout destination records do not approve or execute withdrawals."
 );

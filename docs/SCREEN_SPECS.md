@@ -1495,6 +1495,12 @@ Rules:
   keeps its consented sender portrait or initials fallback, and time remains
   visible. Request owners view one responder exchange at a time. Do not invent
   delivery/read receipts, online status, typing status, or WhatsApp branding.
+- A new private-reply notification must open the exact request with its private
+  conversation focused. Product-linked sellers must be able to open their bank
+  or wallet destination from the existing collapsed `Trade Records` control
+  before payment is reached. If visible payout details exist only in that
+  phone's local storage, label them as phone-only and require an explicit
+  `Save details` before server-backed Trade Records can use them.
 - Closed and expired owner requests remain in one collapsed `Past requests`
   history. `Post again` creates a new request linked to the original rather than
   reopening or overwriting it. The new request requires fresh portrait and

@@ -481,18 +481,27 @@ def test_private_response_exchange_and_linked_repost(
     acting_user(1)
 
     with engine.begin() as conn:
-        messages = conn.execute(
+        notifications = conn.execute(
             text(
                 """
-                SELECT message
+                SELECT message, action_url
                 FROM notifications
                 WHERE user_id = 2
                 ORDER BY id ASC
                 """
             )
-        ).scalars().all()
-    assert messages
-    assert all("owner@example.com" not in message for message in messages)
+        ).mappings().all()
+    assert notifications
+    assert all(
+        "owner@example.com" not in notification["message"]
+        for notification in notifications
+    )
+    assert any(
+        str(notification["action_url"] or "").endswith(
+            f"demand_id={request_id}&focus=conversation"
+        )
+        for notification in notifications
+    )
 
     closed = client.post(
         f"/marketplace/requests/{request_id}/status",

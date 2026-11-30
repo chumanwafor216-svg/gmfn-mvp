@@ -1819,6 +1819,17 @@ export default function DemandResponsePanel({
                   background: "#FFFFFF",
                 }}
               >
+                {!isOwner ? (
+                  <StableCtaLink
+                    to={payoutDetailsPath}
+                    debugId={`demand-box.response.${requestId}.seller-account-readiness`}
+                    data-gsn-demand-account-readiness="before-payment"
+                    stableHeight={40}
+                    style={{ borderRadius: 12, padding: "7px 10px", fontSize: 11.5 }}
+                  >
+                    Check seller account details
+                  </StableCtaLink>
+                ) : null}
                 {(!matchedProtectedTrade?.id || matchedTradeStatus === "amendment_requested") && !isOwner ? (
                   <div style={{ display: "grid", gap: 7 }}>
                     <PrimaryButton

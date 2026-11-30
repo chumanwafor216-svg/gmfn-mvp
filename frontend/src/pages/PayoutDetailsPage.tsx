@@ -815,9 +815,28 @@ export default function PayoutDetailsPage() {
                 Readiness: {completionCount}/{requiredFieldCount} fields complete
               </span>
               <span style={badge(false)}>
-                Source: {loadedFromServer ? "System record" : loadedFromLocal ? "Local fallback" : "Profile defaults"}
+                Source: {loadedFromServer ? "System record" : loadedFromLocal ? "Only on this phone" : "Profile defaults"}
               </span>
             </div>
+
+            {loadedFromLocal && !loadedFromServer ? (
+              <div
+                data-gsn-payout-local-only="true"
+                style={{
+                  marginTop: 12,
+                  padding: "11px 12px",
+                  borderRadius: 14,
+                  border: "1px solid rgba(251,191,36,0.52)",
+                  background: "rgba(120,53,15,0.34)",
+                  color: "#FFF4C7",
+                  fontSize: 12.5,
+                  fontWeight: 900,
+                  lineHeight: 1.45,
+                }}
+              >
+                These details are only saved on this phone. Tap Save details before using them in Demand Box Trade Records.
+              </div>
+            ) : null}
 
             <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
               <span style={badge(false)}>

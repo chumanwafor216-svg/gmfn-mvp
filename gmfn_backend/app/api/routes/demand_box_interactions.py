@@ -631,7 +631,7 @@ async def create_request_response(
             f"{_public_requester_display_name(current_user)} replied to "
             f"'{demand.title}'."
         ),
-        action_url=_request_action_url(demand),
+        action_url=_request_action_url(demand, focus_conversation=True),
         action_label="Open reply",
     )
     return _response_out(db, row, current_user_id=int(current_user.id))
