@@ -3621,6 +3621,11 @@ an additional product engine.
 - `Take me there` opens the existing authorised route. The destination keeps
   its existing authentication, permission, confirmation and validation rules.
 
+### Authenticated mentor-card presentation - 2026-11-30
+
+- The opened authenticated assistant uses the approved GSN robot identity, the label `Your GSN Mentor`, a deep-navy mentor card and a restrained violet/cyan light edge. The light is an identity frame, not a second navigation rail or a substitute for hierarchy.
+- The first view exposes only three truthful common paths: onboarding guidance, the existing Shop Reel route and the existing invite route. `Sign up` is not promoted as a primary action inside an authenticated member session, and generic `Create` must not be shown without naming a real destination.
+- The mentor image, purpose statement, three real paths, one unified voice/text composer and `Finish and clear` action form one visual hierarchy. Existing deterministic route matching, `Take me there` confirmation, destination permissions and temporary conversation rules remain unchanged.
 ### Authenticated-shell personal assistant - 2026-11-29
 
 - The authenticated application shell exposes one persistent compact GSN

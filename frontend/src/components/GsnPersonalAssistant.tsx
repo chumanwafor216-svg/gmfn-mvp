@@ -45,12 +45,21 @@ type Props = {
 };
 
 const QUICK_ACTIONS = [
-  "Guide me to onboard",
-  "Sign up",
-  "Create a Reel",
-  "Invite a friend",
-  "View my ID card",
-  "Send my ID card",
+  {
+    label: "Guide me",
+    prompt: "Guide me to onboard",
+    icon: "community-building",
+  },
+  {
+    label: "Create a Reel",
+    prompt: "Create a Reel",
+    icon: "media-video",
+  },
+  {
+    label: "Invite a friend",
+    prompt: "Invite a friend",
+    icon: "join-person-plus",
+  },
 ] as const;
 
 const LAUNCHER_POSITION_KEY = "gsn.personal-assistant.launcher-position.v1";
@@ -543,36 +552,96 @@ export default function GsnPersonalAssistant({
           aria-modal="false"
           aria-label="GSN personal assistant"
           data-gsn-personal-assistant-panel="true"
+          data-gsn-assistant-mentor-card="true"
           style={{
             position: "fixed",
             right: isCompact ? 10 : 22,
             bottom: isCompact ? "calc(92px + env(safe-area-inset-bottom, 0px))" : 88,
-            width: isCompact ? "calc(100vw - 20px)" : 410,
-            maxHeight: isCompact ? "min(72vh, 650px)" : "min(76vh, 700px)",
+            width: isCompact ? "calc(100vw - 20px)" : 430,
+            maxHeight: isCompact ? "min(78dvh, 720px)" : "min(82vh, 760px)",
             overflowY: "auto",
             zIndex: 210,
-            borderRadius: 24,
-            border: "1px solid rgba(238,196,86,0.48)",
-            background: "linear-gradient(180deg, #071B2D 0%, #0B2943 42%, #F8FBFF 42.2%, #F8FBFF 100%)",
-            boxShadow: "0 24px 70px rgba(2,14,26,0.36)",
+            borderRadius: 28,
+            border: "2px solid rgba(178,104,255,0.9)",
+            background: "radial-gradient(circle at 16% 9%, rgba(35,178,255,0.25), transparent 28%), radial-gradient(circle at 86% 18%, rgba(157,62,255,0.26), transparent 32%), linear-gradient(155deg, #07162E 0%, #111650 48%, #090F35 100%)",
+            boxShadow: "0 0 0 4px rgba(91,210,255,0.16), 0 0 34px rgba(150,70,255,0.58), 0 28px 76px rgba(2,8,28,0.58)",
             padding: 14,
             color: "#FFFFFF",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <GsnRealisticIcon name="trust-shield" size={42} decorative />
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ color: "#F2D16F", fontSize: 12, fontWeight: 950, letterSpacing: 0.8 }}>GSN PERSONAL ASSISTANT</div>
-              <div style={{ fontSize: 20, fontWeight: 950 }}>How can I help?</div>
+          <div
+            data-gsn-assistant-identity="mentor"
+            style={{
+              display: "grid",
+              gridTemplateColumns: isCompact ? "78px minmax(0, 1fr) 40px" : "92px minmax(0, 1fr) 42px",
+              alignItems: "center",
+              gap: 8,
+              minHeight: isCompact ? 88 : 102,
+            }}
+          >
+            <div
+              aria-hidden="true"
+              style={{
+                width: isCompact ? 78 : 92,
+                height: isCompact ? 78 : 92,
+                display: "grid",
+                placeItems: "center",
+                borderRadius: 24,
+                background: "radial-gradient(circle, rgba(44,205,255,0.28), rgba(145,65,255,0.08) 62%, transparent 72%)",
+                filter: "drop-shadow(0 0 14px rgba(83,202,255,0.48))",
+              }}
+            >
+              <img
+                src="/gsn-personal-assistant-logo.png"
+                alt=""
+                data-gsn-assistant-identity-image="true"
+                draggable="false"
+                style={{ width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" }}
+              />
             </div>
-            <SubtleButton type="button" onClick={() => { resetConversation(); setOpen(false); }} debugId="gsn-assistant.close" stableHeight={40} minWidth={40} aria-label="Finish and close GSN assistant">×</SubtleButton>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: isCompact ? 15 : 17, fontWeight: 950, letterSpacing: 0.7, lineHeight: 1.05 }}>GSN PERSONAL</div>
+              <div style={{ color: "#FFC533", fontSize: isCompact ? 20 : 24, fontWeight: 1000, letterSpacing: 0.8, lineHeight: 1.08 }}>ASSISTANT</div>
+              <div
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  marginTop: 8,
+                  borderRadius: 999,
+                  padding: "6px 10px",
+                  background: "linear-gradient(100deg, #6826D7, #963DF3)",
+                  boxShadow: "0 0 18px rgba(151,61,243,0.36)",
+                  fontSize: 11.5,
+                  fontWeight: 900,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                <span aria-hidden="true">◆</span>
+                Your GSN Mentor
+              </div>
+            </div>
+            <SubtleButton
+              type="button"
+              onClick={() => { resetConversation(); setOpen(false); }}
+              debugId="gsn-assistant.close"
+              stableHeight={40}
+              minWidth={40}
+              aria-label="Finish and close GSN assistant"
+              style={{ alignSelf: "start", borderRadius: 14, background: "#FFFFFF", color: "#0B1535", border: "1px solid rgba(255,255,255,0.82)", boxShadow: "0 8px 22px rgba(0,0,0,0.22)", fontSize: 22 }}
+            >
+              ×
+            </SubtleButton>
           </div>
 
-          <div style={{ marginTop: 10, color: "#D6E5F1", fontSize: 12.5, lineHeight: 1.45 }}>
-            Tell me what you want to understand or do. Type your question or use the microphone, and I will guide you one step at a time.
+          <div style={{ marginTop: 8, borderLeft: "4px solid #FFC52F", paddingLeft: 11 }}>
+            <div style={{ fontSize: isCompact ? 25 : 28, fontWeight: 1000, letterSpacing: -0.5, lineHeight: 1.08 }}>How can I help?</div>
+            <div style={{ marginTop: 6, color: "#EDF4FF", fontSize: 13.5, lineHeight: 1.46, fontWeight: 650 }}>
+              Tell me what you want to understand or do. Type your question or use the microphone, and I will guide you one step at a time.
+            </div>
           </div>
 
-          <div style={{ marginTop: 14, display: "grid", gap: 9 }}>
+          <div style={{ marginTop: 12, display: "grid", gap: 9 }}>
             {messages.slice(-6).map((message, index) => (
               <div
                 key={`${message.role}-${index}-${message.text.slice(0, 12)}`}
@@ -581,9 +650,10 @@ export default function GsnPersonalAssistant({
                   maxWidth: "92%",
                   borderRadius: message.role === "member" ? "16px 16px 5px 16px" : "16px 16px 16px 5px",
                   padding: "10px 12px",
-                  background: message.role === "member" ? "#0B63D1" : "#FFFFFF",
+                  background: message.role === "member" ? "linear-gradient(120deg, #226DDA, #7447E8)" : "#FFFFFF",
                   color: message.role === "member" ? "#FFFFFF" : "#102A43",
-                  border: message.role === "member" ? "none" : "1px solid rgba(16,42,67,0.1)",
+                  border: message.role === "member" ? "1px solid rgba(124,202,255,0.42)" : "1px solid rgba(16,42,67,0.1)",
+                  boxShadow: message.role === "member" ? "0 8px 24px rgba(32,70,178,0.28)" : "0 8px 22px rgba(0,0,0,0.16)",
                   fontSize: 13.5,
                   lineHeight: 1.45,
                   fontWeight: message.role === "member" ? 800 : 700,
@@ -596,32 +666,44 @@ export default function GsnPersonalAssistant({
 
           <div
             aria-label="Common GSN help"
+            data-gsn-assistant-primary-paths="true"
             style={{
-              marginTop: 12,
-              display: "flex",
-              gap: 7,
-              overflowX: "auto",
-              paddingBottom: 4,
-              scrollbarWidth: "thin",
+              marginTop: 13,
+              display: "grid",
+              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+              gap: 8,
             }}
           >
-            {QUICK_ACTIONS.map((label) => (
+            {QUICK_ACTIONS.map((action) => (
               <SubtleButton
-                key={label}
+                key={action.prompt}
                 type="button"
-                onClick={() => submit(label)}
-                debugId={`gsn-assistant.suggestion.${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
-                stableHeight={36}
+                onClick={() => submit(action.prompt)}
+                debugId={`gsn-assistant.suggestion.${action.prompt.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+                stableHeight={88}
                 minWidth={0}
-                style={{ flex: "0 0 auto", whiteSpace: "nowrap" }}
+                aria-label={action.prompt}
+                style={{
+                  width: "100%",
+                  borderRadius: 22,
+                  border: "1px solid rgba(204,222,255,0.86)",
+                  background: "linear-gradient(160deg, #FFFFFF, #EEF0FF)",
+                  color: "#101B42",
+                  boxShadow: "0 8px 24px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.9)",
+                  padding: "8px 5px",
+                  whiteSpace: "normal",
+                }}
               >
-                {label}
+                <span style={{ display: "grid", placeItems: "center", gap: 4, width: "100%" }}>
+                  <GsnRealisticIcon name={action.icon} size={34} decorative />
+                  <span style={{ fontSize: 11.5, lineHeight: 1.12, fontWeight: 950 }}>{action.label}</span>
+                </span>
               </SubtleButton>
             ))}
           </div>
 
           {pendingItem ? (
-            <div style={{ marginTop: 12, borderRadius: 16, background: "#FFF8E2", border: "1px solid rgba(196,145,24,0.24)", padding: 12, color: "#102A43" }}>
+            <div style={{ marginTop: 12, borderRadius: 17, background: "#FFF8E2", border: "1px solid rgba(255,205,74,0.72)", padding: 12, color: "#102A43", boxShadow: "0 10px 26px rgba(0,0,0,0.18)" }}>
               <div style={{ fontWeight: 950 }}>{pendingItem.label}</div>
               <div style={{ marginTop: 4, fontSize: 12.5, lineHeight: 1.4 }}>You will review the next step before anything is completed.</div>
               <PrimaryButton type="button" onClick={openPendingItem} debugId={`gsn-assistant.open.${pendingItem.id}`} fullWidth stableHeight={46} style={{ marginTop: 9 }}>Take me there</PrimaryButton>
@@ -629,7 +711,7 @@ export default function GsnPersonalAssistant({
           ) : null}
 
           {feedbackOpen ? (
-            <div style={{ marginTop: 9, display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", color: "#35566F", fontSize: 12 }}>
+            <div style={{ marginTop: 9, display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", color: "#D9E8FF", fontSize: 12 }}>
               <span>Did this help?</span>
               <SubtleButton
                 type="button"
@@ -668,13 +750,14 @@ export default function GsnPersonalAssistant({
             data-gsn-assistant-unified-composer="true"
             style={{
               position: "relative",
-              marginTop: 12,
-              borderRadius: 18,
-              border: "1px solid rgba(16,42,67,0.16)",
-              background: "#FFFFFF",
+              marginTop: 13,
+              borderRadius: 22,
+              border: "1px solid rgba(205,219,255,0.88)",
+              background: "linear-gradient(160deg, #FFFFFF, #F6F7FF)",
               color: "#102A43",
-              padding: "10px 108px 48px 10px",
-              minHeight: 88,
+              padding: "12px 112px 50px 12px",
+              minHeight: 108,
+              boxShadow: "0 12px 30px rgba(0,0,0,0.24), inset 0 1px 0 #FFFFFF",
             }}
           >
             <textarea
@@ -691,12 +774,15 @@ export default function GsnPersonalAssistant({
               style={{
                 display: voiceOpen || voiceFile ? "none" : "block",
                 width: "100%",
-                minHeight: 64,
+                minHeight: 76,
                 border: "none",
                 background: "transparent",
                 color: "#102A43",
                 padding: 2,
                 font: "inherit",
+                fontSize: 15,
+                fontWeight: 700,
+                lineHeight: 1.38,
                 resize: "vertical",
                 boxSizing: "border-box",
                 outline: "none",
@@ -725,7 +811,7 @@ export default function GsnPersonalAssistant({
               {voiceBusy ? <div aria-live="polite" style={{ fontSize: 12, color: "#35566F", fontWeight: 800 }}>Understanding your voice...</div> : null}
               {voiceError ? <div role="alert" style={{ marginTop: 7, fontSize: 12, color: "#9C2F1A", fontWeight: 800 }}>{voiceError}</div> : null}
             </div>
-            <div style={{ position: "absolute", right: 8, bottom: 8, display: "flex", gap: 7 }}>
+            <div style={{ position: "absolute", right: 9, bottom: 9, display: "flex", gap: 8 }}>
             <SecondaryButton
               type="button"
               onClick={() => {
@@ -736,10 +822,11 @@ export default function GsnPersonalAssistant({
               }}
               disabled={voiceBusy || voiceRecording || Boolean(voiceFile)}
               debugId="gsn-assistant.voice.toggle"
-              stableHeight={46}
+              stableHeight={48}
               minWidth={52}
               aria-label="Use microphone"
               title="Use microphone"
+              style={{ borderRadius: 15, background: "#FFFFFF", border: "1px solid #CCD5EA", color: "#111C43" }}
             >
               <GsnMicrophoneIcon size={24} />
             </SecondaryButton>
@@ -750,10 +837,11 @@ export default function GsnPersonalAssistant({
                 busy={voiceBusy}
                 busyLabel="..."
                 debugId="gsn-assistant.submit"
-                stableHeight={46}
+                stableHeight={48}
                 minWidth={52}
                 aria-label="Send to GSN"
                 title="Send to GSN"
+                style={{ borderRadius: 15, background: "linear-gradient(135deg, #7050F1, #8D55F4)", boxShadow: "0 8px 20px rgba(112,80,241,0.35)" }}
               >
                 <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">
                   <path d="M4 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
@@ -762,7 +850,24 @@ export default function GsnPersonalAssistant({
             </div>
           </div>
 
-          <SubtleButton type="button" onClick={resetConversation} debugId="gsn-assistant.reset" fullWidth stableHeight={38} style={{ marginTop: 9 }}>Finish and clear</SubtleButton>
+          <SubtleButton
+            type="button"
+            onClick={resetConversation}
+            debugId="gsn-assistant.reset"
+            fullWidth
+            stableHeight={42}
+            style={{
+              marginTop: 10,
+              borderRadius: 18,
+              background: "linear-gradient(100deg, #E8E3FF, #D7CCFF)",
+              color: "#121C43",
+              border: "1px solid rgba(255,255,255,0.72)",
+              fontWeight: 950,
+              boxShadow: "0 8px 20px rgba(0,0,0,0.18)",
+            }}
+          >
+            Finish and clear
+          </SubtleButton>
         </section>
       ) : null}
 

@@ -21,6 +21,10 @@ function excludes(source, unexpected) {
 }
 
 const assistant = read("frontend/src/components/GsnPersonalAssistant.tsx");
+const quickActionStart = assistant.indexOf("const QUICK_ACTIONS");
+const quickActionEnd = assistant.indexOf("const LAUNCHER_POSITION_KEY");
+assert.ok(quickActionStart >= 0 && quickActionEnd > quickActionStart, "Quick action contract is missing.");
+const quickActions = assistant.slice(quickActionStart, quickActionEnd);
 const featureGuide = read("frontend/src/components/GsnFeatureGuide.ts");
 const appLayout = read("frontend/src/layout/AppLayout.tsx");
 const routes = read("frontend/src/lib/appRoutes.ts");
@@ -53,6 +57,17 @@ includes(assistant, 'data-gsn-assistant-unified-composer="true"');
 includes(assistant, "GsnMicrophoneIcon");
 includes(assistant, "gsn-personal-assistant-logo.png");
 includes(assistant, 'data-gsn-assistant-logo="true"');
+includes(assistant, 'data-gsn-assistant-mentor-card="true"');
+includes(assistant, 'data-gsn-assistant-identity="mentor"');
+includes(assistant, 'data-gsn-assistant-identity-image="true"');
+includes(assistant, 'data-gsn-assistant-primary-paths="true"');
+includes(assistant, "Your GSN Mentor");
+includes(assistant, 'label: "Guide me"');
+includes(assistant, 'icon: "media-video"');
+includes(assistant, 'icon: "join-person-plus"');
+assert.equal((quickActions.match(/\bprompt:/g) || []).length, 3, "The first view must expose exactly three primary paths.");
+excludes(quickActions, '"Sign up"');
+excludes(quickActions, 'label: "Create"');
 includes(assistant, 'title="Ask GSN. Drag to move."');
 includes(assistant, 'data-gsn-personal-assistant-launcher-draggable="true"');
 includes(assistant, 'LAUNCHER_POSITION_KEY = "gsn.personal-assistant.launcher-position.v1"');
@@ -74,11 +89,11 @@ includes(assistant, "Finish and clear");
 excludes(assistant, "Put voice into the text box");
 excludes(assistant, "Start again</SubtleButton>");
 includes(assistant, "Guide me to onboard");
-includes(assistant, "Sign up");
+includes(assistant, "Open GSN sign-up");
 includes(assistant, "Create a Reel");
 includes(assistant, "Invite a friend");
-includes(assistant, "View my ID card");
-includes(assistant, "Send my ID card");
+includes(assistant, "View my GSN ID card");
+includes(assistant, "Send my GSN ID card");
 includes(assistant, "Why it matters:");
 includes(assistant, "For example:");
 includes(assistant, "It connects with");
@@ -107,5 +122,5 @@ includes(dashboard, "<DashboardCompactIdentityHero");
 includes(dashboard, "{false ? (");
 
 console.log(
-  "Global personal assistant audit passed: plain-language teaching, six common tasks, deterministic routing, explicit confirmation, a unified voice/text composer, temporary task history, bounded voice transcription, and a movable edge-safe launcher are preserved."
+  "Global personal assistant audit passed: the premium mentor card exposes three truthful primary paths while plain-language teaching, deterministic routing, explicit confirmation, one voice/text composer, temporary task history, bounded voice transcription, and the movable edge-safe launcher are preserved."
 );
