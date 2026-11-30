@@ -8272,3 +8272,12 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Scope truth: ordinary Demand Box chat remains conversation only. Agreement, direct-seller bank details, shared payment code, buyer payment report, seller acknowledgement and Merchant Verification dispatch exist only when the request is linked to a validated Shop product.
 - Verification passed: private reply/deep-link backend regression 1 passed; existing two-user purchase plus seller payment-reference regressions 2 passed; Demand Box and Payout Details protocol audits; Demand Box phone smoke at 360x780, 390x844 and 430x932; TypeScript/Vite production build; git diff --check.
 - Restoring lockfile dependencies for local verification reported 17 advisories (1 low, 3 moderate, 13 high). No dependency or lockfile change is included in this fix. Physical two-phone acceptance on Render remains required after deployment.
+
+# Public Shop Spotlight edge-to-edge rail correction - 2026-11-30
+
+- The earlier rail removal was incomplete. Although the explicit neon pseudo-rails and stage borders were gone, compact Public Shop still exposed its 10px page padding beside Spotlight, and the shared media frame still painted a blue gradient or blurred poster behind contained portrait media.
+- Compact Spotlight now deliberately breaks out of the Public Shop phone padding and reaches the complete viewport width at 360px, 390px and 430px. The media stage remains object-fit contain, so supplied media is neither cropped nor stretched.
+- Public Shop active and preloaded Spotlight frames now suppress the shared decorative backdrop and explicitly use neutral black for unused media space. Other SpotlightMediaFrame consumers retain their existing backdrop by default.
+- Immersive Spotlight explicitly cancels the compact negative margin and occupies the exact viewport from all four edges. The joined action dock remains neutral charcoal; existing media controls and action rims remain unchanged.
+- Focused verification passed: Public Shop action inventory audit; phone geometry smoke at 360x780, 390x844 and 430x932 with exact left/right viewport alignment and black media-frame background; immersive open/close and viewport geometry smoke; TypeScript/Vite production build; git diff --check.
+- No Spotlight timing, serving, exposure accounting, routes, permissions, media bytes or backend contracts changed.

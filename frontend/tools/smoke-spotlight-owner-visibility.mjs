@@ -1339,11 +1339,39 @@ async function testSpotlightFullscreenAndContain(browser, baseUrl) {
     document.querySelector('#public-shop-spotlight')?.getAttribute('data-spotlight-immersive') === 'true'
   );
   const immersiveBounds = await rail.locator('[data-spotlight-screen="true"]').boundingBox();
-  if (!compactBounds || !immersiveBounds || immersiveBounds.height <= compactBounds.height) {
+  const immersiveGeometry = await rail.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    const mediaFrame = element.querySelector('[data-spotlight-media-frame="true"]');
+    return {
+      left: bounds.left,
+      top: bounds.top,
+      right: bounds.right,
+      bottom: bounds.bottom,
+      width: bounds.width,
+      height: bounds.height,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      mediaFrameBackground: mediaFrame
+        ? getComputedStyle(mediaFrame).backgroundColor
+        : '',
+    };
+  });
+  if (
+    !compactBounds ||
+    !immersiveBounds ||
+    immersiveBounds.height <= compactBounds.height ||
+    Math.abs(immersiveGeometry.left) > 1 ||
+    Math.abs(immersiveGeometry.top) > 1 ||
+    Math.abs(immersiveGeometry.right - immersiveGeometry.viewportWidth) > 1 ||
+    Math.abs(immersiveGeometry.bottom - immersiveGeometry.viewportHeight) > 1 ||
+    immersiveGeometry.mediaFrameBackground !== 'rgb(0, 0, 0)'
+  ) {
     throw new Error(
-      `Spotlight full-screen action did not expand the media stage: ${JSON.stringify({ compactBounds, immersiveBounds })}`
+      'Spotlight full-screen geometry is invalid: ' +
+        JSON.stringify({ compactBounds, immersiveBounds, immersiveGeometry })
     );
   }
+  await page.waitForTimeout(400);
   await rail.getByRole('button', { name: 'Close full-screen Spotlight' }).tap();
   await page.waitForFunction(() =>
     document.querySelector('#public-shop-spotlight')?.getAttribute('data-spotlight-immersive') === 'false'
@@ -1454,17 +1482,27 @@ async function testSpotlightPhoneWidths(browser, baseUrl) {
     });
     const geometry = await page.locator('#public-shop-spotlight').evaluate((rail) => {
       const image = rail.querySelector('[data-spotlight-screen="true"] img');
+      const railBounds = rail.getBoundingClientRect();
+      const mediaFrame = rail.querySelector('[data-spotlight-media-frame="true"]');
       return {
-        railWidth: rail.getBoundingClientRect().width,
+        railLeft: railBounds.left,
+        railRight: railBounds.right,
+        railWidth: railBounds.width,
         viewportWidth: window.innerWidth,
         documentWidth: document.documentElement.scrollWidth,
         objectFit: image ? getComputedStyle(image).objectFit : '',
+        mediaFrameBackground: mediaFrame
+          ? getComputedStyle(mediaFrame).backgroundColor
+          : '',
       };
     });
     if (
-      geometry.railWidth > geometry.viewportWidth + 1 ||
+      Math.abs(geometry.railLeft) > 1 ||
+      Math.abs(geometry.railRight - geometry.viewportWidth) > 1 ||
+      Math.abs(geometry.railWidth - geometry.viewportWidth) > 1 ||
       geometry.documentWidth > geometry.viewportWidth + 1 ||
-      geometry.objectFit !== 'contain'
+      geometry.objectFit !== 'contain' ||
+      geometry.mediaFrameBackground !== 'rgb(0, 0, 0)'
     ) {
       throw new Error(`Spotlight phone-width geometry failed at ${width}px: ${JSON.stringify(geometry)}`);
     }

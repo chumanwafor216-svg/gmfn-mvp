@@ -748,6 +748,16 @@ assertContains(
 );
 
 assertContains(
+  /key='public-shop-spotlight-active-media'[\s\S]*?showBackdrop=\{false\}[\s\S]*?frameStyle=\{\{[\s\S]*?background: "#000000"[\s\S]*?objectFit: "contain"/,
+  "Public Shop active Spotlight media must keep contain fitting over neutral black without a blue or blurred side fill.",
+);
+
+assertContains(
+  /public-shop-spotlight-preload-[\s\S]*?showBackdrop=\{false\}[\s\S]*?frameStyle=\{\{[\s\S]*?background: '#000000'[\s\S]*?objectFit: 'contain'/,
+  "Public Shop preloaded Spotlight media must use the same neutral-black side fill during handoff.",
+);
+
+assertContains(
   /className="public-shop-spotlight-stage"[\s\S]*?gridTemplateColumns: "minmax\(0, 1fr\)"[\s\S]*?gridColumn: "1"[\s\S]*?gridRow: "2"/,
   "Public Shop Spotlight must keep one responsive media-first column with its action row directly below the screen."
 );
@@ -779,6 +789,12 @@ assertFileContains(
   publicShopStylesSource,
   /\.public-shop-neon-environment \.public-shop-inner \{[\s\S]*?border-inline: 0;[\s\S]*?box-shadow: none;/,
   "Public Shop must keep its interior free of decorative side borders and side glow."
+);
+assertFileContains(
+  publicShopStylesFile,
+  publicShopStylesSource,
+  /@media \(max-width: 520px\)[\s\S]*?\.public-shop-neon-environment \.public-shop-section\.public-shop-spotlight \{[\s\S]*?width: calc\(100% \+ 20px\);[\s\S]*?margin-inline: -10px;[\s\S]*?data-spotlight-immersive="true"[\s\S]*?width: 100dvw;[\s\S]*?margin-inline: 0;[\s\S]*?\.public-shop-spotlight-stage \{[\s\S]*?border-radius: 0;/,
+  "Phone Spotlight must break out of the Public Shop side padding so no page-colour rails remain beside the media or dock."
 );
 assertFileContains(
   publicShopStylesFile,

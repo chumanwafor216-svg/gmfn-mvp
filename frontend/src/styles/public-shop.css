@@ -837,6 +837,22 @@
     box-shadow: none;
   }
 
+  .public-shop-neon-environment .public-shop-section.public-shop-spotlight {
+    width: calc(100% + 20px);
+    max-width: none;
+    margin-inline: -10px;
+  }
+
+  .public-shop-neon-environment
+    .public-shop-section.public-shop-spotlight[data-spotlight-immersive="true"] {
+    width: 100dvw;
+    margin-inline: 0;
+  }
+
+  .public-shop-spotlight-stage {
+    border-radius: 0;
+  }
+
   .public-shop-stack {
     gap: 12px;
   }

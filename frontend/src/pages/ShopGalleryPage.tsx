@@ -9455,6 +9455,7 @@ export default function ShopGalleryPage() {
                     imageFetchPriority="high"
                     imageSizes="(max-width: 720px) 100vw, 720px"
                     preserveNaturalColor={true}
+                    showBackdrop={false}
                     videoUrl={miniSpotlightView.videoUrl}
                     videoPoster={miniSpotlightView.imageUrl}
                     occurrenceId={spotlightRotationActiveKey}
@@ -9587,6 +9588,7 @@ export default function ShopGalleryPage() {
                       height: spotlightScreenHeight,
                       minHeight: spotlightScreenHeight,
                       borderRadius: 0,
+                      background: "#000000",
                       position: 'relative',
                       zIndex: 1,
                     }}
@@ -9610,6 +9612,7 @@ export default function ShopGalleryPage() {
                       imageFetchPriority="low"
                       imageSizes="(max-width: 720px) 100vw, 720px"
                       preserveNaturalColor={true}
+                      showBackdrop={false}
                       videoUrl={spotlightPreloadView.videoUrl}
                       videoPoster={spotlightPreloadView.imageUrl}
                       alt=''
@@ -9645,6 +9648,7 @@ export default function ShopGalleryPage() {
                         height: spotlightScreenHeight,
                         minHeight: spotlightScreenHeight,
                         borderRadius: 0,
+                        background: '#000000',
                         opacity: spotlightPreloadIsHandoff ? 1 : 0,
                         pointerEvents: 'none',
                         zIndex: spotlightPreloadIsHandoff ? 5 : 0,

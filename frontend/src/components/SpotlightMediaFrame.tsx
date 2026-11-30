@@ -28,6 +28,7 @@ type SpotlightMediaFrameProps = {
   imageFetchPriority?: 'high' | 'low' | 'auto';
   imageSizes?: string;
   preserveNaturalColor?: boolean;
+  showBackdrop?: boolean;
   videoUrl?: string | null;
   videoPoster?: string | null;
   alt: string;
@@ -834,7 +835,7 @@ export default function SpotlightMediaFrame(
     boxSizing: "border-box",
   };
 
-  const backdrop = backdropSrc ? (
+  const backdrop = backdropSrc && props.showBackdrop !== false ? (
     <>
       <div
         style={{
@@ -1313,7 +1314,7 @@ export default function SpotlightMediaFrame(
 
   if (props.preserveVideoElement) {
     return (
-      <div style={frameStyle}>
+      <div data-spotlight-media-frame="true" style={frameStyle}>
         {backdrop}
         <div style={foregroundStyle}>
           {videoMediaElement}
@@ -1330,7 +1331,7 @@ export default function SpotlightMediaFrame(
 
   if (videoSrc && !videoFailed) {
     return (
-      <div style={frameStyle}>
+      <div data-spotlight-media-frame="true" style={frameStyle}>
         {backdrop}
         <div style={foregroundStyle}>
           {videoMediaElement}
@@ -1343,7 +1344,7 @@ export default function SpotlightMediaFrame(
 
   if (imageSrc && !imageFailed) {
     return (
-      <div style={frameStyle}>
+      <div data-spotlight-media-frame="true" style={frameStyle}>
         {backdrop}
         <div style={foregroundStyle}>
           {imageMediaElement}
