@@ -8329,3 +8329,11 @@ under `docs/` or `docs/archive/`, then link that file here.
 - `npm run smoke:gsn-mentor-intent` - passed on an isolated Vite/Playwright phone viewport.
 - Smoke includes direct Reel intent, ambiguous short video, general commercial visibility, tomato advertising, shoe-seller search, generator repair, phone shortcut help, Nigerian-English/Pidgin wording, a misspelled `creat a Reel`, and clarification-option selection.
 - Final combined validation passed immediately before commit: `npm run audit:global-personal-assistant`, `npm run smoke:gsn-mentor-intent`, and `npm run build`.
+
+## 2026-11-30 - Android participant shortcut clarification
+
+- Participant video confirmed that Chrome displayed `Install and create shortcut`, marked `Install` as `This app cannot be installed`, and offered `Create shortcut`. The participant correctly chose the second option.
+- This is consistent with the current pilot safety contract: both manifests deliberately use `display: browser`, so GSN does not request a browser-generated WebAPK while the Play Protect / old-target-SDK path remains unverified.
+- The actual usability defect was the GSN helper copy. It referred to `Add page to home screen`, `Bookmark`, and a possible Play Protect block instead of the exact Chrome choices shown on the participant's phone.
+- Android instructions now say to open `Install and create shortcut`, choose `Create shortcut`, tap `Add` / `Add to Desktop`, then return to the phone home screen and swipe through its pages. They explicitly state that a browser shortcut does not appear in the `All Apps` list.
+- Native WebAPK install remains intentionally disabled. This correction improves pilot guidance without changing the manifest display mode, service worker, entry route, authentication, launcher artwork, or app data.

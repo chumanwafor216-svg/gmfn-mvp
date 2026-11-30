@@ -107,9 +107,9 @@ function manualSteps(isIos: boolean): string[] {
   }
 
   return [
-    "Open the browser menu.",
-    "Choose Add page to home screen or Bookmark.",
-    "Use that new GSN shortcut to come back.",
+    "Open Chrome's menu. Tap Install and create shortcut.",
+    "Tap Create shortcut, then Add. Some phones say Add to Desktop.",
+    "Go to your phone home screen - not All Apps. Swipe left or right to find GSN.",
   ];
 }
 
@@ -176,7 +176,7 @@ export default function GsnInstallPrompt({
     setMessage(
       isIos
         ? "iPhone uses Safari's Share button for this. Follow these steps."
-        : "Use a browser shortcut for now. If Android offers Install app and Play Protect blocks it, choose Bookmark or keep this page saved instead."
+        : "Install may say unavailable. Choose Create shortcut instead; it still adds GSN to your home screen."
     );
   }
 

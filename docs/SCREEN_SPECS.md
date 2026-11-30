@@ -141,6 +141,11 @@ Rules:
   web build must not actively trigger the native Android app-install prompt.
   Use browser home-screen/bookmark steps until a verified Android package or
   WebAPK-safe path exists.
+- Android Chrome guidance must match the browser's current pilot path: open
+  `Install and create shortcut`, choose `Create shortcut` when `Install` says
+  the app cannot be installed, then tap `Add` (shown as `Add to Desktop` on
+  some phones). Explain that this creates the intended GSN home-screen icon;
+  it does not place GSN in the phone's `All Apps` list.
 - The phone-screen shortcut should open the public entry at
   `/cover?source=pwa` first. Cover then continues to Welcome. If a valid signed-in
   session is already present, the normal public-entry guard may carry the member
