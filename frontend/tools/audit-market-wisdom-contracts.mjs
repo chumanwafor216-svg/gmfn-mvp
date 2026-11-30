@@ -59,14 +59,14 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /setMarketWisdomMentorshipContext\([\s\S]*?marketWisdomMentorshipObservation \|\| signalText[\s\S]*?marketWisdomMentorshipLesson \|\| marketWisdomGuideLine[\s\S]*?marketWisdomMentorshipAction \|\| marketWisdomNowLine[\s\S]*?<DashboardMarketWisdomFeedback[\s\S]*?onSubmit=\{submitMarketWisdomFeedback\}/,
-  "Dashboard must map the server mentorship package into the existing Market, Guide and Now readings and keep feedback inside one optional disclosure."
+  /setMarketWisdomMentorshipContext[\s\S]*?const legacyLesson = useMemo[\s\S]*?marketWisdomMentorshipLesson[\s\S]*?activeWisdom as any\)\?\.explanation[\s\S]*?marketWisdomMentorshipAction[\s\S]*?<DashboardMarketWisdomFeedback[\s\S]*?onSubmit=\{submitMarketWisdomFeedback\}/,
+  "Dashboard must build one visible lesson from the selected governed title, main idea, explanation and action, while keeping bounded feedback attached to the exact exposure."
 );
 
 assertContains(
   "frontend/src/components/dashboard/DashboardMarketWisdomFeedback.tsx",
-  /data-dashboard-market-wisdom-feedback="optional"[\s\S]*?StableDisclosureSummary[\s\S]*?dashboard\.market-wisdom\.feedback[\s\S]*?changes guidance selection,[\s\S]*?not your standing/,
-  "Market Wisdom feedback must stay collapsed, stable, optional and explicit about its limited effect."
+  /data-dashboard-market-wisdom-feedback="optional"[\s\S]*?Was this lesson useful\?[\s\S]*?not a public like count[\s\S]*?dashboard\.market-wisdom\.feedback\.helpful[\s\S]*?Choose a different response/,
+  "Legacy feedback must expose one simple Useful choice, keep other responses secondary, and explain that feedback is private guidance selection rather than a public like count."
 );
 
 assertNotContains(
@@ -101,7 +101,7 @@ assertContains(
 
 assertContains(
   "gmfn_backend/app/services/daily_insight_service.py",
-  /LEGACY_DEPARTMENTS[\s\S]*?Business & Enterprise[\s\S]*?Economics & Finance[\s\S]*?Leadership & Management[\s\S]*?Psychology & Personal Growth[\s\S]*?Community, Society & Values[\s\S]*?LEGACY_SOURCE_STREAMS[\s\S]*?def _legacy_structure[\s\S]*?"product_name": "Legacy"[\s\S]*?"tagline": "Building to last"[\s\S]*?"legacy_structure": _legacy_structure\(entry\)/,
+  /LEGACY_DEPARTMENTS[\s\S]*?Business & Enterprise[\s\S]*?Economics & Finance[\s\S]*?Leadership & Management[\s\S]*?Psychology & Personal Growth[\s\S]*?Community, Society & Values[\s\S]*?LEGACY_SOURCE_STREAMS[\s\S]*?def _legacy_structure[\s\S]*?"product_name": "Legacy"[\s\S]*?"tagline": "Bridging the Gap"[\s\S]*?"legacy_structure": _legacy_structure\(entry\)/,
   "Legacy must expose the five approved departments and source streams without a database migration."
 );
 
@@ -173,7 +173,7 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /const day = new Date\(\)\.toISOString\(\)\.slice\(0, 10\);[\s\S]*?const backendWisdom = marketWisdomPairFromDailyInsight\(insight\);[\s\S]*?const locked = legacyLessonLockRef\.current[\s\S]*?if \(backendWisdom\)[\s\S]*?locked\?\.day === day && locked\.backend[\s\S]*?return backendWisdom[\s\S]*?if \(locked\?\.day === day\) return prev[\s\S]*?const fallback = getSmartMarketWisdomPair\(\{[\s\S]*?unread: notices\.filter\(\(n\) => !n\?\.is_read\)\.length[\s\S]*?return fallback/,
+  /const day = new Date\(\)\.toISOString\(\)\.slice\(0, 10\);[\s\S]*?const backendWisdom = marketWisdomPairFromDailyInsight\(insight\);[\s\S]*?const locked = legacyLessonLockRef\.current[\s\S]*?if \(backendWisdom\)[\s\S]*?locked\?\.day === day && locked\.backend[\s\S]*?setActiveWisdom\(backendWisdom\)[\s\S]*?if \(locked\?\.day === day\) return;[\s\S]*?const fallback = getSmartMarketWisdomPair\(\{[\s\S]*?unread: notices\.filter\(\(n\) => !n\?\.is_read\)\.length[\s\S]*?previousId: locked\?\.id[\s\S]*?setActiveWisdom\(fallback\)/,
   "Dashboard must prefer one backend-governed Legacy lesson for the day while keeping a stable smart local fallback. Spotlight remains owned by Shop Control."
 );
 
@@ -191,19 +191,19 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /label="Legacy"[\s\S]*?Building to last[\s\S]*?Today's lesson[\s\S]*?legacyLesson\.nugget[\s\S]*?<strong>Try this today:<\/strong>[\s\S]*?<strong>Why it matters:<\/strong>[\s\S]*?Listen to full message[\s\S]*?Read the full message/,
-  "Dashboard Legacy must present one memorable daily lesson with one action, one reason, optional audio and the same readable transcript."
+  /data-dashboard-legacy-identity="learning-and-mentorship"[\s\S]*?dashboardLegacyLearning[\s\S]*?>Legacy<\/div>[\s\S]*?activeLegacyStructure\.department\.name[\s\S]*?Bridging the Gap[\s\S]*?legacyLesson\.title[\s\S]*?Today's lesson[\s\S]*?data-dashboard-legacy-message="one-coherent-lesson"[\s\S]*?data-dashboard-legacy-summary="visible"[\s\S]*?legacyLesson\.mainIdea[\s\S]*?data-dashboard-legacy-action="visible"[\s\S]*?Try this today:[\s\S]*?legacyLesson\.action[\s\S]*?debugId="dashboard\.market-wisdom\.listen"[\s\S]*?borderLeft: "13px solid #07548F"[\s\S]*?\[8, 14, 22, 16, 26, 18, 12, 20, 10\][\s\S]*?data-dashboard-legacy-details="closed-by-default"[\s\S]*?Open explanation and tools[\s\S]*?data-dashboard-legacy-secondary="collapsed"[\s\S]*?In simple words:[\s\S]*?Why this helps:[\s\S]*?How GSN helps:[\s\S]*?Audio setting[\s\S]*?Share this lesson/,
+  "Dashboard Legacy must keep the approved visible order of title, one unified takeaway/action/audio teaching panel and one closed drawer for explanation, reasons, voice, sharing and practice."
 );
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /dashboardNetworkGlobe[\s\S]*?data-dashboard-legacy-shell="single-boundary"[\s\S]*?data-dashboard-legacy-hero="network-library"[\s\S]*?dashboardNetworkGlobe[\s\S]*?data-dashboard-legacy-reading="open-width"[\s\S]*?data-dashboard-legacy-message="borderless"/,
-  "Dashboard Legacy must keep one premium outer boundary, one neutral photographic header and one open-width borderless reading surface."
+  /dashboardLegacyDestination[\s\S]*?dashboard-legacy-bridging-same-owner-v2\.webp[\s\S]*?dashboardLegacyLearning[\s\S]*?dashboardLegacyTakeawayLight[\s\S]*?dashboardLegacyTarget[\s\S]*?data-dashboard-legacy-shell="single-boundary"[\s\S]*?data-dashboard-legacy-edge="focus-disciplined"[\s\S]*?rgba\(83,211,244,0\.88\)[\s\S]*?0 0 16px rgba\(31,197,239,0\.46\)[\s\S]*?0 0 44px rgba\(215,181,90,0\.16\)[\s\S]*?data-dashboard-legacy-neon-rim="visible"[\s\S]*?2px solid rgba\(89,218,247,0\.84\)[\s\S]*?linear-gradient\(90deg, #123E70 0%, #1A78B6 42%, #78CDE8 70%, #D7B55A 100%\)[\s\S]*?data-dashboard-legacy-hero="learning-library"[\s\S]*?<img[\s\S]*?dashboardLegacyDestination[\s\S]*?same woman grows from selling at a small market table[\s\S]*?data-dashboard-legacy-identity="learning-and-mentorship"[\s\S]*?dashboardLegacyLearning[\s\S]*?data-dashboard-legacy-reading="beginner-first"[\s\S]*?data-dashboard-legacy-summary="visible"[\s\S]*?dashboardLegacyTakeawayLight[\s\S]*?data-dashboard-legacy-action="visible"[\s\S]*?dashboardLegacyTarget[\s\S]*?debugId="dashboard\.market-wisdom\.listen"/,
+  "Dashboard Legacy must keep one crisp Focus-disciplined outer boundary with a visible restrained static cyan-and-gold neon rim, the approved same-owner bridge-journey hero and one unified books-and-light takeaway, target action and real-audio teaching panel."
 );
 
 assertContains(
   "gmfn_backend/app/services/daily_insight_service.py",
-  /LEGACY_MENTOR_VISIBLE_FIELDS[\s\S]*?MARKET_WISDOM_SEED_COPY_VERSION = 2[\s\S]*?Start With One Small Step[\s\S]*?Big plans can feel hard\.[\s\S]*?_sync_governed_seed_copy[\s\S]*?beginner_mentor_copy/,
+  /LEGACY_MENTOR_VISIBLE_FIELDS[\s\S]*?MARKET_WISDOM_SEED_COPY_VERSION = 3[\s\S]*?Give the Buyer the Missing Facts[\s\S]*?A buyer feels safer when the seller explains the item clearly\.[\s\S]*?_sync_governed_seed_copy[\s\S]*?beginner_mentor_copy/,
   "All governed Legacy seeds must use beginner mentor copy and refresh older stored seed versions without a migration."
 );
 
@@ -215,8 +215,8 @@ assertContains(
 
 assertContains(
   "frontend/src/components/dashboard/DashboardLegacyThinkApply.tsx",
-  /data-dashboard-legacy-think-apply="one-scenario-question"[\s\S]*?Today's real-life challenge[\s\S]*?data-dashboard-legacy-reasoning-draft="local-only"[\s\S]*?Before you finish, check that your answer shows[\s\S]*?Your draft stays on this screen/,
-  "Legacy Think & Apply must keep one scenario question, a local-only draft and an honest no-evaluation boundary."
+  /data-dashboard-legacy-think-apply="one-scenario-question"[\s\S]*?Try the lesson with a real example[\s\S]*?What the mentor would point out:[\s\S]*?data-dashboard-legacy-reasoning-draft="local-only"[\s\S]*?Copy or share my answer[\s\S]*?does not send, save, or grade/,
+  "Legacy practice must keep one real-life question, a local-only answer, an explicit user-chosen share action and an honest no-save/no-grade boundary."
 );
 
 assertNotContains(
@@ -238,14 +238,14 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /const selectedLessonStep[\s\S]*?const guideStep[\s\S]*?const nowStep[\s\S]*?const capabilityStep[\s\S]*?nextStep: selectedLessonStep[\s\S]*?nextStep: guideStep[\s\S]*?nextStep: nowStep[\s\S]*?nextStep: capabilityStep[\s\S]*?const transcript = \[[\s\S]*?Here is the main idea:[\s\S]*?Try this today:[\s\S]*?Why this helps:/,
-  "The single Legacy transcript must retain the contextual action and reason from the five internal mentoring roles."
+  /const legacyLesson = useMemo[\s\S]*?const mainIdea =[\s\S]*?activeWisdom as any\)\?\.explanation[\s\S]*?businessApplication[\s\S]*?const action =[\s\S]*?const reason =[\s\S]*?const challengeScenario =[\s\S]*?mentorExplanation[\s\S]*?const challengeQuestion =[\s\S]*?const audioSections =[\s\S]*?The takeaway is:[\s\S]*?Let us use a real situation[\s\S]*?experienced mentor would point out[\s\S]*?In your business:[\s\S]*?Try this today:[\s\S]*?Why this helps:[\s\S]*?One caution:[\s\S]*?Here is the question[\s\S]*?const transcript = audioSections\.join/,
+  "The single Legacy transcript must teach through a real situation, mentor explanation, business application, action, caution and the final learner question."
 );
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /SpeechSynthesisUtterance\(legacyLesson\.transcript\)[\s\S]*?utterance\.rate = 0\.94[\s\S]*?window\.speechSynthesis\.speak\(utterance\)[\s\S]*?No paid audio service required/,
-  "Legacy audio must read the visible transcript with the device speech engine and must not require paid API audio."
+  /legacyVoiceUserSelectedRef[\s\S]*?isLegacyNigerianEnglishVoice[\s\S]*?isLegacyMentorStyleVoice[\s\S]*?legacyHasNigerianEnglishVoice[\s\S]*?legacyHasMentorStyleVoice[\s\S]*?const sections = legacyLesson\.audioSections\.filter\(Boolean\)[\s\S]*?sections\.forEach[\s\S]*?SpeechSynthesisUtterance\(section\)[\s\S]*?utterance\.rate = 0\.84[\s\S]*?utterance\.pitch[\s\S]*?window\.speechSynthesis\.speak\(utterance\)[\s\S]*?Full lesson and real-life question[\s\S]*?device provides neither Nigerian English/,
+  "Legacy audio must use a slower queued device-voice reading through the final question, prefer Nigerian English, then a plausibly mentor-style installed voice, while stating truthfully that the device controls the actual age and sound."
 );
 
 assertNotContains(
@@ -274,8 +274,8 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /debugId="dashboard\.market-wisdom\.open-focus-commitments"[\s\S]*?openDashboardRoute\([\s\S]*?`\$\{DASHBOARD_TARGETS\.DASHBOARD\}#focus-commitments`[\s\S]*?Open Focus Commitments/,
-  "Market Wisdom Commitment Builder action must stay scoped to Dashboard Focus Commitments."
+  /const legacyPractice = useMemo[\s\S]*?Use this in Marketplace[\s\S]*?marketWisdomGoalChoiceSupported \? \([\s\S]*?debugId="dashboard\.market-wisdom\.open-focus-commitments"[\s\S]*?focus-commitments[\s\S]*?debugId="dashboard\.market-wisdom\.use-in-gsn"/,
+  "Legacy must route the practical action to the relevant existing GSN surface, preserving the explicit Focus Commitments action when the governed lesson supports it."
 );
 
 assertContains(
@@ -292,8 +292,8 @@ assertContains(
 
 assertNotContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /debugId="dashboard\.market-wisdom\.(?!(?:listen|transcript|open-focus-commitments|open-commerce-action))[^"]+"/g,
-  "Legacy must not gain route actions beyond approved audio, Focus Commitments and commerce handoffs without an intentional audit update."
+  /debugId="dashboard\.market-wisdom\.(?!(?:listen|open-lesson|share|use-in-gsn|open-focus-commitments|feedback|open-commerce-action))[^\"]+"/g,
+  "Legacy must not gain route actions beyond approved audio, closed lesson disclosure, value-first share, relevant GSN practice, feedback and commerce handoffs without an intentional audit update."
 );
 
 assertNotContains(

@@ -20,9 +20,15 @@ export type MarketWisdomPair = {
   priority?: number;
   publicId?: string;
   sourceAttribution?: string;
+  explanation?: string;
   actionPrompt?: string;
   actionReason?: string;
   warning?: string;
+  businessApplication?: string;
+  communityApplication?: string;
+  leadershipApplication?: string;
+  whenToApply?: string;
+  whenNotToApply?: string;
   departmentKey?: string;
   departmentName?: string;
   sourceStreamKey?: string;
@@ -390,6 +396,19 @@ export function marketWisdomPairFromDailyInsight(input: any): MarketWisdomPair |
       "This helps you understand what to fix first."
   );
   const warning = safeStr(input?.warning);
+  const businessApplication = safeStr(
+    input?.business_application || input?.businessApplication
+  );
+  const communityApplication = safeStr(
+    input?.community_application || input?.communityApplication
+  );
+  const leadershipApplication = safeStr(
+    input?.leadership_application || input?.leadershipApplication
+  );
+  const whenToApply = safeStr(input?.when_to_apply || input?.whenToApply);
+  const whenNotToApply = safeStr(
+    input?.when_not_to_apply || input?.whenNotToApply
+  );
   const support = [explanation, marketWisdomSourceLine(attribution)]
     .filter(Boolean)
     .join(" ");
@@ -405,9 +424,15 @@ export function marketWisdomPairFromDailyInsight(input: any): MarketWisdomPair |
     tone: toneForBackendWisdom(input?.ethical_risk_level || input?.tone),
     priority: 9,
     sourceAttribution: attribution,
+    explanation,
     actionPrompt,
     actionReason,
     warning,
+    businessApplication,
+    communityApplication,
+    leadershipApplication,
+    whenToApply,
+    whenNotToApply,
     departmentKey: legacyStructure.department.key,
     departmentName: legacyStructure.department.name,
     sourceStreamKey: legacyStructure.sourceStream.key,

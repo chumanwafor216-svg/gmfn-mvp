@@ -81,7 +81,7 @@ LEGACY_MENTOR_VISIBLE_FIELDS = (
     "action_prompt",
 )
 
-MARKET_WISDOM_SEED_COPY_VERSION = 2
+MARKET_WISDOM_SEED_COPY_VERSION = 3
 
 LEGACY_THINK_APPLY_MOVE_CHALLENGES = {
     "RECORD": {
@@ -229,11 +229,17 @@ LEGACY_THINK_APPLY_CATEGORY_CHALLENGES = {
 LEGACY_THINK_APPLY_ENTRY_CHALLENGES = {
     "MW-ECON-INFORMATION-GAP-001": {
         "scenario": (
-            "You sell a product for NGN 15,000. Another seller offers something similar for NGN 18,000, yet customers keep buying from that seller. "
-            "Some potential customers tell you they are unsure about your product."
+            "Chika is selling a used freezer for NGN 180,000. It was repaired last month, but the advert does not say this. "
+            "A buyer asks why the price is lower than similar freezers."
+        ),
+        "mentor_explanation": (
+            "A careful seller should not hide the repair or wait for the buyer to discover it. "
+            "Chika can explain what was repaired, when it was repaired, whether she has a receipt or guarantee, "
+            "and whether the freezer has worked properly since. The buyer may still say no, but the decision will be "
+            "based on the real item instead of a surprise."
         ),
         "question": (
-            "How would you investigate why customers hesitate, consider other possible reasons, and decide what information could help them buy with greater confidence without immediately reducing your price?"
+            "What would you tell the buyer before they decide, and why would that information help them?"
         ),
     },
 }
@@ -341,6 +347,12 @@ LEGACY_INSIGHTS: List[str] = [
     "Trust attracts opportunity.",
     "People support traders who honour commitments.",
 ]
+
+MARKET_WISDOM_ACTION_REASON_OVERRIDES = {
+    "MW-ECON-INFORMATION-GAP-001": (
+        "Clear facts help the buyer feel safer and reduce arguments later."
+    ),
+}
 
 MARKET_WISDOM_PUBLIC_COPY_REPLACEMENTS = {
     "One event may be noise; a pattern can show where process, support, or repair is needed.": (
@@ -687,14 +699,14 @@ SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
     },
     {
         "public_id": "MW-ECON-INFORMATION-GAP-001",
-        "title": "Give The Buyer The Missing Facts",
-        "principle": "Markets work less well when one side knows important facts that the other side cannot check.",
-        "short_message": "Give the buyer the important facts so they can decide without guessing.",
-        "explanation": "The seller often knows more about an item than the buyer. Show who is selling, what the item is, its price, and its condition.",
-        "business_application": "Show the buyer the important product facts, limits, price, and contact route before asking for a decision.",
-        "community_application": "Help members distinguish a checkable fact from a claim that still needs confirmation.",
-        "leadership_application": "Improve the information available instead of pretending trust removes all risk.",
-        "action_prompt": "Add one missing fact a careful buyer would need before deciding.",
+        "title": "Give the Buyer the Missing Facts",
+        "principle": "A buyer cannot make a fair choice when the seller keeps important facts hidden.",
+        "short_message": "A buyer feels safer when the seller explains the item clearly.",
+        "explanation": "The seller usually knows the item better than the buyer. Tell the buyer who is selling it, what it is, the price, its condition, and any problem that could affect the decision.",
+        "business_application": "Explain the item, price, condition, limits, and contact details before asking the buyer to decide.",
+        "community_application": "Help members separate facts they can check from claims that still need proof.",
+        "leadership_application": "Give people the facts they need instead of asking them to trust a claim they cannot check.",
+        "action_prompt": "Choose one item you sell. Add one important fact that a buyer may not know.",
         "warning": "More information is useful only when it is relevant, truthful, current, and safe to share.",
         "when_to_apply": "Use when a buyer or supporter is hesitant because important facts are unclear.",
         "when_not_to_apply": "Do not expose private information that the decision does not require.",
@@ -1448,7 +1460,7 @@ def _legacy_source_stream_for_entry(entry: MarketWisdomEntry) -> Dict[str, str]:
 def _legacy_structure(entry: MarketWisdomEntry) -> Dict[str, Any]:
     return {
         "product_name": "Legacy",
-        "tagline": "Building to last",
+        "tagline": "Bridging the Gap",
         "department": _legacy_department_for_entry(entry),
         "source_stream": _legacy_source_stream_for_entry(entry),
         "topic": _safe_str(getattr(entry, "category", None)) or "General",
@@ -1462,6 +1474,9 @@ def _public_market_wisdom_explanation(entry: MarketWisdomEntry) -> str:
 
 
 def _market_wisdom_action_reason(entry: MarketWisdomEntry) -> str:
+    override = MARKET_WISDOM_ACTION_REASON_OVERRIDES.get(_safe_str(entry.public_id))
+    if override:
+        return override
     explanation = _public_market_wisdom_explanation(entry)
     if explanation:
         return explanation
@@ -1486,6 +1501,11 @@ def public_market_wisdom_entry(entry: MarketWisdomEntry, *, why_selected: Option
         "action_prompt": entry.action_prompt,
         "action_reason": _market_wisdom_action_reason(entry),
         "warning": entry.warning,
+        "business_application": getattr(entry, "business_application", None),
+        "community_application": getattr(entry, "community_application", None),
+        "leadership_application": getattr(entry, "leadership_application", None),
+        "when_to_apply": getattr(entry, "when_to_apply", None),
+        "when_not_to_apply": getattr(entry, "when_not_to_apply", None),
         "category": entry.category,
         "subcategory": entry.subcategory,
         "source_attribution": attribution,
@@ -2162,18 +2182,18 @@ def _legacy_think_apply(entry: MarketWisdomEntry) -> Dict[str, Any]:
         "title": "Today's real-life challenge",
         "scenario_label": "Real-life situation",
         "scenario": challenge["scenario"],
+        "mentor_explanation": _safe_str(challenge.get("mentor_explanation")),
         "question": challenge["question"],
         "evaluation_dimensions": [
-            "Problem recognition",
-            "Use of the lesson",
-            "Quality of reasoning",
-            "Practical first step",
-            "Clear justification",
+            "Name the problem",
+            "Use today's lesson",
+            "Choose one first step",
+            "Explain why it helps",
         ],
         "evaluation_available": False,
         "evaluation_boundary": (
-            "Your draft stays on this screen. GSN does not send or grade it because "
-            "a Legacy reasoning evaluator has not been approved."
+            "Your answer stays on this screen. GSN does not send, save, or grade it. "
+            "You can copy or share it only when you choose to."
         ),
     }
 

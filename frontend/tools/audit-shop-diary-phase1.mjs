@@ -91,7 +91,7 @@ assertContains(files.gallery, 'data-public-shop-neon-environment="approved-soft"
 assertContains(files.presentation, ".public-shop-shell.public-shop-neon-environment", "The approved neon environment must stay scoped to Public Shop.");
 assertContains(files.presentation, "--shop-neon-blue", "The approved neon environment must retain its controlled blue illumination token.");
 assertContains(files.presentation, ".public-shop-neon-environment .shop-diary-card", "Existing product cards must receive only the scoped neon frame.");
-assertContains(files.presentation, ".public-shop-neon-environment .public-shop-inner::before", "The approved showroom must retain its static neon side rails.");
+assertNotContains(files.presentation, ".public-shop-neon-environment .public-shop-inner::before", "The corrected showroom must not restore full-height neon side rails.");
 assertContains(files.presentation, "pointer-events: none", "Decorative neon layers must never intercept shop interactions.");
 assertContains(files.presentation, ".public-shop-neon-environment .public-shop-vault-ad", "Private Vault must remain inside the scoped neon environment.");
 assertNotContains(files.presentation, /public-shop-product-update-ticker:hover/, "The compact Shop Update ticker must not pause from sticky phone hover after voice playback.");

@@ -1,4 +1,109 @@
+# 2026-11-30 - Public Shop Spotlight rail removal
+
+- The production screenshot exposed three separate decorative defects: full-height
+  Public Shop rail pseudo-elements, the generic section outline inherited by
+  Spotlight, and a second cyan/violet border plus inset glow on the Spotlight
+  stage, including immersive mode.
+- The page rails are removed. Normal and immersive Spotlight now use a
+  borderless, shadowless neutral-black media stage, so complete `contain` media
+  remains uncropped without blue letterbox gutters. The joined action dock is
+  neutral charcoal; existing action rims and media controls remain unchanged.
+- Spotlight rotation, timing, media fit, serving, accounting, routes,
+  permissions and backend contracts are unchanged.
+- The Shop Diary and Public Shop action audits now reject restoration of the
+  removed rails and inherited Spotlight outline. The focused contracts, 390px
+  rendered proof and production build pass; deployment verification remains a
+  separate release step.
+# 2026-11-30 - Legacy same-owner bridge correction (local, not released)
+
+- Owner rejected the current hero's ambiguous identity: the small table seller
+  and the successful owner must read as the same woman, because her visible
+  progress is the meaning of `Bridging the Gap`.
+- New generated project asset:
+  `frontend/src/assets/dashboard/dashboard-legacy-bridging-same-owner-v2.webp`
+  (1600x800 WebP, approximately 216 KiB). It preserves matching facial
+  structure, eyes, smile, skin tone and braiding across the market-table and
+  organised-owner stages, with one visible gold bridge between them.
+- `Economics & Finance` now sits as a compact badge beside `Legacy`; the identity row is raised and the separate lower department badge is removed so no words cover the earlier seller's face.
+- The broad left-to-right darkness is replaced by a local upper-left text scrim,
+  so the earlier woman's face and table remain visible. The duplicate generic
+  section icon is removed; only the approved open-book-and-light learning mark
+  remains beside `Legacy`.
+- All hero words remain accessible HTML. No claim of guaranteed wealth is made.
+- The single Legacy outer surface now carries a visible static cyan-and-gold neon rim plus a two-pixel inset perimeter so the light survives parent clipping; inner takeaway, action and audio blocks remain undecorated so the lesson hierarchy stays calm.
+- Focused Legacy audit and production build pass after the same-owner artwork, neon rim and text relocation; physical phone review remains required before commit/deploy.
+# 2026-11-30 - Legacy story-led mentor explanation (local, not released)
+
+- The owner clarified that Legacy lessons need the depth of a real mentor
+  conversation: a believable person and situation, what changed, the principle,
+  how it applies, what to do now, and one question that proves understanding.
+- The governed buyer lesson now uses Chika's repaired freezer as the concrete
+  situation. The mentor explains what to disclose, what evidence could help,
+  and that an informed buyer may still decline.
+- The public lesson contract now carries the governed business/community/
+  leadership applications and use/not-use boundaries to the frontend.
+- Device audio now reads the topic, takeaway, real situation, mentor explanation,
+  business application, use context, action, reason, caution, GSN connection and
+  final learner question in one exact ordered transcript.
+- The open Think & Apply section shows the same mentor explanation before the
+  learner answers. No answer is sent, saved or graded unless a future contract
+  is separately approved.
+- The owner's sample structure was adopted, but its unverified income figures,
+  testimonials and guaranteed-money claims were deliberately not copied.
+- This work remains local and undeployed pending focused tests, production build
+  and physical-phone acceptance.
+# 2026-11-30 - Legacy bridge-journey hero refinement (local, not released)
+
+- Worktree: `codex/legacy-zero-assumption-20261130`.
+- Owner supplied a new `Legacy - Bridging the Gap` visual reference showing a
+  dignified informal trader connected to an organised, staffed and system-led
+  business destination.
+- Production treatment keeps the reference story but removes all baked-in text,
+  logos and UI so `Legacy`, `Bridging the Gap` and the derived department remain
+  accessible HTML and cannot compete with the lesson title.
+- `Legacy` is the institution name; `Bridging the Gap` is its permanent
+  learning promise; the daily lesson title remains separate below the hero.
+- New assets:
+  - `frontend/src/assets/dashboard/dashboard-legacy-bridging-destination-v1.webp`
+    (1600x800 WebP, approximately 190 KiB).
+  - `frontend/src/assets/gsn-icons/icon-legacy-learning-mentorship-3d.webp`
+    (transparent open-book-and-light learning mark, approximately 15 KiB).
+- Dashboard hero places the HTML identity and learning mark in the image's
+  purpose-built dark upper-left area, removes the extra glass panel, keeps the
+  destination dominant, and gives the photograph a truthful descriptive alt.
+- This remains uncommitted and undeployed until the Legacy contract audit,
+  Dashboard cages, production build and a 390x844 physical-phone review pass.
 # Active Handoff Notes
+## Legacy dream-future presentation - 2026-11-30
+
+- The owner approved the public line `LEGACY - Bridging the Gap`, replacing `Building to Last` on the visible hero, API taxonomy response and shared lesson attribution. The department remains beneath it; internal `market_wisdom` compatibility names remain unchanged.
+- The owner rejected an empty illustration and another upgraded rural-market scene. The approved visual job is now explicit: sell the future a small business owner dreams about - a respected organised operation with customers, trained staff, computers and records, fulfilment/logistics, and systems that can continue without the owner performing every task.
+- `dashboard-legacy-economic-destination-v4.webp` is a dedicated generated 2:1 hero with a full business-success scene rather than a coloured blank half or abstract blue/yellow/green ribbon. Books and a warm light represent applied learning; real plants represent sustainable growth. A representative owner may show oversight and time freedom but is not presented as the lesson author.
+- The first surface now follows the approved mockup hierarchy: hero identity, lesson title/source, then one unified teaching panel containing cream/gold takeaway, pale-blue practical action and deep-blue real audio zones. Internal dividers preserve distinct roles without creating three competing cards. One closed explanation/tools disclosure follows. The non-interactive `Learn`, `Apply`, `Improve` and `Grow` tiles remain removed because they looked like destinations but had no routes.
+- The takeaway uses dedicated books-and-light artwork with a sharper text-to-image transition and clearer right-side bulb/books/business scene. `Try this today` uses the generated transparent `dashboard-legacy-target-v1.webp` target rather than a CSS sketch. The audio zone remains part of the same panel and keeps the approved circular play/pause mark, visible waveform and forward cue. The broad outer cyan/gold glow was rejected as less disciplined than `Your Focus Commitments`; Legacy now uses a crisp neutral edge, controlled shadow and one quiet blue-to-gold top light accent. The destination art is rendered as a real image beneath a separate scrim so it stays sharp. Inner zones do not receive repeated neon. Existing complete read-aloud still reaches the final question. Nigerian English remains first preference; a plausibly mentor-style installed voice is preferred next, with a slight pitch reduction. The UI states truthfully that browser metadata cannot guarantee an old man's voice. Sharing, local-only Think & Apply answer, feedback and commerce handoffs remain behind the same disclosure. Validation passes: the Legacy contract audit, Dashboard action/button/phone/attention audits, `30` focused backend tests, `git diff --check`, and the production build with `351` modules. This successor remains local and uncommitted; physical-phone visual and voice acceptance are still pending.
+## Legacy complete lesson audio and takeaway distinction - 2026-11-30
+
+- Owner clarification distinguishes three teaching jobs: `Give the Buyer the Missing Facts` is the topic, `A buyer feels safer when the seller explains the item clearly` is the takeaway/reason, and `Choose one item...` is the practical action. The visible strong band now says `The takeaway` so it cannot be mistaken for a second title.
+- Device read-aloud now speaks the complete governed sequence through the real-life scenario and final Think & Apply question. Playback uses short queued utterances instead of one long browser utterance, reducing the risk of Chrome stopping before the lesson finishes, and the pace is reduced from `0.92` to `0.84`.
+- Voice selection prefers a real `en-NG` or Nigerian-named system voice when the device exposes one. User selection is preserved. When the device has no Nigerian English voice, Legacy says so rather than mislabelling another English accent.
+- `Why this helps` uses a restrained warm-gold cue and `How GSN helps` uses a restrained blue cue. Both remain secondary to the visible takeaway and action and stay inside the closed explanation/tools disclosure.
+- Validation passes: the focused Legacy/Dashboard audits; an authenticated mocked-voice browser test proving eight ordered sections, `0.84` rate, `en-NG` preference and the final question; an authenticated 390px hierarchy/colour/overflow check; `git diff --check`; and the production build with `349` modules. Physical-device listening and owner visual acceptance remain pending. It is local, uncommitted and not deployed.
+## Legacy visible teaching hierarchy - 2026-11-30
+
+- Owner-approved reusable standard keeps three items visible in descending emphasis: the governed lesson title, one full-width executive lesson, and one gold `Try this today` action. They no longer appear as equal competing headings.
+- The executive lesson and action now span the warm paper without rounded inner-card boundaries or duplicate horizontal padding. The key lesson uses stronger weight, warm depth and restrained shadow so it reads as the main idea rather than another control.
+- The icon-led device-audio action remains visible. `In simple words`, `Why this helps`, `How GSN helps`, voice selection, sharing, `Think & Apply`, feedback and commerce handoffs sit behind one closed `Open explanation and tools` disclosure.
+- Legacy colour roles are now explicit: gold/yellow means the next practical action, red is reserved for a real warning or blocked state, and green is reserved for completion or confirmed success.
+- This successor is still local and uncommitted. The focused Legacy/Dashboard audits pass; the authenticated 390px browser check confirms full-width summary/action bands, no horizontal overflow, a closed secondary disclosure and correct open-state reveal; and the production build passes with `349` modules. Owner visual review on the physical device remains required, and no deployment is claimed.
+## Legacy zero-assumption lesson and value-first sharing - 2026-11-30
+
+- Founder approval requires Legacy to teach as though the learner has no business or academic background. The visible card now draws one title, main idea, plain explanation, practical action and reason from the same governed entry; unrelated commerce observations and capability guidance no longer become the main teaching message.
+- The generic network/globe header is replaced by the dedicated `dashboard-legacy-learning-v2.webp` artwork: a warm light bulb, open book and three small steps on deep navy. `Legacy`, `Building to last` and the department remain compact so they do not compete with the single lesson title.
+- The information-gap lesson now explains the seller/buyer problem in ordinary words and uses one matching example about Chika disclosing a recent repair on a used freezer. The local answer is not sent, saved or graded. A learner can explicitly copy/share an answer; nothing is transmitted automatically.
+- Lesson sharing follows the approved value-first rule: useful lesson first, quiet GSN Legacy attribution second, optional invitation last. Native device sharing is preferred; copy and WhatsApp are bounded fallbacks. The lesson links only to the site origin, not an authenticated Dashboard deep link.
+- Device read-aloud still uses browser `speechSynthesis`, now with an available device-voice choice. No audio is uploaded, generated or purchased. `Use this in GSN` routes to an existing relevant surface; no new workflow, data model, permission or backend mutation is introduced.
+- The `Useful` response is now visible and explicitly described as private lesson-selection feedback, not a public like count. Other feedback remains secondary and exposure-bound.
+- Focused Legacy/Dashboard audits, the authenticated 390px hierarchy check, `git diff --check` and the production build now pass. Physical-device visual and voice acceptance remain pending. Do not claim this successor deployed unless deployment is separately authorised and verified.
 ## Legacy beginner mentor and Think & Apply contract - 2026-11-30
 
 - Founder-approved refinement makes the Dashboard Legacy lesson speak to a complete beginner: the actual governed lesson is now the visible nugget, while internal selection observations no longer appear as the teaching message. All `137` governed seeds use plain action-led wording, and stored version-1 governed seed copy refreshes safely to copy version `2`; non-governed content is not rewritten.

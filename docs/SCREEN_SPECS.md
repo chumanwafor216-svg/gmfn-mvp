@@ -2240,6 +2240,7 @@ Shop Diary contract:
 - Reel standard-frame and flexible-media correction: keep the visible Reel card short and show paired `Choose picture` and `Choose video` controls. Both controls reuse the existing Spotlight preparation handlers. If both media types are ready, the owner chooses which one becomes the Reel without changing the other draft. A picture uses optional confirmed owner sound and does not show mix/replace. A video keeps its existing audio by default and may optionally use the shared confirmed `Add over video` or `Replace video sound` controls. `Create Reel from picture` and `Create Reel from video` produce the bounded five/ten-second Natural Finish plus the approved two-second shop-entrance closing segment without publishing Spotlight. Both outputs use one standard navy-and-gold GSN outer frame around owner media; the complete still picture is also visibly enclosed in that frame rather than floating with open sides. The ready state says that owner content, the approved shop entrance and the shop link are ready, while the existing share caption retains the bounded Spotlight, Demand Box and separately checked TrustSlip language. The attributed shop link and explicit owner review/share/download requirements do not change.
 - A live owner-inspection Spotlight card on Public Shop shows the live label and content title without repeating start/expiry timestamps or the owner-exposure disclaimer. Shop Control remains the truthful timing and lifecycle-management surface; serving and exposure rules do not change.
 - Founder-approved 2026-11-24 Spotlight premium-media presentation: the existing expanded Live Spotlight remains one continuous dark navy presentation surface with the integrated `P&S UPDATE` strip above the substantially larger media area and no `GSN TODAY` card. The complete owner-supplied picture or video must remain visible without forced product crop or browser-added saturation/contrast. GSN may use a restrained blurred dark backdrop to fill unused frame space, but the foreground medium remains natural and undistorted. The active image receives responsive mobile sizing and high fetch priority; the governed next item may preload at low priority. Existing upload validation, bounded video preparation, rotation, payment, serving, privacy, action controls and owner publication authority remain unchanged. Adaptive streaming, a new transcoding provider and any stronger source alteration require separate approval.
+- Owner-approved 2026-11-30 Spotlight rail correction: remove the two full-height decorative rails from the Public Shop interior and remove the cyan/violet border, inset rim and glow from both normal and immersive Spotlight. Preserve `object-fit: contain`; unused media space is neutral black, not blue, and the joined action dock is neutral charcoal. Keep the existing action rims and media controls. Do not crop, stretch, recolour or otherwise alter the supplied medium, and do not change Spotlight timing, serving, accounting, actions, routes or permissions.
 - Keep the Public Shop Vault card concise: `Private Vault`, `Owner invitation only.`, `Request access`, and `Copy request`. The request and copy handlers remain distinct and unchanged. On phones, keep `Private Vault | Owner invitation only.` on one line, retain `Everyday items shared privately.` as the single motto line, crop the everyday-item strip to a short banner, and use 44px actions with `Copy request` visually secondary rather than presenting two oversized equal buttons.
 - Owner-approved Vault visual language represents lawful ordinary personal goods that may still be in use, not a bank safe, locker, diamonds, luxury inventory or secret documents. Public Shop and Vault Control use one three-photo everyday-item strip (produce, clothes and home goods), supported by plain language such as `Everyday items shared privately.`; do not restore a safe-door emblem or safe icon as the primary Vault representation.
 
@@ -3470,16 +3471,42 @@ an additional product engine.
 
 ### Dashboard Market Wisdom
 
-- The user-visible product name is `Legacy`, with the line `Building to last`.
+- The user-visible product name is `Legacy`, with the line `Bridging the Gap`.
   Preserve `market_wisdom` as an internal route, API, storage and analytics
   compatibility name until a separate migration is approved.
 - Present one coherent daily mentor lesson rather than five rapidly rotating
-  messages. Keep one memorable nugget, one plain explanation, one practical
-  action, one reason and one collapsed full transcript on the same card.
+  messages. The first surface uses the owner-approved descending hierarchy:
+  the governed lesson title, then one unified teaching panel containing three
+  colour-separated zones in this order: `The takeaway`, `Try this today` with
+  a polished target mark, and the working `Listen to the lesson` control with
+  circular play/pause mark and visible waveform. Use internal dividers rather
+  than three outer cards so these parts read as one lesson and do not compete
+  as equal titles. Follow with one closed `Open explanation and tools` row.
+- Keep `In simple words`, `Why this helps`, `How GSN helps`, device-voice
+  settings, sharing, `Think & Apply`, feedback and commerce handoffs behind the
+  closed explanation disclosure. Do not show static outcome icons that resemble
+  navigation unless real separately approved destinations exist.
+- Use colour to reinforce fixed roles rather than decorate the hero: cream/gold
+  supports the takeaway, orange marks the immediate action label, blue identifies
+  the working audio and disclosure controls, and green may mark learning/growth.
+  Red remains reserved for a genuine warning or blocked state. Do not add
+  abstract multicolour ribbons, waves or stripes to the destination artwork.
+  Match the institutional edge discipline of `Your Focus Commitments`: use a
+  crisp neutral outer boundary, controlled depth and one quiet blue-to-gold top
+  light accent. Do not use a broad neon halo, and do not repeat lighting around
+  the takeaway, action or audio zones.
 - Teach as a patient mentor speaking to a complete beginner. Preserve the
   lesson's meaning, but do not assume academic or technical vocabulary. Use
   short ordinary words, explain one idea at a time and do not make a selection
   note, system observation, warning or formal report the visible lesson.
+- The full lesson must carry enough detail to teach, not merely announce a
+  principle. Use this reusable order: one believable named situation with
+  concrete facts; what an experienced mentor notices; the lesson in ordinary
+  language; how it applies in business or daily life; one practical action; one
+  honest caution or limit; and the final learner question. Keep this depth in
+  audio and the closed explanation/practice layer so the first surface remains
+  compact. Do not publish invented earnings, testimonials, prices, guarantees
+  or claims that money will naturally follow.
 - End every daily lesson with exactly one `Think & Apply` real-life challenge.
   It must present a believable situation, require the learner to identify the
   real problem, consider circumstances or another possible explanation, choose
@@ -3494,14 +3521,57 @@ an additional product engine.
 - Keep the former five-reading sequence as internal message composition:
   Lesson, GSN connection, Mentor's guide, Try this now and GSN in practice.
 - A member may explicitly start, pause and resume browser/device read-aloud of
-  the exact visible transcript. Do not autoplay, create an audio recording,
-  require a paid API, or hide different advice inside audio.
-- Present the lesson inside one premium outer surface. The header may use the
-  approved neutral network image with deep navy and gold treatment, but it
-  must not present a photographed person as the lesson's author or mentor.
-  Keep the reading body on one warm, open-width surface without stacked inner
-  card borders or duplicate horizontal padding so phone text is wider and the
-  lesson is materially shorter without removing content.
+  the complete governed lesson sequence: topic, takeaway, real-life situation,
+  mentor explanation, business application, when to use it, practical action,
+  reason, honest caution, GSN connection and final question. Read it as short
+  ordered utterances at a calm `0.84` device rate
+  so a long browser utterance cannot silently stop before the question. Do not
+  autoplay, create an audio recording, require a paid API, or hide different
+  advice inside audio.
+- Prefer an `en-NG` / Nigerian English voice only when the member's browser or
+  operating system actually provides one. Keep the member's explicit voice
+  choice. After Nigerian English, Legacy may prefer an installed English voice
+  whose device-supplied name commonly suggests a calm male mentor and may lower
+  pitch slightly. Browser metadata does not reliably expose age or gender, so
+  the UI must say the device controls the actual sound and let the member choose.
+  If the device has no Nigerian English voice, say so plainly; never label
+  another accent as Nigerian, download a voice silently or imply GSN supplied
+  the device voice.
+- Owner-approved bridge-journey presentation exception (2026-11-30),
+  superseding the earlier light-bulb/open-book-only and destination-only artwork
+  rules: the full-width Legacy hero must make `Bridging the Gap` visible as a
+  practical journey a small business owner can recognise and desire. A compact
+  inset must clearly show the owner at her earlier small table-based business,
+  while the dominant destination shows that same recognisable woman leading an
+  organised, respected business with trained staff, computers or records,
+  fulfilment/logistics and systems that can keep working without her doing every
+  task. Match her facial structure, eyes, smile, skin tone and recognisable hair
+  features across both stages so the growth belongs to one person, not two
+  unrelated women. A restrained gold bridge and light may represent applied
+  knowledge. Keep one restrained static cyan-and-gold neon rim around the outer Legacy surface only; do not repeat that glow around internal lesson blocks. Do not hide the earlier face under the text scrim, frame the
+  starting point as poverty, use a blank coloured half, add abstract ribbons,
+  or present the woman as the lesson's author. Keep all words and branding in
+  accessible HTML rather than baking them into the image.
+- `Legacy` is the permanent name of the learning and mentorship institution.
+  `Bridging the Gap` is its permanent promise, not the daily lesson title.
+  Show one premium open-book-and-light icon beside `Legacy` so the learning
+  purpose is recognisable before a user reads more copy. The governed lesson
+  title remains separate below the hero.
+- Keep one premium outer Legacy surface and one readable body. `Legacy`,
+  the compact department badge and `Bridging the Gap` belong in the dark upper-left
+  identity zone of the photographic hero. Keep the department beside `Legacy`; no
+  identity copy may cross the earlier seller's face or table.
+  The governed lesson title remains the only large
+  teaching title below it; secondary material stays collapsed.
+- Lesson sharing is value-first: the lesson must help a recipient who never
+  joins GSN. Add quiet `Shared from GSN Legacy - Bridging the Gap` attribution
+  and an optional invitation to explore GSN only after the useful lesson. Do
+  not disguise recruitment as education or require registration to understand
+  the shared message.
+- A learner's answer remains local unless the learner explicitly taps the
+  answer share control. Native share, copy or WhatsApp handoff must never send
+  automatically, and the UI must continue to state that GSN does not save or
+  grade the answer.
 - Organise every lesson under one derived department: Business & Enterprise;
   Economics & Finance; Leadership & Management; Psychology & Personal Growth;
   or Community, Society & Values.

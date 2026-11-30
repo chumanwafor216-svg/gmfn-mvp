@@ -54,7 +54,7 @@ const frameToolsSource = readFileSync(join(frontendRoot, frameToolsFile), "utf8"
 const appLayoutSource = readFileSync(join(frontendRoot, appLayoutFile), "utf8");
 const requireAuthSource = readFileSync(join(frontendRoot, requireAuthFile), "utf8");
 const findings = [];
-const expectedNativeFieldCount = 13;
+const expectedNativeFieldCount = 14;
 const expectedMobileShellBreakdown = {
   top: 2,
   drawer: 25,
@@ -198,10 +198,10 @@ while ((match = nativeFieldPattern.exec(dashboardSource))) {
 }
 
 const expected = {
-  StableButton: 45,
+  StableButton: 47,
   StableDisclosureSummary: 4,
   PictureFrameToolsControl: 3,
-  EffectiveDashboardActionRoots: 61,
+  EffectiveDashboardActionRoots: 63,
 };
 const expectedWholeMobileRouteActionRoots =
   expected.EffectiveDashboardActionRoots + expectedMobileShellActionCount;

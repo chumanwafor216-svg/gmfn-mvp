@@ -17,7 +17,10 @@ import {
 import { StableButton, StableDisclosureSummary } from "../components/StableButton";
 import dashboardDemandMarket from "../assets/dashboard/dashboard-demand-market.jpg";
 import dashboardFocusGrowth from "../assets/dashboard/dashboard-focus-growth.jpg";
-import dashboardNetworkGlobe from "../assets/dashboard/dashboard-network-globe.jpg";
+import dashboardLegacyDestination from "../assets/dashboard/dashboard-legacy-bridging-same-owner-v2.webp";
+import dashboardLegacyLearning from "../assets/gsn-icons/icon-legacy-learning-mentorship-3d.webp";
+import dashboardLegacyTakeawayLight from "../assets/dashboard/dashboard-legacy-takeaway-light-v1.webp";
+import dashboardLegacyTarget from "../assets/dashboard/dashboard-legacy-target-v1.webp";
 import dashboardTrustSlipVerification from "../assets/dashboard/dashboard-trustslip-verification.jpg";
 import { useLocation, useNavigate } from "react-router-dom";
 import { navigateWithOrigin } from "../lib/nav";
@@ -1088,6 +1091,17 @@ function stopDashboardPointerEvent(
 
 function safeStr(x: unknown): string {
   return String(x ?? "").trim();
+}
+
+const LEGACY_MENTOR_VOICE_NAME =
+  /George|David|Daniel|James|Mark|Richard|Thomas|Edward|Arthur|Male|Grandpa|Elder/i;
+
+function isLegacyNigerianEnglishVoice(voice: SpeechSynthesisVoice): boolean {
+  return /^en[-_]NG$/i.test(voice.lang) || /Nigerian|Nigeria/i.test(voice.name);
+}
+
+function isLegacyMentorStyleVoice(voice: SpeechSynthesisVoice): boolean {
+  return LEGACY_MENTOR_VOICE_NAME.test(voice.name);
 }
 
 function formatPipelineCreditAmount(value: unknown): string {
@@ -3517,6 +3531,10 @@ export default function DashboardPage() {
   const [legacyAudioState, setLegacyAudioState] = useState<
     "idle" | "playing" | "paused"
   >("idle");
+  const [legacyVoices, setLegacyVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [legacyVoiceName, setLegacyVoiceName] = useState("");
+  const legacyVoiceUserSelectedRef = useRef(false);
+  const [legacyShareStatus, setLegacyShareStatus] = useState("");
   const legacySpeechRef = useRef<SpeechSynthesisUtterance | null>(null);
   const [marketWisdomExposure, setMarketWisdomExposure] = useState<{
     id: number;
@@ -4126,35 +4144,34 @@ export default function DashboardPage() {
     const hour = new Date().getHours();
     const day = new Date().toISOString().slice(0, 10);
     const backendWisdom = marketWisdomPairFromDailyInsight(insight);
+    const locked = legacyLessonLockRef.current;
 
-    setActiveWisdom((prev) => {
-      const locked = legacyLessonLockRef.current;
-      if (backendWisdom) {
-        if (locked?.day === day && locked.backend) return prev;
-        legacyLessonLockRef.current = {
-          day,
-          id: backendWisdom.id,
-          backend: true,
-        };
-        return backendWisdom;
-      }
-      if (locked?.day === day) return prev;
-
-      const fallback = getSmartMarketWisdomPair({
-          hour,
-          unread: notices.filter((n) => !n?.is_read).length,
-          pendingRequests: pendingRequests.length,
-          hasGmfnId: Boolean(me?.gmfn_id),
-          trustTone: cci.tone,
-          previousId: (prev as any)?.id,
-        });
+    if (backendWisdom) {
+      if (locked?.day === day && locked.backend) return;
       legacyLessonLockRef.current = {
         day,
-        id: fallback.id,
-        backend: false,
+        id: backendWisdom.id,
+        backend: true,
       };
-      return fallback;
+      setActiveWisdom(backendWisdom);
+      return;
+    }
+    if (locked?.day === day) return;
+
+    const fallback = getSmartMarketWisdomPair({
+      hour,
+      unread: notices.filter((n) => !n?.is_read).length,
+      pendingRequests: pendingRequests.length,
+      hasGmfnId: Boolean(me?.gmfn_id),
+      trustTone: cci.tone,
+      previousId: locked?.id,
     });
+    legacyLessonLockRef.current = {
+      day,
+      id: fallback.id,
+      backend: false,
+    };
+    setActiveWisdom(fallback);
   }, [
     insight,
     notices,
@@ -5429,23 +5446,24 @@ export default function DashboardPage() {
     activeMentorshipContext?.action?.reason
   );
   const legacyThinkApplyChallenge = activeMentorshipContext?.think_apply || {
-    label: "Think & Apply",
-    title: "Today's real-life challenge",
-    scenario_label: "Real-life situation",
+    label: "Try the lesson",
+    title: "A real-life example",
+    scenario_label: "Here is the situation",
     scenario:
-      "You must make a real decision today. The facts are incomplete, and two sensible people could choose differently.",
+      "Someone must make a decision today, but one important fact is missing.",
+    mentor_explanation:
+      "A good first step is to name the missing fact, explain it honestly, and let the other person decide without pressure.",
     question:
-      "How would you use today's lesson to identify the real problem, compare another possible explanation, choose a practical first step, and explain why your choice fits the situation?",
+      "What fact would you check first, what would you do next, and why would that help?",
     evaluation_dimensions: [
-      "Problem recognition",
-      "Use of the lesson",
-      "Quality of reasoning",
-      "Practical first step",
-      "Clear justification",
+      "Name the problem",
+      "Use today's lesson",
+      "Choose one first step",
+      "Explain why it helps",
     ],
     evaluation_available: false,
     evaluation_boundary:
-      "Your draft stays on this screen. GSN does not send or grade it because a Legacy reasoning evaluator has not been approved.",
+      "Your answer stays on this screen. GSN does not send, save, or grade it. You can copy or share it only when you choose to.",
   };
   const marketWisdomGoalChoiceSupported =
     Boolean(activeMentorshipContext?.goal_choice?.supported) &&
@@ -5936,56 +5954,161 @@ export default function DashboardPage() {
   );
 
   const legacyLesson = useMemo(() => {
-    const lesson = marketWisdomSignals[0];
-    const connection = marketWisdomSignals[1];
-    const guide = marketWisdomSignals[2];
-    const action = marketWisdomSignals[3];
-    const capability = marketWisdomSignals[4];
-    const reflection = marketWisdomMentorshipQuestion;
-    const nugget = guide?.text || signalText || lesson?.text;
+    const title = activeWisdomTitle || "One clear lesson for today";
+    const mainIdea =
+      marketWisdomMentorshipLesson ||
+      signalText ||
+      "Take one useful step, then check what happened.";
     const explanation =
-      connection?.text ||
-      "Here is the simple point: take one useful step, then check what happened.";
-    const actionText = action?.nextStep || marketWisdomNowLine;
-    const actionReason =
-      action?.nextStepReason ||
+      safeStr((activeWisdom as any)?.explanation) ||
+      "This lesson explains one everyday idea in simple words.";
+    const businessApplication =
+      safeStr((activeWisdom as any)?.businessApplication) || explanation;
+    const warning = safeStr((activeWisdom as any)?.warning);
+    const whenToApply = safeStr((activeWisdom as any)?.whenToApply);
+    const action =
+      marketWisdomMentorshipAction ||
+      activeWisdomActionPrompt ||
+      "Choose one small step you can finish today.";
+    const reason =
+      marketWisdomMentorshipActionReason ||
       activeWisdomActionReason ||
-      "This helps you learn from one clear step instead of trying to solve everything at once.";
-    const transcript = [
-      `Today's Legacy lesson is ${lesson?.title || "Building to last"}.`,
-      nugget ? `Here is the main idea: ${nugget}` : "",
-      explanation ? `In simple words: ${explanation}` : "",
-      actionText ? `Try this today: ${actionText}` : "",
-      actionReason ? `Why this helps: ${actionReason}` : "",
-      reflection ? `Think about this: ${reflection}` : "",
-      capability?.text ? `How GSN can help: ${capability.text}` : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
+      "This turns the lesson into one small action you can see and check.";
+    const source = safeStr((activeWisdom as any)?.sourceAttribution)
+      .replace(/^source context:\s*/i, "")
+      .replace(/^inspired by\s*/i, "");
+    const capability = marketWisdomCapabilityLine;
+    const challengeScenario = safeStr(legacyThinkApplyChallenge?.scenario);
+    const mentorExplanation = safeStr(
+      legacyThinkApplyChallenge?.mentor_explanation
+    );
+    const challengeQuestion = safeStr(legacyThinkApplyChallenge?.question);
+    const audioSections = [
+      `Today's Legacy lesson is ${title}.`,
+      `The takeaway is: ${mainIdea}`,
+      challengeScenario ? `Let us use a real situation. ${challengeScenario}` : "",
+      mentorExplanation
+        ? `What an experienced mentor would point out is this. ${mentorExplanation}`
+        : `In simple words: ${explanation}`,
+      `In your business: ${businessApplication}`,
+      whenToApply ? `Use this lesson when: ${whenToApply}` : "",
+      `Try this today: ${action}`,
+      `Why this helps: ${reason}`,
+      warning ? `One caution: ${warning}` : "",
+      capability ? `How GSN can help: ${capability}` : "",
+      challengeQuestion ? `Here is the question. ${challengeQuestion}` : "",
+    ].filter(Boolean);
+    const transcript = audioSections.join(" ");
 
     return {
-      title: lesson?.title || "Building to last",
-      nugget,
+      title,
+      mainIdea,
       explanation,
-      connection: connection?.text || "",
-      action: actionText,
-      reason: actionReason,
-      reflection,
-      capability: capability?.text || "",
+      businessApplication,
+      warning,
+      whenToApply,
+      mentorExplanation,
+      action,
+      reason,
+      source,
+      capability,
+      audioSections,
       transcript,
     };
   }, [
+    activeWisdom,
+    activeWisdomActionPrompt,
     activeWisdomActionReason,
-    marketWisdomMentorshipQuestion,
-    marketWisdomNowLine,
-    marketWisdomSignals,
+    activeWisdomTitle,
+    marketWisdomCapabilityLine,
+    marketWisdomMentorshipAction,
+    marketWisdomMentorshipActionReason,
+    marketWisdomMentorshipLesson,
+    legacyThinkApplyChallenge?.question,
+    legacyThinkApplyChallenge?.mentor_explanation,
+    legacyThinkApplyChallenge?.scenario,
     signalText,
   ]);
+
+  const legacyPractice = useMemo(() => {
+    switch (activeWisdomCategory) {
+      case "trade":
+        return { label: "Use this in Marketplace", to: DASHBOARD_TARGETS.MARKETPLACE };
+      case "visibility":
+        return { label: "Use this in my Shop", to: DASHBOARD_TARGETS.SHOP_ME };
+      case "finance":
+        return { label: "Use this in Finance", to: DASHBOARD_TARGETS.FINANCE };
+      case "community":
+      case "support":
+        return { label: "Use this in Community", to: DASHBOARD_TARGETS.COMMUNITY };
+      case "identity":
+        return { label: "Use this with Trust", to: DASHBOARD_TARGETS.TRUST };
+      default:
+        return { label: "Use this in a Commitment", to: DASHBOARD_TARGETS.COMMITMENTS };
+    }
+  }, [activeWisdomCategory]);
 
   const legacyAudioSupported =
     typeof window !== "undefined" &&
     "speechSynthesis" in window &&
     typeof SpeechSynthesisUtterance !== "undefined";
+
+  useEffect(() => {
+    if (!legacyAudioSupported) {
+      setLegacyVoices([]);
+      setLegacyVoiceName("");
+      return;
+    }
+
+    function voicePriority(voice: SpeechSynthesisVoice) {
+      const isNigerianEnglish = isLegacyNigerianEnglishVoice(voice);
+      const isMentorStyle = isLegacyMentorStyleVoice(voice);
+      const isEnglish = /^en(?:-|_)/i.test(voice.lang);
+
+      if (isNigerianEnglish && isMentorStyle) return 0;
+      if (isNigerianEnglish) return 1;
+      if (isEnglish && isMentorStyle) return 2;
+      if (isEnglish) return 3;
+      return 4;
+    }
+
+    function loadVoices() {
+      const voices = [...window.speechSynthesis.getVoices()].sort(
+        (left, right) => voicePriority(left) - voicePriority(right)
+      );
+      const preferredVoice =
+        voices.find(
+          (voice) =>
+            isLegacyNigerianEnglishVoice(voice) && isLegacyMentorStyleVoice(voice)
+        ) ||
+        voices.find(isLegacyNigerianEnglishVoice) ||
+        voices.find(
+          (voice) =>
+            /^en(?:-|_)/i.test(voice.lang) && isLegacyMentorStyleVoice(voice)
+        ) ||
+        voices.find((voice) => /^en(?:-|_)/i.test(voice.lang)) ||
+        voices[0];
+
+      setLegacyVoices(voices);
+      setLegacyVoiceName((current) =>
+        legacyVoiceUserSelectedRef.current &&
+        current &&
+        voices.some((voice) => voice.name === current)
+          ? current
+          : preferredVoice?.name || ""
+      );
+    }
+
+    loadVoices();
+    window.speechSynthesis.addEventListener("voiceschanged", loadVoices);
+    return () =>
+      window.speechSynthesis.removeEventListener("voiceschanged", loadVoices);
+  }, [legacyAudioSupported]);
+
+  const legacyHasNigerianEnglishVoice = legacyVoices.some(
+    isLegacyNigerianEnglishVoice
+  );
+  const legacyHasMentorStyleVoice = legacyVoices.some(isLegacyMentorStyleVoice);
 
   function toggleLegacyAudio() {
     if (!legacyAudioSupported) return;
@@ -6002,25 +6125,90 @@ export default function DashboardPage() {
       return;
     }
 
+    const sections = legacyLesson.audioSections.filter(Boolean);
+    if (sections.length === 0) return;
+
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(legacyLesson.transcript);
-    utterance.rate = 0.94;
-    utterance.pitch = 1;
-    utterance.onend = () => {
-      legacySpeechRef.current = null;
-      setLegacyAudioState("idle");
-    };
-    utterance.onerror = () => {
-      legacySpeechRef.current = null;
-      setLegacyAudioState("idle");
-    };
-    legacySpeechRef.current = utterance;
-    window.speechSynthesis.speak(utterance);
+    const selectedVoice = legacyVoices.find(
+      (voice) => voice.name === legacyVoiceName
+    );
+    let playbackFailed = false;
+
+    sections.forEach((section, index) => {
+      const utterance = new SpeechSynthesisUtterance(section);
+      if (selectedVoice) {
+        utterance.voice = selectedVoice;
+        utterance.lang = selectedVoice.lang;
+      }
+      utterance.rate = 0.84;
+      utterance.pitch =
+        selectedVoice && isLegacyMentorStyleVoice(selectedVoice) ? 0.92 : 0.98;
+      utterance.onstart = () => {
+        legacySpeechRef.current = utterance;
+      };
+      utterance.onend = () => {
+        if (index === sections.length - 1 && !playbackFailed) {
+          legacySpeechRef.current = null;
+          setLegacyAudioState("idle");
+        }
+      };
+      utterance.onerror = () => {
+        if (playbackFailed) return;
+        playbackFailed = true;
+        window.speechSynthesis.cancel();
+        legacySpeechRef.current = null;
+        setLegacyAudioState("idle");
+      };
+      window.speechSynthesis.speak(utterance);
+    });
+
     setLegacyAudioState("playing");
+  }
+
+  async function shareLegacyLesson() {
+    const invitation = "Explore more practical lessons on GSN.";
+    const shareText = [
+      `GSN Legacy: ${legacyLesson.title}`,
+      legacyLesson.mainIdea,
+      `Try this today: ${legacyLesson.action}`,
+      "Shared from GSN Legacy - Bridging the Gap.",
+      invitation,
+    ].join("\n\n");
+    const shareUrl = typeof window !== "undefined" ? window.location.origin : "";
+
+    setLegacyShareStatus("");
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({
+          title: legacyLesson.title,
+          text: shareText,
+          ...(shareUrl ? { url: shareUrl } : {}),
+        });
+        setLegacyShareStatus("Lesson shared.");
+        return;
+      }
+      const copyText = [shareText, shareUrl].filter(Boolean).join("\n");
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(copyText);
+        setLegacyShareStatus("Lesson copied. You can paste it into WhatsApp or another app.");
+        return;
+      }
+      window.open(
+        `https://wa.me/?text=${encodeURIComponent(copyText)}`,
+        "_blank",
+        "noopener,noreferrer"
+      );
+      setLegacyShareStatus("WhatsApp opened with the lesson ready to share.");
+    } catch (error) {
+      if ((error as Error)?.name !== "AbortError") {
+        setLegacyShareStatus("The lesson was not shared. Please try again.");
+      }
+    }
   }
 
   useEffect(() => {
     setLegacyAudioState("idle");
+    setLegacyShareStatus("");
     return () => {
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
@@ -11333,379 +11521,784 @@ export default function DashboardPage() {
       <section
         data-dashboard-surface="market-wisdom"
         data-dashboard-legacy-shell="single-boundary"
+        data-dashboard-legacy-edge="focus-disciplined"
         style={{
           ...pageCard("linear-gradient(180deg, #FFFDF8 0%, #F7F0E4 100%)"),
           gridColumn: isPhone ? "1 / -1" : undefined,
           order: 80,
+          position: "relative",
           padding: 0,
-          border: "1px solid rgba(184,137,45,0.28)",
+          overflow: "hidden",
+          border: "1px solid rgba(83,211,244,0.88)",
           boxShadow:
-            "0 24px 52px rgba(2,12,27,0.14), 0 0 0 1px rgba(255,255,255,0.62), inset 0 1px 0 rgba(255,255,255,0.74)",
+            "0 24px 52px rgba(2,18,36,0.20), 0 0 0 1px rgba(83,211,244,0.82), 0 0 16px rgba(31,197,239,0.46), 0 0 34px rgba(31,197,239,0.22), 0 0 44px rgba(215,181,90,0.16), inset 0 1px 0 rgba(255,255,255,0.92)",
         }}
       >
         <div
-          data-dashboard-legacy-hero="network-library"
+          aria-hidden="true"
+          data-dashboard-legacy-neon-rim="visible"
           style={{
-            display: "flex",
-            justifyContent: "space-between",
-            gap: 12,
-            alignItems: "flex-end",
-            flexWrap: "wrap",
-            minHeight: isPhone ? 108 : 142,
+            position: "absolute",
+            zIndex: 30,
+            inset: 2,
+            borderRadius: isPhone ? 22 : 28,
+            pointerEvents: "none",
+            border: "2px solid rgba(89,218,247,0.84)",
+            boxShadow:
+              "inset 0 0 10px rgba(31,197,239,0.34), inset 0 0 24px rgba(215,181,90,0.18), 0 0 10px rgba(31,197,239,0.28)",
+          }}
+        />
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            zIndex: 4,
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 5,
+            pointerEvents: "none",
+            background:
+              "linear-gradient(90deg, #123E70 0%, #1A78B6 42%, #78CDE8 70%, #D7B55A 100%)",
+            boxShadow: "0 2px 12px rgba(63,184,222,0.52), 0 4px 20px rgba(215,181,90,0.22)",
+          }}
+        />
+        <div
+          data-dashboard-legacy-hero="learning-library"
+          style={{
+            position: "relative",
+            minHeight: isPhone ? 184 : 226,
             boxSizing: "border-box",
-            padding: isPhone ? "13px 14px 15px" : "20px 24px",
+            padding: isPhone ? "9px 14px" : "13px 20px",
+            display: "flex",
+            alignItems: "flex-start",
             color: "#FFFFFF",
-            backgroundColor: "#03172B",
-            backgroundImage:
-              "linear-gradient(90deg, rgba(2,18,34,0.98) 0%, rgba(2,18,34,0.90) 42%, rgba(2,18,34,0.52) 72%, rgba(2,18,34,0.18) 100%), url(" +
-              dashboardNetworkGlobe +
-              ")",
-            backgroundPosition: "center, center right",
-            backgroundRepeat: "no-repeat, no-repeat",
-            backgroundSize: "cover, cover",
-            borderBottom: "1px solid rgba(243,208,106,0.52)",
-            boxShadow: "inset 0 -16px 34px rgba(2,12,27,0.16)",
+            backgroundColor: "#071522",
+            borderBottom: "1px solid rgba(223,190,102,0.44)",
+            overflow: "hidden",
           }}
         >
-          <div>
-            <DashboardSectionLabel
-              label="Legacy"
-              style={{ color: "#F7E3A2" }}
-            />
+          <img
+            src={dashboardLegacyDestination}
+            alt="The same woman grows from selling at a small market table into leading an organised business with trained staff, records and delivery systems."
+            style={{
+              position: "absolute",
+              inset: 0,
+              zIndex: 0,
+              width: "100%",
+              height: "100%",
+              display: "block",
+              objectFit: "cover",
+              objectPosition: "center center",
+            }}
+          />
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              inset: 0,
+              zIndex: 1,
+              pointerEvents: "none",
+              background:
+                "radial-gradient(ellipse at 13% 15%, rgba(2,17,30,0.78) 0%, rgba(2,17,30,0.50) 28%, rgba(2,17,30,0.12) 51%, rgba(2,17,30,0) 68%), linear-gradient(180deg, rgba(1,11,22,0.08) 0%, rgba(1,11,22,0) 58%, rgba(1,11,22,0.16) 100%)",
+            }}
+          />
+          <div
+            style={{
+              position: "relative",
+              zIndex: 2,
+              width: isPhone ? "58%" : "46%",
+              maxWidth: 390,
+              padding: 0,
+              textShadow: "0 2px 14px rgba(0,0,0,0.78)",
+            }}
+          >
             <div
+              data-dashboard-legacy-identity="learning-and-mentorship"
               style={{
-                marginTop: 10,
-                color: "#FFFFFF",
-                fontSize: isPhone ? 23 : 27,
-                fontWeight: 950,
-                lineHeight: 1.08,
-                letterSpacing: -0.35,
+                display: "flex",
+                alignItems: "center",
+                gap: isPhone ? 6 : 8,
+                flexWrap: "nowrap",
               }}
             >
-              Building to last
+              <img
+                src={dashboardLegacyLearning}
+                alt=""
+                aria-hidden="true"
+                style={{
+                  width: isPhone ? 29 : 36,
+                  height: isPhone ? 29 : 36,
+                  display: "block",
+                  objectFit: "contain",
+                  filter: "drop-shadow(0 5px 12px rgba(242,193,58,0.34))",
+                }}
+              />
+              <div style={{ ...sectionLabel(), color: "#F5D36D" }}>Legacy</div>
+              <div
+                style={{
+                  flex: "0 0 auto",
+                  padding: isPhone ? "2px 5px" : "3px 7px",
+                  borderRadius: 999,
+                  border: "1px solid rgba(245,211,109,0.48)",
+                  background: "rgba(2,20,34,0.64)",
+                  color: "rgba(255,255,255,0.94)",
+                  fontSize: isPhone ? 8.5 : 10,
+                  fontWeight: 850,
+                  lineHeight: 1.2,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {activeLegacyStructure.department.name}
+              </div>
             </div>
             <div
               style={{
-                marginTop: 5,
-                color: "rgba(255,255,255,0.82)",
-                fontSize: 11.5,
-                fontWeight: 800,
-                lineHeight: 1.35,
+                marginTop: 6,
+                color: "#FFFFFF",
+                fontSize: isPhone ? 21 : 30,
+                fontWeight: 950,
+                lineHeight: 1.06,
+                letterSpacing: -0.45,
               }}
             >
-              {activeLegacyStructure.department.name}
+              Bridging the Gap
             </div>
           </div>
         </div>
 
         <div
-          data-dashboard-legacy-reading="open-width"
+          data-dashboard-legacy-reading="beginner-first"
           style={{
-            marginTop: 0,
-            padding: isPhone ? "14px 14px 16px" : "20px 24px 24px",
-            border: 0,
-            borderRadius: 0,
+            padding: isPhone ? "17px 14px 15px" : "24px 24px 22px",
             background:
-              "radial-gradient(circle at 100% 0%, rgba(243,208,106,0.12) 0%, rgba(243,208,106,0) 28%), linear-gradient(180deg, #FFFDF8 0%, #F8F1E6 100%)",
-            boxShadow: "none",
+              "radial-gradient(circle at 100% 0%, rgba(116,182,224,0.13) 0%, rgba(116,182,224,0) 34%), linear-gradient(180deg, #F7FBFF 0%, #EEF6FC 100%)",
           }}
         >
           <div
             style={{
-              display: "flex",
-              justifyContent: "space-between",
-              gap: 10,
-              alignItems: "flex-start",
-              flexWrap: "wrap",
+              color: "#082444",
+              fontSize: isPhone ? 23 : 30,
+              fontWeight: 950,
+              lineHeight: 1.12,
+              letterSpacing: -0.45,
             }}
           >
-            <div
-              style={{
-                color: "#0B1F33",
-                fontSize: 18,
-                fontWeight: 900,
-                lineHeight: 1.26,
-                flex: "1 1 280px",
-              }}
-            >
-              {legacyLesson.title}
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "flex-end",
-                alignItems: "center",
-                minHeight: 1,
-              }}
-            />
+            {legacyLesson.title}
+          </div>
+          <div
+            style={{
+              marginTop: 6,
+              color: "#24639B",
+              fontSize: isPhone ? 10.5 : 12,
+              fontWeight: 850,
+              lineHeight: 1.4,
+            }}
+          >
+            Today's lesson {"\u00B7"} {activeLegacyStructure.sourceStream.name}
           </div>
 
           {activeWisdom ? (
-            <div style={{ marginTop: 10, display: "grid", gap: 10 }}>
+            <div data-dashboard-legacy-message="one-coherent-lesson">
               <div
-                data-dashboard-legacy-message="borderless"
+                data-dashboard-legacy-summary="visible"
                 style={{
-                  border: 0,
-                  borderRadius: 0,
-                  background: "transparent",
-                  boxShadow: "none",
-                  padding: 0,
+                  marginTop: 15,
+                  borderRadius: 22,
+                  border: "1px solid rgba(25,72,108,0.24)",
+                  overflow: "hidden",
+                  background: "#FFFFFF",
+                  boxShadow:
+                    "0 14px 30px rgba(13,45,75,0.11), 0 0 0 1px rgba(255,255,255,0.90), inset 0 1px 0 rgba(255,255,255,0.98)",
                 }}
               >
                 <div
                   style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    gap: 8,
-                    alignItems: "center",
-                    flexWrap: "wrap",
+                    minHeight: isPhone ? 108 : 122,
+                    padding: isPhone ? "16px 30% 16px 15px" : "19px 35% 19px 20px",
+                    backgroundColor: "#FFF9EA",
+                    backgroundImage:
+                      "linear-gradient(90deg, rgba(255,253,247,0.99) 0%, rgba(255,250,235,0.96) 38%, rgba(255,248,225,0.76) 47%, rgba(255,248,225,0.20) 59%, rgba(255,248,225,0) 68%), url(" +
+                      dashboardLegacyTakeawayLight +
+                      ")",
+                    backgroundPosition: "center, right 46%",
+                    backgroundRepeat: "no-repeat, no-repeat",
+                    backgroundSize: isPhone ? "cover, auto 116%" : "cover, auto 112%",
                   }}
                 >
-                  <span
-                    style={{
-                      ...badge(false),
-                      background: "rgba(255,255,255,0.82)",
-                      color: DASHBOARD_BRAND.goldText,
-                      border: "1px solid rgba(184,137,45,0.20)",
-                    }}
-                  >
-                    Today's lesson
-                  </span>
-                  <span
-                    style={{
-                      color: DASHBOARD_BRAND.helper,
-                      fontSize: 10.5,
-                      fontWeight: 850,
-                      lineHeight: 1.3,
-                      textAlign: "right",
-                    }}
-                  >
-                    {activeLegacyStructure.sourceStream.name}
-                  </span>
-                </div>
-
-                <div
+                <span
                   style={{
-                    marginTop: 10,
-                    color: "#0B1F33",
-                    fontSize: isPhone ? 20 : 22,
+                    display: "block",
+                    color: "#8A5A0A",
+                    fontSize: isPhone ? 9.5 : 10.5,
                     fontWeight: 950,
-                    lineHeight: 1.26,
+                    letterSpacing: 0.65,
+                    lineHeight: 1.2,
+                    textTransform: "uppercase",
                   }}
                 >
-                  {legacyLesson.nugget}
-                </div>
-
-                <div
+                  The takeaway
+                </span>
+                <span
                   style={{
-                    marginTop: 10,
-                    color: DASHBOARD_BRAND.helper,
-                    fontSize: 13,
-                    fontWeight: 700,
-                    lineHeight: 1.5,
+                    display: "block",
+                    marginTop: 5,
+                    color: "#092A4C",
+                    fontSize: isPhone ? 15.5 : 18,
+                    fontWeight: 950,
+                    lineHeight: 1.31,
+                    letterSpacing: -0.18,
+                    textShadow: "0 1px 0 rgba(255,255,255,0.88)",
                   }}
                 >
-                  {legacyLesson.explanation}
-                </div>
-
-                <div
+                  {legacyLesson.mainIdea}
+                </span>
+              </div>
+              <div
+                data-dashboard-legacy-action="visible"
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "auto minmax(0, 1fr)",
+                  alignItems: "center",
+                  gap: 11,
+                  padding: isPhone ? "12px 14px" : "14px 17px",
+                  borderTop: "1px solid rgba(62,141,193,0.24)",
+                  background: "linear-gradient(135deg, #EAF7FF 0%, #F8FCFF 100%)",
+                  color: "#24445F",
+                  fontSize: isPhone ? 12.5 : 13.8,
+                  fontWeight: 750,
+                  lineHeight: 1.45,
+                }}
+              >
+                <span
+                  aria-hidden="true"
                   style={{
-                    marginTop: 10,
-                    padding: "11px 12px",
-                    borderRadius: 14,
-                    border: "1px solid rgba(184,137,45,0.22)",
-                    background:
-                      "linear-gradient(180deg, rgba(255,249,232,0.92) 0%, rgba(250,242,219,0.76) 100%)",
-                    color: "#0B1F33",
-                    fontSize: 12.5,
-                    lineHeight: 1.48,
+                    width: isPhone ? 46 : 52,
+                    height: isPhone ? 46 : 52,
+                    display: "grid",
+                    placeItems: "center",
+                    flex: "0 0 auto",
+                    borderRadius: 16,
+                    background: "transparent",
                   }}
                 >
-                  <strong>Try this today:</strong> {legacyLesson.action}
-                </div>
-
-                <div
+                  <img
+                    src={dashboardLegacyTarget}
+                    alt=""
+                    style={{
+                      width: "92%",
+                      height: "92%",
+                      display: "block",
+                      objectFit: "contain",
+                      filter: "drop-shadow(0 5px 7px rgba(91,50,16,0.18))",
+                    }}
+                  />
+                </span>
+                <span>
+                  <strong style={{ color: "#B44A14", fontWeight: 950 }}>
+                    Try this today:
+                  </strong>{" "}
+                  {legacyLesson.action}
+                </span>
+              </div>
+            <StableButton
+              debugId="dashboard.market-wisdom.listen"
+              type="button"
+              aria-disabled={!legacyAudioSupported}
+              aria-pressed={legacyAudioState === "playing"}
+              onClick={toggleLegacyAudio}
+              onPointerDown={consumeDashboardPointerEvent}
+              style={dashboardStableActionFrame({
+                width: "100%",
+                minHeight: isPhone ? 62 : 68,
+                marginTop: 0,
+                padding: isPhone ? "8px 10px" : "9px 13px",
+                borderRadius: "0 0 20px 20px",
+                border: "none",
+                borderTop: "1px solid rgba(121,212,255,0.52)",
+                background: "linear-gradient(135deg, #0876C9 0%, #064C88 46%, #062C55 100%)",
+                color: "#FFFFFF",
+                boxShadow: "inset 0 1px 0 rgba(255,255,255,0.20), inset 0 -1px 0 rgba(1,25,48,0.26)",
+                opacity: legacyAudioSupported ? 1 : 0.58,
+              })}
+            >
+              <span
+                style={{
+                  width: "100%",
+                  display: "grid",
+                  gridTemplateColumns: "auto minmax(0, 1fr) auto auto",
+                  gap: 10,
+                  alignItems: "center",
+                  textAlign: "left",
+                }}
+              >
+                <span
+                  aria-hidden="true"
                   style={{
-                    marginTop: 8,
-                    color: DASHBOARD_BRAND.helper,
-                    fontSize: 12.5,
-                    lineHeight: 1.55,
+                    width: isPhone ? 40 : 46,
+                    height: isPhone ? 40 : 46,
+                    display: "grid",
+                    placeItems: "center",
+                    borderRadius: 999,
+                    background: "rgba(255,255,255,0.98)",
+                    boxShadow: "0 6px 18px rgba(0,0,0,0.18)",
                   }}
                 >
-                  <strong>Why it matters:</strong> {legacyLesson.reason}
-                </div>
-
-                <div
-                  style={{
-                    marginTop: 12,
-                    display: "flex",
-                    gap: 8,
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <StableButton
-                    debugId="dashboard.market-wisdom.listen"
-                    type="button"
-                    aria-disabled={!legacyAudioSupported}
-                    aria-pressed={legacyAudioState === "playing"}
-                    onClick={toggleLegacyAudio}
-                    onPointerDown={consumeDashboardPointerEvent}
-                    style={dashboardStableActionFrame({
-                      ...primaryBtn(false),
-                      minHeight: 42,
-                      padding: "9px 14px",
-                      fontSize: 12.5,
-                      opacity: legacyAudioSupported ? 1 : 0.58,
-                    })}
+                  {legacyAudioState === "playing" ? (
+                    <span style={{ display: "flex", gap: 4 }}>
+                      <span style={{ width: 4, height: 15, borderRadius: 3, background: "#07548F" }} />
+                      <span style={{ width: 4, height: 15, borderRadius: 3, background: "#07548F" }} />
+                    </span>
+                  ) : (
+                    <span
+                      style={{
+                        width: 0,
+                        height: 0,
+                        marginLeft: 3,
+                        borderTop: "8px solid transparent",
+                        borderBottom: "8px solid transparent",
+                        borderLeft: "13px solid #07548F",
+                      }}
+                    />
+                  )}
+                </span>
+                <span style={{ minWidth: 0 }}>
+                  <span
+                    style={{
+                      display: "block",
+                      color: "#FFFFFF",
+                      fontSize: isPhone ? 14 : 16,
+                      fontWeight: 950,
+                      lineHeight: 1.2,
+                    }}
                   >
                     {legacyAudioState === "playing"
                       ? "Pause message"
                       : legacyAudioState === "paused"
-                      ? "Resume message"
-                      : legacyAudioSupported
-                      ? "Listen to full message"
-                      : "Read-aloud unavailable"}
-                  </StableButton>
+                        ? "Resume message"
+                        : legacyAudioSupported
+                          ? "Listen to the lesson"
+                          : "Read-aloud unavailable"}
+                  </span>
                   <span
-                    aria-live="polite"
                     style={{
-                      color: DASHBOARD_BRAND.helper,
-                      fontSize: 11,
+                      display: "block",
+                      marginTop: 3,
+                      color: "rgba(255,255,255,0.78)",
+                      fontSize: isPhone ? 9.5 : 10.8,
                       fontWeight: 750,
+                      lineHeight: 1.25,
                     }}
                   >
-                    {legacyAudioState === "playing"
-                      ? "Speaking with your device voice"
-                      : "No paid audio service required"}
+                    Full lesson and real-life question {"\u00B7"} device voice
                   </span>
-                </div>
-
-                <details
+                </span>
+                <span
+                  aria-hidden="true"
                   style={{
-                    marginTop: 10,
-                    paddingTop: 10,
-                    borderTop: "1px solid rgba(184,137,45,0.18)",
-                    color: DASHBOARD_BRAND.helper,
-                    fontSize: 12,
-                    lineHeight: 1.62,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 2,
+                    height: 26,
+                    color: "#79D4FF",
                   }}
                 >
-                  <StableDisclosureSummary
-                    debugId="dashboard.market-wisdom.transcript"
-                    onPointerDown={stopDashboardPointerEvent}
-                    onMouseDown={stopDashboardPointerEvent}
-                    style={{
-                      cursor: "pointer",
-                      color: "#173654",
-                      fontWeight: 900,
-                    }}
-                  >
-                    Read the full message
-                  </StableDisclosureSummary>
-                  <div style={{ marginTop: 9 }}>{legacyLesson.transcript}</div>
-                </details>
+                  {[8, 14, 22, 16, 26, 18, 12, 20, 10].map((height, index) => (
+                    <span
+                      key={`${height}-${index}`}
+                      style={{
+                        width: 2,
+                        height,
+                        borderRadius: 999,
+                        background: "currentColor",
+                        opacity: 0.92,
+                      }}
+                    />
+                  ))}
+                </span>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    display: "grid",
+                    placeItems: "center",
+                    width: 30,
+                    height: 30,
+                    borderRadius: 999,
+                    border: "1px solid rgba(255,255,255,0.34)",
+                    color: "#FFFFFF",
+                    background: "rgba(255,255,255,0.12)",
+                    fontSize: 17,
+                    fontWeight: 950,
+                  }}
+                >
+                  {legacyAudioState === "playing" ? "||" : ">"}
+                </span>
+              </span>
+            </StableButton>
               </div>
             </div>
           ) : null}
 
-          <DashboardLegacyThinkApply
-            key={activeWisdomPublicId || "legacy-daily-fallback"}
-            challenge={legacyThinkApplyChallenge}
-          />
 
-          {activeWisdomCapability === "22" || marketWisdomGoalChoiceSupported ? (
-            <div
+          <details
+            key={activeWisdomPublicId || "legacy-daily-fallback"}
+            data-dashboard-legacy-details="closed-by-default"
+            style={{
+              marginTop: 12,
+              border: "1px solid rgba(57,128,177,0.20)",
+              borderRadius: 17,
+              overflow: "hidden",
+              background: "rgba(255,255,255,0.82)",
+              boxShadow: "0 10px 24px rgba(22,65,94,0.08)",
+            }}
+          >
+            <StableDisclosureSummary
+              debugId="dashboard.market-wisdom.open-lesson"
+              stableHeight={isPhone ? 62 : 66}
+              onPointerDown={stopDashboardPointerEvent}
+              onMouseDown={stopDashboardPointerEvent}
               style={{
-                marginTop: 10,
-                display: "flex",
-                gap: 10,
-                flexWrap: "wrap",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "10px 12px",
-                borderRadius: 14,
-                background: "rgba(255,255,255,0.68)",
-                border: "1px solid rgba(16,37,59,0.10)",
+                padding: isPhone ? "8px 12px" : "9px 16px",
+                color: "#103A60",
+                background: "linear-gradient(180deg, #FFFFFF 0%, #F3F9FD 100%)",
               }}
             >
-              <div>
-                <div
-                  style={{
-                    color: DASHBOARD_BRAND.ink,
-                    fontSize: 14,
-                    fontWeight: 900,
-                    lineHeight: 1.35,
-                  }}
-                >
-                  <DashboardSectionLabel
-                    label="Your Commitment Builder"
-                    style={{
-                      color: DASHBOARD_BRAND.ink,
-                      fontSize: 14,
-                      letterSpacing: 0.12,
-                    }}
-                  />
-                </div>
-                <div
-                  style={{
-                    marginTop: 4,
-                    color: DASHBOARD_BRAND.helper,
-                    fontSize: 12,
-                    lineHeight: 1.5,
-                  }}
-                >
-                  Keep your follow-through close when today's signal points to execution.
-                </div>
-              </div>
-
-              <StableButton
-                debugId="dashboard.market-wisdom.open-focus-commitments"
-                type="button"
-                onClick={(event) =>
-                  openDashboardRoute(
-                    event,
-                    `${DASHBOARD_TARGETS.DASHBOARD}#focus-commitments`
-                  )
-                }
-                onPointerDown={consumeDashboardPointerEvent}
-                style={dashboardStableActionFrame({
-                  ...secondaryBtn(false),
-                  minHeight: 40,
-                  padding: "8px 12px",
-                  fontSize: 12.5,
-                  background: "rgba(255,255,255,0.94)",
-                  color: "#173654",
-                  border: "1px solid rgba(23,54,84,0.14)",
-                  boxShadow: "0 8px 18px rgba(15,23,42,0.06)",
-                })}
+              <span
+                style={{
+                  width: "100%",
+                  display: "grid",
+                  gridTemplateColumns: "auto minmax(0, 1fr) auto",
+                  gap: 10,
+                  alignItems: "center",
+                  textAlign: "left",
+                }}
               >
-                Open Focus Commitments
-              </StableButton>
+                <GsnLegacyIcon name="document" size={isPhone ? 34 : 38} />
+                <span style={{ minWidth: 0 }}>
+                  <span
+                    style={{
+                      display: "block",
+                      color: "#103A60",
+                      fontSize: isPhone ? 12.5 : 14,
+                      fontWeight: 950,
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    Open explanation and tools
+                  </span>
+                  <span
+                    style={{
+                      display: "block",
+                      marginTop: 3,
+                      color: "#60758A",
+                      fontSize: isPhone ? 9.2 : 10.4,
+                      fontWeight: 750,
+                      lineHeight: 1.25,
+                    }}
+                  >
+                    Why it helps, examples and practice
+                  </span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    color: "#0A5B97",
+                    fontSize: 23,
+                    fontWeight: 900,
+                  }}
+                >
+                  +
+                </span>
+              </span>
+            </StableDisclosureSummary>
+            <div
+              data-dashboard-legacy-secondary="collapsed"
+              style={{
+                display: "grid",
+                gap: 12,
+                padding: isPhone ? "14px 18px 18px" : "16px 28px 22px",
+                borderTop: "1px solid rgba(184,137,45,0.16)",
+              }}
+            >
+              {activeWisdom ? (
+                <div style={{ display: "grid", gap: 12 }}>
+                  <div
+                    style={{
+                      color: "#40566D",
+                      fontSize: 12.5,
+                      fontWeight: 650,
+                      lineHeight: 1.58,
+                    }}
+                  >
+                    <strong style={{ color: "#173654" }}>In simple words:</strong>{" "}
+                    {legacyLesson.explanation}
+                  </div>
+
+                  <div
+                    style={{
+                      padding: "10px 0 10px 11px",
+                      borderLeft: "3px solid rgba(37,122,98,0.72)",
+                      background:
+                        "linear-gradient(90deg, rgba(229,247,239,0.62) 0%, rgba(250,253,251,0) 88%)",
+                      color: "#315F54",
+                      fontSize: 12.2,
+                      lineHeight: 1.55,
+                    }}
+                  >
+                    <strong style={{ color: "#17614E" }}>Use it in business:</strong>{" "}
+                    {legacyLesson.businessApplication}
+                  </div>
+
+                  <div
+                    style={{
+                      padding: "10px 0 10px 11px",
+                      borderTop: "1px solid rgba(184,137,45,0.18)",
+                      borderLeft: "3px solid rgba(198,146,46,0.78)",
+                      background:
+                        "linear-gradient(90deg, rgba(255,242,197,0.52) 0%, rgba(255,252,242,0) 88%)",
+                      color: "#5B4726",
+                      fontSize: 12.2,
+                      lineHeight: 1.55,
+                    }}
+                  >
+                    <strong style={{ color: "#8A5B12" }}>Why this helps:</strong>{" "}
+                    {legacyLesson.reason}
+                  </div>
+
+                  <div
+                    style={{
+                      padding: "10px 0 10px 11px",
+                      borderTop: "1px solid rgba(23,54,84,0.10)",
+                      borderLeft: "3px solid rgba(46,125,172,0.72)",
+                      background:
+                        "linear-gradient(90deg, rgba(218,241,252,0.54) 0%, rgba(247,252,255,0) 88%)",
+                      color: "#365E78",
+                      fontSize: 11.5,
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    <strong style={{ color: "#1C668F" }}>How GSN helps:</strong>{" "}
+                    {legacyLesson.capability}
+                  </div>
+
+                  {legacyLesson.warning ? (
+                    <div
+                      style={{
+                        padding: "9px 0 9px 11px",
+                        borderLeft: "3px solid rgba(166,81,66,0.62)",
+                        background:
+                          "linear-gradient(90deg, rgba(250,231,226,0.54) 0%, rgba(255,252,250,0) 88%)",
+                        color: "#765148",
+                        fontSize: 11.4,
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      <strong style={{ color: "#944B3D" }}>One caution:</strong>{" "}
+                      {legacyLesson.warning}
+                    </div>
+                  ) : null}
+
+                  <div
+                    style={{
+                      paddingTop: 11,
+                      borderTop: "1px solid rgba(23,54,84,0.10)",
+                    }}
+                  >
+                    <div
+                      style={{
+                        color: "#173654",
+                        fontSize: 10.5,
+                        fontWeight: 950,
+                        textTransform: "uppercase",
+                        letterSpacing: 0.45,
+                      }}
+                    >
+                      Audio setting
+                    </div>
+                    {legacyVoices.length > 1 ? (
+                      <label
+                        style={{
+                          display: "grid",
+                          gap: 4,
+                          marginTop: 7,
+                          color: "#52667B",
+                          fontSize: 10.5,
+                          fontWeight: 800,
+                        }}
+                      >
+                        Device voice
+                        <select
+                          value={legacyVoiceName}
+                          onChange={(event) => {
+                            legacyVoiceUserSelectedRef.current = true;
+                            setLegacyVoiceName(event.target.value);
+                          }}
+                          disabled={legacyAudioState !== "idle"}
+                          style={{
+                            minWidth: 0,
+                            width: "100%",
+                            minHeight: 34,
+                            borderRadius: 10,
+                            border: "1px solid rgba(23,54,84,0.16)",
+                            background: "rgba(255,255,255,0.92)",
+                            color: "#173654",
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            padding: "5px 7px",
+                          }}
+                        >
+                          {legacyVoices.map((voice) => (
+                            <option key={`${voice.name}-${voice.lang}`} value={voice.name}>
+                              {voice.name} ({voice.lang})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : (
+                      <div
+                        style={{
+                          marginTop: 6,
+                          color: "#617085",
+                          fontSize: 10.5,
+                          fontWeight: 750,
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        Your device chooses the available voice automatically.
+                      </div>
+                    )}
+                    <div
+                      style={{
+                        marginTop: 7,
+                        color: legacyHasNigerianEnglishVoice ? "#1C668F" : "#617085",
+                        fontSize: 10.3,
+                        fontWeight: 750,
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      {legacyHasNigerianEnglishVoice
+                        ? "Nigerian English is available and preferred. You can still choose an older-sounding installed voice if your device offers one."
+                        : legacyHasMentorStyleVoice
+                          ? "This device has no Nigerian English voice, so Legacy prefers an installed mentor-style English voice. The device controls its actual age and sound."
+                          : "This device provides neither Nigerian English nor a clearly named mentor-style voice. Choose the calmest installed English voice you hear."}
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                      gap: 8,
+                    }}
+                  >
+                    <StableButton
+                      debugId="dashboard.market-wisdom.share"
+                      type="button"
+                      onClick={() => void shareLegacyLesson()}
+                      onPointerDown={consumeDashboardPointerEvent}
+                      style={dashboardStableActionFrame({
+                        ...secondaryBtn(false),
+                        minHeight: 40,
+                        padding: "8px 10px",
+                        fontSize: 11.5,
+                      })}
+                    >
+                      Share this lesson
+                    </StableButton>
+                    {marketWisdomGoalChoiceSupported ? (
+                      <StableButton
+                        debugId="dashboard.market-wisdom.open-focus-commitments"
+                        type="button"
+                        onClick={(event) =>
+                          openDashboardRoute(
+                            event,
+                            `${DASHBOARD_TARGETS.DASHBOARD}#focus-commitments`
+                          )
+                        }
+                        onPointerDown={consumeDashboardPointerEvent}
+                        style={dashboardStableActionFrame({
+                          ...secondaryBtn(false),
+                          minHeight: 40,
+                          padding: "8px 10px",
+                          fontSize: 11.5,
+                        })}
+                      >
+                        Open Focus Commitments
+                      </StableButton>
+                    ) : (
+                      <StableButton
+                        debugId="dashboard.market-wisdom.use-in-gsn"
+                        type="button"
+                        onClick={(event) => openDashboardRoute(event, legacyPractice.to)}
+                        onPointerDown={consumeDashboardPointerEvent}
+                        style={dashboardStableActionFrame({
+                          ...secondaryBtn(false),
+                          minHeight: 40,
+                          padding: "8px 10px",
+                          fontSize: 11.5,
+                        })}
+                      >
+                        {legacyPractice.label}
+                      </StableButton>
+                    )}
+                  </div>
+
+                  <div
+                    aria-live="polite"
+                    style={{
+                      color: "#617085",
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    {legacyShareStatus ||
+                      (legacyAudioState === "playing"
+                        ? "Speaking with your selected device voice."
+                        : "Audio uses your device. Sharing gives value first and adds a quiet GSN invitation.")}
+                  </div>
+
+                  {legacyLesson.source ? (
+                    <div
+                      style={{
+                        paddingTop: 8,
+                        borderTop: "1px solid rgba(184,137,45,0.16)",
+                        color: "#617085",
+                        fontSize: 10.3,
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      <strong>Source:</strong> {legacyLesson.source}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <DashboardLegacyThinkApply
+                key={activeWisdomPublicId || "legacy-daily-fallback"}
+                challenge={legacyThinkApplyChallenge}
+              />
+
+              {marketWisdomFeedbackReady ? (
+                <DashboardMarketWisdomFeedback
+                  options={marketWisdomFeedbackOptions}
+                  boundary={marketWisdomFeedbackBoundary}
+                  onSubmit={submitMarketWisdomFeedback}
+                />
+              ) : null}
+
+              {marketWisdomCommerceActionLabel && marketWisdomCommerceActionRoute ? (
+                <DashboardCommerceAnalyticsCard
+                  evidenceCounts={marketWisdomCommerceSignal?.evidence_counts}
+                  actionLabel={marketWisdomCommerceActionLabel}
+                  actionRoute={marketWisdomCommerceActionRoute}
+                  isPhone={isPhone}
+                  onOpenRoute={openDashboardRoute}
+                  onPointerDown={consumeDashboardPointerEvent}
+                />
+              ) : null}
             </div>
-          ) : null}
-
-        {marketWisdomFeedbackReady ? (
-          <DashboardMarketWisdomFeedback
-            options={marketWisdomFeedbackOptions}
-            boundary={marketWisdomFeedbackBoundary}
-            onSubmit={submitMarketWisdomFeedback}
-          />
-        ) : null}
-
-        {marketWisdomCommerceActionLabel &&
-        marketWisdomCommerceActionRoute ? (
-          <DashboardCommerceAnalyticsCard
-            evidenceCounts={marketWisdomCommerceSignal?.evidence_counts}
-            actionLabel={marketWisdomCommerceActionLabel}
-            actionRoute={marketWisdomCommerceActionRoute}
-            isPhone={isPhone}
-            onOpenRoute={openDashboardRoute}
-            onPointerDown={consumeDashboardPointerEvent}
-          />
-        ) : null}
-
+          </details>
         </div>
       </section>
 

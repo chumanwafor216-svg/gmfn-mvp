@@ -9182,7 +9182,7 @@ export default function ShopGalleryPage() {
               padding: 0,
               minHeight: 0,
               border: 0,
-              background: spotlightImmersiveOpen ? "#020C1B" : "transparent",
+              background: spotlightImmersiveOpen ? "#000000" : "transparent",
               boxShadow: "none",
             }}
           >
@@ -9389,7 +9389,7 @@ export default function ShopGalleryPage() {
                   gridColumn: "1",
                   gridRow: "1",
                   zIndex: 1,
-                  background: "#020C1B",
+                  background: "#000000",
                   border: 0,
                   boxShadow: "none",
                 }}

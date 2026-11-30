@@ -83,6 +83,17 @@ function assertContains(pattern, message, text = "Expected pattern was not found
   assertFileContains(shopGalleryFile, shopGallerySource, pattern, message, text);
 }
 
+function assertFileNotContains(file, source, pattern, message) {
+  const match = source.match(pattern);
+  if (!match) return;
+  findings.push({
+    file,
+    line: lineAt(source, match.index || 0),
+    message,
+    text: match[0].replace(/\s+/g, " ").slice(0, 260),
+  });
+}
+
 function assertNotContains(pattern, message) {
   const match = shopGallerySource.match(pattern);
   if (!match) return;
@@ -727,13 +738,13 @@ assertContains(
 );
 
 assertContains(
-  /className="public-shop-section public-shop-spotlight"[\s\S]*?data-spotlight-layout="unified-spotlight-stage"[\s\S]*?position: spotlightImmersiveOpen \? "fixed" : "relative"[\s\S]*?border: 0[\s\S]*?background: spotlightImmersiveOpen \? "#020C1B" : "transparent"[\s\S]*?boxShadow: "none"/,
+  /className="public-shop-section public-shop-spotlight"[\s\S]*?data-spotlight-layout="unified-spotlight-stage"[\s\S]*?position: spotlightImmersiveOpen \? "fixed" : "relative"[\s\S]*?border: 0[\s\S]*?background: spotlightImmersiveOpen \? "#000000" : "transparent"[\s\S]*?boxShadow: "none"/,
   "Public Shop Spotlight must use the approved unified stage instead of restoring a separate white information card."
 );
 
 assertContains(
-  /const spotlightScreenHeight = spotlightImmersiveOpen[\s\S]*?"calc\(100dvh - 64px\)"[\s\S]*?"calc\(100dvh - 72px\)"[\s\S]*?"clamp\(560px, 74svh, 620px\)"[\s\S]*?: "clamp\(500px, 64vh, 680px\)";[\s\S]*?data-spotlight-layout="unified-spotlight-stage"[\s\S]*?data-spotlight-information-shell="true"[\s\S]*?display: "contents"[\s\S]*?data-spotlight-action-row="true"[\s\S]*?data-spotlight-screen="true"[\s\S]*?minHeight: spotlightScreenHeight[\s\S]*?height: spotlightScreenHeight[\s\S]*?objectFit: "cover"[\s\S]*?objectPosition: "center"/,
-  "Public Shop Spotlight must keep the responsive unobstructed media, layout-neutral action shell, normal-flow action row, and edge-to-edge media fit.",
+  /const spotlightScreenHeight = spotlightImmersiveOpen[\s\S]*?"calc\(100dvh - 64px\)"[\s\S]*?"calc\(100dvh - 72px\)"[\s\S]*?"clamp\(560px, 74svh, 620px\)"[\s\S]*?: "clamp\(500px, 64vh, 680px\)";[\s\S]*?data-spotlight-layout="unified-spotlight-stage"[\s\S]*?data-spotlight-information-shell="true"[\s\S]*?display: "contents"[\s\S]*?data-spotlight-action-row="true"[\s\S]*?data-spotlight-screen="true"[\s\S]*?minHeight: spotlightScreenHeight[\s\S]*?height: spotlightScreenHeight[\s\S]*?objectFit: "contain"[\s\S]*?objectPosition: "center"/,
+  "Public Shop Spotlight must keep the responsive unobstructed media, layout-neutral action shell, normal-flow action row, and complete uncropped media fit.",
 );
 
 assertContains(
@@ -759,8 +770,48 @@ assertNotContains(
 assertFileContains(
   publicShopStylesFile,
   publicShopStylesSource,
-  /\.public-shop-product-update-ticker \{[\s\S]*?position: absolute;[\s\S]*?inset: 10px 10px auto;[\s\S]*?z-index: 8;[\s\S]*?background: transparent;[\s\S]*?\.public-shop-spotlight-stage[\s\S]*?border: 1px solid rgba\(83, 189, 255, 0\.72\);[\s\S]*?border-radius: 20px;[\s\S]*?background: #020c1b;[\s\S]*?\.public-shop-spotlight-action-row[\s\S]*?border: 0;[\s\S]*?border-radius: 0;/,
-  "The P&S ticker must float over the edge-to-edge dark Spotlight stage without reserving a separate row, while the bottom action row remains joined."
+  /\.public-shop-product-update-ticker \{[\s\S]*?position: absolute;[\s\S]*?inset: 10px 10px auto;[\s\S]*?z-index: 8;[\s\S]*?background: transparent;[\s\S]*?\.public-shop-spotlight-stage[\s\S]*?border: 0;[\s\S]*?border-radius: 20px;[\s\S]*?background: #000000;[\s\S]*?box-shadow: none;[\s\S]*?\.public-shop-spotlight\[data-spotlight-immersive="true"\][\s\S]*?background: #000000;[\s\S]*?\.public-shop-spotlight\[data-spotlight-immersive="true"\] \.public-shop-spotlight-stage[\s\S]*?border: 0;[\s\S]*?box-shadow: none;[\s\S]*?\.public-shop-spotlight-action-row[\s\S]*?border: 0;[\s\S]*?background: #05070a;/,
+  "The P&S ticker must float over a borderless neutral Spotlight stage, immersive view must not restore cyan inset rails, and the joined action row must avoid a blue gutter."
+);
+
+assertFileContains(
+  publicShopStylesFile,
+  publicShopStylesSource,
+  /\.public-shop-neon-environment \.public-shop-inner \{[\s\S]*?border-inline: 0;[\s\S]*?box-shadow: none;/,
+  "Public Shop must keep its interior free of decorative side borders and side glow."
+);
+assertFileContains(
+  publicShopStylesFile,
+  publicShopStylesSource,
+  /\.public-shop-neon-environment \.public-shop-section\.public-shop-spotlight \{[\s\S]*?outline: 0;[\s\S]*?border-color: transparent;/,
+  "Spotlight must opt out of the generic Public Shop section outline."
+);
+
+
+assertFileNotContains(
+  publicShopStylesFile,
+  publicShopStylesSource,
+  /public-shop-inner::before|public-shop-inner::after/,
+  "Public Shop must not recreate the removed full-height neon rail pseudo-elements."
+);
+assertFileNotContains(
+  publicShopStylesFile,
+  publicShopStylesSource,
+  /radial-gradient\(ellipse at -10%|radial-gradient\(ellipse at 110%/,
+  "Public Shop must not recreate side-positioned showroom gradients that read as vertical rails."
+);
+assertFileContains(
+  publicShopStylesFile,
+  publicShopStylesSource,
+  /@media \(max-width: 520px\) \{[\s\S]*?\.public-shop-neon-environment \.public-shop-inner \{[\s\S]*?background: rgba\(2, 8, 26, 0\.78\);[\s\S]*?box-shadow: none;/,
+  "The phone breakpoint must not restore Public Shop side gradients or inset rail shadows."
+);
+
+assertFileNotContains(
+  publicShopStylesFile,
+  publicShopStylesSource,
+  /@media \(max-width: 520px\) \{[\s\S]*?\.public-shop-neon-environment \.public-shop-inner \{[\s\S]*?linear-gradient\(90deg|@media \(max-width: 520px\) \{[\s\S]*?\.public-shop-neon-environment \.public-shop-inner \{[\s\S]*?inset 12px 0/,
+  "The phone breakpoint must not recreate either side-rail gradient or inset shadow."
 );
 
 assertFileContains(

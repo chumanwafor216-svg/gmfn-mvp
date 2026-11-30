@@ -10,7 +10,7 @@ export type LegacySourceStream = {
 
 export type LegacyStructure = {
   productName: "Legacy";
-  tagline: "Building to last";
+  tagline: "Bridging the Gap";
   department: LegacyDepartment;
   sourceStream: LegacySourceStream;
 };
@@ -86,7 +86,7 @@ export function legacyStructureForWisdom(input: any): LegacyStructure {
 
   return {
     productName: "Legacy",
-    tagline: "Building to last",
+    tagline: "Bridging the Gap",
     department: byKey(LEGACY_DEPARTMENTS, departmentKey, LEGACY_DEPARTMENTS[0]),
     sourceStream: byKey(
       LEGACY_SOURCE_STREAMS,

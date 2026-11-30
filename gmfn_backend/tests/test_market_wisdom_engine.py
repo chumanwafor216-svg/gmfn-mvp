@@ -131,14 +131,13 @@ def test_every_governed_legacy_lesson_uses_beginner_copy_and_one_real_life_quest
         assert challenge["question"].lower().startswith(("how would", "what would"))
         assert not challenge["question"].lower().startswith(("what is", "define", "is it"))
         assert challenge["evaluation_dimensions"] == [
-            "Problem recognition",
-            "Use of the lesson",
-            "Quality of reasoning",
-            "Practical first step",
-            "Clear justification",
+            "Name the problem",
+            "Use today's lesson",
+            "Choose one first step",
+            "Explain why it helps",
         ]
         assert challenge["evaluation_available"] is False
-        assert "does not send or grade" in challenge["evaluation_boundary"]
+        assert "does not send, save, or grade" in challenge["evaluation_boundary"]
 
 
 def test_information_gap_lesson_uses_the_founder_approved_business_challenge():
@@ -149,10 +148,15 @@ def test_information_gap_lesson_uses_the_founder_approved_business_challenge():
         )
     )
 
-    assert "NGN 15,000" in challenge["scenario"]
-    assert "NGN 18,000" in challenge["scenario"]
-    assert "without immediately reducing your price" in challenge["question"]
-    assert "other possible reasons" in challenge["question"]
+    assert "Chika" in challenge["scenario"]
+    assert "used freezer" in challenge["scenario"]
+    assert "NGN 180,000" in challenge["scenario"]
+    assert "repaired last month" in challenge["scenario"]
+    assert "should not hide the repair" in challenge["mentor_explanation"]
+    assert "receipt or guarantee" in challenge["mentor_explanation"]
+    assert "buyer may still say no" in challenge["mentor_explanation"]
+    assert "What would you tell the buyer" in challenge["question"]
+    assert "why would that information help" in challenge["question"]
     assert challenge["question"].count("?") == 1
 
 
@@ -213,7 +217,7 @@ def test_public_daily_insight_is_mounted_and_governed(client):
     assert body["source_attribution"].startswith(("Source context:", "Inspired by"))
     assert "confidence_level" in body
     assert body["legacy_structure"]["product_name"] == "Legacy"
-    assert body["legacy_structure"]["tagline"] == "Building to last"
+    assert body["legacy_structure"]["tagline"] == "Bridging the Gap"
     assert body["legacy_structure"]["department"]["key"] in {
         "business-enterprise",
         "economics-finance",
