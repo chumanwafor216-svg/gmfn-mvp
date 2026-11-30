@@ -743,23 +743,23 @@ assertContains(
 );
 
 assertContains(
-  /const spotlightScreenHeight = spotlightImmersiveOpen[\s\S]*?"calc\(100dvh - 64px\)"[\s\S]*?"calc\(100dvh - 72px\)"[\s\S]*?"clamp\(560px, 74svh, 620px\)"[\s\S]*?: "clamp\(500px, 64vh, 680px\)";[\s\S]*?data-spotlight-layout="unified-spotlight-stage"[\s\S]*?data-spotlight-information-shell="true"[\s\S]*?display: "contents"[\s\S]*?data-spotlight-action-row="true"[\s\S]*?data-spotlight-screen="true"[\s\S]*?minHeight: spotlightScreenHeight[\s\S]*?height: spotlightScreenHeight[\s\S]*?objectFit: "contain"[\s\S]*?objectPosition: "center"/,
-  "Public Shop Spotlight must keep the responsive unobstructed media, layout-neutral action shell, normal-flow action row, and complete uncropped media fit.",
+  /const spotlightScreenHeight = spotlightImmersiveOpen[\s\S]*?"100dvh"[\s\S]*?"clamp\(560px, 74svh, 620px\)"[\s\S]*?: "clamp\(500px, 64vh, 680px\)";[\s\S]*?data-spotlight-layout="unified-spotlight-stage"[\s\S]*?data-spotlight-information-shell="true"[\s\S]*?display: "contents"[\s\S]*?data-spotlight-action-row="true"[\s\S]*?data-spotlight-screen="true"[\s\S]*?minHeight: spotlightScreenHeight[\s\S]*?height: spotlightScreenHeight[\s\S]*?objectFit: "cover"[\s\S]*?objectPosition: "center"/,
+  "Public Shop Spotlight must keep responsive screen-filling media, a layout-neutral action shell, and exact viewport-height fullscreen media.",
 );
 
 assertContains(
-  /key='public-shop-spotlight-active-media'[\s\S]*?showBackdrop=\{false\}[\s\S]*?frameStyle=\{\{[\s\S]*?background: "#000000"[\s\S]*?objectFit: "contain"/,
-  "Public Shop active Spotlight media must keep contain fitting over neutral black without a blue or blurred side fill.",
+  /key='public-shop-spotlight-active-media'[\s\S]*?showBackdrop=\{false\}[\s\S]*?frameStyle=\{\{[\s\S]*?background: "#000000"[\s\S]*?objectFit: "cover"/,
+  "Public Shop active Spotlight media must fill its screen with controlled cover fitting and no fabricated backdrop.",
 );
 
 assertContains(
-  /public-shop-spotlight-preload-[\s\S]*?showBackdrop=\{false\}[\s\S]*?frameStyle=\{\{[\s\S]*?background: '#000000'[\s\S]*?objectFit: 'contain'/,
-  "Public Shop preloaded Spotlight media must use the same neutral-black side fill during handoff.",
+  /public-shop-spotlight-preload-[\s\S]*?showBackdrop=\{false\}[\s\S]*?frameStyle=\{\{[\s\S]*?background: '#000000'[\s\S]*?objectFit: 'cover'/,
+  "Public Shop preloaded Spotlight media must use the same controlled cover fitting during handoff.",
 );
 
 assertContains(
-  /className="public-shop-spotlight-stage"[\s\S]*?gridTemplateColumns: "minmax\(0, 1fr\)"[\s\S]*?gridColumn: "1"[\s\S]*?gridRow: "2"/,
-  "Public Shop Spotlight must keep one responsive media-first column with its action row directly below the screen."
+  /const spotlightScreenHeight = spotlightImmersiveOpen[\s\S]*?"100dvh"[\s\S]*?className="public-shop-spotlight-stage"[\s\S]*?gridTemplateRows: spotlightImmersiveOpen[\s\S]*?"minmax\(0, 1fr\)"[\s\S]*?gridRow: spotlightImmersiveOpen \? "1" : "2"[\s\S]*?position: spotlightImmersiveOpen \? "absolute" : "relative"[\s\S]*?bottom: spotlightImmersiveOpen/,
+  "Public Shop fullscreen Spotlight must give media the complete viewport and overlay its action row instead of subtracting media height."
 );
 
 assertNotContains(

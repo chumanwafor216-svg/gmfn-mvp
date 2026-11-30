@@ -5420,9 +5420,7 @@ export default function ShopGalleryPage() {
     miniSpotlight && spotlightTransition?.phase !== 'neutral'
   );
   const spotlightScreenHeight = spotlightImmersiveOpen
-    ? isCompact
-      ? "calc(100dvh - 64px)"
-      : "calc(100dvh - 72px)"
+    ? "100dvh"
     : isCompact
     ? "clamp(560px, 74svh, 620px)"
     : "clamp(500px, 64vh, 680px)";
@@ -9192,7 +9190,9 @@ export default function ShopGalleryPage() {
                 position: "relative",
                 display: "grid",
                 gridTemplateColumns: "minmax(0, 1fr)",
-                gridTemplateRows: "minmax(0, 1fr) auto",
+                gridTemplateRows: spotlightImmersiveOpen
+                  ? "minmax(0, 1fr)"
+                  : "minmax(0, 1fr) auto",
                 height: spotlightImmersiveOpen ? "100%" : undefined,
                 gap: 0,
                 alignItems: "stretch",
@@ -9217,7 +9217,9 @@ export default function ShopGalleryPage() {
                       : Number(signedInOwnsShop)
                   }
                   style={{
-                    width: "100%",
+                    width: spotlightImmersiveOpen
+                      ? "calc(100% - 16px)"
+                      : "100%",
                     maxWidth: "100%",
                     display: miniSpotlight || signedInOwnsShop ? "grid" : "none",
                     gridTemplateColumns: !miniSpotlight
@@ -9242,7 +9244,24 @@ export default function ShopGalleryPage() {
                     textTransform: "none",
                     letterSpacing: 0,
                     gridColumn: "1",
-                    gridRow: "2",
+                    gridRow: spotlightImmersiveOpen ? "1" : "2",
+                    position: spotlightImmersiveOpen ? "absolute" : "relative",
+                    left: spotlightImmersiveOpen ? 8 : undefined,
+                    right: spotlightImmersiveOpen ? 8 : undefined,
+                    bottom: spotlightImmersiveOpen
+                      ? "max(8px, env(safe-area-inset-bottom))"
+                      : undefined,
+                    zIndex: spotlightImmersiveOpen ? 20 : undefined,
+                    borderRadius: spotlightImmersiveOpen ? 24 : 0,
+                    background: spotlightImmersiveOpen
+                      ? "rgba(5, 7, 10, 0.88)"
+                      : "#05070a",
+                    WebkitBackdropFilter: spotlightImmersiveOpen
+                      ? "blur(10px)"
+                      : undefined,
+                    backdropFilter: spotlightImmersiveOpen
+                      ? "blur(10px)"
+                      : undefined,
                   }}
                 >
                   {miniSpotlight ? (spotlightSelfActionsBlocked ? (
@@ -9595,7 +9614,7 @@ export default function ShopGalleryPage() {
                     mediaStyle={{
                       width: "100%",
                       height: "100%",
-                      objectFit: "contain",
+                      objectFit: "cover",
                       objectPosition: "center",
                     }}
                   />
@@ -9656,7 +9675,7 @@ export default function ShopGalleryPage() {
                       mediaStyle={{
                         width: '100%',
                         height: '100%',
-                        objectFit: 'contain',
+                        objectFit: 'cover',
                         objectPosition: 'center',
                       }}
                     />

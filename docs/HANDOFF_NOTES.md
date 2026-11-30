@@ -8281,3 +8281,12 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Immersive Spotlight explicitly cancels the compact negative margin and occupies the exact viewport from all four edges. The joined action dock remains neutral charcoal; existing media controls and action rims remain unchanged.
 - Focused verification passed: Public Shop action inventory audit; phone geometry smoke at 360x780, 390x844 and 430x932 with exact left/right viewport alignment and black media-frame background; immersive open/close and viewport geometry smoke; TypeScript/Vite production build; git diff --check.
 - No Spotlight timing, serving, exposure accounting, routes, permissions, media bytes or backend contracts changed.
+
+# Public Shop Spotlight screen-fill and true fullscreen - 2026-11-30
+
+- The founder explicitly replaced the earlier Public Shop `contain` rule after physical-phone review showed unavoidable black side space around portrait media. Public Shop Spotlight now uses centred `object-fit: cover`, accepting controlled edge crop when source and phone aspect ratios differ while never stretching or recolouring the medium.
+- Normal Spotlight continues to occupy the complete phone width. Fullscreen now gives the media screen the exact `100dvw` by `100dvh` viewport instead of reserving 64/72 pixels for the action dock.
+- The existing commercial action row remains available in fullscreen as a bounded translucent overlay near the bottom, so it no longer reduces media height. Existing right-side media controls remain over the media.
+- Public Shop active and preloaded handoff media use the same cover rule and continue to suppress the shared decorative backdrop. Other `SpotlightMediaFrame` consumers are unchanged.
+- Verification passed: Public Shop action inventory audit; Chromium phone geometry at 360x780, 390x844 and 430x932 with exact viewport width and visible `object-fit: cover`; fullscreen open/close with exact viewport-edge geometry and overlaid action row; TypeScript/Vite production build; `git diff --check`.
+- No Spotlight timing, rotation, serving, exposure accounting, actions, media bytes, routes, permissions or backend contracts changed. Controlled edge crop is the deliberate trade-off required to fill differing phone and source aspect ratios.

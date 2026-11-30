@@ -1305,7 +1305,7 @@ async function testMediaAwareSpotlightDwell(browser, baseUrl) {
   return scenario;
 }
 
-async function testSpotlightFullscreenAndContain(browser, baseUrl) {
+async function testSpotlightFullscreenAndCover(browser, baseUrl) {
   const scenario = {
     identity: visitorGsnId,
     ownerState: 'live',
@@ -1329,9 +1329,9 @@ async function testSpotlightFullscreenAndContain(browser, baseUrl) {
     state: 'visible',
     timeout: 15_000,
   });
-  const image = rail.locator('[data-spotlight-screen="true"] img').first();
-  if ((await image.evaluate((element) => getComputedStyle(element).objectFit)) !== 'contain') {
-    throw new Error('Spotlight cropped the complete owner-supplied image instead of containing it.');
+  const image = rail.locator('[data-spotlight-media-frame="true"] img:visible, [data-spotlight-media-frame="true"] video:visible').first();
+  if ((await image.evaluate((element) => getComputedStyle(element).objectFit)) !== 'cover') {
+    throw new Error('Spotlight did not fill the phone media screen with controlled cover fitting.');
   }
   const compactBounds = await rail.locator('[data-spotlight-screen="true"]').boundingBox();
   await rail.getByRole('button', { name: 'Open full-screen Spotlight' }).tap();
@@ -1342,6 +1342,7 @@ async function testSpotlightFullscreenAndContain(browser, baseUrl) {
   const immersiveGeometry = await rail.evaluate((element) => {
     const bounds = element.getBoundingClientRect();
     const mediaFrame = element.querySelector('[data-spotlight-media-frame="true"]');
+    const actionRow = element.querySelector('[data-spotlight-action-row="true"]');
     return {
       left: bounds.left,
       top: bounds.top,
@@ -1354,6 +1355,9 @@ async function testSpotlightFullscreenAndContain(browser, baseUrl) {
       mediaFrameBackground: mediaFrame
         ? getComputedStyle(mediaFrame).backgroundColor
         : '',
+      actionRowPosition: actionRow
+        ? getComputedStyle(actionRow).position
+        : '',
     };
   });
   if (
@@ -1364,7 +1368,12 @@ async function testSpotlightFullscreenAndContain(browser, baseUrl) {
     Math.abs(immersiveGeometry.top) > 1 ||
     Math.abs(immersiveGeometry.right - immersiveGeometry.viewportWidth) > 1 ||
     Math.abs(immersiveGeometry.bottom - immersiveGeometry.viewportHeight) > 1 ||
-    immersiveGeometry.mediaFrameBackground !== 'rgb(0, 0, 0)'
+    Math.abs(immersiveBounds.x) > 1 ||
+    Math.abs(immersiveBounds.y) > 1 ||
+    Math.abs(immersiveBounds.width - immersiveGeometry.viewportWidth) > 1 ||
+    Math.abs(immersiveBounds.height - immersiveGeometry.viewportHeight) > 1 ||
+    immersiveGeometry.mediaFrameBackground !== 'rgb(0, 0, 0)' ||
+    immersiveGeometry.actionRowPosition !== 'absolute'
   ) {
     throw new Error(
       'Spotlight full-screen geometry is invalid: ' +
@@ -1481,7 +1490,20 @@ async function testSpotlightPhoneWidths(browser, baseUrl) {
       timeout: 15_000,
     });
     const geometry = await page.locator('#public-shop-spotlight').evaluate((rail) => {
-      const image = rail.querySelector('[data-spotlight-screen="true"] img');
+      const image = Array.from(
+        rail.querySelectorAll(
+          '[data-spotlight-media-frame="true"] img, [data-spotlight-media-frame="true"] video'
+        )
+      ).find((candidate) => {
+        const style = getComputedStyle(candidate);
+        const bounds = candidate.getBoundingClientRect();
+        return (
+          style.display !== 'none' &&
+          style.visibility !== 'hidden' &&
+          bounds.width > 0 &&
+          bounds.height > 0
+        );
+      });
       const railBounds = rail.getBoundingClientRect();
       const mediaFrame = rail.querySelector('[data-spotlight-media-frame="true"]');
       return {
@@ -1501,7 +1523,7 @@ async function testSpotlightPhoneWidths(browser, baseUrl) {
       Math.abs(geometry.railRight - geometry.viewportWidth) > 1 ||
       Math.abs(geometry.railWidth - geometry.viewportWidth) > 1 ||
       geometry.documentWidth > geometry.viewportWidth + 1 ||
-      geometry.objectFit !== 'contain' ||
+      geometry.objectFit !== 'cover' ||
       geometry.mediaFrameBackground !== 'rgb(0, 0, 0)'
     ) {
       throw new Error(`Spotlight phone-width geometry failed at ${width}px: ${JSON.stringify(geometry)}`);
@@ -1959,7 +1981,7 @@ try {
     delayedVideoReadiness: testVideoPosterDoesNotStartDwellBeforeVideoReady,
     failedVideoFallback: testFailedVideoUsesFiveSecondImageFallback,
     mediaAwareDwell: testMediaAwareSpotlightDwell,
-    fullscreenContain: testSpotlightFullscreenAndContain,
+    fullscreenCover: testSpotlightFullscreenAndCover,
     backgroundForeground: testSpotlightPrivacyOnBackground,
     phoneWidths: testSpotlightPhoneWidths,
     soundPersistence: testSpotlightSoundPersistsAcrossRotation,
