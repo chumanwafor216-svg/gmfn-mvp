@@ -8297,3 +8297,35 @@ under `docs/` or `docs/archive/`, then link that file here.
 - The purpose statement, mentor shortcuts, recent task messages, voice/text composer and `Finish and clear` form one hierarchy. Microphone recording, explicit send, temporary task history, `Take me there` confirmation and destination permissions are unchanged.
 - Scope is presentation-only in `GsnPersonalAssistant`; no backend route, AI provider rule, authentication contract, write action, payment action or persisted assistant history was added.
 - Verification passed: global personal-assistant audit; TypeScript/Vite production build; authenticated Playwright phone checks at 360x780, 390x844 and 430x932 confirming viewport containment, the loaded mentor image, exactly three real primary paths, the unified composer and the finish action; and `git diff --check`.
+## 2026-11-30 - GSN Mentor intent and platform-knowledge correction
+
+### Confirmed root cause
+
+- Authenticated typed Mentor questions were not sent to OpenAI. The frontend answered locally.
+- Feature teaching ran only when the question began with a narrow explanation prefix such as `what is` or `explain`.
+- Navigation and feature matching depended on exact or near-exact stored words, so ordinary outcome requests such as `post a short video`, Nigerian-English/Pidgin phrasing, and small spelling errors often fell through.
+- Voice remains the only Personal Assistant provider call: the existing bounded transcription endpoint returns words, then the same local resolver handles them.
+
+### Implemented correction
+
+- Added `frontend/src/components/GsnMentorKnowledge.ts` as the reviewed 24-feature member-facing knowledge and intent layer.
+- Added ordinary outcome phrases, controlled Nigerian-English/Pidgin normalisation, bounded typo tolerance, current-page relevance, simple unknown guidance and explicit ambiguity results.
+- Added live knowledge for Protected sales, Keep GSN nearby, Loan Support, Action Inbox and Help Desk; corrected Market Wisdom's user-facing mentor name to Legacy inside the Mentor knowledge layer.
+- Wired `GsnPersonalAssistant.tsx` to the resolver for every typed or transcribed request instead of gating feature teaching behind explanation prefixes.
+- Added clarification buttons for Reel vs Spotlight vs full Shop and Marketplace browsing vs posting a need. Selecting a choice explains it and still requires the existing `Take me there` navigation confirmation.
+- Passed the already-authorised shell role and current route as relevance context only. Destination permissions remain unchanged.
+- Added `docs/GSN_MENTOR_KNOWLEDGE_ENGINE.md` and made Mentor knowledge/acceptance updates part of the feature-completion contract in `docs/SCREEN_SPECS.md`.
+
+### Safety and cost boundary
+
+- No text-model endpoint, new OpenAI call, fine-tuning, schema, migration, payment, publication or transaction write was added.
+- Existing voice allowances, provider kill switches, retry/idempotency rules and membership validation remain unchanged.
+- Text guidance is deterministic and non-metered. It is materially more tolerant but is not general semantic AI; future feature language must be maintained in the reviewed inventory.
+- Admin command-centre tools are intentionally outside this ordinary-member inventory.
+
+### Acceptance evidence
+
+- `npm run audit:global-personal-assistant` - passed.
+- `npm run smoke:gsn-mentor-intent` - passed on an isolated Vite/Playwright phone viewport.
+- Smoke includes direct Reel intent, ambiguous short video, general commercial visibility, tomato advertising, shoe-seller search, generator repair, phone shortcut help, Nigerian-English/Pidgin wording, a misspelled `creat a Reel`, and clarification-option selection.
+- Final combined validation passed immediately before commit: `npm run audit:global-personal-assistant`, `npm run smoke:gsn-mentor-intent`, and `npm run build`.

@@ -9,9 +9,11 @@ import VoiceNoteRecorder, {
 } from "./VoiceNoteRecorder";
 import GsnMicrophoneIcon from "./GsnMicrophoneIcon";
 import {
-  isFeatureExplanationRequest,
-  matchGsnFeature,
-} from "./GsnFeatureGuide";
+  buildGsnMentorAnswer,
+  getGsnMentorFeature,
+  resolveGsnMentorQuery,
+  type GsnMentorClarificationOption,
+} from "./GsnMentorKnowledge";
 import {
   PrimaryButton,
   SecondaryButton,
@@ -42,6 +44,7 @@ type Props = {
   communityId?: number | null;
   isCompact: boolean;
   memberKey: string;
+  memberRole?: string;
 };
 
 const QUICK_ACTIONS = [
@@ -340,6 +343,7 @@ export default function GsnPersonalAssistant({
   communityId = null,
   isCompact,
   memberKey,
+  memberRole = "member",
 }: Props) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -347,6 +351,9 @@ export default function GsnPersonalAssistant({
   const [messages, setMessages] = React.useState<AssistantMessage[]>([]);
   const [draft, setDraft] = React.useState("");
   const [pendingItem, setPendingItem] = React.useState<NextActionGuideItem | null>(null);
+  const [clarificationOptions, setClarificationOptions] = React.useState<
+    GsnMentorClarificationOption[]
+  >([]);
   const [voiceOpen, setVoiceOpen] = React.useState(false);
   const [voiceFile, setVoiceFile] = React.useState<File | null>(null);
   const [voiceRecording, setVoiceRecording] = React.useState(false);
@@ -431,34 +438,52 @@ export default function GsnPersonalAssistant({
   function submit(raw = draft) {
     const memberText = safeText(raw);
     if (!memberText) return;
-    const feature = isFeatureExplanationRequest(memberText)
-      ? matchGsnFeature(memberText)
-      : null;
+    const resolution = resolveGsnMentorQuery(memberText, {
+      pathname: location.pathname,
+      hash: location.hash,
+      role: memberRole,
+    });
     const item = matchGuideItem(memberText, NAVIGATION_ITEMS);
+    const feature = resolution.kind === "match" ? resolution.feature : null;
     const featureRoute = feature?.navigationId
+      ? NAVIGATION_ITEMS.find((candidate) => candidate.id === feature.navigationId) || null
+      : null;
+    const assistantText =
+      resolution.kind === "clarify"
+        ? resolution.question
+        : feature
+        ? buildGsnMentorAnswer(feature)
+        : item
+        ? `${item.detail} I will open the existing GSN page only after you confirm.`
+        : "I do not want to guess. Tell me the result you want in a few simple words. For example: show people what I sell, find a repairer, keep GSN on my phone, or send my TrustSlip.";
+
+    setMessages((current) => [
+      ...current.slice(-10),
+      { role: "member", text: memberText },
+      { role: "assistant", text: assistantText },
+    ]);
+    setClarificationOptions(
+      resolution.kind === "clarify" ? resolution.options : []
+    );
+    setPendingItem(resolution.kind === "clarify" ? null : item || featureRoute);
+    setFeedbackOpen(resolution.kind !== "clarify");
+    setDraft("");
+  }
+
+  function chooseClarificationOption(option: GsnMentorClarificationOption) {
+    const feature = getGsnMentorFeature(option.featureId);
+    if (!feature) return;
+    const featureRoute = feature.navigationId
       ? NAVIGATION_ITEMS.find((candidate) => candidate.id === feature.navigationId) || null
       : null;
     setMessages((current) => [
       ...current.slice(-10),
-      { role: "member", text: memberText },
-      {
-        role: "assistant",
-        text: feature
-          ? [
-              feature.answer,
-              "Why it matters: " + feature.whyItMatters,
-              "For example: " + feature.example,
-              feature.nextStep,
-              feature.connectsTo ? "It connects with " + feature.connectsTo + "." : "",
-            ].filter(Boolean).join(" ")
-          : item
-          ? `${item.detail} I will open the existing GSN page only after you confirm.`
-          : "I am not sure which GSN feature you mean yet. You can ask what a feature does, or tell me what you want to do, and I will help you find the next step.",
-      },
+      { role: "member", text: option.label },
+      { role: "assistant", text: buildGsnMentorAnswer(feature) },
     ]);
-    setPendingItem(feature ? featureRoute : item);
+    setClarificationOptions([]);
+    setPendingItem(featureRoute);
     setFeedbackOpen(true);
-    setDraft("");
   }
 
   function openPendingItem() {
@@ -533,6 +558,7 @@ export default function GsnPersonalAssistant({
     setMessages([]);
     setDraft("");
     setPendingItem(null);
+    setClarificationOptions([]);
     setVoiceFile(null);
     setVoiceOpen(false);
     setVoiceRecording(false);
@@ -645,6 +671,7 @@ export default function GsnPersonalAssistant({
             {messages.slice(-6).map((message, index) => (
               <div
                 key={`${message.role}-${index}-${message.text.slice(0, 12)}`}
+                data-gsn-assistant-message-role={message.role}
                 style={{
                   justifySelf: message.role === "member" ? "end" : "start",
                   maxWidth: "92%",
@@ -664,6 +691,47 @@ export default function GsnPersonalAssistant({
             ))}
           </div>
 
+          {clarificationOptions.length > 0 ? (
+            <div
+              data-gsn-assistant-clarification="true"
+              aria-label="Choose what you mean"
+              style={{
+                marginTop: 12,
+                display: "grid",
+                gap: 8,
+                borderRadius: 18,
+                padding: 10,
+                background: "rgba(255,255,255,0.10)",
+                border: "1px solid rgba(199,220,255,0.30)",
+              }}
+            >
+              {clarificationOptions.map((option) => (
+                <SecondaryButton
+                  key={option.featureId}
+                  type="button"
+                  onClick={() => chooseClarificationOption(option)}
+                  debugId={`gsn-assistant.clarify.${option.featureId}`}
+                  stableHeight={52}
+                  fullWidth
+                  style={{
+                    height: "auto",
+                    minHeight: 52,
+                    padding: "9px 12px",
+                    borderRadius: 15,
+                    textAlign: "left",
+                    whiteSpace: "normal",
+                  }}
+                >
+                  <span style={{ display: "grid", gap: 2, width: "100%" }}>
+                    <span style={{ fontWeight: 950 }}>{option.label}</span>
+                    <span style={{ fontSize: 11.5, lineHeight: 1.3, fontWeight: 700 }}>
+                      {option.explanation}
+                    </span>
+                  </span>
+                </SecondaryButton>
+              ))}
+            </div>
+          ) : null}
           <div
             aria-label="Common GSN help"
             data-gsn-assistant-primary-paths="true"

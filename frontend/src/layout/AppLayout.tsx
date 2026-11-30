@@ -3095,6 +3095,7 @@ export default function AppLayout({ initialAuthContext }: AppLayoutProps) {
         communityId={activeCommunityId || null}
         isCompact={isMobile}
         memberKey={myGmfnId || String(initialAuthContext?.me?.id || "")}
+        memberRole={myClanRole || myRole || "member"}
       />
 
       {showMobileBottomRail ? (

@@ -26,6 +26,7 @@ const quickActionEnd = assistant.indexOf("const LAUNCHER_POSITION_KEY");
 assert.ok(quickActionStart >= 0 && quickActionEnd > quickActionStart, "Quick action contract is missing.");
 const quickActions = assistant.slice(quickActionStart, quickActionEnd);
 const featureGuide = read("frontend/src/components/GsnFeatureGuide.ts");
+const mentorKnowledge = read("frontend/src/components/GsnMentorKnowledge.ts");
 const appLayout = read("frontend/src/layout/AppLayout.tsx");
 const routes = read("frontend/src/lib/appRoutes.ts");
 const api = read("frontend/src/lib/api.ts");
@@ -94,9 +95,8 @@ includes(assistant, "Create a Reel");
 includes(assistant, "Invite a friend");
 includes(assistant, "View my GSN ID card");
 includes(assistant, "Send my GSN ID card");
-includes(assistant, "Why it matters:");
-includes(assistant, "For example:");
-includes(assistant, "It connects with");
+includes(mentorKnowledge, "Why it helps:");
+includes(mentorKnowledge, "For example:");
 includes(featureGuide, "whyItMatters:");
 includes(featureGuide, "example:");
 includes(featureGuide, "nextStep:");
@@ -109,8 +109,16 @@ includes(
   featureGuide,
   "A small clear step is easier to finish than a large promise with no plan"
 );
-includes(assistant, "isFeatureExplanationRequest");
-includes(assistant, "matchGsnFeature");
+includes(assistant, "resolveGsnMentorQuery");
+includes(assistant, 'data-gsn-assistant-clarification="true"');
+includes(assistant, "memberRole");
+includes(appLayout, "memberRole={myClanRole || myRole");
+includes(mentorKnowledge, "how i go take");
+includes(mentorKnowledge, "post a short video");
+includes(mentorKnowledge, "keep gsn on my phone");
+includes(mentorKnowledge, "repair my");
+includes(mentorKnowledge, "levenshtein");
+excludes(assistant, "requestPersonalAssistantText");
 includes(api, "/ai-assistance/personal-assistant-transcriptions");
 excludes(assistant, "publishSpotlight");
 excludes(assistant, "createTradeRecord");
@@ -122,5 +130,5 @@ includes(dashboard, "<DashboardCompactIdentityHero");
 includes(dashboard, "{false ? (");
 
 console.log(
-  "Global personal assistant audit passed: the premium mentor card exposes three truthful primary paths while plain-language teaching, deterministic routing, explicit confirmation, one voice/text composer, temporary task history, bounded voice transcription, and the movable edge-safe launcher are preserved."
+  "Global personal assistant audit passed: the premium mentor card exposes three truthful primary paths while plain-language teaching, reviewed intent knowledge, ambiguity choices, Nigerian-English and typo tolerance, contextual deterministic routing, explicit confirmation, one voice/text composer, temporary task history, bounded voice transcription, and the movable edge-safe launcher are preserved."
 );
