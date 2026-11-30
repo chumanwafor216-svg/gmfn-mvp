@@ -3574,11 +3574,15 @@ an additional product engine.
   identity copy may cross the earlier seller's face or table.
   The governed lesson title remains the only large
   teaching title below it; secondary material stays collapsed.
-- Lesson sharing is value-first: the lesson must help a recipient who never
-  joins GSN. Add quiet `Shared from GSN Legacy - Bridging the Gap` attribution
-  and an optional invitation to explore GSN only after the useful lesson. Do
-  not disguise recruitment as education or require registration to understand
-  the shared message.
+- Owner-approved Shop-to-Legacy sharing order (2026-11-30): a member's Legacy
+  share leads with the existing public `GSN SHOP - Products & Services` social
+  preview link so WhatsApp can show the approved GSN Shop signboard. The
+  self-contained daily lesson title, `Today's message`, practical action and
+  quiet `Shared from GSN Legacy - Bridging the Gap` attribution follow. The
+  public Shop link must be derived from the member's real issued GSN ID; omit
+  the Shop signboard/link and explain why when that ID is unavailable. Never
+  invent a shop, expose an authenticated owner route or require registration
+  to understand the daily message.
 - A learner's answer remains local unless the learner explicitly taps the
   answer share control. Native share, copy or WhatsApp handoff must never send
   automatically, and the UI must continue to state that GSN does not save or

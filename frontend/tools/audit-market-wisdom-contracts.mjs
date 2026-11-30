@@ -280,6 +280,12 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
+  /async function shareLegacyLesson\(\)[\s\S]*?publicShopSocialPreviewUrl\(\{ gmfnId \}\)[\s\S]*?GSN SHOP - Products & Services[\s\S]*?shopProductsLink[\s\S]*?GSN Legacy: \$\{legacyLesson\.title\}[\s\S]*?Today's message: \$\{legacyLesson\.mainIdea\}[\s\S]*?Try this today: \$\{legacyLesson\.action\}[\s\S]*?Shared from GSN Legacy - Bridging the Gap\.[\s\S]*?Your Shop link was not added because your GSN ID is not ready/,
+  "Legacy sharing must lead with the member's real public GSN Shop poster and Products & Services link, then carry the self-contained daily message and action, without inventing a shop link when the GSN ID is unavailable."
+);
+
+assertContains(
+  "frontend/src/pages/DashboardPage.tsx",
   /setMarketWisdomCommerceSignal\([\s\S]*?\(res as any\)\?\.commerce_signal[\s\S]*?const marketWisdomCommerceActionRoute[\s\S]*?startsWith\("\/app\/"\)[\s\S]*?marketWisdomCommerceHeadline[\s\S]*?<DashboardCommerceAnalyticsCard[\s\S]*?evidenceCounts=\{marketWisdomCommerceSignal\?\.evidence_counts\}[\s\S]*?actionLabel=\{marketWisdomCommerceActionLabel\}[\s\S]*?actionRoute=\{marketWisdomCommerceActionRoute\}/,
   "The approved commerce handoff must consume only the server signal, reuse the Now reading, validate the app route, and pass the real evidence into one contextual analytics card."
 );

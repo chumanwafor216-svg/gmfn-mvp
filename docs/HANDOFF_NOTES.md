@@ -1,3 +1,23 @@
+# 2026-11-30 - Legacy share now carries the member's GSN Shop first
+
+- Owner approved a Shop-to-Legacy share order: the existing public GSN Shop
+  social-preview route now leads the share as `GSN SHOP - Products & Services`,
+  allowing WhatsApp to render the approved shop signboard instead of the
+  generic GSN welcome card.
+- The member's public Shop link is built only from the real issued GSN ID. If
+  that ID is unavailable, Legacy shares the daily message without inventing a
+  shop URL and explains the omission after the share/copy action.
+- The useful content remains self-contained after the Shop link: lesson title,
+  explicit `Today's message` summary, `Try this today` action and quiet
+  `Shared from GSN Legacy - Bridging the Gap` attribution.
+- No Shop data, lesson data, route, permission, backend mutation or navigation
+  contract changed. The implementation reuses the existing approved public
+  Shop poster and redirect route.
+- Validation passes: Legacy contract, Dashboard actions, Dashboard button
+  inventory, Dashboard phone buttons, share/tag action audit, `git diff --check`
+  and the production build with `353` modules. The broad link-contract audit
+  remains red on its pre-existing PWA/Shop Assets/Shop Gallery assertions; none
+  of those files or failed assertions belongs to this change.
 # 2026-11-30 - Public Shop Spotlight rail removal
 
 - The production screenshot exposed three separate decorative defects: full-height

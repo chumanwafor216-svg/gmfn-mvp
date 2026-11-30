@@ -47,6 +47,7 @@ import {
   sendMarketWisdomFeedback,
   uploadMyProfileImageFile,
 } from "../lib/api";
+import { publicShopSocialPreviewUrl } from "../lib/publicLinks";
 import {
   buildGuidanceSnapshot,
   type GuidanceSnapshot,
@@ -6166,31 +6167,45 @@ export default function DashboardPage() {
   }
 
   async function shareLegacyLesson() {
-    const invitation = "Explore more practical lessons on GSN.";
+    const shopProductsLink = gmfnId
+      ? publicShopSocialPreviewUrl({ gmfnId })
+      : "";
     const shareText = [
+      shopProductsLink ? "GSN SHOP - Products & Services" : "",
+      shopProductsLink,
       `GSN Legacy: ${legacyLesson.title}`,
-      legacyLesson.mainIdea,
+      `Today's message: ${legacyLesson.mainIdea}`,
       `Try this today: ${legacyLesson.action}`,
       "Shared from GSN Legacy - Bridging the Gap.",
-      invitation,
-    ].join("\n\n");
-    const shareUrl = typeof window !== "undefined" ? window.location.origin : "";
+    ]
+      .filter(Boolean)
+      .join("\n\n");
 
     setLegacyShareStatus("");
     try {
       if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
         await navigator.share({
-          title: legacyLesson.title,
+          title: shopProductsLink
+            ? `GSN Shop and Legacy: ${legacyLesson.title}`
+            : legacyLesson.title,
           text: shareText,
-          ...(shareUrl ? { url: shareUrl } : {}),
+          ...(shopProductsLink ? { url: shopProductsLink } : {}),
         });
-        setLegacyShareStatus("Lesson shared.");
+        setLegacyShareStatus(
+          shopProductsLink
+            ? "Your GSN Shop link and today's Legacy message were shared."
+            : "Today's Legacy message was shared. Your Shop link was not added because your GSN ID is not ready."
+        );
         return;
       }
-      const copyText = [shareText, shareUrl].filter(Boolean).join("\n");
+      const copyText = shareText;
       if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(copyText);
-        setLegacyShareStatus("Lesson copied. You can paste it into WhatsApp or another app.");
+        setLegacyShareStatus(
+          shopProductsLink
+            ? "Your GSN Shop link and today's Legacy message were copied. You can paste them into WhatsApp or another app."
+            : "Today's Legacy message was copied. Your Shop link was not added because your GSN ID is not ready."
+        );
         return;
       }
       window.open(
