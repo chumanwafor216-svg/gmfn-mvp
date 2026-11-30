@@ -48,8 +48,6 @@ import {
 } from "../lib/guidance";
 import { resolveCtaTarget, type CtaIntent } from "../lib/ctaTargets";
 import {
-  GMFN_CAPABILITIES,
-  GMFN_CAPABILITY_COUNT,
   getFeaturedGmfnCapability,
   getGmfnCapability,
   getGmfnCapabilityGuideLine,
@@ -59,6 +57,7 @@ import {
   marketWisdomPairFromDailyInsight,
   type MarketWisdomPair,
 } from "../lib/marketWisdom";
+import { legacyStructureForWisdom } from "../lib/legacyTaxonomy";
 import {
   buildDashboardNextRouteCopy,
   buildDashboardTrustAttentionCore,
@@ -369,9 +368,6 @@ const DASHBOARD_AVATAR_MAX_BYTES = 360 * 1024;
 const DASHBOARD_AVATAR_MAX_DIMENSION = 1280;
 const DASHBOARD_PHOTO_TEXT_SCRIM =
   "linear-gradient(90deg, rgba(255,255,255,0.98) 0%, rgba(255,255,255,0.94) 28%, rgba(255,255,255,0.44) 42%, rgba(255,255,255,0.06) 55%, rgba(255,255,255,0) 68%)";
-const MARKET_WISDOM_ROTATION_MS = 45000;
-const MARKET_WISDOM_SIGNAL_COUNT = 5;
-
 const PUBLIC_ROUTE_PREFIXES = [
   "guide",
   "create",
@@ -797,7 +793,7 @@ function dashboardPulseSourceLabel(source: AttentionSpineSignal["source"]): stri
     case "commitment":
       return "Focus Commitments";
     case "market_wisdom":
-      return "Market Wisdom";
+      return "Legacy";
     case "meeting":
       return "Meeting Pack";
     default:
@@ -894,7 +890,7 @@ function dashboardSectionSignal(label: string): DashboardSignalName {
     case "What needs your attention":
     case "What Matters Now":
       return "alerts";
-    case "Your Market Wisdom":
+    case "Legacy":
       return "compass";
     case "Your Focus Commitments":
       return "target";
@@ -3509,9 +3505,6 @@ export default function DashboardPage() {
 
   const [demandItems, setDemandItems] = useState<DemandItem[]>([]);
 
-  const [marketWisdomIndex, setMarketWisdomIndex] = useState<number>(0);
-  const [marketWisdomSignalIndex, setMarketWisdomSignalIndex] =
-    useState<number>(0);
   const [activeWisdom, setActiveWisdom] = useState<MarketWisdomPair | null>(
     null
   );
@@ -3519,6 +3512,10 @@ export default function DashboardPage() {
     useState<any>(null);
   const [marketWisdomMentorshipContext, setMarketWisdomMentorshipContext] =
     useState<any>(null);
+  const [legacyAudioState, setLegacyAudioState] = useState<
+    "idle" | "playing" | "paused"
+  >("idle");
+  const legacySpeechRef = useRef<SpeechSynthesisUtterance | null>(null);
   const [marketWisdomExposure, setMarketWisdomExposure] = useState<{
     id: number;
     key: string;
@@ -3527,6 +3524,11 @@ export default function DashboardPage() {
     useState<number>(0);
   const marketWisdomExposureRef = useRef<string>("");
   const marketWisdomRecommendationKeyRef = useRef<string>("");
+  const legacyLessonLockRef = useRef<{
+    day: string;
+    id: string;
+    backend: boolean;
+  } | null>(null);
   const [demandGuideOpen] = useState<boolean>(false);
 
   const [avatarSrc, setAvatarSrc] = useState<string>("");
@@ -4109,14 +4111,6 @@ export default function DashboardPage() {
     };
   }, [selectedClanId]);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setMarketWisdomIndex((prev) => prev + 1);
-    }, MARKET_WISDOM_ROTATION_MS);
-
-    return () => window.clearInterval(timer);
-  }, []);
-
   const cci = useMemo(
     () => getCciState(me, trustSlip, trustExplanation),
     [me, trustSlip, trustExplanation]
@@ -4128,22 +4122,39 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const hour = new Date().getHours();
+    const day = new Date().toISOString().slice(0, 10);
     const backendWisdom = marketWisdomPairFromDailyInsight(insight);
 
-    setActiveWisdom((prev) =>
-      backendWisdom ||
-      getSmartMarketWisdomPair({
+    setActiveWisdom((prev) => {
+      const locked = legacyLessonLockRef.current;
+      if (backendWisdom) {
+        if (locked?.day === day && locked.backend) return prev;
+        legacyLessonLockRef.current = {
+          day,
+          id: backendWisdom.id,
+          backend: true,
+        };
+        return backendWisdom;
+      }
+      if (locked?.day === day) return prev;
+
+      const fallback = getSmartMarketWisdomPair({
           hour,
           unread: notices.filter((n) => !n?.is_read).length,
           pendingRequests: pendingRequests.length,
           hasGmfnId: Boolean(me?.gmfn_id),
           trustTone: cci.tone,
           previousId: (prev as any)?.id,
-        })
-    );
+        });
+      legacyLessonLockRef.current = {
+        day,
+        id: fallback.id,
+        backend: false,
+      };
+      return fallback;
+    });
   }, [
     insight,
-    marketWisdomIndex,
     notices,
     pendingRequests.length,
     me,
@@ -5452,6 +5463,7 @@ export default function DashboardPage() {
       outcome_signal: marketWisdomFeedbackContextKey,
     });
     if (feedback !== "helpful") {
+      legacyLessonLockRef.current = null;
       setMarketWisdomFeedbackRefresh((current) => current + 1);
     }
     return response;
@@ -5478,6 +5490,10 @@ export default function DashboardPage() {
   );
 
   const activeWisdomCategory = safeStr((activeWisdom as any)?.category || "");
+  const activeLegacyStructure = useMemo(
+    () => legacyStructureForWisdom(activeWisdom || { category: activeWisdomCategory }),
+    [activeWisdom, activeWisdomCategory]
+  );
   const marketWisdomCommerceAvailable = Boolean(
     marketWisdomCommerceSignal?.available
   );
@@ -5504,18 +5520,7 @@ export default function DashboardPage() {
       ? marketWisdomCommerceActionRouteCandidate
       : "";
   const activeWisdomGuideCapability = useMemo(() => {
-    const seed = [
-      activeWisdomTitle,
-      activeWisdomCategory,
-      urgentDemandItems.length,
-      demandItems.length,
-      pendingRequests.length,
-      dashboardNoticeSummary.counts.unread,
-      focusSummary.behindCount,
-      focusSummary.watchCount,
-      openTrust.tone,
-      cci.tone,
-    ].join("|");
+    const seed = [activeWisdomTitle, activeWisdomCategory].join("|");
 
     return (
       getGmfnCapability(activeWisdomCapability) ||
@@ -5525,25 +5530,9 @@ export default function DashboardPage() {
     activeWisdomCapability,
     activeWisdomCategory,
     activeWisdomTitle,
-    cci.tone,
-    dashboardNoticeSummary.counts.unread,
-    demandItems.length,
-    focusSummary.behindCount,
-    focusSummary.watchCount,
-    openTrust.tone,
-    pendingRequests.length,
-    urgentDemandItems.length,
   ]);
 
-  const marketWisdomExplainedCapability = useMemo(() => {
-    const completedCycles = Math.floor(
-      marketWisdomIndex / MARKET_WISDOM_SIGNAL_COUNT
-    );
-
-    return GMFN_CAPABILITIES[
-      completedCycles % GMFN_CAPABILITIES.length
-    ];
-  }, [marketWisdomIndex]);
+  const marketWisdomExplainedCapability = activeWisdomGuideCapability;
 
   const marketWisdomCapabilityLine = useMemo(() => {
     const whatItIs = safeStr(marketWisdomExplainedCapability?.whatItIs);
@@ -5553,9 +5542,7 @@ export default function DashboardPage() {
 
     if (!whatItIs && !whyItMatters) {
       return (
-        "GSN has " +
-        GMFN_CAPABILITY_COUNT +
-        " core capabilities. This reading explains one at a time."
+        "GSN connects this lesson to one practical capability you can use."
       );
     }
 
@@ -5672,18 +5659,7 @@ export default function DashboardPage() {
   ]);
 
   const marketWisdomGuideLine = useMemo(() => {
-    const seed = [
-      activeWisdomTitle,
-      activeWisdomCategory,
-      urgentDemandItems.length,
-      demandItems.length,
-      pendingRequests.length,
-      dashboardNoticeSummary.counts.unread,
-      focusSummary.behindCount,
-      focusSummary.watchCount,
-      openTrust.tone,
-      cci.tone,
-    ].join("|");
+    const seed = [activeWisdomTitle, activeWisdomCategory].join("|");
     const guideLine = getGmfnCapabilityGuideLine(
       activeWisdomGuideCapability?.id,
       seed
@@ -5698,14 +5674,6 @@ export default function DashboardPage() {
     activeWisdomCategory,
     activeWisdomGuideCapability,
     activeWisdomTitle,
-    cci.tone,
-    dashboardNoticeSummary.counts.unread,
-    demandItems.length,
-    focusSummary.behindCount,
-    focusSummary.watchCount,
-    openTrust.tone,
-    pendingRequests.length,
-    urgentDemandItems.length,
   ]);
 
   const marketWisdomAttentionState = useMemo(() => {
@@ -5713,7 +5681,7 @@ export default function DashboardPage() {
     if (urgentDemandItems.length > 0) {
       return {
         label: "Urgent demand",
-        detail: "Demand pressure is shaping the current reading right now.",
+        detail: "An urgent request needs a timely response.",
         accent: "#B91C1C",
         border: "rgba(220,38,38,0.18)",
         background:
@@ -5726,7 +5694,7 @@ export default function DashboardPage() {
         label: "Shop activity",
         detail:
           marketWisdomCommerceWhy ||
-          "Your owner-scoped shop evidence is shaping the current reading.",
+          "Your recent Shop activity gives this lesson practical context.",
         accent: "#0F766E",
         border: "rgba(15,118,110,0.16)",
         background:
@@ -5737,7 +5705,7 @@ export default function DashboardPage() {
     if (pendingRequests.length > 0) {
       return {
         label: "Support waiting",
-        detail: "Pending community requests are shaping the current reading.",
+        detail: "A community support request is waiting for review.",
         accent: "#B45309",
         border: "rgba(217,119,6,0.18)",
         background:
@@ -5748,7 +5716,7 @@ export default function DashboardPage() {
     if (focusSummary.behindCount > 0) {
       return {
         label: "Commitment pressure",
-        detail: "A slipped promise or checkpoint is shaping the current reading.",
+        detail: "A promise has slipped and needs a smaller recovery step.",
         accent: "#B91C1C",
         border: "rgba(220,38,38,0.18)",
         background:
@@ -5759,7 +5727,7 @@ export default function DashboardPage() {
     if (focusSummary.watchCount > 0) {
       return {
         label: "Commitment watch",
-        detail: "A promise due for review is shaping the current reading.",
+        detail: "A promise is due soon and needs a quick check.",
         accent: "#B45309",
         border: "rgba(217,119,6,0.18)",
         background:
@@ -5770,7 +5738,7 @@ export default function DashboardPage() {
     if (dashboardNoticeSummary.counts.unread > 0) {
       return {
         label: "New signal",
-        detail: "Unread dashboard activity is shaping the current reading.",
+        detail: "New activity is waiting for your attention.",
         accent: "#1D4ED8",
         border: "rgba(29,78,216,0.16)",
         background:
@@ -5781,7 +5749,7 @@ export default function DashboardPage() {
     if (openTrust.tone === "red" || cci.tone === "red") {
       return {
         label: "Evidence warning",
-        detail: "Evidence pressure is shaping the current reading.",
+        detail: "Your current evidence needs careful review before the next decision.",
         accent: "#B91C1C",
         border: "rgba(220,38,38,0.18)",
         background:
@@ -5792,7 +5760,7 @@ export default function DashboardPage() {
     if (openTrust.tone === "yellow" || cci.tone === "yellow") {
       return {
         label: "Trust watch",
-        detail: "Trust caution is shaping the current reading.",
+        detail: "Move carefully until the trust concern is clearer.",
         accent: "#B45309",
         border: "rgba(217,119,6,0.18)",
         background:
@@ -5802,7 +5770,7 @@ export default function DashboardPage() {
 
     return {
       label: `${activeWisdomCategoryLabel} focus`,
-      detail: "GSN is rotating the current reading from live activity and guide context.",
+      detail: "Use this lesson to make the next decision simpler.",
       accent: "#1D4ED8",
       border: "rgba(29,78,216,0.16)",
       background:
@@ -5826,7 +5794,8 @@ export default function DashboardPage() {
       const selectedLessonStep =
         marketWisdomMentorshipAction ||
         activeWisdomActionPrompt ||
-        marketWisdomNowLine;
+        marketWisdomGuideNextStep ||
+        "Choose one useful step you can finish today.";
       const selectedLessonReason =
         marketWisdomMentorshipActionReason ||
         activeWisdomActionReason ||
@@ -5834,9 +5803,8 @@ export default function DashboardPage() {
       const guideStep = marketWisdomGuideNextStep || selectedLessonStep;
       const guideReason =
         marketWisdomGuideNextStepReason || selectedLessonReason;
-      const nowStep = marketWisdomNowLine || selectedLessonStep;
-      const nowReason =
-        safeStr(marketWisdomAttentionState.detail) || selectedLessonReason;
+      const nowStep = selectedLessonStep;
+      const nowReason = selectedLessonReason;
       const capabilityStep =
         marketWisdomCapabilityNextStep ||
         "Open the relevant GSN feature and check the first required fact.";
@@ -5847,9 +5815,9 @@ export default function DashboardPage() {
       return [
       {
         key: "market",
-        label: "Market",
-        title: activeWisdomTitle || "Market reading",
-        detail: `${activeWisdomCategoryLabel} context is shaping this reading.`,
+        label: "Lesson",
+        title: activeWisdomTitle || "Today's lesson",
+        detail: `${activeLegacyStructure.department.name} - ${activeLegacyStructure.sourceStream.name}`,
         text: marketWisdomMentorshipObservation || signalText,
         nextStep: selectedLessonStep,
         nextStepReason: selectedLessonReason,
@@ -5860,9 +5828,9 @@ export default function DashboardPage() {
       },
       {
         key: "gsn",
-        label: "GSN",
-        title: "GSN line",
-        detail: "GSN translates the reading into a safer next decision.",
+        label: "GSN connection",
+        title: "How this connects to GSN",
+        detail: "GSN connects the lesson to a practical decision.",
         text:
           signalSupport ||
           "GSN keeps identity, trust, and community readable before movement.",
@@ -5875,8 +5843,8 @@ export default function DashboardPage() {
       },
       {
         key: "guide",
-        label: "Guide",
-        title: "Decision guide",
+        label: "Mentor's guide",
+        title: "What your mentor recommends",
         detail:
           marketWisdomMentorshipQuestion ||
           "The guide turns this reading into one careful decision rule.",
@@ -5890,7 +5858,7 @@ export default function DashboardPage() {
       },
       {
         key: "now",
-        label: "Now",
+        label: "Try this now",
         title: marketWisdomAttentionState.label,
         detail: marketWisdomAttentionState.detail,
         text: marketWisdomMentorshipAction || marketWisdomNowLine,
@@ -5902,16 +5870,11 @@ export default function DashboardPage() {
       },
       {
         key: "capability",
-        label: "GSN capability",
+        label: "GSN in practice",
         title:
           marketWisdomExplainedCapability?.title ||
           "What GSN can help you do",
-        detail:
-          "Capability " +
-          (marketWisdomExplainedCapability?.id || 1) +
-          " of " +
-          GMFN_CAPABILITY_COUNT +
-          " - one explained at a time.",
+        detail: "One useful GSN capability, explained in everyday language.",
         text: marketWisdomCapabilityLine,
         nextStep: capabilityStep,
         nextStepReason: capabilityReason,
@@ -5927,6 +5890,8 @@ export default function DashboardPage() {
       activeWisdomActionReason,
       activeWisdomGuideCapability?.title,
       activeWisdomCategoryLabel,
+      activeLegacyStructure.department.name,
+      activeLegacyStructure.sourceStream.name,
       activeWisdomTitle,
       marketWisdomAttentionState,
       marketWisdomCapabilityLine,
@@ -5948,27 +5913,92 @@ export default function DashboardPage() {
     ]
   );
 
-  const activeMarketWisdomSignal = useMemo(() => {
-    if (marketWisdomSignals.length === 0) return null;
-    return (
-      marketWisdomSignals[marketWisdomSignalIndex % marketWisdomSignals.length] ||
-      marketWisdomSignals[0]
-    );
-  }, [marketWisdomSignalIndex, marketWisdomSignals]);
+  const legacyLesson = useMemo(() => {
+    const lesson = marketWisdomSignals[0];
+    const connection = marketWisdomSignals[1];
+    const guide = marketWisdomSignals[2];
+    const action = marketWisdomSignals[3];
+    const capability = marketWisdomSignals[4];
+    const reflection = marketWisdomMentorshipQuestion;
+    const transcript = [
+      `Today's Legacy lesson is ${lesson?.title || "Building to last"}.`,
+      lesson?.text,
+      guide?.text,
+      connection?.text ? `How this connects to GSN: ${connection.text}` : "",
+      action?.nextStep ? `Try this today: ${action.nextStep}` : "",
+      action?.nextStepReason ? `Why this matters: ${action.nextStepReason}` : "",
+      reflection ? `Think about this: ${reflection}` : "",
+      capability?.text ? `GSN in practice: ${capability.text}` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    return {
+      title: lesson?.title || "Building to last",
+      nugget: lesson?.text || signalText,
+      explanation: guide?.text || signalSupport,
+      connection: connection?.text || "",
+      action: action?.nextStep || marketWisdomNowLine,
+      reason: action?.nextStepReason || activeWisdomActionReason,
+      reflection,
+      capability: capability?.text || "",
+      transcript,
+    };
+  }, [
+    activeWisdomActionReason,
+    marketWisdomMentorshipQuestion,
+    marketWisdomNowLine,
+    marketWisdomSignals,
+    signalSupport,
+    signalText,
+  ]);
+
+  const legacyAudioSupported =
+    typeof window !== "undefined" &&
+    "speechSynthesis" in window &&
+    typeof SpeechSynthesisUtterance !== "undefined";
+
+  function toggleLegacyAudio() {
+    if (!legacyAudioSupported) return;
+
+    if (legacyAudioState === "playing") {
+      window.speechSynthesis.pause();
+      setLegacyAudioState("paused");
+      return;
+    }
+
+    if (legacyAudioState === "paused") {
+      window.speechSynthesis.resume();
+      setLegacyAudioState("playing");
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(legacyLesson.transcript);
+    utterance.rate = 0.94;
+    utterance.pitch = 1;
+    utterance.onend = () => {
+      legacySpeechRef.current = null;
+      setLegacyAudioState("idle");
+    };
+    utterance.onerror = () => {
+      legacySpeechRef.current = null;
+      setLegacyAudioState("idle");
+    };
+    legacySpeechRef.current = utterance;
+    window.speechSynthesis.speak(utterance);
+    setLegacyAudioState("playing");
+  }
 
   useEffect(() => {
-    if (marketWisdomSignals.length <= 1) return;
-
-    const timer = window.setInterval(() => {
-      setMarketWisdomSignalIndex((prev) => (prev + 1) % marketWisdomSignals.length);
-    }, MARKET_WISDOM_ROTATION_MS);
-
-    return () => window.clearInterval(timer);
-  }, [marketWisdomSignals.length]);
-
-  useEffect(() => {
-    setMarketWisdomSignalIndex(0);
-  }, [activeWisdom?.id, marketWisdomNowLine]);
+    setLegacyAudioState("idle");
+    return () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      legacySpeechRef.current = null;
+    };
+  }, [legacyLesson.transcript]);
 
   const activeFocusCount = useMemo(
     () =>
@@ -6078,18 +6108,18 @@ export default function DashboardPage() {
       });
     }
 
-    if (activeMarketWisdomSignal) {
+    if (activeWisdom) {
       signals.push({
-        id: `market-wisdom:${activeMarketWisdomSignal.key}`,
+        id: `market-wisdom:${activeWisdom.id}`,
         source: "market_wisdom",
         scope: "personal",
         kind: "opportunity",
         urgency: dashboardNoticeSummary.counts.actNow > 0 || combinedFocusBehindCount > 0 ? "yellow" : "green",
-        summary: activeMarketWisdomSignal.label || "Market Wisdom",
-        detail: marketWisdomNowLine,
-        actionLabel: "Open Market Wisdom",
+        summary: "Legacy",
+        detail: legacyLesson.action,
+        actionLabel: "Open Legacy",
         actionTo: DASHBOARD_TARGETS.DASHBOARD,
-        groupLabel: "market reading",
+        groupLabel: "legacy lesson",
         countInPulse: dashboardNoticeSummary.counts.actNow === 0 && combinedFocusBehindCount === 0,
       });
     }
@@ -6099,7 +6129,7 @@ export default function DashboardPage() {
       quietDetail: "No urgent personal follow-up.",
     });
   }, [
-    activeMarketWisdomSignal,
+    activeWisdom,
     combinedFocusBehindCount,
     combinedFocusWatchCount,
     dashboardNoticeSummary.counts.actNow,
@@ -6107,7 +6137,7 @@ export default function DashboardPage() {
     dashboardNoticeSummary.counts.dueSoon,
     dashboardNoticeSummary.counts.unread,
     focusSummary.nextReviewLabel,
-    marketWisdomNowLine,
+    legacyLesson.action,
     serverAttentionSignals,
   ]);
 
@@ -11292,9 +11322,20 @@ export default function DashboardPage() {
         >
           <div>
             <DashboardSectionLabel
-              label="Your Market Wisdom"
+              label="Legacy"
               style={{ color: "#0F3B74" }}
             />
+            <div
+              style={{
+                marginTop: 3,
+                color: DASHBOARD_BRAND.helper,
+                fontSize: 11.5,
+                fontWeight: 800,
+                lineHeight: 1.4,
+              }}
+            >
+              Building to last - {activeLegacyStructure.department.name}
+            </div>
           </div>
         </div>
 
@@ -11328,7 +11369,7 @@ export default function DashboardPage() {
                 flex: "1 1 280px",
               }}
             >
-              {activeWisdomTitle || "Your live GSN reading"}
+              {legacyLesson.title}
             </div>
 
             <div
@@ -11341,18 +11382,14 @@ export default function DashboardPage() {
             />
           </div>
 
-          {activeMarketWisdomSignal ? (
-            <div
-              style={{
-                marginTop: 10,
-                display: "grid",
-                gap: 10,
-              }}
-            >
+          {activeWisdom ? (
+            <div style={{ marginTop: 10, display: "grid", gap: 10 }}>
               <div
                 style={{
-                  ...softCard(activeMarketWisdomSignal.background),
-                  border: `1px solid ${activeMarketWisdomSignal.border}`,
+                  ...softCard(
+                    "linear-gradient(180deg, rgba(255,249,232,0.96) 0%, rgba(255,255,255,0.98) 100%)"
+                  ),
+                  border: "1px solid rgba(184,137,45,0.20)",
                   boxShadow:
                     "inset 0 1px 0 rgba(255,255,255,0.82), 0 14px 28px rgba(10,24,49,0.06)",
                   padding: "12px 14px",
@@ -11371,90 +11408,145 @@ export default function DashboardPage() {
                     style={{
                       ...badge(false),
                       background: "rgba(255,255,255,0.82)",
-                      color: activeMarketWisdomSignal.accent,
-                      border: `1px solid ${activeMarketWisdomSignal.border}`,
+                      color: DASHBOARD_BRAND.goldText,
+                      border: "1px solid rgba(184,137,45,0.20)",
                     }}
                   >
-                    {activeMarketWisdomSignal.label}
+                    Today's lesson
                   </span>
-
-                  <div
+                  <span
                     style={{
-                      display: "flex",
-                      gap: 8,
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      justifyContent: "flex-end",
+                      color: DASHBOARD_BRAND.helper,
+                      fontSize: 10.5,
+                      fontWeight: 850,
+                      lineHeight: 1.3,
+                      textAlign: "right",
                     }}
                   >
-                    <div
-                      style={{
-                        color: DASHBOARD_BRAND.helper,
-                        fontSize: 11.5,
-                        fontWeight: 900,
-                        letterSpacing: 0.22,
-                      }}
-                    >
-                      {((marketWisdomSignalIndex % marketWisdomSignals.length) || 0) + 1} /{" "}
-                      {marketWisdomSignals.length}
-                    </div>
-                  </div>
+                    {activeLegacyStructure.sourceStream.name}
+                  </span>
                 </div>
 
                 <div
                   style={{
-                    marginTop: 6,
+                    marginTop: 12,
+                    color: "#0B1F33",
+                    fontSize: isPhone ? 20 : 22,
+                    fontWeight: 950,
+                    lineHeight: 1.32,
+                  }}
+                >
+                  {legacyLesson.nugget}
+                </div>
+
+                <div
+                  style={{
+                    marginTop: 12,
                     color: DASHBOARD_BRAND.helper,
-                    fontSize: 11.8,
-                    lineHeight: 1.55,
-                  }}
-                >
-                  {activeMarketWisdomSignal.detail}
-                </div>
-
-                <div
-                  style={{
-                    marginTop: 10,
-                    color: "#0B1F33",
-                    fontSize: 16,
-                    fontWeight: 900,
-                    lineHeight: 1.28,
-                  }}
-                >
-                  {activeMarketWisdomSignal.title}
-                </div>
-
-                <div
-                  style={{
-                    marginTop: 8,
-                    color: "#0B1F33",
-                    fontSize: activeMarketWisdomSignal.key === "market" ? 14.5 : 13.5,
-                    fontWeight: activeMarketWisdomSignal.key === "market" ? 800 : 700,
+                    fontSize: 13,
+                    fontWeight: 700,
                     lineHeight: 1.62,
                   }}
                 >
-                  {activeMarketWisdomSignal.text}
+                  {legacyLesson.explanation}
                 </div>
 
                 <div
                   style={{
-                    marginTop: 10,
-                    paddingTop: 10,
-                    borderTop: `1px solid ${activeMarketWisdomSignal.border}`,
+                    marginTop: 12,
+                    padding: "11px 12px",
+                    borderRadius: 14,
+                    border: "1px solid rgba(15,118,110,0.16)",
+                    background: "rgba(220,252,231,0.54)",
                     color: "#0B1F33",
                     fontSize: 12.5,
                     lineHeight: 1.55,
                   }}
                 >
-                  <div>
-                    <strong>Next practical step:</strong>{" "}
-                    {activeMarketWisdomSignal.nextStep}
-                  </div>
-                  <div style={{ marginTop: 4 }}>
-                    <strong>Why:</strong>{" "}
-                    {activeMarketWisdomSignal.nextStepReason}
-                  </div>
+                  <strong>Try this today:</strong> {legacyLesson.action}
                 </div>
+
+                <div
+                  style={{
+                    marginTop: 8,
+                    color: DASHBOARD_BRAND.helper,
+                    fontSize: 12.5,
+                    lineHeight: 1.55,
+                  }}
+                >
+                  <strong>Why it matters:</strong> {legacyLesson.reason}
+                </div>
+
+                <div
+                  style={{
+                    marginTop: 12,
+                    display: "flex",
+                    gap: 8,
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <StableButton
+                    debugId="dashboard.market-wisdom.listen"
+                    type="button"
+                    aria-disabled={!legacyAudioSupported}
+                    aria-pressed={legacyAudioState === "playing"}
+                    onClick={toggleLegacyAudio}
+                    onPointerDown={consumeDashboardPointerEvent}
+                    style={dashboardStableActionFrame({
+                      ...primaryBtn(false),
+                      minHeight: 42,
+                      padding: "9px 14px",
+                      fontSize: 12.5,
+                      opacity: legacyAudioSupported ? 1 : 0.58,
+                    })}
+                  >
+                    {legacyAudioState === "playing"
+                      ? "Pause message"
+                      : legacyAudioState === "paused"
+                      ? "Resume message"
+                      : legacyAudioSupported
+                      ? "Listen to full message"
+                      : "Read-aloud unavailable"}
+                  </StableButton>
+                  <span
+                    aria-live="polite"
+                    style={{
+                      color: DASHBOARD_BRAND.helper,
+                      fontSize: 11,
+                      fontWeight: 750,
+                    }}
+                  >
+                    {legacyAudioState === "playing"
+                      ? "Speaking with your device voice"
+                      : "No paid audio service required"}
+                  </span>
+                </div>
+
+                <details
+                  style={{
+                    marginTop: 10,
+                    paddingTop: 10,
+                    borderTop: "1px solid rgba(184,137,45,0.18)",
+                    color: DASHBOARD_BRAND.helper,
+                    fontSize: 12,
+                    lineHeight: 1.62,
+                  }}
+                >
+                  <StableDisclosureSummary
+                    debugId="dashboard.market-wisdom.transcript"
+                    onPointerDown={stopDashboardPointerEvent}
+                    onMouseDown={stopDashboardPointerEvent}
+                    style={{
+                      cursor: "pointer",
+                      color: "#173654",
+                      fontWeight: 900,
+                    }}
+                  >
+                    Read the full message
+                  </StableDisclosureSummary>
+                  <div style={{ marginTop: 9 }}>{legacyLesson.transcript}</div>
+                </details>
               </div>
             </div>
           ) : null}

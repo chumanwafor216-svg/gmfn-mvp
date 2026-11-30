@@ -34,9 +34,36 @@ MARKET_WISDOM_STATUSES = {
 }
 
 MARKET_WISDOM_SOURCE_TYPES = {
+    "cultural_tradition",
+    "faith_tradition",
+    "gsn_activity",
     "named_source",
     "research_field",
     "general_practical_wisdom",
+}
+
+LEGACY_DEPARTMENTS = (
+    {"key": "business-enterprise", "name": "Business & Enterprise"},
+    {"key": "economics-finance", "name": "Economics & Finance"},
+    {"key": "leadership-management", "name": "Leadership & Management"},
+    {"key": "psychology-personal-growth", "name": "Psychology & Personal Growth"},
+    {"key": "community-society-values", "name": "Community, Society & Values"},
+)
+
+LEGACY_SOURCE_STREAMS = {
+    "gsn-activity": "GSN activity and evidence",
+    "practical-knowledge": "Practical and professional knowledge",
+    "research-knowledge": "Academic and research knowledge",
+    "cultural-wisdom": "Cultural traditions and proverbs",
+    "faith-wisdom": "Faith and religious traditions",
+}
+
+LEGACY_MENTOR_LANGUAGE_MARKERS = {
+    "community context is shaping this reading",
+    "context is shaping this reading",
+    "operational alignment",
+    "governance evidence",
+    "current reading is being shaped",
 }
 
 MARKET_WISDOM_EXPOSURE_ACTIONS = {
@@ -1143,6 +1170,117 @@ def _source_attribution(entry: MarketWisdomEntry) -> str:
     return "Source context: General practical wisdom"
 
 
+def _legacy_department_for_entry(entry: MarketWisdomEntry) -> Dict[str, str]:
+    primary_text = _normalise_text(
+        " ".join(
+            [
+                _safe_str(getattr(entry, "category", None)),
+                _safe_str(getattr(entry, "subcategory", None)),
+                _safe_str(getattr(entry, "title", None)),
+            ]
+        )
+    )
+    text = _normalise_text(
+        " ".join(
+            [
+                _safe_str(getattr(entry, "category", None)),
+                _safe_str(getattr(entry, "subcategory", None)),
+                _safe_str(getattr(entry, "title", None)),
+                *(_read_json_list(getattr(entry, "behaviour_tags_json", None))),
+                *(_read_json_list(getattr(entry, "context_tags_json", None))),
+                *(_read_json_list(getattr(entry, "related_gsn_modules_json", None))),
+            ]
+        )
+    )
+    department_markers = (
+        (
+            "economics-finance",
+            (
+                "finance", "saving", "repayment", "loan", "money", "capital",
+                "pricing", "contribution", "rosca", "economic", "borrowing",
+            ),
+        ),
+        (
+            "leadership-management",
+            (
+                "governance", "leadership", "management", "admin", "approval",
+                "responsibility", "negotiation", "team", "oversight",
+            ),
+        ),
+        (
+            "psychology-personal-growth",
+            (
+                "psychology", "habit", "discipline", "confidence", "resilience",
+                "motivation", "self control", "self mastery", "focus", "commitment",
+            ),
+        ),
+        (
+            "community-society-values",
+            (
+                "community", "trust", "identity", "support", "ethics", "values",
+                "society", "culture", "faith", "religion", "membership", "dispute",
+                "relationship", "cooperation", "onboarding",
+            ),
+        ),
+    )
+    department_key: Optional[str] = None
+    for candidate_key, markers in department_markers:
+        if any(marker in primary_text for marker in markers):
+            department_key = candidate_key
+            break
+    if department_key is None:
+        for candidate_key, markers in department_markers:
+            if any(marker in text for marker in markers):
+                department_key = candidate_key
+                break
+    department_key = department_key or "business-enterprise"
+    return next(
+        department for department in LEGACY_DEPARTMENTS if department["key"] == department_key
+    )
+
+
+def _legacy_source_stream_for_entry(entry: MarketWisdomEntry) -> Dict[str, str]:
+    source_type = _safe_str(getattr(entry, "source_type", None))
+    source_text = _normalise_text(
+        " ".join(
+            [
+                _safe_str(getattr(entry, "source_title", None)),
+                _safe_str(getattr(entry, "source_author", None)),
+                _safe_str(getattr(entry, "source_note", None)),
+                _safe_str(getattr(entry, "title", None)),
+            ]
+        )
+    )
+    if source_type == "gsn_activity":
+        key = "gsn-activity"
+    elif source_type == "faith_tradition" or any(
+        marker in source_text
+        for marker in ("faith", "religion", "scripture", "bible", "quran", "torah")
+    ):
+        key = "faith-wisdom"
+    elif source_type == "cultural_tradition" or any(
+        marker in source_text
+        for marker in ("proverb", "tradition", "traditional", "cultural", "oral wisdom")
+    ):
+        key = "cultural-wisdom"
+    elif source_type == "research_field":
+        key = "research-knowledge"
+    else:
+        key = "practical-knowledge"
+    return {"key": key, "name": LEGACY_SOURCE_STREAMS[key]}
+
+
+def _legacy_structure(entry: MarketWisdomEntry) -> Dict[str, Any]:
+    return {
+        "product_name": "Legacy",
+        "tagline": "Building to last",
+        "department": _legacy_department_for_entry(entry),
+        "source_stream": _legacy_source_stream_for_entry(entry),
+        "topic": _safe_str(getattr(entry, "category", None)) or "General",
+        "subtopic": _safe_str(getattr(entry, "subcategory", None)) or None,
+    }
+
+
 def _public_market_wisdom_explanation(entry: MarketWisdomEntry) -> str:
     explanation = _safe_str(entry.explanation)
     return MARKET_WISDOM_PUBLIC_COPY_REPLACEMENTS.get(explanation, explanation)
@@ -1179,6 +1317,7 @@ def public_market_wisdom_entry(entry: MarketWisdomEntry, *, why_selected: Option
         "source": attribution,
         "confidence_level": entry.confidence_level,
         "evidence_level": entry.evidence_level,
+        "legacy_structure": _legacy_structure(entry),
         "market_wisdom_entry": True,
     }
 
@@ -1283,6 +1422,15 @@ def validate_market_wisdom_payload(
             "status": "rejected",
         }
 
+    if source_type in {"cultural_tradition", "faith_tradition", "gsn_activity"} and not _safe_str(
+        payload.get("source_title")
+    ):
+        return {
+            "ok": False,
+            "reason": f"{source_type} entries require source_title.",
+            "status": "rejected",
+        }
+
     source_url = _safe_str(payload.get("source_url"))
     if source_url and not source_url.startswith(("https://", "http://")):
         return {"ok": False, "reason": "source_url must be a verified URL or omitted.", "status": "rejected"}
@@ -1309,6 +1457,17 @@ def validate_market_wisdom_payload(
             "status": "rejected",
             "blocked_terms": character_judgement,
         }
+
+    mentor_language_markers = sorted(
+        marker for marker in LEGACY_MENTOR_LANGUAGE_MARKERS if _normalise_text(marker) in combined
+    )
+    mentor_review_reasons: List[str] = []
+    if mentor_language_markers:
+        mentor_review_reasons.append("Replace computer-like reporting with plain mentor language.")
+    if not _safe_str(payload.get("explanation")):
+        mentor_review_reasons.append("Add a plain explanation of why the lesson matters.")
+    if not _safe_str(payload.get("action_prompt")):
+        mentor_review_reasons.append("Add one practical action the user can take now.")
 
     originality_hash = originality_hash_for_payload(payload)
     fingerprint = semantic_fingerprint_for_payload(payload)
@@ -1344,7 +1503,7 @@ def validate_market_wisdom_payload(
     if suggested_status not in MARKET_WISDOM_STATUSES:
         suggested_status = "generated"
     trusted_seed = _safe_str(payload.get("generation_method")) == "seeded_governed_library"
-    if similar_entries and suggested_status == "approved" and not trusted_seed:
+    if (similar_entries or mentor_review_reasons) and suggested_status == "approved" and not trusted_seed:
         suggested_status = "review_required"
 
     return {
@@ -1353,7 +1512,9 @@ def validate_market_wisdom_payload(
         "originality_hash": originality_hash,
         "semantic_fingerprint": fingerprint,
         "similar_entries": sorted(similar_entries, key=lambda item: item["similarity"], reverse=True)[:5],
-        "requires_review": bool(similar_entries),
+        "mentor_language_markers": mentor_language_markers,
+        "mentor_review_reasons": mentor_review_reasons,
+        "requires_review": bool(similar_entries or mentor_review_reasons),
     }
 
 

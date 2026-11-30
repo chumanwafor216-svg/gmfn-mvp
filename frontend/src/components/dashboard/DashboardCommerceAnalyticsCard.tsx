@@ -121,7 +121,7 @@ export default function DashboardCommerceAnalyticsCard({
                 lineHeight: 1.1,
               }}
             >
-              Market Wisdom shop signal
+              Legacy shop signal
             </div>
             <div
               style={{

@@ -95,8 +95,14 @@ assertContains(
 
 assertContains(
   "gmfn_backend/app/services/daily_insight_service.py",
-  /MARKET_WISDOM_STATUSES[\s\S]*?"review_required"[\s\S]*?MARKET_WISDOM_SOURCE_TYPES[\s\S]*?"named_source"[\s\S]*?"research_field"[\s\S]*?"general_practical_wisdom"[\s\S]*?def get_daily_market_wisdom\(db: Optional\[Session\] = None\) -> Dict\[str, Any\]:[\s\S]*?"date":[\s\S]*?"text":[\s\S]*?"source"/,
-  "Backend Market Wisdom service must return compatibility fields while enforcing governed statuses and source types."
+  /MARKET_WISDOM_STATUSES[\s\S]*?"review_required"[\s\S]*?MARKET_WISDOM_SOURCE_TYPES[\s\S]*?"cultural_tradition"[\s\S]*?"faith_tradition"[\s\S]*?"gsn_activity"[\s\S]*?"named_source"[\s\S]*?"research_field"[\s\S]*?"general_practical_wisdom"[\s\S]*?def get_daily_market_wisdom\(db: Optional\[Session\] = None\) -> Dict\[str, Any\]:[\s\S]*?"date":[\s\S]*?"text":[\s\S]*?"source"/,
+  "Backend Legacy service must preserve Market Wisdom compatibility fields while enforcing governed statuses and all approved source streams."
+);
+
+assertContains(
+  "gmfn_backend/app/services/daily_insight_service.py",
+  /LEGACY_DEPARTMENTS[\s\S]*?Business & Enterprise[\s\S]*?Economics & Finance[\s\S]*?Leadership & Management[\s\S]*?Psychology & Personal Growth[\s\S]*?Community, Society & Values[\s\S]*?LEGACY_SOURCE_STREAMS[\s\S]*?def _legacy_structure[\s\S]*?"product_name": "Legacy"[\s\S]*?"tagline": "Building to last"[\s\S]*?"legacy_structure": _legacy_structure\(entry\)/,
+  "Legacy must expose the five approved departments and source streams without a database migration."
 );
 
 assertContains(
@@ -131,8 +137,8 @@ assertContains(
 
 assertContains(
   "gmfn_backend/app/services/daily_insight_service.py",
-  /trusted_seed = _safe_str\(payload\.get\("generation_method"\)\) == "seeded_governed_library"[\s\S]*?if similar_entries and suggested_status == "approved" and not trusted_seed/,
-  "Curated governed seed entries must still pass exact/prohibited validation while avoiding accidental similarity demotion."
+  /trusted_seed = _safe_str\(payload\.get\("generation_method"\)\) == "seeded_governed_library"[\s\S]*?if \(similar_entries or mentor_review_reasons\) and suggested_status == "approved" and not trusted_seed/,
+  "Curated governed seed entries must still pass exact/prohibited validation while avoiding accidental similarity or mentor-language demotion."
 );
 
 assertContains(
@@ -154,6 +160,12 @@ assertContains(
 );
 
 assertContains(
+  "frontend/src/lib/legacyTaxonomy.ts",
+  /LEGACY_DEPARTMENTS[\s\S]*?business-enterprise[\s\S]*?economics-finance[\s\S]*?leadership-management[\s\S]*?psychology-personal-growth[\s\S]*?community-society-values[\s\S]*?LEGACY_SOURCE_STREAMS[\s\S]*?gsn-activity[\s\S]*?practical-knowledge[\s\S]*?research-knowledge[\s\S]*?cultural-wisdom[\s\S]*?faith-wisdom[\s\S]*?legacyStructureForWisdom/,
+  "Frontend Legacy fallback classification must mirror the five approved departments and source streams."
+);
+
+assertContains(
   "frontend/src/lib/marketWisdom.ts",
   /function buildPreferredCategories\([\s\S]*?!hasGmfnId[\s\S]*?pendingRequests > 0[\s\S]*?unread > 3[\s\S]*?trustTone === "red" \|\| trustTone === "yellow"[\s\S]*?hasSpotlight[\s\S]*?hour >= 5/,
   "Smart Market Wisdom must stay weighted by identity, support pressure, unread activity, trust pressure, Spotlight, and time of day."
@@ -161,8 +173,8 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /const backendWisdom = marketWisdomPairFromDailyInsight\(insight\);[\s\S]*?setActiveWisdom\(\(prev\) =>[\s\S]*?backendWisdom \|\|[\s\S]*?getSmartMarketWisdomPair\(\{[\s\S]*?hour,[\s\S]*?unread: notices\.filter\(\(n\) => !n\?\.is_read\)\.length,[\s\S]*?pendingRequests: pendingRequests\.length,[\s\S]*?hasGmfnId: Boolean\(me\?\.gmfn_id\),[\s\S]*?trustTone: cci\.tone,[\s\S]*?previousId: \(prev as any\)\?\.id/,
-  "Dashboard must prefer backend-governed Market Wisdom while keeping the current smart local fallback signals. Spotlight remains owned by Shop Control."
+  /const day = new Date\(\)\.toISOString\(\)\.slice\(0, 10\);[\s\S]*?const backendWisdom = marketWisdomPairFromDailyInsight\(insight\);[\s\S]*?const locked = legacyLessonLockRef\.current[\s\S]*?if \(backendWisdom\)[\s\S]*?locked\?\.day === day && locked\.backend[\s\S]*?return backendWisdom[\s\S]*?if \(locked\?\.day === day\) return prev[\s\S]*?const fallback = getSmartMarketWisdomPair\(\{[\s\S]*?unread: notices\.filter\(\(n\) => !n\?\.is_read\)\.length[\s\S]*?return fallback/,
+  "Dashboard must prefer one backend-governed Legacy lesson for the day while keeping a stable smart local fallback. Spotlight remains owned by Shop Control."
 );
 
 assertContains(
@@ -173,14 +185,14 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /const MARKET_WISDOM_SIGNAL_COUNT = 5;[\s\S]*?const marketWisdomExplainedCapability = useMemo\(\(\) => \{[\s\S]*?Math\.floor\([\s\S]*?marketWisdomIndex \/ MARKET_WISDOM_SIGNAL_COUNT[\s\S]*?GMFN_CAPABILITIES\[[\s\S]*?completedCycles % GMFN_CAPABILITIES\.length[\s\S]*?const marketWisdomCapabilityLine = useMemo[\s\S]*?whatItIs[\s\S]*?Why this helps:[\s\S]*?const marketWisdomSignals = useMemo\([\s\S]*?key: "market"[\s\S]*?key: "gsn"[\s\S]*?key: "guide"[\s\S]*?title: "Decision guide"[\s\S]*?key: "now"[\s\S]*?key: "capability"[\s\S]*?label: "GSN capability"[\s\S]*?text: marketWisdomCapabilityLine[\s\S]*?const activeMarketWisdomSignal/,
-  "Dashboard Market Wisdom must keep the approved five-signal order and explain one canonical GSN capability per completed rotation."
+  /const marketWisdomSignals = useMemo\([\s\S]*?key: "market"[\s\S]*?label: "Lesson"[\s\S]*?key: "gsn"[\s\S]*?label: "GSN connection"[\s\S]*?key: "guide"[\s\S]*?label: "Mentor's guide"[\s\S]*?key: "now"[\s\S]*?label: "Try this now"[\s\S]*?key: "capability"[\s\S]*?label: "GSN in practice"[\s\S]*?const legacyLesson = useMemo/,
+  "Legacy must keep the five approved mentoring roles as internal composition rather than five competing rotating messages."
 );
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /\{activeMarketWisdomSignal\.detail\}/,
-  "Dashboard Market Wisdom context detail must follow the active rotating signal instead of always showing the Now-state detail."
+  /label="Legacy"[\s\S]*?Building to last[\s\S]*?Today's lesson[\s\S]*?legacyLesson\.nugget[\s\S]*?<strong>Try this today:<\/strong>[\s\S]*?<strong>Why it matters:<\/strong>[\s\S]*?Listen to full message[\s\S]*?Read the full message/,
+  "Dashboard Legacy must present one memorable daily lesson with one action, one reason, optional audio and the same readable transcript."
 );
 
 assertContains(
@@ -197,8 +209,20 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /const selectedLessonStep[\s\S]*?const guideStep[\s\S]*?const nowStep[\s\S]*?const capabilityStep[\s\S]*?nextStep: selectedLessonStep[\s\S]*?nextStep: guideStep[\s\S]*?nextStep: nowStep[\s\S]*?nextStep: capabilityStep[\s\S]*?<strong>Next practical step:<\/strong>[\s\S]*?<strong>Why:<\/strong>/,
-  "The existing five-reading card must show a contextual practical step and reason instead of copying one action across unrelated readings."
+  /const selectedLessonStep[\s\S]*?const guideStep[\s\S]*?const nowStep[\s\S]*?const capabilityStep[\s\S]*?nextStep: selectedLessonStep[\s\S]*?nextStep: guideStep[\s\S]*?nextStep: nowStep[\s\S]*?nextStep: capabilityStep[\s\S]*?const transcript = \[[\s\S]*?Try this today:[\s\S]*?Why this matters:/,
+  "The single Legacy transcript must retain the contextual action and reason from the five internal mentoring roles."
+);
+
+assertContains(
+  "frontend/src/pages/DashboardPage.tsx",
+  /SpeechSynthesisUtterance\(legacyLesson\.transcript\)[\s\S]*?utterance\.rate = 0\.94[\s\S]*?window\.speechSynthesis\.speak\(utterance\)[\s\S]*?No paid audio service required/,
+  "Legacy audio must read the visible transcript with the device speech engine and must not require paid API audio."
+);
+
+assertNotContains(
+  "frontend/src/pages/DashboardPage.tsx",
+  /shaping (?:the current|this) reading|current reading is being shaped|MARKET_WISDOM_ROTATION_MS|marketWisdomSignalIndex/g,
+  "Legacy must not use computer-like context language or rapidly rotate the visible lesson."
 );
 
 assertContains(
@@ -239,8 +263,8 @@ assertContains(
 
 assertNotContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /debugId="dashboard\.market-wisdom\.(?!(?:open-focus-commitments|open-commerce-action))[^"]+"/g,
-  "Frozen Market Wisdom must not gain route actions beyond the approved Focus Commitments and commerce handoffs without an intentional audit update."
+  /debugId="dashboard\.market-wisdom\.(?!(?:listen|transcript|open-focus-commitments|open-commerce-action))[^"]+"/g,
+  "Legacy must not gain route actions beyond approved audio, Focus Commitments and commerce handoffs without an intentional audit update."
 );
 
 assertNotContains(
@@ -265,5 +289,5 @@ if (findings.length > 0) {
 }
 
 console.log(
-  "Market Wisdom contract audit passed: backend source, bounded commerce mentorship, exact-exposure feedback, five-signal capability display, and approved action scope are caged."
+  "Legacy contract audit passed: governed taxonomy, one daily mentor lesson, exact transcript audio, bounded commerce mentorship, feedback, and approved action scope are caged."
 );

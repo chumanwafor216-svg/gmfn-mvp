@@ -212,7 +212,7 @@ assertContains(
 );
 
 assertNotContains(
-  /How it connects|>Problem<|Why it matters|Do this now|Every \{attentionDisplaySignal\.intervalHours\} hour|attentionDisplaySignal\.sourceLine/,
+  /How it connects|>Problem<|Do this now|Every \{attentionDisplaySignal\.intervalHours\} hour|attentionDisplaySignal\.sourceLine/,
   "Dashboard Attention Guide must not restore repeated explanation cards, cadence, or source metadata."
 );
 
@@ -414,7 +414,7 @@ assertNotContains(
 );
 
 assertContains(
-  /Your visible community evidence is steady[\s\S]*?Fix evidence first[\s\S]*?current evidence reading is under pressure[\s\S]*?Open Trust Passport[\s\S]*?evidence pressure in your community[\s\S]*?Evidence pressure should be handled before new exposure[\s\S]*?GSN evidence signal[\s\S]*?Evidence warning[\s\S]*?Evidence pressure is shaping the current reading/,
+  /Your visible community evidence is steady[\s\S]*?Fix evidence first[\s\S]*?current evidence reading is under pressure[\s\S]*?Open Trust Passport[\s\S]*?evidence pressure in your community[\s\S]*?Evidence pressure should be handled before new exposure[\s\S]*?GSN evidence signal[\s\S]*?Evidence warning[\s\S]*?Your current evidence needs careful review before the next decision/,
   "Dashboard must keep evidence-reading language across CCI fallback, repair notice, demand, and warning cards."
 );
 

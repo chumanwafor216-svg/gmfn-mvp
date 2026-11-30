@@ -9,6 +9,7 @@ When a GSN product surface has become a named product, write it as one product w
 - `DemandBox` - canonical user-visible spelling for the community demand and request engine. Use capital D and capital B, including inside sentences.
 - `TrustSlip` - canonical user-visible spelling for the portable current-evidence trust paper.
 - `TrustPassport` - canonical user-visible spelling for the fuller member/community trust story.
+- `Legacy` - canonical user-visible name for the former Dashboard `Market Wisdom` mentoring surface. Use the supporting line `Building to last`. Keep `market_wisdom` only for existing internal routes, identifiers, database tables, analytics sources and compatibility contracts until a separate migration is approved.
 
 ## TrustSlip-first external positioning
 

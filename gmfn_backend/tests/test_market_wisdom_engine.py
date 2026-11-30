@@ -114,6 +114,22 @@ def test_public_daily_insight_is_mounted_and_governed(client):
     assert body["market_wisdom_entry"] is True
     assert body["source_attribution"].startswith(("Source context:", "Inspired by"))
     assert "confidence_level" in body
+    assert body["legacy_structure"]["product_name"] == "Legacy"
+    assert body["legacy_structure"]["tagline"] == "Building to last"
+    assert body["legacy_structure"]["department"]["key"] in {
+        "business-enterprise",
+        "economics-finance",
+        "leadership-management",
+        "psychology-personal-growth",
+        "community-society-values",
+    }
+    assert body["legacy_structure"]["source_stream"]["key"] in {
+        "gsn-activity",
+        "practical-knowledge",
+        "research-knowledge",
+        "cultural-wisdom",
+        "faith-wisdom",
+    }
 
 
 def test_market_wisdom_tables_are_created_by_migration(client):
@@ -228,6 +244,69 @@ def test_admin_create_named_source_requires_author(
 
     assert res.status_code == 400
     assert "source_author" in res.json()["detail"]
+
+
+def test_admin_create_legacy_source_stream_requires_a_named_source(
+    client,
+    override_current_user,
+    seed_clan_admin_membership,
+):
+    payload = {
+        "title": "Carry the lesson carefully",
+        "principle": "A tradition should be named before it is taught.",
+        "short_message": "Name the tradition and explain the lesson.",
+        "explanation": "This helps the reader understand where the lesson came from.",
+        "action_prompt": "Write down the tradition before publishing the lesson.",
+        "category": "Community values",
+        "source_type": "cultural_tradition",
+    }
+
+    res = client.post("/admin/market-wisdom/entries", json=payload)
+
+    assert res.status_code == 400
+    assert "source_title" in res.json()["detail"]
+
+
+def test_admin_approved_computer_copy_is_held_for_mentor_review(
+    client,
+    override_current_user,
+    seed_clan_admin_membership,
+):
+    payload = {
+        "public_id": "MW-TEST-LEGACY-MENTOR-LANGUAGE",
+        "title": "Review the next step calmly",
+        "principle": "Community context is shaping this reading.",
+        "short_message": "Operational alignment supports governance evidence.",
+        "category": "Leadership",
+        "source_type": "general_practical_wisdom",
+        "status": "approved",
+    }
+
+    res = client.post("/admin/market-wisdom/entries", json=payload)
+
+    assert res.status_code == 200
+    entry = res.json()["entry"]
+    assert entry["status"] == "review_required"
+    assert entry["validation"]["requires_review"] is True
+    assert entry["validation"]["mentor_language_markers"]
+    assert len(entry["validation"]["mentor_review_reasons"]) >= 3
+
+
+def test_faith_tradition_maps_to_the_legacy_faith_source_stream():
+    entry = _review_pattern_entry()
+    entry.public_id = "MW-TEST-FAITH-STREAM"
+    entry.category = "Community values"
+    entry.source_type = "faith_tradition"
+    entry.source_title = "Reviewed faith teaching"
+    entry.source_note = "A reviewed teaching presented without requiring agreement."
+
+    public = public_market_wisdom_entry(entry)
+
+    assert public["legacy_structure"]["source_stream"] == {
+        "key": "faith-wisdom",
+        "name": "Faith and religious traditions",
+    }
+    assert public["legacy_structure"]["department"]["key"] == "community-society-values"
 
 
 def test_recommendation_returns_policy_and_no_character_scoring(

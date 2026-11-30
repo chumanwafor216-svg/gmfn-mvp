@@ -3,6 +3,7 @@ import {
   type GmfnCapabilityCategory,
   type GmfnCapabilityTone,
 } from "./gmfnCapabilities";
+import { legacyStructureForWisdom } from "./legacyTaxonomy";
 
 export type MarketWisdomCategory = GmfnCapabilityCategory;
 
@@ -22,6 +23,10 @@ export type MarketWisdomPair = {
   actionPrompt?: string;
   actionReason?: string;
   warning?: string;
+  departmentKey?: string;
+  departmentName?: string;
+  sourceStreamKey?: string;
+  sourceStreamName?: string;
 };
 
 export type SmartMarketWisdomParams = {
@@ -388,13 +393,14 @@ export function marketWisdomPairFromDailyInsight(input: any): MarketWisdomPair |
   const support = [explanation, marketWisdomSourceLine(attribution)]
     .filter(Boolean)
     .join(" ");
+  const legacyStructure = legacyStructureForWisdom(input);
 
   return {
     id: `mw-backend-${publicId}`,
     publicId,
     title,
     proverb: message,
-    gmfn: support || "GSN selected this reading from the approved Market Wisdom library.",
+    gmfn: support || "GSN selected this lesson from the approved Legacy library.",
     category: normaliseCategory(input?.category),
     tone: toneForBackendWisdom(input?.ethical_risk_level || input?.tone),
     priority: 9,
@@ -402,6 +408,10 @@ export function marketWisdomPairFromDailyInsight(input: any): MarketWisdomPair |
     actionPrompt,
     actionReason,
     warning,
+    departmentKey: legacyStructure.department.key,
+    departmentName: legacyStructure.department.name,
+    sourceStreamKey: legacyStructure.sourceStream.key,
+    sourceStreamName: legacyStructure.sourceStream.name,
   };
 }
 

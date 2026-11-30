@@ -1,4 +1,15 @@
 # Active Handoff Notes
+## Legacy daily mentor lesson and device audio - 2026-11-30
+
+- Owner-approved product transition changes the user-visible Dashboard `Market Wisdom` surface to `Legacy` with the line `Building to last`. Existing `market_wisdom` routes, database tables, API fields, permissions, exposure/feedback records, Focus Commitments and Shop Analytics handoffs remain intact.
+- Legacy is organised without a migration into five derived departments: Business & Enterprise; Economics & Finance; Leadership & Management; Psychology & Personal Growth; and Community, Society & Values. It also identifies five governed source streams: GSN activity and evidence; practical and professional knowledge; academic and research knowledge; cultural traditions and proverbs; and faith and religious traditions.
+- The rapid five-message carousel is replaced by one coherent daily lesson. The former five roles remain internal composition only: Lesson, GSN connection, Mentor's guide, Try this now and GSN in practice. The visible card leads with one nugget, one action and one reason, with the complete message behind a readable transcript disclosure.
+- `Listen to full message` uses browser/device `speechSynthesis` on the exact transcript. It is user-initiated, supports pause/resume, does not autoplay, does not upload or create audio, and uses no paid OpenAI or other audio API. Device voice availability and quality will vary.
+- New non-trusted approved content is held for review when it uses known computer-reporting phrases or omits its plain explanation/action. Cultural, faith and GSN-activity source types require a named source. Existing trusted governed seeds remain compatible.
+- Validation passes: `34` focused backend Market Wisdom/Legacy tests; Legacy contract audit; Dashboard action, button-inventory and phone-button audits; Dashboard attention semantics; `git diff --check`; and the TypeScript/Vite production build with `347` modules. The broad protected-button suite passes all changed Dashboard/Legacy checks and retains unrelated baseline failures in DemandBox/Marketplace smooth scrolling and raw buttons inside `VoiceNoteRecorder`.
+- This work is isolated from the owner's unrelated root worktree. Physical-phone listening, pause/resume and device-voice quality remain unverified. Local commit status is recorded after commit; no push or deployment is implied by this entry.
+- Local-only implementation is committed on `codex/legacy-structure-20261130-edit` with subject `feat: present Legacy as one daily mentor lesson`. It has not been pushed, promoted to `main`, or deployed.
+
 ## Spotlight voice-to-reviewed-draft correction - 2026-11-30
 
 - Founder phone evidence established the intended sequence: select the Spotlight media/product, speak the promotion idea, transcribe it, let AI prepare customer-facing wording, review or edit that wording, explicitly apply it, then continue through the existing `Check and publish` and `Publish now` controls.

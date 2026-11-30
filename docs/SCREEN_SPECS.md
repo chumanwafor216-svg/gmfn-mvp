@@ -3470,8 +3470,26 @@ an additional product engine.
 
 ### Dashboard Market Wisdom
 
-- Preserve the frozen five-reading order, timing, geometry and existing Shop
-  Analytics handoff.
+- The user-visible product name is `Legacy`, with the line `Building to last`.
+  Preserve `market_wisdom` as an internal route, API, storage and analytics
+  compatibility name until a separate migration is approved.
+- Present one coherent daily mentor lesson rather than five rapidly rotating
+  messages. Keep one memorable nugget, one plain explanation, one practical
+  action, one reason and one collapsed full transcript on the same card.
+- Keep the former five-reading sequence as internal message composition:
+  Lesson, GSN connection, Mentor's guide, Try this now and GSN in practice.
+- A member may explicitly start, pause and resume browser/device read-aloud of
+  the exact visible transcript. Do not autoplay, create an audio recording,
+  require a paid API, or hide different advice inside audio.
+- Organise every lesson under one derived department: Business & Enterprise;
+  Economics & Finance; Leadership & Management; Psychology & Personal Growth;
+  or Community, Society & Values.
+- Identify one governed source stream: GSN activity and evidence; practical and
+  professional knowledge; academic and research knowledge; cultural traditions
+  and proverbs; or faith and religious traditions. Faith and cultural material
+  must name its reviewed source and must not require the user to agree.
+- Preserve the existing Shop Analytics handoff, feedback boundary, Focus route,
+  permissions, exposure contract and reviewed recommendation engine.
 - Select the observation, reviewed lesson, reflection and optional action as
   one server decision. Feedback must identify the exact exposure and reviewed
   content version.
