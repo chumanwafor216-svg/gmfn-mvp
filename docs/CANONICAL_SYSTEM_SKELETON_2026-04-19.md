@@ -9,6 +9,8 @@ Canonical architecture clarification from product-owner explanation.
 This document is now the required reference for route-purpose work,
 information-architecture work, and major navigation decisions.
 
+2026-12-01 product-language reconciliation: this file remains authoritative for architecture, but current GSN, TrustSlip and TrustPassport definitions follow docs/GSN_CURRENT_SOURCE_INDEX_2026-11-17.md, docs/GSN_CANONICAL_PRODUCT_LANGUAGE_2026-09-13.md and docs/GSN_TRUSTSLIP_FIRST_POSITIONING_PROTOCOL_2026-09-21.md. Historical architecture wording must not be reused as a broader public claim.
+
 2026-10-08 Community Home CLOSED/FROZEN supersession: Community Home is no longer treated as the dominant all-communities portfolio. Current runtime ownership is `Community Home = me inside one selected community`; `My GSN = me across GSN`. Community Home must lead with selected community identity/reference/role/status, then Bulletin, real selected-community attention, compact handoffs, compact switching, and collapsed authorised admin entry. It must not fetch cumulative finance, fetch/render live Spotlight, or expose shop/Spotlight/Vault/merchant specialist controls that belong in Shop Control.
 
 2026-10-28 owner navigation correction: the signed-in member's Public Shop is
@@ -448,10 +450,9 @@ It is more naturally built from the combined community view rather than only one
 marketplace.
 
 ### Trust Passport
-Trust Passport exists because a member's trust must travel across marketplaces.
+TrustPassport exists so a member can keep a fuller controlled evidence record across relevant communities and marketplaces.
 
-Trust Passport is the combined trust/evidence layer across the communities and
-marketplaces the member belongs to.
+TrustPassport is the combined evidence layer for authorised context; it is not a universal trust score, a whole-person dossier or a public verdict.
 
 It should represent:
 
@@ -476,9 +477,8 @@ Trust also has two readings that must stay clear.
 
 Personal Trust Passport answers:
 
-- who this one global member ID has been across communities
-- what trust evidence, repair path, support behaviour, repayment behaviour, and
-  carried-forward meaning belongs to that person
+- what authorised evidence is connected to this global member ID across relevant communities
+- what source, context, status, correction path and limitations belong to that evidence
 
 Marketplace/group trust rollup answers:
 
@@ -498,14 +498,9 @@ marketplace.
 It helps other communities see the member in a truer carried-forward form,
 rather than only as a brand-new stranger.
 
-TrustSlip should be understood as the portable current evidence, not the full trust
-story.
+TrustSlip is GSN's flagship bounded evidence product. It is a purpose-specific presentation of selected legitimate evidence for one defined recipient or decision, with provenance, status, context and limitations visible.
 
-The fuller trust story belongs in Trust Passport.
-
-TrustSlip is the smaller verified view that can travel outward for a specific
-decision, such as merchant confidence, controlled access, or a time-bound
-verification moment.
+The fuller controlled evidence record belongs in TrustPassport and is not public by default. TrustSlip is the smaller authorised view that can travel outward for a specific decision, such as merchant confidence, controlled access or a time-bound verification moment.
 
 ## Merchant verification
 Merchant verification is a marketplace-linked outward confidence tool.
@@ -515,8 +510,8 @@ outside the immediate circle where they are already known.
 
 The relationship is:
 
-- Trust Passport = full accumulated trust story
-- TrustSlip = portable current evidence
+- TrustPassport = fuller controlled evidence record
+- TrustSlip = flagship bounded, purpose-specific evidence presentation
 - Merchant verification = the process of checking that evidence before a trading
   or release decision
 

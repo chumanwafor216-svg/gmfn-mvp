@@ -13,6 +13,8 @@ When a GSN product surface has become a named product, write it as one product w
 
 ## TrustSlip-first external positioning
 
+Current source-control note (2026-12-01): apply this document through docs/GSN_CURRENT_SOURCE_INDEX_2026-11-17.md. The November source order leads with community economic empowerment and trusted commerce, while retaining TrustSlip as the flagship bounded evidence product.
+
 Effective from 2026-09-21, external-facing GSN material should normally lead with the TrustSlip-first explanation recorded in `docs/GSN_TRUSTSLIP_FIRST_POSITIONING_PROTOCOL_2026-09-21.md`.
 
 Effective from 2026-09-28, commercial, pricing, ecommerce, investor, Steliana,
@@ -26,7 +28,7 @@ The preferred hierarchy is:
 
 ```text
 GSN = trusted-community commerce and community trust infrastructure.
-TrustPassport = the fuller accumulated trust record.
+TrustPassport = the fuller controlled evidence record.
 TrustSlip = the portable, shareable trust-evidence snapshot and flagship product wedge.
 Community Domain = the operating layer that makes trusted commerce and evidence credible.
 ```
@@ -36,12 +38,12 @@ Do not reduce GSN to generic community-management software. GSN still organises 
 ## Preferred short explanation
 
 ```text
-GSN is building community trust infrastructure. Its flagship product, TrustSlip, turns verified community participation, contribution and follow-through into portable evidence that can help people access opportunity, support and safer introductions without starting from zero every time they move or enter a new network.
+GSN is building community trust infrastructure. Its flagship product, TrustSlip, presents selected legitimate evidence for one defined purpose or recipient, with its source, status, context and limits visible. This can help people approach opportunity, support and safer introductions without pretending that GSN proves character or decides the outcome.
 ```
 
 ## TrustSlip / TrustPassport boundary
 
-- `TrustPassport` is the fuller accumulated trust story across community contexts. It is not fully public by default.
+- `TrustPassport` is the fuller controlled evidence record across relevant community contexts. It is not fully public by default.
 - `TrustSlip` is the smaller shareable snapshot used for a specific decision, opportunity, introduction, support request, marketplace transaction or verification moment.
 - `TrustSlip` should never claim to prove a person's whole character. It presents bounded community evidence with clear limits.
 - `GSN` should never claim to decide who is trustworthy. It helps communities preserve, structure and share trust evidence responsibly.

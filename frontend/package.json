@@ -112,6 +112,7 @@
     "audit:bounded-assistant-integrations": "node tools/audit-bounded-assistant-integrations.mjs",
     "audit:voice-chat-assistant": "node tools/audit-voice-chat-assistant.mjs",
     "audit:global-personal-assistant": "node tools/audit-global-personal-assistant.mjs",
+    "audit:document-authority": "node tools/audit-gsn-document-authority.mjs",
     "smoke:gsn-mentor-intent": "node tools/smoke-gsn-mentor-intent-knowledge.mjs",
     "audit:spotlight-intelligence-coaching": "node tools/audit-spotlight-intelligence-coaching.mjs",
     "audit:shop-assets-slots": "node tools/audit-shop-assets-slots.mjs",

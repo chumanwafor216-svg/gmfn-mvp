@@ -1,10 +1,12 @@
 # GSN White Paper Audience Packet
 
-Last updated: 2026-07-21
+Last updated: 2026-12-01
 
 This folder contains the three audience-specific copies of the GSN Trust Infrastructure white paper, plus the send guidance needed to use them responsibly.
 
 ## Start Here
+
+Before using any July or September packet, read `../GSN_CURRENT_SOURCE_INDEX_2026-11-17.md` and `GSN_WHITE_PAPER_PACKET_CURRENT_ADDENDUM_2026-11-17.md`. The older files remain research and provenance; they are not automatically the current Gary/RGU/Interface proposition.
 
 If you are about to act, do not open every file.
 

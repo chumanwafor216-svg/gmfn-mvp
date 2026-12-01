@@ -10,6 +10,8 @@ that file and lives under `docs/archive/`.
 
 For GSN's shared evolving philosophy, feature-level decisions, decision status and implementation-status separation, also read `docs/GSN_PHILOSOPHY_AND_DECISION_REGISTER_CURRENT.md`. It is the current working register and does not supersede the constitutional protocols or turn proposals into approvals.
 
+For current product-definition precedence, external-positioning order, TrustSlip wording, TrustPassport boundaries, founder research, Gary/RGU material, or white-paper reuse, read `docs/GSN_CURRENT_SOURCE_INDEX_2026-11-17.md` first. It distinguishes current authority from historical provenance; the detailed reconciliation is `docs/GSN_DOCUMENT_AUTHORITY_AND_HISTORICAL_AUDIT_2026-12-01.md`.
+
 For route-purpose or architecture work, also read
 `docs/CANONICAL_SYSTEM_SKELETON_2026-04-19.md`.
 It is the current authoritative skeleton for how Community Home, Marketplace,

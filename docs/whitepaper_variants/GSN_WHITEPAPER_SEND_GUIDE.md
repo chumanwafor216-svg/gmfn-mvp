@@ -1,8 +1,10 @@
 # GSN White Paper Variant Send Guide
 
-Last updated: 2026-07-19
+Last updated: 2026-12-01
 
 This guide separates the three white paper copies by audience. Do not send the same copy to everyone. Each version has a different job.
+
+> **Current-use warning:** This is a historical audience guide. Before any new send, apply `../GSN_CURRENT_SOURCE_INDEX_2026-11-17.md` and `GSN_WHITE_PAPER_PACKET_CURRENT_ADDENDUM_2026-11-17.md`. Do not send a July/September packet alone as the current Gary Hogan, RGU or Interface proposition.
 
 ## 1. Chris Mulley / RGU Academic Copy
 

@@ -33,7 +33,7 @@ export type GsnMentorFeature = GsnFeatureGuideEntry & {
 const APPROVED_OVERRIDES: Record<string, Partial<GsnFeatureGuideEntry>> = {
   gsn: {
     answer:
-      "GSN means Global Support Network. It is community trust infrastructure that helps people and communities organise real work, trade, support and participation, then preserve useful evidence from those actions. Its flagship product is TrustSlip, a shareable paper that shows selected evidence for one clear purpose and states its limits.",
+      "GSN means Global Support Network. It is trusted-community commerce and community trust infrastructure that helps people and communities organise real work, trade, support and participation, then preserve useful evidence from those actions. Its flagship product is TrustSlip, a shareable paper that shows selected evidence for one clear purpose and states its limits.",
     whyItMatters:
       "People should not lose every useful record and start from zero when they enter a new community or opportunity.",
     example:

@@ -1,3 +1,11 @@
+# 2026-12-01 - Documentation authority and historical reconciliation (local, not deployed)
+
+- Audited the tracked documentation tree and the owner's local Markdown set. The tracked tree had 233 Markdown files, while 78 additional Markdown files were untracked; 19 files named by the root README as required reading were missing from version control.
+- Promoted 26 already-authored documents into the isolated branch: nine current source/product/research authorities and 17 additional files that the README already required contributors to read. The remaining 52 local Markdown records were not copied blindly because they include operational, customer-discovery, email and potentially superseded material that needs a separate privacy and retention decision. The promoted set was scanned for credentials and direct contact data; no credentials were found, and one unnecessary external enquiry reference was redacted wherever it appeared across six historical files.
+- Established the current definition chain: GSN means Global Support Network; it is trusted-community commerce and community trust infrastructure; TrustSlip is the flagship bounded, purpose-specific presentation; TrustPassport is the fuller controlled evidence record and is not public by default.
+- Added current-authority notices to historical audits that retain broad phrases such as `full trust story`, and aligned canonical, philosophy, positioning, white-paper and Mentor-registry documents to the same evidence boundary.
+- Added `audit:document-authority` so required authorities, source pointers, historical warnings and prohibited obsolete wording are checked automatically. The runtime Mentor and fallback guide now also name trusted-community commerce while retaining the TrustSlip-first definition.
+- No backend route, permission, transaction, schema, frozen Legacy presentation or deployment configuration changed. Nothing in this documentation reconciliation has been pushed or deployed.
 # 2026-12-01 - TrustSlip-first GSN Mentor definition correction (local, not deployed)
 
 - Audited the deployed Mentor answer against the canonical product language, the 2026-12-01 Mentor registry and the runtime public adapter. The deployed runtime was using the newest registry, but the `gsn` entry had copied the general mission paragraph instead of the controlling TrustSlip-first product definition.

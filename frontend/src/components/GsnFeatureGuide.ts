@@ -15,7 +15,7 @@ export const GSN_FEATURE_GUIDE: GsnFeatureGuideEntry[] = [
     id: "gsn",
     name: "GSN",
     answer:
-      "GSN means Global Support Network. It is community trust infrastructure that helps people and communities organise real activity and preserve useful evidence. Its flagship product is TrustSlip, a shareable paper for one clear purpose.",
+      "GSN means Global Support Network. It is trusted-community commerce and community trust infrastructure that helps people and communities organise real activity and preserve useful evidence. Its flagship product is TrustSlip, a shareable paper for one clear purpose.",
     whyItMatters:
       "People should not lose every useful record and start from zero when they enter a new community or opportunity.",
     example:

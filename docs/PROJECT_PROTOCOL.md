@@ -17,6 +17,8 @@ The goal of this document is to give the assistant a stable mental model so it c
 
 The current shared philosophy and decision-status master is `docs/GSN_PHILOSOPHY_AND_DECISION_REGISTER_CURRENT.md`. Use it to distinguish proposed, agreed, superseded and implemented decisions. It supplements but does not silently override the constitutional protocols, frozen contracts or explicit implementation/release authority.
 
+The current product-definition and external-positioning source order is `docs/GSN_CURRENT_SOURCE_INDEX_2026-11-17.md`. Read it before reusing older white papers, audits, founder research, Gary/RGU material or broad TrustSlip/TrustPassport language. The source index does not convert historical theory into live product capability.
+
 ### 1.1 Mandatory architecture reference
 Before doing route-purpose work, navigation restructuring, marketplace/community
 ownership changes, or page-responsibility changes, also read:

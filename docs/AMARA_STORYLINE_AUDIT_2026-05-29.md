@@ -1,5 +1,7 @@
 # Amara Storyline Audit
 
+> **Document authority notice — 1 December 2026:** This is a historical audit, rehearsal or strategy record. Preserve its observations and dated evidence, but do not reuse broad phrases such as `full trust story` as the current product definition. For current wording and source precedence, read `docs/GSN_CURRENT_SOURCE_INDEX_2026-11-17.md`. Current hierarchy: GSN is trusted-community commerce and community trust infrastructure; TrustSlip is the flagship bounded, purpose-specific evidence product; TrustPassport is the fuller controlled evidence record and is not public by default.
+
 Date: 2026-05-29
 
 Purpose: audit the Amara journey across onboarding, setup, community growth,
