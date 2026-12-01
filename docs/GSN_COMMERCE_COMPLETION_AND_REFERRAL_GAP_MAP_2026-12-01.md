@@ -68,6 +68,12 @@ This spine records evidence. It is not escrow, bank confirmation, a delivery gua
 | 11. Ordinary unlisted offer | “The seller can help me, but there is no listed product.” | Private replies work. Generic Trade Records can technically exist without product/shop when created directly. | The Demand Box conversation enables its Trade Record journey only when request, product and Shop IDs all exist. The protected Demand Box handoff also requires demand, product and Shop identifiers. | Service providers and informal sellers cannot reach the simple protected completion path. | Add a verified minimal seller-issued agreement path for an unlisted good/service, bound to the request and both participants. Do not invent a fake product or weaken participant checks. | P0 coverage |
 | 12. Interruption and sync | “What happens if my phone closes or the network fails?” | Conversation polls every four seconds while visible and refreshes on focus/visibility change. Existing request identities and stage checks reject invalid transitions. | Exact next-action restoration after browser kill, slow network and duplicate taps is not yet physically proven. No push guarantee should be claimed. | Duplicate action, stale stage, or users repeating payment/release. | Derive the next action from the saved Trade Record on every open; disable while saving; treat network uncertainty as “check status before repeating”. | P0 proof |
 
+### Stage 0 code correction - branch only
+
+A reopened transaction now shows one compact identity before the chat trail: the item or service, the other participant, the Trade Record code when one exists, and one plain current-stage label derived from the saved Trade Record. Loading and uncertain states say that the saved stage is being checked rather than showing a guessed action.
+
+This closes the missing first-glance identity in code. Notification delivery, stale-link entry and two-phone restoration still require physical proof; the card does not claim push delivery or create a second transaction state.
+
 ### Stage 12 code correction - branch only
 
 The branch now reloads the saved Trade Record when the conversation opens, every four seconds while it remains visible, and whenever the browser regains focus or visibility. Transaction actions stay hidden while that state is loading or uncertain, and known saved state is preserved instead of being replaced by an empty result.

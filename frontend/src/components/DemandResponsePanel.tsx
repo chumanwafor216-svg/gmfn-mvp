@@ -164,6 +164,44 @@ function agreementSignature(agreement: ProtectedTradeAgreementMessage | null): s
   });
 }
 
+function tradeConversationStage(input: {
+  trade: ProtectedTradeRecord | null;
+  access: "loading" | "available" | "uncertain";
+  paymentTiming: "pay_now" | "deferred_credit";
+}): string {
+  if (input.access === "loading") return "Checking saved stage";
+  if (input.access === "uncertain") return "Saved stage needs checking";
+  if (!input.trade?.id) return "Agreement not started";
+
+  const status = String(input.trade.status || "").trim().toLowerCase();
+  const outcome = String(input.trade.derived_outcome_state || "").trim().toUpperCase();
+  if (outcome === "MUTUALLY_CONFIRMED") return "Finished by both sides";
+
+  const labels: Record<string, string> = {
+    draft: "Seller preparing agreement",
+    awaiting_buyer_acceptance: "Buyer to review agreement",
+    amendment_requested: "Seller to update agreement",
+    payment_instructed: "Buyer to pay and report",
+    payment_claimed: "Seller to confirm payment",
+    payment_under_review: "Payment needs checking",
+    payment_received: "Seller to release or finish",
+    credit_risk_accepted: "Seller to release or finish",
+    release_pending: "Seller to record release",
+    released: "Buyer to confirm receipt",
+    received: "Finished by both sides",
+    not_received: "Not received reported",
+    disputed: "Issue open",
+    cancelled: "Transaction cancelled",
+  };
+  if (status === "agreed") {
+    return input.paymentTiming === "deferred_credit"
+      ? "Credit check before release"
+      : "Seller to send payment details";
+  }
+  if (status === "closed") return "Closed - check recorded outcome";
+  return labels[status] || "Continue Trade Record";
+}
+
 function initials(value: string): string {
   const parts = String(value || "Member").trim().split(/\s+/).filter(Boolean);
   return parts.slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "M";
@@ -642,6 +680,31 @@ export default function DemandResponsePanel({
   const matchedPaymentTiming = matchedTradeMeta.payment_timing === "deferred_credit"
     ? "deferred_credit"
     : "pay_now";
+  const conversationItemTitle = String(
+    matchedProtectedTrade?.item_title ||
+    transactionContext?.productTitle ||
+    requestTitle ||
+    "This request"
+  ).trim();
+  const conversationCounterpartyName = String(
+    isOwner
+      ? selectedParticipant?.name ||
+        transactionContext?.sellerName ||
+        transactionContext?.shopName ||
+        preferredRecipientName ||
+        "Seller"
+      : transactionContext?.buyerName || "Requesting buyer"
+  ).trim();
+  const conversationStageLabel = tradeConversationStage({
+    trade: matchedProtectedTrade,
+    access: tradeStateAccess,
+    paymentTiming: matchedPaymentTiming,
+  });
+  const showConversationIdentity = Boolean(
+    conversationAccess === "available" &&
+    tradeContextAvailable &&
+    activePeerUserId
+  );
   const matchedDerivedOutcome = String(matchedProtectedTrade?.derived_outcome_state || "").toUpperCase();
   const tradeAgreementAccepted = [
     "agreed",
@@ -1544,6 +1607,65 @@ export default function DemandResponsePanel({
           style={{ color: "#587087", fontSize: 11, fontWeight: 850 }}
         >
           Conversation with {selectedParticipant.name}
+        </div>
+      ) : null}
+      {showConversationIdentity ? (
+        <div
+          data-gsn-demand-transaction-identity="reopened-sale"
+          style={{
+            display: "grid",
+            gap: 7,
+            padding: compact ? "10px 11px" : "12px 13px",
+            borderRadius: 15,
+            border: "1px solid rgba(13,95,168,0.20)",
+            background: "linear-gradient(135deg, #F7FBFF 0%, #FFFFFF 58%, #FFF9E8 100%)",
+            boxShadow: "0 8px 20px rgba(15,55,95,0.08)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "flex-start",
+              justifyContent: "space-between",
+              gap: 9,
+            }}
+          >
+            <span style={{ minWidth: 0, display: "grid", gap: 3 }}>
+              <span style={{ color: "#587087", fontSize: 10, fontWeight: 950, letterSpacing: "0.06em", textTransform: "uppercase" }}>
+                This sale
+              </span>
+              <strong
+                data-gsn-demand-transaction-item="true"
+                style={{ color: "#0B1F33", fontSize: 13.5, lineHeight: 1.25, overflowWrap: "anywhere" }}
+              >
+                {conversationItemTitle}
+              </strong>
+            </span>
+            <span
+              data-gsn-demand-transaction-stage={tradeStateAccess}
+              style={{
+                flex: "0 1 auto",
+                maxWidth: "48%",
+                padding: "5px 8px",
+                borderRadius: 999,
+                background: tradeStateAccess === "uncertain" ? "#FFF3D5" : "#EAF3FF",
+                color: tradeStateAccess === "uncertain" ? "#805A0F" : "#0B4FA8",
+                fontSize: 10.5,
+                fontWeight: 950,
+                lineHeight: 1.25,
+                textAlign: "center",
+              }}
+            >
+              {conversationStageLabel}
+            </span>
+          </div>
+          <div
+            data-gsn-demand-transaction-counterparty="true"
+            style={{ color: "#536A81", fontSize: 11, fontWeight: 850, lineHeight: 1.35 }}
+          >
+            With {conversationCounterpartyName}
+            {matchedProtectedTrade?.trade_code ? ` - ${matchedProtectedTrade.trade_code}` : ""}
+          </div>
         </div>
       ) : null}
 

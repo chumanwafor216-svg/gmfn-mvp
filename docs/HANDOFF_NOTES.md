@@ -1,3 +1,11 @@
+# 2026-12-01 - Demand Box reopened-sale identity (branch only, not deployed)
+
+- Added one compact identity before the private chat trail for an exact transaction conversation. It shows the item or service, the other participant, the Trade Record code when present, and one plain current-stage label derived from the saved Trade Record.
+- Loading and uncertain recovery states remain truthful: the card says the saved stage is being checked or needs checking rather than guessing payment, release, receipt or completion.
+- The correction is presentation-only and reuses the existing conversation, Trade Record, participants and refresh authority. It adds no route, schema, notification, payment, endorsement or second transaction state.
+- Validation passed: `npm run audit:demand-box-front-package`, `npx tsc -b --pretty false`, full `npm run build` with 356 transformed modules, and `git diff --check`. Physical stale-link, notification, two-phone and low-end Android proof remains pending.
+- Worktree: `C:\Users\chukwuma pc\gmfn_mvp\.codex-worktrees\commerce-completion-gap-map-20261201`; branch: `codex/commerce-completion-gap-map-20261201`. Nothing is promoted to `main` or deployed without the owner's explicit request.
+
 # 2026-12-01 - Demand Box interruption and duplicate-retry recovery (branch only, not deployed)
 
 - Added saved Trade Record restoration on conversation open, four-second visible polling, browser focus and visibility return. Transaction actions are hidden while the saved state is loading or uncertain, and a failed refresh no longer clears known state or exposes a fresh-create path.
