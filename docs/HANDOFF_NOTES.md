@@ -8604,3 +8604,14 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Verification passed: `npm.cmd run audit:demand-box-front-package`, `npm.cmd run audit:payout-details-protocol`, TypeScript/Vite production build (356 modules), and `git diff --check`.
 - Unabated truth: code-level continuity is now present, but the seller-to-Payout-Details-to-same-sale journey still needs physical two-phone and low-end Android proof after deployment.
 - This correction is not deployed. Deployment still requires the product owner's explicit request.
+
+## 2026-12-01 - Truthful protected-trade final outcome
+
+- Corrected the private Demand Box conversation so raw `received` or `closed` lifecycle status can no longer claim that both sides completed.
+- Added one shared evidence-based outcome presenter for buyer and seller views. `MUTUALLY_CONFIRMED` shows mutual completion; not-received, dispute and cancellation show their distinct truthful states; requester-only receipt and legacy final statuses show that completion is not mutually confirmed.
+- Updated the compact reopened-transaction stage label so one-sided receipt says `Completion evidence needs checking` and closure without mutual evidence says `Closed without mutual completion`.
+- Kept the optional Shop/product share finish gated by the existing derived `MUTUALLY_CONFIRMED` value. No rating, endorsement, TrustSlip, payment, schema or permission behavior changed.
+- Added a Demand Box source-audit guard that requires evidence-derived final presentation and forbids the old `mutuallyConfirmed || status === received` fallback.
+- Verification passed: `npm.cmd run audit:demand-box-front-package`, TypeScript/Vite production build (356 modules), and `git diff --check`.
+- Unabated truth: code now distinguishes lifecycle status from mutual evidence, but old inconsistent records and refresh behavior still need two-phone and low-end Android proof after deployment.
+- This correction is not deployed. Deployment still requires the product owner's explicit request.

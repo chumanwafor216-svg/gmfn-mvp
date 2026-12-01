@@ -207,7 +207,8 @@ forbidPattern(responsePanelSource, responsePanelFile, /data-gsn-demand-account-r
   [/getMerchantLink\(72, "standard"\)[\s\S]*?merchantReleaseDeskPath\(merchantLink\.path\)[\s\S]*?createDemandMediaAttachment\("response"[\s\S]*?event_type: "evidence\.attached"[\s\S]*?data-gsn-demand-credit-desk="buyer-share"[\s\S]*?Share Merchant Verification desk/, "the buyer must be able to share one signed Merchant Verification and tracking desk inside the private credit conversation"],
   [/Merchant Verification: buying on credit[\s\S]*?merchant_verification_scope: "release_before_payment"[\s\S]*?data-gsn-demand-credit-tracking="shared-merchant-desk"/, "Merchant Verification must stay limited to release-before-payment risk and reuse the shared desk for goods tracking"],
   [/const completedShopShareUrl = completedShopOwnerId \? completedShopRootUrl : "";[\s\S]*?if \(!url \|\| !isOwner \|\| !mutuallyConfirmed\)[\s\S]*?\{mutuallyConfirmed && completedShopShareUrl && !completionReferralDismissed \? \([\s\S]*?data-gsn-demand-referral-finish="available"/, "the completion share finish must require the buyer, a derived mutual outcome and a canonical public Shop owner"],
-  [/data-gsn-demand-trade-finish="mutually-confirmed"[\s\S]*?data-gsn-demand-referral-finish="available"[\s\S]*?not a rating, recommendation, or GSN endorsement[\s\S]*?data-gsn-demand-referral-share="shop"[\s\S]*?Share this Shop[\s\S]*?data-gsn-demand-referral-share="product"[\s\S]*?Share this product\/service[\s\S]*?Not now/, "only a mutually completed buyer Trade Record may reveal the optional truthful Shop or product share finish"],
+  [/function tradeFinalOutcomePresentation[\s\S]*?outcome === "MUTUALLY_CONFIRMED"[\s\S]*?key: "mutually-confirmed"[\s\S]*?outcome === "REQUESTER_REPORTED_RECEIVED"[\s\S]*?Completion is not mutually confirmed[\s\S]*?\["received", "closed", "not_received", "disputed", "cancelled"\]\.includes\(status\)[\s\S]*?Completion is not mutually confirmed/, "derived evidence must be the sole authority for mutual completion and legacy final statuses must remain explicitly unconfirmed"],
+  [/data-gsn-demand-trade-finish=\{presentation\.key\}[\s\S]*?matchedFinalOutcome \? \([\s\S]*?<TradeFinalOutcomeCard presentation=\{matchedFinalOutcome\} \/>[\s\S]*?data-gsn-demand-referral-finish="available"[\s\S]*?not a rating, recommendation, or GSN endorsement[\s\S]*?data-gsn-demand-referral-share="shop"[\s\S]*?Share this Shop[\s\S]*?data-gsn-demand-referral-share="product"[\s\S]*?Share this product\/service[\s\S]*?Not now/, "only an evidence-derived final outcome may render before the optional truthful Shop or product share finish"],
   [/PENDING_TRADE_CONVERSATION_NOTICE_KEY[\s\S]*?queueTradeConversationNotice[\s\S]*?clearTradeConversationNotice/, "saved Trade Record steps must retain a bounded local queue for a missing conversation notice"],
   [/if \(stageSaved\)[\s\S]*?queueTradeConversationNotice\([\s\S]*?Do not repeat the transaction action/, "a saved transaction step with a failed chat update must queue only the missing notice and forbid repeating the transaction"],
   [/async function repairTradeConversationUpdate[\s\S]*?createTradeConversationResponse\(notice\.text, notice\.clientResponseId[\s\S]*?Conversation updated\. Your transaction action was not repeated\./, "conversation recovery must resend only the stable chat notice and confirm that the transaction action was not repeated"],
@@ -253,6 +254,12 @@ forbidPattern(
   responsePanelFile,
   /Reopen this conversation and retry the same action only/,
   "saved transaction recovery must not tell the user to repeat an action that already advanced"
+);
+forbidPattern(
+  responsePanelSource,
+  responsePanelFile,
+  /mutuallyConfirmed\s*\|\|\s*matchedTradeStatus === "received"/,
+  "raw received status must not claim mutual completion"
 );
 
 forbidPattern(responsePanelSource, responsePanelFile, /quantity: "1"[\s\S]*?currency: "NGN"/, "structured Trade Records must not fall back to one item and NGN");

@@ -241,6 +241,10 @@ function tradeConversationStage(input: {
   const status = String(input.trade.status || "").trim().toLowerCase();
   const outcome = String(input.trade.derived_outcome_state || "").trim().toUpperCase();
   if (outcome === "MUTUALLY_CONFIRMED") return "Finished by both sides";
+  if (outcome === "NOT_RECEIVED") return "Not received reported";
+  if (outcome === "DISPUTED") return "Issue open";
+  if (outcome === "CANCELLED") return "Transaction cancelled";
+  if (outcome === "REQUESTER_REPORTED_RECEIVED") return "Completion evidence needs checking";
 
   const labels: Record<string, string> = {
     draft: "Seller preparing agreement",
@@ -253,7 +257,7 @@ function tradeConversationStage(input: {
     credit_risk_accepted: "Seller to release or finish",
     release_pending: "Seller to record release",
     released: "Buyer to confirm receipt",
-    received: "Finished by both sides",
+    received: "Completion evidence needs checking",
     not_received: "Not received reported",
     disputed: "Issue open",
     cancelled: "Transaction cancelled",
@@ -263,8 +267,89 @@ function tradeConversationStage(input: {
       ? "Credit check before release"
       : "Seller to send payment details";
   }
-  if (status === "closed") return "Closed - check recorded outcome";
+  if (status === "closed") return "Closed without mutual completion";
   return labels[status] || "Continue Trade Record";
+}
+
+type TradeFinalOutcomePresentation = {
+  key: "mutually-confirmed" | "problem-recorded" | "cancelled" | "evidence-incomplete";
+  text: string;
+  background: string;
+  color: string;
+};
+
+function tradeFinalOutcomePresentation(trade: ProtectedTradeRecord | null): TradeFinalOutcomePresentation | null {
+  const status = String(trade?.status || "").trim().toLowerCase();
+  const outcome = String(trade?.derived_outcome_state || "").trim().toUpperCase();
+
+  if (outcome === "MUTUALLY_CONFIRMED") {
+    return {
+      key: "mutually-confirmed",
+      text: "Both sides recorded completion. This is evidence of their statements, not a GSN guarantee.",
+      background: "#EAF8EF",
+      color: "#17663D",
+    };
+  }
+  if (outcome === "NOT_RECEIVED") {
+    return {
+      key: "problem-recorded",
+      text: "The buyer recorded that the item or service was not received. Continue in this conversation before taking another step.",
+      background: "#FFF1F1",
+      color: "#9B1C1C",
+    };
+  }
+  if (outcome === "DISPUTED") {
+    return {
+      key: "problem-recorded",
+      text: "A problem is recorded. Continue in this conversation before taking another step.",
+      background: "#FFF1F1",
+      color: "#9B1C1C",
+    };
+  }
+  if (outcome === "CANCELLED") {
+    return {
+      key: "cancelled",
+      text: "This transaction was cancelled. It is not recorded as completed.",
+      background: "#F3F4F6",
+      color: "#4B5563",
+    };
+  }
+  if (outcome === "REQUESTER_REPORTED_RECEIVED") {
+    return {
+      key: "evidence-incomplete",
+      text: "The buyer recorded receipt, but GSN does not have matching seller release evidence. Completion is not mutually confirmed.",
+      background: "#FFF7E8",
+      color: "#8A4B08",
+    };
+  }
+  if (["received", "closed", "not_received", "disputed", "cancelled"].includes(status)) {
+    return {
+      key: "evidence-incomplete",
+      text: "This record has a final status, but GSN does not have evidence that both sides completed. Completion is not mutually confirmed.",
+      background: "#FFF7E8",
+      color: "#8A4B08",
+    };
+  }
+  return null;
+}
+
+function TradeFinalOutcomeCard({ presentation }: { presentation: TradeFinalOutcomePresentation }) {
+  return (
+    <div
+      data-gsn-demand-trade-finish={presentation.key}
+      style={{
+        padding: 9,
+        borderRadius: 12,
+        background: presentation.background,
+        color: presentation.color,
+        fontSize: 11.5,
+        fontWeight: 900,
+        lineHeight: 1.4,
+      }}
+    >
+      {presentation.text}
+    </div>
+  );
 }
 
 function initials(value: string): string {
@@ -795,6 +880,7 @@ export default function DemandResponsePanel({
     activePeerUserId
   );
   const matchedDerivedOutcome = String(matchedProtectedTrade?.derived_outcome_state || "").toUpperCase();
+  const matchedFinalOutcome = tradeFinalOutcomePresentation(matchedProtectedTrade);
   const tradeAgreementAccepted = [
     "agreed",
     "payment_instructed",
@@ -2848,7 +2934,9 @@ export default function DemandResponsePanel({
                         </PrimaryButton>
                       </div>
                     ) : null}
-                    {fulfilmentReady ? (
+                    {matchedFinalOutcome ? (
+                      <TradeFinalOutcomeCard presentation={matchedFinalOutcome} />
+                    ) : fulfilmentReady ? (
                       <div style={{ display: "grid", gap: 7 }}>
                         {creditRiskAccepted ? (
                           <div data-gsn-demand-credit-tracking="shared-merchant-desk" style={{ color: "#665A43", fontSize: 11, lineHeight: 1.4 }}>
@@ -2886,14 +2974,6 @@ export default function DemandResponsePanel({
                       </div>
                     ) : matchedTradeStatus === "released" ? (
                       <div style={{ color: "#587087", fontSize: 11.5, lineHeight: 1.4 }}>Release recorded. Waiting for the buyer to confirm receipt.</div>
-                    ) : mutuallyConfirmed || matchedTradeStatus === "received" ? (
-                      <div data-gsn-demand-trade-finish="mutually-confirmed" style={{ padding: 9, borderRadius: 12, background: "#EAF8EF", color: "#17663D", fontSize: 11.5, fontWeight: 900, lineHeight: 1.4 }}>
-                        Both sides recorded completion. This is evidence of their statements, not a GSN guarantee.
-                      </div>
-                    ) : ["not_received", "disputed"].includes(matchedTradeStatus) ? (
-                      <div data-gsn-demand-trade-finish="problem-recorded" style={{ padding: 9, borderRadius: 12, background: "#FFF1F1", color: "#9B1C1C", fontSize: 11.5, fontWeight: 900, lineHeight: 1.4 }}>
-                        A problem is recorded. Continue here with the buyer before taking another step.
-                      </div>
                     ) : null}
                     {paymentAccountSetupRequired ? (
                       <StableCtaLink to={payoutDetailsPath} debugId={`demand-box.response.${requestId}.fix-seller-account`} data-gsn-demand-account-setup="missing-details-only" stableHeight={42} style={{ borderRadius: 12, padding: "8px 10px", fontSize: 11.5 }}>Add seller account details</StableCtaLink>
@@ -2938,7 +3018,9 @@ export default function DemandResponsePanel({
                     ) : matchedTradeStatus === "payment_received" ? (
                       <div style={{ color: "#17663D", fontSize: 11.5, fontWeight: 900 }}>Seller acknowledged payment. Waiting for release or completion.</div>
                     ) : null}
-                    {matchedTradeStatus === "released" ? (
+                    {matchedFinalOutcome ? (
+                      <TradeFinalOutcomeCard presentation={matchedFinalOutcome} />
+                    ) : matchedTradeStatus === "released" ? (
                       <div style={{ display: "grid", gap: 7 }}>
                         <PrimaryButton
                           type="button"
@@ -2957,10 +3039,6 @@ export default function DemandResponsePanel({
                           </div>
                         </details>
                       </div>
-                    ) : mutuallyConfirmed || matchedTradeStatus === "received" ? (
-                      <div data-gsn-demand-trade-finish="mutually-confirmed" style={{ padding: 9, borderRadius: 12, background: "#EAF8EF", color: "#17663D", fontSize: 11.5, fontWeight: 900, lineHeight: 1.4 }}>Both sides recorded completion. This is evidence of their statements, not a GSN guarantee.</div>
-                    ) : ["not_received", "disputed"].includes(matchedTradeStatus) ? (
-                      <div data-gsn-demand-trade-finish="problem-recorded" style={{ padding: 9, borderRadius: 12, background: "#FFF1F1", color: "#9B1C1C", fontSize: 11.5, fontWeight: 900, lineHeight: 1.4 }}>A problem is recorded. Continue in this conversation before taking another step.</div>
                     ) : null}
                     {mutuallyConfirmed && completedShopShareUrl && !completionReferralDismissed ? (
                       <div data-gsn-demand-referral-finish="available" style={{ display: "grid", gap: 7, padding: 10, borderRadius: 13, background: "#F4F8FF", border: "1px solid rgba(11,108,227,0.2)" }}>
