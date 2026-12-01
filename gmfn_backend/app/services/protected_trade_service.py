@@ -67,6 +67,9 @@ EVENT_EFFECTS: Dict[str, Dict[str, str]] = {
         "status": "payment_received",
         "payment_status": "seller_confirmed_received",
     },
+    "credit.risk_accepted": {
+        "status": "credit_risk_accepted",
+    },
     "release.requested": {
         "status": "release_pending",
         "release_status": "requested",
@@ -108,6 +111,7 @@ SELLER_EVENT_KEYS = {
     "terms.reissued",
     "payment.instruction_added",
     "payment.received",
+    "credit.risk_accepted",
     "release.recorded",
     "release.declined",
 }
@@ -125,6 +129,7 @@ TERMS_ACCEPTED_STATUSES = {
     "payment_claimed",
     "payment_under_review",
     "payment_received",
+    "credit_risk_accepted",
     "release_pending",
     "released",
     "received",
@@ -773,14 +778,43 @@ def add_trade_event(
         )
     if event_key == "payment.received" and old_status not in {"payment_claimed", "payment_under_review"}:
         raise ValueError("The seller can acknowledge payment only after the buyer records it as sent")
+    trade_meta = trade.meta if isinstance(trade.meta, dict) else {}
+    deferred_credit = bool(trade_meta.get("deferred_credit"))
+    if event_key == "credit.risk_accepted":
+        event_meta = payload.meta if isinstance(payload.meta, dict) else {}
+        if not deferred_credit:
+            raise ValueError("Credit risk acceptance is only for release-before-payment agreements")
+        if old_status not in {"agreed", "payment_instructed", "release_pending"}:
+            raise ValueError("Credit risk can be accepted only after deferred-credit terms are agreed")
+        if event_meta.get("seller_accepts_credit_risk") is not True:
+            raise ValueError("Seller must explicitly accept the release-before-payment risk")
+        risk_basis = _safe_str(event_meta.get("risk_decision_basis")).lower()
+        if risk_basis not in {
+            "known_buyer",
+            "trustslip_checked",
+            "merchant_verification_checked",
+            "known_or_trustslip_checked",
+            "known_or_merchant_verification_checked",
+        }:
+            raise ValueError("Credit risk acceptance needs a known-buyer or Merchant Verification basis")
+        if _safe_str(event_meta.get("merchant_verification_scope")).lower() != "release_before_payment":
+            raise ValueError("Merchant Verification can be recorded here only for release before payment")
     if event_key == "release.recorded":
-        trade_meta = trade.meta if isinstance(trade.meta, dict) else {}
-        deferred_credit = bool(trade_meta.get("deferred_credit"))
         allowed_release_statuses = {"payment_received"}
         if deferred_credit:
-            allowed_release_statuses.update({"agreed", "payment_instructed"})
+            allowed_release_statuses.add("credit_risk_accepted")
         if old_status not in allowed_release_statuses:
-            raise ValueError("Release follows seller payment acknowledgement unless deferred credit was agreed")
+            if deferred_credit:
+                raise ValueError(
+                    "Release-before-payment requires the seller to check the buyer and explicitly accept the credit risk"
+                )
+            raise ValueError("Release follows seller payment acknowledgement")
+    if event_key == "release.declined" and old_status not in {
+        "payment_received",
+        "credit_risk_accepted",
+        "release_pending",
+    }:
+        raise ValueError("Release can be paused only when fulfilment is ready to continue")
     if event_key in {"receipt.confirmed", "receipt.not_received"} and old_status != "released":
         raise ValueError("Buyer receipt confirmation follows seller release")
 

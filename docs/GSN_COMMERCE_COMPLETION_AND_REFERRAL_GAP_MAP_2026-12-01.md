@@ -15,6 +15,18 @@ The correct direction is therefore:
 5. offer an optional referral/share action only after the buyer confirms receipt;
 6. preserve problem, not-received and dispute paths without presenting them as equal primary actions.
 
+## Merchant Verification scope correction
+
+Merchant Verification is not the dispatch route for every transaction. Its commerce purpose is the higher-risk Nigerian `buying on credit` case: the seller releases goods or performs work before payment is made.
+
+For that release-before-payment path:
+
+- the buyer can create and share one signed Merchant Verification desk inside the same private conversation;
+- the seller decides whether the buyer is already known well enough or should provide current TrustSlip/community evidence;
+- the signed desk lets the seller review that evidence and record goods release, courier or waybill, expected delivery and the agreed payment schedule when tracking is relevant;
+- the seller must explicitly accept the credit risk before recording release in the Trade Record;
+- GSN records the parties' statements and evidence references, but does not guarantee repayment, certify that the buyer is honest, or make the seller's decision;
+- ordinary pay-now transactions proceed from seller payment acknowledgement directly to release/completion and do not pass through Merchant Verification.
 ## Important correction to the earlier assessment
 
 Deeper code inspection shows that the implementation is further advanced than the earlier summary implied.
@@ -47,7 +59,7 @@ This spine records evidence. It is not escrow, bank confirmation, a delivery gua
 | 2. Receive payment instructions | “Where do I pay, and what code do I use?” | Seller sends saved account details plus a shared payment reference in the conversation. | Missing seller account details send the seller to a setup page and back. This recovery must be physically tested. | Conversation appears broken or buyer pays without the shared code. | Keep the missing-details fix as the only seller action, then return to the same conversation automatically. | P0 proof |
 | 3. Buyer records payment | “How do I tell the seller I have paid?” | Buyer has `I have paid`; GSN records a claim, not bank proof. | No material code gap for linked product trades. Wording and duplicate-tap recovery still need two-phone proof. | False impression that GSN verified the bank transfer. | Retain explicit “seller confirmation still required” copy and idempotent retry. | P0 proof |
 | 4. Seller acknowledges payment | “Did the seller receive it?” | Seller has `Confirm payment received`; deferred credit can bypass immediate payment. | No material lifecycle gap. The next dispatch action appears afterward but leaves the conversation. | User believes the journey is complete at payment. | After acknowledgement, replace the payment action with the single next fulfilment action. | P0 UX |
-| 5. Dispatch or perform service | “What must the seller do now?” | Seller is linked from the conversation to Merchant Verification; the Trade Record can carry shipment/evidence identifiers. | The seller leaves the conversation and must understand another operational surface. The buyer only sees explanatory text. Service completion and physical dispatch are not presented as one simple role-aware next step. | Drop-off, wrong page, or unfinished evidence. | Show `Start dispatch` or `Mark service complete` as the conversation’s one next action, opening the minimum required operational step and returning to the conversation. | P0 UX |
+| 5. Dispatch or perform service | "What must the seller do now?" | Paid trades can move from seller payment acknowledgement to `release.recorded`. In deferred-credit trades, the buyer can share a signed Merchant Verification desk for current TrustSlip review and release/tracking evidence. | The conversation previously sent every trade to Merchant Verification, did not let the buyer share the signed desk there, and allowed agreed credit to unlock release without a recorded seller risk decision. | Ordinary buyers and sellers are sent to the wrong tool; credit goods may be released without a clear risk acknowledgement or practical tracking handoff. | Keep fulfilment inside the conversation. Paid trade: `Record release / work completed`. Credit trade: buyer shares the signed desk, seller reviews evidence when needed, seller explicitly accepts the credit risk, records goods/courier/waybill in the desk when relevant, then records release in the Trade Record. | P0 truth + UX |
 | 6. Seller records release/done | “Have the goods left, or is the service finished?” | `release.recorded` and `release.declined` exist. Marketplace already derives seller actions from Trade Record state. | These actions are not presented as the obvious continuation inside the private conversation. | Seller completes real work but leaves the Trade Record unfinished. | Reuse the existing state/action resolver inside the conversation. Primary: `Released / done`. Secondary problem action behind `Something went wrong`. | P0 UX |
 | 7. Buyer records outcome | “Did I receive what was agreed?” | `receipt.confirmed`, `receipt.not_received` and dispute events exist. Marketplace already exposes `Received and OK`, `Not received` and `Open issue`. | Buyer may have to find Marketplace or another Trade Record surface. No obvious final conversation prompt. | No mutual completion evidence; unresolved problems remain invisible. | When release is recorded, show one buyer card in the conversation: primary `Received and OK`; secondary disclosure for `Not received` or `Report a problem`. | P0 UX |
 | 8. Close and show truth | “Is this finished, and what does GSN know?” | Backend derives `MUTUALLY_CONFIRMED`, provider-reported, requester-reported, not-received, disputed, cancelled and in-progress outcomes. `trade.closed` exists. | Lifecycle closure is separate from mutual fulfilment evidence. The UI does not clearly explain that difference or consistently show the final outcome in the conversation. | GSN overclaims success or users cannot tell whether the task is finished. | Show a final conversation state derived from evidence. Do not call `closed` successful unless seller release and buyer receipt establish it. Decide whether closure is automatic after mutual confirmation or an internal lifecycle step; do not ask ordinary users to understand both. | P0 truth |
@@ -62,9 +74,9 @@ This spine records evidence. It is not escrow, bank confirmation, a delivery gua
 
 The backend owns the correct lifecycle, and Marketplace already knows which action is valid for buyer or seller. The private conversation does not reuse that complete state/action mapping after dispatch.
 
-### 2. Merchant Verification is an operational handoff, not a conversational finish
+### 2. Merchant Verification is a credit-risk check, not a universal fulfilment route
 
-The seller can be sent to the correct tool, but the conversation does not remain the obvious home of the transaction. The user must understand that work performed elsewhere still needs a final release/receipt outcome.
+Merchant Verification is relevant when the seller may release before payment and does not know the buyer well enough. The seller can ask for a current TrustSlip and review bounded evidence, but still owns the decision and risk. Paid transactions should not leave the conversation for this check.
 
 ### 3. Product-linked assumptions exclude informal commerce
 
@@ -105,7 +117,9 @@ It should show:
 | Awaiting acceptance | Waiting / amend and reissue | Accept agreement |
 | Payment instructed | Waiting for buyer | I have paid |
 | Payment claimed | Confirm payment received | Waiting for seller |
-| Payment received or agreed deferred credit | Start dispatch / perform service | Waiting for fulfilment |
+| Payment received | Released / work completed | Waiting for fulfilment |
+| Deferred credit agreed | Check buyer if needed; accept or refuse the release-before-payment risk | Waiting for seller's credit decision |
+| Credit risk accepted | Release goods / complete work | Waiting for fulfilment |
 | Fulfilment evidence underway | Released / done | Waiting for seller |
 | Released | Waiting for buyer | Received and OK |
 | Mutually confirmed | Transaction finished | Transaction finished |
@@ -137,7 +151,7 @@ The detailed implementation contract for the ordinary unlisted-offer gap is reco
 
 1. Extract or share the existing protected-trade role/state action resolver.
 2. Render release, receipt and problem actions in `DemandResponsePanel`.
-3. Return from Merchant Verification to the exact conversation and saved Trade Record.
+3. Keep paid fulfilment in the exact conversation; use TrustSlip verification only for release-before-payment risk and return to the same Trade Record.
 4. Show the derived final outcome in the conversation.
 5. Preserve one primary action and collapse exceptions.
 
@@ -161,7 +175,7 @@ Each scenario must be completed on two separate signed-in phones. At least one f
 | Scenario | Required proof |
 |---|---|
 | Listed product, immediate payment | Both phones reopen the same request; agreement, payment, release and receipt finish without searching another large page. |
-| Listed product, deferred credit | Dispatch/release becomes available only after accepted deferred-credit terms; no false payment-received claim appears. |
+| Listed product, deferred credit | Buyer can share one signed Merchant Verification desk in the private conversation; seller can review current evidence and record tracking there; Trade Record release remains blocked until the seller explicitly accepts the release-before-payment risk; no false payment-received claim appears. |
 | Unlisted service | Seller can issue a request-bound agreement without creating a fake Shop product; buyer can accept and both can finish. |
 | Buyer requests amendment | Seller sees the requested change, reissues once, and the buyer returns to one current agreement. |
 | Missing seller bank details | Seller fixes details and returns to the same conversation; buyer does not receive incomplete instructions. |

@@ -179,6 +179,161 @@ def test_protected_trade_create_and_lifecycle_logs_trust_events(
         assert "not automatic payout" in meta["boundary_note"]
 
 
+
+def test_deferred_credit_requires_seller_risk_acceptance_before_release(
+    client: TestClient,
+    override_current_user_user,
+    seed_clan_member_membership,
+    seed_user2_non_member,
+):
+    create_res = client.post(
+        "/protected-trades",
+        json={
+            "clan_id": 1,
+            "participant_role": "seller",
+            "buyer_user_id": 2,
+            "item_title": "One carton of provisions",
+            "terms_summary": "Seller may release the goods before the buyer pays.",
+            "amount": "18000.00",
+            "currency": "NGN",
+            "meta": {
+                "source": "pytest",
+                "quantity": "1 carton",
+                "payment_timing": "deferred_credit",
+                "deferred_credit": True,
+                "merchant_verification_relevant": True,
+            },
+        },
+    )
+    assert create_res.status_code == 201, create_res.text
+    trade_id = create_res.json()["id"]
+
+    with SessionLocal() as db:
+        trade = db.get(ProtectedTradeRecord, trade_id)
+        seller = db.get(User, 1)
+        buyer = db.get(User, 2)
+        assert trade is not None
+        assert seller is not None
+        assert buyer is not None
+
+        add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="terms.agreed",
+                note="Buyer accepted the release-before-payment terms.",
+            ),
+            current_user=buyer,
+        )
+
+        with pytest.raises(ValueError, match="check the buyer and explicitly accept the credit risk"):
+            add_trade_event(
+                db,
+                trade=trade,
+                payload=ProtectedTradeEventIn(
+                    event_type="release.recorded",
+                    note="Seller tried to release before accepting the risk.",
+                ),
+                current_user=seller,
+            )
+
+        with pytest.raises(PermissionError, match="Only the seller"):
+            add_trade_event(
+                db,
+                trade=trade,
+                payload=ProtectedTradeEventIn(
+                    event_type="credit.risk_accepted",
+                    note="Buyer cannot accept the seller's risk.",
+                    meta={
+                        "seller_accepts_credit_risk": True,
+                        "risk_decision_basis": "known_buyer",
+                    },
+                ),
+                current_user=buyer,
+            )
+
+        with pytest.raises(ValueError, match="explicitly accept"):
+            add_trade_event(
+                db,
+                trade=trade,
+                payload=ProtectedTradeEventIn(
+                    event_type="credit.risk_accepted",
+                    note="Incomplete seller decision.",
+                    meta={"risk_decision_basis": "trustslip_checked"},
+                ),
+                current_user=seller,
+            )
+
+        with pytest.raises(ValueError, match="only for release before payment"):
+            add_trade_event(
+                db,
+                trade=trade,
+                payload=ProtectedTradeEventIn(
+                    event_type="credit.risk_accepted",
+                    note="Seller decision omitted the Merchant Verification scope.",
+                    meta={
+                        "seller_accepts_credit_risk": True,
+                        "risk_decision_basis": "known_buyer",
+                    },
+                ),
+                current_user=seller,
+            )
+
+        add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="credit.risk_accepted",
+                note="Seller knows the buyer or checked available Merchant Verification evidence and accepts the risk.",
+                meta={
+                    "seller_accepts_credit_risk": True,
+                    "risk_decision_basis": "known_or_merchant_verification_checked",
+                    "merchant_verification_scope": "release_before_payment",
+                    "gsn_guarantees_repayment": False,
+                },
+            ),
+            current_user=seller,
+        )
+        assert trade.status == "credit_risk_accepted"
+
+        add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="release.recorded",
+                note="Seller released the goods on agreed credit.",
+            ),
+            current_user=seller,
+        )
+        assert trade.status == "released"
+
+        add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="receipt.confirmed",
+                note="Buyer confirmed receipt.",
+            ),
+            current_user=buyer,
+        )
+
+        events = (
+            db.query(ProtectedTradeEvent)
+            .filter(ProtectedTradeEvent.trade_id == trade_id)
+            .order_by(ProtectedTradeEvent.id.asc())
+            .all()
+        )
+        detail = trade_to_dict(trade, events=events)
+        assert detail["status"] == "received"
+        assert detail["payment_status"] == "not_started"
+        assert detail["derived_outcome_state"] == "MUTUALLY_CONFIRMED"
+        assert [event["event_type"] for event in detail["events"]][-3:] == [
+            "protected_trade.credit.risk_accepted",
+            "protected_trade.release.recorded",
+            "protected_trade.receipt.confirmed",
+        ]
+
+
 def test_protected_trade_rejects_unsupported_event_type(
     client: TestClient,
     override_current_user_user,

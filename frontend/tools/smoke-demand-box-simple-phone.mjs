@@ -1150,7 +1150,7 @@ async function verifyViewport(browser, baseURL, viewport) {
     await buyerProductSummary.getByRole("button", { name: "Buy now", exact: true }).click();
     assert(apiCalls.sellerContactGets === 2, "Buy now repeated seller resolution instead of reusing the validated buyer conversation.");
     await buyerConversation.locator('[data-gsn-demand-trade-steps="open"]').waitFor();
-    assert(await buyerConversation.getByText("Agree, pay, verify", { exact: true }).isVisible(), "Buy now did not focus Trade Records inside the buyer's GSN conversation.");
+    assert(await buyerConversation.getByText("Agree, pay, finish", { exact: true }).isVisible(), "Buy now did not focus Trade Records inside the buyer's GSN conversation.");
   } finally {
     Object.assign(buyerRequest, originalBuyerRequest);
   }

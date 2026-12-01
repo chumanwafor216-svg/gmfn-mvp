@@ -368,6 +368,7 @@ function purchaseContinuationStageLabel(value: unknown): string {
     payment_claimed: "Buyer reported payment",
     payment_under_review: "Payment report under seller review",
     payment_received: "Seller acknowledged receipt",
+    credit_risk_accepted: "Seller accepted release-before-payment risk",
     release_pending: "Fulfilment release requested",
     released: "Seller recorded fulfilment release",
     received: "Buyer confirmed receipt",
