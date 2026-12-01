@@ -198,6 +198,18 @@ assertContains(
   /visibleMarketNeeds = marketplaceNeedRows\.slice\(0, isCompact \? 1 : 4\)[\s\S]*?marketplace\.front\.need-provider[\s\S]*?\.open-shop[\s\S]*?\.buy-now[\s\S]*?\.chat[\s\S]*?data-gmfn-debug-id="marketplace\.front\.needs-queues"[\s\S]*?marketplace\.front\.needs\.all-requests[\s\S]*?marketplace\.front\.needs\.my-requests/,
   "Marketplace mobile Demand Box must keep one concise request, real queue links, and Open shop, Buy now, and Chat actions."
 );
+assertContains(
+  marketplaceFile,
+  marketplaceSource,
+  /marketplaceLiveCardTitleStyle[\s\S]*?whiteSpace: isCompact \? "nowrap" : "normal"[\s\S]*?data-gmfn-debug-id="marketplace\.front\.needs-title"[\s\S]*?minWidth: 104[\s\S]*?debugId="marketplace\.front\.needs\.my-requests"[\s\S]*?color: "#173750"[\s\S]*?fontWeight: 950/,
+  "Marketplace phone Demand Box must keep its title intact and render the inactive My requests tab with readable dark text."
+);
+assertContains(
+  marketplaceFile,
+  marketplaceSource,
+  /hiddenNeedProviderMatches\.length && isCompact[\s\S]*?to=\{demandBoxAllRequestsPath\}[\s\S]*?debugId="marketplace\.front\.needs\.more-matches"[\s\S]*?data-gmfn-debug-id="marketplace\.progressive-tools"[\s\S]*?<StableDisclosureSummary[\s\S]*?marketplace\.progressive-tools\.phone-toggle/,
+  "Marketplace phone must hand extra matches back to DemandBox and keep secondary tools collapsed until requested."
+);
 
 assertContains(
   demandBoxFile,

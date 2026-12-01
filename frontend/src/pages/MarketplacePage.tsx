@@ -4007,10 +4007,11 @@ function marketplaceLiveRowStyle(isCompact: boolean): React.CSSProperties {
 function marketplaceLiveCardTitleStyle(isCompact: boolean): React.CSSProperties {
   return {
     color: "#07172C",
-    fontSize: isCompact ? 17 : 19,
+    fontSize: isCompact ? 16 : 19,
     fontWeight: 1000,
     lineHeight: 1.12,
-    overflowWrap: "break-word",
+    overflowWrap: isCompact ? "normal" : "break-word",
+    whiteSpace: isCompact ? "nowrap" : "normal",
   };
 }
 
@@ -9816,11 +9817,22 @@ export default function MarketplacePage() {
               style={{
                 display: "grid",
                 gridTemplateColumns: "minmax(0, 1fr) auto",
-                gap: 10,
+                gap: isCompact ? 8 : 10,
                 alignItems: "center",
+                minWidth: 0,
               }}
             >
-              <div style={{ minWidth: 0, display: "flex", gap: 10, alignItems: "center" }}>
+              <div
+                style={{
+                  minWidth: 0,
+                  display: "grid",
+                  gridTemplateColumns: isCompact
+                    ? "42px minmax(0, 1fr)"
+                    : "auto minmax(0, 1fr)",
+                  gap: 10,
+                  alignItems: "center",
+                }}
+              >
                 {isCompact ? (
                   <span
                     aria-hidden="true"
@@ -9843,6 +9855,7 @@ export default function MarketplacePage() {
                     <div style={{ ...sectionLabel(), color: "#0B4EA2" }}>Needs</div>
                   ) : null}
                   <div
+                    data-gmfn-debug-id="marketplace.front.needs-title"
                     style={{
                       marginTop: isCompact ? 0 : 6,
                       ...marketplaceLiveCardTitleStyle(isCompact),
@@ -9866,8 +9879,8 @@ export default function MarketplacePage() {
                     stableHeight={42}
                     style={{
                       ...marketplaceInlineActionStyle("primary", false, true),
-                      minWidth: 116,
-                      padding: "8px 11px",
+                      minWidth: 104,
+                      padding: "8px 9px",
                       borderRadius: 14,
                       fontSize: 11.5,
                       ...authenticatedStaticNeonAction("cyanViolet"),
@@ -9929,6 +9942,8 @@ export default function MarketplacePage() {
                     border: 0,
                     borderRadius: 999,
                     background: "transparent",
+                    color: "#173750",
+                    fontWeight: 950,
                     fontSize: 12,
                   }}
                 >
@@ -10561,11 +10576,35 @@ export default function MarketplacePage() {
             </details>
           </div>
 
-          {hiddenNeedProviderMatches.length ? (
+          {hiddenNeedProviderMatches.length && isCompact ? (
+            <StableCtaLink
+              to={demandBoxAllRequestsPath}
+              debugId="marketplace.front.needs.more-matches"
+              stableHeight={44}
+              style={{
+                ...marketplaceLiveMarketCardStyle("matches", true),
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                padding: "10px 12px",
+                color: "#173750",
+                fontSize: 12.5,
+                fontWeight: 950,
+                textAlign: "left",
+              }}
+            >
+              <span>
+                {hiddenNeedProviderMatches.length} more possible match
+                {hiddenNeedProviderMatches.length === 1 ? "" : "es"}
+              </span>
+              <span aria-hidden="true">&rarr;</span>
+            </StableCtaLink>
+          ) : hiddenNeedProviderMatches.length ? (
             <div
               style={{
                 ...marketplaceLiveMarketCardStyle("matches", isCompact),
-                gridColumn: isCompact ? undefined : "1 / -1",
+                gridColumn: "1 / -1",
               }}
             >
               <div
@@ -10680,7 +10719,7 @@ export default function MarketplacePage() {
         ) : null}
 
         {isCompact ? (
-          <div
+          <details
             data-gmfn-debug-id="marketplace.progressive-tools"
             style={{
               marginTop: 10,
@@ -10692,25 +10731,17 @@ export default function MarketplacePage() {
               overflow: "hidden",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 10,
-                  display: "grid",
-                  placeItems: "center",
-                  color: "#16824A",
-                  background: "#E7F6EA",
-                }}
-              >
-                <MarketplaceGlyph name="spark" size={18} />
-              </span>
-              <div style={{ ...marketplaceLiveCardTitleStyle(true), fontSize: 16 }}>
-                More things you can do
-              </div>
-            </div>
+            <StableDisclosureSummary
+              debugId="marketplace.progressive-tools.phone-toggle"
+              stableHeight={44}
+              style={{
+                color: "#173750",
+                fontSize: 13.5,
+                fontWeight: 950,
+              }}
+            >
+              More things you can do
+            </StableDisclosureSummary>
             <div
               data-gmfn-debug-id="marketplace.progressive-actions"
               style={{
@@ -10781,7 +10812,7 @@ export default function MarketplacePage() {
                 </span>
               </StableButton>
             </div>
-          </div>
+          </details>
         ) : (        <details
           data-gmfn-debug-id="marketplace.progressive-tools"
           style={{

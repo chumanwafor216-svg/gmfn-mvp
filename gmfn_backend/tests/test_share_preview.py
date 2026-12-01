@@ -332,7 +332,7 @@ def test_share_shop_preview_exposes_open_graph_card(client, monkeypatch):
     assert 'property="og:title"' in res.text
     assert "Fresh rice bag | Ada Trust Shop | Open Shop" in res.text
     assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/open?product_id=3&amp;block=1" in res.text
-    assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/card.png?preview=open-shop-v3&amp;product_id=3&amp;block=1" in res.text
+    assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/card.png?preview=open-shop-v4&amp;product_id=3&amp;block=1" in res.text
     assert 'property="og:image:type" content="image/png"' in res.text
     assert "Tap Open Shop to view this item and current shop details." in res.text
     assert '<meta http-equiv="refresh" content="0;url=' in res.text
@@ -353,7 +353,7 @@ def test_share_shop_clean_open_preview_uses_single_action_and_default_attributio
     assert '<meta property="og:title" content="Open Shop" />' in res.text
     assert '<meta property="og:description" content="Click to open shop." />' in res.text
     assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/open" in res.text
-    assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/card.png?preview=open-shop-v3" in res.text
+    assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/card.png?preview=open-shop-v4" in res.text
     assert "https://pilot.gsn.example/shop/GMFN-U-SHARE?gsn_share=share_shop&amp;gsn_channel=whatsapp&amp;utm_source=gsn_shop_gallery" in res.text
     assert "gsn_shop_gallery#shop-diaries" not in res.text
     assert "Ada Trust Shop | Open Shop" not in res.text
@@ -497,10 +497,12 @@ def test_root_share_shop_card_keeps_static_storefront_as_primary_image(client, m
     res = client.get("/share/shop/GMFN-U-SHARE/card.png")
 
     assert res.status_code == 200
-    assert calls == [(660, 630)]
+    assert calls == [(1200, 630)]
     with Image.open(BytesIO(res.content)) as card:
         assert card.size == (1200, 630)
+        assert card.convert("RGB").getpixel((180, 250)) == (255, 0, 255)
         assert card.convert("RGB").getpixel((600, 250)) == (255, 0, 255)
+        assert card.convert("RGB").getpixel((1020, 250)) == (255, 0, 255)
 
 
 def test_approved_shopfront_poster_is_packaged_with_backend():

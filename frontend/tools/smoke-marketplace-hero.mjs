@@ -305,8 +305,21 @@ async function installApiMocks(page, baseURL) {
         )
       );
     }
-    if (/^\/marketplace\/requests\/\d+\/matches/.test(path)) {
-      return route.fulfill(json({ matches: [] }));
+    if (/^\/marketplace\/requests\/\d+\/supply-matches/.test(path)) {
+      return route.fulfill(
+        json({
+          matches: [
+            {
+              demand_id: 710,
+              shop_id: 410,
+              product_id: 510,
+              shop_name: "Apex Home Services",
+              product_title: "Appliance repair",
+              public_shop_path: "/shop/410/public",
+            },
+          ],
+        })
+      );
     }
     if (/^\/marketplace\/shops/.test(path)) {
       const clanId = Number(url.searchParams.get("clan_id") || 8);
@@ -573,6 +586,15 @@ async function run() {
       const needsAction = document.querySelector(
         '[data-cta-id="marketplace.job.add-need-shortcut"]'
       );
+      const needsTitle = document.querySelector(
+        '[data-gmfn-debug-id="marketplace.front.needs-title"]'
+      );
+      const myRequests = document.querySelector(
+        '[data-cta-id="marketplace.front.needs.my-requests"]'
+      );
+      const progressiveTools = document.querySelector(
+        '[data-gmfn-debug-id="marketplace.progressive-tools"]'
+      );
       const shopsAction = document.querySelector(
         '[data-cta-id="marketplace.job.find-people-services"]'
       );
@@ -606,6 +628,18 @@ async function run() {
             needsAction.getBoundingClientRect().top >=
               needsHeader.firstElementChild.getBoundingClientRect().bottom
         ),
+        needsTitleIntact: Boolean(
+          needsTitle &&
+            needsTitle.getBoundingClientRect().width >= 92 &&
+            needsTitle.scrollWidth <= needsTitle.clientWidth + 1 &&
+            getComputedStyle(needsTitle).whiteSpace === "nowrap"
+        ),
+        myRequestsReadable: Boolean(
+          myRequests && getComputedStyle(myRequests).color === "rgb(23, 55, 80)"
+        ),
+        progressiveToolsCollapsed: Boolean(
+          progressiveTools instanceof HTMLDetailsElement && !progressiveTools.open
+        ),
         shopsActionStacked: Boolean(
           shopsHeader &&
             shopsAction &&
@@ -630,6 +664,9 @@ async function run() {
       chikaResult.shopEntryCount !== 1 ||
       chikaResult.progressiveColumnCount !== 1 ||
       chikaResult.needsActionStacked ||
+      !chikaResult.needsTitleIntact ||
+      !chikaResult.myRequestsReadable ||
+      !chikaResult.progressiveToolsCollapsed ||
       !chikaResult.shopsActionStacked ||
       !chikaResult.suggestedActionStacked ||
       chikaResult.overflow.length

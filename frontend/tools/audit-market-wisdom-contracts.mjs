@@ -280,8 +280,14 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /async function shareLegacyLesson\(\)[\s\S]*?publicShopSocialPreviewUrl\(\{ gmfnId \}\)[\s\S]*?GSN SHOP - Products & Services[\s\S]*?shopProductsLink[\s\S]*?GSN Legacy: \$\{legacyLesson\.title\}[\s\S]*?Today's message: \$\{legacyLesson\.mainIdea\}[\s\S]*?Try this today: \$\{legacyLesson\.action\}[\s\S]*?Shared from GSN Legacy - Bridging the Gap\.[\s\S]*?Your Shop link was not added because your GSN ID is not ready/,
-  "Legacy sharing must lead with the member's real public GSN Shop poster and Products & Services link, then carry the self-contained daily message and action, without inventing a shop link when the GSN ID is unavailable."
+  /async function shareLegacyLesson\(\)[\s\S]*?publicShopSocialPreviewUrl\(\{ gmfnId \}\)[\s\S]*?Click the shop card to open Products & Services\.[\s\S]*?GSN Legacy: \$\{legacyLesson\.title\}[\s\S]*?Today's message: \$\{legacyLesson\.mainIdea\}[\s\S]*?Try this today: \$\{legacyLesson\.action\}[\s\S]*?const fallbackShareText = \[[\s\S]*?Click here to open Products & Services:[\s\S]*?shopProductsLink[\s\S]*?text: shareText[\s\S]*?url: shopProductsLink[\s\S]*?const copyText = fallbackShareText[\s\S]*?Your Shop link was not added because your GSN ID is not ready/,
+  "Legacy native sharing must send one preview URL through the URL field, keep raw URLs out of the message text, and retain one openable fallback link only for copy or direct WhatsApp fallback."
+);
+
+assertNotContains(
+  "frontend/src/pages/DashboardPage.tsx",
+  /const shareText = \[[\s\S]{0,180}?shopProductsLink\s*,/,
+  "Legacy native share text must not repeat the shop URL that is already supplied through navigator.share URL."
 );
 
 assertContains(

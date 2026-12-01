@@ -6171,12 +6171,20 @@ export default function DashboardPage() {
       ? publicShopSocialPreviewUrl({ gmfnId })
       : "";
     const shareText = [
-      shopProductsLink ? "GSN SHOP - Products & Services" : "",
-      shopProductsLink,
+      shopProductsLink
+        ? "Click the shop card to open Products & Services."
+        : "",
       `GSN Legacy: ${legacyLesson.title}`,
       `Today's message: ${legacyLesson.mainIdea}`,
       `Try this today: ${legacyLesson.action}`,
       "Shared from GSN Legacy - Bridging the Gap.",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    const fallbackShareText = [
+      shopProductsLink ? "Click here to open Products & Services:" : "",
+      shopProductsLink,
+      shareText,
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -6198,7 +6206,7 @@ export default function DashboardPage() {
         );
         return;
       }
-      const copyText = shareText;
+      const copyText = fallbackShareText;
       if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(copyText);
         setLegacyShareStatus(

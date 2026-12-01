@@ -8400,3 +8400,33 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Shop, Spotlight and Private Vault purchase continuations were traced rather than broadly redesigned. Their existing concise confirmation -> private DemandBox conversation -> Trade Record sequence and protected access contracts passed focused audits, so changing them would have added transaction risk without evidence of a simpler safe contract.
 - Passing evidence: DemandBox browser smoke at 360x780, 390x844 and 430x932 including text, voice, private visibility and no horizontal overflow; Loan Support phone smoke; Finance phone smoke at 360x780 and 390x844; announcement-composer, DemandBox front package, Marketplace Support, loans actions, phone simplicity, Marketplace actions, Marketplace DemandBox ownership, Finance front package, Finance actions and Vault integrity audits; production TypeScript/Vite build (354 modules); and `git diff --check`.
 - Unabated truth: this is a focused simplification of the highest-risk journeys, not proof that every screen in the application is now equally simple. Physical-phone acceptance is still required for announcement recording, DemandBox voice/privacy, Loan Support, guarantor decisions and Finance on low-end Android devices. No backend schema, payment custody, transaction permission, push, merge or deployment was changed. Work remains local on `codex/app-wide-concise-journeys-20261201` until the product owner explicitly requests deployment.
+
+## 2026-12-01 - Legacy share single-link and sharp shop preview
+
+- Legacy native sharing now sends the Products & Services address only through the Web Share `url` field. The message text says `Click the shop card to open Products & Services` and no longer repeats the raw address, preventing WhatsApp from showing the same destination as both a preview card and a second visible link.
+- Clipboard and direct-WhatsApp fallbacks still include exactly one raw address because those paths cannot open a destination that is absent from the copied text.
+- The public shop preview card now uses the approved storefront artwork across the full 1200x630 Open Graph canvas instead of enlarging a small poster inside dark side panels. A restrained sharpness pass improves legibility without changing the approved artwork.
+- Preview cache version advanced from `open-shop-v3` to `open-shop-v4` so WhatsApp requests the corrected card rather than retaining the previous cached image.
+- Passing evidence: five focused backend preview tests, Market Wisdom contract audit, share-tag actions audit, TypeScript/Vite production build (354 modules), and `git diff --check`.
+- Unabated truth: the approved source poster is 430x414, so software sharpening cannot create genuine high-resolution detail. The full-bleed render is materially clearer, but a true HD source asset is required for perfect large-screen sharpness.
+- This work is local only on `codex/legacy-single-link-sharp-preview-20261201`. It has not been committed, pushed, promoted to `main`, or deployed because deployment requires explicit product-owner approval.
+
+## 2026-12-01 - DemandBox compact-form alignment correction
+
+- The DemandBox create card, shared voice/text composer, default community row and `Add details` disclosure are now explicitly bounded to the available phone width with `min-width: 0`, `max-width: 100%` and border-box sizing.
+- The long community name and the disclosure badge now use mobile-safe two-column grids. The community name truncates inside its own column, while `Change` and `Optional` remain fully visible instead of being pushed beyond the right edge.
+- The shared voice/text composer now owns a full-width, shrinkable box and textarea contract, preventing its intrinsic content from widening the DemandBox grid.
+- The phone smoke now checks the composer, community row and details summary before expansion and fails if any row sits outside the form or develops horizontal scroll.
+- Verification passed at 360x780, 390x844 and 430x932, plus the DemandBox front-package audit, TypeScript/Vite production build (354 modules), and `git diff --check`.
+- This alignment correction is local only. It has not been committed, pushed, promoted to `main`, or deployed because deployment requires explicit product-owner approval.
+
+## 2026-12-01 - Marketplace phone Demand Box alignment and concision
+
+- The Marketplace Demand Box header no longer lets the inline `Post a need` action squeeze the title into broken fragments such as `Deman / d Box`. The icon/title area now uses a bounded mobile grid, a slightly smaller fixed-line title, and a narrower action footprint while preserving the existing canonical DemandBox route.
+- The inactive `My requests` queue tab now has explicit dark navy text and strong weight instead of inheriting an unreadable pale/white action colour on the light tab background.
+- Extra provider matches no longer expand into another stack of cards on the phone front. They use one compact count handoff to the full DemandBox queue; desktop keeps the existing provider-match detail.
+- `More things you can do` is now a closed phone disclosure. Its existing `Support members` and `Share a resource` actions remain available after tap, reducing the first-surface page length without deleting or merging workflows.
+- The Marketplace phone smoke now verifies an intact non-overflowing Demand Box title, readable inactive-tab colour, and a closed secondary-tools disclosure. Its stale match fixture was corrected to mock the real `/supply-matches` endpoint so the existing Open shop / Buy now / Chat row is genuinely exercised.
+- Verification passed: Marketplace front-package audit, the new 390x844 and 457x915 layout/contrast/disclosure smoke assertions, TypeScript/Vite production build (354 modules), and `git diff --check`.
+- Unabated truth: the broader `smoke:marketplace-hero` script proceeds through these corrected phone checks but still fails later in its pre-existing Pillar-of-Hope directory scenario because the transient empty-directory text disappears after the directory state refreshes. The unrelated broad button-stability audit also has existing pattern failures across several untouched files. Neither is represented as fully passing.
+- This work is local only. It has not been committed, pushed, promoted to `main`, or deployed because deployment requires explicit product-owner approval.

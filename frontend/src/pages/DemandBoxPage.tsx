@@ -489,6 +489,10 @@ function demandCreateCardStyle(isCompact: boolean): React.CSSProperties {
       "radial-gradient(circle at 8% 2%, rgba(111,216,255,0.22) 0%, rgba(111,216,255,0) 28%), radial-gradient(circle at 96% 24%, rgba(190,105,255,0.14) 0%, rgba(190,105,255,0) 30%), linear-gradient(180deg, rgba(255,255,255,0.998) 0%, rgba(239,246,255,0.994) 100%)"
     ),
     padding: isCompact ? 10 : 24,
+    width: "100%",
+    minWidth: 0,
+    maxWidth: "100%",
+    boxSizing: "border-box",
     borderRadius: isCompact ? 22 : 32,
     border: "2px solid rgba(112,217,255,0.88)",
     boxShadow:
@@ -4923,6 +4927,10 @@ export default function DemandBoxPage() {
           data-gsn-demand-create-form="simple"
           style={{
             marginTop: isCompact ? 8 : 18,
+            width: "100%",
+            minWidth: 0,
+            maxWidth: "100%",
+            boxSizing: "border-box",
             display: "grid",
             gridTemplateColumns: "1fr",
             gap: isCompact ? 10 : 18,
@@ -4966,22 +4974,25 @@ export default function DemandBoxPage() {
                   data-gsn-demand-default-audience="true"
                   style={{
                     marginTop: 9,
+                    width: "100%",
                     minWidth: 0,
+                    maxWidth: "100%",
+                    boxSizing: "border-box",
                     minHeight: 42,
                     padding: "8px 11px",
                     borderRadius: 14,
                     border: "1px solid rgba(79,139,211,0.18)",
                     background: "rgba(255,255,255,0.76)",
                     color: "#31506D",
-                    display: "flex",
+                    display: "grid",
+                    gridTemplateColumns: "minmax(0, 1fr) auto",
                     alignItems: "center",
-                    justifyContent: "space-between",
                     gap: 10,
                     fontSize: 12.5,
                     fontWeight: 850,
                   }}
                 >
-                  <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <span style={{ display: "block", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {visibilityScope === DEMAND_VISIBILITY_PROTECTED
                       ? "Private - one community member"
                       : "Community - " + currentMarketplaceName}
@@ -4996,7 +5007,10 @@ export default function DemandBoxPage() {
                 onToggle={(event) => setDemandDetailsOpen(event.currentTarget.open)}
                 style={{
                   ...detailsShell(),
+                  width: "100%",
                   minWidth: 0,
+                  maxWidth: "100%",
+                  boxSizing: "border-box",
                   gridColumn: isCompact ? "auto" : "1 / span 2",
                   order: 2,
                   borderRadius: 20,
@@ -5005,20 +5019,34 @@ export default function DemandBoxPage() {
                 }}
               >
                 <StableDisclosureSummary
-                  style={{ ...detailsSummary(), padding: "0 14px" }}
+                  style={{
+                    ...detailsSummary(),
+                    width: "100%",
+                    minWidth: 0,
+                    maxWidth: "100%",
+                    boxSizing: "border-box",
+                    padding: isCompact ? "0 12px" : "0 14px",
+                    display: "grid",
+                    gridTemplateColumns: "minmax(0, 1fr) auto",
+                  }}
                   stableHeight={58}
                   debugId="demand-box.more-options"
                 >
-                  <span>Add details</span>
+                  <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    Add details
+                  </span>
                   <span
                     style={{
-                      padding: "5px 10px",
+                      maxWidth: "100%",
+                      justifySelf: "end",
+                      padding: isCompact ? "5px 8px" : "5px 10px",
                       borderRadius: 999,
                       color: "#3F5570",
                       background: "#EDF4FC",
                       border: "1px solid rgba(79,139,211,0.18)",
-                      fontSize: 12,
+                      fontSize: isCompact ? 11 : 12,
                       fontWeight: 900,
+                      whiteSpace: "nowrap",
                     }}
                   >
                     Optional

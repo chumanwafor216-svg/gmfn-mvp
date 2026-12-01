@@ -96,6 +96,10 @@ export default function UnifiedVoiceTextComposer({
       data-debug-id={`${debugPrefix}.composer`}
       style={{
         position: "relative",
+        width: "100%",
+        minWidth: 0,
+        maxWidth: "100%",
+        boxSizing: "border-box",
         minHeight,
         padding: "16px 14px 76px",
         borderRadius: 24,
@@ -115,7 +119,10 @@ export default function UnifiedVoiceTextComposer({
           placeholder={placeholder}
           aria-label={textareaLabel}
           style={{
+            display: "block",
             width: "100%",
+            minWidth: 0,
+            maxWidth: "100%",
             minHeight: 78,
             maxHeight: 190,
             resize: "none",

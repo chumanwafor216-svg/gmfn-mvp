@@ -235,7 +235,7 @@ function assertNotContains(file, pattern, message) {
   ],
   [
     "src/lib/publicLinks.ts",
-    /publicShopShareCardPath[\s\S]*\/share\/shop\/\$\{encodeURIComponent\(ownerId\)\}\/card\.png\?preview=open-shop-v3[\s\S]*publicShopShareCardUrl/,
+    /publicShopShareCardPath[\s\S]*\/share\/shop\/\$\{encodeURIComponent\(ownerId\)\}\/card\.png\?preview=open-shop-v4[\s\S]*publicShopShareCardUrl/,
     "Public Shop picture sharing must use the existing dynamic storefront poster route.",
   ],
   [

@@ -448,7 +448,7 @@ export function publicShopSocialPreviewUrl(params: {
 export function publicShopShareCardPath(gmfnId: string): string {
   const ownerId = cleanText(gmfnId);
   return ownerId
-    ? `/share/shop/${encodeURIComponent(ownerId)}/card.png?preview=open-shop-v3`
+    ? `/share/shop/${encodeURIComponent(ownerId)}/card.png?preview=open-shop-v4`
     : "";
 }
 

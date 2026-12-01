@@ -17,7 +17,7 @@ from urllib.parse import quote, urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 from sqlalchemy.orm import Session
 
 from app.db.models import Clan, ClanInvite, ClanMembership, MarketplaceProduct, MarketplaceShop, ShopDiaryEntry, TrustSlip, User
@@ -43,7 +43,7 @@ SHOP_DIARY_ACTIVITY_LABELS = {
 PUBLIC_SHOP_DIARY_LIVE_HOURS = 24
 PUBLIC_API_ORIGIN = "https://gmfn-api.onrender.com"
 PUBLIC_VISIBILITY_MODES = ("community_visible", "public", "community")
-PUBLIC_SHOP_PREVIEW_VERSION = "open-shop-v3"
+PUBLIC_SHOP_PREVIEW_VERSION = "open-shop-v4"
 CARD_WIDTH = 1200
 CARD_HEIGHT = 630
 APPROVED_SHOPFRONT_POSTER_PATH = (
@@ -1188,12 +1188,13 @@ def _approved_shopfront_share_hero(size: tuple[int, int]) -> Optional[Image.Imag
     try:
         with Image.open(APPROVED_SHOPFRONT_POSTER_PATH) as source:
             prepared = ImageOps.exif_transpose(source).convert("RGB")
-            return ImageOps.fit(
+            fitted = ImageOps.fit(
                 prepared,
                 size,
                 method=Image.Resampling.LANCZOS,
                 centering=(0.5, 0.5),
-            ).convert("RGBA")
+            )
+            return ImageEnhance.Sharpness(fitted).enhance(1.18).convert("RGBA")
     except Exception:
         return None
 
@@ -1450,43 +1451,29 @@ def _draw_share_card_png(
     return out.getvalue()
 
 def _draw_public_shop_share_card_png(payload: dict[str, str]) -> bytes:
-    poster_size = (660, CARD_HEIGHT)
+    poster_size = (CARD_WIDTH, CARD_HEIGHT)
     poster = _approved_shopfront_share_hero(poster_size)
     if poster is None:
         poster = _draw_people_market_fallback(poster_size)
 
-    background = ImageOps.fit(
-        poster.convert("RGB"),
-        (CARD_WIDTH, CARD_HEIGHT),
-        method=Image.Resampling.LANCZOS,
-        centering=(0.5, 0.5),
-    ).filter(ImageFilter.GaussianBlur(24)).convert("RGBA")
-    background.alpha_composite(Image.new("RGBA", background.size, (3, 18, 34, 142)))
-
-    poster_left = (CARD_WIDTH - poster_size[0]) // 2
-    background.paste(poster, (poster_left, 0))
+    background = poster.convert("RGBA")
     draw = ImageDraw.Draw(background, "RGBA")
-    draw.rectangle((0, 0, poster_left, CARD_HEIGHT), fill=(3, 18, 34, 82))
-    draw.rectangle(
-        (poster_left + poster_size[0], 0, CARD_WIDTH, CARD_HEIGHT),
-        fill=(3, 18, 34, 82),
-    )
     draw.rounded_rectangle(
-        (poster_left + 18, 18, poster_left + 150, 70),
+        (18, 18, 150, 70),
         radius=26,
         fill=(247, 250, 255, 238),
     )
     draw.text(
-        (poster_left + 52, 33),
+        (52, 33),
         "GSN",
         font=_font(25, bold=True),
         fill="#B78321",
     )
 
     overlay_box = (
-        poster_left + 22,
+        28,
         456,
-        poster_left + poster_size[0] - 22,
+        CARD_WIDTH - 28,
         CARD_HEIGHT - 18,
     )
     draw.rounded_rectangle(

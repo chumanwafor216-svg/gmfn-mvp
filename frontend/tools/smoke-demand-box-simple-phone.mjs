@@ -969,17 +969,47 @@ async function verifyViewport(browser, baseURL, viewport) {
   assert(createVisuals.cardBackground.includes("linear-gradient"), "The approved light DemandBox card is missing.");
   assert(createVisuals.cardShadow !== "none", "The approved DemandBox card glow is missing.");
   const unifiedComposer = form.locator('[data-gsn-unified-voice-text-composer="true"]');
+  const defaultAudience = form.locator('[data-gsn-demand-default-audience="true"]');
+  const detailsSummary = page.locator('[data-cta-id="demand-box.more-options"]');
   const needField = page.getByLabel("What do you need?");
   const recorder = form.locator('[data-gsn-voice-note-recorder="true"]');
   const recordButton = page.getByRole("button", { name: "Record your need", exact: true });
   const categorySelect = form.getByLabel("Need type");
 
   assert(await unifiedComposer.isVisible(), "The shared text-and-voice composer is missing.");
+  assert(await defaultAudience.isVisible(), "The compact community audience row is missing.");
+  assert(await detailsSummary.isVisible(), "The Add details row is missing.");
   assert(await needField.isVisible(), "Written need field is missing.");
   assert(await recordButton.isVisible(), "The in-box microphone control is missing.");
   assert((await recorder.count()) === 1, "The embedded voice recorder is missing.");
   assert(!(await categorySelect.isVisible().catch(() => false)), "Need type leaked onto the concise first surface.");
   assert(!(await page.getByLabel("Area").isVisible().catch(() => false)), "Area leaked onto the concise first surface.");
+  const firstSurfaceGeometry = await form.evaluate((formNode) => {
+    const formRect = formNode.getBoundingClientRect();
+    const selectors = [
+      '[data-gsn-unified-voice-text-composer="true"]',
+      '[data-gsn-demand-default-audience="true"]',
+      '[data-cta-id="demand-box.more-options"]',
+    ];
+    return selectors.map((selector) => {
+      const node = formNode.querySelector(selector);
+      const rect = node?.getBoundingClientRect();
+      return {
+        selector,
+        left: rect?.left ?? 0,
+        right: rect?.right ?? 0,
+        inside:
+          Boolean(rect) &&
+          rect.left >= formRect.left - 1 &&
+          rect.right <= formRect.right + 1 &&
+          node.scrollWidth <= node.clientWidth + 1,
+      };
+    });
+  });
+  assert(
+    firstSurfaceGeometry.every((item) => item.inside),
+    `The concise DemandBox rows are not aligned inside the phone form: ${JSON.stringify(firstSurfaceGeometry)}`
+  );
 
   await page.locator('[data-cta-id="demand-box.more-options"]').click();
   assert(await needField.isVisible(), "Written need disappeared after opening Add details.");
