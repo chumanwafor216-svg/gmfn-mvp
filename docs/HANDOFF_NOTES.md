@@ -8583,3 +8583,13 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Validation passed: the focused unlisted Demand Box backend test, all eight protected-trade backend tests, the Demand Box front-package audit, and the full production TypeScript/Vite build.
 - Unabated truth: this closes the secure conversation-to-record handoff, not the separate completion/referral UX gap. That still needs the role-aware final conversation action mapped in the commerce gap document.
 - This implementation is not deployed. Deployment still requires the product owner's explicit request.
+
+## 2026-12-01 - Protected-trade conversation notice recovery
+
+- Corrected a split-write failure in the Demand Box private transaction conversation. A protected-trade event can save successfully even when its matching explanatory chat notice fails; the old message incorrectly told the person to retry the same transaction action after the lifecycle had already advanced.
+- The frontend now preserves the server-owned Trade Record event, stores only the missing conversation notice in a bounded seven-day browser queue, and tells the person not to repeat the payment, release, receipt or other transaction action.
+- Reopening the same request and trade shows one `Update conversation` recovery action. It retries only the missing notice with the original stable response identity and cannot call the protected-trade event endpoint.
+- Added focused Demand Box source-audit coverage that requires the bounded queue, notice-only retry and truthful warning, and rejects both an event call inside the repair function and the old `retry the same action` instruction.
+- Verification passed: `npm.cmd run audit:demand-box-front-package`, TypeScript/Vite production build (356 modules), and `git diff --check`.
+- Unabated truth: the pending notice queue is local to the same browser and does not move between phones. The canonical Trade Record event remains server-owned and will synchronize, but two-phone, interrupted-network and low-end Android proof is still pending.
+- This correction is not deployed. Deployment still requires the product owner's explicit request.

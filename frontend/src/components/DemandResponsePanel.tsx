@@ -77,6 +77,71 @@ type DemandResponsePanelProps = {
   onUnreadChanged?: () => void;
 };
 
+type PendingTradeConversationNotice = {
+  requestId: number;
+  tradeId: number;
+  authorUserId: number;
+  recipientUserId: number;
+  supplyProductId: number;
+  supplyShopId: number;
+  eventType: string;
+  text: string;
+  clientResponseId: string;
+  createdAt: number;
+};
+
+const PENDING_TRADE_CONVERSATION_NOTICE_KEY = "gsn:demand-trade-conversation-notices:v1";
+const PENDING_TRADE_CONVERSATION_NOTICE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function storedTradeConversationNotices(): PendingTradeConversationNotice[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(PENDING_TRADE_CONVERSATION_NOTICE_KEY) || "[]");
+    if (!Array.isArray(parsed)) return [];
+    const oldestAllowed = Date.now() - PENDING_TRADE_CONVERSATION_NOTICE_MAX_AGE_MS;
+    return parsed.filter((item): item is PendingTradeConversationNotice => (
+      Number(item?.requestId || 0) > 0 &&
+      Number(item?.tradeId || 0) > 0 &&
+      Number(item?.authorUserId || 0) > 0 &&
+      String(item?.eventType || "").trim().length > 0 &&
+      String(item?.text || "").trim().length > 0 &&
+      String(item?.clientResponseId || "").trim().length > 0 &&
+      Number(item?.createdAt || 0) >= oldestAllowed
+    ));
+  } catch {
+    return [];
+  }
+}
+
+function saveTradeConversationNotices(notices: PendingTradeConversationNotice[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      PENDING_TRADE_CONVERSATION_NOTICE_KEY,
+      JSON.stringify(notices.slice(-20))
+    );
+  } catch {
+    // The saved Trade Record remains authoritative when local recovery storage is unavailable.
+  }
+}
+
+function queueTradeConversationNotice(notice: PendingTradeConversationNotice) {
+  const next = storedTradeConversationNotices().filter(
+    (item) => item.clientResponseId !== notice.clientResponseId
+  );
+  next.push(notice);
+  saveTradeConversationNotices(next);
+  return next;
+}
+
+function clearTradeConversationNotice(clientResponseId: string) {
+  const next = storedTradeConversationNotices().filter(
+    (item) => item.clientResponseId !== clientResponseId
+  );
+  saveTradeConversationNotices(next);
+  return next;
+}
+
 function preparedTradeAmount(unitPrice: unknown, quantity: unknown): string {
   const numericPrice = Number(String(unitPrice ?? "").replace(/,/g, "").trim());
   const numericQuantity = Number(quantity || 0);
@@ -304,6 +369,9 @@ export default function DemandResponsePanel({
   const [protectedTrades, setProtectedTrades] = useState<ProtectedTradeRecord[]>([]);
   const [tradeStateAccess, setTradeStateAccess] = useState<"loading" | "available" | "uncertain">("loading");
   const [refreshingTradeState, setRefreshingTradeState] = useState(false);
+  const [pendingTradeConversationNotices, setPendingTradeConversationNotices] = useState<PendingTradeConversationNotice[]>([]);
+  const [repairingTradeConversationNotice, setRepairingTradeConversationNotice] = useState("");
+  const [tradeConversationRepairNotice, setTradeConversationRepairNotice] = useState("");
   const [conversationAccess, setConversationAccess] = useState<
     "loading" | "available" | "unavailable"
   >("loading");
@@ -585,17 +653,23 @@ export default function DemandResponsePanel({
 
   async function createTradeConversationResponse(
     text: string,
-    clientResponseId: string
+    clientResponseId: string,
+    target: {
+      recipientUserId?: number;
+      supplyProductId?: number;
+      supplyShopId?: number;
+    } = {}
   ) {
-    if (isOwner && !activePeerUserId) {
+    const targetRecipientUserId = Number(target.recipientUserId || activePeerUserId || 0);
+    if (isOwner && !targetRecipientUserId) {
       throw new Error("The seller conversation is not selected. Reopen the correct private conversation and try again.");
     }
     const payload = {
       text,
       client_response_id: clientResponseId,
-      recipient_user_id: isOwner ? activePeerUserId : undefined,
-      supply_product_id: isOwner && supplyProductId ? supplyProductId : undefined,
-      supply_shop_id: isOwner && supplyShopId ? supplyShopId : undefined,
+      recipient_user_id: isOwner ? targetRecipientUserId : undefined,
+      supply_product_id: isOwner && Number(target.supplyProductId || supplyProductId || 0) ? Number(target.supplyProductId || supplyProductId) : undefined,
+      supply_shop_id: isOwner && Number(target.supplyShopId || supplyShopId || 0) ? Number(target.supplyShopId || supplyShopId) : undefined,
       show_sender_photo: false,
     };
     try {
@@ -741,6 +815,9 @@ export default function DemandResponsePanel({
     matchedTradeStatus === "payment_received" || creditRiskAccepted;
   const fulfilmentRecorded = ["released", "received", "not_received", "disputed"].includes(matchedTradeStatus);
   const mutuallyConfirmed = matchedDerivedOutcome === "MUTUALLY_CONFIRMED";
+  const matchedPendingTradeConversationNotice = pendingTradeConversationNotices.find(
+    (notice) => Number(notice.tradeId) === Number(matchedProtectedTrade?.id || 0)
+  ) || null;
   const payoutDetailsPath = withCommunityQuery(APP_ROUTES.PAYOUT_DETAILS, communityId);
   const merchantVerificationPath = withCommunityQuery(APP_ROUTES.MERCHANT_VERIFY, communityId);
   const completedShopRootUrl = transactionContext?.shopPath ? publicShopRootUrl(transactionContext.shopPath) : "";
@@ -749,6 +826,18 @@ export default function DemandResponsePanel({
   const completedProductShareUrl = completedShopOwnerId && supplyProductId
     ? publicShopBlockUrl({ gmfnId: completedShopOwnerId, productId: supplyProductId, clanId: communityId || undefined })
     : "";
+
+  useEffect(() => {
+    if (!currentUserId || !requestId) {
+      setPendingTradeConversationNotices([]);
+      return;
+    }
+    setPendingTradeConversationNotices(
+      storedTradeConversationNotices().filter(
+        (notice) => notice.authorUserId === currentUserId && notice.requestId === requestId
+      )
+    );
+  }, [currentUserId, requestId]);
 
   useEffect(() => {
     if (!tradeContextAvailable) {
@@ -1265,6 +1354,12 @@ export default function DemandResponsePanel({
     setRecordingAgreementTradeId(tradeId);
     setError("");
     let stageSaved = false;
+    const conversationClientResponseId = stableTradeConversationKey(
+      "demand-protected-trade-stage",
+      requestId,
+      tradeId,
+      eventType
+    );
     try {
       const expectedByEvent: Record<string, { status?: string; payment?: string; release?: string; receipt?: string; dispute?: string }> = {
         "payment.claimed": { status: "payment_claimed", payment: "claimed" },
@@ -1302,26 +1397,70 @@ export default function DemandResponsePanel({
       stageSaved = true;
       await createTradeConversationResponse(
         conversationText,
-        stableTradeConversationKey(
-          "demand-protected-trade-stage",
-          requestId,
-          tradeId,
-          eventType
-        )
+        conversationClientResponseId
       );
       const items = await listProtectedTrades({ limit: 50 });
       setProtectedTrades(Array.isArray(items) ? items : []);
       stickToLatestRef.current = true;
       await load();
     } catch (err: any) {
-      setError(
-        stageSaved
-          ? "This Trade Record step was saved, but its conversation update could not be completed. Reopen this conversation and retry the same action only."
-          : String(err?.message || "Trade Record step could not be recorded.")
-      );
+      if (stageSaved) {
+        const queued = queueTradeConversationNotice({
+          requestId,
+          tradeId,
+          authorUserId: currentUserId,
+          recipientUserId: isOwner ? Number(activePeerUserId || 0) : 0,
+          supplyProductId: Number(supplyProductId || 0),
+          supplyShopId: Number(supplyShopId || 0),
+          eventType,
+          text: conversationText,
+          clientResponseId: conversationClientResponseId,
+          createdAt: Date.now(),
+        });
+        setPendingTradeConversationNotices(
+          queued.filter((notice) => notice.authorUserId === currentUserId && notice.requestId === requestId)
+        );
+        setTradeConversationRepairNotice("Your Trade Record action was saved. The matching conversation update is still pending. Do not repeat the transaction action.");
+        setError("");
+        try {
+          const items = await listProtectedTrades({ limit: 50 });
+          setProtectedTrades(Array.isArray(items) ? items : []);
+          await load();
+        } catch {
+          // The queued notice and saved Trade Record remain available for recovery.
+        }
+      } else {
+        setError(String(err?.message || "Trade Record step could not be recorded."));
+      }
     } finally {
       recordingTradeRef.current = 0;
       setRecordingAgreementTradeId(0);
+    }
+  }
+
+  async function repairTradeConversationUpdate(notice: PendingTradeConversationNotice) {
+    if (repairingTradeConversationNotice) return;
+    setRepairingTradeConversationNotice(notice.clientResponseId);
+    setError("");
+    setTradeConversationRepairNotice("Updating the conversation. The saved transaction action will not be repeated.");
+    try {
+      await createTradeConversationResponse(notice.text, notice.clientResponseId, {
+        recipientUserId: notice.recipientUserId,
+        supplyProductId: notice.supplyProductId,
+        supplyShopId: notice.supplyShopId,
+      });
+      const remaining = clearTradeConversationNotice(notice.clientResponseId);
+      setPendingTradeConversationNotices(
+        remaining.filter((item) => item.authorUserId === currentUserId && item.requestId === requestId)
+      );
+      setTradeConversationRepairNotice("Conversation updated. Your transaction action was not repeated.");
+      stickToLatestRef.current = true;
+      await load();
+    } catch (err: any) {
+      setTradeConversationRepairNotice("Your Trade Record action remains saved. The conversation update is still waiting for a better connection.");
+      setError(String(err?.message || "The conversation could not be updated yet."));
+    } finally {
+      setRepairingTradeConversationNotice("");
     }
   }
   function scrollToLatest() {
@@ -2379,6 +2518,34 @@ export default function DemandResponsePanel({
                   </div>
                 ) : (
                   <>
+                {matchedPendingTradeConversationNotice ? (
+                  <div
+                    data-gsn-demand-trade-conversation-repair="pending"
+                    role="status"
+                    style={{ display: "grid", gap: 7, padding: 10, borderRadius: 13, background: "#FFF8E8", border: "1px solid rgba(214,170,69,0.38)" }}
+                  >
+                    <strong style={{ color: "#6E4D0A", fontSize: 12.5 }}>Your transaction action is saved</strong>
+                    <span style={{ color: "#665A43", fontSize: 11, lineHeight: 1.4 }}>
+                      GSN still needs to add the matching update to this conversation. Do not repeat payment, release, receipt, or another transaction action.
+                    </span>
+                    <SecondaryButton
+                      type="button"
+                      onClick={() => void repairTradeConversationUpdate(matchedPendingTradeConversationNotice)}
+                      busy={repairingTradeConversationNotice === matchedPendingTradeConversationNotice.clientResponseId}
+                      busyLabel="Updating"
+                      debugId={`demand-box.response.${requestId}.trade-conversation.repair`}
+                      data-gsn-demand-trade-conversation-repair-action="notice-only"
+                      stableHeight={40}
+                      style={{ borderRadius: 11, fontSize: 11.5 }}
+                    >
+                      Update conversation
+                    </SecondaryButton>
+                  </div>
+                ) : tradeConversationRepairNotice ? (
+                  <div data-gsn-demand-trade-conversation-repair="complete" role="status" style={{ color: "#17663D", fontSize: 11.5, fontWeight: 850, lineHeight: 1.4 }}>
+                    {tradeConversationRepairNotice}
+                  </div>
+                ) : null}
                 {(!matchedProtectedTrade?.id || matchedTradeStatus === "amendment_requested") && !isOwner ? (
                   <div style={{ display: "grid", gap: 7 }}>
                     <PrimaryButton

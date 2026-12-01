@@ -92,7 +92,9 @@ The branch now reloads the saved Trade Record when the conversation opens, every
 
 Immediate action locks reduce duplicate taps. Listed and unlisted Trade Record retries reuse the saved record where the same source context already exists. Seller payment details and agreement cards use stable retry identities. If the saved agreement exists but its current chat card is missing, the seller receives one `Send agreement card` recovery action rather than another record-creation path.
 
-This is code-corrected, not physically proven. Browser-kill recovery, slow-network replay, two-phone synchronization and low-end Android behavior still require recorded testing. The matched-product reuse check is application-level because its source demand identifier remains in metadata; simultaneous first-create race safety is not yet enforced by a database uniqueness constraint. No push-notification guarantee exists.
+Protected-trade stage changes now also distinguish the canonical event from its explanatory conversation notice. If the event saves but the matching conversation message fails after retry, GSN keeps the saved event, queues only the missing notice in the same browser, and warns the person not to repeat the payment, release, receipt or other transaction action. Reopening the same conversation shows one `Update conversation` recovery action. That action reuses the original stable response identity and writes only the missing notice; it cannot submit another protected-trade event.
+
+This is code-corrected, not physically proven. Browser-kill recovery, slow-network replay, two-phone synchronization and low-end Android behavior still require recorded testing. The queued missing notice is local to the same browser for up to seven days and does not transfer to another device; the canonical Trade Record event does transfer because it is server-owned. The matched-product reuse check is application-level because its source demand identifier remains in metadata; simultaneous first-create race safety is not yet enforced by a database uniqueness constraint. No push-notification guarantee exists.
 
 ## Root causes
 

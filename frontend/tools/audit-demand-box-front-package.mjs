@@ -207,6 +207,10 @@ forbidPattern(responsePanelSource, responsePanelFile, /data-gsn-demand-account-r
   [/Merchant Verification: buying on credit[\s\S]*?merchant_verification_scope: "release_before_payment"[\s\S]*?data-gsn-demand-credit-tracking="shared-merchant-desk"/, "Merchant Verification must stay limited to release-before-payment risk and reuse the shared desk for goods tracking"],
   [/const completedShopShareUrl = completedShopOwnerId \? completedShopRootUrl : "";[\s\S]*?if \(!url \|\| !isOwner \|\| !mutuallyConfirmed\)[\s\S]*?\{mutuallyConfirmed && completedShopShareUrl && !completionReferralDismissed \? \([\s\S]*?data-gsn-demand-referral-finish="available"/, "the completion share finish must require the buyer, a derived mutual outcome and a canonical public Shop owner"],
   [/data-gsn-demand-trade-finish="mutually-confirmed"[\s\S]*?data-gsn-demand-referral-finish="available"[\s\S]*?not a rating, recommendation, or GSN endorsement[\s\S]*?data-gsn-demand-referral-share="shop"[\s\S]*?Share this Shop[\s\S]*?data-gsn-demand-referral-share="product"[\s\S]*?Share this product\/service[\s\S]*?Not now/, "only a mutually completed buyer Trade Record may reveal the optional truthful Shop or product share finish"],
+  [/PENDING_TRADE_CONVERSATION_NOTICE_KEY[\s\S]*?queueTradeConversationNotice[\s\S]*?clearTradeConversationNotice/, "saved Trade Record steps must retain a bounded local queue for a missing conversation notice"],
+  [/if \(stageSaved\)[\s\S]*?queueTradeConversationNotice\([\s\S]*?Do not repeat the transaction action/, "a saved transaction step with a failed chat update must queue only the missing notice and forbid repeating the transaction"],
+  [/async function repairTradeConversationUpdate[\s\S]*?createTradeConversationResponse\(notice\.text, notice\.clientResponseId[\s\S]*?Conversation updated\. Your transaction action was not repeated\./, "conversation recovery must resend only the stable chat notice and confirm that the transaction action was not repeated"],
+  [/data-gsn-demand-trade-conversation-repair="pending"[\s\S]*?data-gsn-demand-trade-conversation-repair-action="notice-only"[\s\S]*?Update conversation/, "the conversation must expose one calm notice-only recovery action when the Trade Record step is already safe"],
   [/setPaymentAccountSetupRequired\(false\)[\s\S]*?createProtectedTradePaymentReference[\s\S]*?setPaymentAccountSetupRequired\([\s\S]*?data-gsn-demand-account-setup="missing-details-only"/, "the full account-setup page must appear only after the compact send action reports missing seller details"],
   [/data-gsn-demand-trade-payment-code="linked-evidence"[\s\S]*?Send bank details \+ payment code[\s\S]*?Only the compact bank-details card and shared payment code are sent in chat\. The Finance page is never attached\./, "the seller must send one shared code that also appears on the Trade Record without attaching the Finance page"],
   [/sourceDemandResponse[\s\S]*?hasBuyerReply[\s\S]*?unlistedTradeContextAvailable[\s\S]*?listedTradeContextAvailable \|\| unlistedTradeContextAvailable/, "ordinary private conversations must expose Trade Records only after a seller response and buyer reply"],
@@ -230,11 +234,24 @@ forbidPattern(responsePanelSource, responsePanelFile, /data-gsn-demand-account-r
   [/creatingProtectedTradeRef[\s\S]*?recordingTradeRef[\s\S]*?sendingPaymentDetailsRef[\s\S]*?if \(sendingPaymentDetailsRef\.current\) return[\s\S]*?if \(creatingProtectedTradeRef\.current\) return[\s\S]*?if \(recordingTradeRef\.current\) return/, "Trade Record creation, stage changes, and payment details must use immediate duplicate-tap locks"],
   [/createProtectedTradePaymentReference[\s\S]*?stableTradeConversationKey\([\s\S]*?"demand-seller-payment"[\s\S]*?details\.payment_reference[\s\S]*?GSN will reuse the same code and message/, "saved seller payment details must retry with the same code and duplicate-safe conversation identity"],
   [/function sendProtectedTradeAgreementCard[\s\S]*?shortStableTextKey\(agreementSignature\(agreement\)\)[\s\S]*?function restoreProtectedTradeAgreementCard[\s\S]*?data-gsn-demand-trade-recovery-action="restore-agreement-card"[\s\S]*?Send agreement card/, "a saved Trade Record with a missing current agreement card must expose one duplicate-safe resend action"],
-  [/function createTradeConversationResponse[\s\S]*?recipient_user_id: isOwner \? activePeerUserId : undefined[\s\S]*?supply_product_id: isOwner && supplyProductId[\s\S]*?supply_shop_id: isOwner && supplyShopId[\s\S]*?createMarketplaceRequestResponse\(requestId, payload\)[\s\S]*?createMarketplaceRequestResponse\(requestId, payload\)/, "buyer Trade Record decisions and payment reports must target the selected seller and retry with the same response identity"],
+  [/function createTradeConversationResponse[\s\S]*?targetRecipientUserId[\s\S]*?recipient_user_id: isOwner \? targetRecipientUserId : undefined[\s\S]*?supply_product_id: isOwner && Number\(target\.supplyProductId \|\| supplyProductId[\s\S]*?supply_shop_id: isOwner && Number\(target\.supplyShopId \|\| supplyShopId[\s\S]*?createMarketplaceRequestResponse\(requestId, payload\)[\s\S]*?createMarketplaceRequestResponse\(requestId, payload\)/, "buyer Trade Record decisions and payment reports must target the selected seller and retry with the same response identity"],
   [/recordAgreementDecision[\s\S]*?expectedStatus[\s\S]*?decisionSaved = true[\s\S]*?stableTradeConversationKey\([\s\S]*?eventType/, "agreement acceptance recovery must recognise an already-saved decision before completing its conversation update"],
-  [/recordProtectedTradeStage[\s\S]*?expectedByEvent[\s\S]*?stageSaved = true[\s\S]*?stableTradeConversationKey\([\s\S]*?eventType/, "payment, credit-risk, release, receipt, and problem recovery must recognise an already-saved event before completing its conversation update"],
+  [/recordProtectedTradeStage[\s\S]*?conversationClientResponseId = stableTradeConversationKey\([\s\S]*?eventType[\s\S]*?expectedByEvent[\s\S]*?stageSaved = true[\s\S]*?createTradeConversationResponse\([\s\S]*?conversationClientResponseId/, "payment, credit-risk, release, receipt, and problem recovery must recognise an already-saved event before completing its conversation update"],
   [/Photo, video, document or link[\s\S]*?application\/pdf[\s\S]*?"document"/, "the private composer must keep photo, video, document, and link support"],
 ].forEach(([pattern, message]) => requirePattern(responsePanelSource, responsePanelFile, pattern, message));
+
+forbidPattern(
+  responsePanelSource,
+  responsePanelFile,
+  /async function repairTradeConversationUpdate[\s\S]*?addProtectedTradeEvent[\s\S]*?function scrollToLatest/,
+  "conversation repair must never repeat a protected-trade event"
+);
+forbidPattern(
+  responsePanelSource,
+  responsePanelFile,
+  /Reopen this conversation and retry the same action only/,
+  "saved transaction recovery must not tell the user to repeat an action that already advanced"
+);
 
 forbidPattern(responsePanelSource, responsePanelFile, /quantity: "1"[\s\S]*?currency: "NGN"/, "structured Trade Records must not fall back to one item and NGN");
 forbidPattern(responsePanelSource, responsePanelFile, />\s*Issue Trade Record\s*</, "ordinary sellers must not receive the old blank-form action");
