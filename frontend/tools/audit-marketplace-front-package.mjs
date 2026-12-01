@@ -201,8 +201,8 @@ assertContains(
 assertContains(
   marketplaceFile,
   marketplaceSource,
-  /marketplaceLiveCardTitleStyle[\s\S]*?whiteSpace: isCompact \? "nowrap" : "normal"[\s\S]*?data-gmfn-debug-id="marketplace\.front\.needs-title"[\s\S]*?minWidth: 104[\s\S]*?debugId="marketplace\.front\.needs\.my-requests"[\s\S]*?color: "#173750"[\s\S]*?fontWeight: 950/,
-  "Marketplace phone Demand Box must keep its title intact and render the inactive My requests tab with readable dark text."
+  /function marketplaceCompactDemandCardStyle[\s\S]*?function marketplaceCompactDemandTabStyle[\s\S]*?color: active \? "#24713A" : "#202331"[\s\S]*?data-gmfn-debug-id="marketplace\.front\.needs-title"[\s\S]*?fontSize: 30[\s\S]*?Post a need or see what people in your community need[\s\S]*?debugId="marketplace\.job\.add-need-shortcut"[\s\S]*?width: "100%"[\s\S]*?style=\{marketplaceCompactDemandTabStyle\(true\)\}[\s\S]*?style=\{marketplaceCompactDemandTabStyle\(false\)\}/,
+  "Marketplace phone Demand Box must match the approved concise title, full-width primary action, and readable underline tabs."
 );
 assertContains(
   marketplaceFile,

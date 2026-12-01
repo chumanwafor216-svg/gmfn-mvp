@@ -438,7 +438,7 @@ async function run() {
         "Builders corporation Marketplace",
         "Buy, sell, support and grow together in our community.",
         "Demand Box",
-        "Post a need or find what people need.",
+        "Post a need or see what people in your community need.",
         "Post a need",
         "Shops & Services",
         "Browse eligible shops and service providers in this community.",
@@ -635,8 +635,17 @@ async function run() {
             getComputedStyle(needsTitle).whiteSpace === "nowrap"
         ),
         myRequestsReadable: Boolean(
-          myRequests && getComputedStyle(myRequests).color === "rgb(23, 55, 80)"
+          myRequests && getComputedStyle(myRequests).color === "rgb(32, 35, 49)"
         ),
+        demandActionFullWidth: Boolean(
+          needsHeader &&
+            needsAction &&
+            Math.abs(
+              needsAction.getBoundingClientRect().width -
+                needsHeader.getBoundingClientRect().width
+            ) <= 2
+        ),
+
         progressiveToolsCollapsed: Boolean(
           progressiveTools instanceof HTMLDetailsElement && !progressiveTools.open
         ),
@@ -663,9 +672,10 @@ async function run() {
       chikaResult.heroHeight > 230 ||
       chikaResult.shopEntryCount !== 1 ||
       chikaResult.progressiveColumnCount !== 1 ||
-      chikaResult.needsActionStacked ||
+      !chikaResult.needsActionStacked ||
       !chikaResult.needsTitleIntact ||
       !chikaResult.myRequestsReadable ||
+      !chikaResult.demandActionFullWidth ||
       !chikaResult.progressiveToolsCollapsed ||
       !chikaResult.shopsActionStacked ||
       !chikaResult.suggestedActionStacked ||
