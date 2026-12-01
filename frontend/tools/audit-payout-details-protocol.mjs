@@ -43,6 +43,21 @@ assertContains(
 );
 
 assertContains(
+  /params\.get\("return"\) !== "demand-trade"[\s\S]*?positiveRouteId\(params\.get\("demand_id"\)\)[\s\S]*?focus: "conversation"[\s\S]*?trade: "1"[\s\S]*?APP_ROUTES\.DEMAND_BOX/,
+  "Payout Details must accept only the validated Demand Box sale return contract and reconstruct the internal route from a positive request ID."
+);
+
+assertContains(
+  /const saved = await updateWithdrawalDestination\(payload\);[\s\S]*?setDemandTradeReturnReady\(Boolean\(demandTradeReturnPath\)\)[\s\S]*?handlePrimaryPayoutAction[\s\S]*?navigate\(demandTradeReturnPath, \{ replace: true \}\)[\s\S]*?Return to this sale/,
+  "A successful server save from a sale detour must expose one explicit return action to the exact conversation."
+);
+
+assertNotContains(
+  /return_to|returnUrl|return_url/,
+  "Payout Details must not accept an arbitrary return URL from query state."
+);
+
+assertContains(
   /server\?\.sort_code[\s\S]*?server\?\.bank_sort_code[\s\S]*?local\?\.sort_code[\s\S]*?extractSortCodeFromNote\(server\?\.note\)/,
   "Payout Details must read sort code from future server fields, local fallback, or the current note fallback."
 );
@@ -53,7 +68,7 @@ assertContains(
 );
 
 assertContains(
-  /function actionText\(name: GsnIconName, label: string\)[\s\S]*?whiteSpace: "nowrap"[\s\S]*?<GsnLegacyIcon name=\{name\} size=\{26\} \/>[\s\S]*?debugId="payout-details\.save"[\s\S]*?stableHeight=\{52\}[\s\S]*?\{actionText\("check", "Save details"\)\}[\s\S]*?debugId="payout-details\.copy-summary"[\s\S]*?stableHeight=\{52\}[\s\S]*?\{actionText\("copy", "Copy summary"\)\}[\s\S]*?debugId="payout-details\.clear-local"[\s\S]*?stableHeight=\{52\}[\s\S]*?\{actionText\("refresh", "Clear local"\)\}[\s\S]*?debugId="payout-details\.open-money-out"[\s\S]*?stableHeight=\{52\}[\s\S]*?\{actionText\("wallet", "Money Out"\)\}[\s\S]*?debugId="payout-details\.open-loans"[\s\S]*?stableHeight=\{52\}[\s\S]*?\{actionText\("briefcase", "Loan Support"\)\}/,
+  /function actionText\(name: GsnIconName, label: string\)[\s\S]*?whiteSpace: "nowrap"[\s\S]*?<GsnLegacyIcon name=\{name\} size=\{26\} \/>[\s\S]*?debugId="payout-details\.save"[\s\S]*?stableHeight=\{52\}[\s\S]*?actionText\("navigation", "Return to this sale"\)[\s\S]*?actionText\("check", "Save details"\)[\s\S]*?debugId="payout-details\.copy-summary"[\s\S]*?stableHeight=\{52\}[\s\S]*?\{actionText\("copy", "Copy summary"\)\}[\s\S]*?debugId="payout-details\.clear-local"[\s\S]*?stableHeight=\{52\}[\s\S]*?\{actionText\("refresh", "Clear local"\)\}[\s\S]*?debugId="payout-details\.open-money-out"[\s\S]*?stableHeight=\{52\}[\s\S]*?\{actionText\("wallet", "Money Out"\)\}[\s\S]*?debugId="payout-details\.open-loans"[\s\S]*?stableHeight=\{52\}[\s\S]*?\{actionText\("briefcase", "Loan Support"\)\}/,
   "Payout Details action rows must keep compact 3D icon-led no-wrap labels and stable heights for phone testing."
 );
 

@@ -818,7 +818,14 @@ export default function DemandResponsePanel({
   const matchedPendingTradeConversationNotice = pendingTradeConversationNotices.find(
     (notice) => Number(notice.tradeId) === Number(matchedProtectedTrade?.id || 0)
   ) || null;
-  const payoutDetailsPath = withCommunityQuery(APP_ROUTES.PAYOUT_DETAILS, communityId);
+  const payoutReturnParams = new URLSearchParams({
+    return: "demand-trade",
+    demand_id: String(requestId),
+  });
+  const payoutDetailsPath = withCommunityQuery(
+    `${APP_ROUTES.PAYOUT_DETAILS}?${payoutReturnParams.toString()}`,
+    communityId
+  );
   const merchantVerificationPath = withCommunityQuery(APP_ROUTES.MERCHANT_VERIFY, communityId);
   const completedShopRootUrl = transactionContext?.shopPath ? publicShopRootUrl(transactionContext.shopPath) : "";
   const completedShopOwnerId = publicShopOwnerId(completedShopRootUrl);

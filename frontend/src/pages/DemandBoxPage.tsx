@@ -3844,6 +3844,12 @@ export default function DemandBoxPage() {
     const params = new URLSearchParams(location.search);
     return safeStr(params.get("focus")).toLowerCase();
   }, [location.search]);
+  const directTradeRecords = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return ["1", "true", "open"].includes(
+      safeStr(params.get("trade")).toLowerCase()
+    );
+  }, [location.search]);
   const explicitQueueMode = useMemo(() => {
     const params = new URLSearchParams(location.search);
     return safeStr(params.get("queue") || "").toLowerCase();
@@ -4039,7 +4045,8 @@ export default function DemandBoxPage() {
     if (!directDemandId || directDemandFocus !== "conversation") return;
     if (openDemandRecordKey !== String(directDemandId)) return;
     setFocusedConversationRequestId(directDemandId);
-  }, [directDemandFocus, directDemandId, openDemandRecordKey]);
+    setFocusedTradeRequestId(directTradeRecords ? directDemandId : 0);
+  }, [directDemandFocus, directDemandId, directTradeRecords, openDemandRecordKey]);
   useEffect(() => {
     if (loading || demandQueueIntentAppliedRef.current) return;
     if (directDemandId || shouldOpenDemandQueues) return;

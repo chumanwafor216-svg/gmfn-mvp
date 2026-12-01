@@ -8593,3 +8593,14 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Verification passed: `npm.cmd run audit:demand-box-front-package`, TypeScript/Vite production build (356 modules), and `git diff --check`.
 - Unabated truth: the pending notice queue is local to the same browser and does not move between phones. The canonical Trade Record event remains server-owned and will synchronize, but two-phone, interrupted-network and low-end Android proof is still pending.
 - This correction is not deployed. Deployment still requires the product owner's explicit request.
+
+## 2026-12-01 - Exact-sale return after seller account setup
+
+- Closed the Demand Box payment-instruction detour that previously sent a seller to Payout Details without enough context to return to the same sale.
+- The missing-details action now carries only the current positive Demand Box request ID and community context. Payout Details validates the `demand-trade` intent and reconstructs the internal Demand Box route; it never accepts an arbitrary return URL.
+- After the seller account details are saved successfully on the server, the primary action changes to `Return to this sale`. It reopens the exact private conversation and expands its Trade Records. A failed or local-only save does not expose the return action.
+- Editing or clearing the payout details resets the completion state, so stale saved confirmation cannot return the seller with unsaved changes.
+- Added focused Demand Box and Payout Details audit guards for the sale identity handoff, safe route reconstruction, server-save boundary and exact-conversation restoration.
+- Verification passed: `npm.cmd run audit:demand-box-front-package`, `npm.cmd run audit:payout-details-protocol`, TypeScript/Vite production build (356 modules), and `git diff --check`.
+- Unabated truth: code-level continuity is now present, but the seller-to-Payout-Details-to-same-sale journey still needs physical two-phone and low-end Android proof after deployment.
+- This correction is not deployed. Deployment still requires the product owner's explicit request.

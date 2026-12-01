@@ -1,10 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import GsnSnapshotPaperCard from "../components/GsnSnapshotPaperCard";
 import PageTopNav from "../components/PageTopNav";
 import { PrimaryButton, SecondaryButton, StableCtaLink } from "../components/StableButton";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
-import { communityIdFromSearch } from "../lib/communityRouteContext";
+import {
+  communityIdFromSearch,
+  positiveRouteId,
+  withCommunityQuery,
+} from "../lib/communityRouteContext";
+import { APP_ROUTES } from "../lib/appRoutes";
 import { resolveCtaTarget, type CtaIntent } from "../lib/ctaTargets";
 import {
   getCurrentClan,
@@ -414,11 +419,30 @@ function routeTarget(
 
 export default function PayoutDetailsPage() {
   const location = useLocation();
+  const navigate = useNavigate();
   const routeClanId = useMemo(
     () => communityIdFromSearch(location.search),
     [location.search]
   );
   const selectedClanId = routeClanId || Number(getSelectedClanId() || 0);
+  const demandTradeReturnRequestId = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("return") !== "demand-trade") return 0;
+    return positiveRouteId(params.get("demand_id"));
+  }, [location.search]);
+  const demandTradeReturnPath = useMemo(() => {
+    if (!demandTradeReturnRequestId) return "";
+    const params = new URLSearchParams({
+      demand_id: String(demandTradeReturnRequestId),
+      queue: "mine",
+      focus: "conversation",
+      trade: "1",
+    });
+    return withCommunityQuery(
+      `${APP_ROUTES.DEMAND_BOX}?${params.toString()}`,
+      selectedClanId
+    );
+  }, [demandTradeReturnRequestId, selectedClanId]);
   const routes = useMemo(
     () => ({
       dashboard: routeTarget("dashboard", selectedClanId, "payout-details.nav.dashboard"),
@@ -439,6 +463,7 @@ export default function PayoutDetailsPage() {
   const [loadedFromServer, setLoadedFromServer] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [demandTradeReturnReady, setDemandTradeReturnReady] = useState(false);
   const [evidenceFeedback, setEvidenceFeedback] = useState<TrustEventFeedback>(null);
   const payoutMountedRef = useRef(false);
   const payoutLoadSeqRef = useRef(0);
@@ -569,6 +594,10 @@ export default function PayoutDetailsPage() {
   }, [selectedClanId, me]);
 
   useEffect(() => {
+    setDemandTradeReturnReady(false);
+  }, [demandTradeReturnPath]);
+
+  useEffect(() => {
     if (!msg && !err) return;
 
     const timer = window.setTimeout(() => {
@@ -657,6 +686,7 @@ export default function PayoutDetailsPage() {
     setMsg("");
     setErr("");
     setEvidenceFeedback(null);
+    setDemandTradeReturnReady(false);
     setForm((prev) => ({
       ...prev,
       [key]: key === "sort_code" ? normalizeSortCode(String(value)) : value,
@@ -665,6 +695,7 @@ export default function PayoutDetailsPage() {
 
   async function savePayout() {
     const actionContext = payoutActionContextRef.current;
+    setDemandTradeReturnReady(false);
     try {
       const payload = {
         clan_id: selectedClanId || undefined,
@@ -704,6 +735,7 @@ export default function PayoutDetailsPage() {
         safeStr(saved?.confirmation_message) ||
           "Payout details saved on the system and kept locally for continuity."
       );
+      setDemandTradeReturnReady(Boolean(demandTradeReturnPath));
     } catch {
       if (
         !payoutMountedRef.current ||
@@ -714,14 +746,24 @@ export default function PayoutDetailsPage() {
 
       setEvidenceFeedback(null);
       setMsg("");
+      setDemandTradeReturnReady(false);
       setErr("Payout details could not be saved on the system.");
     }
+  }
+
+  function handlePrimaryPayoutAction() {
+    if (demandTradeReturnReady && demandTradeReturnPath) {
+      navigate(demandTradeReturnPath, { replace: true });
+      return;
+    }
+    void savePayout();
   }
 
   function clearLocal() {
     try {
       removeLocalPayout();
       setLoadedFromLocal(false);
+      setDemandTradeReturnReady(false);
 
       setForm({
         account_name: safeStr(me?.account_name || ""),
@@ -838,6 +880,25 @@ export default function PayoutDetailsPage() {
               </div>
             ) : null}
 
+            {demandTradeReturnPath ? (
+              <div
+                data-gsn-payout-demand-return="exact-sale"
+                style={{
+                  marginTop: 12,
+                  padding: "11px 12px",
+                  borderRadius: 14,
+                  border: "1px solid rgba(56,189,248,0.38)",
+                  background: "rgba(8,47,73,0.38)",
+                  color: "#E0F2FE",
+                  fontSize: 12.5,
+                  fontWeight: 850,
+                  lineHeight: 1.45,
+                }}
+              >
+                You are adding seller details for one sale. Save them, then return to the same conversation.
+              </div>
+            ) : null}
+
             <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
               <span style={badge(false)}>
                 <GsnLegacyIcon name="document" size={24} /> Record only
@@ -857,16 +918,16 @@ export default function PayoutDetailsPage() {
               }}
             >
               <PrimaryButton
-                onClick={() => {
-                  void savePayout();
-                }}
+                onClick={handlePrimaryPayoutAction}
                 debugId="payout-details.front-save"
                 fullWidth={isCompact}
                 minWidth={isCompact ? undefined : 148}
                 stableHeight={52}
                 style={payoutPrimaryButtonStyle(false)}
               >
-                {actionText("check", "Save details")}
+                {demandTradeReturnReady
+                  ? actionText("navigation", "Return to this sale")
+                  : actionText("check", "Save details")}
               </PrimaryButton>
 
               <SecondaryButton
@@ -1076,16 +1137,16 @@ export default function PayoutDetailsPage() {
           }}
         >
           <PrimaryButton
-            onClick={() => {
-              void savePayout();
-            }}
+            onClick={handlePrimaryPayoutAction}
             debugId="payout-details.save"
             fullWidth={isCompact}
             minWidth={isCompact ? undefined : 148}
             stableHeight={52}
             style={payoutPrimaryButtonStyle(false)}
           >
-            {actionText("check", "Save details")}
+            {demandTradeReturnReady
+              ? actionText("navigation", "Return to this sale")
+              : actionText("check", "Save details")}
           </PrimaryButton>
 
           <SecondaryButton
