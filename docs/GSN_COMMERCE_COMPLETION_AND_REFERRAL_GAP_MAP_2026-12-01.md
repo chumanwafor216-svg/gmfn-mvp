@@ -1,0 +1,195 @@
+# GSN Commerce Completion and Referral Gap Map — 2026-12-01
+
+## Decision summary
+
+GSN does not need another commerce page or another transaction model.
+
+The protected commerce lifecycle already exists across Demand Box, Trade Records, Merchant Verification and Marketplace. The material problem is presentation: after payment acknowledgement, the next valid actions stop appearing as one obvious continuation inside the private buyer-seller conversation.
+
+The correct direction is therefore:
+
+1. keep one Demand Box request, one private conversation and one Trade Record;
+2. show one role-aware next action inside that conversation;
+3. reuse the existing protected-trade events instead of inventing a parallel completion flow;
+4. finish with a truthful outcome state;
+5. offer an optional referral/share action only after the buyer confirms receipt;
+6. preserve problem, not-received and dispute paths without presenting them as equal primary actions.
+
+## Important correction to the earlier assessment
+
+Deeper code inspection shows that the implementation is further advanced than the earlier summary implied.
+
+Already implemented for a product-and-Shop-linked Demand Box request:
+
+- seller issues a Trade Record;
+- buyer accepts or requests amendment;
+- seller sends saved account details and a shared payment code;
+- buyer records `I have paid`;
+- seller confirms payment received;
+- dispatch becomes available;
+- protected-trade release, receipt, not-received, dispute and close events exist;
+- conversation replies refresh every four seconds while visible and refresh again on focus/visibility change.
+
+The serious remaining gap begins mainly after payment/dispatch, not at the start of the transaction. A second gap affects ordinary Demand Box offers that are not attached to both a product and a Shop.
+
+## Current connected spine
+
+`Spotlight, Shop, Vault or Demand Box -> protected request -> exact private conversation -> Trade Record -> agreement -> seller payment details and code -> buyer payment claim -> seller payment acknowledgement -> dispatch/release -> buyer receipt outcome -> derived evidence outcome`
+
+This spine records evidence. It is not escrow, bank confirmation, a delivery guarantee, an automatic rating, or an automatic endorsement.
+
+## Stage-by-stage gap map
+
+| Stage | What the person needs to know | What exists now | Gap | Risk | Target correction | Priority |
+|---|---|---|---|---|---|---|
+| 0. Reopen the transaction | “Am I back in the same sale?” | Shop, Spotlight and Vault can open the exact Demand Box request with focused conversation mode. Retry identities and active-request reuse exist. | Deployed two-phone proof is still required. A notification or stale link may still make a participant feel lost. | Duplicate requests or abandonment. | Always reopen the exact request and show product, seller and current stage at the top of the conversation. | P0 proof |
+| 1. Agree the facts | “What exactly are we agreeing?” | Seller-prepared Trade Record; buyer accepts or requests changes; seller can reissue. | Seller preparation may still feel detailed to a first-time user. | User accepts without understanding, or leaves. | Keep one concise agreement card; hide document depth until opened. | P1 usability |
+| 2. Receive payment instructions | “Where do I pay, and what code do I use?” | Seller sends saved account details plus a shared payment reference in the conversation. | Missing seller account details send the seller to a setup page and back. This recovery must be physically tested. | Conversation appears broken or buyer pays without the shared code. | Keep the missing-details fix as the only seller action, then return to the same conversation automatically. | P0 proof |
+| 3. Buyer records payment | “How do I tell the seller I have paid?” | Buyer has `I have paid`; GSN records a claim, not bank proof. | No material code gap for linked product trades. Wording and duplicate-tap recovery still need two-phone proof. | False impression that GSN verified the bank transfer. | Retain explicit “seller confirmation still required” copy and idempotent retry. | P0 proof |
+| 4. Seller acknowledges payment | “Did the seller receive it?” | Seller has `Confirm payment received`; deferred credit can bypass immediate payment. | No material lifecycle gap. The next dispatch action appears afterward but leaves the conversation. | User believes the journey is complete at payment. | After acknowledgement, replace the payment action with the single next fulfilment action. | P0 UX |
+| 5. Dispatch or perform service | “What must the seller do now?” | Seller is linked from the conversation to Merchant Verification; the Trade Record can carry shipment/evidence identifiers. | The seller leaves the conversation and must understand another operational surface. The buyer only sees explanatory text. Service completion and physical dispatch are not presented as one simple role-aware next step. | Drop-off, wrong page, or unfinished evidence. | Show `Start dispatch` or `Mark service complete` as the conversation’s one next action, opening the minimum required operational step and returning to the conversation. | P0 UX |
+| 6. Seller records release/done | “Have the goods left, or is the service finished?” | `release.recorded` and `release.declined` exist. Marketplace already derives seller actions from Trade Record state. | These actions are not presented as the obvious continuation inside the private conversation. | Seller completes real work but leaves the Trade Record unfinished. | Reuse the existing state/action resolver inside the conversation. Primary: `Released / done`. Secondary problem action behind `Something went wrong`. | P0 UX |
+| 7. Buyer records outcome | “Did I receive what was agreed?” | `receipt.confirmed`, `receipt.not_received` and dispute events exist. Marketplace already exposes `Received and OK`, `Not received` and `Open issue`. | Buyer may have to find Marketplace or another Trade Record surface. No obvious final conversation prompt. | No mutual completion evidence; unresolved problems remain invisible. | When release is recorded, show one buyer card in the conversation: primary `Received and OK`; secondary disclosure for `Not received` or `Report a problem`. | P0 UX |
+| 8. Close and show truth | “Is this finished, and what does GSN know?” | Backend derives `MUTUALLY_CONFIRMED`, provider-reported, requester-reported, not-received, disputed, cancelled and in-progress outcomes. `trade.closed` exists. | Lifecycle closure is separate from mutual fulfilment evidence. The UI does not clearly explain that difference or consistently show the final outcome in the conversation. | GSN overclaims success or users cannot tell whether the task is finished. | Show a final conversation state derived from evidence. Do not call `closed` successful unless seller release and buyer receipt establish it. Decide whether closure is automatic after mutual confirmation or an internal lifecycle step; do not ask ordinary users to understand both. | P0 truth |
+| 9. Trust result | “Did this create trustworthy evidence?” | Every protected-trade event logs a TrustEvent; derived outcome uses seller and buyer actor provenance. | Completion does not automatically create a new TrustSlip, rating, score or guarantee. Current surfaces can tempt overstatement. | Misleading trust claims. | Explain: “Both sides recorded this outcome.” Link to existing evidence/TrustSlip only when one genuinely exists. Never silently create an endorsement. | P0 truth |
+| 10. Referral/share | “Can I help another person find this seller?” | Shop, product and advert sharing exist independently. | No single post-completion referral tied to the completed Trade Record. No confirmed `Recommend this seller` outcome. | The commercial loop ends without a useful next step, or sharing is mistaken for endorsement. | After buyer receipt only, offer optional actions: `Share this Shop`, `Share this product/service`, `Not now`. If `Recommend` is later added, record explicit consent and keep it separate from transaction evidence. | P1 |
+| 11. Ordinary unlisted offer | “The seller can help me, but there is no listed product.” | Private replies work. Generic Trade Records can technically exist without product/shop when created directly. | The Demand Box conversation enables its Trade Record journey only when request, product and Shop IDs all exist. The protected Demand Box handoff also requires demand, product and Shop identifiers. | Service providers and informal sellers cannot reach the simple protected completion path. | Add a verified minimal seller-issued agreement path for an unlisted good/service, bound to the request and both participants. Do not invent a fake product or weaken participant checks. | P0 coverage |
+| 12. Interruption and sync | “What happens if my phone closes or the network fails?” | Conversation polls every four seconds while visible and refreshes on focus/visibility change. Existing request identities and stage checks reject invalid transitions. | Exact next-action restoration after browser kill, slow network and duplicate taps is not yet physically proven. No push guarantee should be claimed. | Duplicate action, stale stage, or users repeating payment/release. | Derive the next action from the saved Trade Record on every open; disable while saving; treat network uncertainty as “check status before repeating”. | P0 proof |
+
+## Root causes
+
+### 1. State authority and action presentation are separated
+
+The backend owns the correct lifecycle, and Marketplace already knows which action is valid for buyer or seller. The private conversation does not reuse that complete state/action mapping after dispatch.
+
+### 2. Merchant Verification is an operational handoff, not a conversational finish
+
+The seller can be sent to the correct tool, but the conversation does not remain the obvious home of the transaction. The user must understand that work performed elsewhere still needs a final release/receipt outcome.
+
+### 3. Product-linked assumptions exclude informal commerce
+
+The current conversational Trade Record requires a request, matched product and matched Shop. That is safe for listed products but incomplete for real services and off-listing offers, which are common among the intended users.
+
+### 4. Sharing exists, referral does not
+
+GSN can share Shops, products and adverts. That is not the same as a buyer deliberately recommending a seller after a completed transaction. Combining those concepts would be dishonest.
+
+## Target conversation model
+
+Do not add another page. Add one reusable state-driven completion block inside `DemandResponsePanel`.
+
+Working name: `CommerceNextActionCard`.
+
+It should receive:
+
+- current user role;
+- current Trade Record and derived outcome;
+- product/service fulfilment type;
+- existing state transition handler;
+- links only when a specialist operational step is unavoidable.
+
+It should show:
+
+1. current stage in one short line;
+2. one plain-language explanation;
+3. one primary action;
+4. `Something went wrong` as a collapsed secondary path;
+5. saved confirmation after success;
+6. the next party’s expected action;
+7. a final evidence-based completion state.
+
+### Role-aware primary actions
+
+| Saved state | Seller sees | Buyer sees |
+|---|---|---|
+| Awaiting acceptance | Waiting / amend and reissue | Accept agreement |
+| Payment instructed | Waiting for buyer | I have paid |
+| Payment claimed | Confirm payment received | Waiting for seller |
+| Payment received or agreed deferred credit | Start dispatch / perform service | Waiting for fulfilment |
+| Fulfilment evidence underway | Released / done | Waiting for seller |
+| Released | Waiting for buyer | Received and OK |
+| Mutually confirmed | Transaction finished | Transaction finished |
+| Not received or disputed | Resolve recorded problem | Problem status and next responsible party |
+
+The secondary path may expose `Request changes`, `Payment issue`, `Release paused`, `Not received` and `Open issue`, but these must not compete visually with the normal next action.
+
+## Referral finish
+
+The first safe referral implementation should be sharing, not automatic endorsement.
+
+After `receipt.confirmed` and a mutually confirmed outcome:
+
+- primary optional action: `Share this Shop`;
+- alternative when a product/service is present: `Share this product/service`;
+- dismiss action: `Not now`;
+- prefilled text may say the member found the Shop through GSN, but must not state that GSN guarantees or endorses the seller;
+- no referral should be created from seller release alone;
+- no recommendation should be inferred from silence;
+- disputes and `not_received` must suppress the positive referral prompt.
+
+If GSN later introduces `Recommend this seller`, it needs a separate explicit record with buyer consent, visibility, withdrawal rules and abuse controls. It must not be treated as transaction evidence.
+
+## Implementation order
+
+### P0 — Make completion one conversation journey
+
+1. Extract or share the existing protected-trade role/state action resolver.
+2. Render release, receipt and problem actions in `DemandResponsePanel`.
+3. Return from Merchant Verification to the exact conversation and saved Trade Record.
+4. Show the derived final outcome in the conversation.
+5. Preserve one primary action and collapse exceptions.
+
+### P0 — Support unlisted goods and services safely
+
+1. Define the minimum request-bound handoff: request, seller, buyer, community, item/service title, quantity or scope, amount/currency when known, and terms.
+2. Verify that only the selected responding seller can issue it to the request owner.
+3. Keep product and Shop optional for this path rather than fabricating identifiers.
+4. Preserve the current stricter matched-product handoff for listed products.
+
+### P1 — Add the optional referral finish
+
+1. Reuse existing Shop/product sharing.
+2. Trigger only after mutually confirmed completion.
+3. Record no endorsement unless the buyer explicitly chooses a future recommendation action.
+
+## Acceptance and recovery matrix
+
+Each scenario must be completed on two separate signed-in phones. At least one full run must use an Itel-class or similarly constrained Android device.
+
+| Scenario | Required proof |
+|---|---|
+| Listed product, immediate payment | Both phones reopen the same request; agreement, payment, release and receipt finish without searching another large page. |
+| Listed product, deferred credit | Dispatch/release becomes available only after accepted deferred-credit terms; no false payment-received claim appears. |
+| Unlisted service | Seller can issue a request-bound agreement without creating a fake Shop product; buyer can accept and both can finish. |
+| Buyer requests amendment | Seller sees the requested change, reissues once, and the buyer returns to one current agreement. |
+| Missing seller bank details | Seller fixes details and returns to the same conversation; buyer does not receive incomplete instructions. |
+| Payment uncertainty | Buyer claim does not appear as bank-confirmed; seller can record payment issue without duplicating the trade. |
+| Seller release | Seller sees one `Released / done` action after fulfilment and buyer sees the receipt action after refresh. |
+| Not received | Buyer records `Not received`; positive referral is suppressed; both phones show the problem state. |
+| Dispute | Issue stays attached to the same Trade Record; no success state is shown until evidence supports it. |
+| Mutual completion | Seller release plus buyer receipt produces `MUTUALLY_CONFIRMED`; both phones show finished. |
+| Browser killed at every stage | Reopen restores the exact stage and one valid next action. |
+| Network lost after tap | Reopen checks saved state before offering the same action again. |
+| Double tap | One transition is recorded; duplicate or invalid transition is safely rejected and explained. |
+| Wrong account or community | Access is denied without exposing the private trade. |
+| Referral finish | Only a buyer with confirmed receipt sees the optional share prompt; disputed/not-received trades do not. |
+
+## Done criteria
+
+This gap is not closed merely because all event types exist.
+
+It is closed only when:
+
+- buyer and seller can identify the current stage without leaving the conversation;
+- each role sees one valid next action;
+- dispatch or service fulfilment returns to the exact conversation;
+- release and receipt are recorded there;
+- the final state distinguishes mutual completion from one-sided reporting, closure and dispute;
+- an interrupted session resumes accurately;
+- an unlisted service can use the protected path safely;
+- referral remains optional, explicit and truthful;
+- two-phone and low-end Android evidence is recorded.
+
+## Unabated truth
+
+GSN already has most of the transaction engine. The biggest remaining weakness is not missing event names; it is that ordinary people are still expected to understand how several surfaces fit together after payment. Until release, receipt and the final outcome are made obvious in the same private conversation—and proven on two real phones—the sale journey is technically connected but not yet simple enough for the intended users.

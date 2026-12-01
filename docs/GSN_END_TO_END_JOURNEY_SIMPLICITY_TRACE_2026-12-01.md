@@ -127,6 +127,10 @@ This is a shared correction. It improves Shop, Spotlight and Vault because all t
 
 ## Follow every sale to the finish
 
+Detailed stage, recovery and referral analysis now lives in `docs/GSN_COMMERCE_COMPLETION_AND_REFERRAL_GAP_MAP_2026-12-01.md`.
+
+Correction after deeper inspection: agreement, payment instructions, buyer payment claim and seller payment acknowledgement are already implemented inside the product-linked private conversation. Protected release, receipt, not-received, dispute and close events also exist. The material presentation gap begins after payment/dispatch, where the valid completion actions are split across Merchant Verification and Marketplace instead of remaining one obvious continuation in the conversation. A separate coverage gap affects ordinary Demand Box offers that have no matched product and Shop.
+
 | Stage | Confirmed current behavior | Unabated truth / remaining gap |
 |---|---|---|
 | Interest | Product enquiry, quote request and purchase request are recorded against the exact product and seller. | The participant still must understand that this is intention, not a completed order. Pilot wording must be observed, not assumed. |

@@ -8511,3 +8511,14 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Extended the Demand Box and Spotlight audits to guard the focused handoff and explicit-channel boundary.
 - Remaining truth: completion actions exist but are not yet one obvious final step inside the private conversation; referral is currently sharing rather than a verified post-completion recommendation workflow.
 - Deployment was not requested for this change. Do not promote or deploy it without the product owner’s explicit instruction.
+
+## 2026-12-01 — Commerce completion and referral gap map
+
+- Added `docs/GSN_COMMERCE_COMPLETION_AND_REFERRAL_GAP_MAP_2026-12-01.md` after tracing the protected sale from private Demand Box conversation through Trade Record agreement, payment, dispatch, release, receipt, evidence outcome and sharing.
+- Corrected the earlier broad assessment: product-linked private conversations already implement agreement, seller payment details and code, buyer payment claim and seller payment acknowledgement. Protected release, receipt, not-received, dispute and close events also exist.
+- The main remaining UX gap begins after payment/dispatch: dispatch leaves the private conversation for Merchant Verification, while release and buyer receipt actions are derived and presented elsewhere in Marketplace rather than as one obvious conversation continuation.
+- Identified a separate P0 coverage gap for unlisted goods/services. The conversation enables its Trade Record journey only when request, matched product and matched Shop IDs are all present, although informal service offers are central to the intended audience.
+- Mapped a no-new-page target: one role-aware `CommerceNextActionCard` inside the existing private conversation, reusing current protected-trade state transitions and exposing only one primary action at a time.
+- Defined the safe referral boundary: after mutually confirmed receipt, first reuse optional Shop/product sharing. Do not infer endorsement, create an automatic rating, or describe sharing as a recommendation.
+- Added two-phone, low-end Android, interruption, duplicate-tap, wrong-account, deferred-credit, not-received and dispute acceptance requirements.
+- Documentation only. No frontend, backend, schema, permission, payment, TrustSlip, notification, commit, push, main promotion or deployment changed in this gap-mapping phase.
