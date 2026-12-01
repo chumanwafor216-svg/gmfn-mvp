@@ -15,6 +15,18 @@ The authenticated GSN Mentor must understand what an ordinary member is trying t
 
 This design avoids new per-message model spending while solving the current keyword-only failure. It is not general artificial intelligence and must not be described as one.
 
+## Knowledge governance source
+
+`docs/GSN_MENTOR_KNOWLEDGE_REGISTRY.md` is the canonical editorial and governance source for deeper Mentor knowledge. It defines:
+
+- which source has authority for mission, live behavior, research, commercial and roadmap questions;
+- the approved public extracts and team-only exclusions;
+- the required live, partial, experimental, planned and institutional-future labels;
+- how Shop, Spotlight, Demand Box, Trust Passport, TrustSlip, Legacy, Focus Commitments, Finance, Loan Support and ROSCA connect; and
+- the answer structure, completion signals and no-guarantee boundaries required before knowledge enters the public Mentor.
+
+The deterministic resolver does not yet consume that Markdown file automatically. Runtime knowledge must be copied or generated through a reviewed adapter; no internal source document may be bundled into the browser merely because it appears in the registry's provenance list.
+
 ## Reviewed member-facing knowledge inventory
 
 | Knowledge ID | Member-facing name | Status | Verified destination |
