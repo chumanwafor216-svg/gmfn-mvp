@@ -67,7 +67,12 @@ async function ask(page, question) {
 async function clear(page) {
   const panel = page.locator('[data-gsn-personal-assistant-panel="true"]');
   await panel.getByRole("button", { name: "Finish and clear", exact: true }).click();
-  await page.waitForFunction(() => document.querySelectorAll('[data-gsn-assistant-message-role]').length === 0);
+  const panelElement = await panel.elementHandle();
+  assert(panelElement, "The active GSN Mentor panel was not available after reset.");
+  await page.waitForFunction(
+    (element) => element.querySelectorAll('[data-gsn-assistant-message-role]').length === 0,
+    panelElement
+  );
 }
 
 async function expectText(panel, expected, label) {
@@ -201,7 +206,7 @@ async function run() {
     await clear(page);
 
     panel = await ask(page, "I want to advertise my tomatoes.");
-    await expectText(panel, "Spotlight helps you show", "specific advert intent");
+    await expectText(panel, "Spotlight helps people notice", "specific advert intent");
     await expectText(panel, "Create a Spotlight advert", "specific advert route");
     await clear(page);
 
@@ -212,12 +217,12 @@ async function run() {
     await clear(page);
 
     panel = await ask(page, "I need somebody to repair my generator.");
-    await expectText(panel, "Demand Box helps people say what they need", "repair-service intent");
+    await expectText(panel, "Demand Box helps a person say what they need", "repair-service intent");
     await expectText(panel, "Open Demand Box", "repair-service route");
     await clear(page);
 
     panel = await ask(page, "How do I keep GSN on my phone?");
-    await expectText(panel, "adding a GSN shortcut", "phone shortcut intent");
+    await expectText(panel, "adding a browser shortcut", "phone shortcut intent");
     await clear(page);
 
     panel = await ask(page, "How I go take show people my market?");
@@ -230,6 +235,39 @@ async function run() {
     assert(
       (await panel.locator('[data-gsn-assistant-clarification="true"]').count()) === 0,
       "Direct typo-tolerant match incorrectly opened clarification choices."
+    );
+    await clear(page);
+
+    panel = await ask(page, "Why does GSN exist?");
+    await expectText(panel, "preserve, organise and use the value", "founder-purpose answer");
+    await expectText(panel, "limited access to customers", "founder-purpose audience");
+    await expectText(panel, "How it connects:", "founder-purpose connections");
+    await expectText(panel, "Current status: available now", "founder-purpose status");
+    await clear(page);
+
+    panel = await ask(page, "What is TrustSlip?");
+    await expectText(panel, "purpose-specific paper", "TrustSlip approved definition");
+    await expectText(panel, "does not certify character", "TrustSlip boundary");
+    await expectText(panel, "You are done when", "TrustSlip completion signal");
+    await clear(page);
+
+    panel = await ask(page, "What does Spotlight connect to?");
+    await expectText(panel, "How it connects: GSN Shop", "Spotlight connection answer");
+    await expectText(panel, "not guaranteed enquiries or sales", "Spotlight outcome boundary");
+    await clear(page);
+
+    panel = await ask(page, "How do I start a ROSCA?");
+    await expectText(panel, "rotating contribution cycle", "ROSCA definition");
+    await expectText(panel, "does not hold or execute", "ROSCA money boundary");
+    await expectText(panel, "Open Marketplace", "ROSCA verified route");
+    await clear(page);
+
+    panel = await ask(page, "Can GSN release goods before payment?");
+    await expectText(panel, "future GSN capability idea", "future capability definition");
+    await expectText(panel, "not a complete member feature today", "future capability status");
+    assert(
+      (await panel.getByRole("button", { name: "Take me there", exact: true }).count()) === 0,
+      "Institutional-future guidance exposed a misleading navigation action."
     );
 
     console.log(

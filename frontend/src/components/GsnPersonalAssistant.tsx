@@ -518,7 +518,10 @@ export default function GsnPersonalAssistant({
       hash: location.hash,
       role: memberRole,
     });
-    const item = matchGuideItem(memberText, NAVIGATION_ITEMS);
+    const item =
+      resolution.kind === "unknown"
+        ? matchGuideItem(memberText, NAVIGATION_ITEMS)
+        : null;
     const feature = resolution.kind === "match" ? resolution.feature : null;
     const featureRoute = feature?.navigationId
       ? NAVIGATION_ITEMS.find((candidate) => candidate.id === feature.navigationId) || null
@@ -540,7 +543,13 @@ export default function GsnPersonalAssistant({
     setClarificationOptions(
       resolution.kind === "clarify" ? resolution.options : []
     );
-    setPendingItem(resolution.kind === "clarify" ? null : item || featureRoute);
+    setPendingItem(
+      resolution.kind === "clarify"
+        ? null
+        : resolution.kind === "match"
+        ? featureRoute
+        : item
+    );
     setFeedbackOpen(resolution.kind !== "clarify");
     setDraft("");
   }

@@ -1,3 +1,12 @@
+# 2026-12-01 - Public-safe Mentor registry connected to runtime (branch only)
+
+- The deterministic GSN Mentor now resolves from `frontend/src/components/GsnMentorPublicRegistry.ts`, a reviewed browser-safe adapter derived from the canonical knowledge registry. Confidential originals, internal filenames, participant details and funding information remain outside the frontend bundle.
+- Mentor answers now state the feature purpose, why it helps, connected GSN features, a plain example, current status, next step, completion signal and a no-guarantee boundary. Live, partial, experimental, planned and institutional-future states are explicit.
+- Purpose, TrustSlip, Spotlight, Shop, Demand Box, Marketplace, Legacy, Focus Commitments, Finance, ROSCA and related public-safe knowledge were deepened. Planned and institutional-future concepts do not receive misleading navigation actions.
+- The Personal Assistant uses the legacy route matcher only when the Mentor registry returns `unknown`; a recognised future concept can therefore be explained honestly without inheriting an unrelated `Take me there` button.
+- Validation passes: `audit:global-personal-assistant`, `smoke:gsn-mentor-intent`, `npm run build` (355 modules) and `git diff --check`. The smoke now scopes conversation reset checks to the active Mentor panel and verifies purpose, TrustSlip boundaries, Spotlight connections, ROSCA money boundaries and future-feature honesty.
+- This work remains on `codex/mentor-knowledge-registry-20261201`. It has not been promoted to `main` or deployed because the owner requires deployment only on explicit request.
+
 # 2026-12-01 - Spotlight Contact advertiser first-paint correction
 
 - The Public Shop Spotlight action no longer treats an unresolved shop-ownership lookup as confirmed advertiser ownership. That false owner state was the direct cause of the owner-only `Share` button appearing briefly before changing to `Contact advertiser`.

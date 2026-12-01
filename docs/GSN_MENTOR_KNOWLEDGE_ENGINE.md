@@ -25,7 +25,7 @@ This design avoids new per-message model spending while solving the current keyw
 - how Shop, Spotlight, Demand Box, Trust Passport, TrustSlip, Legacy, Focus Commitments, Finance, Loan Support and ROSCA connect; and
 - the answer structure, completion signals and no-guarantee boundaries required before knowledge enters the public Mentor.
 
-The deterministic resolver does not yet consume that Markdown file automatically. Runtime knowledge must be copied or generated through a reviewed adapter; no internal source document may be bundled into the browser merely because it appears in the registry's provenance list.
+The deterministic resolver does not consume that Markdown file automatically. Approved public extracts are copied through the reviewed `frontend/src/components/GsnMentorPublicRegistry.ts` adapter, which is now the resolver's runtime source. No internal source document is bundled into the browser merely because it appears in the registry's provenance list.
 
 ## Reviewed member-facing knowledge inventory
 

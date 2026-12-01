@@ -1,20 +1,18 @@
 import {
-  GSN_FEATURE_GUIDE,
-  type GsnFeatureGuideEntry,
-} from "./GsnFeatureGuide";
+  GSN_MENTOR_PUBLIC_REGISTRY,
+  type GsnMentorFeature,
+} from "./GsnMentorPublicRegistry";
 
-export type GsnMentorFeatureStatus = "live" | "limited" | "planned";
+export type {
+  GsnMentorFeature,
+  GsnMentorFeatureStatus,
+  GsnMentorSourceAuthority,
+} from "./GsnMentorPublicRegistry";
 
 export type GsnMentorContext = {
   pathname?: string;
   hash?: string;
   role?: string;
-};
-
-export type GsnMentorFeature = GsnFeatureGuideEntry & {
-  status: GsnMentorFeatureStatus;
-  availableTo: "authenticated-member" | "shop-owner" | "community-member";
-  commonDifficulties?: string[];
 };
 
 export type GsnMentorClarificationOption = {
@@ -32,154 +30,17 @@ export type GsnMentorResolution =
     }
   | { kind: "unknown" };
 
-const REVIEWED_OVERRIDES: Record<string, Partial<GsnMentorFeature>> = {
-  "market-wisdom": {
-    name: "Legacy",
-    answer:
-      "Legacy is GSN's learning and mentoring space. It explains one useful lesson in simple words and gives you one practical step.",
-    whyItMatters:
-      "You can learn from useful business and life knowledge without needing to understand difficult terms first.",
-    example:
-      "A seller can learn why buyers need clear facts, then add one missing fact to one product today.",
-    nextStep:
-      "Next step: open your Dashboard and read or listen to today's Legacy lesson.",
-    connectsTo: "your Dashboard, audio lessons and Focus Commitments",
-    keywords: [
-      "legacy",
-      "market wisdom",
-      "wisdom",
-      "lesson",
-      "learning",
-      "mentor",
-      "business guidance",
-      "market advice",
-    ],
-  },
-};
-
-const ADDITIONAL_FEATURES: GsnMentorFeature[] = [
-  {
-    id: "protected-sales",
-    name: "Protected sales",
-    status: "live",
-    availableTo: "authenticated-member",
-    answer:
-      "Protected sales keeps a buyer request, private conversation and agreed Trade Record together before payment or delivery continues.",
-    whyItMatters:
-      "The buyer and seller can check the same item, quantity, price and delivery or collection choice instead of relying on memory.",
-    example:
-      "A buyer requests two pairs of shoes, the seller replies, and both people review the same terms before either person reports payment.",
-    nextStep:
-      "Next step: open Demand Box and choose the request or conversation you want to continue.",
-    connectsTo: "Demand Box, Trade Records, payment reporting and fulfilment",
-    keywords: [
-      "protected sale",
-      "protected sales",
-      "safe sale",
-      "safe selling",
-      "buyer protection",
-      "seller protection",
-    ],
-    navigationId: "demand-box",
-    commonDifficulties: [
-      "The request must exist before a private sales conversation can continue.",
-      "GSN records reported payment evidence; it does not pretend it checked a bank transfer.",
-    ],
-  },
-  {
-    id: "keep-gsn-nearby",
-    name: "Keep GSN nearby",
-    status: "live",
-    availableTo: "authenticated-member",
-    answer:
-      "Keep GSN nearby means adding a GSN shortcut to your phone home screen or saving the page in your browser.",
-    whyItMatters:
-      "You can return to GSN quickly without searching for the website each time.",
-    example:
-      "On iPhone, open GSN in Safari, tap Share, then tap Add to Home Screen. On Android, open the browser menu and choose Add to Home screen or Bookmark.",
-    nextStep:
-      "Next step: use your browser's Share or menu button and follow the phone steps shown by GSN.",
-    connectsTo: "the install help shown on GSN entry and member-guide screens",
-    keywords: [
-      "keep gsn nearby",
-      "keep gsn on my phone",
-      "install gsn",
-      "add gsn to phone",
-      "home screen",
-      "phone shortcut",
-      "save gsn",
-    ],
-    commonDifficulties: [
-      "iPhone installation uses Safari's Share menu.",
-      "Android wording differs by browser, so Bookmark is a safe fallback.",
-    ],
-  },
-  {
-    id: "loans",
-    name: "Loan Support",
-    status: "live",
-    availableTo: "authenticated-member",
-    answer:
-      "Loan Support helps you check borrowing readiness, suggestions, guarantees and repayment records already available to you.",
-    whyItMatters:
-      "It keeps borrowing steps and evidence together without promising that a loan will be approved.",
-    example:
-      "A member can check what is missing before asking a community or lender for support.",
-    nextStep:
-      "Next step: open Loan Support and check the stage that needs your attention.",
-    connectsTo: "Finance, guarantor support and repayment records",
-    keywords: ["loan", "borrow", "borrowing", "repay", "repayment", "guarantor"],
-    navigationId: "loans",
-  },
-  {
-    id: "notifications",
-    name: "Action Inbox",
-    status: "live",
-    availableTo: "authenticated-member",
-    answer:
-      "Action Inbox shows GSN notices and tasks that may need your attention.",
-    whyItMatters:
-      "You can find an invitation, request or follow-up without searching every page.",
-    example:
-      "A seller can open a new buyer request from the Action Inbox and continue it in Demand Box.",
-    nextStep: "Next step: open your Action Inbox and choose one item.",
-    connectsTo: "Community, Demand Box and other existing GSN tasks",
-    keywords: ["action inbox", "notification", "notifications", "notice", "message"],
-    navigationId: "notifications",
-  },
-  {
-    id: "help",
-    name: "Help Desk",
-    status: "live",
-    availableTo: "authenticated-member",
-    answer:
-      "Help Desk is where you can ask for support when a GSN step is not working or you need a person to review the problem.",
-    whyItMatters:
-      "A difficult account or workflow problem can be recorded clearly instead of being lost in a general message.",
-    example:
-      "If a buyer request is missing, explain what you expected, what happened and the phone or page where it happened.",
-    nextStep: "Next step: open Help Desk and describe one problem at a time.",
-    connectsTo: "existing GSN support records",
-    keywords: ["help desk", "support", "complaint", "problem", "stuck", "not working"],
-    navigationId: "help",
-  },
-];
-
-export const GSN_MENTOR_FEATURES: GsnMentorFeature[] = [
-  ...GSN_FEATURE_GUIDE.map((entry) => ({
-    ...entry,
-    status: "live" as const,
-    availableTo: (["spotlight", "shop", "shop-reel", "vault"].includes(entry.id)
-      ? "shop-owner"
-      : entry.id === "community"
-      ? "community-member"
-      : "authenticated-member") as GsnMentorFeature["availableTo"],
-    ...REVIEWED_OVERRIDES[entry.id],
-  })),
-  ...ADDITIONAL_FEATURES,
-];
+export const GSN_MENTOR_FEATURES: GsnMentorFeature[] =
+  GSN_MENTOR_PUBLIC_REGISTRY;
 
 const INTENT_SIGNALS: Record<string, string[]> = {
+  gsn: [
+    "why gsn exists",
+    "who gsn serves",
+    "who is gsn for",
+    "what problem does gsn solve",
+    "founder vision",
+  ],
   spotlight: [
     "advertise my",
     "advertise what i sell",
@@ -264,6 +125,15 @@ const INTENT_SIGNALS: Record<string, string[]> = {
     "listen to legacy",
     "today lesson",
   ],
+  rosca: ["start a rosca", "join a rosca", "ajo contribution", "susu contribution", "money pool"],
+  "community-bulletin": ["post an announcement", "official community notice", "community bulletin"],
+  "trust-events": ["what is a trust event", "show activity evidence", "trust timeline"],
+  "community-confirmation": ["confirm an activity", "confirm evidence", "witness response"],
+  "shop-diary": ["post a shop update", "shop diary", "products and services update"],
+  sharing: ["share my shop", "send my shop link", "share a gsn page"],
+  "opportunity-engine": ["opportunity engine", "market intelligence", "find opportunities for me"],
+  "release-before-payment": ["release before payment", "hold goods before payment"],
+  "trust-based-hiring": ["trust based hiring", "use trustslip for a job"],
   onboarding: ["i am new", "first time", "show me around", "where do i start"],
   help: ["something is not working", "i am stuck", "report a problem", "contact support"],
 };
@@ -278,6 +148,8 @@ const CONTEXT_FEATURES: Array<{ prefix: string; featureId: string }> = [
   { prefix: "/app/finance", featureId: "finance" },
   { prefix: "/app/loans", featureId: "loans" },
   { prefix: "/app/dashboard", featureId: "market-wisdom" },
+  { prefix: "/app/commitments", featureId: "focus-commitments" },
+  { prefix: "/app/notifications", featureId: "notifications" },
 ];
 
 export function normaliseGsnMentorText(value: string): string {
@@ -429,11 +301,31 @@ export function resolveGsnMentorQuery(
   return { kind: "match", feature: best.entry };
 }
 
+function mentorStatusSentence(feature: GsnMentorFeature): string {
+  if (feature.status === "live") return "Current status: available now.";
+  if (feature.status === "partial") {
+    return "Current status: available in a limited form, so the page may depend on your role, community or device.";
+  }
+  if (feature.status === "experimental") {
+    return "Current status: being tested. Use the live connected features and treat suggestions as guidance, not decisions.";
+  }
+  if (feature.status === "planned") {
+    return "Current status: planned. It is not a complete member feature yet.";
+  }
+  return "Current status: an institutional future idea, not a complete member feature today.";
+}
+
 export function buildGsnMentorAnswer(feature: GsnMentorFeature): string {
   return [
     feature.answer,
     `Why it helps: ${feature.whyItMatters}`,
+    feature.connectsTo ? `How it connects: ${feature.connectsTo}.` : "",
     `For example: ${feature.example}`,
+    mentorStatusSentence(feature),
     feature.nextStep,
-  ].join(" ");
+    `You are done when ${feature.completionSignal}.`,
+    `Remember: ${feature.boundary}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

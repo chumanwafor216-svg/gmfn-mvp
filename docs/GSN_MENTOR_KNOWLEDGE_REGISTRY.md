@@ -14,7 +14,7 @@ The registry has two jobs:
 1. preserve the depth of the founder, philosophy, product, white-paper and research materials for the internal team; and
 2. give the public Mentor only reviewed, simple and safe knowledge that matches the live product.
 
-This document does **not** make the current Mentor read repository documents at runtime. The current typed Mentor is a deterministic resolver implemented in `frontend/src/components/GsnMentorKnowledge.ts`. A separate reviewed implementation must map approved entries from this registry into that resolver or into a future retrieval layer. Until then, this registry is the canonical editorial source, not proof of runtime connection.
+This document does **not** make the current Mentor read repository documents at runtime. The current typed Mentor is a deterministic resolver implemented in `frontend/src/components/GsnMentorKnowledge.ts`. The reviewed browser-safe adapter in `frontend/src/components/GsnMentorPublicRegistry.ts` now maps approved public extracts into that resolver. This registry remains the canonical editorial source; the Markdown and confidential originals are not parsed or bundled into the browser automatically.
 
 ## 2. Non-negotiable truth rules
 
@@ -536,9 +536,9 @@ The registry is ready for runtime implementation only when:
 
 ## 17. Known gaps
 
-1. The current Mentor does not yet consume this registry automatically.
+1. The current Mentor does not parse this Markdown automatically; maintainers must keep the reviewed public adapter in sync with approved registry changes.
 2. Finance, Loan Support, Focus Commitments and ROSCA need formal reconciliation into the canonical feature inventory.
 3. Several long-term capabilities in the institutional guide need explicit roadmap owners and approved public labels.
 4. Unknown Mentor questions and feedback are not yet captured as a governed knowledge-gap queue.
 5. Current Mentor access metadata and route permissions need an enforcement audit before role-specific knowledge is expanded.
-6. A build-time or server-side adapter is still required if this registry is to become the Mentor’s only approved knowledge source without exposing internal documents to the browser.
+6. A future build-time or server-side generator is still desirable if this registry is to populate the public adapter automatically while keeping internal documents outside the browser.
