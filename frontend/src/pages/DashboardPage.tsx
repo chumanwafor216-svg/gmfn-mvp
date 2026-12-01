@@ -7800,6 +7800,7 @@ export default function DashboardPage() {
       style={{
         minHeight: isPhone ? "auto" : "100%",
         margin: "0 -16px",
+        marginBottom: isPhone ? -20 : 0,
         padding: isPhone ? "18px 16px 12px" : "18px 16px 40px",
         background: isPhone
           ? AUTHENTICATED_STATIC_NEON_STAGE
