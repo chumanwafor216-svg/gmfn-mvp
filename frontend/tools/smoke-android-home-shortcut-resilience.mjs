@@ -34,11 +34,15 @@ try {
   await setupButton.click();
 
   await page.waitForURL(`${baseUrl}/cover?source=pwa`);
-  const handoff = page.locator('[data-gsn-shortcut-home-screen-handoff="true"]');
+  const lightweight = page.locator('[data-gsn-lightweight-shortcut-setup="true"]');
+  await lightweight.waitFor();
+  const handoff = lightweight.locator('[data-gsn-shortcut-home-screen-handoff="true"]');
   await handoff.waitFor();
 
-  const text = await handoff.innerText();
+  const text = await lightweight.innerText();
   for (const required of [
+    "This light page helps slower phones",
+    "Chrome slow or not responding?",
     "does not appear in All Apps",
     "Already have two GSN icons",
     "Removing a shortcut does not remove your GSN account",
@@ -48,16 +52,31 @@ try {
     }
   }
 
-  const setupFlag = await page.evaluate(() =>
-    window.sessionStorage.getItem("gsn.shortcut.setup.requested"),
+  const returnPath = await page.evaluate(() =>
+    window.sessionStorage.getItem("gsn.shortcut.returnTo"),
   );
-  if (setupFlag !== null) {
-    throw new Error("Canonical Cover did not consume the temporary shortcut setup flag.");
+  if (returnPath !== null) {
+    throw new Error("The lightweight helper did not consume its temporary return path.");
   }
 
   await page.evaluate(() => window.dispatchEvent(new Event("blur")));
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await page.getByText("Shortcut added? Press Home now.", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Continue to GSN" }).click();
+  await page.waitForURL(`${baseUrl}/login`);
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, "deviceMemory", {
+      configurable: true,
+      get: () => 2,
+    });
+    Object.defineProperty(Navigator.prototype, "hardwareConcurrency", {
+      configurable: true,
+      get: () => 4,
+    });
+  });
+  await page.goto(`${baseUrl}/cover?entry=general`, { waitUntil: "networkidle" });
+  await page.locator('[data-gsn-cover-effects="reduced"]').waitFor();
+
 
   console.log("Android home-shortcut resilience smoke test passed.");
   await context.close();

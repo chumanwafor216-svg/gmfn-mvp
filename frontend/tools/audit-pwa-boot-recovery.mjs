@@ -68,8 +68,8 @@ forbidMatch(
 requireMatch(
   "public/sw.js",
   serviceWorker,
-  /gsn-pwa-shell-v21[\s\S]*?request\.mode === "navigate"[\s\S]*?response\.ok[\s\S]*?cache\.put\("\/cover", copy\)/,
-  "v21 must retain the latest successful navigation as the offline shell."
+  /gsn-pwa-shell-v22[\s\S]*?request\.mode === "navigate"[\s\S]*?response\.ok[\s\S]*?cache\.put\("\/cover", copy\)/,
+  "v22 must retain the latest successful app navigation as the offline shell."
 );
 requireMatch(
   "src/lib/pwaInstall.ts",

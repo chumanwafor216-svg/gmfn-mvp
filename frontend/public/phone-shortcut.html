@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#061827" />
+    <meta name="description" content="Put GSN on this phone in three simple steps." />
+    <link rel="icon" type="image/png" href="/gsn-app-icon-192-v14.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <title>Put GSN on this phone</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Arial, Helvetica, sans-serif;
+        background: #061827;
+        color: #f8fbff;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        min-height: 100vh;
+        min-height: 100dvh;
+        margin: 0;
+        padding: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #061827;
+      }
+
+      main {
+        width: min(100%, 420px);
+        display: grid;
+        gap: 14px;
+      }
+
+      .identity {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .identity img {
+        width: 52px;
+        height: 52px;
+        object-fit: contain;
+      }
+
+      .eyebrow {
+        margin: 0 0 3px;
+        color: #f3d06a;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(27px, 8vw, 36px);
+        line-height: 1.08;
+      }
+
+      .card {
+        border: 2px solid #59c9ef;
+        border-radius: 24px;
+        background: #ffffff;
+        color: #0b1f33;
+        padding: 20px;
+      }
+
+      .lead {
+        margin: 0 0 16px;
+        color: #38536d;
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.45;
+      }
+
+      ol {
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 12px;
+        list-style: none;
+        counter-reset: shortcut-step;
+      }
+
+      li {
+        counter-increment: shortcut-step;
+        display: grid;
+        grid-template-columns: 36px minmax(0, 1fr);
+        gap: 10px;
+        align-items: start;
+        font-size: 16px;
+        font-weight: 800;
+        line-height: 1.4;
+      }
+
+      li::before {
+        content: counter(shortcut-step);
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: #0e5fb4;
+        color: #ffffff;
+        font-size: 16px;
+        font-weight: 900;
+      }
+
+      .slow-phone {
+        margin-top: 16px;
+        border-radius: 16px;
+        background: #fff7d8;
+        color: #503a00;
+        padding: 13px 14px;
+        font-size: 14px;
+        font-weight: 750;
+        line-height: 1.45;
+      }
+
+      .handoff {
+        margin-top: 12px;
+        border-radius: 16px;
+        background: #edf8ff;
+        color: #173a57;
+        padding: 13px 14px;
+        display: grid;
+        gap: 5px;
+        font-size: 14px;
+        font-weight: 750;
+        line-height: 1.42;
+      }
+
+      .handoff strong {
+        color: #0b4d85;
+        font-size: 15px;
+      }
+
+      button,
+      a {
+        width: 100%;
+        min-height: 52px;
+        border: 0;
+        border-radius: 16px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 18px;
+        text-align: center;
+        text-decoration: none;
+        font: inherit;
+        font-size: 16px;
+        font-weight: 900;
+        cursor: pointer;
+      }
+
+      button {
+        background: #f6f9fc;
+        color: #102d48;
+        border: 1px solid #b7c9d9;
+      }
+
+      .quiet {
+        margin: 0;
+        color: #aebed0;
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.4;
+        text-align: center;
+      }
+
+      @media (max-height: 620px) {
+        body {
+          align-items: flex-start;
+          padding: 12px;
+        }
+
+        .card {
+          padding: 16px;
+        }
+
+        .identity img {
+          width: 44px;
+          height: 44px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main data-gsn-lightweight-shortcut-setup="true">
+      <div class="identity">
+        <img src="/gsn-app-icon-ios-180-v14.png" alt="" />
+        <div>
+          <p class="eyebrow">Global Support Network</p>
+          <h1>Put GSN on this phone</h1>
+        </div>
+      </div>
+
+      <section class="card" aria-labelledby="shortcut-steps-title">
+        <p class="lead" id="shortcut-steps-title">
+          This light page helps slower phones create the GSN shortcut.
+        </p>
+        <ol>
+          <li>Tap the browser menu: the three dots near the address bar.</li>
+          <li>
+            Tap <strong>Install and create shortcut</strong>, <strong>Add to Home screen</strong>,
+            or <strong>Add page to</strong>.
+          </li>
+          <li>
+            If Install is unavailable, choose <strong>Create shortcut</strong>. Then tap
+            <strong>Add</strong> or <strong>Add to Desktop</strong>.
+          </li>
+        </ol>
+
+        <div class="slow-phone">
+          Chrome slow or not responding? Tap <strong>Wait</strong> once. If it repeats, close
+          unused browser tabs, reopen GSN, and try again.
+        </div>
+
+        <div class="handoff" data-gsn-shortcut-home-screen-handoff="true">
+          <strong id="handoff-title">After Add, press the phone Home button.</strong>
+          <span>Swipe through the home-screen pages to find GSN. It does not appear in All Apps.</span>
+          <span>
+            Already have two GSN icons? Long-press and remove the older or wrong one. Removing a
+            shortcut does not remove your GSN account.
+          </span>
+        </div>
+      </section>
+
+      <button id="continue-gsn" type="button">Continue to GSN</button>
+      <p class="quiet">No app download is required for this shortcut.</p>
+      <noscript><a href="/cover?source=pwa">Continue to GSN</a></noscript>
+    </main>
+
+    <script>
+      (function () {
+        var returnKey = "gsn.shortcut.returnTo";
+        var canonicalUrl = "/cover?source=pwa";
+        var returnTo = "/cover";
+
+        try {
+          var stored = String(window.sessionStorage.getItem(returnKey) || "");
+          if (stored.charAt(0) === "/" && stored.slice(0, 2) !== "//") {
+            returnTo = stored;
+          }
+          window.sessionStorage.removeItem(returnKey);
+        } catch (_) {}
+
+        try {
+          window.history.replaceState(null, "", canonicalUrl);
+        } catch (_) {}
+
+        var button = document.getElementById("continue-gsn");
+        if (button) {
+          button.addEventListener("click", function () {
+            window.location.replace(returnTo);
+          });
+        }
+
+        var leftForMenu = false;
+        function markAway() {
+          leftForMenu = true;
+        }
+        function markReturn() {
+          if (!leftForMenu || document.hidden) return;
+          leftForMenu = false;
+          var heading = document.getElementById("handoff-title");
+          if (heading) heading.textContent = "Shortcut added? Press Home now.";
+        }
+        window.addEventListener("blur", markAway);
+        window.addEventListener("focus", markReturn);
+        document.addEventListener("visibilitychange", function () {
+          if (document.hidden) markAway();
+          else markReturn();
+        });
+      })();
+    </script>
+  </body>
+</html>

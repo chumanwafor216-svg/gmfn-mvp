@@ -132,6 +132,12 @@ assertContains(
 );
 
 assertContains(
+  "src/pages/CoverPage.tsx",
+  /function shouldReduceCoverEffects[\s\S]*?deviceMemory[\s\S]*?hardwareConcurrency[\s\S]*?saveData[\s\S]*?data-gsn-cover-effects=\{reducedEffects \? "reduced" : "full"\}/,
+  "Cover must remove continuous effects and expensive polish when phone capacity, Save-Data, or reduced-motion signals require it."
+);
+
+assertContains(
   "src/App.tsx",
   /function ReturningMemberCoverGate[\s\S]*?isRecognisedReturningMember\(\)[\s\S]*?hasExplicitCoverJourney\(location\.search\)[\s\S]*?\/login\?force=1[\s\S]*?<ReturningMemberCoverGate>[\s\S]*?<CoverPage \/>/,
   "Recognised same-device members must open Sign In while explicit public, create, and invitation journeys keep their dedicated entry behavior."

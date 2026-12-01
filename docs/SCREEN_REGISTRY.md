@@ -18,6 +18,7 @@ No bottom navigation on these screens.
 9. CommunityCreatedPage
 10. JoinRequestSubmittedPage
 11. CommunityDomainPurchasePage
+12. PhoneShortcutSetupPage (`/phone-shortcut.html`; static low-memory Android helper that exposes the canonical `/cover?source=pwa` shortcut URL without loading the React app)
 
 ## Public Verification Screens
 

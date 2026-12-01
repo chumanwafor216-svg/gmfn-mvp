@@ -1,7 +1,8 @@
 /* global caches, fetch, Response, self, URL */
 
-const CACHE_VERSION = "gsn-pwa-shell-v21";
+const CACHE_VERSION = "gsn-pwa-shell-v22";
 const SHELL_ASSETS = [
+  "/phone-shortcut.html",
   "/",
   "/cover",
   "/cover?source=pwa",
@@ -52,6 +53,17 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api")) return;
   if (url.pathname.startsWith("/uploads")) return;
+
+  if (request.mode === "navigate" && url.pathname === "/phone-shortcut.html") {
+    event.respondWith(
+      fetch(request, { cache: "no-store" }).catch(() =>
+        caches.match("/phone-shortcut.html").then((response) =>
+          response || Response.error(),
+        ),
+      ),
+    );
+    return;
+  }
 
   if (request.mode === "navigate") {
     const entryFrom = String(url.searchParams.get("entry_from") || "")

@@ -1,3 +1,12 @@
+# 2026-12-01 - itel low-memory Android shortcut recovery (local, not deployed)
+
+- Participant evidence from an approximately 81-second itel screen recording shows the real failure: Chrome exposes `Install and create shortcut`, but becomes unresponsive while the animated React Cover remains behind the browser menu. The recording also shows 16 open tabs, increasing pressure on a low-memory phone. This is not user error and not proof that the shortcut command is absent.
+- Android shortcut actions now leave the React app and open `/phone-shortcut.html`, a static no-animation helper. It exposes `/cover?source=pwa` through `history.replaceState` before Chrome creates the shortcut, consumes only a temporary same-session return path, and contains no user-specific data in the saved URL.
+- The helper covers the real browser labels, `Create shortcut` when Install is unavailable, home-screen versus All Apps placement, duplicate-icon cleanup, and the honest `Wait once, then close unused tabs and retry` recovery path.
+- The service-worker cache advances to `gsn-pwa-shell-v22`, precaches the helper separately, and explicitly prevents the static helper from replacing the offline React Cover shell.
+- iPhone/Safari instructions, manifest browser-shortcut safety mode, canonical start URL, entry routes, authentication, account data and backend contracts remain unchanged.
+- Validation passed: Android shortcut audit, entry-flow polish audit, PWA boot-recovery audit, icon protocol audit, production build, Android browser smoke (including simulated constrained-phone Cover effects), and PWA recovery browser smoke. Nothing in this slice has been deployed.
+
 # 2026-12-01 - Public-safe Mentor registry connected to runtime (branch only)
 
 - The deterministic GSN Mentor now resolves from `frontend/src/components/GsnMentorPublicRegistry.ts`, a reviewed browser-safe adapter derived from the canonical knowledge registry. Confidential originals, internal filenames, participant details and funding information remain outside the frontend bundle.

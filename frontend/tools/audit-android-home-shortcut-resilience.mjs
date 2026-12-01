@@ -35,14 +35,20 @@ for (const manifest of ["public/manifest.json", "public/manifest.webmanifest"]) 
 
 assertContains(
   "src/components/GsnInstallPrompt.tsx",
-  /GSN_SHORTCUT_SETUP_SESSION_KEY[\s\S]*?GSN_CANONICAL_SHORTCUT_URL = "\/cover\?source=pwa"[\s\S]*?sessionStorage\?\.setItem[\s\S]*?window\.location\.assign\(GSN_CANONICAL_SHORTCUT_URL\)/,
-  "Every non-Cover shortcut action must request setup and move to the canonical Cover URL before the browser creates an icon.",
+  /GSN_SHORTCUT_RETURN_SESSION_KEY = "gsn\.shortcut\.returnTo"[\s\S]*?sessionStorage\?\.setItem\(GSN_SHORTCUT_RETURN_SESSION_KEY[\s\S]*?window\.location\.replace\("\/phone-shortcut\.html"\)/,
+  "Android shortcut actions must unload React and open the lightweight phone setup page.",
 );
 
 assertContains(
-  "src/components/GsnInstallPrompt.tsx",
-  /surface === "cover"[\s\S]*?window\.location\.pathname === "\/cover"[\s\S]*?sessionStorage\?\.getItem\(GSN_SHORTCUT_SETUP_SESSION_KEY\)[\s\S]*?setManualOpen\(true\)/,
-  "Cover must reopen the shared instructions after the canonical setup handoff without adding setup data to the saved URL.",
+  "public/phone-shortcut.html",
+  /data-gsn-lightweight-shortcut-setup="true"[\s\S]*?This light page helps slower phones[\s\S]*?Install and create shortcut[\s\S]*?If Install is unavailable[\s\S]*?Create shortcut[\s\S]*?Add to Desktop/,
+  "The static helper must explain the real Android labels without loading the React app.",
+);
+
+assertContains(
+  "public/phone-shortcut.html",
+  /canonicalUrl = "\/cover\?source=pwa"[\s\S]*?history\.replaceState\(null, "", canonicalUrl\)/,
+  "The lightweight document must expose the canonical Cover URL before the browser creates a shortcut.",
 );
 
 assertContains(
@@ -52,9 +58,21 @@ assertContains(
 );
 
 assertContains(
-  "src/components/GsnInstallPrompt.tsx",
-  /data-gsn-shortcut-home-screen-handoff="true"[\s\S]*?Press Home now[\s\S]*?does not appear in All Apps[\s\S]*?Already have two GSN icons[\s\S]*?Removing a shortcut does not remove your GSN account/,
+  "public/phone-shortcut.html",
+  /data-gsn-shortcut-home-screen-handoff="true"[\s\S]*?press the phone Home button[\s\S]*?does not appear in All Apps[\s\S]*?Already have two GSN icons[\s\S]*?Removing a\s+shortcut does not remove your GSN account/,
   "The post-Add handoff must explain home-screen placement and safe duplicate cleanup in plain language.",
+);
+
+assertContains(
+  "public/phone-shortcut.html",
+  /Chrome slow or not responding[\s\S]*?Wait[\s\S]*?close[\s\S]*?unused browser tabs/,
+  "The helper must include an honest recovery path for low-memory Android phones.",
+);
+
+assertContains(
+  "public/sw.js",
+  /gsn-pwa-shell-v22[\s\S]*?"\/phone-shortcut\.html"[\s\S]*?url\.pathname === "\/phone-shortcut\.html"[\s\S]*?cache: "no-store"/,
+  "The lightweight helper must be cached separately and must never replace the offline Cover shell.",
 );
 
 assertNotContains(

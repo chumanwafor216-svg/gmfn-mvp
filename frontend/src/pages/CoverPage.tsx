@@ -410,6 +410,32 @@ function markCoverWelcomeSession(): void {
   }
 }
 
+type NavigatorWithCapacitySignals = Navigator & {
+  deviceMemory?: number;
+  connection?: {
+    saveData?: boolean;
+  };
+};
+
+function shouldReduceCoverEffects(): boolean {
+  if (typeof window === "undefined" || typeof navigator === "undefined") {
+    return false;
+  }
+
+  const capacity = navigator as NavigatorWithCapacitySignals;
+  const memory = Number(capacity.deviceMemory || 0);
+  const cores = Number(capacity.hardwareConcurrency || 0);
+  const narrowPhone = window.innerWidth <= 640;
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+
+  return Boolean(
+    reducedMotion ||
+      capacity.connection?.saveData ||
+      (narrowPhone && memory > 0 && memory <= 4) ||
+      (narrowPhone && cores > 0 && cores <= 4),
+  );
+}
+
 
 
 function pageShell(): React.CSSProperties {
@@ -467,7 +493,7 @@ function frameStyle(): React.CSSProperties {
 
 
 
-function artworkShell(): React.CSSProperties {
+function artworkShell(reducedEffects = false): React.CSSProperties {
 
   return {
 
@@ -486,14 +512,15 @@ function artworkShell(): React.CSSProperties {
     background:
       "linear-gradient(180deg, rgba(255,255,255,0.036) 0%, rgba(255,255,255,0.016) 100%)",
 
-    boxShadow:
-      "0 40px 92px rgba(0,8,18,0.38), inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -18px 42px rgba(5,17,32,0.18)",
+    boxShadow: reducedEffects
+      ? "inset 0 1px 0 rgba(255,255,255,0.06)"
+      : "0 40px 92px rgba(0,8,18,0.38), inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -18px 42px rgba(5,17,32,0.18)",
 
   };
 
 }
 
-function artworkPolishFrameStyle(): React.CSSProperties {
+function artworkPolishFrameStyle(reducedEffects = false): React.CSSProperties {
 
   return {
 
@@ -505,9 +532,11 @@ function artworkPolishFrameStyle(): React.CSSProperties {
 
     border: "1px solid rgba(230,237,244,0.10)",
 
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05), inset 0 -1px 0 rgba(12,27,44,0.24)",
+    boxShadow: reducedEffects
+      ? "none"
+      : "inset 0 1px 0 rgba(255,255,255,0.05), inset 0 -1px 0 rgba(12,27,44,0.24)",
 
-    background:
+    background: reducedEffects ? "transparent" :
       "linear-gradient(180deg, rgba(255,255,255,0.015) 0%, rgba(255,255,255,0.00) 38%, rgba(5,17,32,0.08) 100%)",
 
     pointerEvents: "none",
@@ -543,7 +572,7 @@ function artworkBottomVeilStyle(): React.CSSProperties {
 
 }
 
-function buttonDockStyle(): React.CSSProperties {
+function buttonDockStyle(reducedEffects = false): React.CSSProperties {
 
   return {
 
@@ -562,12 +591,13 @@ function buttonDockStyle(): React.CSSProperties {
     background:
       "linear-gradient(180deg, rgba(13,31,50,0.40) 0%, rgba(7,18,32,0.68) 100%)",
 
-    boxShadow:
-      "0 22px 44px rgba(1,9,22,0.40), inset 0 1px 0 rgba(255,255,255,0.11), inset 0 -1px 0 rgba(3,10,22,0.34)",
+    boxShadow: reducedEffects
+      ? "inset 0 1px 0 rgba(255,255,255,0.10)"
+      : "0 22px 44px rgba(1,9,22,0.40), inset 0 1px 0 rgba(255,255,255,0.11), inset 0 -1px 0 rgba(3,10,22,0.34)",
 
-    backdropFilter: "blur(12px)",
+    backdropFilter: reducedEffects ? "none" : "blur(12px)",
 
-    WebkitBackdropFilter: "blur(12px)",
+    WebkitBackdropFilter: reducedEffects ? "none" : "blur(12px)",
 
   };
 
@@ -638,7 +668,11 @@ function coverIconText(name: GsnIconName, label: React.ReactNode, size = 26) {
   );
 }
 
-function GSNSplashArtwork() {
+function GSNSplashArtwork({
+  reducedEffects = false,
+}: {
+  reducedEffects?: boolean;
+}) {
 
   return (
 
@@ -1054,7 +1088,7 @@ function GSNSplashArtwork() {
 
             strokeWidth="10"
 
-            filter="url(#softGlow)"
+            filter={reducedEffects ? undefined : "url(#softGlow)"}
 
           />
 
@@ -1169,13 +1203,15 @@ function GSNSplashArtwork() {
             opacity="0.72"
 
           >
-            <animateTransform
-              attributeName="transform"
-              type="translate"
-              values="-38 0;38 0;-38 0"
-              dur="5.2s"
-              repeatCount="indefinite"
-            />
+            {!reducedEffects ? (
+              <animateTransform
+                attributeName="transform"
+                type="translate"
+                values="-38 0;38 0;-38 0"
+                dur="5.2s"
+                repeatCount="indefinite"
+              />
+            ) : null}
           </path>
 
 
@@ -1202,7 +1238,7 @@ function GSNSplashArtwork() {
               fill="url(#gsnCastFill)"
               stroke="rgba(255,255,255,0.50)"
               strokeWidth="1.1"
-              filter="url(#gsnCastShadow)"
+              filter={reducedEffects ? undefined : "url(#gsnCastShadow)"}
               fontSize="48"
               fontWeight="900"
               letterSpacing="6"
@@ -1242,17 +1278,19 @@ function GSNSplashArtwork() {
                 fill="url(#starReliefFill)"
                 stroke="rgba(255,247,217,0.76)"
                 strokeWidth="1.2"
-                filter="url(#starReliefShadow)"
+                filter={reducedEffects ? undefined : "url(#starReliefShadow)"}
               >
-                <animateTransform
-                  attributeName="transform"
-                  type="scale"
-                  values="1 1;1.03 1.03;1 1"
-                  dur="2.8s"
-                  repeatCount="indefinite"
-                  additive="sum"
-                  origin="450 418"
-                />
+                {!reducedEffects ? (
+                  <animateTransform
+                    attributeName="transform"
+                    type="scale"
+                    values="1 1;1.03 1.03;1 1"
+                    dur="2.8s"
+                    repeatCount="indefinite"
+                    additive="sum"
+                    origin="450 418"
+                  />
+                ) : null}
               </polygon>
 
               <polygon
@@ -1283,7 +1321,7 @@ function GSNSplashArtwork() {
 
                 fill="rgba(255,252,232,0.70)"
                 opacity="0.82"
-                filter="url(#starInnerSpark)"
+                filter={reducedEffects ? undefined : "url(#starInnerSpark)"}
               />
 
             </g>
@@ -1357,7 +1395,7 @@ function GSNSplashArtwork() {
             fill="#F8FBFF"
             stroke="rgba(1,9,22,0.30)"
             strokeWidth="0.45"
-            filter="url(#titleEmbossShadow)"
+            filter={reducedEffects ? undefined : "url(#titleEmbossShadow)"}
             fontSize="31"
             fontWeight="850"
             letterSpacing="0.15"
@@ -1366,7 +1404,10 @@ function GSNSplashArtwork() {
             Global Support Network
           </text>
 
-          <g transform="translate(330,-8)" filter="url(#coverBadgeLiftShadow)">
+          <g
+            transform="translate(330,-8)"
+            filter={reducedEffects ? undefined : "url(#coverBadgeLiftShadow)"}
+          >
             <rect
               x="-50"
               y="-50"
@@ -1473,6 +1514,7 @@ export default function CoverPage() {
   const location = useLocation();
 
   const [busy, setBusy] = useState(false);
+  const reducedEffects = useMemo(() => shouldReduceCoverEffects(), []);
 
 
 
@@ -1562,15 +1604,18 @@ export default function CoverPage() {
 
   return (
 
-    <div style={pageShell()}>
+    <div
+      style={pageShell()}
+      data-gsn-cover-effects={reducedEffects ? "reduced" : "full"}
+    >
 
       <div style={frameStyle()}>
 
-        <div style={artworkShell()}>
+        <div style={artworkShell(reducedEffects)}>
 
-          <GSNSplashArtwork />
+          <GSNSplashArtwork reducedEffects={reducedEffects} />
 
-          <div style={artworkPolishFrameStyle()} />
+          <div style={artworkPolishFrameStyle(reducedEffects)} />
 
           <div style={artworkBottomVeilStyle()} />
 
@@ -1602,7 +1647,7 @@ export default function CoverPage() {
               zIndex: 4,
             }}
           >
-            <div style={{ ...buttonDockStyle(), display: "grid", gap: 10, justifyItems: "center" }}>
+            <div style={{ ...buttonDockStyle(reducedEffects), display: "grid", gap: 10, justifyItems: "center" }}>
               <PrimaryButton
                 onClick={goNext}
                 busy={busy}

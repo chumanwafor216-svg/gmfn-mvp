@@ -26,6 +26,7 @@ type InstallState = {
 
 const GSN_SHORTCUT_SETUP_SESSION_KEY = "gsn.shortcut.setup.requested";
 const GSN_CANONICAL_SHORTCUT_URL = "/cover?source=pwa";
+const GSN_SHORTCUT_RETURN_SESSION_KEY = "gsn.shortcut.returnTo";
 
 function requestCanonicalShortcutSetup(): void {
   try {
@@ -33,6 +34,19 @@ function requestCanonicalShortcutSetup(): void {
   } catch {}
 
   window.location.assign(GSN_CANONICAL_SHORTCUT_URL);
+}
+
+function requestLightweightAndroidShortcutSetup(): void {
+  try {
+    const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    window.sessionStorage?.setItem(GSN_SHORTCUT_RETURN_SESSION_KEY, returnTo);
+  } catch {
+    // The lightweight setup remains usable when session storage is blocked.
+  }
+
+  // Leave the React page before Chrome opens its own shortcut menu. This
+  // releases animated artwork and app-shell work on low-memory Android phones.
+  window.location.replace("/phone-shortcut.html");
 }
 
 function readInstallState(): InstallState {
@@ -239,6 +253,11 @@ export default function GsnInstallPrompt({
   if (state.installed || !visible) return null;
 
   function handleInstall() {
+    if (!isIos) {
+      requestLightweightAndroidShortcutSetup();
+      return;
+    }
+
     if (!isCanonicalShortcutSurface) {
       requestCanonicalShortcutSetup();
       return;
@@ -253,11 +272,9 @@ export default function GsnInstallPrompt({
     );
   }
 
-  const label = !isCanonicalShortcutSurface
-    ? "Open phone shortcut setup"
-    : isIos
-      ? "Show iPhone screen steps"
-      : "Show 3 phone steps";
+  const label = isIos && isCanonicalShortcutSurface
+    ? "Show iPhone screen steps"
+    : "Open phone shortcut setup";
   const describedBy = `gsn-install-${surface.replace(/[^a-z0-9-]+/gi, "-")}`;
   const steps = manualSteps(isIos);
   const collapsedTitleIncludesSteps = /\b3\s+steps\b/i.test(title);

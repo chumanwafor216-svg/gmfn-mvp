@@ -152,6 +152,19 @@ Rules:
   from keeping different starting URLs. The move may use temporary session
   state to reopen the same compact instructions, but the saved shortcut URL
   must stay canonical and contain no user-specific data.
+- Android shortcut setup must leave the React app before the browser menu opens
+  and use the static `/phone-shortcut.html` helper. That helper must replace its
+  visible browser URL with `/cover?source=pwa`, so the shortcut still opens the
+  canonical public entry while low-memory phones are not holding the animated
+  Cover or another app page behind Chrome's menu.
+- The static Android helper must state what to do when Chrome becomes
+  unresponsive: choose `Wait` once, then close unused browser tabs and retry if
+  the warning repeats. This is recovery guidance, not a claim that GSN can
+  repair a phone, Chrome, the launcher, or insufficient device memory.
+- Cover must preserve the approved content and hierarchy while suppressing
+  continuous SVG motion, SVG filter effects, backdrop blur, and large shadows
+  when reduced-motion, Save-Data, constrained device-memory, or constrained
+  processor signals indicate a low-capability phone.
 - After the browser's final Add action, the prompt must visibly say to press the
   phone Home button and swipe through home-screen pages. A browser shortcut does
   not appear in the phone's `All Apps` / app-drawer list. If a phone already has
