@@ -8522,3 +8522,12 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Defined the safe referral boundary: after mutually confirmed receipt, first reuse optional Shop/product sharing. Do not infer endorsement, create an automatic rating, or describe sharing as a recommendation.
 - Added two-phone, low-end Android, interruption, duplicate-tap, wrong-account, deferred-credit, not-received and dispute acceptance requirements.
 - Documentation only. No frontend, backend, schema, permission, payment, TrustSlip, notification, commit, push, main promotion or deployment changed in this gap-mapping phase.
+
+## 2026-12-01 - Unlisted goods and services protected handoff contract
+
+- Traced the next P0 commerce gap after completion/referral: ordinary Demand Box responders can exchange private text, voice and media, and generic Trade Records can exist without a Shop/product, but the conversation cannot securely connect those capabilities.
+- Added `docs/GSN_UNLISTED_GOODS_SERVICES_PROTECTED_HANDOFF_2026-12-01.md` with the minimum safe bridge. The seller must point to a saved seller-authored response; the server derives the request owner, seller and community and requires a real owner-to-seller reply before allowing an official agreement.
+- The contract explicitly rejects fake products, client-selected buyer IDs, one-way unsolicited agreements and weakening the existing matched-product checks.
+- Recommended a nullable unique `source_demand_response_id` on the Trade Record so concurrent taps cannot create duplicates and the exact source conversation remains auditable.
+- The target UX stays in the same private thread, reuses the current protected agreement/payment/completion lifecycle and exposes one `Make this agreement official` action only after both parties have spoken.
+- Documentation only. No runtime code, migration, route, permission, payment, commit, push, main promotion or deployment changed in this contract phase.

@@ -131,6 +131,8 @@ If GSN later introduces `Recommend this seller`, it needs a separate explicit re
 
 ## Implementation order
 
+The detailed implementation contract for the ordinary unlisted-offer gap is recorded in `docs/GSN_UNLISTED_GOODS_SERVICES_PROTECTED_HANDOFF_2026-12-01.md`.
+
 ### P0 — Make completion one conversation journey
 
 1. Extract or share the existing protected-trade role/state action resolver.
