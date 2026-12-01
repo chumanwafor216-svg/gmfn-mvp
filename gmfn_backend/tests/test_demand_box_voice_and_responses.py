@@ -517,10 +517,14 @@ def test_private_response_exchange_and_linked_repost(
     assert created_trade_body["source_demand_response_id"] == response_body["id"]
     assert created_trade_body["meta"]["source"] == "demand_box_private_conversation"
     assert created_trade_body["meta"]["two_way_conversation_verified"] is True
+    assert created_trade_body["meta"]["source_trade_identity"] == (
+        f"demand-response:{response_body['id']}"
+    )
 
     repeated_trade = client.post("/protected-trades", json=trade_payload)
     assert repeated_trade.status_code == 201, repeated_trade.text
     assert repeated_trade.json()["id"] == created_trade_body["id"]
+    assert repeated_trade.json()["trade_code"] == created_trade_body["trade_code"]
     with SessionLocal() as db:
         assert db.query(ProtectedTradeRecord).count() == 1
 

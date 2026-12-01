@@ -1,3 +1,12 @@
+# 2026-12-01 - Demand Box atomic transaction actions (branch only, not deployed)
+
+- Closed the server-side race gap without adding any user step. Listed and unlisted Demand Box handoffs now derive one deterministic source identity and unique Trade Record code; a concurrent duplicate creation returns the saved record after the database uniqueness collision.
+- Every protected-trade transition now reloads the saved row with a database lock before validation. Exact same-action retries reuse the existing event through a server-derived fingerprint; a different stale action is validated against the winner's saved state and rejected.
+- Kept intentionally repeatable notes and evidence attachments repeatable. Preserved seller payment-reference metadata by flushing the prepared reference before the locked event refresh.
+- Added focused coverage for exact retry reuse, stale conflicting decisions, matched-product identity and unlisted-response identity. The Demand Box audit now requires the lock, deterministic identity, integrity recovery and fingerprint contracts.
+- Validation passed: 13 protected-trade tests; the focused matched-product retry test; the focused unlisted Demand Box trade test after using `C:\tmp` because Windows denied pytest's default temp directory; Demand Box front-package audit; production TypeScript/Vite build with 356 transformed modules; and `git diff --check`.
+- Unabated truth: code-level serialization is present, but physical simultaneous requests against deployed PostgreSQL, two-phone interruption and low-end Android behavior remain unproven. Nothing is promoted to `main` or deployed without the owner's explicit request.
+
 # 2026-12-01 - Mutual Demand Box problem resolution (branch only, not deployed)
 
 - Closed the next commerce gap inside the existing private Demand Box conversation. After either participant records `Not received` or opens an issue, one side may propose a short solution to continue or end the trade, and only the other participant may accept or reject it.

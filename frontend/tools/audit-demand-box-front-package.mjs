@@ -261,6 +261,22 @@ forbidPattern(responsePanelSource, responsePanelFile, /data-gsn-demand-account-r
   requirePattern(protectedTradeServiceSource, protectedTradeServiceFile, pattern, message)
 );
 
+[
+  [".populate_existing()", "trade transitions must refresh saved state before validation"],
+  [".with_for_update()", "trade transitions must lock the saved row before mutation"],
+  ["source_trade_identity", "Demand Box trade creation must preserve one canonical source identity"],
+  ["_source_trade_code", "Demand Box trade creation must use deterministic duplicate protection"],
+  ["except IntegrityError", "concurrent Demand Box trade creation must recover the saved record"],
+  [
+    "TRADE_ACTION_FINGERPRINT_META_KEY",
+    "protected-trade retries must carry a server-derived action fingerprint",
+  ],
+].forEach(([needle, message]) => {
+  if (!protectedTradeServiceSource.includes(needle)) {
+    failures.push(protectedTradeServiceFile + ": " + message);
+  }
+});
+
 forbidPattern(
   responsePanelSource,
   responsePanelFile,

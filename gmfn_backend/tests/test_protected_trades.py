@@ -179,6 +179,142 @@ def test_protected_trade_create_and_lifecycle_logs_trust_events(
         assert "not automatic payout" in meta["boundary_note"]
 
 
+def test_exact_trade_event_retry_returns_first_saved_event(
+    client: TestClient,
+    override_current_user_user,
+    seed_clan_member_membership,
+    seed_user2_non_member,
+):
+    created = client.post(
+        "/protected-trades",
+        json={
+            "clan_id": 1,
+            "participant_role": "seller",
+            "buyer_user_id": 2,
+            "item_title": "One repair visit",
+            "terms_summary": "Buyer accepts before work starts.",
+            "amount": "15000.00",
+            "currency": "NGN",
+        },
+    )
+    assert created.status_code == 201, created.text
+    trade_id = created.json()["id"]
+    payload = ProtectedTradeEventIn(
+        event_type="terms.agreed",
+        note="Buyer accepted the saved agreement.",
+        meta={"source": "pytest_exact_retry"},
+    )
+
+    with SessionLocal() as db:
+        trade = db.get(ProtectedTradeRecord, trade_id)
+        buyer = db.get(User, 2)
+        assert trade is not None
+        assert buyer is not None
+        first_event = add_trade_event(
+            db,
+            trade=trade,
+            payload=payload,
+            current_user=buyer,
+        )
+        retried_event = add_trade_event(
+            db,
+            trade=trade,
+            payload=payload,
+            current_user=buyer,
+        )
+        assert retried_event.id == first_event.id
+        assert (
+            db.query(ProtectedTradeEvent)
+            .filter(
+                ProtectedTradeEvent.trade_id == trade_id,
+                ProtectedTradeEvent.event_type == "protected_trade.terms.agreed",
+            )
+            .count()
+            == 1
+        )
+        assert (
+            db.query(TrustEvent)
+            .filter(TrustEvent.event_type == "protected_trade.terms.agreed")
+            .count()
+            == 1
+        )
+
+
+def test_stale_conflicting_trade_action_reloads_saved_state(
+    client: TestClient,
+    override_current_user_user,
+    seed_clan_member_membership,
+    seed_user2_non_member,
+):
+    created = client.post(
+        "/protected-trades",
+        json={
+            "clan_id": 1,
+            "participant_role": "seller",
+            "buyer_user_id": 2,
+            "item_title": "Two office chairs",
+            "terms_summary": "Buyer chooses accept or request a change.",
+            "amount": "50000.00",
+            "currency": "NGN",
+        },
+    )
+    assert created.status_code == 201, created.text
+    trade_id = created.json()["id"]
+
+    stale_db = SessionLocal()
+    winner_db = SessionLocal()
+    try:
+        stale_trade = stale_db.get(ProtectedTradeRecord, trade_id)
+        stale_buyer = stale_db.get(User, 2)
+        winner_trade = winner_db.get(ProtectedTradeRecord, trade_id)
+        winner_buyer = winner_db.get(User, 2)
+        assert stale_trade is not None
+        assert stale_buyer is not None
+        assert winner_trade is not None
+        assert winner_buyer is not None
+        assert stale_trade.status == "awaiting_buyer_acceptance"
+
+        add_trade_event(
+            winner_db,
+            trade=winner_trade,
+            payload=ProtectedTradeEventIn(
+                event_type="terms.agreed",
+                note="Buyer accepted first.",
+            ),
+            current_user=winner_buyer,
+        )
+
+        with pytest.raises(ValueError, match="not awaiting the buyer's decision"):
+            add_trade_event(
+                stale_db,
+                trade=stale_trade,
+                payload=ProtectedTradeEventIn(
+                    event_type="terms.amendment_requested",
+                    note="A stale screen tried to request changes afterwards.",
+                ),
+                current_user=stale_buyer,
+            )
+        stale_db.rollback()
+    finally:
+        stale_db.close()
+        winner_db.close()
+
+    with SessionLocal() as db:
+        trade = db.get(ProtectedTradeRecord, trade_id)
+        assert trade is not None
+        assert trade.status == "agreed"
+        assert (
+            db.query(ProtectedTradeEvent)
+            .filter(
+                ProtectedTradeEvent.trade_id == trade_id,
+                ProtectedTradeEvent.event_type
+                == "protected_trade.terms.amendment_requested",
+            )
+            .count()
+            == 0
+        )
+
+
 
 def test_deferred_credit_requires_seller_risk_acceptance_before_release(
     client: TestClient,

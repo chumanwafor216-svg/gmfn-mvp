@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import secrets
 from datetime import datetime, timezone
@@ -7,6 +8,7 @@ from decimal import Decimal
 from typing import Any, Dict, Iterable, Optional
 
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.bank_models import ExpectedPayment
@@ -45,6 +47,8 @@ DERIVED_SETTLEMENT_BOUNDARY_NOTE = (
 
 TERMINAL_STATUSES = {"closed", "cancelled"}
 TRADE_EVENT_PREFIX = "protected_trade."
+TRADE_ACTION_FINGERPRINT_META_KEY = "protected_trade_action_fingerprint"
+REPEATABLE_EVENT_KEYS = {"community.note_added", "dispute.note_added", "evidence.attached"}
 
 EVENT_EFFECTS: Dict[str, Dict[str, str]] = {
     "terms.issued": {"status": "awaiting_buyer_acceptance"},
@@ -200,6 +204,79 @@ def _trust_event_type(event_key: str) -> str:
 def _make_trade_code() -> str:
     stamp = _now_utc().strftime("%Y%m%d%H%M%S")
     return f"GSN-TRADE-{stamp}-{secrets.token_hex(4).upper()}"
+
+
+def _source_trade_identity(source_handoff: Optional[Dict[str, Any]]) -> str:
+    if not source_handoff:
+        return ""
+    kind = _safe_str(source_handoff.get("kind")).lower()
+    if kind == "demand_private_conversation":
+        response_id = _positive_int(source_handoff.get("demand_response_id"))
+        return f"demand-response:{response_id}" if response_id else ""
+    if kind == "demand_supply_match":
+        demand_id = _positive_int(source_handoff.get("demand_id"))
+        product_id = _positive_int(source_handoff.get("product_id"))
+        shop_id = _positive_int(source_handoff.get("shop_id"))
+        seller_user_id = _positive_int(source_handoff.get("seller_user_id"))
+        buyer_user_id = _positive_int(source_handoff.get("requester_user_id"))
+        if all((demand_id, product_id, shop_id, seller_user_id, buyer_user_id)):
+            return (
+                f"demand-match:{demand_id}:{product_id}:{shop_id}:"
+                f"{seller_user_id}:{buyer_user_id}"
+            )
+    return ""
+
+
+def _source_trade_code(source_identity: str) -> str:
+    digest = hashlib.sha256(source_identity.encode("utf-8")).hexdigest()[:24].upper()
+    return f"GSN-TRADE-{digest}"
+
+
+def _trade_matches_source_identity(
+    trade: ProtectedTradeRecord,
+    source_identity: str,
+) -> bool:
+    if not source_identity:
+        return False
+    trade_meta = trade.meta if isinstance(trade.meta, dict) else {}
+    if _safe_str(trade_meta.get("source_trade_identity")) == source_identity:
+        return True
+    response_id = _positive_int(trade.source_demand_response_id)
+    if response_id and source_identity == f"demand-response:{response_id}":
+        return True
+    demand_id = _positive_int(trade_meta.get("source_demand_id"))
+    product_id = _positive_int(trade_meta.get("source_match_product_id"))
+    shop_id = _positive_int(trade_meta.get("source_match_shop_id"))
+    seller_user_id = _positive_int(trade.seller_user_id)
+    buyer_user_id = _positive_int(trade.buyer_user_id)
+    if all((demand_id, product_id, shop_id, seller_user_id, buyer_user_id)):
+        return source_identity == (
+            f"demand-match:{demand_id}:{product_id}:{shop_id}:"
+            f"{seller_user_id}:{buyer_user_id}"
+        )
+    return False
+
+
+def _trade_action_fingerprint(payload: ProtectedTradeEventIn) -> str:
+    event_meta = dict(payload.meta) if isinstance(payload.meta, dict) else {}
+    event_meta.pop(TRADE_ACTION_FINGERPRINT_META_KEY, None)
+    canonical = {
+        "event_type": _event_key(payload.event_type),
+        "note": _safe_str(payload.note),
+        "expected_payment_id": _positive_int(payload.expected_payment_id),
+        "shipment_pack_id": _safe_str(payload.shipment_pack_id),
+        "evidence_pack_id": _safe_str(payload.evidence_pack_id),
+        "trust_slip_code": _safe_str(payload.trust_slip_code),
+        "meta": event_meta,
+    }
+    encoded = json.dumps(
+        canonical,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def _is_admin(user: Any) -> bool:
@@ -761,6 +838,7 @@ def create_trade(
         existing_trade = source_handoff["existing_trade"]
         assert_trade_access(existing_trade, current_user)
         return existing_trade
+    source_identity = _source_trade_identity(source_handoff)
     role = "seller" if source_handoff else _safe_str(payload.participant_role, "seller").lower()
     if role != "seller":
         raise PermissionError("A Trade Record is issued by the seller to the buyer.")
@@ -818,8 +896,17 @@ def create_trade(
         if role == "buyer" and buyer_user_id is None:
             buyer_user_id = actor_id
 
+    if source_identity:
+        source_meta = _merge_meta(
+            source_meta,
+            {
+                "source_trade_identity": source_identity,
+                "source_trade_identity_version": 1,
+            },
+        )
+
     trade = ProtectedTradeRecord(
-        trade_code=_make_trade_code(),
+        trade_code=_source_trade_code(source_identity) if source_identity else _make_trade_code(),
         clan_id=clan_id,
         creator_user_id=actor_id,
         seller_user_id=seller_user_id,
@@ -845,33 +932,49 @@ def create_trade(
         created_at=_now_utc(),
         updated_at=_now_utc(),
     )
-    db.add(trade)
-    db.flush()
-    add_trade_event(
-        db,
-        trade=trade,
-        payload=ProtectedTradeEventIn(
-            event_type="created",
-            note="Trade Record created.",
-            meta=_merge_meta({"source": "protected_trade_create"}, source_meta),
-        ),
-        current_user=current_user,
-        commit=False,
-    )
-    add_trade_event(
-        db,
-        trade=trade,
-        payload=ProtectedTradeEventIn(
-            event_type="terms.issued",
-            note="Seller issued the Trade Record agreement to the buyer.",
-            meta=_merge_meta({"source": "protected_trade_create"}, source_meta),
-        ),
-        current_user=current_user,
-        commit=False,
-    )
-    db.commit()
-    db.refresh(trade)
-    return trade
+    try:
+        db.add(trade)
+        db.flush()
+        add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="created",
+                note="Trade Record created.",
+                meta=_merge_meta({"source": "protected_trade_create"}, source_meta),
+            ),
+            current_user=current_user,
+            commit=False,
+        )
+        add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="terms.issued",
+                note="Seller issued the Trade Record agreement to the buyer.",
+                meta=_merge_meta({"source": "protected_trade_create"}, source_meta),
+            ),
+            current_user=current_user,
+            commit=False,
+        )
+        db.commit()
+        db.refresh(trade)
+        return trade
+    except IntegrityError:
+        db.rollback()
+        if source_identity:
+            existing_trade = (
+                db.query(ProtectedTradeRecord)
+                .filter(ProtectedTradeRecord.trade_code == _source_trade_code(source_identity))
+                .first()
+            )
+            if existing_trade is not None and _trade_matches_source_identity(
+                existing_trade,
+                source_identity,
+            ):
+                assert_trade_access(existing_trade, current_user)
+                return existing_trade
+        raise
 
 
 def add_trade_event(
@@ -882,6 +985,19 @@ def add_trade_event(
     current_user: User,
     commit: bool = True,
 ) -> ProtectedTradeEvent:
+    trade_id = _positive_int(getattr(trade, "id", None))
+    if not trade_id:
+        raise LookupError("Trade Record not found")
+    locked_trade = (
+        db.query(ProtectedTradeRecord)
+        .filter(ProtectedTradeRecord.id == trade_id)
+        .populate_existing()
+        .with_for_update()
+        .one_or_none()
+    )
+    if locked_trade is None:
+        raise LookupError("Trade Record not found")
+    trade = locked_trade
     assert_trade_access(trade, current_user)
 
     actor_id = int(getattr(current_user, "id"))
@@ -898,8 +1014,33 @@ def add_trade_event(
     if event_key in BUYER_EVENT_KEYS and actor_id != _positive_int(trade.buyer_user_id):
         raise PermissionError("Only the buyer can record this Trade Record step.")
 
+    action_fingerprint = _trade_action_fingerprint(payload)
+    if event_key not in REPEATABLE_EVENT_KEYS:
+        latest_event = (
+            db.query(ProtectedTradeEvent)
+            .filter(ProtectedTradeEvent.trade_id == trade_id)
+            .order_by(ProtectedTradeEvent.id.desc())
+            .first()
+        )
+        latest_meta = (
+            latest_event.meta
+            if latest_event is not None and isinstance(latest_event.meta, dict)
+            else {}
+        )
+        if (
+            latest_event is not None
+            and _event_key(latest_event.event_type) == event_key
+            and _event_actor_id(latest_event) == actor_id
+            and _safe_str(latest_meta.get(TRADE_ACTION_FINGERPRINT_META_KEY))
+            == action_fingerprint
+            and _safe_str(latest_event.status_to).lower()
+            == _safe_str(trade.status).lower()
+        ):
+            return latest_event
+
     old_status = str(trade.status or "draft")
-    event_meta = payload.meta if isinstance(payload.meta, dict) else {}
+    event_meta = dict(payload.meta) if isinstance(payload.meta, dict) else {}
+    event_meta.pop(TRADE_ACTION_FINGERPRINT_META_KEY, None)
     resolution_proposal = _resolution_proposal_from_trade(trade)
     seller_user_id = _positive_int(trade.seller_user_id)
     buyer_user_id = _positive_int(trade.buyer_user_id)
@@ -1110,6 +1251,7 @@ def add_trade_event(
             "trust_slip_code": trade.trust_slip_code,
         },
         event_meta,
+        {TRADE_ACTION_FINGERPRINT_META_KEY: action_fingerprint},
     )
 
     trust_event: TrustEvent = log_trust_event(
@@ -1325,6 +1467,7 @@ def create_or_get_seller_payment_reference(
             "payment_reference_scope": "seller_direct",
         },
     )
+    db.flush()
     add_trade_event(
         db,
         trade=trade,

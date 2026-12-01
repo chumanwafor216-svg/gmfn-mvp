@@ -1236,6 +1236,7 @@ def test_matched_product_purchase_uses_existing_demand_and_restores_seller_conte
     assert trade.json()["meta"]["source_demand_id"] == 68
     assert trade.json()["meta"]["source_match_product_id"] == 100
     assert trade.json()["meta"]["source_match_shop_id"] == 10
+    assert trade.json()["meta"]["source_trade_identity"] == "demand-match:68:100:10:2:1"
 
     repeated_trade = client.post(
         "/protected-trades",
@@ -1254,6 +1255,7 @@ def test_matched_product_purchase_uses_existing_demand_and_restores_seller_conte
     )
     assert repeated_trade.status_code == 201, repeated_trade.text
     assert repeated_trade.json()["id"] == trade.json()["id"]
+    assert repeated_trade.json()["trade_code"] == trade.json()["trade_code"]
     assert _table_count("protected_trade_records") == 1
     assert _table_count("protected_trade_events") == 2
 
