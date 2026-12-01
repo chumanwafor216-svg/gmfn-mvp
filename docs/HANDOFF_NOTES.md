@@ -1,3 +1,10 @@
+# 2026-12-01 - Demand Box truthful post-completion share finish (branch only, not deployed)
+
+- Added the next mapped lifecycle correction: only the request owner/buyer sees the optional share finish, and only after the saved Trade Record reaches mutually confirmed completion with a real public Shop link.
+- The primary action reuses the canonical public Shop link; a linked-product alternative reuses the exact public product route. `Not now` hides the prompt for the current conversation view.
+- Share copy says the buyer found the Shop through GSN but explicitly avoids a rating, recommendation, seller endorsement or GSN guarantee. Native phone sharing falls back to copying the bounded message and link. No backend referral record, trust score, rating, recommendation or endorsement was created.
+- `not_received` and disputed states do not expose the positive share finish. Seller-only completion never exposes it.
+- Validation passed: `npm run audit:demand-box-front-package`, `npx tsc -b --pretty false`, full `npm run build`, and `git diff --check`. Work remains on `codex/commerce-completion-gap-map-20261201`; nothing is promoted to `main` or deployed without the owner's explicit instruction.
 # 2026-12-01 - Demand Box credit-risk and completion correction (branch only, not deployed)
 
 - Corrected the commerce lifecycle boundary: Merchant Verification is now limited to release-before-payment / `buying on credit`, not ordinary paid fulfilment. Paid trades move from seller payment acknowledgement directly to `Record release / work completed` in the private conversation.

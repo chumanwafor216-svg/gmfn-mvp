@@ -9,6 +9,7 @@ import {
   listMarketplaceRequestResponses,
   listProtectedTrades,
   markMarketplaceRequestResponsesRead,
+  safeCopy,
   type MarketplaceRequestResponseItem,
   type ProtectedTradeRecord,
 } from "../lib/api";
@@ -16,6 +17,7 @@ import { APP_ROUTES } from "../lib/appRoutes";
 import { withCommunityQuery } from "../lib/communityRouteContext";
 import { getMerchantLink, merchantReleaseDeskPath } from "../lib/merchantChannel";
 import { resolveProfileImageUrl } from "../lib/profileImage";
+import { publicShopBlockUrl, publicShopRootUrl } from "../lib/publicLinks";
 import {
   parseProtectedTradeAgreementMessage,
   serializeProtectedTradeAgreementMessage,
@@ -69,6 +71,7 @@ type DemandResponsePanelProps = {
     fulfilmentMethod?: "collection" | "delivery" | "on_request";
     unitPrice?: string | null;
     currency?: string | null;
+    shopPath?: string | null;
   };
   openTradeRecords?: boolean;
   onUnreadChanged?: () => void;
@@ -155,6 +158,18 @@ function responsePreview(row: MarketplaceRequestResponseItem): string {
   return "Private reply";
 }
 
+function publicShopOwnerId(pathOrUrl: unknown): string {
+  const value = String(pathOrUrl || "").trim();
+  if (!value) return "";
+  try {
+    const parsed = new URL(value, "https://public-shop.local");
+    const match = parsed.pathname.match(/^\/shop\/([^/]+)/i);
+    return match?.[1] ? decodeURIComponent(match[1]) : "";
+  } catch {
+    return "";
+  }
+}
+
 export default function DemandResponsePanel({
   requestId,
   ownerUserId,
@@ -191,6 +206,9 @@ export default function DemandResponsePanel({
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [sendingPaymentDetails, setSendingPaymentDetails] = useState(false);
   const [sharingMerchantDesk, setSharingMerchantDesk] = useState(false);
+  const [sharingCompletionReferral, setSharingCompletionReferral] = useState<"shop" | "product" | "">("");
+  const [completionReferralDismissed, setCompletionReferralDismissed] = useState(false);
+  const [completionReferralNotice, setCompletionReferralNotice] = useState("");
   const [paymentAccountSetupRequired, setPaymentAccountSetupRequired] = useState(false);
   const [tradeStepsOpen, setTradeStepsOpen] = useState(Boolean(openTradeRecords));
   const [protectedTradeFormOpen, setProtectedTradeFormOpen] = useState(false);
@@ -549,6 +567,12 @@ export default function DemandResponsePanel({
   const mutuallyConfirmed = matchedDerivedOutcome === "MUTUALLY_CONFIRMED";
   const payoutDetailsPath = withCommunityQuery(APP_ROUTES.PAYOUT_DETAILS, communityId);
   const merchantVerificationPath = withCommunityQuery(APP_ROUTES.MERCHANT_VERIFY, communityId);
+  const completedShopRootUrl = transactionContext?.shopPath ? publicShopRootUrl(transactionContext.shopPath) : "";
+  const completedShopOwnerId = publicShopOwnerId(completedShopRootUrl);
+  const completedShopShareUrl = completedShopOwnerId ? completedShopRootUrl : "";
+  const completedProductShareUrl = completedShopOwnerId && supplyProductId
+    ? publicShopBlockUrl({ gmfnId: completedShopOwnerId, productId: supplyProductId, clanId: communityId || undefined })
+    : "";
 
   useEffect(() => {
     if (!tradeContextAvailable) {
@@ -575,6 +599,47 @@ export default function DemandResponsePanel({
     tradeContextAvailable,
     conversationAccess,
   ]);
+
+  useEffect(() => {
+    setCompletionReferralDismissed(false);
+    setCompletionReferralNotice("");
+  }, [matchedProtectedTrade?.id]);
+
+  async function shareCompletedTrade(kind: "shop" | "product") {
+    const url = kind === "product" ? completedProductShareUrl : completedShopShareUrl;
+    if (!url || !isOwner || !mutuallyConfirmed) {
+      setError("A completed buyer Trade Record and a public Shop link are required before sharing.");
+      return;
+    }
+    if (sharingCompletionReferral) return;
+    const shopName = String(transactionContext?.shopName || preferredRecipientName || "this GSN Shop").trim();
+    const itemName = String(transactionContext?.productTitle || matchedProtectedTrade?.item_title || "this product or service").trim();
+    const title = kind === "product" ? `${itemName} from ${shopName}` : `GSN Shop: ${shopName}`;
+    const message = kind === "product"
+      ? `I found ${itemName} from ${shopName} through GSN. Please review the Shop information and make your own decision. GSN does not guarantee or endorse the seller.`
+      : `I found ${shopName} through GSN. You can view the Shop here and make your own decision. GSN does not guarantee or endorse the seller.`;
+    setSharingCompletionReferral(kind);
+    setCompletionReferralNotice("");
+    setError("");
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        try {
+          await navigator.share({ title, text: message, url });
+          setCompletionReferralNotice("Share sheet opened. Nothing was posted automatically.");
+          return;
+        } catch (err: any) {
+          if (String(err?.name || "") === "AbortError") return;
+        }
+      }
+      const copied = await safeCopy(`${title}\n${message}\n${url}`);
+      if (!copied) throw new Error("Your phone could not open sharing or copy the link.");
+      setCompletionReferralNotice("Link and message copied. Choose where you want to share them.");
+    } catch (err: any) {
+      setError(String(err?.message || "This completed Trade Record could not be shared right now."));
+    } finally {
+      setSharingCompletionReferral("");
+    }
+  }
 
   async function shareMerchantVerificationDesk() {
     const tradeId = Number(matchedProtectedTrade?.id || 0);
@@ -2352,6 +2417,18 @@ export default function DemandResponsePanel({
                       <div data-gsn-demand-trade-finish="mutually-confirmed" style={{ padding: 9, borderRadius: 12, background: "#EAF8EF", color: "#17663D", fontSize: 11.5, fontWeight: 900, lineHeight: 1.4 }}>Both sides recorded completion. This is evidence of their statements, not a GSN guarantee.</div>
                     ) : ["not_received", "disputed"].includes(matchedTradeStatus) ? (
                       <div data-gsn-demand-trade-finish="problem-recorded" style={{ padding: 9, borderRadius: 12, background: "#FFF1F1", color: "#9B1C1C", fontSize: 11.5, fontWeight: 900, lineHeight: 1.4 }}>A problem is recorded. Continue in this conversation before taking another step.</div>
+                    ) : null}
+                    {mutuallyConfirmed && completedShopShareUrl && !completionReferralDismissed ? (
+                      <div data-gsn-demand-referral-finish="available" style={{ display: "grid", gap: 7, padding: 10, borderRadius: 13, background: "#F4F8FF", border: "1px solid rgba(11,108,227,0.2)" }}>
+                        <strong style={{ color: "#0B1F33", fontSize: 12.5 }}>Share this Shop if it may help someone</strong>
+                        <span style={{ color: "#587087", fontSize: 11, lineHeight: 1.4 }}>Optional. This shares the public Shop after both sides recorded completion. It is not a rating, recommendation, or GSN endorsement.</span>
+                        <PrimaryButton type="button" onClick={() => void shareCompletedTrade("shop")} busy={sharingCompletionReferral === "shop"} busyLabel="Opening share" debugId={`demand-box.response.${requestId}.completion.share-shop`} data-gsn-demand-referral-share="shop" stableHeight={42} style={{ borderRadius: 12, fontSize: 11.5 }}>Share this Shop</PrimaryButton>
+                        {completedProductShareUrl ? (
+                          <SecondaryButton type="button" onClick={() => void shareCompletedTrade("product")} busy={sharingCompletionReferral === "product"} busyLabel="Opening share" debugId={`demand-box.response.${requestId}.completion.share-product`} data-gsn-demand-referral-share="product" stableHeight={40} style={{ borderRadius: 11, fontSize: 11 }}>Share this product/service</SecondaryButton>
+                        ) : null}
+                        <SubtleButton type="button" onClick={() => setCompletionReferralDismissed(true)} debugId={`demand-box.response.${requestId}.completion.not-now`} stableHeight={36} style={{ borderRadius: 10, fontSize: 10.5 }}>Not now</SubtleButton>
+                        {completionReferralNotice ? <span role="status" style={{ color: "#17663D", fontSize: 10.5, lineHeight: 1.35 }}>{completionReferralNotice}</span> : null}
+                      </div>
                     ) : null}
                   </div>
                 ) : null}
