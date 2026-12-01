@@ -3,7 +3,7 @@ import {
   type GsnFeatureGuideEntry,
 } from "./GsnFeatureGuide";
 
-export const GSN_MENTOR_REGISTRY_VERSION = "2026-12-01.1";
+export const GSN_MENTOR_REGISTRY_VERSION = "2026-12-01.2";
 
 export type GsnMentorFeatureStatus =
   | "live"
@@ -21,12 +21,22 @@ export type GsnMentorSourceAuthority =
   | "commercial"
   | "roadmap";
 
+export type GsnMentorCapabilityLayer =
+  | "direct"
+  | "workflow"
+  | "outcome"
+  | "trust-enabled-opportunity"
+  | "infrastructure";
+
 export type GsnMentorFeature = GsnFeatureGuideEntry & {
   status: GsnMentorFeatureStatus;
+  capabilityLayer: GsnMentorCapabilityLayer;
   availableTo: "authenticated-member" | "shop-owner" | "community-member";
   completionSignal: string;
   boundary: string;
   sourceAuthority: GsnMentorSourceAuthority[];
+  componentFeatureIds?: string[];
+  publicExposure?: "public-summary" | "context-only";
   commonDifficulties?: string[];
 };
 
@@ -244,11 +254,29 @@ const SOURCE_AUTHORITIES: Record<string, GsnMentorSourceAuthority[]> = {
   finance: ["live-product", "commercial"],
 };
 
+const CAPABILITY_LAYERS: Record<string, GsnMentorCapabilityLayer> = {
+  gsn: "infrastructure",
+  trust: "infrastructure",
+  "trust-passport": "infrastructure",
+  "trade-record": "workflow",
+  community: "infrastructure",
+  finance: "infrastructure",
+  assistant: "infrastructure",
+  "protected-sales": "workflow",
+  notifications: "infrastructure",
+  rosca: "workflow",
+  "trust-events": "infrastructure",
+  "opportunity-engine": "trust-enabled-opportunity",
+  "release-before-payment": "trust-enabled-opportunity",
+  "trust-based-hiring": "trust-enabled-opportunity",
+};
+
 function publicFeature(entry: GsnFeatureGuideEntry): GsnMentorFeature {
   const approved = { ...entry, ...APPROVED_OVERRIDES[entry.id] };
   return {
     ...approved,
     status: "live",
+    capabilityLayer: CAPABILITY_LAYERS[entry.id] || "direct",
     availableTo: ["spotlight", "shop", "shop-reel", "vault"].includes(entry.id)
       ? "shop-owner"
       : entry.id === "community"
@@ -264,7 +292,165 @@ function publicFeature(entry: GsnFeatureGuideEntry): GsnMentorFeature {
   };
 }
 
-const ADDITIONAL_PUBLIC_FEATURES: GsnMentorFeature[] = [
+const ADDITIONAL_PUBLIC_FEATURES: Array<
+  Omit<GsnMentorFeature, "capabilityLayer"> & {
+    capabilityLayer?: GsnMentorCapabilityLayer;
+  }
+> = [
+  {
+    id: "capability-overview",
+    name: "What GSN can help with",
+    status: "live",
+    capabilityLayer: "outcome",
+    availableTo: "authenticated-member",
+    answer:
+      "GSN helps with five broad things: identity and useful evidence, community organisation, buying and selling, finding opportunities or support, and practical learning.",
+    whyItMatters:
+      "You should not need to learn a long list of GSN feature names before asking for help.",
+    example:
+      "You can say that you want to organise a meeting, find a customer or show evidence of completed work, and the Mentor should connect the relevant current steps.",
+    nextStep:
+      "Tell me what you want to achieve, and I will show you the shortest available path.",
+    connectsTo:
+      "the smallest relevant current GSN workflow rather than the complete internal capability register",
+    completionSignal: "you identify one real outcome and receive the relevant current path",
+    boundary:
+      "the Mentor gives relevant public guidance, not internal architecture, hidden controls or a guarantee that an outcome will happen",
+    sourceAuthority: ["mission", "canonical-product-language", "live-product"],
+    publicExposure: "public-summary",
+    keywords: [
+      "what can gsn do",
+      "gsn capabilities",
+      "all gsn features",
+      "list gsn features",
+      "everything gsn can do",
+    ],
+  },
+  {
+    id: "in-app-chat",
+    name: "Written conversations in GSN",
+    status: "live",
+    capabilityLayer: "direct",
+    availableTo: "authenticated-member",
+    answer:
+      "GSN supports written conversations inside specific tasks, including a protected Demand Box conversation and Help Desk support.",
+    whyItMatters:
+      "The messages stay beside the request or support case they belong to instead of becoming a separate conversation with no context.",
+    example:
+      "A buyer can continue one Demand Box request privately with a seller after the seller responds.",
+    nextStep:
+      "Next step: open the relevant Demand Box request or Help Desk case.",
+    connectsTo: "Demand Box, protected sales, Trade Record and Help Desk",
+    completionSignal: "the written message appears inside the intended request or support case",
+    boundary:
+      "GSN does not currently provide a universal private messenger between any two members",
+    sourceAuthority: ["live-product"],
+    componentFeatureIds: ["demand-box", "protected-sales", "help"],
+    keywords: [
+      "in app chat",
+      "chat inside gsn",
+      "send written message",
+      "message another member",
+      "private conversation",
+    ],
+    navigationId: "demand-box",
+  },
+  {
+    id: "voice-notes",
+    name: "Voice notes",
+    status: "live",
+    capabilityLayer: "direct",
+    availableTo: "authenticated-member",
+    answer:
+      "Supported GSN workflows let you record, send and replay a voice note when speaking is easier than typing.",
+    whyItMatters:
+      "A person can explain a need, product or reply in their own voice and the intended recipient can listen later.",
+    example:
+      "A buyer can add a voice note to a Demand Box conversation, while a Shop owner can attach a voice message where that Shop workflow allows it.",
+    nextStep:
+      "Next step: open the supported Shop or Demand Box composer and tap its microphone.",
+    connectsTo: "Demand Box protected conversations, Shop updates and device microphone permission",
+    completionSignal: "the saved voice note appears in the intended workflow and can be replayed",
+    boundary:
+      "voice-note availability depends on the specific workflow, device permission and successful upload; it is not a general audio broadcast",
+    sourceAuthority: ["live-product"],
+    componentFeatureIds: ["demand-box", "shop", "shop-diary"],
+    keywords: [
+      "voice note",
+      "voice message",
+      "audio message",
+      "record my voice",
+      "send spoken message",
+    ],
+    navigationId: "demand-box",
+  },
+  {
+    id: "video-calls",
+    name: "Native video calls",
+    status: "planned",
+    capabilityLayer: "direct",
+    availableTo: "authenticated-member",
+    answer:
+      "A native GSN video-call service is not verified as a live member feature yet.",
+    whyItMatters:
+      "The Mentor must not send you to a call button or promise recording when the complete service is not available.",
+    example:
+      "A community may organise the notice and follow-up in GSN while using a separately agreed meeting service for the call itself.",
+    nextStep:
+      "Next step: use Community Bulletin for the meeting notice and clearly state the separately agreed way members will join the call.",
+    connectsTo: "Community Bulletin and the partial community meeting workflow",
+    completionSignal: "the live GSN notice states the real meeting arrangement without claiming GSN hosts the call",
+    boundary:
+      "GSN does not currently have a verified native ordinary-member video-call, recording or transcript route",
+    sourceAuthority: ["live-product", "roadmap"],
+    componentFeatureIds: ["community-bulletin"],
+    publicExposure: "context-only",
+    keywords: [
+      "video call",
+      "call face to face",
+      "start a video call",
+      "join a video call",
+      "host video call",
+    ],
+  },
+  {
+    id: "meeting-organisation",
+    name: "Community video-meeting organisation",
+    status: "partial",
+    capabilityLayer: "workflow",
+    availableTo: "community-member",
+    answer:
+      "GSN can help organise parts of a community video meeting: publish the notice, collect relevant responses, record attendance where the authorised workflow exists, and keep follow-up.",
+    whyItMatters:
+      "A meeting is more useful when the announcement, responses, attendance and next actions do not disappear into separate messages.",
+    example:
+      "A community can publish Saturday's meeting, tell members how to join through the agreed service, record authorised attendance and keep the follow-up notice in GSN.",
+    nextStep:
+      "Next step: open Community Bulletin and prepare the meeting notice for the intended members.",
+    connectsTo:
+      "Community Bulletin, responses, authorised attendance records, notifications and follow-up",
+    completionSignal:
+      "the intended audience can open the meeting notice and the supported response or follow-up record is visible",
+    boundary:
+      "the complete native call, consented recording, transcript, decision record and CRM-style follow-up are not verified as one live ordinary-member GSN workflow",
+    sourceAuthority: ["live-product", "roadmap"],
+    componentFeatureIds: [
+      "community-bulletin",
+      "notifications",
+      "video-calls",
+      "trust-events",
+    ],
+    keywords: [
+      "organise video meeting",
+      "organize video meeting",
+      "community video meeting",
+      "schedule online meeting",
+      "announce online meeting",
+      "meeting attendance and follow up",
+      "hold community meeting",
+    ],
+    navigationId: "community",
+  },
   {
     id: "protected-sales",
     name: "Protected sales",
@@ -571,5 +757,10 @@ const ADDITIONAL_PUBLIC_FEATURES: GsnMentorFeature[] = [
 
 export const GSN_MENTOR_PUBLIC_REGISTRY: GsnMentorFeature[] = [
   ...GSN_FEATURE_GUIDE.map(publicFeature),
-  ...ADDITIONAL_PUBLIC_FEATURES,
+  ...ADDITIONAL_PUBLIC_FEATURES.map(
+    (entry): GsnMentorFeature => ({
+      ...entry,
+      capabilityLayer: entry.capabilityLayer || CAPABILITY_LAYERS[entry.id] || "direct",
+    })
+  ),
 ];

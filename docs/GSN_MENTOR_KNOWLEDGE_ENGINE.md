@@ -15,6 +15,14 @@ The authenticated GSN Mentor must understand what an ordinary member is trying t
 
 This design avoids new per-message model spending while solving the current keyword-only failure. It is not general artificial intelligence and must not be described as one.
 
+## Capability and disclosure model
+
+The Mentor follows `docs/GSN_CAPABILITY_LAYER_AND_MENTOR_DISCLOSURE_PROTOCOL_2026-12-01.md`. Every registry entry is classified as a direct capability, governed workflow, practical outcome, trust-enabled opportunity or background infrastructure.
+
+For a broad question such as `What can GSN do?`, the Mentor gives only five useful outcome families and asks what the person wants to achieve. It does not dump the complete capability register. For an outcome question, it maps the goal to the smallest relevant current workflow, verifies the essential components, states any limitation and gives one first step.
+
+A composed workflow may not claim a stronger status than its weakest essential component. Written chat and voice notes are live only inside supported workflows. Native GSN video calling is not verified live, while community video-meeting organisation is partial.
+
 ## Knowledge governance source
 
 `docs/GSN_MENTOR_KNOWLEDGE_REGISTRY.md` is the canonical editorial and governance source for deeper Mentor knowledge. It defines:
@@ -32,6 +40,11 @@ The deterministic resolver does not consume that Markdown file automatically. Ap
 | Knowledge ID | Member-facing name | Status | Verified destination |
 | --- | --- | --- | --- |
 | `gsn` | GSN | Live | GSN guide |
+| `capability-overview` | What GSN can help with | Live | No direct route; asks for the member's goal |
+| `in-app-chat` | Written conversations in GSN | Live but bounded | Relevant Demand Box request or Help Desk case |
+| `voice-notes` | Voice notes | Live but bounded | Supported Demand Box or Shop composer |
+| `video-calls` | Native video calls | Planned / not verified live | No direct route |
+| `meeting-organisation` | Community video-meeting organisation | Partial | Community Bulletin |
 | `trust-slip` | TrustSlip | Live | TrustSlip purpose selection |
 | `trust-passport` | Trust Passport | Live | Trust Passport |
 | `trust` | Trust in GSN | Live | Trust Passport |
@@ -70,6 +83,8 @@ The resolver combines:
 6. explicit clarification when more than one live feature could reasonably help.
 
 The current page and role may improve relevance only. They never bypass destination permissions.
+
+Broad capability questions receive five outcome families, not the complete internal register. Goal-first questions are resolved without requiring the member to know the GSN feature name.
 
 ## Ambiguity rule
 
@@ -116,6 +131,11 @@ The permanent phone smoke covers:
 - `How do I keep GSN on my phone?`
 - `How I go take show people my market?`
 - `How do I creat a Reel?`
+- `What can GSN do?` without exposing the complete register.
+- `Can I chat inside GSN?` with the bounded-workflow boundary.
+- `Can I send a voice note?` with device and workflow limits.
+- `Can GSN organise a video meeting?` as a partial composed workflow.
+- `Can I start a video call in GSN?` with no false live route.
 - selecting a clarification choice and receiving the correct verified route confirmation.
 
 Run:

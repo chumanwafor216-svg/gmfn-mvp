@@ -19,6 +19,8 @@ The current shared philosophy and decision-status master is `docs/GSN_PHILOSOPHY
 
 The current product-definition and external-positioning source order is `docs/GSN_CURRENT_SOURCE_INDEX_2026-11-17.md`. Read it before reusing older white papers, audits, founder research, Gary/RGU material or broad TrustSlip/TrustPassport language. The source index does not convert historical theory into live product capability.
 
+For GSN Mentor capability questions, implied outcomes, feature-list disclosure, or composed-workflow claims, also read `docs/GSN_CAPABILITY_LAYER_AND_MENTOR_DISCLOSURE_PROTOCOL_2026-12-01.md` and `docs/GSN_MENTOR_KNOWLEDGE_REGISTRY.md`. Broad public questions receive relevant outcome families, not the complete internal capability register, and no composed workflow may be described as more complete than its weakest essential component.
+
 ### 1.1 Mandatory architecture reference
 Before doing route-purpose work, navigation restructuring, marketplace/community
 ownership changes, or page-responsibility changes, also read:

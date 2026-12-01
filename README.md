@@ -12,6 +12,8 @@ For GSN's shared evolving philosophy, feature-level decisions, decision status a
 
 For current product-definition precedence, external-positioning order, TrustSlip wording, TrustPassport boundaries, founder research, Gary/RGU material, or white-paper reuse, read `docs/GSN_CURRENT_SOURCE_INDEX_2026-11-17.md` first. It distinguishes current authority from historical provenance; the detailed reconciliation is `docs/GSN_DOCUMENT_AUTHORITY_AND_HISTORICAL_AUDIT_2026-12-01.md`.
 
+For GSN Mentor capability classification, implied outcomes, feature disclosure, or composed-workflow wording, also read `docs/GSN_CAPABILITY_LAYER_AND_MENTOR_DISCLOSURE_PROTOCOL_2026-12-01.md` and `docs/GSN_MENTOR_KNOWLEDGE_REGISTRY.md`. Do not dump the complete capability register in response to a broad public question, and do not present a partial workflow as fully live.
+
 For route-purpose or architecture work, also read
 `docs/CANONICAL_SYSTEM_SKELETON_2026-04-19.md`.
 It is the current authoritative skeleton for how Community Home, Marketplace,

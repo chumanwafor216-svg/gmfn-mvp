@@ -39,6 +39,7 @@ const requiredAuthorities = [
   "docs/GSN_FOUNDERS_INSIGHT_AND_EVIDENCE_BANK_2026-11-17.md",
   "docs/GSN_TRUSTSLIP_CURRENT_RESEARCH_AND_INNOVATION_VOUCHER_POSITION_2026-11-17.md",
   "docs/GSN_MENTOR_KNOWLEDGE_REGISTRY.md",
+  "docs/GSN_CAPABILITY_LAYER_AND_MENTOR_DISCLOSURE_PROTOCOL_2026-12-01.md",
 ];
 
 for (const authority of requiredAuthorities) read(authority);
@@ -50,7 +51,9 @@ const readmeDocumentReferences = [
 for (const reference of new Set(readmeDocumentReferences)) read(reference);
 
 requireText("README.md", "docs/GSN_CURRENT_SOURCE_INDEX_2026-11-17.md");
+requireText("README.md", "docs/GSN_CAPABILITY_LAYER_AND_MENTOR_DISCLOSURE_PROTOCOL_2026-12-01.md");
 requireText("docs/PROJECT_PROTOCOL.md", "docs/GSN_CURRENT_SOURCE_INDEX_2026-11-17.md");
+requireText("docs/PROJECT_PROTOCOL.md", "docs/GSN_CAPABILITY_LAYER_AND_MENTOR_DISCLOSURE_PROTOCOL_2026-12-01.md");
 requireText("docs/GSN_CURRENT_SOURCE_INDEX_2026-11-17.md", "GSN means Global Support Network");
 requireText("docs/GSN_CURRENT_SOURCE_INDEX_2026-11-17.md", "Its flagship product is TrustSlip");
 requireText(
@@ -76,6 +79,22 @@ requireText(
 requireText(
   "frontend/src/components/GsnFeatureGuide.ts",
   "Its flagship product is TrustSlip",
+);
+requireText(
+  "docs/GSN_CAPABILITY_LAYER_AND_MENTOR_DISCLOSURE_PROTOCOL_2026-12-01.md",
+  "A composed workflow may not claim a stronger status than its weakest essential component.",
+);
+requireText(
+  "docs/GSN_CAPABILITY_LAYER_AND_MENTOR_DISCLOSURE_PROTOCOL_2026-12-01.md",
+  "the Mentor should give only these broad outcome families",
+);
+requireText(
+  "frontend/src/components/GsnMentorPublicRegistry.ts",
+  "GsnMentorCapabilityLayer",
+);
+requireText(
+  "frontend/src/components/GsnMentorPublicRegistry.ts",
+  "A native GSN video-call service is not verified as a live member feature yet.",
 );
 
 const historicalDocuments = [
@@ -106,5 +125,5 @@ if (markdownCount < 250) {
 }
 
 console.log(
-  `GSN document authority audit passed across ${markdownCount} worktree Markdown files: current source precedence, README references, live Mentor wording, TrustSlip-first definition, TrustPassport boundary, white-paper warning and historical notices are intact.`,
+  `GSN document authority audit passed across ${markdownCount} worktree Markdown files: current source precedence, capability layers, public Mentor disclosure, live Mentor wording, TrustSlip-first definition, TrustPassport boundary, white-paper warning and historical notices are intact.`,
 );

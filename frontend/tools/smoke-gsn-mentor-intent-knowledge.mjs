@@ -252,6 +252,37 @@ async function run() {
 
     await clear(page);
 
+    panel = await ask(page, "What can GSN do?");
+    await expectText(panel, "five broad things", "broad capability families");
+    await expectText(panel, "Tell me what you want to achieve", "broad capability next question");
+    await expectNoText(panel, "Current status:", "broad capability compact status");
+    await expectNoText(panel, "TrustGraph", "broad capability register disclosure");
+    await clear(page);
+
+    panel = await ask(page, "Can I chat inside GSN?");
+    await expectText(panel, "written conversations inside specific tasks", "bounded written conversation");
+    await expectText(panel, "not currently provide a universal private messenger", "written conversation boundary");
+    await clear(page);
+
+    panel = await ask(page, "Can I send a voice note?");
+    await expectText(panel, "record, send and replay a voice note", "voice-note capability");
+    await expectText(panel, "depends on the specific workflow", "voice-note boundary");
+    await clear(page);
+
+    panel = await ask(page, "Can GSN organise a video meeting?");
+    await expectText(panel, "organise parts of a community video meeting", "meeting organisation capability");
+    await expectText(panel, "not verified as one live ordinary-member", "meeting organisation boundary");
+    await clear(page);
+
+    panel = await ask(page, "Can I start a video call in GSN?");
+    await expectText(panel, "not verified as a live member feature", "native video-call truth");
+    await expectText(panel, "Current status: planned", "native video-call status");
+    assert(
+      (await panel.getByRole("button", { name: "Take me there", exact: true }).count()) === 0,
+      "Planned native video-call guidance exposed a misleading navigation action."
+    );
+    await clear(page);
+
     panel = await ask(page, "What is TrustSlip?");
     await expectText(panel, "purpose-specific paper", "TrustSlip approved definition");
     await expectText(panel, "does not certify character", "TrustSlip boundary");
@@ -278,7 +309,7 @@ async function run() {
     );
 
     console.log(
-      "GSN mentor phone smoke passed: the fixed bottom rail reaches the visible viewport edge, content reserves its height, repeated assistant drags work without pointer capture, and reviewed intent guidance remains intact."
+      "GSN mentor phone smoke passed: the fixed bottom rail reaches the visible viewport edge, repeated assistant drags work, broad capabilities stay concise, bounded chat and voice remain truthful, and video-meeting guidance does not overclaim native calling."
     );
   } finally {
     await browser?.close();

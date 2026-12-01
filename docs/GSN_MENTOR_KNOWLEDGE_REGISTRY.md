@@ -14,6 +14,11 @@ The registry has two jobs:
 1. preserve the depth of the founder, philosophy, product, white-paper and research materials for the internal team; and
 2. give the public Mentor only reviewed, simple and safe knowledge that matches the live product.
 
+`docs/GSN_CAPABILITY_LAYER_AND_MENTOR_DISCLOSURE_PROTOCOL_2026-12-01.md`
+is the controlling classification and disclosure protocol for direct
+capabilities, governed workflows, practical outcomes, trust-enabled
+opportunities and background infrastructure.
+
 This document does **not** make the current Mentor read repository documents at runtime. The current typed Mentor is a deterministic resolver implemented in `frontend/src/components/GsnMentorKnowledge.ts`. The reviewed browser-safe adapter in `frontend/src/components/GsnMentorPublicRegistry.ts` now maps approved public extracts into that resolver. This registry remains the canonical editorial source; the Markdown and confidential originals are not parsed or bundled into the browser automatically.
 
 ## 2. Non-negotiable truth rules
@@ -58,6 +63,16 @@ The Mentor must use only these meanings:
 
 If a white paper says a capability is possible but the live feature map says it is planned, the Mentor must say: “This is planned. It is not a complete member feature yet.”
 
+### Capability-layer vocabulary
+
+- **Direct capability:** one visible, testable function or bounded workflow.
+- **Governed workflow:** several direct capabilities joined under one purpose, permission boundary and completion signal.
+- **Practical outcome:** what the person is trying to achieve, whether or not it has a GSN feature name.
+- **Trust-enabled opportunity:** a possible opening supported by relevant workflows and evidence, never a guaranteed result.
+- **Background infrastructure:** records, permissions, notifications and evidence mechanisms that support the visible task.
+
+A composed workflow may not claim a stronger status than its weakest essential component. The full classification, disclosure and goal-first inference rules are in `docs/GSN_CAPABILITY_LAYER_AND_MENTOR_DISCLOSURE_PROTOCOL_2026-12-01.md`.
+
 ## 5. Mentor answer contract
 
 Every substantial feature answer should follow this order:
@@ -70,6 +85,24 @@ Every substantial feature answer should follow this order:
 6. **First step** — one verified place to start.
 7. **Done means** — the visible result that tells the member the task is complete.
 8. **Boundary** — what GSN has not verified, decided, paid or guaranteed.
+
+### Broad capability questions
+
+A question such as `What can GSN do?` must not produce the complete feature
+register. Give only five broad outcome families: identity and useful evidence,
+community organisation, buying and selling, opportunity or support journeys,
+and practical learning. Then ask what the person wants to achieve.
+
+Do not expose internal architecture, source files, algorithms, hidden controls
+or the complete roadmap to an ordinary user. This is a relevance rule, not a
+claim that secrecy alone protects GSN.
+
+### Goal-first inference
+
+When the person states an outcome, map it to the smallest relevant governed
+workflow, verify every essential component, state what is available now, name
+any missing or limited part and give one verified first step. Do not require the
+person to know the feature name first.
 
 ### Language standard
 
@@ -397,6 +430,43 @@ This is a relationship map, not a promise that every action automatically create
 - **Done means:** The member understands the feature or confirms navigation to the verified page.
 - **Boundary:** It cannot currently answer general questions, reason over the full document library or complete a transaction for the member.
 
+### 8.23 Written conversations in GSN
+
+- **Layer:** Direct capability.
+- **Status:** Live but bounded.
+- **Definition:** GSN supports written messages inside specific tasks, including Demand Box protected conversations and Help Desk.
+- **Start:** Open the relevant Demand Box request or Help Desk case.
+- **Done means:** The message appears inside the intended request or support case.
+- **Boundary:** GSN is not currently a universal private messenger between any two members.
+
+### 8.24 Voice notes
+
+- **Layer:** Direct capability.
+- **Status:** Live but bounded.
+- **Definition:** Supported Shop, Demand Box and composer workflows can record, store, send and replay voice notes.
+- **Start:** Open a supported composer and use its microphone.
+- **Done means:** The saved note appears in the intended workflow and can be replayed.
+- **Boundary:** Device permission, upload success and workflow support still apply.
+
+### 8.25 Native video calls
+
+- **Layer:** Direct capability.
+- **Status:** Planned; not verified live.
+- **Definition:** No verified native GSN video-call engine or ordinary-member call route exists in the reviewed product.
+- **Start:** Use Community Bulletin to state the separately agreed meeting service and joining details.
+- **Done means:** The real meeting arrangement is visible without claiming GSN hosts the call.
+- **Boundary:** Do not promise native calling, recording or transcription.
+
+### 8.26 Community video-meeting organisation
+
+- **Layer:** Governed workflow.
+- **Status:** Partial.
+- **Definition:** GSN can support meeting notices, relevant responses, authorised attendance records and follow-up.
+- **Connects to:** Community Bulletin, notifications, attendance evidence, TrustEvents and follow-up.
+- **Start:** Open Community Bulletin and prepare the meeting notice.
+- **Done means:** The intended audience can open the notice and the supported response or follow-up record is visible.
+- **Boundary:** A complete native call, consented recording, transcript, decision record and CRM-style follow-up are not verified as one live ordinary-member workflow.
+
 ## 9. Complete current feature-status register
 
 This table preserves the current 31-item inventory. Detailed public explanations above do not replace the inventory.
@@ -439,12 +509,15 @@ This table preserves the current 31-item inventory. Detailed public explanations
 
 The current live code also exposes Finance, Loan Support, Focus Commitments and ROSCA workflows. These are absent as standalone entries in `docs/gsn-user-guide/GSN_FEATURE_INVENTORY.json`. The Mentor may explain their verified routes, but the product team should add or formally map them in the canonical inventory before calling the inventory complete.
 
+Written workflow conversations and voice notes are live but bounded capabilities already represented across protected voice/conversation inventory entries. Native video calling is not present in the verified inventory. Community video-meeting organisation remains partial until its essential call, consent, recording, decision and follow-up components are verified as one governed workflow.
+
 ## 10. Planned and future capability register
 
 These concepts may be explained only with their status label.
 
 | Capability | Status | Safe Mentor wording |
 | --- | --- | --- |
+| Native in-app video calls | Planned / not verified live | GSN can organise supported meeting steps, but it does not currently have a verified native ordinary-member video-call, recording or transcript route. |
 | Release Before Payment | Institutional future | GSN is exploring safer ways to preserve agreement and evidence before payment or release; it is not a general live release-control service. |
 | Trust-based hiring | Research / institutional future | GSN is exploring whether purpose-specific evidence could help an employer understand relevant prior activity; GSN does not approve candidates. |
 | Reputation-based visibility | Planned / policy-sensitive | GSN may explore evidence-aware visibility, but popularity or a hidden score must not decide who is seen. |
@@ -504,6 +577,7 @@ The following material must remain with the internal team unless a named owner a
 
 | Source | Availability | Authority in this registry |
 | --- | --- | --- |
+| `docs/GSN_CAPABILITY_LAYER_AND_MENTOR_DISCLOSURE_PROTOCOL_2026-12-01.md` | Tracked | Capability layers, goal-first inference and public disclosure limits |
 | `docs/GSN_MISSION_PROTOCOL_2026-06-30.md` | Tracked | Mission and human purpose |
 | `docs/GSN_FIRST_PRINCIPLES_PROTOCOL_2026-06-30.md` | Tracked | Evidence, trust, opportunity and responsibility principles |
 | `docs/GSN_PHILOSOPHY_AND_DECISION_REGISTER_CURRENT.md` | Tracked | Current philosophy and approved product decisions |
@@ -529,23 +603,30 @@ Before adding or changing Mentor knowledge:
 1. Identify the question type: purpose, feature definition, how-to, connection, research, commercial model or future plan.
 2. Select the source class with authority for that question.
 3. Check the live route and permission boundary.
-4. assign one approved status label;
-5. write the answer using the eight-part answer contract;
-6. remove confidential, speculative and superseded material;
-7. test one ordinary-English question and one outcome-based question;
-8. add a completion signal and a no-guarantee boundary;
-9. obtain product-owner approval for any new public claim;
-10. update the feature inventory when a live feature is added or materially changed.
+4. classify the entry as a direct capability, governed workflow, practical outcome, trust-enabled opportunity or background infrastructure;
+5. verify every essential component when the entry is a composed workflow;
+6. assign one approved status label;
+7. write the answer using the eight-part answer contract;
+8. remove confidential, speculative and superseded material;
+9. test one ordinary-English question and one outcome-based question;
+10. add a completion signal and a no-guarantee boundary;
+11. obtain product-owner approval for any new public claim;
+12. update the feature inventory when a live feature is added or materially changed.
 
 ## 16. Acceptance checklist
 
 The registry is ready for runtime implementation only when:
 
 - every public entry has a source authority;
+- every entry has a capability layer;
 - every feature has a status;
+- broad capability questions return outcome families rather than the full register;
+- composed workflows identify and verify their essential components;
 - every live action has a verified route or navigation ID;
 - every answer explains the first step and completion signal;
 - planned and future capabilities are visibly labelled;
+- native video calling is never described as live until its route and provider are verified;
+- written chat and voice notes state their bounded workflow scope;
 - TrustSlip never becomes a character certificate, score or guarantee;
 - GSN ID never becomes proof by itself;
 - Finance, loans and ROSCA never imply GSN holds or moves money;
@@ -562,3 +643,5 @@ The registry is ready for runtime implementation only when:
 4. Unknown Mentor questions and feedback are not yet captured as a governed knowledge-gap queue.
 5. Current Mentor access metadata and route permissions need an enforcement audit before role-specific knowledge is expanded.
 6. A future build-time or server-side generator is still desirable if this registry is to populate the public adapter automatically while keeping internal documents outside the browser.
+7. A complete native video-call, recording, transcript, decision and CRM-style follow-up workflow is not verified live.
+8. The internal capability register still needs a single structured source that records layer, components, status, permissions, route, evidence, privacy and public exposure for every entry.

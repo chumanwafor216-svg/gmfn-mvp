@@ -4,6 +4,7 @@ import {
 } from "./GsnMentorPublicRegistry";
 
 export type {
+  GsnMentorCapabilityLayer,
   GsnMentorFeature,
   GsnMentorFeatureStatus,
   GsnMentorSourceAuthority,
@@ -34,6 +35,13 @@ export const GSN_MENTOR_FEATURES: GsnMentorFeature[] =
   GSN_MENTOR_PUBLIC_REGISTRY;
 
 const INTENT_SIGNALS: Record<string, string[]> = {
+  "capability-overview": [
+    "what can gsn do",
+    "what are gsn capabilities",
+    "show me gsn capabilities",
+    "list all gsn features",
+    "everything gsn can do",
+  ],
   gsn: [
     "why gsn exists",
     "who gsn serves",
@@ -127,6 +135,16 @@ const INTENT_SIGNALS: Record<string, string[]> = {
   ],
   rosca: ["start a rosca", "join a rosca", "ajo contribution", "susu contribution", "money pool"],
   "community-bulletin": ["post an announcement", "official community notice", "community bulletin"],
+  "in-app-chat": ["chat inside gsn", "send a written message", "private conversation"],
+  "voice-notes": ["send a voice note", "record my voice", "voice message", "audio message"],
+  "video-calls": ["start a video call", "join a video call", "call face to face"],
+  "meeting-organisation": [
+    "organise a video meeting",
+    "organize a video meeting",
+    "community video meeting",
+    "schedule an online meeting",
+    "meeting attendance and follow up",
+  ],
   "trust-events": ["what is a trust event", "show activity evidence", "trust timeline"],
   "community-confirmation": ["confirm an activity", "confirm evidence", "witness response"],
   "shop-diary": ["post a shop update", "shop diary", "products and services update"],
@@ -175,6 +193,22 @@ export function getGsnMentorFeature(featureId: string): GsnMentorFeature | null 
 function phraseMatches(value: string, phrase: string): boolean {
   const normalisedPhrase = normaliseGsnMentorText(phrase);
   return value === normalisedPhrase || value.includes(normalisedPhrase);
+}
+
+function isBroadCapabilityQuestion(value: string): boolean {
+  return [
+    "what can gsn do",
+    "what are gsn capabilities",
+    "show me gsn capabilities",
+    "list all gsn features",
+    "list gsn features",
+    "everything gsn can do",
+  ].some((phrase) => phraseMatches(value, phrase));
+}
+
+function directFeatureResolution(featureId: string): GsnMentorResolution {
+  const feature = getGsnMentorFeature(featureId);
+  return feature ? { kind: "match", feature } : { kind: "unknown" };
 }
 
 function levenshtein(left: string, right: string): number {
@@ -254,6 +288,25 @@ export function resolveGsnMentorQuery(
   const value = normaliseGsnMentorText(query);
   if (!value) return { kind: "unknown" };
 
+  if (isBroadCapabilityQuestion(value)) {
+    return directFeatureResolution("capability-overview");
+  }
+
+  const asksAboutMeetingOrganisation =
+    value.includes("video meeting") ||
+    value.includes("online meeting") ||
+    (value.includes("meeting") &&
+      ["organise", "organize", "schedule", "announce", "attendance", "follow up"].some(
+        (token) => value.includes(token)
+      ));
+  if (asksAboutMeetingOrganisation) {
+    return directFeatureResolution("meeting-organisation");
+  }
+
+  if (value.includes("video call") || value.includes("call face to face")) {
+    return directFeatureResolution("video-calls");
+  }
+
   if (
     phraseMatches(value, "post a short video") ||
     phraseMatches(value, "show people what i sell") ||
@@ -316,6 +369,14 @@ function mentorStatusSentence(feature: GsnMentorFeature): string {
 }
 
 export function buildGsnMentorAnswer(feature: GsnMentorFeature): string {
+  if (feature.id === "capability-overview") {
+    return [
+      feature.answer,
+      feature.nextStep,
+      `Remember: ${feature.boundary}.`,
+    ].join(" ");
+  }
+
   if (feature.id === "gsn") {
     return [
       feature.answer,

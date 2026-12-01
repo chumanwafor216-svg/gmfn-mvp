@@ -1,3 +1,11 @@
+# 2026-12-01 - GSN Mentor capability layers and truthful composed workflows (local, not deployed)
+
+- Added a five-layer capability model: direct capability, governed workflow, practical outcome, trust-enabled opportunity and background infrastructure. The public Mentor now answers `What can GSN do?` with five useful outcome families and asks for the person's goal instead of dumping the internal register.
+- Added truthful communication capability entries. Written conversations and voice notes are live only in supported workflows; native GSN video calling is planned and has no live route; community video-meeting organisation is partial because notice, response and follow-up exist but a complete native call, consented recording, transcript and decision workflow is not verified.
+- Added goal-first inference so ordinary members can describe an outcome without knowing the feature name. Composed workflows may not claim a stronger status than their weakest essential component.
+- Updated the Mentor engine, current source index, project protocol and README pointers, plus static authority/assistant audits and phone-smoke cases. No backend route, provider, permission, transaction, schema, frozen Legacy presentation or deployment configuration changed.
+- Validation passes: document-authority audit across 261 Markdown files, global personal-assistant audit, the 390x844 Mentor phone smoke, production TypeScript/Vite build with 356 modules and `git diff --check`.
+- Worktree: `C:\tmp\gmfn-mentor-capability-layers-20261201`; branch: `codex/mentor-capability-layers-20261201`. This work remains local and must not be deployed until the owner explicitly requests it.
 # 2026-12-01 - Documentation authority and historical reconciliation (local, not deployed)
 
 - Audited the tracked documentation tree and the owner's local Markdown set. The tracked tree had 233 Markdown files, while 78 additional Markdown files were untracked; 19 files named by the root README as required reading were missing from version control.

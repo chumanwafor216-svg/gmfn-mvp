@@ -70,6 +70,8 @@ Do not reuse these phrases as standalone current claims:
 
 The repository pointers, canonical language, architecture skeleton, philosophy register, white-paper guidance and high-risk historical audits were reconciled on 1 December 2026. This index now controls source selection together with `GSN_DOCUMENT_AUTHORITY_AND_HISTORICAL_AUDIT_2026-12-01.md`. Historical records remain unchanged except for explicit authority notices and the documented removal of one unnecessary external enquiry reference; they do not become current product definitions or implementation authority. This documentation alignment does not alter product code, routes, schemas, permissions, deployment or live behaviour.
 
+For Mentor capability classification and public disclosure, use `GSN_CAPABILITY_LAYER_AND_MENTOR_DISCLOSURE_PROTOCOL_2026-12-01.md` together with `GSN_MENTOR_KNOWLEDGE_REGISTRY.md`. The capability protocol controls whether an item is a direct capability, governed workflow, practical outcome, trust-enabled opportunity or background infrastructure. It does not override the product definition above or convert historical and planned ideas into live features.
+
 ## Final Gary discussion brief retained
 
 Founder-supplied final record received on 17 November 2026:
