@@ -3850,6 +3850,18 @@ export default function DemandBoxPage() {
     const relevant = visibleRows.filter(isTaggedForMe);
     return uniqueDemandRows([...relevant, ...visibleRows, ...myOpenRows]);
   }, [myOpenRows, visibleRows]);
+  const directConversationMode = Boolean(
+    directDemandId && directDemandFocus === "conversation"
+  );
+  const directConversationRow = useMemo(
+    () =>
+      directDemandId
+        ? allOpenRows.find(
+            (row) => positiveNumber(row?.id) === directDemandId
+          ) || null
+        : null,
+    [allOpenRows, directDemandId]
+  );
   const urgentRows = useMemo(() => allOpenRows.filter(isUrgentDemand), [allOpenRows]);
   const askCommunityRows = useMemo(
     () => allOpenRows.filter(isAskCommunityDemand),
@@ -4451,7 +4463,7 @@ export default function DemandBoxPage() {
         </Suspense>
       ) : null}
 
-      {!showCreateWorkSurface ? (
+      {!showCreateWorkSurface && !directConversationMode ? (
       <section
         data-gsn-demand-front-door="simple"
         style={isCompact ? { display: "grid", gap: 12 } : demandHumanHeroShell(false)}
@@ -5426,7 +5438,82 @@ export default function DemandBoxPage() {
       </section>
       ) : null}
 
-      {!showCreateWorkSurface ? (
+      {!showCreateWorkSurface && directConversationMode ? (
+        <section
+          data-gsn-demand-direct-continuation="conversation"
+          style={
+            isCompact
+              ? {
+                  display: "grid",
+                  gap: 12,
+                  padding: 12,
+                  borderRadius: 22,
+                  background: "#F8FBFF",
+                  border: "1px solid rgba(94,217,255,0.72)",
+                  boxShadow:
+                    "0 0 10px rgba(0,224,255,0.52), 0 0 22px rgba(221,43,255,0.28)",
+                }
+              : { ...pageCard("#FFFFFF"), padding: 20, display: "grid", gap: 14 }
+          }
+        >
+          <div style={{ display: "grid", gap: 5 }}>
+            <div style={sectionLabel()}>Private purchase conversation</div>
+            <div
+              style={{
+                color: "#0B1F33",
+                fontSize: isCompact ? 25 : 30,
+                fontWeight: 950,
+                lineHeight: 1.08,
+              }}
+            >
+              Continue with the seller
+            </div>
+            <div style={{ ...helperText(), color: "#49647D" }}>
+              Agree the price, payment and delivery in this private conversation.
+            </div>
+          </div>
+
+          {directConversationRow ? (
+            renderDemandRecord(
+              directConversationRow,
+              isMineRow(directConversationRow, me) ? "owner" : "community",
+              `demand-box.direct.${directDemandId}`,
+              {
+                canClose: isMineRow(directConversationRow, me),
+                index: 0,
+              }
+            )
+          ) : (
+            <div style={{ ...innerCard("#F8FBFF"), display: "grid", gap: 10 }}>
+              <strong style={{ color: "#0B1F33" }}>
+                GSN could not reopen this request.
+              </strong>
+              <span style={{ ...helperText(), color: "#49647D" }}>
+                Open your requests and choose the saved conversation.
+              </span>
+              <StableCtaLink
+                to="/app/demand-box?queue=mine"
+                fullWidth
+                stableHeight={48}
+                debugId="demand-box.direct.recover"
+              >
+                Open my requests
+              </StableCtaLink>
+            </div>
+          )}
+
+          <StableCtaLink
+            to={demandReturnTo}
+            fullWidth
+            stableHeight={48}
+            debugId="demand-box.direct.back"
+          >
+            {demandReturnLabel}
+          </StableCtaLink>
+        </section>
+      ) : null}
+
+      {!showCreateWorkSurface && !directConversationMode ? (
         <section
           id="demand-box-queue-board"
           data-gsn-demand-queue="simple"
@@ -5804,7 +5891,7 @@ export default function DemandBoxPage() {
         </section>
       ) : null}
 
-      {myClosedRows.length > 0 ? (
+      {!directConversationMode && myClosedRows.length > 0 ? (
         <section
           data-gsn-demand-past-requests="true"
           style={

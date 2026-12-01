@@ -6904,6 +6904,10 @@ export default function ShopGalleryPage() {
       });
       return;
     }
+    if (!getAccessToken()) {
+      navigate(`/login?next=${encodeURIComponent(publicShopReturnPath)}`);
+      return;
+    }
 
     void trackMarketplaceAttention(
       "contact_tap",
@@ -6917,22 +6921,28 @@ export default function ShopGalleryPage() {
       { allowShopFallback: false }
     );
 
-    if (getAccessToken()) {
-      try {
-        const created = await createMarketplaceProductEnquiry({
-          product_id: productId,
-          shop_id: shopId,
-          clan_id: spotlightSourceClanId || undefined,
-          note: "Is this product still available?",
-          client_request_id: "spotlight-enquiry-" + productId + "-" + Date.now(),
-        });
-        navigate("/app/demand-box?demand_id=" + created.id + "&queue=mine");
-        return;
-      } catch {
-      }
+    try {
+      const created = await createMarketplaceProductEnquiry({
+        product_id: productId,
+        shop_id: shopId,
+        clan_id: spotlightSourceClanId || undefined,
+        note: "Is this product still available?",
+        client_request_id: "spotlight-enquiry-" + productId + "-" + Date.now(),
+      });
+      navigate(
+        "/app/demand-box?demand_id=" +
+          created.id +
+          "&queue=mine&focus=conversation",
+        { state: { originPath: publicShopReturnPath } }
+      );
+    } catch (error: any) {
+      setNotice({
+        tone: "error",
+        text:
+          safeStr(error?.message) ||
+          "GSN could not open the private seller conversation. Try again, or use the separate WhatsApp option.",
+      });
     }
-
-    contactSpotlightOwnerByWhatsApp();
   }
 
   function openSpotlightSourceShop() {
@@ -6991,10 +7001,7 @@ export default function ShopGalleryPage() {
       return;
     }
     if (!getAccessToken()) {
-      setNotice({
-        tone: "error",
-        text: `Sign in to ${spotlightCommercialAction.label.toLowerCase()}.`,
-      });
+      navigate(`/login?next=${encodeURIComponent(publicShopReturnPath)}`);
       return;
     }
     setSpotlightPurchaseOpen(true);
@@ -7034,9 +7041,30 @@ export default function ShopGalleryPage() {
         origin_campaign_id: spotlightCampaignId || null,
         origin_broadcast_id: positiveNumber(miniSpotlight?.id) || null,
       });
+      const continuation = created.purchase_continuation;
+      const savedIntent = created.commercial_intent;
       setSpotlightPurchaseOpen(false);
       navigate(
-        `/app/demand-box?demand_id=${created.id}&queue=mine&focus=conversation`
+        `/app/demand-box?demand_id=${created.id}&queue=mine&focus=conversation`,
+        {
+          state: {
+            originPath: publicShopReturnPath,
+            purchaseContinuation:
+              continuation?.reused_existing && savedIntent
+                ? {
+                    productTitle: firstMeaningful(
+                      created.product_context?.product_title,
+                      miniSpotlight?.sourceProductTitle,
+                      "Spotlight product"
+                    ),
+                    quantity: savedIntent.quantity,
+                    fulfilmentMethod: savedIntent.fulfilment_method,
+                    currentStage: continuation.current_stage,
+                    originSource: savedIntent.origin_source,
+                  }
+                : null,
+          },
+        }
       );
     } catch (error: any) {
       setNotice({

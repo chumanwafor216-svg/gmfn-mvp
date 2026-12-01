@@ -8501,3 +8501,13 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Added a Dashboard phone audit assertion for this route-local clearance. Dashboard phone, Dashboard inventory and authenticated mobile rail audits pass. The production TypeScript/Vite build passes (356 modules).
 - The broad protected-button audit still reports unrelated pre-existing failures in DemandBox/Spotlight smooth scrolling, Marketplace overscroll, raw VoiceNoteRecorder buttons and port-5173 visual checks; this fix did not touch those files and they are not represented as passing.
 - This correction is not deployed. Deployment still requires the product owner's explicit request.
+
+## 2026-12-01 — Customer journey simplicity trace and focused commerce continuation
+
+- Added `docs/GSN_END_TO_END_JOURNEY_SIMPLICITY_TRACE_2026-12-01.md` to map Spotlight, Shop, Vault, Community Marketplace and Demand Box entry paths through agreement, payment, delivery, completion, referral and interruption recovery.
+- Confirmed the existing canonical commerce spine uses protected Demand Box requests, private conversations, Trade Records, coded direct-seller payment instructions and Merchant Verification.
+- Changed `frontend/src/pages/DemandBoxPage.tsx` so `focus=conversation` renders only the exact transaction instead of the general front door, filters, unrelated requests and history.
+- Changed `frontend/src/pages/ShopGalleryPage.tsx` so Spotlight sign-in preserves the source advert, in-app enquiry/purchase opens the exact conversation, and authenticated failures no longer silently switch to WhatsApp.
+- Extended the Demand Box and Spotlight audits to guard the focused handoff and explicit-channel boundary.
+- Remaining truth: completion actions exist but are not yet one obvious final step inside the private conversation; referral is currently sharing rather than a verified post-completion recommendation workflow.
+- Deployment was not requested for this change. Do not promote or deploy it without the product owner’s explicit instruction.
