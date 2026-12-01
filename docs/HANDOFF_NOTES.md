@@ -8491,3 +8491,13 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Updated the Marketplace phone smoke contract to require the new copy, stacked full-width primary action and readable inactive tab. Verification passed at 390x844 and 457x915 with no horizontal overflow, and the production TypeScript/Vite build passed (355 modules).
 - Unabated truth: the smoke fixture contains an active request, so automated browser coverage proves the populated state and the empty-state copy is code-reviewed rather than separately browser-captured in this change. Physical-phone acceptance is still required after deployment.
 - This work is committed only after verification and remains undeployed until the product owner explicitly requests deployment.
+
+## 2026-12-01 - Dashboard bottom-rail gap correction
+
+- The large pale gap below the final Dashboard TrustSlip card was measured rather than estimated. At the fully scrolled phone position, the final card ended 26.9px above the fixed mobile navigation rail.
+- Root cause: the shared shell correctly reserves 108px for the fixed rail, while the Dashboard route added another 12px of bottom padding. With the measured 93px rail, the combined clearance produced a visible 27px gap.
+- Corrected only the Dashboard phone wrapper with a 20px negative bottom margin. The shared fixed navigation, its 108px safety reservation, safe-area handling, route order and Market Wisdom/Legacy presentation remain unchanged.
+- Playwright geometry after the correction measured a 6.9px card-to-rail clearance, so the final TrustSlip card remains fully visible and tappable without the conspicuous blank band.
+- Added a Dashboard phone audit assertion for this route-local clearance. Dashboard phone, Dashboard inventory and authenticated mobile rail audits pass. The production TypeScript/Vite build passes (356 modules).
+- The broad protected-button audit still reports unrelated pre-existing failures in DemandBox/Spotlight smooth scrolling, Marketplace overscroll, raw VoiceNoteRecorder buttons and port-5173 visual checks; this fix did not touch those files and they are not represented as passing.
+- This correction is not deployed. Deployment still requires the product owner's explicit request.

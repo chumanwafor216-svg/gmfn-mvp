@@ -106,6 +106,12 @@ for (const { file, source } of dashboardActionSources) {
 const requiredDashboardPatterns = [
   {
     pattern:
+      /margin: "0 -16px",[\s\S]{0,80}?marginBottom: isPhone \? -20 : 0,[\s\S]{0,120}?padding: isPhone \? "18px 16px 12px" : "18px 16px 40px"/,
+    message:
+      "Dashboard phone content must remove only the excess rail clearance while keeping the shared fixed-rail reservation intact.",
+  },
+  {
+    pattern:
       /function consumeDashboardPointerEvent\([\s\S]*?\{\s*stopDashboardPointerEvent\(event\);\s*\}/,
     message:
       "Dashboard must keep a route-local pointer guard that stops bubbling without cancelling the browser pointer/click path.",
