@@ -16,6 +16,7 @@ const paymentMessageFile = "src/lib/protectedTradePaymentMessage.ts";
 const paymentCardFile = "src/components/DemandPaymentDetailsCard.tsx";
 const appLayoutFile = "src/layout/AppLayout.tsx";
 const companionBridgeFile = "src/components/WorkspaceCompanionBridge.tsx";
+const protectedTradeServiceFile = "../gmfn_backend/app/services/protected_trade_service.py";
 const source = readFileSync(join(frontendRoot, pageFile), "utf8");
 const apiSource = readFileSync(join(frontendRoot, apiFile), "utf8");
 const protectedVoiceSource = readFileSync(
@@ -30,6 +31,7 @@ const paymentMessageSource = readFileSync(join(frontendRoot, paymentMessageFile)
 const paymentCardSource = readFileSync(join(frontendRoot, paymentCardFile), "utf8");
 const appLayoutSource = readFileSync(join(frontendRoot, appLayoutFile), "utf8");
 const companionBridgeSource = readFileSync(join(frontendRoot, companionBridgeFile), "utf8");
+const protectedTradeServiceSource = readFileSync(join(frontendRoot, protectedTradeServiceFile), "utf8");
 const failures = [];
 
 function requirePattern(input, file, pattern, message) {
@@ -244,6 +246,20 @@ forbidPattern(responsePanelSource, responsePanelFile, /data-gsn-demand-account-r
   [/recordProtectedTradeStage[\s\S]*?conversationClientResponseId = stableTradeConversationKey\([\s\S]*?eventType[\s\S]*?expectedByEvent[\s\S]*?stageSaved = true[\s\S]*?createTradeConversationResponse\([\s\S]*?conversationClientResponseId/, "payment, credit-risk, release, receipt, and problem recovery must recognise an already-saved event before completing its conversation update"],
   [/Photo, video, document or link[\s\S]*?application\/pdf[\s\S]*?"document"/, "the private composer must keep photo, video, document, and link support"],
 ].forEach(([pattern, message]) => requirePattern(responsePanelSource, responsePanelFile, pattern, message));
+
+[
+  [/unresolvedTradeProblem[^]*?data-gsn-demand-problem-resolution="pending"[^]*?data-gsn-demand-problem-resolution-decision="counterparty-only"[^]*?Accept solution[^]*?Not agreed/, "a recorded problem must show one compact counterparty decision in the same conversation"],
+  [/data-gsn-demand-problem-resolution="collapsed"[^]*?Resolve this problem[^]*?What will fix it[?][^]*?Continue trade[^]*?End trade[^]*?data-gsn-demand-problem-resolution-action="propose"/, "problem resolution must stay collapsed until needed and use one short proposal"],
+  [/dispute[.]resolution_proposed[^]*?resolution_summary: resolutionSummary[.]trim[(][)][^]*?resolution_outcome: resolutionOutcome[^]*?The other person must accept before GSN resumes or ends this Trade Record/, "the proposal must state that the counterparty decision remains required"],
+].forEach(([pattern, message]) => requirePattern(responsePanelSource, responsePanelFile, pattern, message));
+
+[
+  [/RESOLUTION_OUTCOMES[^]*?continue_trade[^]*?cancel_trade/, "the backend must keep the bounded continue-or-cancel resolution outcomes"],
+  [/actor_id == _positive_int[^]*?proposed_by_user_id[^]*?The other person must accept or reject this solution/, "the backend must forbid self-approval of a proposed solution"],
+  [/event_key == "dispute[.]resolved"[^]*?resolution_outcome == "cancel_trade"[^]*?trade[.]status = "cancelled"[^]*?trade[.]status = resume_status/, "accepted solutions must either cancel or restore the saved Trade Record stage"],
+].forEach(([pattern, message]) =>
+  requirePattern(protectedTradeServiceSource, protectedTradeServiceFile, pattern, message)
+);
 
 forbidPattern(
   responsePanelSource,

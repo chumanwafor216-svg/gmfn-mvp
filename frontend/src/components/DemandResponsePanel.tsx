@@ -469,6 +469,8 @@ export default function DemandResponsePanel({
   const [protectedTradeFormOpen, setProtectedTradeFormOpen] = useState(false);
   const [creatingProtectedTrade, setCreatingProtectedTrade] = useState(false);
   const [recordingAgreementTradeId, setRecordingAgreementTradeId] = useState(0);
+  const [resolutionSummary, setResolutionSummary] = useState("");
+  const [resolutionOutcome, setResolutionOutcome] = useState<"continue_trade" | "cancel_trade">("continue_trade");
   const [protectedTradeDraft, setProtectedTradeDraft] = useState({
     itemTitle: "",
     quantity: "",
@@ -908,6 +910,16 @@ export default function DemandResponsePanel({
   const matchedDerivedOutcome = String(matchedProtectedTrade?.derived_outcome_state || "").toUpperCase();
   const matchedSettlementState = String(matchedProtectedTrade?.derived_settlement_state || "").toUpperCase();
   const matchedFinalOutcome = tradeFinalOutcomePresentation(matchedProtectedTrade);
+  const resolutionProposalPending = matchedProtectedTrade?.resolution_proposal_pending === true;
+  const resolutionProposalSummary = String(matchedProtectedTrade?.resolution_proposal_summary || "").trim();
+  const resolutionProposalOutcome = matchedProtectedTrade?.resolution_proposal_outcome === "cancel_trade"
+    ? "cancel_trade"
+    : "continue_trade";
+  const resolutionProposerId = Number(matchedProtectedTrade?.resolution_proposed_by_user_id || 0);
+  const currentUserProposedResolution = resolutionProposalPending && resolutionProposerId === currentUserId;
+  const canDecideResolution = resolutionProposalPending && resolutionProposerId > 0 && resolutionProposerId !== currentUserId;
+  const unresolvedTradeProblem = ["DISPUTED", "NOT_RECEIVED"].includes(matchedDerivedOutcome)
+    || ["opened", "open_note_added", "resolution_proposed"].includes(String(matchedProtectedTrade?.dispute_status || "").toLowerCase());
   const tradeAgreementAccepted = [
     "agreed",
     "payment_instructed",
@@ -954,6 +966,11 @@ export default function DemandResponsePanel({
   const completedProductShareUrl = completedShopOwnerId && supplyProductId
     ? publicShopBlockUrl({ gmfnId: completedShopOwnerId, productId: supplyProductId, clanId: communityId || undefined })
     : "";
+
+  useEffect(() => {
+    setResolutionSummary("");
+    setResolutionOutcome("continue_trade");
+  }, [matchedProtectedTrade?.id, resolutionProposalPending]);
 
   useEffect(() => {
     if (!currentUserId || !requestId) {
@@ -1470,7 +1487,10 @@ export default function DemandResponsePanel({
       | "release.declined"
       | "receipt.confirmed"
       | "receipt.not_received"
-      | "dispute.opened",
+      | "dispute.opened"
+      | "dispute.resolution_proposed"
+      | "dispute.resolution_rejected"
+      | "dispute.resolved",
     note: string,
     conversationText: string,
     eventMeta: Record<string, unknown> = {}
@@ -1498,6 +1518,9 @@ export default function DemandResponsePanel({
         "receipt.confirmed": { status: "received", receipt: "received" },
         "receipt.not_received": { status: "not_received", receipt: "not_received" },
         "dispute.opened": { status: "disputed", dispute: "opened" },
+        "dispute.resolution_proposed": { dispute: "resolution_proposed" },
+        "dispute.resolution_rejected": { dispute: "opened" },
+        "dispute.resolved": { dispute: "resolved" },
       };
       try {
         await addProtectedTradeEvent(tradeId, {
@@ -3092,6 +3115,129 @@ export default function DemandResponsePanel({
                       </div>
                     ) : null}
                   </div>
+                ) : null}
+
+                {matchedProtectedTrade?.id && unresolvedTradeProblem ? (
+                  resolutionProposalPending ? (
+                    <div
+                      data-gsn-demand-problem-resolution="pending"
+                      style={{ display: "grid", gap: 7, padding: 10, borderRadius: 13, background: "#FFF8E8", border: "1px solid rgba(214,170,69,0.38)" }}
+                    >
+                      <strong style={{ color: "#0B1F33", fontSize: 12.5 }}>Proposed solution</strong>
+                      <span style={{ color: "#334E68", fontSize: 11.5, lineHeight: 1.45 }}>{resolutionProposalSummary}</span>
+                      <span style={{ color: "#6E4D0A", fontSize: 10.5, fontWeight: 900 }}>
+                        {resolutionProposalOutcome === "cancel_trade"
+                          ? "If accepted, this trade ends."
+                          : "If accepted, this trade returns to the saved step."}
+                      </span>
+                      {currentUserProposedResolution ? (
+                        <span data-gsn-demand-problem-resolution-waiting="counterparty" style={{ color: "#587087", fontSize: 11, lineHeight: 1.4 }}>
+                          Waiting for the other person to accept or reject this solution.
+                        </span>
+                      ) : canDecideResolution ? (
+                        <div data-gsn-demand-problem-resolution-decision="counterparty-only" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
+                          <PrimaryButton
+                            type="button"
+                            onClick={() => void recordProtectedTradeStage(
+                              "dispute.resolved",
+                              "The other participant accepted the proposed solution.",
+                              resolutionProposalOutcome === "cancel_trade"
+                                ? `Solution accepted for ${matchedTradeCode}. This trade is ended.`
+                                : `Solution accepted for ${matchedTradeCode}. Continue from the saved trade step.`
+                            )}
+                            busy={recordingAgreementTradeId === Number(matchedProtectedTrade.id)}
+                            busyLabel="Saving"
+                            debugId={`demand-box.response.${requestId}.problem.accept-solution`}
+                            stableHeight={40}
+                            style={{ borderRadius: 11, fontSize: 11 }}
+                          >
+                            Accept solution
+                          </PrimaryButton>
+                          <SecondaryButton
+                            type="button"
+                            onClick={() => void recordProtectedTradeStage(
+                              "dispute.resolution_rejected",
+                              "The other participant did not accept the proposed solution.",
+                              `The proposed solution for ${matchedTradeCode} was not agreed. The problem remains open.`
+                            )}
+                            busy={recordingAgreementTradeId === Number(matchedProtectedTrade.id)}
+                            busyLabel="Saving"
+                            debugId={`demand-box.response.${requestId}.problem.reject-solution`}
+                            stableHeight={40}
+                            style={{ borderRadius: 11, fontSize: 11 }}
+                          >
+                            Not agreed
+                          </SecondaryButton>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <details data-gsn-demand-problem-resolution="collapsed">
+                      <StableDisclosureSummary
+                        debugId={`demand-box.response.${requestId}.problem.resolve`}
+                        stableHeight={40}
+                        style={{ width: "100%", minHeight: 40, padding: "8px 10px", borderRadius: 11, color: "#17324A", fontSize: 11.5, fontWeight: 950 }}
+                      >
+                        Resolve this problem
+                      </StableDisclosureSummary>
+                      <div style={{ display: "grid", gap: 7, paddingTop: 7 }}>
+                        <label style={{ display: "grid", gap: 5, color: "#17324A", fontSize: 11, fontWeight: 900 }}>
+                          What will fix it?
+                          <textarea
+                            value={resolutionSummary}
+                            onChange={(event) => setResolutionSummary(event.target.value)}
+                            maxLength={500}
+                            placeholder="Example: Deliver the missing item tomorrow."
+                            style={{ width: "100%", minHeight: 72, resize: "vertical", borderRadius: 11, border: "1px solid rgba(88,112,135,0.28)", padding: "9px 10px", color: "#17324A", background: "#FFFFFF", font: "inherit", fontWeight: 700, lineHeight: 1.4 }}
+                          />
+                        </label>
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
+                          <SecondaryButton
+                            type="button"
+                            aria-pressed={resolutionOutcome === "continue_trade"}
+                            onClick={() => setResolutionOutcome("continue_trade")}
+                            stableHeight={40}
+                            style={{ borderRadius: 11, fontSize: 10.5, borderColor: resolutionOutcome === "continue_trade" ? "#17663D" : undefined, color: resolutionOutcome === "continue_trade" ? "#17663D" : undefined }}
+                          >
+                            Continue trade
+                          </SecondaryButton>
+                          <SecondaryButton
+                            type="button"
+                            aria-pressed={resolutionOutcome === "cancel_trade"}
+                            onClick={() => setResolutionOutcome("cancel_trade")}
+                            stableHeight={40}
+                            style={{ borderRadius: 11, fontSize: 10.5, borderColor: resolutionOutcome === "cancel_trade" ? "#991B1B" : undefined, color: resolutionOutcome === "cancel_trade" ? "#991B1B" : undefined }}
+                          >
+                            End trade
+                          </SecondaryButton>
+                        </div>
+                        <PrimaryButton
+                          type="button"
+                          onClick={() => void recordProtectedTradeStage(
+                            "dispute.resolution_proposed",
+                            "A participant proposed a solution to the recorded Trade Record problem.",
+                            `Solution suggested for ${matchedTradeCode}: ${resolutionSummary.trim()}`,
+                            {
+                              resolution_summary: resolutionSummary.trim(),
+                              resolution_outcome: resolutionOutcome,
+                            }
+                          )}
+                          disabled={resolutionSummary.trim().length < 3}
+                          busy={recordingAgreementTradeId === Number(matchedProtectedTrade.id)}
+                          busyLabel="Sending"
+                          debugId={`demand-box.response.${requestId}.problem.send-solution`}
+                          data-gsn-demand-problem-resolution-action="propose"
+                          stableHeight={42}
+                          style={{ borderRadius: 12, fontSize: 11.5 }}
+                        >
+                          Send solution
+                        </PrimaryButton>
+                        <span style={{ color: "#64748B", fontSize: 10.5, lineHeight: 1.35 }}>
+                          The other person must accept before GSN resumes or ends this Trade Record.
+                        </span>
+                      </div>
+                    </details>
+                  )
                 ) : null}
 
                   </>

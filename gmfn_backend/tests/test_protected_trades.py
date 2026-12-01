@@ -435,6 +435,186 @@ def test_protected_trade_rejects_unsupported_event_type(
     assert "Unsupported protected trade event_type" in bad_res.json()["detail"]
 
 
+def test_trade_problem_resolution_requires_counterparty_and_restores_saved_stage(
+    client: TestClient,
+    override_current_user_user,
+    seed_clan_member_membership,
+    seed_user2_non_member,
+):
+    created = client.post(
+        "/protected-trades",
+        json={
+            "clan_id": 1,
+            "participant_role": "seller",
+            "buyer_user_id": 2,
+            "item_title": "One carton of soap",
+            "terms_summary": "Buyer receives one carton after payment.",
+            "amount": "15000.00",
+            "currency": "NGN",
+        },
+    )
+    assert created.status_code == 201, created.text
+    trade_id = int(created.json()["id"])
+
+    with SessionLocal() as db:
+        trade = db.get(ProtectedTradeRecord, trade_id)
+        seller = db.get(User, 1)
+        buyer = db.get(User, 2)
+        assert trade is not None
+        assert seller is not None
+        assert buyer is not None
+        trade.status = "released"
+        trade.release_status = "released"
+        db.commit()
+
+        add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="receipt.not_received",
+                note="Buyer recorded that the carton was not received.",
+            ),
+            current_user=buyer,
+        )
+        add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="dispute.resolution_proposed",
+                note="Seller proposed checking the courier and delivering the carton tomorrow.",
+                meta={
+                    "resolution_summary": "Check the courier and deliver the carton tomorrow.",
+                    "resolution_outcome": "continue_trade",
+                },
+            ),
+            current_user=seller,
+        )
+
+        pending = trade_to_dict(trade)
+        assert pending["status"] == "not_received"
+        assert pending["dispute_status"] == "resolution_proposed"
+        assert pending["resolution_proposal_pending"] is True
+        assert pending["resolution_proposed_by_user_id"] == 1
+        assert pending["resolution_proposal_outcome"] == "continue_trade"
+
+        with pytest.raises(PermissionError, match="other person"):
+            add_trade_event(
+                db,
+                trade=trade,
+                payload=ProtectedTradeEventIn(event_type="dispute.resolved"),
+                current_user=seller,
+            )
+        db.rollback()
+        trade = db.get(ProtectedTradeRecord, trade_id)
+        buyer = db.get(User, 2)
+        assert trade is not None
+        assert buyer is not None
+
+        accepted = add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="dispute.resolved",
+                note="Buyer accepted the proposed solution.",
+            ),
+            current_user=buyer,
+        )
+        restored = trade_to_dict(trade)
+        assert restored["status"] == "released"
+        assert restored["receipt_status"] == "not_confirmed"
+        assert restored["dispute_status"] == "resolved"
+        assert restored["resolution_proposal_pending"] is False
+        assert accepted.meta["resolution_outcome"] == "continue_trade"
+
+
+def test_rejected_trade_solution_keeps_problem_open_and_cancel_requires_acceptance(
+    client: TestClient,
+    override_current_user_user,
+    seed_clan_member_membership,
+    seed_user2_non_member,
+):
+    created = client.post(
+        "/protected-trades",
+        json={
+            "clan_id": 1,
+            "participant_role": "seller",
+            "buyer_user_id": 2,
+            "item_title": "Tailoring service",
+            "terms_summary": "Seller completes the agreed alterations.",
+            "amount": "8000.00",
+            "currency": "NGN",
+        },
+    )
+    assert created.status_code == 201, created.text
+    trade_id = int(created.json()["id"])
+
+    with SessionLocal() as db:
+        trade = db.get(ProtectedTradeRecord, trade_id)
+        seller = db.get(User, 1)
+        buyer = db.get(User, 2)
+        assert trade is not None
+        assert seller is not None
+        assert buyer is not None
+        trade.status = "released"
+        trade.release_status = "released"
+        db.commit()
+
+        add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(event_type="dispute.opened"),
+            current_user=buyer,
+        )
+        add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="dispute.resolution_proposed",
+                meta={
+                    "resolution_summary": "Correct the remaining alteration this afternoon.",
+                    "resolution_outcome": "continue_trade",
+                },
+            ),
+            current_user=buyer,
+        )
+        add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="dispute.resolution_rejected",
+                note="Seller did not agree to that solution.",
+            ),
+            current_user=seller,
+        )
+        rejected = trade_to_dict(trade)
+        assert rejected["status"] == "disputed"
+        assert rejected["dispute_status"] == "opened"
+        assert rejected["resolution_proposal_pending"] is False
+
+        add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="dispute.resolution_proposed",
+                meta={
+                    "resolution_summary": "End this trade and make no further delivery claim.",
+                    "resolution_outcome": "cancel_trade",
+                },
+            ),
+            current_user=seller,
+        )
+        add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(event_type="dispute.resolved"),
+            current_user=buyer,
+        )
+        cancelled = trade_to_dict(trade)
+        assert cancelled["status"] == "cancelled"
+        assert cancelled["dispute_status"] == "resolved"
+        assert cancelled["resolution_proposal_pending"] is False
+
+
 def test_trade_record_is_seller_issued_and_role_gates_agreement_steps(
     client: TestClient,
     override_current_user_user,

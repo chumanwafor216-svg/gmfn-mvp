@@ -100,6 +100,12 @@ EVENT_EFFECTS: Dict[str, Dict[str, str]] = {
     "dispute.note_added": {
         "dispute_status": "open_note_added",
     },
+    "dispute.resolution_proposed": {
+        "dispute_status": "resolution_proposed",
+    },
+    "dispute.resolution_rejected": {
+        "dispute_status": "opened",
+    },
     "dispute.resolved": {
         "dispute_status": "resolved",
     },
@@ -422,6 +428,7 @@ RECEIPT_NOT_RECEIVED_VALUES = {"not_received", "not received", "missing"}
 UNRESOLVED_DISPUTE_VALUES = {
     "opened",
     "open_note_added",
+    "resolution_proposed",
     "open",
     "raised",
     "pending",
@@ -437,6 +444,8 @@ DERIVED_OUTCOME_BOUNDARY_NOTE = (
     "fulfilment workflow. Closed means lifecycle closure unless release and receipt "
     "evidence independently establish fulfilment."
 )
+RESOLUTION_OUTCOMES = {"continue_trade", "cancel_trade"}
+RESOLUTION_PROPOSAL_META_KEY = "resolution_proposal"
 
 
 def _trade_state_value(trade: ProtectedTradeRecord, field_name: str) -> str:
@@ -464,6 +473,34 @@ def _has_actor_event(
         and _event_actor_id(event) == int(actor_user_id)
         for event in events
     )
+
+
+def _resolution_proposal_from_trade(trade: ProtectedTradeRecord) -> Dict[str, Any]:
+    trade_meta = trade.meta if isinstance(trade.meta, dict) else {}
+    proposal = trade_meta.get(RESOLUTION_PROPOSAL_META_KEY)
+    if not isinstance(proposal, dict):
+        return {}
+    summary = _safe_str(proposal.get("summary"))
+    outcome = _safe_str(proposal.get("outcome")).lower()
+    proposed_by_user_id = _positive_int(proposal.get("proposed_by_user_id"))
+    if not summary or outcome not in RESOLUTION_OUTCOMES or not proposed_by_user_id:
+        return {}
+    return {
+        "summary": summary,
+        "outcome": outcome,
+        "proposed_by_user_id": proposed_by_user_id,
+        "resume_status": _safe_str(proposal.get("resume_status")).lower(),
+    }
+
+
+def derive_protected_trade_resolution(trade: ProtectedTradeRecord) -> Dict[str, Any]:
+    proposal = _resolution_proposal_from_trade(trade)
+    return {
+        "resolution_proposal_pending": bool(proposal),
+        "resolution_proposal_summary": proposal.get("summary") or None,
+        "resolution_proposal_outcome": proposal.get("outcome") or None,
+        "resolution_proposed_by_user_id": proposal.get("proposed_by_user_id"),
+    }
 
 
 def derive_protected_trade_outcome(
@@ -657,6 +694,7 @@ def trade_to_dict(
     event_rows = list(events or [])
     derived_outcome = derive_protected_trade_outcome(trade, events=event_rows)
     derived_settlement = derive_protected_trade_settlement(trade)
+    derived_resolution = derive_protected_trade_resolution(trade)
     return {
         "id": int(trade.id),
         "trade_code": trade.trade_code,
@@ -687,6 +725,7 @@ def trade_to_dict(
         "closed_at": trade.closed_at,
         **derived_outcome,
         **derived_settlement,
+        **derived_resolution,
         "events": [event_to_dict(event) for event in event_rows],
         "boundary_note": BOUNDARY_NOTE,
     }
@@ -860,6 +899,75 @@ def add_trade_event(
         raise PermissionError("Only the buyer can record this Trade Record step.")
 
     old_status = str(trade.status or "draft")
+    event_meta = payload.meta if isinstance(payload.meta, dict) else {}
+    resolution_proposal = _resolution_proposal_from_trade(trade)
+    seller_user_id = _positive_int(trade.seller_user_id)
+    buyer_user_id = _positive_int(trade.buyer_user_id)
+    resolution_actor_ids = {
+        participant_id
+        for participant_id in (seller_user_id, buyer_user_id)
+        if participant_id is not None
+    }
+    if event_key in {
+        "dispute.resolution_proposed",
+        "dispute.resolution_rejected",
+        "dispute.resolved",
+    } and actor_id not in resolution_actor_ids:
+        raise PermissionError("Only the buyer or seller can resolve this Trade Record problem.")
+    if event_key == "dispute.resolution_proposed":
+        if old_status not in {"disputed", "not_received"}:
+            raise ValueError("A solution can be proposed only after a Trade Record problem is recorded")
+        if resolution_proposal:
+            raise ValueError("A solution is already waiting for the other person's decision")
+        resolution_summary = _safe_str(event_meta.get("resolution_summary"))
+        resolution_outcome = _safe_str(event_meta.get("resolution_outcome")).lower()
+        if len(resolution_summary) < 3 or len(resolution_summary) > 500:
+            raise ValueError("Describe the proposed solution in 3 to 500 characters")
+        if resolution_outcome not in RESOLUTION_OUTCOMES:
+            raise ValueError("Choose whether the solution continues or ends the trade")
+        resume_status = old_status
+        if old_status == "not_received" or _trade_state_value(trade, "receipt_status") in RECEIPT_NOT_RECEIVED_VALUES:
+            resume_status = "released"
+        elif old_status == "disputed":
+            latest_problem_event = (
+                db.query(ProtectedTradeEvent)
+                .filter(
+                    ProtectedTradeEvent.trade_id == int(trade.id),
+                    ProtectedTradeEvent.event_type.in_([
+                        _trust_event_type("dispute.opened"),
+                        _trust_event_type("receipt.not_received"),
+                    ]),
+                )
+                .order_by(ProtectedTradeEvent.id.desc())
+                .first()
+            )
+            candidate = _safe_str(getattr(latest_problem_event, "status_from", "")).lower()
+            if candidate and candidate not in {"disputed", "not_received", "closed", "cancelled"}:
+                resume_status = candidate
+            elif _trade_state_value(trade, "release_status") in RELEASE_RECORDED_VALUES:
+                resume_status = "released"
+        next_trade_meta = dict(trade.meta if isinstance(trade.meta, dict) else {})
+        next_trade_meta[RESOLUTION_PROPOSAL_META_KEY] = {
+            "summary": resolution_summary,
+            "outcome": resolution_outcome,
+            "proposed_by_user_id": actor_id,
+            "resume_status": resume_status,
+            "proposed_at": _now_utc().isoformat(),
+        }
+        trade.meta = next_trade_meta
+    if event_key in {"dispute.resolution_rejected", "dispute.resolved"}:
+        if not resolution_proposal:
+            raise ValueError("There is no proposed solution waiting for a decision")
+        if actor_id == _positive_int(resolution_proposal.get("proposed_by_user_id")):
+            raise PermissionError("The other person must accept or reject this solution.")
+        event_meta = _merge_meta(
+            event_meta,
+            {
+                "resolution_summary": resolution_proposal.get("summary"),
+                "resolution_outcome": resolution_proposal.get("outcome"),
+                "resolution_proposed_by_user_id": resolution_proposal.get("proposed_by_user_id"),
+            },
+        )
     if old_status in TERMINAL_STATUSES and event_key not in {"community.note_added", "evidence.attached"}:
         raise ValueError("This Trade Record is already closed or cancelled")
 
@@ -887,7 +995,6 @@ def add_trade_event(
     if event_key == "payment.received" and old_status not in {"payment_claimed", "payment_under_review"}:
         raise ValueError("The seller can acknowledge payment only after the buyer records it as sent")
     if event_key == "credit.risk_accepted":
-        event_meta = payload.meta if isinstance(payload.meta, dict) else {}
         if not deferred_credit:
             raise ValueError("Credit risk acceptance is only for release-before-payment agreements")
         if old_status not in {"agreed", "payment_instructed", "release_pending"}:
@@ -925,7 +1032,7 @@ def add_trade_event(
         raise ValueError("Buyer receipt confirmation follows seller release")
 
     if event_key == "terms.reissued":
-        revision = payload.meta if isinstance(payload.meta, dict) else {}
+        revision = event_meta
         item_title = _safe_str(revision.get("item_title"))[:160]
         quantity = _safe_str(revision.get("quantity"))[:120]
         terms_summary = _safe_str(revision.get("terms_summary"))
@@ -963,6 +1070,26 @@ def add_trade_event(
     for key, value in effects.items():
         setattr(trade, key, value)
 
+    if event_key == "dispute.resolved":
+        resolution_outcome = _safe_str(resolution_proposal.get("outcome")).lower()
+        if resolution_outcome == "cancel_trade":
+            trade.status = "cancelled"
+        else:
+            resume_status = _safe_str(resolution_proposal.get("resume_status"), "released").lower()
+            if resume_status in {"disputed", "not_received", "closed", "cancelled"}:
+                resume_status = (
+                    "released"
+                    if _trade_state_value(trade, "release_status") in RELEASE_RECORDED_VALUES
+                    else "agreed"
+                )
+            trade.status = resume_status
+            if _trade_state_value(trade, "receipt_status") in RECEIPT_NOT_RECEIVED_VALUES:
+                trade.receipt_status = "not_confirmed"
+    if event_key in {"dispute.resolution_rejected", "dispute.resolved"}:
+        next_trade_meta = dict(trade.meta if isinstance(trade.meta, dict) else {})
+        next_trade_meta.pop(RESOLUTION_PROPOSAL_META_KEY, None)
+        trade.meta = next_trade_meta
+
     if trade.status in TERMINAL_STATUSES and trade.closed_at is None:
         trade.closed_at = _now_utc()
     trade.updated_at = _now_utc()
@@ -982,7 +1109,7 @@ def add_trade_event(
             "evidence_pack_id": trade.evidence_pack_id,
             "trust_slip_code": trade.trust_slip_code,
         },
-        payload.meta,
+        event_meta,
     )
 
     trust_event: TrustEvent = log_trust_event(

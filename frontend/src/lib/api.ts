@@ -7856,6 +7856,10 @@ export type ProtectedTradeRecord = {
   is_financially_settled?: boolean;
   payment_due_after_fulfilment?: boolean;
   derived_settlement_boundary_note?: string | null;
+  resolution_proposal_pending?: boolean;
+  resolution_proposal_summary?: string | null;
+  resolution_proposal_outcome?: "continue_trade" | "cancel_trade" | null;
+  resolution_proposed_by_user_id?: number | null;
   events?: ProtectedTradeEventRecord[];
   boundary_note?: string | null;
 };

@@ -1,3 +1,13 @@
+# 2026-12-01 - Mutual Demand Box problem resolution (branch only, not deployed)
+
+- Closed the next commerce gap inside the existing private Demand Box conversation. After either participant records `Not received` or opens an issue, one side may propose a short solution to continue or end the trade, and only the other participant may accept or reject it.
+- The successful trade path has no new step, page, form or approval. The resolution control appears only after a problem is already recorded; one proposal plus one counterparty decision is the minimum added problem-path work.
+- Resolution truth is stored in the existing Trade Record metadata and event history. Accepted continuation restores the saved pre-problem stage, accepted cancellation ends the record, rejection keeps the problem open, and a proposer cannot approve their own proposal.
+- Added role-aware backend guards, response fields, compact conversation controls, focused regression tests, source audit coverage, screen specifications and gap-map documentation.
+- Validation passed: 11 protected-trade tests, Python syntax compilation, `npm run audit:demand-box-front-package`, the full production TypeScript/Vite build with 356 transformed modules, and `git diff --check`.
+- Unabated truth: this closes the code-level mutual-resolution gap, but simultaneous two-phone decisions, interrupted low-end Android use and physical continuation/cancellation proof remain unverified. There is still no independent mediation, refund engine or GSN ruling.
+- Worktree: `C:\Users\chukwuma pc\gmfn_mvp\.codex-worktrees\commerce-completion-gap-map-20261201`; branch: `codex/commerce-completion-gap-map-20261201`. Nothing is promoted to `main` or deployed without the owner's explicit request.
+
 # 2026-12-01 - Deferred-credit settlement after fulfilment (branch only, not deployed)
 
 - Closed the next mapped commerce gap without adding a page or payment engine. Deferred-credit seller release plus buyer receipt remains `MUTUALLY_CONFIRMED` fulfilment evidence, but now carries a separate settlement state: `PAYMENT_DUE`, `PAYMENT_REPORTED`, or `SETTLED`.

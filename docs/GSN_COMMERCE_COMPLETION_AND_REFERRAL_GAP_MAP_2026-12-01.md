@@ -69,6 +69,12 @@ This spine records evidence. It is not escrow, bank confirmation, a delivery gua
 | 11. Ordinary unlisted offer | “The seller can help me, but there is no listed product.” | After a seller response and buyer reply, the selected seller can issue one request-bound Trade Record using the canonical private response. Product and Shop remain optional, participant checks remain server-owned, and retries reuse the same source-response identity. | Physical two-phone proof is pending. | A stale or mismatched conversation could still confuse users if recovery proof fails. | Preserve the implemented request/participants/source-response binding and never invent a fake product or Shop. | P0 implemented; proof pending |
 | 12. Interruption and sync | “What happens if my phone closes or the network fails?” | Conversation polls every four seconds while visible and refreshes on focus/visibility change. Existing request identities and stage checks reject invalid transitions. | Exact next-action restoration after browser kill, slow network and duplicate taps is not yet physically proven. No push guarantee should be claimed. | Duplicate action, stale stage, or users repeating payment/release. | Derive the next action from the saved Trade Record on every open; disable while saving; treat network uncertainty as “check status before repeating”. | P0 proof |
 
+### Stage 7b mutual problem-resolution correction - branch only
+
+A successful trade receives no extra step. Only after `Not received` or `Open issue` is recorded does the same private conversation show one collapsed `Resolve this problem` action.
+
+Either buyer or seller may propose one short practical solution and choose whether acceptance should return the Trade Record to its saved pre-problem stage or end the trade. The proposer cannot decide their own proposal. Only the other buyer/seller may accept or reject it. Acceptance restores the saved stage or cancels the record; rejection leaves the problem open. This adds no new page, administrator ticket, long form, guarantee or parallel dispute engine. Physical two-phone, simultaneous-action and low-end Android proof remains pending.
+
 ### Stage 7a deferred-credit settlement correction - branch only
 
 Seller release plus buyer receipt now records mutual fulfilment without erasing the unpaid balance. The backend exposes a separate settlement state: `PAYMENT_DUE`, `PAYMENT_REPORTED`, or `SETTLED`, plus a direct `is_financially_settled` flag.
@@ -167,6 +173,7 @@ It should show:
 | Released | Waiting for buyer | Received and OK |
 | Mutually confirmed | Transaction finished | Transaction finished |
 | Not received or disputed | Resolve recorded problem | Problem status and next responsible party |
+| Resolution proposed | Waiting for the other person or accept/reject when eligible | Waiting for the other person or accept/reject when eligible |
 
 The secondary path may expose `Request changes`, `Payment issue`, `Release paused`, `Not received` and `Open issue`, but these must not compete visually with the normal next action.
 
@@ -198,6 +205,7 @@ The detailed implementation contract for the ordinary unlisted-offer gap is reco
 4. Show the derived final outcome in the conversation.
 5. Continue deferred credit through payment details, buyer report and seller acknowledgement after fulfilment.
 6. Preserve one primary action and collapse exceptions.
+7. Resolve a recorded problem through one short proposal and one counterparty decision in the same conversation; never allow self-approval.
 
 ### P0 — Support unlisted goods and services safely (implemented; physical proof pending)
 
@@ -227,6 +235,7 @@ Each scenario must be completed on two separate signed-in phones. At least one f
 | Seller release | Seller sees one `Released / done` action after fulfilment and buyer sees the receipt action after refresh. |
 | Not received | Buyer records `Not received`; positive referral is suppressed; both phones show the problem state. |
 | Dispute | Issue stays attached to the same Trade Record; no success state is shown until evidence supports it. |
+| Mutual problem resolution | Proposer cannot decide their own solution; the other participant can accept or reject; continuation returns both phones to the saved stage and cancellation ends the record. |
 | Mutual fulfilment on credit | Seller release plus buyer receipt produces `MUTUALLY_CONFIRMED`, but both phones still show payment due until the seller acknowledges payment. |
 | Deferred-credit settlement | After fulfilment, seller sends the existing shared payment code, buyer records payment, seller acknowledges receipt, and only then the record shows settled and permits the optional share finish. |
 | Browser killed at every stage | Reopen restores the exact stage and one valid next action. |
@@ -245,6 +254,7 @@ It is closed only when:
 - each role sees one valid next action;
 - dispatch or service fulfilment returns to the exact conversation;
 - release and receipt are recorded there;
+- a recorded problem can be resolved mutually without opening another page or letting one person close it alone;
 - the final state distinguishes mutual completion from one-sided reporting, closure and dispute;
 - deferred-credit fulfilment remains distinct from payment settlement;
 - an interrupted session resumes accurately;

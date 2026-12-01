@@ -224,5 +224,9 @@ class ProtectedTradeOut(BaseModel):
     is_financially_settled: bool = False
     payment_due_after_fulfilment: bool = False
     derived_settlement_boundary_note: Optional[str] = None
+    resolution_proposal_pending: bool = False
+    resolution_proposal_summary: Optional[str] = None
+    resolution_proposal_outcome: Optional[str] = None
+    resolution_proposed_by_user_id: Optional[int] = None
     events: List[ProtectedTradeEventOut] = Field(default_factory=list)
     boundary_note: str
