@@ -7785,6 +7785,7 @@ export type ProtectedTradeCreatePayload = {
   currency?: string | null;
   meta?: Record<string, any> | null;
   source_demand_id?: number | null;
+  source_demand_response_id?: number | null;
   source_match_product_id?: number | null;
   source_match_shop_id?: number | null;
   source_match_reason_codes?: string[] | null;
@@ -7822,6 +7823,7 @@ export type ProtectedTradeRecord = {
   buyer_user_id?: number | null;
   shop_id?: number | null;
   product_id?: number | null;
+  source_demand_response_id?: number | null;
   vault_access_link_id?: number | null;
   trust_slip_code?: string | null;
   expected_payment_id?: number | null;

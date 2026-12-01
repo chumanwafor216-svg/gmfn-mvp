@@ -3074,6 +3074,10 @@ class ProtectedTradeRecord(Base):
         Index("ix_protected_trade_records_seller_status", "seller_user_id", "status"),
         Index("ix_protected_trade_records_buyer_status", "buyer_user_id", "status"),
         Index("ix_protected_trade_records_clan_status", "clan_id", "status"),
+        UniqueConstraint(
+            "source_demand_response_id",
+            name="uq_protected_trade_records_source_demand_response_id",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -3113,6 +3117,11 @@ class ProtectedTradeRecord(Base):
     )
     product_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("marketplace_products.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    source_demand_response_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("marketplace_request_responses.id", ondelete="RESTRICT"),
         nullable=True,
         index=True,
     )

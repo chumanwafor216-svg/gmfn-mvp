@@ -2770,6 +2770,7 @@ export default function DemandBoxPage() {
                       preferredRecipientName={selectedContact.shop_name}
                       supplyProductId={positiveNumber(match.product_id)}
                       supplyShopId={positiveNumber(match.shop_id)}
+                      requestTitle={safeStr(row?.title)}
                       transactionContext={{
                         productTitle: row?.product_context?.product_title || match.product_title,
                         shopName: row?.product_context?.shop_name || selectedContact.shop_name,
@@ -3656,6 +3657,7 @@ export default function DemandBoxPage() {
                   preferredRecipientName={focusedContact?.shop_name || row?.product_context?.shop_name || "Seller"}
                   supplyProductId={positiveNumber(row?.product_context?.product_id)}
                   supplyShopId={positiveNumber(row?.product_context?.shop_id)}
+                  requestTitle={safeStr(row?.title)}
                   transactionContext={{
                     productTitle: row?.product_context?.product_title,
                     shopName: row?.product_context?.shop_name,

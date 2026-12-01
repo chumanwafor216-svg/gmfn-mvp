@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from app.core.auth import get_current_user
 from app.db.database import engine
-from app.db.models import DemandAudioAttachment
+from app.db.models import DemandAudioAttachment, ProtectedTradeRecord
 from app.db.database import SessionLocal
 from app.main import app
 from app.services.marketplace_media_cleanup_service import (
@@ -383,6 +383,20 @@ def test_private_response_exchange_and_linked_repost(
     assert response_body["author_gmfn_id"] == "GSN-U-RESPONDER"
     assert response_body["is_unread"] is False
 
+    one_way_trade = client.post(
+        "/protected-trades",
+        json={
+            "participant_role": "seller",
+            "source_demand_response_id": response_body["id"],
+            "item_title": "Afternoon transport help",
+            "terms_summary": "Agree the collection time and completion in this conversation.",
+            "amount": "5000.00",
+            "currency": "NGN",
+        },
+    )
+    assert one_way_trade.status_code == 403, one_way_trade.text
+    assert "buyer must reply" in one_way_trade.json()["detail"].lower()
+
     acting_user(1)
     owner_unread = client.get("/demand-box/responses/unread-summary")
     assert owner_unread.status_code == 200, owner_unread.text
@@ -466,6 +480,60 @@ def test_private_response_exchange_and_linked_repost(
     assert owner_reply.json()["recipient_user_id"] == 2
     assert owner_reply.json()["author_gmfn_id"] == "GSN-U-OWNER"
     assert owner_reply.json()["author_profile_image_url"] is None
+
+    acting_user(2)
+    wrong_buyer = client.post(
+        "/protected-trades",
+        json={
+            "participant_role": "seller",
+            "buyer_user_id": 3,
+            "source_demand_response_id": response_body["id"],
+            "item_title": "Afternoon transport help",
+            "terms_summary": "Agree the collection time and completion in this conversation.",
+            "amount": "5000.00",
+            "currency": "NGN",
+        },
+    )
+    assert wrong_buyer.status_code == 403, wrong_buyer.text
+    assert "request owner" in wrong_buyer.json()["detail"].lower()
+
+    trade_payload = {
+        "participant_role": "seller",
+        "source_demand_response_id": response_body["id"],
+        "item_title": "Afternoon transport help",
+        "terms_summary": "Agree the collection time and completion in this conversation.",
+        "amount": "5000.00",
+        "currency": "NGN",
+        "meta": {"quantity": "one trip"},
+    }
+    created_trade = client.post("/protected-trades", json=trade_payload)
+    assert created_trade.status_code == 201, created_trade.text
+    created_trade_body = created_trade.json()
+    assert created_trade_body["seller_user_id"] == 2
+    assert created_trade_body["buyer_user_id"] == 1
+    assert created_trade_body["clan_id"] == 1
+    assert created_trade_body["shop_id"] is None
+    assert created_trade_body["product_id"] is None
+    assert created_trade_body["source_demand_response_id"] == response_body["id"]
+    assert created_trade_body["meta"]["source"] == "demand_box_private_conversation"
+    assert created_trade_body["meta"]["two_way_conversation_verified"] is True
+
+    repeated_trade = client.post("/protected-trades", json=trade_payload)
+    assert repeated_trade.status_code == 201, repeated_trade.text
+    assert repeated_trade.json()["id"] == created_trade_body["id"]
+    with SessionLocal() as db:
+        assert db.query(ProtectedTradeRecord).count() == 1
+
+    acting_user(3)
+    wrong_seller = client.post(
+        "/protected-trades",
+        json={
+            **trade_payload,
+            "seller_user_id": 3,
+        },
+    )
+    assert wrong_seller.status_code == 403, wrong_seller.text
+    assert "seller who started" in wrong_seller.json()["detail"].lower()
 
     acting_user(2)
     responder_unread = client.get("/demand-box/responses/unread-summary")

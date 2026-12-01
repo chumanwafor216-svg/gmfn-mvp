@@ -59,6 +59,7 @@ class ProtectedTradeCreateIn(BaseModel):
     currency: str = Field("NGN", min_length=1, max_length=8)
     meta: Optional[Dict[str, Any]] = None
     source_demand_id: Optional[int] = None
+    source_demand_response_id: Optional[int] = None
     source_match_product_id: Optional[int] = None
     source_match_shop_id: Optional[int] = None
     source_match_reason_codes: Optional[List[str]] = None
@@ -72,6 +73,7 @@ class ProtectedTradeCreateIn(BaseModel):
         "vault_access_link_id",
         "expected_payment_id",
         "source_demand_id",
+        "source_demand_response_id",
         "source_match_product_id",
         "source_match_shop_id",
         mode="before",
@@ -189,6 +191,7 @@ class ProtectedTradeOut(BaseModel):
     buyer_user_id: Optional[int] = None
     shop_id: Optional[int] = None
     product_id: Optional[int] = None
+    source_demand_response_id: Optional[int] = None
     vault_access_link_id: Optional[int] = None
     trust_slip_code: Optional[str] = None
     expected_payment_id: Optional[int] = None

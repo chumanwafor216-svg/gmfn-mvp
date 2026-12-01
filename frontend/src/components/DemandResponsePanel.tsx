@@ -58,6 +58,7 @@ type DemandResponsePanelProps = {
   preferredRecipientName?: string;
   supplyProductId?: number;
   supplyShopId?: number;
+  requestTitle?: string;
   transactionContext?: {
     productTitle?: string;
     shopName?: string;
@@ -165,6 +166,7 @@ export default function DemandResponsePanel({
   preferredRecipientName = "Seller",
   supplyProductId = 0,
   supplyShopId = 0,
+  requestTitle = "",
   transactionContext,
   openTradeRecords = false,
   onUnreadChanged,
@@ -410,7 +412,27 @@ export default function DemandResponsePanel({
   }, [visibleRows]);
 
   const activePeerUserId = isOwner ? recipientUserId : ownerUserId;
-  const tradeContextAvailable = Boolean(requestId && supplyProductId && supplyShopId);
+  const privateSellerUserId = isOwner ? recipientUserId : currentUserId;
+  const sourceDemandResponse = visibleRows.find((row) => (
+    Number(row.author_user_id || 0) === privateSellerUserId &&
+    Number(row.recipient_user_id || 0) === ownerUserId
+  ));
+  const sourceDemandResponseId = Number(sourceDemandResponse?.id || 0);
+  const hasBuyerReply = visibleRows.some((row) => (
+    Number(row.author_user_id || 0) === ownerUserId &&
+    Number(row.recipient_user_id || 0) === privateSellerUserId
+  ));
+  const listedTradeContextAvailable = Boolean(
+    requestId && supplyProductId && supplyShopId
+  );
+  const unlistedTradeContextAvailable = Boolean(
+    requestId &&
+    privateSellerUserId &&
+    sourceDemandResponseId &&
+    hasBuyerReply
+  );
+  const tradeContextAvailable =
+    listedTradeContextAvailable || unlistedTradeContextAvailable;
 
   async function createTradeConversationResponse(
     text: string,
@@ -454,6 +476,9 @@ export default function DemandResponsePanel({
       protectedTrades.find((trade) => {
         const meta = trade?.meta || {};
         const sourceDemandId = Number(meta?.source_demand_id || 0);
+        const tradeSourceResponseId = Number(
+          trade?.source_demand_response_id || meta?.source_demand_response_id || 0
+        );
         const sourceProductId = Number(
           meta?.source_match_product_id || trade?.product_id || 0
         );
@@ -462,20 +487,31 @@ export default function DemandResponsePanel({
           Number(trade?.buyer_user_id || 0),
           Number(trade?.seller_user_id || 0),
         ];
+        const participantMatch =
+          participantIds.includes(currentUserId) &&
+          (!activePeerUserId || participantIds.includes(activePeerUserId));
+        if (!participantMatch) return false;
+        if (listedTradeContextAvailable) {
+          return (
+            sourceDemandId === requestId &&
+            sourceProductId === supplyProductId &&
+            sourceShopId === supplyShopId
+          );
+        }
         return (
           sourceDemandId === requestId &&
-          sourceProductId === supplyProductId &&
-          sourceShopId === supplyShopId &&
-          participantIds.includes(currentUserId) &&
-          (!activePeerUserId || participantIds.includes(activePeerUserId))
+          sourceDemandResponseId > 0 &&
+          tradeSourceResponseId === sourceDemandResponseId
         );
       }) || null
     );
   }, [
     activePeerUserId,
     currentUserId,
+    listedTradeContextAvailable,
     protectedTrades,
     requestId,
+    sourceDemandResponseId,
     supplyProductId,
     supplyShopId,
     tradeContextAvailable,
@@ -526,6 +562,7 @@ export default function DemandResponsePanel({
     };
   }, [
     requestId,
+    sourceDemandResponseId,
     supplyProductId,
     supplyShopId,
     tradeContextAvailable,
@@ -597,6 +634,23 @@ export default function DemandResponsePanel({
       return;
     }
     if (protectedTradeDraft.itemTitle) {
+      setProtectedTradeFormOpen(true);
+      return;
+    }
+    if (!listedTradeContextAvailable) {
+      if (!unlistedTradeContextAvailable || !sourceDemandResponseId) {
+        setProtectedTradeFormOpen(false);
+        setError("The buyer must reply in this private conversation before GSN can prepare a Trade Record.");
+        return;
+      }
+      setProtectedTradeDraft({
+        itemTitle: String(requestTitle || transactionContext?.productTitle || "").trim(),
+        quantity: "",
+        amount: "",
+        currency: String(transactionContext?.currency || "NGN").trim().toUpperCase(),
+        termsSummary: "Confirm the work or item, timing, completion method, and any related charge in this conversation.",
+        paymentTiming: "pay_now",
+      });
       setProtectedTradeFormOpen(true);
       return;
     }
@@ -676,18 +730,25 @@ export default function DemandResponsePanel({
           },
         };
       } else {
+        const sourcePayload = listedTradeContextAvailable
+          ? {
+              source_demand_id: requestId,
+              source_match_product_id: supplyProductId,
+              source_match_shop_id: supplyShopId,
+            }
+          : { source_demand_response_id: sourceDemandResponseId };
         created = await createProtectedTrade({
           clan_id: communityId || undefined,
           participant_role: "seller",
-          source_demand_id: requestId,
-          source_match_product_id: supplyProductId,
-          source_match_shop_id: supplyShopId,
+          ...sourcePayload,
           item_title: itemTitle,
           terms_summary: termsSummary,
           amount,
           currency,
           meta: {
-            source: "demand_box_conversation",
+            source: listedTradeContextAvailable
+              ? "demand_supply_match_conversation"
+              : "demand_box_private_conversation",
             quantity,
             payment_timing: protectedTradeDraft.paymentTiming,
             deferred_credit: protectedTradeDraft.paymentTiming === "deferred_credit",

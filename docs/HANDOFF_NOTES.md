@@ -8531,3 +8531,14 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Recommended a nullable unique `source_demand_response_id` on the Trade Record so concurrent taps cannot create duplicates and the exact source conversation remains auditable.
 - The target UX stays in the same private thread, reuses the current protected agreement/payment/completion lifecycle and exposes one `Make this agreement official` action only after both parties have spoken.
 - Documentation only. No runtime code, migration, route, permission, payment, commit, push, main promotion or deployment changed in this contract phase.
+
+## 2026-12-01 - Unlisted Demand Box protected Trade Record implementation
+
+- Implemented the approved bridge from a two-way private Demand Box conversation into the existing protected Trade Record lifecycle without requiring a fake Shop or product.
+- Added nullable, indexed and unique `source_demand_response_id` persistence with a restricted foreign key to the exact saved private response. The Alembic migration is `20261201_trade_demand_response`.
+- The backend now rejects mixed listed/unlisted source identifiers, one-way conversations, wrong buyers, request owners pretending to be sellers, closed requests, unrelated responders and former community members. It derives seller, buyer, request and community server-side and treats repeat submissions as the same Trade Record.
+- The private conversation now exposes the protected agreement entry only after both parties have spoken. Listed Shop/product matches retain their existing path; unlisted work leaves quantity and amount blank rather than inventing commercial facts.
+- Reused the existing agreement, payment, completion and evidence lifecycle. No payment, TrustSlip or permission boundary was weakened.
+- Validation passed: the focused unlisted Demand Box backend test, all eight protected-trade backend tests, the Demand Box front-package audit, and the full production TypeScript/Vite build.
+- Unabated truth: this closes the secure conversation-to-record handoff, not the separate completion/referral UX gap. That still needs the role-aware final conversation action mapped in the commerce gap document.
+- This implementation is not deployed. Deployment still requires the product owner's explicit request.

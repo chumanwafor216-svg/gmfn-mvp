@@ -11,6 +11,9 @@ from sqlalchemy.orm import Session
 
 from app.db.bank_models import ExpectedPayment
 from app.db.models import (
+    ClanMembership,
+    MarketplaceRequest,
+    MarketplaceRequestResponse,
     ProtectedTradeEvent,
     ProtectedTradeRecord,
     TrustEvent,
@@ -229,6 +232,7 @@ def _source_handoff_requested(payload: ProtectedTradeCreateIn) -> bool:
         _positive_int(value)
         for value in (
             payload.source_demand_id,
+            payload.source_demand_response_id,
             payload.source_match_product_id,
             payload.source_match_shop_id,
         )
@@ -253,9 +257,102 @@ def _resolve_source_handoff(
     if not _source_handoff_requested(payload):
         return None
 
+    response_id = _positive_int(payload.source_demand_response_id)
     demand_id = _positive_int(payload.source_demand_id)
     product_id = _positive_int(payload.source_match_product_id)
     shop_id = _positive_int(payload.source_match_shop_id)
+    if response_id:
+        if demand_id or product_id or shop_id:
+            raise ValueError(
+                "Use either a private DemandBox conversation or a matched Shop product, not both."
+            )
+        response = db.get(MarketplaceRequestResponse, response_id)
+        if response is None:
+            raise LookupError("DemandBox conversation response not found.")
+        if int(response.author_user_id) != int(actor_id):
+            raise PermissionError(
+                "Only the seller who started this private conversation can issue its Trade Record."
+            )
+
+        request = db.get(MarketplaceRequest, int(response.marketplace_request_id))
+        if request is None:
+            raise LookupError("DemandBox request not found.")
+        owner_user_id = _positive_int(request.user_id)
+        if not owner_user_id or int(response.recipient_user_id) != owner_user_id:
+            raise PermissionError(
+                "The source response must be a private seller reply sent to the request owner."
+            )
+        if int(actor_id) == owner_user_id:
+            raise PermissionError("The request owner cannot issue the seller's Trade Record.")
+        if _safe_str(request.status).lower() != "open":
+            raise ValueError("This DemandBox request is no longer open for a new Trade Record.")
+
+        clan_id = _positive_int(request.clan_id)
+        if clan_id:
+            membership = (
+                db.query(ClanMembership)
+                .filter(
+                    ClanMembership.clan_id == clan_id,
+                    ClanMembership.user_id == int(actor_id),
+                    ClanMembership.left_at.is_(None),
+                )
+                .first()
+            )
+            if membership is None:
+                raise PermissionError(
+                    "You no longer have access to this DemandBox community conversation."
+                )
+
+        owner_reply = (
+            db.query(MarketplaceRequestResponse)
+            .filter(
+                MarketplaceRequestResponse.marketplace_request_id == int(request.id),
+                MarketplaceRequestResponse.author_user_id == owner_user_id,
+                MarketplaceRequestResponse.recipient_user_id == int(actor_id),
+            )
+            .order_by(MarketplaceRequestResponse.created_at.asc(), MarketplaceRequestResponse.id.asc())
+            .first()
+        )
+        if owner_reply is None:
+            raise PermissionError(
+                "The buyer must reply in this private conversation before a Trade Record can be issued."
+            )
+
+        canonical_response = (
+            db.query(MarketplaceRequestResponse)
+            .filter(
+                MarketplaceRequestResponse.marketplace_request_id == int(request.id),
+                MarketplaceRequestResponse.author_user_id == int(actor_id),
+                MarketplaceRequestResponse.recipient_user_id == owner_user_id,
+            )
+            .order_by(MarketplaceRequestResponse.created_at.asc(), MarketplaceRequestResponse.id.asc())
+            .first()
+        )
+        if canonical_response is None:
+            raise PermissionError("A valid seller response could not be resolved.")
+        if payload.seller_user_id and _positive_int(payload.seller_user_id) != int(actor_id):
+            raise PermissionError("Conversation seller does not match the supplied seller.")
+        if payload.buyer_user_id and _positive_int(payload.buyer_user_id) != owner_user_id:
+            raise PermissionError("Conversation buyer must be the request owner.")
+
+        existing_trade = (
+            db.query(ProtectedTradeRecord)
+            .filter(
+                ProtectedTradeRecord.source_demand_response_id == int(canonical_response.id)
+            )
+            .first()
+        )
+        return {
+            "kind": "demand_private_conversation",
+            "demand_id": int(request.id),
+            "demand_response_id": int(canonical_response.id),
+            "seller_user_id": int(actor_id),
+            "requester_user_id": owner_user_id,
+            "clan_id": clan_id,
+            "demand_title": _safe_str(request.title) or None,
+            "existing_trade": existing_trade,
+        }
+
     if not demand_id or not product_id or not shop_id:
         raise ValueError("DemandBox match handoff needs demand, product, and shop identifiers.")
 
@@ -282,7 +379,9 @@ def _resolve_source_handoff(
     if payload.buyer_user_id and _positive_int(payload.buyer_user_id) != requester_user_id:
         raise PermissionError("DemandBox match buyer must be the request owner.")
 
-    return handoff
+    resolved = dict(handoff)
+    resolved["kind"] = "demand_supply_match"
+    return resolved
 
 RELEASE_RECORDED_VALUES = {"released", "recorded", "approved"}
 RECEIPT_CONFIRMED_VALUES = {"received", "confirmed", "delivered"}
@@ -468,6 +567,7 @@ def trade_to_dict(
         "buyer_user_id": trade.buyer_user_id,
         "shop_id": trade.shop_id,
         "product_id": trade.product_id,
+        "source_demand_response_id": trade.source_demand_response_id,
         "vault_access_link_id": trade.vault_access_link_id,
         "trust_slip_code": trade.trust_slip_code,
         "expected_payment_id": trade.expected_payment_id,
@@ -518,6 +618,10 @@ def create_trade(
         raise PermissionError("Not authenticated")
 
     source_handoff = _resolve_source_handoff(db, payload=payload, actor_id=actor_id)
+    if source_handoff and source_handoff.get("existing_trade") is not None:
+        existing_trade = source_handoff["existing_trade"]
+        assert_trade_access(existing_trade, current_user)
+        return existing_trade
     role = "seller" if source_handoff else _safe_str(payload.participant_role, "seller").lower()
     if role != "seller":
         raise PermissionError("A Trade Record is issued by the seller to the buyer.")
@@ -526,29 +630,49 @@ def create_trade(
     clan_id = _positive_int(payload.clan_id)
     shop_id = _positive_int(payload.shop_id)
     product_id = _positive_int(payload.product_id)
+    source_demand_response_id: Optional[int] = None
     source_meta: Dict[str, Any] = {}
 
     if source_handoff:
         seller_user_id = _positive_int(source_handoff.get("seller_user_id"))
         buyer_user_id = _positive_int(source_handoff.get("requester_user_id"))
         clan_id = _positive_int(source_handoff.get("clan_id"))
-        shop_id = _positive_int(source_handoff.get("shop_id"))
-        product_id = _positive_int(source_handoff.get("product_id"))
-        source_meta = {
-            "source": "demand_supply_match",
-            "source_demand_id": _positive_int(source_handoff.get("demand_id")),
-            "source_match_product_id": product_id,
-            "source_match_shop_id": shop_id,
-            "source_match_reason_codes": _reason_codes(
-                payload.source_match_reason_codes or source_handoff.get("reason_codes")
-            ),
-            "source_demand_title": _safe_str(source_handoff.get("demand_title")) or None,
-            "source_product_title": _safe_str(source_handoff.get("product_title")) or None,
-            "source_shop_name": _safe_str(source_handoff.get("shop_name")) or None,
-            "not_recommendation": True,
-            "not_endorsement": True,
-            "not_payment_proof": True,
-        }
+        if source_handoff.get("kind") == "demand_private_conversation":
+            shop_id = None
+            product_id = None
+            source_demand_response_id = _positive_int(
+                source_handoff.get("demand_response_id")
+            )
+            source_meta = {
+                "source": "demand_box_private_conversation",
+                "source_demand_id": _positive_int(source_handoff.get("demand_id")),
+                "source_demand_response_id": source_demand_response_id,
+                "source_demand_title": _safe_str(source_handoff.get("demand_title")) or None,
+                "unlisted_goods_or_services": True,
+                "two_way_conversation_verified": True,
+                "not_recommendation": True,
+                "not_endorsement": True,
+                "not_payment_proof": True,
+            }
+        else:
+            shop_id = _positive_int(source_handoff.get("shop_id"))
+            product_id = _positive_int(source_handoff.get("product_id"))
+            source_meta = {
+                "source": "demand_supply_match",
+                "source_demand_id": _positive_int(source_handoff.get("demand_id")),
+                "source_match_product_id": product_id,
+                "source_match_shop_id": shop_id,
+                "source_match_reason_codes": _reason_codes(
+                    payload.source_match_reason_codes or source_handoff.get("reason_codes")
+                ),
+                "source_demand_title": _safe_str(source_handoff.get("demand_title")) or None,
+                "source_product_title": _safe_str(source_handoff.get("product_title")) or None,
+                "source_shop_name": _safe_str(source_handoff.get("shop_name")) or None,
+                "not_recommendation": True,
+                "not_endorsement": True,
+                "not_payment_proof": True,
+            }
+
     else:
         if role == "seller" and seller_user_id is None:
             seller_user_id = actor_id
@@ -563,6 +687,7 @@ def create_trade(
         buyer_user_id=buyer_user_id,
         shop_id=shop_id,
         product_id=product_id,
+        source_demand_response_id=source_demand_response_id,
         vault_access_link_id=_positive_int(payload.vault_access_link_id),
         trust_slip_code=_safe_str(payload.trust_slip_code) or None,
         expected_payment_id=_positive_int(payload.expected_payment_id),
