@@ -80,6 +80,11 @@ async function expectText(panel, expected, label) {
   assert(count > 0, `${label}: missing response text ${expected}. Panel: ${(await panel.innerText()).slice(0, 1200)}`);
 }
 
+async function expectNoText(panel, unexpected, label) {
+  const count = await panel.getByText(unexpected, { exact: false }).count();
+  assert(count === 0, `${label}: unexpected response text ${unexpected}. Panel: ${(await panel.innerText()).slice(0, 1200)}`);
+}
+
 async function run() {
   let server;
   let browser;
@@ -239,10 +244,12 @@ async function run() {
     await clear(page);
 
     panel = await ask(page, "Why does GSN exist?");
-    await expectText(panel, "preserve, organise and use the value", "founder-purpose answer");
-    await expectText(panel, "limited access to customers", "founder-purpose audience");
-    await expectText(panel, "How it connects:", "founder-purpose connections");
-    await expectText(panel, "Current status: available now", "founder-purpose status");
+    await expectText(panel, "GSN means Global Support Network", "founder-purpose definition");
+    await expectText(panel, "flagship product is TrustSlip", "founder-purpose TrustSlip position");
+    await expectText(panel, "A caterer can show her food", "founder-purpose example");
+    await expectNoText(panel, "Current status:", "founder-purpose compact status");
+    await expectNoText(panel, "You are done when", "founder-purpose compact completion");
+
     await clear(page);
 
     panel = await ask(page, "What is TrustSlip?");

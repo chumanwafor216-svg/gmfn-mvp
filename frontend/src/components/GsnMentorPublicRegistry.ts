@@ -3,7 +3,7 @@ import {
   type GsnFeatureGuideEntry,
 } from "./GsnFeatureGuide";
 
-export const GSN_MENTOR_REGISTRY_VERSION = "2026-12-01";
+export const GSN_MENTOR_REGISTRY_VERSION = "2026-12-01.1";
 
 export type GsnMentorFeatureStatus =
   | "live"
@@ -14,6 +14,7 @@ export type GsnMentorFeatureStatus =
 
 export type GsnMentorSourceAuthority =
   | "mission"
+  | "canonical-product-language"
   | "live-product"
   | "approved-public-brief"
   | "research"
@@ -32,15 +33,15 @@ export type GsnMentorFeature = GsnFeatureGuideEntry & {
 const APPROVED_OVERRIDES: Record<string, Partial<GsnFeatureGuideEntry>> = {
   gsn: {
     answer:
-      "GSN helps communities preserve, organise and use the value people create through work, trade, support and responsible action.",
+      "GSN means Global Support Network. It is community trust infrastructure that helps people and communities organise real work, trade, support and participation, then preserve useful evidence from those actions. Its flagship product is TrustSlip, a shareable paper that shows selected evidence for one clear purpose and states its limits.",
     whyItMatters:
-      "A person may have a useful skill or service but limited access to customers, formal records, capital or wider opportunity.",
+      "People should not lose every useful record and start from zero when they enter a new community or opportunity.",
     example:
-      "A home caterer can join a community, open a Shop, use Spotlight to be noticed and continue a real buyer request in Demand Box.",
+      "A caterer can show her food in a Shop, answer a buyer request and later share selected confirmed evidence through a TrustSlip.",
     nextStep:
-      "Next step: open the GSN guide and choose the one result you want first.",
+      "Tell me what you want to do first: sell something, ask for help, find a service or understand TrustSlip.",
     connectsTo:
-      "Community, GSN ID, Shop, Marketplace, Spotlight, Demand Box and purpose-specific Trust evidence",
+      "Community, GSN ID, Shop, Marketplace, DemandBox, TrustPassport and TrustSlip",
     keywords: [
       "gsn",
       "global support network",
@@ -211,7 +212,7 @@ const COMPLETION_SIGNALS: Record<string, string> = {
 };
 
 const BOUNDARIES: Record<string, string> = {
-  gsn: "GSN does not guarantee work, customers, finance, support or approval",
+  gsn: "GSN presents evidence with its source and limits; it does not decide who is trustworthy or guarantee an opportunity",
   "trust-slip": "TrustSlip does not certify character, approve credit or guarantee future performance",
   "trust-passport": "Trust Passport is not a universal trust score and is not fully public by default",
   trust: "one record cannot prove the whole person or guarantee future conduct",
@@ -233,7 +234,7 @@ const BOUNDARIES: Record<string, string> = {
 };
 
 const SOURCE_AUTHORITIES: Record<string, GsnMentorSourceAuthority[]> = {
-  gsn: ["mission", "approved-public-brief"],
+  gsn: ["mission", "canonical-product-language", "approved-public-brief"],
   "trust-slip": ["approved-public-brief", "research", "live-product"],
   "trust-passport": ["research", "live-product"],
   trust: ["mission", "research", "live-product"],

@@ -34,7 +34,7 @@ This document does **not** make the current Mentor read repository documents at 
 | --- | --- | --- | --- |
 | Mission protocol and first principles | Why GSN exists, who it serves, human guidance principles | Purpose, inclusion, community value, evidence-before-trust, opportunity-with-accountability | Internal constitutional wording presented as law or external endorsement |
 | Founder insight and philosophy records | Founder intent and the human problem GSN addresses | Plain-language founder purpose, examples of people with skill but limited access | Personal details, private correspondence, unapproved claims or superseded theory |
-| Current source index and decision register | Precedence between competing internal documents | Current approved terminology, external ordering and corrections | Superseded phrases without a warning label |
+| Current source index, canonical product language and decision register | Precedence between competing internal documents | Current approved terminology, TrustSlip-first ordering and corrections | Superseded phrases without a warning label |
 | Current feature inventory, route map and live code | What exists now, where to start and what completion looks like | Verified status, route, first action, permission boundary and completion signal | Invented buttons, routes, permissions or outcomes |
 | Current Gary discussion brief and approved public brief | Public-safe explanation of connected GSN features | Shop, Marketplace, Spotlight, Demand Box, GSN ID and TrustSlip relationship | Claims of RGU endorsement, proven innovation, adoption or impact |
 | Institutional capability guide and white-paper variants | Long-term system relationships and capability ideas | Conceptual connections after live-status verification | Institutional-future capabilities described as available today |
@@ -82,6 +82,21 @@ Every substantial feature answer should follow this order:
 - If a person names an outcome instead of a feature, translate the outcome into the right GSN path.
 - Ask one short clarifying question only when two routes are genuinely possible.
 
+### Compact foundation answer
+
+A direct question such as `What is GSN?` must not receive the full eight-part
+feature report. The first answer must:
+
+1. expand GSN as Global Support Network;
+2. define GSN as community trust infrastructure in everyday English;
+3. identify TrustSlip as the flagship product and explain it simply;
+4. give one familiar example;
+5. offer one short choice about what the person wants to do next; and
+6. keep one calm evidence boundary without leading with warnings.
+
+Status, completion and deeper feature connections belong in follow-up answers,
+not in the first definition.
+
 ### Model answer pattern
 
 > Spotlight helps people notice one thing you sell or do. It connects your Shop to the communities where you are allowed to be seen. For example, a tailor can promote one school-uniform offer instead of asking people to search through the whole Shop. Spotlight is live. Start in Shop Control and choose the item you want to promote. You are done when the Spotlight preview is published and visible. GSN does not promise that people will buy it.
@@ -89,6 +104,11 @@ Every substantial feature answer should follow this order:
 ## 6. Approved public foundation
 
 ### Why GSN exists
+
+GSN means Global Support Network. It is community trust infrastructure. Its
+flagship product is TrustSlip: a bounded, shareable presentation of selected
+evidence for one clear purpose or recipient, with its source, status, context
+and limitations visible.
 
 Communities already create useful value through work, trade, support, contribution and responsibility. Much of that value is lost in memories, messages, receipts and informal introductions. GSN helps communities preserve, organise, communicate and use that value more responsibly.
 

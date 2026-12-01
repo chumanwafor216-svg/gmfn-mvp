@@ -316,6 +316,15 @@ function mentorStatusSentence(feature: GsnMentorFeature): string {
 }
 
 export function buildGsnMentorAnswer(feature: GsnMentorFeature): string {
+  if (feature.id === "gsn") {
+    return [
+      feature.answer,
+      `For example: ${feature.example}`,
+      feature.nextStep,
+      `Remember: ${feature.boundary}.`,
+    ].join(" ");
+  }
+
   return [
     feature.answer,
     `Why it helps: ${feature.whyItMatters}`,

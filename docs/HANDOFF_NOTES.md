@@ -1,3 +1,11 @@
+# 2026-12-01 - TrustSlip-first GSN Mentor definition correction (local, not deployed)
+
+- Audited the deployed Mentor answer against the canonical product language, the 2026-12-01 Mentor registry and the runtime public adapter. The deployed runtime was using the newest registry, but the `gsn` entry had copied the general mission paragraph instead of the controlling TrustSlip-first product definition.
+- Corrected the canonical Mentor registry, shared feature-guide fallback and browser-safe runtime adapter so `GSN` expands to `Global Support Network`, is defined as community trust infrastructure, and names TrustSlip as the flagship bounded, shareable evidence product.
+- Direct `What is GSN?` / `Why does GSN exist?` answers now use the approved compact foundation pattern: definition, familiar example, next-choice question and one calm evidence boundary. They no longer dump status, completion and feature-report labels into the first answer.
+- Added static and phone-smoke regression checks for the Global Support Network expansion, TrustSlip-first definition and absence of the verbose status/completion report on the foundation answer.
+- No route, permission, transaction, backend, provider, schema or frozen Legacy presentation changed. This correction remains local until the owner explicitly requests deployment.
+
 # 2026-12-01 - itel low-memory Android shortcut recovery (local, not deployed)
 
 - Participant evidence from an approximately 81-second itel screen recording shows the real failure: Chrome exposes `Install and create shortcut`, but becomes unresponsive while the animated React Cover remains behind the browser menu. The recording also shows 16 open tabs, increasing pressure on a low-memory phone. This is not user error and not proof that the shortcut command is absent.

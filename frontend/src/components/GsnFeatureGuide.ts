@@ -15,13 +15,14 @@ export const GSN_FEATURE_GUIDE: GsnFeatureGuideEntry[] = [
     id: "gsn",
     name: "GSN",
     answer:
-      "GSN helps people join a community, build trust, show their work, find opportunities and take useful next steps.",
+      "GSN means Global Support Network. It is community trust infrastructure that helps people and communities organise real activity and preserve useful evidence. Its flagship product is TrustSlip, a shareable paper for one clear purpose.",
     whyItMatters:
-      "Someone starting with little money or support can find useful tools and people in one place.",
+      "People should not lose every useful record and start from zero when they enter a new community or opportunity.",
     example:
-      "A home caterer can join a community, open a Shop, show food in Spotlight and continue a real buyer request in private.",
-    nextStep: "Next step: open the GSN guide and choose one thing you want to do.",
-    connectsTo: "Community, GSN Shop, Spotlight, Demand Box and Trust",
+      "A caterer can show her food in a Shop, answer a buyer request and later share selected confirmed evidence through a TrustSlip.",
+    nextStep:
+      "Tell me what you want to do first: sell something, ask for help, find a service or understand TrustSlip.",
+    connectsTo: "Community, GSN Shop, DemandBox, TrustPassport and TrustSlip",
     keywords: ["gsn", "global support network", "what is this app", "what can gsn do"],
     navigationId: "onboarding-guide",
   },
