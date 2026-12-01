@@ -680,6 +680,21 @@ export default function DemandResponsePanel({
   const matchedPaymentTiming = matchedTradeMeta.payment_timing === "deferred_credit"
     ? "deferred_credit"
     : "pay_now";
+  const protectedTradeDraftComplete = Boolean(
+    protectedTradeDraft.itemTitle.trim() &&
+    protectedTradeDraft.quantity.trim() &&
+    protectedTradeDraft.amount.trim() &&
+    protectedTradeDraft.currency.trim() &&
+    protectedTradeDraft.termsSummary.trim()
+  );
+  const protectedTradeTotalLabel =
+    protectedTradeDraft.amount.trim() && protectedTradeDraft.currency.trim()
+      ? protectedTradeDraft.currency.trim().toUpperCase() + " " + protectedTradeDraft.amount.trim()
+      : "Add final total";
+  const protectedTradePaymentLabel =
+    protectedTradeDraft.paymentTiming === "deferred_credit"
+      ? "Pay later / buying on credit"
+      : "Payment due now";
   const conversationItemTitle = String(
     matchedProtectedTrade?.item_title ||
     transactionContext?.productTitle ||
@@ -2364,17 +2379,6 @@ export default function DemandResponsePanel({
                   </div>
                 ) : (
                   <>
-                {!isOwner ? (
-                  <StableCtaLink
-                    to={payoutDetailsPath}
-                    debugId={`demand-box.response.${requestId}.seller-account-readiness`}
-                    data-gsn-demand-account-readiness="before-payment"
-                    stableHeight={40}
-                    style={{ borderRadius: 12, padding: "7px 10px", fontSize: 11.5 }}
-                  >
-                    Check seller account details
-                  </StableCtaLink>
-                ) : null}
                 {(!matchedProtectedTrade?.id || matchedTradeStatus === "amendment_requested") && !isOwner ? (
                   <div style={{ display: "grid", gap: 7 }}>
                     <PrimaryButton
@@ -2396,124 +2400,145 @@ export default function DemandResponsePanel({
                       >
                         <div>
                           <div style={{ color: "#0B1F33", fontSize: 13, fontWeight: 950 }}>
-                            Check what GSN prepared
+                            Check the agreement
                           </div>
                           <div style={{ marginTop: 3, color: "#587087", fontSize: 11, lineHeight: 1.4 }}>
-                            GSN filled the known request facts. Confirm only what is true and correct anything that changed.
+                            GSN prepared one short summary from this conversation. Change only what is missing or wrong.
                           </div>
                         </div>
                         <div
+                          data-gsn-demand-agreement-summary="concise"
                           data-gsn-demand-prepared-trade-facts="request-source"
-                          style={{ display: "grid", gap: 7, padding: 9, borderRadius: 12, background: "#FFFFFF", border: "1px solid rgba(13,95,168,0.12)" }}
+                          style={{ display: "grid", gap: 8, padding: 10, borderRadius: 13, background: "#FFFFFF", border: "1px solid rgba(13,95,168,0.14)", boxShadow: "0 7px 16px rgba(15,55,95,0.06)" }}
                         >
-                          <div style={{ color: "#0B1F33", fontSize: 13, fontWeight: 950 }}>
-                            {protectedTradeDraft.itemTitle || transactionContext?.productTitle || "Loading matched item..."}
+                          <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                            <div style={{ minWidth: 0, color: "#0B1F33", fontSize: 13.5, fontWeight: 950, lineHeight: 1.3, overflowWrap: "anywhere" }}>
+                              {protectedTradeDraft.itemTitle || transactionContext?.productTitle || "Add item or service"}
+                            </div>
+                            <span style={{ flex: "0 0 auto", padding: "4px 7px", borderRadius: 999, background: protectedTradeDraftComplete ? "#E7F5EC" : "#FFF3D5", color: protectedTradeDraftComplete ? "#17663D" : "#805A0F", fontSize: 9.5, fontWeight: 950 }}>
+                              {protectedTradeDraftComplete ? "Ready" : "Needs details"}
+                            </span>
                           </div>
-                          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                            <span style={{ padding: "5px 8px", borderRadius: 999, background: "#EAF3FF", color: "#0B4FA8", fontSize: 10.5, fontWeight: 900 }}>
-                              Quantity {protectedTradeDraft.quantity || transactionContext?.quantity || "not set"}
-                            </span>
-                            <span style={{ padding: "5px 8px", borderRadius: 999, background: "#F4F6F8", color: "#41556B", fontSize: 10.5, fontWeight: 900 }}>
-                              {fulfilmentLabel(transactionContext?.fulfilmentMethod)}
-                            </span>
-                            {transactionContext?.unitPrice && transactionContext?.currency ? (
-                              <span style={{ padding: "5px 8px", borderRadius: 999, background: "#FFF3D5", color: "#805A0F", fontSize: 10.5, fontWeight: 900 }}>
-                                Listed {String(transactionContext.currency).toUpperCase()} {transactionContext.unitPrice} each
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 6 }}>
+                            {[
+                              ["Quantity / scope", protectedTradeDraft.quantity || "Add this"],
+                              ["Final total", protectedTradeTotalLabel],
+                              ["Payment", protectedTradePaymentLabel],
+                              ["Delivery / completion", fulfilmentLabel(transactionContext?.fulfilmentMethod)],
+                            ].map(([label, value]) => (
+                              <span key={label} style={{ minWidth: 0, display: "grid", gap: 2, padding: "7px 8px", borderRadius: 10, background: "#F6F9FC" }}>
+                                <span style={{ color: "#64748B", fontSize: 9.5, fontWeight: 900 }}>{label}</span>
+                                <strong style={{ color: "#17324A", fontSize: 10.5, lineHeight: 1.3, overflowWrap: "anywhere" }}>{value}</strong>
                               </span>
-                            ) : null}
+                            ))}
+                          </div>
+                          <div style={{ color: "#52677C", fontSize: 10.5, lineHeight: 1.4 }}>
+                            <strong style={{ color: "#17324A" }}>Terms: </strong>
+                            {protectedTradeDraft.termsSummary || "Add the agreed timing, condition, delivery, collection, or completion terms."}
                           </div>
                         </div>
-                        <label style={{ display: "grid", gap: 5, color: "#17324A", fontSize: 11.5, fontWeight: 900 }}>
-                          Final total
-                          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 0.65fr", gap: 6 }}>
-                            <input
-                              value={protectedTradeDraft.amount}
-                              onChange={(event) => setProtectedTradeDraft((current) => ({ ...current, amount: event.target.value }))}
-                              placeholder="Total amount"
-                              aria-label="Confirmed final total"
-                              inputMode="decimal"
-                              style={{ minWidth: 0, minHeight: 40, borderRadius: 11, border: "1px solid rgba(13,95,168,0.18)", padding: "8px 9px", font: "inherit", background: "#FFFFFF" }}
-                            />
-                            <input
-                              value={protectedTradeDraft.currency}
-                              onChange={(event) => setProtectedTradeDraft((current) => ({ ...current, currency: event.target.value.toUpperCase() }))}
-                              placeholder="Currency"
-                              aria-label="Confirmed currency"
-                              maxLength={8}
-                              style={{ minWidth: 0, minHeight: 40, borderRadius: 11, border: "1px solid rgba(13,95,168,0.18)", padding: "8px 9px", font: "inherit", background: "#FFFFFF" }}
-                            />
-                          </div>
-                        </label>
-                        <details data-gsn-demand-correct-prepared-facts="collapsed">
+                        <details data-gsn-demand-agreement-corrections="collapsed">
                           <StableDisclosureSummary
                             debugId={`demand-box.response.${requestId}.protected-trade.correct-facts`}
-                            stableHeight={38}
-                            style={{ width: "100%", minHeight: 38, padding: "7px 9px", borderRadius: 11, border: "1px solid rgba(13,95,168,0.14)", background: "#FFFFFF", color: "#0B4FA8", fontSize: 11, fontWeight: 900, justifyContent: "space-between" }}
+                            stableHeight={40}
+                            style={{ width: "100%", minHeight: 40, padding: "8px 10px", borderRadius: 11, border: "1px solid rgba(13,95,168,0.14)", background: "#FFFFFF", color: "#0B4FA8", fontSize: 11.5, fontWeight: 950, justifyContent: "space-between" }}
                           >
-                            <span>Correct prepared quantity</span>
+                            <span>{protectedTradeDraftComplete ? "Change details" : "Add missing details"}</span>
                             <span aria-hidden="true">+</span>
                           </StableDisclosureSummary>
-                          <label style={{ display: "grid", gap: 5, paddingTop: 7, color: "#17324A", fontSize: 11.5, fontWeight: 900 }}>
-                            Quantity agreed in this conversation
-                            <input
-                              value={protectedTradeDraft.quantity}
-                              onChange={(event) => setProtectedTradeDraft((current) => ({ ...current, quantity: event.target.value }))}
-                              placeholder="Quantity"
-                              aria-label="Confirmed quantity"
-                              inputMode="decimal"
-                              style={{ minHeight: 40, borderRadius: 11, border: "1px solid rgba(13,95,168,0.18)", padding: "8px 9px", font: "inherit", background: "#FFFFFF" }}
-                            />
-                          </label>
+                          <div data-gsn-demand-agreement-correction-fields="hidden-until-opened" style={{ display: "grid", gap: 8, paddingTop: 8 }}>
+                            <label style={{ display: "grid", gap: 5, color: "#17324A", fontSize: 11.5, fontWeight: 900 }}>
+                              Item or service
+                              <input
+                                value={protectedTradeDraft.itemTitle}
+                                onChange={(event) => setProtectedTradeDraft((current) => ({ ...current, itemTitle: event.target.value }))}
+                                placeholder="What is being sold or done?"
+                                aria-label="Confirmed item or service"
+                                style={{ minHeight: 40, borderRadius: 11, border: "1px solid rgba(13,95,168,0.18)", padding: "8px 9px", font: "inherit", background: "#FFFFFF" }}
+                              />
+                            </label>
+                            <label style={{ display: "grid", gap: 5, color: "#17324A", fontSize: 11.5, fontWeight: 900 }}>
+                              Quantity or scope
+                              <input
+                                value={protectedTradeDraft.quantity}
+                                onChange={(event) => setProtectedTradeDraft((current) => ({ ...current, quantity: event.target.value }))}
+                                placeholder="Quantity or work agreed"
+                                aria-label="Confirmed quantity or scope"
+                                style={{ minHeight: 40, borderRadius: 11, border: "1px solid rgba(13,95,168,0.18)", padding: "8px 9px", font: "inherit", background: "#FFFFFF" }}
+                              />
+                            </label>
+                            <label style={{ display: "grid", gap: 5, color: "#17324A", fontSize: 11.5, fontWeight: 900 }}>
+                              Final total
+                              <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 0.65fr", gap: 6 }}>
+                                <input
+                                  value={protectedTradeDraft.amount}
+                                  onChange={(event) => setProtectedTradeDraft((current) => ({ ...current, amount: event.target.value }))}
+                                  placeholder="Total amount"
+                                  aria-label="Confirmed final total"
+                                  inputMode="decimal"
+                                  style={{ minWidth: 0, minHeight: 40, borderRadius: 11, border: "1px solid rgba(13,95,168,0.18)", padding: "8px 9px", font: "inherit", background: "#FFFFFF" }}
+                                />
+                                <input
+                                  value={protectedTradeDraft.currency}
+                                  onChange={(event) => setProtectedTradeDraft((current) => ({ ...current, currency: event.target.value.toUpperCase() }))}
+                                  placeholder="Currency"
+                                  aria-label="Confirmed currency"
+                                  maxLength={8}
+                                  style={{ minWidth: 0, minHeight: 40, borderRadius: 11, border: "1px solid rgba(13,95,168,0.18)", padding: "8px 9px", font: "inherit", background: "#FFFFFF" }}
+                                />
+                              </div>
+                            </label>
+                            <label style={{ display: "grid", gap: 5, color: "#17324A", fontSize: 11.5, fontWeight: 900 }}>
+                              Payment timing
+                              <select
+                                value={protectedTradeDraft.paymentTiming}
+                                onChange={(event) => setProtectedTradeDraft((current) => ({ ...current, paymentTiming: event.target.value === "deferred_credit" ? "deferred_credit" : "pay_now" }))}
+                                aria-label="Payment timing"
+                                style={{ minHeight: 40, borderRadius: 11, border: "1px solid rgba(13,95,168,0.18)", padding: "8px 10px", font: "inherit", background: "#FFFFFF" }}
+                              >
+                                <option value="pay_now">Payment due now</option>
+                                <option value="deferred_credit">Deferred payment / credit</option>
+                              </select>
+                            </label>
+                            <label style={{ display: "grid", gap: 5, color: "#17324A", fontSize: 11.5, fontWeight: 900 }}>
+                              Terms to confirm
+                              <textarea
+                                value={protectedTradeDraft.termsSummary}
+                                onChange={(event) => setProtectedTradeDraft((current) => ({ ...current, termsSummary: event.target.value }))}
+                                placeholder="Confirm collection, delivery, condition, timing, or another agreed term"
+                                aria-label="Terms to confirm"
+                                rows={3}
+                                maxLength={4000}
+                                style={{ minHeight: 74, resize: "vertical", borderRadius: 11, border: "1px solid rgba(13,95,168,0.18)", padding: "9px 10px", font: "inherit", background: "#FFFFFF" }}
+                              />
+                            </label>
+                          </div>
                         </details>
-                        <label style={{ display: "grid", gap: 5, color: "#17324A", fontSize: 11.5, fontWeight: 900 }}>
-                          Payment timing
-                          <select
-                            value={protectedTradeDraft.paymentTiming}
-                            onChange={(event) => setProtectedTradeDraft((current) => ({ ...current, paymentTiming: event.target.value === "deferred_credit" ? "deferred_credit" : "pay_now" }))}
-                            aria-label="Payment timing"
-                            style={{ minHeight: 40, borderRadius: 11, border: "1px solid rgba(13,95,168,0.18)", padding: "8px 10px", font: "inherit", background: "#FFFFFF" }}
-                          >
-                            <option value="pay_now">Payment due now</option>
-                            <option value="deferred_credit">Deferred payment / credit</option>
-                          </select>
-                        </label>
-                        <label style={{ display: "grid", gap: 5, color: "#17324A", fontSize: 11.5, fontWeight: 900 }}>
-                          Terms to confirm
-                          <textarea
-                            value={protectedTradeDraft.termsSummary}
-                            onChange={(event) => setProtectedTradeDraft((current) => ({ ...current, termsSummary: event.target.value }))}
-                            placeholder="Confirm collection, delivery, condition, timing, or another agreed term"
-                            aria-label="Terms to confirm"
-                            rows={3}
-                            maxLength={4000}
-                            style={{ minHeight: 74, resize: "vertical", borderRadius: 11, border: "1px solid rgba(13,95,168,0.18)", padding: "9px 10px", font: "inherit", background: "#FFFFFF" }}
-                          />
-                        </label>
-                        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 7 }}>
-                          <PrimaryButton
-                            type="button"
-                            onClick={() => void issueProtectedTrade()}
-                            busy={creatingProtectedTrade}
-                            busyLabel="Saving"
-                            debugId={`demand-box.response.${requestId}.protected-trade.submit`}
-                            stableHeight={42}
-                            style={{ borderRadius: 11, fontSize: 11.5 }}
-                          >
-                            Confirm and send terms
-                          </PrimaryButton>
-                          <SecondaryButton
-                            type="button"
-                            onClick={() => setProtectedTradeFormOpen(false)}
-                            disabled={creatingProtectedTrade}
-                            debugId={`demand-box.response.${requestId}.protected-trade.cancel`}
-                            stableHeight={42}
-                            style={{ borderRadius: 11, fontSize: 11.5 }}
-                          >
-                            Not now
-                          </SecondaryButton>
-                        </div>
+                        <PrimaryButton
+                          type="button"
+                          onClick={() => void issueProtectedTrade()}
+                          busy={creatingProtectedTrade}
+                          busyLabel="Sending"
+                          disabled={!protectedTradeDraftComplete || creatingProtectedTrade}
+                          debugId={`demand-box.response.${requestId}.protected-trade.submit`}
+                          data-gsn-demand-agreement-primary="send"
+                          stableHeight={44}
+                          style={{ width: "100%", borderRadius: 12, fontSize: 12 }}
+                        >
+                          Send agreement
+                        </PrimaryButton>
+                        <SecondaryButton
+                          type="button"
+                          onClick={() => setProtectedTradeFormOpen(false)}
+                          disabled={creatingProtectedTrade}
+                          debugId={`demand-box.response.${requestId}.protected-trade.cancel`}
+                          stableHeight={38}
+                          style={{ justifySelf: "center", minWidth: 116, borderRadius: 11, fontSize: 11 }}
+                        >
+                          Not now
+                        </SecondaryButton>
                         <div style={{ color: "#64748B", fontSize: 10.5, lineHeight: 1.4 }}>
-                          Nothing is created until you confirm. The buyer must still accept these terms before payment or fulfilment continues.
+                          Nothing is created until you send this agreement. The buyer must still accept it before payment or fulfilment continues.
                         </div>
                       </div>
                     ) : null}

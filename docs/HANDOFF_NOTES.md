@@ -1,3 +1,11 @@
+# 2026-12-01 - Demand Box agreement summary-first correction (branch only, not deployed)
+
+- Replaced the exposed seller agreement form with one concise prepared summary covering item/service, quantity/scope, final total, payment timing, fulfilment and terms. Every correction now stays behind one `Change details` / `Add missing details` disclosure.
+- `Send agreement` is the only primary action and remains disabled until the prepared facts are complete. `Not now` is secondary. Opening the summary remains write-free and buyer acceptance is still required.
+- Removed the proactive seller-account setup action from agreement preparation. `Add seller account details` remains available only after the accepted agreement reaches payment and the payment-reference action reports missing seller details.
+- Corrected the commerce gap map to record that the unlisted request-bound Trade Record bridge already exists in this branch. No backend route, schema, payment authority or lifecycle contract changed in this correction.
+- Validation passed: `npm run audit:demand-box-front-package`, `npx tsc -b --pretty false`, full `npm run build` with 356 transformed modules, and `git diff --check`. Two-phone, return-from-account-setup and low-end Android proof remain pending. Nothing is promoted to `main` or deployed without the owner's explicit request.
+
 # 2026-12-01 - Demand Box reopened-sale identity (branch only, not deployed)
 
 - Added one compact identity before the private chat trail for an exact transaction conversation. It shows the item or service, the other participant, the Trade Record code when present, and one plain current-stage label derived from the saved Trade Record.
