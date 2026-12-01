@@ -1,3 +1,12 @@
+# 2026-12-01 - Demand Box interruption and duplicate-retry recovery (branch only, not deployed)
+
+- Added saved Trade Record restoration on conversation open, four-second visible polling, browser focus and visibility return. Transaction actions are hidden while the saved state is loading or uncertain, and a failed refresh no longer clears known state or exposes a fresh-create path.
+- Added immediate action locks and stable retry identities for record creation, agreement cards, seller payment details and stage actions. If a persisted agreement is missing its current chat card, the seller receives one `Send agreement card` recovery action. Payment retries reuse the same saved reference and message identity.
+- Listed matched-product retries now reuse an existing Trade Record with the same seller, buyer, Shop, product and source demand. The focused backend regression confirms repeated identical creation returns one record. Unlisted conversation creation already reuses its canonical demand-response identity.
+- Validation passed: changed Python files compile, the focused matched-product retry test passes, the Demand Box front-package audit passes, the full TypeScript/Vite production build completes with 356 modules, and `git diff --check` passes.
+- Unabated truth: physical browser-kill, slow-network, duplicate-tap, two-phone and low-end Android proof is still pending. Matched-product reuse is application-level because the source demand ID is metadata rather than a database uniqueness constraint, so a simultaneous first-create race is not yet proven safe. No push guarantee is claimed.
+- Worktree: `C:\Users\chukwuma pc\gmfn_mvp\.codex-worktrees\commerce-completion-gap-map-20261201`; branch: `codex/commerce-completion-gap-map-20261201`. Nothing is promoted to `main` or deployed without the owner's explicit request.
+
 # 2026-12-01 - Demand Box truthful post-completion share finish (branch only, not deployed)
 
 - Added the next mapped lifecycle correction: only the request owner/buyer sees the optional share finish, and only after the saved Trade Record reaches mutually confirmed completion with a real public Shop link.

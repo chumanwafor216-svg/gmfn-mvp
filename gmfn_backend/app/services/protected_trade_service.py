@@ -386,6 +386,30 @@ def _resolve_source_handoff(
 
     resolved = dict(handoff)
     resolved["kind"] = "demand_supply_match"
+    existing_candidates = (
+        db.query(ProtectedTradeRecord)
+        .filter(
+            ProtectedTradeRecord.seller_user_id == seller_user_id,
+            ProtectedTradeRecord.buyer_user_id == requester_user_id,
+            ProtectedTradeRecord.shop_id == shop_id,
+            ProtectedTradeRecord.product_id == product_id,
+        )
+        .order_by(ProtectedTradeRecord.id.asc())
+        .all()
+    )
+    resolved["existing_trade"] = next(
+        (
+            trade
+            for trade in existing_candidates
+            if _positive_int(
+                (trade.meta if isinstance(trade.meta, dict) else {}).get(
+                    "source_demand_id"
+                )
+            )
+            == demand_id
+        ),
+        None,
+    )
     return resolved
 
 RELEASE_RECORDED_VALUES = {"released", "recorded", "approved"}

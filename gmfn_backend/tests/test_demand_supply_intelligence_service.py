@@ -1237,6 +1237,26 @@ def test_matched_product_purchase_uses_existing_demand_and_restores_seller_conte
     assert trade.json()["meta"]["source_match_product_id"] == 100
     assert trade.json()["meta"]["source_match_shop_id"] == 10
 
+    repeated_trade = client.post(
+        "/protected-trades",
+        json={
+            "clan_id": 1,
+            "participant_role": "seller",
+            "source_demand_id": 68,
+            "source_match_product_id": 100,
+            "source_match_shop_id": 10,
+            "item_title": "Emergency Plumbing Repair",
+            "quantity": "2",
+            "amount": "24000",
+            "currency": "NGN",
+            "terms_summary": "Delivery after the buyer accepts the final terms.",
+        },
+    )
+    assert repeated_trade.status_code == 201, repeated_trade.text
+    assert repeated_trade.json()["id"] == trade.json()["id"]
+    assert _table_count("protected_trade_records") == 1
+    assert _table_count("protected_trade_events") == 2
+
 
 def test_matched_product_purchase_revalidates_price_mode_and_shop(
     client,

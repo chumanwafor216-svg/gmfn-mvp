@@ -123,6 +123,47 @@ function stableTradeConversationKey(
   return `${prefix}-${requestId}-${tradeId}-${stableAction}`;
 }
 
+function shortStableTextKey(value: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+function agreementFromTrade(
+  trade: ProtectedTradeRecord | null | undefined
+): ProtectedTradeAgreementMessage | null {
+  const meta = trade?.meta || {};
+  const agreement: ProtectedTradeAgreementMessage = {
+    tradeId: Number(trade?.id || 0),
+    tradeCode: String(trade?.trade_code || "").trim(),
+    itemTitle: String(trade?.item_title || "").trim(),
+    quantity: String(meta.quantity || "").trim(),
+    amount: String(trade?.amount || "").trim(),
+    currency: String(trade?.currency || "").trim().toUpperCase(),
+    termsSummary: String(trade?.terms_summary || "").trim(),
+    paymentTiming: meta.payment_timing === "deferred_credit" ? "deferred_credit" : "pay_now",
+  };
+  return agreement.tradeId && agreement.tradeCode && agreement.itemTitle && agreement.quantity &&
+    agreement.amount && agreement.currency && agreement.termsSummary ? agreement : null;
+}
+
+function agreementSignature(agreement: ProtectedTradeAgreementMessage | null): string {
+  if (!agreement) return "";
+  const numericAmount = Number(String(agreement.amount).replace(/,/g, ""));
+  return JSON.stringify({
+    tradeId: agreement.tradeId,
+    itemTitle: agreement.itemTitle.trim(),
+    quantity: agreement.quantity.trim(),
+    amount: Number.isFinite(numericAmount) ? numericAmount : agreement.amount.trim(),
+    currency: agreement.currency.trim().toUpperCase(),
+    termsSummary: agreement.termsSummary.trim(),
+    paymentTiming: agreement.paymentTiming,
+  });
+}
+
 function initials(value: string): string {
   const parts = String(value || "Member").trim().split(/\s+/).filter(Boolean);
   return parts.slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "M";
@@ -223,6 +264,8 @@ export default function DemandResponsePanel({
     paymentTiming: "pay_now" as "pay_now" | "deferred_credit",
   });
   const [protectedTrades, setProtectedTrades] = useState<ProtectedTradeRecord[]>([]);
+  const [tradeStateAccess, setTradeStateAccess] = useState<"loading" | "available" | "uncertain">("loading");
+  const [refreshingTradeState, setRefreshingTradeState] = useState(false);
   const [conversationAccess, setConversationAccess] = useState<
     "loading" | "available" | "unavailable"
   >("loading");
@@ -234,6 +277,9 @@ export default function DemandResponsePanel({
   const recipientSelectionDismissedRef = useRef(false);
   const stickToLatestRef = useRef(true);
   const openedThreadRef = useRef("");
+  const creatingProtectedTradeRef = useRef(false);
+  const recordingTradeRef = useRef(0);
+  const sendingPaymentDetailsRef = useRef(false);
   const currentUserId = Number(currentUser?.id || currentUser?.user_id || 0);
   const canSharePhoto = Boolean(String(currentUser?.profile_image_url || "").trim());
 
@@ -431,6 +477,20 @@ export default function DemandResponsePanel({
     return latestByTrade;
   }, [visibleRows]);
 
+  const latestAgreementByTrade = useMemo(() => {
+    const latestByTrade = new Map<number, { id: number; agreement: ProtectedTradeAgreementMessage }>();
+    visibleRows.forEach((row) => {
+      const agreement = parseProtectedTradeAgreementMessage(row.text);
+      const messageId = Number(row.id || 0);
+      if (!agreement?.tradeId || !messageId) return;
+      const current = latestByTrade.get(agreement.tradeId);
+      if (!current || messageId > current.id) {
+        latestByTrade.set(agreement.tradeId, { id: messageId, agreement });
+      }
+    });
+    return latestByTrade;
+  }, [visibleRows]);
+
   const activePeerUserId = isOwner ? recipientUserId : ownerUserId;
   const privateSellerUserId = isOwner ? recipientUserId : currentUserId;
   const sourceDemandResponse = visibleRows.find((row) => (
@@ -453,6 +513,37 @@ export default function DemandResponsePanel({
   );
   const tradeContextAvailable =
     listedTradeContextAvailable || unlistedTradeContextAvailable;
+
+  async function refreshProtectedTradeState(options: { interactive?: boolean } = {}) {
+    const interactive = options.interactive === true;
+    if (!tradeContextAvailable) {
+      setProtectedTrades([]);
+      setTradeStateAccess("available");
+      return true;
+    }
+    if (interactive) setRefreshingTradeState(true);
+    try {
+      const items = await listProtectedTrades({ limit: 50 });
+      setProtectedTrades(Array.isArray(items) ? items : []);
+      setTradeStateAccess("available");
+      if (interactive) setError("");
+      return true;
+    } catch (err: any) {
+      setTradeStateAccess("uncertain");
+      if (interactive) {
+        setError(String(err?.message || "GSN could not confirm the latest saved Trade Record status."));
+      }
+      return false;
+    } finally {
+      if (interactive) setRefreshingTradeState(false);
+    }
+  }
+
+  function requireFreshTradeState() {
+    if (tradeStateAccess === "available") return true;
+    setError("Check the saved Trade Record status before repeating this action.");
+    return false;
+  }
 
   async function createTradeConversationResponse(
     text: string,
@@ -541,6 +632,13 @@ export default function DemandResponsePanel({
   const matchedTradeCode = String(matchedProtectedTrade?.trade_code || "Trade Record");
   const matchedTradeMeta = matchedProtectedTrade?.meta || {};
   const matchedPaymentReference = String(matchedTradeMeta.payment_reference || "").trim();
+  const matchedAgreement = agreementFromTrade(matchedProtectedTrade);
+  const currentAgreementCard = matchedProtectedTrade?.id
+    ? latestAgreementByTrade.get(Number(matchedProtectedTrade.id))?.agreement || null
+    : null;
+  const currentAgreementCardMissing = Boolean(
+    matchedAgreement && agreementSignature(matchedAgreement) !== agreementSignature(currentAgreementCard)
+  );
   const matchedPaymentTiming = matchedTradeMeta.payment_timing === "deferred_credit"
     ? "deferred_credit"
     : "pay_now";
@@ -577,27 +675,46 @@ export default function DemandResponsePanel({
   useEffect(() => {
     if (!tradeContextAvailable) {
       setProtectedTrades([]);
+      setTradeStateAccess("available");
       return;
     }
     if (conversationAccess !== "available") return;
-    let cancelled = false;
-    void listProtectedTrades({ limit: 50 })
-      .then((items) => {
-        if (!cancelled) setProtectedTrades(Array.isArray(items) ? items : []);
-      })
-      .catch(() => {
-        if (!cancelled) setProtectedTrades([]);
-      });
-    return () => {
-      cancelled = true;
-    };
+    setTradeStateAccess("loading");
+    void refreshProtectedTradeState();
   }, [
+    activePeerUserId,
     requestId,
     sourceDemandResponseId,
     supplyProductId,
     supplyShopId,
     tradeContextAvailable,
     conversationAccess,
+  ]);
+
+  useEffect(() => {
+    if (!tradeContextAvailable || conversationAccess !== "available") return;
+    let active = true;
+    const refresh = () => {
+      if (!active || (typeof document !== "undefined" && document.visibilityState !== "visible")) return;
+      void refreshProtectedTradeState();
+    };
+    const timer = window.setInterval(refresh, 4000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [
+    activePeerUserId,
+    conversationAccess,
+    requestId,
+    sourceDemandResponseId,
+    supplyProductId,
+    supplyShopId,
+    tradeContextAvailable,
   ]);
 
   useEffect(() => {
@@ -699,18 +816,22 @@ export default function DemandResponsePanel({
   }
 
   async function sendSellerPaymentDetails() {
-    if (sendingPaymentDetails) return;
+    if (sendingPaymentDetailsRef.current) return;
+    if (!requireFreshTradeState()) return;
     const tradeId = Number(matchedProtectedTrade?.id || 0);
     if (isOwner || !tradeId) {
       setError("A matched Trade Record is required before the seller can send payment details.");
       return;
     }
 
+    sendingPaymentDetailsRef.current = true;
     setSendingPaymentDetails(true);
     setPaymentAccountSetupRequired(false);
     setError("");
+    let paymentReferenceCreated = false;
     try {
       const details = await createProtectedTradePaymentReference(tradeId);
+      paymentReferenceCreated = true;
       const paymentMessage = serializeSellerPaymentMessage({
         itemTitle: details.item_title,
         amount: String(details.amount),
@@ -722,11 +843,15 @@ export default function DemandResponsePanel({
         paymentReference: details.payment_reference,
         tradeCode: details.trade_code,
       });
-      await createMarketplaceRequestResponse(requestId, {
-        text: paymentMessage,
-        client_response_id: clientKey("demand-seller-payment"),
-        show_sender_photo: false,
-      });
+      await createTradeConversationResponse(
+        paymentMessage,
+        stableTradeConversationKey(
+          "demand-seller-payment",
+          requestId,
+          tradeId,
+          details.payment_reference
+        )
+      );
       const items = await listProtectedTrades({ limit: 50 });
       setProtectedTrades(Array.isArray(items) ? items : []);
       stickToLatestRef.current = true;
@@ -741,13 +866,22 @@ export default function DemandResponsePanel({
           message
         )
       );
-      setError(message);
+      if (paymentReferenceCreated) {
+        await refreshProtectedTradeState();
+        setError(
+          "Bank details and the payment code were saved. The chat card was not confirmed, so retry Send bank details + payment code; GSN will reuse the same code and message."
+        );
+      } else {
+        setError(message);
+      }
     } finally {
+      sendingPaymentDetailsRef.current = false;
       setSendingPaymentDetails(false);
     }
   }
 
   async function openProtectedTradeForm() {
+    if (!requireFreshTradeState()) return;
     setError("");
     if (matchedTradeStatus === "amendment_requested" && matchedProtectedTrade?.id) {
       setProtectedTradeFormOpen(true);
@@ -811,7 +945,8 @@ export default function DemandResponsePanel({
   }
 
   async function issueProtectedTrade() {
-    if (creatingProtectedTrade) return;
+    if (creatingProtectedTradeRef.current) return;
+    if (!requireFreshTradeState()) return;
     const itemTitle = protectedTradeDraft.itemTitle.trim();
     const quantity = protectedTradeDraft.quantity.trim();
     const amount = protectedTradeDraft.amount.trim();
@@ -821,6 +956,7 @@ export default function DemandResponsePanel({
       setError("Check the prepared quantity, final total, currency, and terms before confirming this record.");
       return;
     }
+    creatingProtectedTradeRef.current = true;
     setCreatingProtectedTrade(true);
     setError("");
     let created: ProtectedTradeRecord | null = null;
@@ -891,27 +1027,13 @@ export default function DemandResponsePanel({
           },
         });
       }
-      const agreementMessage = serializeProtectedTradeAgreementMessage({
-        tradeId: Number(created.id || 0),
-        tradeCode: String(created.trade_code || ""),
-        itemTitle,
-        quantity,
-        amount,
-        currency,
-        termsSummary,
-        paymentTiming: protectedTradeDraft.paymentTiming,
-      });
-      await createMarketplaceRequestResponse(requestId, {
-        text: agreementMessage,
-        client_response_id: clientKey("demand-protected-trade"),
-        show_sender_photo: false,
-      });
       setProtectedTrades((current) => {
         const createdId = Number(created?.id || 0);
         return current.some((trade) => Number(trade.id || 0) === createdId)
           ? current.map((trade) => Number(trade.id || 0) === createdId ? created as ProtectedTradeRecord : trade)
           : [created as ProtectedTradeRecord, ...current];
       });
+      await sendProtectedTradeAgreementCard(created);
       setProtectedTradeFormOpen(false);
       setProtectedTradeDraft({
         itemTitle: "",
@@ -924,12 +1046,57 @@ export default function DemandResponsePanel({
       stickToLatestRef.current = true;
       await load();
     } catch (err: any) {
+      if (created?.id) {
+        await refreshProtectedTradeState();
+      }
       setError(
         created?.id
-          ? "Trade Record was created, but its conversation card could not be sent. Open the existing record instead of creating another."
+          ? "The Trade Record was saved, but its agreement card was not confirmed in this chat. Do not create another record. Use Send agreement card below."
           : String(err?.message || "Trade Record could not be issued.")
       );
     } finally {
+      creatingProtectedTradeRef.current = false;
+      setCreatingProtectedTrade(false);
+    }
+  }
+
+  async function sendProtectedTradeAgreementCard(
+    trade: ProtectedTradeRecord | null | undefined
+  ) {
+    const agreement = agreementFromTrade(trade);
+    if (!agreement) {
+      throw new Error("The saved Trade Record is missing agreement details.");
+    }
+    const agreementMessage = serializeProtectedTradeAgreementMessage(agreement);
+    await createTradeConversationResponse(
+      agreementMessage,
+      stableTradeConversationKey(
+        "demand-trade-agreement",
+        requestId,
+        agreement.tradeId,
+        shortStableTextKey(agreementSignature(agreement))
+      )
+    );
+  }
+
+  async function restoreProtectedTradeAgreementCard() {
+    if (creatingProtectedTradeRef.current || !requireFreshTradeState()) return;
+    creatingProtectedTradeRef.current = true;
+    setCreatingProtectedTrade(true);
+    setError("");
+    try {
+      await sendProtectedTradeAgreementCard(matchedProtectedTrade);
+      stickToLatestRef.current = true;
+      await load();
+    } catch (err: any) {
+      setError(
+        String(
+          err?.message ||
+            "The agreement card could not be restored. Check the connection and retry the same action."
+        )
+      );
+    } finally {
+      creatingProtectedTradeRef.current = false;
       setCreatingProtectedTrade(false);
     }
   }
@@ -938,7 +1105,9 @@ export default function DemandResponsePanel({
     agreement: ProtectedTradeAgreementMessage,
     decision: "accept" | "amend"
   ) {
-    if (recordingAgreementTradeId) return;
+    if (recordingTradeRef.current) return;
+    if (!requireFreshTradeState()) return;
+    recordingTradeRef.current = agreement.tradeId;
     setRecordingAgreementTradeId(agreement.tradeId);
     setError("");
     let decisionSaved = false;
@@ -992,6 +1161,7 @@ export default function DemandResponsePanel({
           : String(err?.message || "Trade Record decision could not be recorded.")
       );
     } finally {
+      recordingTradeRef.current = 0;
       setRecordingAgreementTradeId(0);
     }
   }
@@ -1011,7 +1181,9 @@ export default function DemandResponsePanel({
     eventMeta: Record<string, unknown> = {}
   ) {
     const tradeId = Number(matchedProtectedTrade?.id || 0);
-    if (!tradeId || recordingAgreementTradeId) return;
+    if (!tradeId || recordingTradeRef.current) return;
+    if (!requireFreshTradeState()) return;
+    recordingTradeRef.current = tradeId;
     setRecordingAgreementTradeId(tradeId);
     setError("");
     let stageSaved = false;
@@ -1070,6 +1242,7 @@ export default function DemandResponsePanel({
           : String(err?.message || "Trade Record step could not be recorded.")
       );
     } finally {
+      recordingTradeRef.current = 0;
       setRecordingAgreementTradeId(0);
     }
   }
@@ -2018,7 +2191,13 @@ export default function DemandResponsePanel({
               >
                 <span>Trade Records</span>
                 <span style={{ color: "#64748B", fontSize: 11, fontWeight: 850 }}>
-                  {matchedProtectedTrade ? "Continue record" : "Agree, pay, finish"}
+                  {tradeStateAccess === "loading"
+                    ? "Checking saved status"
+                    : tradeStateAccess === "uncertain"
+                      ? "Check saved status"
+                      : matchedProtectedTrade
+                        ? "Continue record"
+                        : "Agree, pay, finish"}
                 </span>
               </StableDisclosureSummary>
               <div
@@ -2033,6 +2212,36 @@ export default function DemandResponsePanel({
                   background: "#FFFFFF",
                 }}
               >
+                {tradeStateAccess !== "available" ? (
+                  <div
+                    data-gsn-demand-trade-recovery={tradeStateAccess}
+                    style={{ display: "grid", gap: 7, padding: 10, borderRadius: 13, background: "#FFF8E8", border: "1px solid rgba(214,170,69,0.38)" }}
+                  >
+                    <strong style={{ color: "#6E4D0A", fontSize: 12.5 }}>
+                      {tradeStateAccess === "loading" ? "Checking the saved Trade Record" : "Check the saved status before repeating anything"}
+                    </strong>
+                    <span style={{ color: "#665A43", fontSize: 11, lineHeight: 1.4 }}>
+                      {tradeStateAccess === "loading"
+                        ? "GSN is restoring the latest agreement, payment, release, or receipt step."
+                        : "The network did not confirm the latest saved step. Do not pay, release, confirm receipt, or create another record until this check succeeds."}
+                    </span>
+                    {tradeStateAccess === "uncertain" ? (
+                      <SecondaryButton
+                        type="button"
+                        onClick={() => void refreshProtectedTradeState({ interactive: true })}
+                        busy={refreshingTradeState}
+                        busyLabel="Checking"
+                        debugId={`demand-box.response.${requestId}.trade-status.retry`}
+                        data-gsn-demand-trade-recovery-action="refresh"
+                        stableHeight={40}
+                        style={{ borderRadius: 11, fontSize: 11.5 }}
+                      >
+                        Check saved status
+                      </SecondaryButton>
+                    ) : null}
+                  </div>
+                ) : (
+                  <>
                 {!isOwner ? (
                   <StableCtaLink
                     to={payoutDetailsPath}
@@ -2229,6 +2438,20 @@ export default function DemandResponsePanel({
 
                 {matchedProtectedTrade?.id && !isOwner ? (
                   <div data-gsn-demand-commerce-next-action="seller" style={{ display: "grid", gap: 7 }}>
+                    {matchedTradeStatus === "awaiting_buyer_acceptance" && currentAgreementCardMissing ? (
+                      <PrimaryButton
+                        type="button"
+                        onClick={() => void restoreProtectedTradeAgreementCard()}
+                        busy={creatingProtectedTrade}
+                        busyLabel="Sending"
+                        debugId={`demand-box.response.${requestId}.protected-trade.restore-card`}
+                        data-gsn-demand-trade-recovery-action="restore-agreement-card"
+                        stableHeight={42}
+                        style={{ borderRadius: 12, fontSize: 12 }}
+                      >
+                        Send agreement card
+                      </PrimaryButton>
+                    ) : null}
                     {matchedTradeStatus === "awaiting_buyer_acceptance" || matchedTradeStatus === "amendment_requested" ? (
                       <div style={{ color: "#587087", fontSize: 11.5, lineHeight: 1.4 }}>
                         {matchedTradeStatus === "amendment_requested"
@@ -2433,6 +2656,8 @@ export default function DemandResponsePanel({
                   </div>
                 ) : null}
 
+                  </>
+                )}
                 <div style={{ color: "#64748B", fontSize: 10.5, lineHeight: 1.35 }}>
                   Only the compact bank-details card and shared payment code are sent in chat. The Finance page is never attached. Payment goes directly to the seller's saved account; GSN does not hold or automatically verify the money.
                 </div>

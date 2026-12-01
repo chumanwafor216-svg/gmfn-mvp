@@ -68,6 +68,14 @@ This spine records evidence. It is not escrow, bank confirmation, a delivery gua
 | 11. Ordinary unlisted offer | “The seller can help me, but there is no listed product.” | Private replies work. Generic Trade Records can technically exist without product/shop when created directly. | The Demand Box conversation enables its Trade Record journey only when request, product and Shop IDs all exist. The protected Demand Box handoff also requires demand, product and Shop identifiers. | Service providers and informal sellers cannot reach the simple protected completion path. | Add a verified minimal seller-issued agreement path for an unlisted good/service, bound to the request and both participants. Do not invent a fake product or weaken participant checks. | P0 coverage |
 | 12. Interruption and sync | “What happens if my phone closes or the network fails?” | Conversation polls every four seconds while visible and refreshes on focus/visibility change. Existing request identities and stage checks reject invalid transitions. | Exact next-action restoration after browser kill, slow network and duplicate taps is not yet physically proven. No push guarantee should be claimed. | Duplicate action, stale stage, or users repeating payment/release. | Derive the next action from the saved Trade Record on every open; disable while saving; treat network uncertainty as “check status before repeating”. | P0 proof |
 
+### Stage 12 code correction - branch only
+
+The branch now reloads the saved Trade Record when the conversation opens, every four seconds while it remains visible, and whenever the browser regains focus or visibility. Transaction actions stay hidden while that state is loading or uncertain, and known saved state is preserved instead of being replaced by an empty result.
+
+Immediate action locks reduce duplicate taps. Listed and unlisted Trade Record retries reuse the saved record where the same source context already exists. Seller payment details and agreement cards use stable retry identities. If the saved agreement exists but its current chat card is missing, the seller receives one `Send agreement card` recovery action rather than another record-creation path.
+
+This is code-corrected, not physically proven. Browser-kill recovery, slow-network replay, two-phone synchronization and low-end Android behavior still require recorded testing. The matched-product reuse check is application-level because its source demand identifier remains in metadata; simultaneous first-create race safety is not yet enforced by a database uniqueness constraint. No push-notification guarantee exists.
+
 ## Root causes
 
 ### 1. State authority and action presentation are separated
@@ -207,5 +215,7 @@ It is closed only when:
 - two-phone and low-end Android evidence is recorded.
 
 ## Unabated truth
+
+**Current branch correction:** agreement, payment, release, receipt and final outcome now stay in the private conversation, with saved-state recovery and duplicate-safe retry handling. The remaining weakness is physical proof: browser-kill recovery, slow-network replay, simultaneous first-create behavior, two real phones and a low-end Android device still need recorded evidence. Until that proof exists, the journey is code-connected but not fully production-proven.
 
 GSN already has most of the transaction engine. The biggest remaining weakness is not missing event names; it is that ordinary people are still expected to understand how several surfaces fit together after payment. Until release, receipt and the final outcome are made obvious in the same private conversation—and proven on two real phones—the sale journey is technically connected but not yet simple enough for the intended users.
