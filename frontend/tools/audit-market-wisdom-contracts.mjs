@@ -244,8 +244,8 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /legacyVoiceUserSelectedRef[\s\S]*?isLegacyNigerianEnglishVoice[\s\S]*?isLegacyMentorStyleVoice[\s\S]*?legacyHasNigerianEnglishVoice[\s\S]*?legacyHasMentorStyleVoice[\s\S]*?const sections = legacyLesson\.audioSections\.filter\(Boolean\)[\s\S]*?sections\.forEach[\s\S]*?SpeechSynthesisUtterance\(section\)[\s\S]*?utterance\.rate = 0\.84[\s\S]*?utterance\.pitch[\s\S]*?window\.speechSynthesis\.speak\(utterance\)[\s\S]*?Full lesson and real-life question[\s\S]*?device provides neither Nigerian English/,
-  "Legacy audio must use a slower queued device-voice reading through the final question, prefer Nigerian English, then a plausibly mentor-style installed voice, while stating truthfully that the device controls the actual age and sound."
+  /legacyVoiceUserSelectedRef[\s\S]*?isLegacyNigerianEnglishVoice[\s\S]*?isLegacyMentorStyleVoice[\s\S]*?legacyHasNigerianEnglishVoice[\s\S]*?legacyHasMentorStyleVoice[\s\S]*?legacySpeechRunRef\.current \+= 1[\s\S]*?const speakSection = \(index: number\): void[\s\S]*?SpeechSynthesisUtterance\(section\)[\s\S]*?utterance\.rate = 0\.84[\s\S]*?utterance\.volume = 0\.86[\s\S]*?isLegacyMentorStyleVoice\(selectedVoice\) \? 0\.96 : 1[\s\S]*?speakSection\(index \+ 1\)[\s\S]*?window\.speechSynthesis\.speak\(utterance\)[\s\S]*?speakSection\(0\)[\s\S]*?Full lesson and real-life question[\s\S]*?device provides neither Nigerian English/,
+  "Legacy audio must read one device-voice section at a time through the final question, use headroom and a clarity-safe pitch, prefer Nigerian English, then a plausibly mentor-style installed voice, while stating truthfully that the device controls the actual age and sound."
 );
 
 assertNotContains(

@@ -3537,6 +3537,7 @@ export default function DashboardPage() {
   const legacyVoiceUserSelectedRef = useRef(false);
   const [legacyShareStatus, setLegacyShareStatus] = useState("");
   const legacySpeechRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const legacySpeechRunRef = useRef(0);
   const [marketWisdomExposure, setMarketWisdomExposure] = useState<{
     id: number;
     key: string;
@@ -6129,41 +6130,57 @@ export default function DashboardPage() {
     const sections = legacyLesson.audioSections.filter(Boolean);
     if (sections.length === 0) return;
 
+    legacySpeechRunRef.current += 1;
+    const speechRun = legacySpeechRunRef.current;
     window.speechSynthesis.cancel();
     const selectedVoice = legacyVoices.find(
       (voice) => voice.name === legacyVoiceName
     );
     let playbackFailed = false;
 
-    sections.forEach((section, index) => {
+    const speakSection = (index: number): void => {
+      if (speechRun !== legacySpeechRunRef.current || playbackFailed) return;
+
+      const section = sections[index];
+      if (!section) return;
+
       const utterance = new SpeechSynthesisUtterance(section);
       if (selectedVoice) {
         utterance.voice = selectedVoice;
         utterance.lang = selectedVoice.lang;
       }
       utterance.rate = 0.84;
+      utterance.volume = 0.86;
       utterance.pitch =
-        selectedVoice && isLegacyMentorStyleVoice(selectedVoice) ? 0.92 : 0.98;
+        selectedVoice && isLegacyMentorStyleVoice(selectedVoice) ? 0.96 : 1;
       utterance.onstart = () => {
+        if (speechRun !== legacySpeechRunRef.current) return;
         legacySpeechRef.current = utterance;
       };
       utterance.onend = () => {
-        if (index === sections.length - 1 && !playbackFailed) {
+        if (speechRun !== legacySpeechRunRef.current || playbackFailed) return;
+
+        if (index === sections.length - 1) {
           legacySpeechRef.current = null;
           setLegacyAudioState("idle");
+          return;
         }
+
+        speakSection(index + 1);
       };
       utterance.onerror = () => {
-        if (playbackFailed) return;
+        if (speechRun !== legacySpeechRunRef.current || playbackFailed) return;
         playbackFailed = true;
+        legacySpeechRunRef.current += 1;
         window.speechSynthesis.cancel();
         legacySpeechRef.current = null;
         setLegacyAudioState("idle");
       };
       window.speechSynthesis.speak(utterance);
-    });
+    };
 
     setLegacyAudioState("playing");
+    speakSection(0);
   }
 
   async function shareLegacyLesson() {
@@ -6230,9 +6247,11 @@ export default function DashboardPage() {
   }
 
   useEffect(() => {
+    legacySpeechRunRef.current += 1;
     setLegacyAudioState("idle");
     setLegacyShareStatus("");
     return () => {
+      legacySpeechRunRef.current += 1;
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
