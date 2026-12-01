@@ -5,24 +5,27 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const frontendRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-const source = readFileSync(
+const modalSource = readFileSync(
   join(frontendRoot, "src", "components", "CommunityNoticeModal.tsx"),
   "utf8"
 );
+const composerSource = readFileSync(
+  join(frontendRoot, "src", "components", "UnifiedVoiceTextComposer.tsx"),
+  "utf8"
+);
 
-const checks = [
+const failures = [];
+
+const modalChecks = [
   ["unified composer marker", 'data-gsn-community-announcement-composer={isMarketNeedPulse ? "legacy-pulse" : "unified"}'],
   ["approved instruction", "Write or record your announcement. Tap the paperclip for more options."],
-  ["paperclip control", 'debugId="community-notice-modal.attachment-toggle"'],
-  ["microphone control", 'debugId="community-notice-modal.voice-start"'],
-  ["continue control", 'debugId="community-notice-modal.continue"'],
-  ["continue prepares only", "onClick={prepareComposer}"],
+  ["shared composer", "<UnifiedVoiceTextComposer"],
+  ["composer debug prefix", 'debugPrefix="community-notice-modal"'],
+  ["paperclip opens options", "onAttachmentToggle={() =>"],
+  ["continue prepares only", "onContinue={prepareComposer}"],
   ["explicit final post", 'debugId="community-notice-modal.post"'],
-  ["60-second voice limit", "maxSeconds={60}"],
-  ["in-box voice recorder", "embeddedComposer"],
   ["compact attachment menu", 'data-debug-id="community-notice-modal.attachment-menu"'],
   ["vivid outer neon hierarchy", 'authenticatedStaticNeonFrame("cyanViolet", "vivid")'],
-  ["quiet writing-box neon", 'authenticatedStaticNeonAction("cyanViolet", "quiet")'],
   ["colour-coded attachment palette", "const attachmentOptionPalette"],
   ["active-only publish glow", "style={blocked ? undefined : postButtonStyle}"],
   ["photo and video option", "Photo / video"],
@@ -39,10 +42,6 @@ const checks = [
   ["long text preserved", ">Attach longer text<"],
   ["synchronous submit guard", "if (blocked || submitInFlightRef.current) return;"],
   ["synchronous submit lock", "submitInFlightRef.current = true;"],
-  ["submitting blocks repeat taps", "busy ||\n    submitting;"],
-  ["auto-growing composer", "composerTextareaRef.current"],
-  ["bounded textarea growth", 'textarea.style.height = String(nextHeight) + "px";'],
-  ["voice remains usable without transcription", "Voice note ready. It will stay attached as audio; no transcript is required."],
   ["clear posting state", "Posting your announcement. Please wait."],
   ["phone overflow guard", 'overflowX: "hidden"'],
   ["phone box sizing guard", 'boxSizing: "border-box"'],
@@ -50,31 +49,50 @@ const checks = [
   ["sticky final footer", 'position: "sticky"'],
 ];
 
-const failures = checks
-  .filter(([, needle]) => !source.includes(needle))
-  .map(([name, needle]) => `${name}: missing ${needle}`);
+const composerChecks = [
+  ["one text and voice box", 'data-gsn-unified-voice-text-composer="true"'],
+  ["paperclip control", ".attachment-toggle"],
+  ["microphone control", ".voice-start"],
+  ["continue control", ".continue"],
+  ["bounded 60-second voice limit", "maxSeconds = 60"],
+  ["recorder receives voice limit", "maxSeconds={maxSeconds}"],
+  ["in-box voice recorder", "embeddedComposer"],
+  ["quiet writing-box neon", "0 0 0 2px rgba(77,214,255,0.10)"],
+  ["auto-growing composer", "textareaRef.current"],
+  ["bounded textarea growth", /textarea\.style\.height = .*nextHeight.*px/],
+  ["voice remains usable without transcription", "Voice message ready."],
+  ["continue invokes only its callback", "onClick={onContinue}"],
+];
 
-const continueHandler = source.match(
-  /debugId="community-notice-modal\.continue"[\s\S]{0,500}?onClick=\{([^}]+)\}/
-);
-if (!continueHandler || continueHandler[1].includes("submitNotice")) {
-  failures.push("continue control must not call submitNotice");
+for (const [name, needle] of modalChecks) {
+  if (!modalSource.includes(needle)) failures.push(name + ": missing " + needle);
 }
 
-const finalPostHandler = source.match(
+for (const [name, expected] of composerChecks) {
+  const present = expected instanceof RegExp
+    ? expected.test(composerSource)
+    : composerSource.includes(expected);
+  if (!present) failures.push(name + ": missing " + expected);
+}
+
+const finalPostHandler = modalSource.match(
   /debugId="community-notice-modal\.post"[\s\S]{0,300}?onClick=\{([^}]+)\}/
 );
 if (!finalPostHandler || !finalPostHandler[1].includes("submitNotice")) {
   failures.push("final Post notice control must call submitNotice");
 }
 
-if (/\bEvent\s*<\/span>|\bLocation\s*<\/span>/.test(source)) {
+if (/onContinue=\{submitNotice\}/.test(modalSource)) {
+  failures.push("continue control must not call submitNotice");
+}
+
+if (/\bEvent\s*<\/span>|\bLocation\s*<\/span>/.test(modalSource)) {
   failures.push("unsupported standalone Event or Location attachment action was introduced");
 }
 
 if (failures.length) {
   console.error("Community announcement unified composer audit failed:");
-  for (const failure of failures) console.error(`- ${failure}`);
+  for (const failure of failures) console.error("- " + failure);
   process.exit(1);
 }
 

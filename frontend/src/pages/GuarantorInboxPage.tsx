@@ -882,6 +882,240 @@ export default function GuarantorInboxPage() {
     }
   }
 
+  if (isCompact) {
+    const activeRequest = pendingRows[0] || null;
+    const requesterName = activeRequest
+      ? firstTruthy(
+          activeRequest.borrowerDisplay,
+          activeRequest.borrowerEmail,
+          activeRequest.borrowerUserId ? "Requester " + activeRequest.borrowerUserId : "",
+          "Member request"
+        )
+      : "";
+    const requestAmount = activeRequest && safeStr(activeRequest.amount)
+      ? fmtMoney(activeRequest.amount) + " " + safeStr(activeRequest.currency || "NGN")
+      : "";
+    const supportAmount = activeRequest && safeStr(activeRequest.pledgeAmount)
+      ? fmtMoney(activeRequest.pledgeAmount) + " " + safeStr(activeRequest.currency || "NGN")
+      : "";
+
+    return (
+      <div style={{ maxWidth: 720, margin: "0 auto", paddingBottom: 40 }}>
+        <PageTopNav
+          sectionLabel="Loan Support"
+          title="Support request"
+          subtitle="Read the request, then record support or decline."
+          homeTo={routes.dashboard}
+          homeLabel="Dashboard"
+          backTo={routes.loans}
+          backLabel="Loan Support"
+        />
+
+        {notice ? (
+          <div style={{ marginTop: 14, ...noticeCard(notice.tone) }}>{notice.text}</div>
+        ) : null}
+
+        <section
+          style={{
+            ...pageCard("#FFFFFF"),
+            marginTop: 14,
+            border: "1px solid rgba(68, 210, 255, 0.44)",
+            boxShadow:
+              "0 0 0 1px rgba(105, 86, 255, 0.18), 0 18px 46px rgba(4, 24, 56, 0.18), 0 0 28px rgba(44, 197, 255, 0.12)",
+          }}
+        >
+          {loading ? (
+            <div style={{ color: "#41536A", fontWeight: 800, lineHeight: 1.6 }}>
+              Loading the request...
+            </div>
+          ) : !selectedClanId ? (
+            <>
+              <div style={{ color: "#07172C", fontSize: 22, fontWeight: 1000 }}>
+                Choose your community first
+              </div>
+              <div style={{ marginTop: 8, ...helperText() }}>
+                Support requests stay with the community where they were created.
+              </div>
+              <StableCtaLink
+                to={routes.community}
+                debugId="guarantor-inbox.mobile.choose-community"
+                stableHeight={56}
+                style={{
+                  ...guarantorInboxPrimaryButtonStyle(false),
+                  marginTop: 16,
+                  width: "100%",
+                  justifyContent: "center",
+                }}
+              >
+                Open Community Home
+              </StableCtaLink>
+            </>
+          ) : !activeRequest ? (
+            <>
+              <div style={{ color: "#07172C", fontSize: 22, fontWeight: 1000 }}>
+                Nothing is waiting
+              </div>
+              <div style={{ marginTop: 8, ...helperText() }}>
+                You have no support request to answer in {selectedCommunityLabel}.
+              </div>
+              <StableCtaLink
+                to={routes.loans}
+                debugId="guarantor-inbox.mobile.return-loans"
+                stableHeight={56}
+                style={{
+                  ...guarantorInboxPrimaryButtonStyle(false),
+                  marginTop: 16,
+                  width: "100%",
+                  justifyContent: "center",
+                }}
+              >
+                Return to Loan Support
+              </StableCtaLink>
+            </>
+          ) : (
+            <>
+              <div style={{ color: "#0B6B3B", fontSize: 13, fontWeight: 1000, letterSpacing: 0.7 }}>
+                YOUR DECISION
+              </div>
+              <div style={{ marginTop: 6, color: "#07172C", fontSize: 24, fontWeight: 1000, lineHeight: 1.15 }}>
+                {requesterName} is asking for support
+              </div>
+
+              <div
+                style={{
+                  marginTop: 14,
+                  display: "grid",
+                  gridTemplateColumns: supportAmount && requestAmount ? "1fr 1fr" : "1fr",
+                  gap: 10,
+                }}
+              >
+                {requestAmount ? (
+                  <div style={{ ...softCard("#F5FAFF"), padding: 12 }}>
+                    <div style={{ color: "#5B6B7E", fontSize: 12, fontWeight: 900 }}>REQUEST</div>
+                    <div style={{ marginTop: 4, color: "#07172C", fontSize: 18, fontWeight: 1000 }}>
+                      {requestAmount}
+                    </div>
+                  </div>
+                ) : null}
+                {supportAmount ? (
+                  <div style={{ ...softCard("#F3FBF6"), padding: 12 }}>
+                    <div style={{ color: "#277A4A", fontSize: 12, fontWeight: 900 }}>YOUR SUPPORT</div>
+                    <div style={{ marginTop: 4, color: "#07172C", fontSize: 18, fontWeight: 1000 }}>
+                      {supportAmount}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
+              <div
+                style={{
+                  marginTop: 14,
+                  borderRadius: 18,
+                  background: "#F8FBFF",
+                  border: "1px solid rgba(34, 99, 166, 0.14)",
+                  padding: 14,
+                }}
+              >
+                <div style={{ color: "#53657A", fontSize: 12, fontWeight: 900 }}>WHY THEY NEED IT</div>
+                <div style={{ marginTop: 5, color: "#07172C", fontSize: 17, fontWeight: 850, lineHeight: 1.45 }}>
+                  {safeStr(activeRequest.purpose || activeRequest.note || "The reason has not been added yet.")}
+                </div>
+              </div>
+
+              <div style={{ marginTop: 12, color: "#6B4B00", fontSize: 14, fontWeight: 850, lineHeight: 1.5 }}>
+                Recording support saves your response only. It does not release money.
+              </div>
+
+              <div style={{ marginTop: 16, display: "grid", gap: 10 }}>
+                <PrimaryButton
+                  onClick={() => void handleDecision(activeRequest, "approved")}
+                  disabled={Boolean(busyDecisionKey)}
+                  stableHeight={58}
+                  debugId="guarantor-inbox.mobile.approve"
+                  style={{
+                    ...guarantorInboxPrimaryButtonStyle(Boolean(busyDecisionKey)),
+                    width: "100%",
+                    justifyContent: "center",
+                  }}
+                >
+                  {busyDecisionKey === activeRequest.loanId + "-" + activeRequest.id + "-approved"
+                    ? guarantorInboxActionText("refresh", "Recording", 20)
+                    : guarantorInboxActionText("check", "Record support", 20)}
+                </PrimaryButton>
+                <SecondaryButton
+                  onClick={() => void handleDecision(activeRequest, "declined")}
+                  disabled={Boolean(busyDecisionKey)}
+                  stableHeight={52}
+                  debugId="guarantor-inbox.mobile.decline"
+                  style={{
+                    ...guarantorInboxSecondaryButtonStyle(Boolean(busyDecisionKey)),
+                    width: "100%",
+                    justifyContent: "center",
+                  }}
+                >
+                  {busyDecisionKey === activeRequest.loanId + "-" + activeRequest.id + "-declined"
+                    ? guarantorInboxActionText("refresh", "Declining", 20)
+                    : guarantorInboxActionText("lock", "Decline", 20)}
+                </SecondaryButton>
+              </div>
+
+              <details style={{ marginTop: 14 }}>
+                <summary
+                  style={{
+                    cursor: "pointer",
+                    color: "#244B76",
+                    fontWeight: 900,
+                    padding: "12px 4px",
+                  }}
+                >
+                  Check request details
+                </summary>
+                <div style={{ ...softCard("#F8FBFF"), marginTop: 6, padding: 12 }}>
+                  <div style={{ ...helperText(), fontSize: 13 }}>
+                    {[
+                      activeRequest.loanId ? "Support #" + activeRequest.loanId : "",
+                      activeRequest.createdAt ? safeDateTime(activeRequest.createdAt) : "",
+                      activeRequest.expiresAt ? "Reply by: " + safeStr(activeRequest.expiresAt) : "",
+                    ].filter(Boolean).join(" | ")}
+                  </div>
+                </div>
+              </details>
+
+              {pendingRows.length > 1 ? (
+                <div style={{ marginTop: 12, color: "#53657A", fontSize: 13, fontWeight: 850 }}>
+                  {pendingRows.length - 1} more request{pendingRows.length === 2 ? "" : "s"} will appear after this decision.
+                </div>
+              ) : null}
+            </>
+          )}
+        </section>
+
+        {approvedRows.length + declinedRows.length > 0 ? (
+          <details style={{ ...pageCard("#F8FBFF"), marginTop: 14 }}>
+            <summary style={{ cursor: "pointer", color: "#173A63", fontWeight: 950 }}>
+              Past responses ({approvedRows.length + declinedRows.length})
+            </summary>
+            <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
+              {[...approvedRows, ...declinedRows].slice(0, 6).map((row, index) => (
+                <div
+                  key={(row.id || row.loanId || index) + "-mobile-history"}
+                  style={{ ...softCard("#FFFFFF"), padding: 12 }}
+                >
+                  <div style={{ color: "#07172C", fontWeight: 950 }}>
+                    {firstTruthy(row.borrowerDisplay, row.borrowerEmail, "Member request")}
+                  </div>
+                  <div style={{ marginTop: 4, ...helperText(), fontSize: 13 }}>
+                    {safeStr(row.status || "recorded")}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </details>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div style={{ maxWidth: 1180, margin: "0 auto", paddingBottom: isCompact ? 40 : 60 }}>
       <PageTopNav

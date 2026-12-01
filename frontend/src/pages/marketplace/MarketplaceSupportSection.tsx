@@ -148,20 +148,22 @@ export default function MarketplaceSupportSection({ data }: Props) {
             </div>
           </div>
 
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <span style={badge(false)}>Active items: {activeLoanCount}</span>
-            <StableButton
-              debugId="marketplace.support.toggle"
-              type="button"
-              onClick={(event) => toggleSectionFromButton(event, "support")}
-              style={marketplaceActionStyle("soft")}
-            >
-              {sectionsOpen.support ? "Collapse" : "Open"}
-            </StableButton>
-          </div>
+          {!isCompact ? (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <span style={badge(false)}>Active items: {activeLoanCount}</span>
+              <StableButton
+                debugId="marketplace.support.toggle"
+                type="button"
+                onClick={(event) => toggleSectionFromButton(event, "support")}
+                style={marketplaceActionStyle("soft")}
+              >
+                {sectionsOpen.support ? "Collapse" : "Open"}
+              </StableButton>
+            </div>
+          ) : null}
         </div>
 
-        {sectionsOpen.support ? (
+        {sectionsOpen.support && !isCompact ? (
           <ExplainToggle
             label="What this support area does"
             what="This is where you ask the selected marketplace for support when your own available balance is not enough."
@@ -172,7 +174,7 @@ export default function MarketplaceSupportSection({ data }: Props) {
           />
         ) : null}
 
-        {sectionsOpen.support ? (
+        {sectionsOpen.support && !isCompact ? (
           <div
             {...marketplaceSurfaceTouchProps("marketplace.support.selected-module")}
             style={marketplaceDepartmentShellStyle("neutral", isCompact)}
@@ -228,7 +230,7 @@ export default function MarketplaceSupportSection({ data }: Props) {
           </div>
         ) : null}
 
-        {sectionsOpen.support ? (
+        {sectionsOpen.support && !isCompact ? (
           <div
             {...marketplaceSurfaceTouchProps("marketplace.support.path-chooser")}
             style={{
@@ -309,7 +311,7 @@ export default function MarketplaceSupportSection({ data }: Props) {
           </div>
         ) : null}
 
-        {supportLoanDeskOpen ? (
+        {supportLoanDeskOpen && !isCompact ? (
           <div
             {...marketplaceSurfaceTouchProps(
               "marketplace.support.financial-support-module"
@@ -326,7 +328,7 @@ export default function MarketplaceSupportSection({ data }: Props) {
           </div>
         ) : null}
 
-        {supportLoanDeskOpen ? (
+        {supportLoanDeskOpen && !isCompact ? (
           <RealLifeMeaningGuide
             compact={isCompact}
             guidance={getRealLifeTrustGuidance("marketplace-support-readiness")}
@@ -334,7 +336,7 @@ export default function MarketplaceSupportSection({ data }: Props) {
           />
         ) : null}
 
-        {supportLoanDeskOpen ? (
+        {supportLoanDeskOpen && !isCompact ? (
           <div
             style={{
               marginTop: 12,
@@ -399,7 +401,7 @@ export default function MarketplaceSupportSection({ data }: Props) {
           </div>
         ) : null}
 
-        {supportLoanDeskOpen ? (
+        {supportLoanDeskOpen || isCompact ? (
           <div
             style={{
               marginTop: 16,
@@ -414,36 +416,40 @@ export default function MarketplaceSupportSection({ data }: Props) {
             <div style={innerCard("#FCFEFF")}>
               <div style={sectionLabel()}>Start a support request</div>
 
-              <div style={{ marginTop: 8, ...helperText(), maxWidth: 760 }}>
-                Enter the amount, duration, repayment plan, and purpose. GSN
-                creates one support draft and then shows the people who may be
-                able to back it.
-              </div>
+              {!isCompact ? (
+                <div style={{ marginTop: 8, ...helperText(), maxWidth: 760 }}>
+                  Enter the amount, duration, repayment plan, and purpose. GSN
+                  creates one support draft and then shows the people who may be
+                  able to back it.
+                </div>
+              ) : null}
 
-              <div
-                style={{
-                  marginTop: 10,
-                  display: "flex",
-                  gap: 8,
-                  flexWrap: "wrap",
-                }}
-              >
+              {!isCompact ? (
+                <div
+                  style={{
+                    marginTop: 10,
+                    display: "flex",
+                    gap: 8,
+                    flexWrap: "wrap",
+                  }}
+                >
                 <span style={badge(Boolean(loanDraftId))}>
                   {loanDraftId ? `Draft #${loanDraftId}` : "No draft yet"}
                 </span>
                 <span style={badge(requiredGuarantorCount > 0)}>
                   Supporters: {requiredGuarantorCount || "not checked"}
                 </span>
-                <span style={badge(suggestedSupporters.length > 0)}>
-                  Fit: {suggestedSupporters.length}
-                </span>
-              </div>
+                  <span style={badge(suggestedSupporters.length > 0)}>
+                    Fit: {suggestedSupporters.length}
+                  </span>
+                </div>
+              ) : null}
 
               <div
                 style={{
                   marginTop: 16,
                   display: "grid",
-                  gridTemplateColumns: isCompact ? "repeat(2, minmax(0, 1fr))" : "1fr 1fr",
+                  gridTemplateColumns: isCompact ? "1fr" : "1fr 1fr",
                   gap: isCompact ? 9 : 12,
                 }}
               >
@@ -473,7 +479,7 @@ export default function MarketplaceSupportSection({ data }: Props) {
                   />
                 </div>
 
-                <div style={{ gridColumn: "1 / span 2" }}>
+                <div style={{ gridColumn: isCompact ? "auto" : "1 / span 2" }}>
                   <div style={sectionLabel()}>Repayment plan</div>
                   <select
                     {...marketplaceFieldTouchProps("marketplace.support.repayment-cadence")}
@@ -488,7 +494,7 @@ export default function MarketplaceSupportSection({ data }: Props) {
                   </select>
                 </div>
 
-                <div style={{ gridColumn: "1 / span 2" }}>
+                <div style={{ gridColumn: isCompact ? "auto" : "1 / span 2" }}>
                   <div style={sectionLabel()}>Purpose</div>
                   <textarea
                     {...marketplaceFieldTouchProps("marketplace.support.purpose")}
@@ -505,7 +511,23 @@ export default function MarketplaceSupportSection({ data }: Props) {
                 </div>
               </div>
 
-              <div style={{ marginTop: 14, ...softCard("#F8FBFF") }}>
+              <details open={isCompact ? undefined : true} style={{ marginTop: 14 }}>
+                {isCompact ? (
+                  <StableDisclosureSummary
+                    debugId="marketplace.support.terms.summary"
+                    stableHeight={52}
+                    style={{
+                      ...marketplaceActionStyle("soft"),
+                      width: "100%",
+                      justifyContent: "space-between",
+                      padding: "0 14px",
+                    }}
+                  >
+                    Check amount and repayment
+                  </StableDisclosureSummary>
+                ) : null}
+
+              <div style={{ marginTop: isCompact ? 10 : 0, ...softCard("#F8FBFF") }}>
                 <div style={sectionLabel()}>Agreement preview</div>
                 <div style={{ marginTop: 8, ...helperText() }}>
                   GSN records this as a support request and repayment commitment.
@@ -565,6 +587,8 @@ export default function MarketplaceSupportSection({ data }: Props) {
                   support after the grace window.
                 </div>
               </div>
+
+              </details>
 
               <div
                 style={{

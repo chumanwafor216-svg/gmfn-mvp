@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { StableButton } from "./StableButton";
+import UnifiedVoiceTextComposer from "./UnifiedVoiceTextComposer";
 import VideoSoundEditor from "./VideoSoundEditor";
-import VoiceNoteRecorder, { type VoiceNoteRecorderHandle } from "./VoiceNoteRecorder";
-import GsnMicrophoneIcon from "./GsnMicrophoneIcon";
 import {
   uploadMarketplaceImageFile,
   uploadMarketplaceVideoFile,
@@ -112,21 +111,6 @@ function uploadResultUrl(data: any, mediaKind: "image" | "video"): string {
   return value;
 }
 
-function PaperclipIcon({ size = 24 }: { size?: number }) {
-  return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <path d="m20.5 11.5-8.7 8.7a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7L9 17.4a2 2 0 0 1-2.8-2.8l8.3-8.3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function ArrowRightIcon({ size = 26 }: { size?: number }) {
-  return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 type AttachmentOptionIconKind =
   | "media"
@@ -242,8 +226,6 @@ export default function CommunityNoticeModal({
   const [composerPanel, setComposerPanel] = useState<ComposerPanel>(null);
   const [composerPrepared, setComposerPrepared] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const voiceRecorderRef = useRef<VoiceNoteRecorderHandle>(null);
-  const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
   const submitInFlightRef = useRef(false);
   const voiceEnabled = !isMarketNeedPulse;
   const words = useMemo(() => countWords(body), [body]);
@@ -276,14 +258,6 @@ export default function CommunityNoticeModal({
     }
   }, [isMarketNeedPulse, open]);
 
-  useEffect(() => {
-    const textarea = composerTextareaRef.current;
-    if (!open || isMarketNeedPulse || voiceRecording || !textarea) return;
-    textarea.style.height = "auto";
-    const nextHeight = Math.min(Math.max(textarea.scrollHeight, 74), 190);
-    textarea.style.height = String(nextHeight) + "px";
-    textarea.style.overflowY = textarea.scrollHeight > 190 ? "auto" : "hidden";
-  }, [body, isMarketNeedPulse, open, voiceRecording]);
 
   const blocked =
     (!body.trim() && !(voiceNote && voiceEnabled)) ||
@@ -530,87 +504,35 @@ export default function CommunityNoticeModal({
             style={textareaStyle}
           />
         ) : (
-          <div style={composerShellStyle} data-debug-id="community-notice-modal.unified-composer">
-            {!voiceRecording ? (
-              <textarea
-                ref={composerTextareaRef}
-                value={body}
-                onChange={(event) => {
-                  setBody(event.target.value);
-                  setComposerPrepared(false);
-                }}
-                maxLength={500}
-                placeholder="Meeting Saturday 4 pm."
-                aria-label="Announcement message"
-                style={composerTextareaStyle}
-              />
-            ) : null}
-            <VoiceNoteRecorder
-              ref={voiceRecorderRef}
-              value={voiceNote}
-              onChange={(file) => {
-                setVoiceNote(file);
-                setComposerPrepared(false);
-              }}
-              onRecordingChange={setVoiceRecording}
-              maxSeconds={60}
-              disabled={busy || submitting}
-              debugPrefix="community-notice-modal.voice.record"
-              embeddedComposer
-              startLabel="Record announcement"
-            />
-            {voiceNote && !voiceRecording ? (
-              <p role="status" aria-live="polite" style={voiceReadyStatusStyle}>
-                Voice note ready. It will stay attached as audio; no transcript is required.
-              </p>
-            ) : null}
-            <div style={composerControlsStyle}>
-              <StableButton
-                type="button"
-                debugId="community-notice-modal.attachment-toggle"
-                onClick={() => {
-                  setComposerPrepared(false);
-                  setComposerPanel(null);
-                  setAttachmentPanelOpen((current) => !current);
-                }}
-                disabled={busy || submitting || voiceRecording}
-                kind="secondary"
-                stableHeight={48}
-                minWidth={48}
-                aria-label="Add to announcement"
-                aria-expanded={attachmentPanelOpen}
-                style={composerIconButtonStyle}
-              >
-                <PaperclipIcon />
-              </StableButton>
-              <StableButton
-                type="button"
-                debugId="community-notice-modal.voice-start"
-                onClick={() => void voiceRecorderRef.current?.start()}
-                disabled={busy || submitting || voiceRecording}
-                kind="secondary"
-                stableHeight={48}
-                minWidth={48}
-                aria-label={voiceNote ? "Record announcement again" : "Record announcement"}
-                style={composerIconButtonStyle}
-              >
-                <GsnMicrophoneIcon size={24} />
-              </StableButton>
-              <StableButton
-                type="button"
-                debugId="community-notice-modal.continue"
-                onClick={prepareComposer}
-                disabled={(!body.trim() && !voiceNote) || busy || submitting || voiceRecording}
-                kind="primary"
-                stableHeight={48}
-                minWidth={54}
-                aria-label="Continue to review announcement"
-                style={composerContinueStyle}
-              >
-                <ArrowRightIcon />
-              </StableButton>
-            </div>
-          </div>
+          <UnifiedVoiceTextComposer
+            text={body}
+            onTextChange={(value) => {
+              setBody(value);
+              setComposerPrepared(false);
+            }}
+            voiceFile={voiceNote}
+            onVoiceChange={(file) => {
+              setVoiceNote(file);
+              setComposerPrepared(false);
+            }}
+            onVoiceRecordingChange={setVoiceRecording}
+            voiceRecording={voiceRecording}
+            debugPrefix="community-notice-modal"
+            placeholder="Meeting Saturday 4 pm."
+            textareaLabel="Announcement message"
+            startLabel="Record announcement"
+            disabled={busy || submitting}
+            attachmentOpen={attachmentPanelOpen}
+            attachmentLabel="Add to announcement"
+            onAttachmentToggle={() => {
+              setComposerPrepared(false);
+              setComposerPanel(null);
+              setAttachmentPanelOpen((current) => !current);
+            }}
+            onContinue={prepareComposer}
+            continueDisabled={!body.trim() && !voiceNote}
+            continueLabel="Continue to review announcement"
+          />
         )}
 
         {composerPrepared && !isMarketNeedPulse ? (
@@ -1268,57 +1190,6 @@ const closeButtonStyle: React.CSSProperties = {
   lineHeight: 1,
 };
 
-const composerShellStyle: React.CSSProperties = {
-  position: "relative",
-  borderRadius: 20,
-  background: "linear-gradient(180deg, #FFFFFF 0%, #F8FCFF 100%)",
-  padding: "12px 12px 72px",
-  minHeight: 154,
-  ...authenticatedStaticNeonAction("cyanViolet", "quiet"),
-};
-
-const composerTextareaStyle: React.CSSProperties = {
-  width: "100%",
-  height: 74,
-  minHeight: 74,
-  maxHeight: 190,
-  resize: "none",
-  overflowY: "hidden",
-  border: 0,
-  background: "transparent",
-  color: "#07172C",
-  fontSize: 18,
-  fontWeight: 750,
-  lineHeight: 1.45,
-  outline: "none",
-  boxSizing: "border-box",
-};
-
-const composerControlsStyle: React.CSSProperties = {
-  position: "absolute",
-  right: 12,
-  bottom: 12,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "flex-end",
-  gap: 8,
-};
-
-const composerIconButtonStyle: React.CSSProperties = {
-  padding: 0,
-  borderRadius: 15,
-  color: "#0B2D4A",
-  background: "#FFFFFF",
-  border: "1px solid rgba(16,37,59,0.14)",
-};
-
-const composerContinueStyle: React.CSSProperties = {
-  padding: 0,
-  borderRadius: 15,
-  color: "#FFFFFF",
-  background: "linear-gradient(135deg, #0B8EF2 0%, #315DDA 52%, #7B3FE4 100%)",
-  ...authenticatedStaticNeonAction("cyanViolet", "strong"),
-};
 
 const readyNoteStyle: React.CSSProperties = {
   margin: "8px 0 0",
@@ -1328,13 +1199,6 @@ const readyNoteStyle: React.CSSProperties = {
   lineHeight: 1.4,
 };
 
-const voiceReadyStatusStyle: React.CSSProperties = {
-  margin: "6px 164px 0 2px",
-  color: "#48657D",
-  fontSize: 12,
-  fontWeight: 800,
-  lineHeight: 1.35,
-};
 
 const sendingStatusStyle: React.CSSProperties = {
   margin: "10px 0 0",

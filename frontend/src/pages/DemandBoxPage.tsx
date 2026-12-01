@@ -5,7 +5,7 @@ import DemandResponsePanel from "../components/DemandResponsePanel";
 import DemandHistoryCard from "../components/DemandHistoryCard";
 import ProtectedVoiceNotePlayer from "../components/ProtectedVoiceNotePlayer";
 import ProtectedDemandMedia from "../components/ProtectedDemandMedia";
-import VoiceNoteRecorder from "../components/VoiceNoteRecorder";
+import UnifiedVoiceTextComposer from "../components/UnifiedVoiceTextComposer";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import {
   PrimaryButton,
@@ -1287,6 +1287,7 @@ export default function DemandBoxPage() {
   const [marketNeedPulseOpen, setMarketNeedPulseOpen] = useState(false);
   const [marketNeedPulsePosting, setMarketNeedPulsePosting] = useState(false);
   const [createPanelOpen, setCreatePanelOpen] = useState(false);
+  const [demandDetailsOpen, setDemandDetailsOpen] = useState(false);
   const [selectingClanId, setSelectingClanId] = useState<number>(0);
   const [updatingDemandId, setUpdatingDemandId] = useState<number>(0);
   const [repostingDemandId, setRepostingDemandId] = useState<number>(0);
@@ -1800,10 +1801,6 @@ export default function DemandBoxPage() {
     }
 
     const selectedCategory = demandCategoryChoice(category);
-    if (!safeStr(category)) {
-      showNotice("error", "Choose the picture that best describes what you need.");
-      return;
-    }
 
     if (!safeStr(title) && !voiceFile) {
       showNotice("error", "Record a voice note or add your need.");
@@ -1878,6 +1875,7 @@ export default function DemandBoxPage() {
       setRequestMediaFile(null);
       setRequestMediaLink("");
       setShowSenderPhoto(true);
+      setDemandDetailsOpen(false);
 
       await loadPage();
       setCreatePanelOpen(false);
@@ -4931,213 +4929,76 @@ export default function DemandBoxPage() {
             alignItems: "start",
           }}
         >
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div
               style={{
+                minWidth: 0,
                 display: "grid",
                 gridTemplateColumns: isCompact ? "1fr" : "1fr 1fr",
                 gap: isCompact ? 8 : 12,
               }}
             >
               <div style={{ gridColumn: isCompact ? "auto" : "1 / span 2", order: 1 }}>
-                <div>{demandCreateFieldLabel("What kind of help is this?")}</div>
-                <div
-                  data-gsn-demand-category-selector="true"
-                  style={{
-                    marginTop: 4,
-                    display: "grid",
-                    gridTemplateColumns: "auto minmax(0, 1fr)",
-                    alignItems: "center",
-                    gap: 10,
-                    padding: "5px 8px",
-                    borderRadius: 12,
-                    border: "1px solid rgba(13,95,168,0.16)",
-                    background: "#FFFFFF",
-                  }}
-                >
-                  <GsnLegacyIcon name={demandCategoryChoice(category).icon} size={28} />
-                  <select
-                    id="demand-box-category"
-                    aria-label="Need type"
-                    value={category}
-                    onChange={(event) => setCategory(event.target.value)}
-                    style={{
-                      ...inputStyle(),
-                      minHeight: 36,
-                      margin: 0,
-                      padding: "6px 8px",
-                      border: 0,
-                      boxShadow: "none",
-                      background: "transparent",
-                      fontWeight: 800,
-                    }}
-                  >
-                    <option value="">Choose a need type</option>
-                    {DEMAND_CATEGORY_CHOICES.map((choice) => (
-                      <option key={choice.value} value={choice.value}>
-                        {choice.label}
-                      </option>
-                    ))}
-                  </select>
+                <div style={{ marginBottom: 8 }}>
+                  {demandCreateFieldLabel("Say or type what you need")}
                 </div>
-                <div style={{ marginTop: 7, ...helperText(), fontSize: 12 }}>
-                  Optional. Your words do the matching.
-                </div>
-              </div>
-
-              <div style={{ gridColumn: isCompact ? "auto" : "1 / span 2", order: 2 }}>
-                <VoiceNoteRecorder
-                  value={voiceFile}
-                  onChange={setVoiceFile}
-                  onRecordingChange={setVoiceRecording}
-                  maxSeconds={60}
-                  disabled={creating}
-                  debugPrefix="demand-box.request.voice"
-                  compact={isCompact}
-                  heroWaveform={isCompact}
-                  startLabel="Record your need"
-                />
-              </div>
-
-              <div style={{ gridColumn: isCompact ? "auto" : "1 / span 2", order: 3 }}>
-                <label htmlFor="demand-box-need">
-                  {demandCreateFieldLabel("Write your need")}
-                </label>
-                <textarea
-                  id="demand-box-need"
-                  value={title}
-                  onChange={(e) => {
-                    setTitle(e.target.value);
+                <UnifiedVoiceTextComposer
+                  text={title}
+                  onTextChange={(value) => {
+                    setTitle(value);
                     setDescription("");
                   }}
-                  placeholder={
-                    voiceFile
-                      ? "Optional when your voice note explains the need"
-                      : "Write what you need and any useful details"
-                  }
-                  style={{
-                    ...textAreaStyle(),
-                    marginTop: 4,
-                    minHeight: isCompact ? 76 : 112,
-                    resize: "vertical",
-                  }}
+                  voiceFile={voiceFile}
+                  onVoiceChange={setVoiceFile}
+                  onVoiceRecordingChange={setVoiceRecording}
+                  voiceRecording={voiceRecording}
+                  debugPrefix="demand-box.request"
+                  placeholder="Tell us what you need and any useful detail"
+                  textareaLabel="What do you need?"
+                  startLabel="Record your need"
+                  disabled={creating}
+                  attachmentOpen={demandDetailsOpen}
+                  attachmentLabel="Add details, privacy or a photo"
+                  onAttachmentToggle={() => setDemandDetailsOpen((current) => !current)}
+                  minHeight={isCompact ? 168 : 184}
                 />
-              </div>
-
-              {visibilityScope === DEMAND_VISIBILITY_PROTECTED ? (
-              <div style={{ order: 6 }}>
-                <label htmlFor="demand-box-person" style={sectionLabel()}>Choose person</label>
-                <input
-                  id="demand-box-person"
-                  value={targetHandle}
-                  onChange={(e) => setTargetHandle(e.target.value)}
-                  placeholder="@GSN-U-RESPONDER"
-                  list="demand-box-gsn-member-handles"
-                  autoCapitalize="characters"
-                  style={{ ...inputStyle(), marginTop: 8 }}
-                />
-                {tagHandleOptions.length > 0 ? (
-                  <datalist id="demand-box-gsn-member-handles">
-                    {tagHandleOptions.map((member) => (
-                      <option key={member.gsnId} value={member.gsnId}>
-                        {member.label}
-                        {member.role ? ` - ${member.role}` : ""}
-                      </option>
-                    ))}
-                  </datalist>
-                ) : null}
-                <div style={{ marginTop: 6, ...helperText(), fontSize: 12 }}>
-                  Choose a GSN member. Do not enter a phone number.
-                </div>
-                {normalizedTargetHandle ? (
-                  <div
-                    data-gsn-demand-tag-preview="true"
-                    style={{
-                      marginTop: 8,
-                      padding: "10px 11px",
-                      borderRadius: 12,
-                      border: selectedTagMember
-                        ? "1px solid rgba(18, 107, 75, 0.26)"
-                        : "1px solid rgba(153, 105, 20, 0.28)",
-                      background: selectedTagMember
-                        ? "rgba(18, 107, 75, 0.07)"
-                        : "rgba(153, 105, 20, 0.07)",
-                    }}
-                  >
-                    <span style={badge(Boolean(selectedTagMember))}>
-                      {selectedTagMember ? "Matched community member" : "Handle check"}
-                    </span>
-                    <div style={{ marginTop: 7, ...helperText(), fontSize: 12 }}>
-                      {selectedTagMember
-                        ? `Ready to route this demand to ${selectedTagMember.label} without using their phone number (${selectedTagMember.gsnId}).`
-                        : `${normalizedTargetHandle} will stay in the request text unless it matches an active member's GSN handle or ID in this community.`}
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-              ) : null}
-              <div style={{ gridColumn: isCompact ? "auto" : "1 / span 2", order: 5 }}>
-                <div>
-                  {demandCreateFieldLabel("Who can see it?")}
-                </div>
                 <div
-                  data-gsn-demand-privacy-route="true"
+                  data-gsn-demand-default-audience="true"
                   style={{
-                    marginTop: 8,
-                    display: "grid",
-                    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                    marginTop: 9,
+                    minWidth: 0,
+                    minHeight: 42,
+                    padding: "8px 11px",
+                    borderRadius: 14,
+                    border: "1px solid rgba(79,139,211,0.18)",
+                    background: "rgba(255,255,255,0.76)",
+                    color: "#31506D",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
                     gap: 10,
+                    fontSize: 12.5,
+                    fontWeight: 850,
                   }}
                 >
-                  <SecondaryButton
-                    type="button"
-                    debugId="demand-box.visibility.community"
-                    stableHeight={48}
-                    aria-pressed={visibilityScope === DEMAND_VISIBILITY_COMMUNITY}
-                    style={demandVisibilityChoiceStyle(
-                      visibilityScope === DEMAND_VISIBILITY_COMMUNITY
-                    )}
-                    onClick={() => setVisibilityScope(DEMAND_VISIBILITY_COMMUNITY)}
-                  >
-                    {demandIconText("community", "Community", 20)}
-                  </SecondaryButton>
-                  <SecondaryButton
-                    type="button"
-                    debugId="demand-box.visibility.protected-target"
-                    stableHeight={48}
-                    aria-pressed={visibilityScope === DEMAND_VISIBILITY_PROTECTED}
-                    style={demandVisibilityChoiceStyle(
-                      visibilityScope === DEMAND_VISIBILITY_PROTECTED
-                    )}
-                    onClick={() => setVisibilityScope(DEMAND_VISIBILITY_PROTECTED)}
-                  >
-                    {demandIconText("lock", "One person", 20)}
-                  </SecondaryButton>
-                </div>
-                <div style={{ marginTop: 7, ...helperText(), fontSize: 12 }}>
-                  {visibilityScope === DEMAND_VISIBILITY_PROTECTED
-                    ? "Only you and that person can see it."
-                    : "Members in this community can see it."}
+                  <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {visibilityScope === DEMAND_VISIBILITY_PROTECTED
+                      ? "Private - one community member"
+                      : "Community - " + currentMarketplaceName}
+                  </span>
+                  <span style={{ color: "#587087", whiteSpace: "nowrap", flexShrink: 0 }}>
+                    Change
+                  </span>
                 </div>
               </div>
-              <div style={{ order: 4 }}>
-                <label htmlFor="demand-box-area">
-                  {demandCreateFieldLabel("Area")}
-                </label>
-                <input
-                  id="demand-box-area"
-                  value={area}
-                  onChange={(e) => setArea(e.target.value)}
-                  placeholder="Area"
-                  style={{ ...demandCreateInputStyle(), marginTop: 8 }}
-                />
-              </div>
-
               <details
+                open={demandDetailsOpen}
+                onToggle={(event) => setDemandDetailsOpen(event.currentTarget.open)}
                 style={{
                   ...detailsShell(),
+                  minWidth: 0,
                   gridColumn: isCompact ? "auto" : "1 / span 2",
-                  order: 7,
+                  order: 2,
                   borderRadius: 20,
                   border: "1px solid rgba(79,139,211,0.20)",
                   boxShadow: "0 12px 24px rgba(22,76,132,0.10)",
@@ -5148,7 +5009,7 @@ export default function DemandBoxPage() {
                   stableHeight={58}
                   debugId="demand-box.more-options"
                 >
-                  <span>More options</span>
+                  <span>Add details</span>
                   <span
                     style={{
                       padding: "5px 10px",
@@ -5165,12 +5026,140 @@ export default function DemandBoxPage() {
                 </StableDisclosureSummary>
                 <div
                   style={{
+                    minWidth: 0,
                     padding: "0 18px 18px",
                     display: "grid",
                     gridTemplateColumns: isCompact ? "1fr" : "1fr 1fr",
                     gap: 12,
                   }}
-                >\n                  <div>
+                >
+                <div>
+                  <label htmlFor="demand-box-category" style={sectionLabel()}>Need type</label>
+                  <select
+                    id="demand-box-category"
+                    data-gsn-demand-category-selector="true"
+                    aria-label="Need type"
+                    value={category}
+                    onChange={(event) => setCategory(event.target.value)}
+                    style={{ ...inputStyle(), marginTop: 8 }}
+                  >
+                    <option value="">Let GSN use my words</option>
+                    {DEMAND_CATEGORY_CHOICES.map((choice) => (
+                      <option key={choice.value} value={choice.value}>
+                        {choice.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="demand-box-area" style={sectionLabel()}>Area</label>
+                  <input
+                    id="demand-box-area"
+                    value={area}
+                    onChange={(event) => setArea(event.target.value)}
+                    placeholder="Optional area"
+                    style={{ ...inputStyle(), marginTop: 8 }}
+                  />
+                </div>
+
+                <div style={{ gridColumn: isCompact ? "auto" : "1 / span 2" }}>
+                  <div style={sectionLabel()}>Who can see it?</div>
+                  <div
+                    data-gsn-demand-privacy-route="true"
+                    style={{
+                      marginTop: 8,
+                      display: "grid",
+                      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                      gap: 10,
+                    }}
+                  >
+                    <SecondaryButton
+                      type="button"
+                      debugId="demand-box.visibility.community"
+                      stableHeight={48}
+                      aria-pressed={visibilityScope === DEMAND_VISIBILITY_COMMUNITY}
+                      style={demandVisibilityChoiceStyle(
+                        visibilityScope === DEMAND_VISIBILITY_COMMUNITY
+                      )}
+                      onClick={() => setVisibilityScope(DEMAND_VISIBILITY_COMMUNITY)}
+                    >
+                      {demandIconText("community", "Community", 20)}
+                    </SecondaryButton>
+                    <SecondaryButton
+                      type="button"
+                      debugId="demand-box.visibility.protected-target"
+                      stableHeight={48}
+                      aria-pressed={visibilityScope === DEMAND_VISIBILITY_PROTECTED}
+                      style={demandVisibilityChoiceStyle(
+                        visibilityScope === DEMAND_VISIBILITY_PROTECTED
+                      )}
+                      onClick={() => setVisibilityScope(DEMAND_VISIBILITY_PROTECTED)}
+                    >
+                      {demandIconText("lock", "One person", 20)}
+                    </SecondaryButton>
+                  </div>
+                  <div style={{ marginTop: 7, ...helperText(), fontSize: 12 }}>
+                    {visibilityScope === DEMAND_VISIBILITY_PROTECTED
+                      ? "Only you and the chosen person can see it."
+                      : "Members in this community can see it."}
+                  </div>
+                </div>
+
+                {visibilityScope === DEMAND_VISIBILITY_PROTECTED ? (
+                  <div style={{ gridColumn: isCompact ? "auto" : "1 / span 2" }}>
+                    <label htmlFor="demand-box-person" style={sectionLabel()}>Choose person</label>
+                    <input
+                      id="demand-box-person"
+                      value={targetHandle}
+                      onChange={(event) => setTargetHandle(event.target.value)}
+                      placeholder="@GSN-U-RESPONDER"
+                      list="demand-box-gsn-member-handles"
+                      autoCapitalize="characters"
+                      style={{ ...inputStyle(), marginTop: 8 }}
+                    />
+                    {tagHandleOptions.length > 0 ? (
+                      <datalist id="demand-box-gsn-member-handles">
+                        {tagHandleOptions.map((member) => (
+                          <option key={member.gsnId} value={member.gsnId}>
+                            {member.label}
+                            {member.role ? " - " + member.role : ""}
+                          </option>
+                        ))}
+                      </datalist>
+                    ) : null}
+                    <div style={{ marginTop: 6, ...helperText(), fontSize: 12 }}>
+                      Choose a GSN member. Do not enter a phone number.
+                    </div>
+                    {normalizedTargetHandle ? (
+                      <div
+                        data-gsn-demand-tag-preview="true"
+                        style={{
+                          marginTop: 8,
+                          padding: "10px 11px",
+                          borderRadius: 12,
+                          border: selectedTagMember
+                            ? "1px solid rgba(18, 107, 75, 0.26)"
+                            : "1px solid rgba(153, 105, 20, 0.28)",
+                          background: selectedTagMember
+                            ? "rgba(18, 107, 75, 0.07)"
+                            : "rgba(153, 105, 20,0.07)",
+                        }}
+                      >
+                        <span style={badge(Boolean(selectedTagMember))}>
+                          {selectedTagMember ? "Matched community member" : "Handle check"}
+                        </span>
+                        <div style={{ marginTop: 7, ...helperText(), fontSize: 12 }}>
+                          {selectedTagMember
+                            ? "Ready to send this privately to " + selectedTagMember.label + " (" + selectedTagMember.gsnId + ")."
+                            : normalizedTargetHandle + " must match an active member's GSN handle or ID in this community."}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div>
                 <label htmlFor="demand-box-urgency" style={sectionLabel()}>Urgency</label>
                 <select
                   id="demand-box-urgency"
@@ -5232,6 +5221,7 @@ export default function DemandBoxPage() {
                     data-gmfn-action-root="true"
                     data-cta-id="demand-box.request.attachment-file"
                     accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
+                    style={{ width: "100%", maxWidth: "100%", minWidth: 0, boxSizing: "border-box" }}
                     onChange={(event) => {
                       const selected = event.target.files?.[0] || null;
                       setRequestMediaFile(selected);

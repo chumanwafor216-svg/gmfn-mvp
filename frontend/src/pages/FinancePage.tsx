@@ -2326,6 +2326,7 @@ export default function FinancePage() {
             <div
               style={{
                 marginTop: 2,
+                display: isCompact ? "none" : undefined,
                 color: "#D8E7F5",
                 fontSize: isCompact ? 11 : 12,
                 fontWeight: 750,
@@ -2390,6 +2391,7 @@ export default function FinancePage() {
             </h1>
             <p
               style={{
+                display: isCompact ? "none" : undefined,
                 margin: isCompact ? "9px 0 0" : "14px 0 0",
                 color: "#D8E7F5",
                 fontSize: isCompact ? 13 : 17,
@@ -2527,9 +2529,9 @@ export default function FinancePage() {
             marginTop: isCompact ? 8 : 22,
             display: "grid",
             gridTemplateColumns: isCompact
-              ? "repeat(2, minmax(0, 1fr))"
+              ? "repeat(4, minmax(0, 1fr))"
               : "repeat(4, minmax(0, 1fr))",
-            gap: isCompact ? 8 : 12,
+            gap: isCompact ? 5 : 12,
             paddingBottom: isCompact ? 2 : undefined,
           }}
         >
@@ -2605,7 +2607,7 @@ export default function FinancePage() {
                   alignItems: "center",
                   justifyContent: "center",
                   gap: 6,
-                  fontSize: 11,
+                  fontSize: isCompact ? 9.5 : 11,
                   fontWeight: 950,
                   textTransform: "uppercase",
                   minWidth: 0,
@@ -2620,7 +2622,7 @@ export default function FinancePage() {
               <div
                 style={{
                   color: "#FFFFFF",
-                  fontSize: isCompact ? 17 : 24,
+                  fontSize: isCompact ? 14 : 24,
                   fontWeight: 950,
                   lineHeight: 1.1,
                   overflowWrap: "break-word",

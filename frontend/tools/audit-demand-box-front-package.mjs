@@ -9,6 +9,7 @@ const pageFile = "src/pages/DemandBoxPage.tsx";
 const apiFile = "src/lib/api.ts";
 const protectedVoiceFile = "src/components/ProtectedVoiceNotePlayer.tsx";
 const recorderFile = "src/components/VoiceNoteRecorder.tsx";
+const unifiedComposerFile = "src/components/UnifiedVoiceTextComposer.tsx";
 const responsePanelFile = "src/components/DemandResponsePanel.tsx";
 const tradeDocumentFile = "src/components/GsnTradeRecordDocument.tsx";
 const paymentMessageFile = "src/lib/protectedTradePaymentMessage.ts";
@@ -22,6 +23,7 @@ const protectedVoiceSource = readFileSync(
   "utf8"
 );
 const recorderSource = readFileSync(join(frontendRoot, recorderFile), "utf8");
+const unifiedComposerSource = readFileSync(join(frontendRoot, unifiedComposerFile), "utf8");
 const responsePanelSource = readFileSync(join(frontendRoot, responsePanelFile), "utf8");
 const tradeDocumentSource = readFileSync(join(frontendRoot, tradeDocumentFile), "utf8");
 const paymentMessageSource = readFileSync(join(frontendRoot, paymentMessageFile), "utf8");
@@ -53,15 +55,16 @@ function forbidPattern(input, file, pattern, message) {
   [/data-gsn-demand-create-form="simple"/, "the create form must expose the simple-form contract"],
   [/data-gsn-demand-create-hero="text-first"[\s\S]*?What do you need\?[\s\S]*?Write or record\./, "the create hero must keep the short written-or-voice posting path"],
   [/function demandCreateFieldLabel\(label: string\)[\s\S]*?data-gsn-demand-field-label="text-only"[\s\S]*?<span>\{label\}<\/span>/, "create-form field headings must use the shared text-only label"],
-  [/htmlFor="demand-box-need"[\s\S]*?Write your need/, "the main form must keep one labelled need-and-details field"],
-  [/DEMAND_CATEGORY_CHOICES[\s\S]*?Transport[\s\S]*?Repairs[\s\S]*?Food[\s\S]*?Books[\s\S]*?Housing[\s\S]*?Other[\s\S]*?data-gsn-demand-category-selector="true"/, "the main form must keep all governed need types in one compact selector"],
-  [/<VoiceNoteRecorder[\s\S]*?maxSeconds=\{60\}/, "the main form must keep the bounded 60-second voice recorder"],
-  [/debugPrefix="demand-box\.request\.voice"[\s\S]*?compact=\{isCompact\}[\s\S]*?heroWaveform=\{isCompact\}/, "the compact Demand Box composer must make the voice waveform its central recording visual"],
-  [/htmlFor="demand-box-area"[\s\S]*?demandCreateFieldLabel\("Area"\)/, "the main form must keep area on the first surface"],
+  [/demandCreateFieldLabel\("Say or type what you need"\)[\s\S]*?<UnifiedVoiceTextComposer/, "the main form must keep one labelled text-and-voice composer"],
+  [/DEMAND_CATEGORY_CHOICES[\s\S]*?Transport[\s\S]*?Repairs[\s\S]*?Food[\s\S]*?Books[\s\S]*?Housing[\s\S]*?Other/, "all governed need types must remain available"],
+  [/debugId="demand-box\.more-options"[\s\S]*?data-gsn-demand-category-selector="true"/, "governed need types must remain reachable behind Add details"],
+  [/<UnifiedVoiceTextComposer[\s\S]*?debugPrefix="demand-box\.request"/, "the main form must use the shared text-and-voice composer"],
+  [/data-gsn-demand-default-audience="true"[\s\S]*?>\s*Change\s*</, "the compact composer must show the default audience without exposing settings"],
+  [/debugId="demand-box\.more-options"[\s\S]*?<label htmlFor="demand-box-area"[\s\S]*?>Area<\/label>[\s\S]*?id="demand-box-area"/, "area must remain reachable behind Add details"],
   [/data-gsn-demand-privacy-route="true"[\s\S]*?demand-box\.visibility\.community[\s\S]*?Community[\s\S]*?demand-box\.visibility\.protected-target[\s\S]*?One person/, "the main form must keep an explicit community or one-person choice"],
   [/visibilityScope === DEMAND_VISIBILITY_PROTECTED[\s\S]*?htmlFor="demand-box-person"[\s\S]*?Choose person[\s\S]*?demand-box-gsn-member-handles/, "the person chooser must appear only for the private route"],
   [/debugId="demand-box\.more-options"[\s\S]*?Urgency[\s\S]*?Payment[\s\S]*?Proof needed[\s\S]*?Hours open[\s\S]*?Trust credit may be discussed[\s\S]*?Search one more community if needed/, "secondary create controls must remain reachable behind one disclosure"],
-  [/onRecordingChange=\{setVoiceRecording\}/, "the request form must receive the recorder's active state"],
+  [/onVoiceRecordingChange=\{setVoiceRecording\}/, "the request form must receive the shared composer recording state"],
   [/if \(voiceRecording\)[\s\S]*?Tap Stop and wait for Voice note ready before posting/, "request submission must reject an unfinished recording"],
   [/disabled=\{creating \|\| voiceRecording\}[\s\S]*?debugId="demand-box\.post"[\s\S]*?Stop recording first[\s\S]*?Post need/, "the post action must stay locked until recorded audio is ready"],
   [/visibilityScope === DEMAND_VISIBILITY_PROTECTED && !selectedTagMember[\s\S]*?Choose a matched GSN handle/, "private posting must still require a matched community member"],
@@ -165,6 +168,14 @@ forbidPattern(responsePanelSource, responsePanelFile, /manage-account-details/, 
   [/heroWaveform\?: boolean/, "the recorder must keep the hero waveform scoped to approved callers"],
   [/data-gsn-voice-recorder-waveform="hero"[\s\S]*?<AudioWaveSignal mode="hero" playing=\{recording\} \/>[\s\S]*?Tap to record/, "the approved composer must make the shared waveform the direct recording action"],
 ].forEach(([pattern, message]) => requirePattern(recorderSource, recorderFile, pattern, message));
+
+[
+  [/data-gsn-unified-voice-text-composer="true"/, "the shared composer must keep text and voice in one familiar box"],
+  [/maxSeconds = 60[\s\S]*?maxSeconds=\{maxSeconds\}/, "the shared composer must keep the bounded 60-second voice limit"],
+  [/embeddedComposer[\s\S]*?\.voice-start/, "the shared composer must keep one embedded recorder and microphone action"],
+].forEach(([pattern, message]) =>
+  requirePattern(unifiedComposerSource, unifiedComposerFile, pattern, message)
+);
 
 [
   [/SELLER_QUICK_REPLIES[\s\S]*?I can help\.[\s\S]*?Unavailable\.[\s\S]*?I need more details\./, "the private composer must keep the three optional seller response helpers"],

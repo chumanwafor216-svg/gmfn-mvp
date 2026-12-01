@@ -968,45 +968,35 @@ async function verifyViewport(browser, baseURL, viewport) {
   assert(createVisuals.shellBackground.includes("radial-gradient"), "The approved blue-purple DemandBox background is missing.");
   assert(createVisuals.cardBackground.includes("linear-gradient"), "The approved light DemandBox card is missing.");
   assert(createVisuals.cardShadow !== "none", "The approved DemandBox card glow is missing.");
+  const unifiedComposer = form.locator('[data-gsn-unified-voice-text-composer="true"]');
+  const needField = page.getByLabel("What do you need?");
+  const recorder = form.locator('[data-gsn-voice-note-recorder="true"]');
+  const recordButton = page.getByRole("button", { name: "Record your need", exact: true });
   const categorySelect = form.getByLabel("Need type");
-  assert(await categorySelect.isVisible(), "Need type selector is missing.");
+
+  assert(await unifiedComposer.isVisible(), "The shared text-and-voice composer is missing.");
+  assert(await needField.isVisible(), "Written need field is missing.");
+  assert(await recordButton.isVisible(), "The in-box microphone control is missing.");
+  assert((await recorder.count()) === 1, "The embedded voice recorder is missing.");
+  assert(!(await categorySelect.isVisible().catch(() => false)), "Need type leaked onto the concise first surface.");
+  assert(!(await page.getByLabel("Area").isVisible().catch(() => false)), "Area leaked onto the concise first surface.");
+
+  await page.locator('[data-cta-id="demand-box.more-options"]').click();
+  assert(await needField.isVisible(), "Written need disappeared after opening Add details.");
+  assert(await categorySelect.isVisible(), "Need type is not reachable in Add details.");
   assert((await categorySelect.locator("option").count()) === 10, "Need type options are incomplete.");
-  assert(await page.getByRole("button", { name: "Tap to record a voice note", exact: true }).isVisible(), "Voice recorder is missing.");
-  const recorderWaveform = form.locator('[data-gsn-voice-recorder-waveform="hero"]');
-  assert(await recorderWaveform.isVisible(), "The DemandBox composer hero waveform is missing.");
-  const recorderWaveformGeometry = await recorderWaveform.evaluate((surface) => {
-    const bars = surface.querySelector('[data-gsn-audio-wave-bars="true"]');
-    const surfaceRect = surface.getBoundingClientRect();
-    const barsRect = bars?.getBoundingClientRect();
-    return {
-      state: surface.getAttribute("data-gsn-voice-recorder-waveform-state"),
-      barsWidth: Math.round(barsRect?.width || 0),
-      barsHeight: Math.round(barsRect?.height || 0),
-      centerOffset: barsRect
-        ? Math.round(Math.abs((barsRect.left + barsRect.width / 2) - (surfaceRect.left + surfaceRect.width / 2)))
-        : 999,
-    };
-  });
-  assert(recorderWaveformGeometry.state === "ready", "The DemandBox composer did not begin in its ready state.");
-  assert(recorderWaveformGeometry.barsWidth >= 180, "The DemandBox composer waveform is not visually dominant.");
-  assert(recorderWaveformGeometry.barsHeight >= 44, "The DemandBox composer waveform is too short.");
-  assert(recorderWaveformGeometry.centerOffset <= 3, "The DemandBox composer waveform is not centred.");
-  assert(await page.getByLabel("Write your need").isVisible(), "Written need field is missing.");
-  assert(await page.getByLabel("Area").isVisible(), "Area field is missing.");
+  assert(await page.getByLabel("Area").isVisible(), "Area is not reachable in Add details.");
   assert(await page.getByRole("button", { name: "Community", exact: true }).isVisible(), "Community visibility choice is missing.");
   assert(await page.getByRole("button", { name: "One person", exact: true }).isVisible(), "One person visibility choice is missing.");
   assert((await page.getByRole("button", { name: "Community", exact: true }).getAttribute("aria-pressed")) === "true", "Community visibility is not visibly selected by default.");
   const textOnlyFieldLabels = form.locator('[data-gsn-demand-field-label="text-only"]');
-  assert((await textOnlyFieldLabels.count()) === 4, "The four create-form headings are not text-only.");
+  assert((await textOnlyFieldLabels.count()) === 1, "The concise first surface must keep one task heading.");
   assert((await textOnlyFieldLabels.locator('[data-gsn-3d-icon]').count()) === 0, "A decorative field-heading icon returned.");
-  assert((await page.locator('[data-cta-id="demand-box.more-options"] [data-gsn-3d-icon]').count()) === 0, "The More options heading icon returned.");
+  assert((await page.locator('[data-cta-id="demand-box.more-options"] [data-gsn-3d-icon]').count()) === 0, "The Add details heading icon returned.");
   const createScreenshotPath = process.env.GSN_DEMAND_BOX_CREATE_SCREENSHOT_PATH?.trim();
   if (createScreenshotPath && viewport.width === 390) {
     await createShell.screenshot({ path: createScreenshotPath });
   }
-  assert(await page.getByLabel("Write your need").isVisible(), "Written details field is missing from the main composer.");
-  await page.locator('[data-cta-id="demand-box.more-options"]').click();
-  assert(await page.getByLabel("Write your need").isVisible(), "Written details disappeared after opening More options.");
   assert(await page.getByLabel("Urgency").isVisible(), "Urgency is not reachable.");
   assert(await page.getByLabel("Payment").isVisible(), "Payment preference is not reachable.");
   assert(await page.getByLabel("Proof needed").isVisible(), "Proof preference is not reachable.");
@@ -1017,20 +1007,42 @@ async function verifyViewport(browser, baseURL, viewport) {
   assert((await page.getByRole("button", { name: "One person", exact: true }).getAttribute("aria-pressed")) === "true", "One-person visibility did not become visibly selected.");
   assert(await page.getByLabel("Choose person").isVisible(), "The private person chooser did not appear.");
 
-  const createGeometry = await createCard.evaluate((card) => ({
-    noOverflow: card.scrollWidth <= card.clientWidth + 1,
-    width: Math.round(card.getBoundingClientRect().width),
-  }));
-  assert(createGeometry.noOverflow, "The premium create card overflows horizontally.");
+  const createGeometry = await createCard.evaluate((card) => {
+    card.scrollLeft = 0;
+    const cardRect = card.getBoundingClientRect();
+    const overflowing = Array.from(card.querySelectorAll("*")).map((node) => {
+      const rect = node.getBoundingClientRect();
+      return {
+        tag: node.tagName,
+        id: node.id,
+        debugId: node.getAttribute("data-debug-id"),
+        ctaId: node.getAttribute("data-cta-id"),
+        text: (node.textContent || "").trim().slice(0, 80),
+        left: Math.round(rect.left),
+        right: Math.round(rect.right),
+        width: Math.round(rect.width),
+      };
+    }).filter((item) => item.left < Math.floor(cardRect.left) - 1 || item.right > Math.ceil(cardRect.right) + 1)
+      .sort((left, right) => right.right - left.right);
+    return {
+      noOverflow: card.scrollWidth <= card.clientWidth + 1,
+      width: Math.round(cardRect.width),
+      scrollWidth: card.scrollWidth,
+      clientWidth: card.clientWidth,
+      overflowing: overflowing.slice(0, 8),
+    };
+  });
+  assert(createGeometry.noOverflow, `The premium create card overflows horizontally: ${JSON.stringify(createGeometry)}`);
   assert(createGeometry.width <= viewport.width - 24, "The premium create card is too wide for the phone viewport.");
 
   await page.getByRole("button", { name: "Community", exact: true }).click();
   await categorySelect.selectOption("Transport");
-  await page.getByLabel("Write your need").fill("Need a taxi");
-  await page.getByRole("button", { name: "Tap to record a voice note", exact: true }).click();
+  await needField.fill("Need a taxi");
+  await recordButton.click();
+  assert(await recorder.isVisible(), "The embedded voice recorder did not open after tapping the microphone.");
   assert(
-    (await recorderWaveform.getAttribute("data-gsn-voice-recorder-waveform-state")) === "recording",
-    "The composer waveform did not visibly enter its recording state."
+    (await recorder.getAttribute("data-gsn-voice-recording")) === "true",
+    "The shared composer did not enter its recording state."
   );
   const postButton = page.locator('[data-cta-id="demand-box.post"]');
   assert(await postButton.isDisabled(), "Post need stayed enabled while voice recording was active.");
@@ -1038,8 +1050,8 @@ async function verifyViewport(browser, baseURL, viewport) {
     await postButton.getByText("Stop recording first", { exact: true }).isVisible(),
     "The active recording did not explain why posting was locked."
   );
-  await page.getByRole("button", { name: "Stop recording", exact: true }).click();
-  await page.getByText("Voice message ready", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await page.getByText("Voice message ready.", { exact: true }).waitFor();
   assert(!(await postButton.isDisabled()), "Post need did not unlock after the voice file became ready.");
   await postButton.click();
   await page.waitForFunction(() => !document.querySelector('[data-gsn-demand-create-form="simple"]'));
