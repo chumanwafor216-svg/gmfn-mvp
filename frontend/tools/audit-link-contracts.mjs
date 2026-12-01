@@ -207,8 +207,8 @@ assertWholeFileNotContains(
 
 assertContains(
   "src/components/GsnInstallPrompt.tsx",
-  /return \[\s*"If you are inside WhatsApp, open this page in Safari first\.",\s*"Tap Share\.",\s*"Tap Add to Home Screen\. Old icon still cropped or blank\? Remove that shortcut and add GSN again\.",\s*\];[\s\S]*?Install and create shortcut[\s\S]*?Create shortcut[\s\S]*?Add to Desktop[\s\S]*?home screen - not All Apps[\s\S]*?Install may say unavailable[\s\S]*?Choose Create shortcut instead[\s\S]*?Show iPhone screen steps[\s\S]*?Show 3 phone steps[\s\S]*?\/gsn-app-icon-ios-180-v14\.png[\s\S]*?objectFit: "contain"/,
-  "The GSN shortcut prompt must use the real Android Chrome labels, explain the unavailable Install state in plain language, and tell participants to find GSN on the home screen rather than in All Apps."
+  /GSN_SHORTCUT_SETUP_SESSION_KEY[\s\S]*?GSN_CANONICAL_SHORTCUT_URL = "\/cover\?source=pwa"[\s\S]*?Install and create shortcut[\s\S]*?Add to Home screen[\s\S]*?Add page to[\s\S]*?Create shortcut[\s\S]*?Add to Desktop[\s\S]*?Do not open All Apps[\s\S]*?requestCanonicalShortcutSetup[\s\S]*?Open phone shortcut setup[\s\S]*?data-gsn-shortcut-home-screen-handoff="true"[\s\S]*?does not appear in All Apps[\s\S]*?Already have two GSN icons[\s\S]*?Removing a shortcut does not remove your GSN account/,
+  "The GSN shortcut prompt must route every setup through the canonical Cover URL, support varied Android browser labels, and make the home-screen-not-All-Apps handoff and duplicate cleanup unmistakable."
 );
 
 assertWholeFileNotContains(

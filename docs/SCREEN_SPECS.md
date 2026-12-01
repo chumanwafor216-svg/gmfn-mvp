@@ -141,11 +141,23 @@ Rules:
   web build must not actively trigger the native Android app-install prompt.
   Use browser home-screen/bookmark steps until a verified Android package or
   WebAPK-safe path exists.
-- Android Chrome guidance must match the browser's current pilot path: open
-  `Install and create shortcut`, choose `Create shortcut` when `Install` says
-  the app cannot be installed, then tap `Add` (shown as `Add to Desktop` on
-  some phones). Explain that this creates the intended GSN home-screen icon;
-  it does not place GSN in the phone's `All Apps` list.
+- Android guidance must cover the labels used by varied browsers and phone
+  launchers: `Install and create shortcut`, `Add to Home screen`, or
+  `Add page to`. When `Install` is unavailable, `Create shortcut` is the
+  correct pilot choice; the final phone action may say `Add` or
+  `Add to Desktop`.
+- All shared GSN shortcut prompts must move the user to the canonical
+  `/cover?source=pwa` page before asking them to use the browser menu. This
+  prevents new shortcuts created from Sign In, activation, or another deep page
+  from keeping different starting URLs. The move may use temporary session
+  state to reopen the same compact instructions, but the saved shortcut URL
+  must stay canonical and contain no user-specific data.
+- After the browser's final Add action, the prompt must visibly say to press the
+  phone Home button and swipe through home-screen pages. A browser shortcut does
+  not appear in the phone's `All Apps` / app-drawer list. If a phone already has
+  two GSN icons, explain that browser shortcuts can be added more than once and
+  that the user may long-press and remove the older or wrong shortcut without
+  removing their GSN account or app data.
 - The phone-screen shortcut should open the public entry at
   `/cover?source=pwa` first. Cover then continues to Welcome. If a valid signed-in
   session is already present, the normal public-entry guard may carry the member

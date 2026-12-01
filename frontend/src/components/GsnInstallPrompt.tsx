@@ -24,6 +24,17 @@ type InstallState = {
   installed: boolean;
 };
 
+const GSN_SHORTCUT_SETUP_SESSION_KEY = "gsn.shortcut.setup.requested";
+const GSN_CANONICAL_SHORTCUT_URL = "/cover?source=pwa";
+
+function requestCanonicalShortcutSetup(): void {
+  try {
+    window.sessionStorage?.setItem(GSN_SHORTCUT_SETUP_SESSION_KEY, "true");
+  } catch {}
+
+  window.location.assign(GSN_CANONICAL_SHORTCUT_URL);
+}
+
 function readInstallState(): InstallState {
   return {
     installed: isGsnStandaloneDisplay() || wasInstalledThisSession(),
@@ -101,15 +112,15 @@ function manualSteps(isIos: boolean): string[] {
   if (isIos) {
     return [
       "If you are inside WhatsApp, open this page in Safari first.",
-      "Tap Share.",
-      "Tap Add to Home Screen. Old icon still cropped or blank? Remove that shortcut and add GSN again.",
+      "Tap Share, then Add to Home Screen.",
+      "Tap Add, press the phone Home button, then find GSN on a home-screen page.",
     ];
   }
 
   return [
-    "Open Chrome's menu. Tap Install and create shortcut.",
-    "Tap Create shortcut, then Add. Some phones say Add to Desktop.",
-    "Go to your phone home screen - not All Apps. Swipe left or right to find GSN.",
+    "Open your browser menu. Look for Install and create shortcut, Add to Home screen, or Add page to.",
+    "If Install is unavailable, choose Create shortcut. Tap Add; some phones say Add to Desktop.",
+    "Press the phone Home button. Swipe left or right through the home-screen pages. Do not open All Apps.",
   ];
 }
 
@@ -125,6 +136,7 @@ export default function GsnInstallPrompt({
   const [state, setState] = useState<InstallState>(() => readInstallState());
   const [manualOpen, setManualOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const [returnedFromPhoneMenu, setReturnedFromPhoneMenu] = useState(false);
   const [visible, setVisible] = useState(true);
 
   useEffect(() => {
@@ -168,19 +180,84 @@ export default function GsnInstallPrompt({
   }, [autoDismissMs, manualOpen, state.installed, visible]);
 
   const isIos = useMemo(() => isIosManualInstallTarget(), []);
+  const isCanonicalShortcutSurface =
+    surface === "cover" &&
+    typeof window !== "undefined" &&
+    window.location.pathname === "/cover";
+
+  useEffect(() => {
+    if (!isCanonicalShortcutSurface) return;
+
+    try {
+      if (window.sessionStorage?.getItem(GSN_SHORTCUT_SETUP_SESSION_KEY) !== "true") {
+        return;
+      }
+      window.sessionStorage.removeItem(GSN_SHORTCUT_SETUP_SESSION_KEY);
+    } catch {
+      return;
+    }
+
+    setManualOpen(true);
+    setMessage(
+      isIos
+        ? "Create the GSN icon from this page so it always opens from the same starting place."
+        : "Create the GSN shortcut from this page so every new icon opens from the same starting place.",
+    );
+  }, [isCanonicalShortcutSurface, isIos]);
+
+  useEffect(() => {
+    if (!manualOpen || isIos || !isCanonicalShortcutSurface) return;
+
+    let leftForPhoneMenu = false;
+    const markAway = () => {
+      leftForPhoneMenu = true;
+    };
+    const showReturnHelp = () => {
+      if (!leftForPhoneMenu || document.hidden) return;
+      leftForPhoneMenu = false;
+      setReturnedFromPhoneMenu(true);
+    };
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        markAway();
+        return;
+      }
+      showReturnHelp();
+    };
+
+    window.addEventListener("blur", markAway);
+    window.addEventListener("focus", showReturnHelp);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener("blur", markAway);
+      window.removeEventListener("focus", showReturnHelp);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [isCanonicalShortcutSurface, isIos, manualOpen]);
 
   if (state.installed || !visible) return null;
 
   function handleInstall() {
+    if (!isCanonicalShortcutSurface) {
+      requestCanonicalShortcutSetup();
+      return;
+    }
+
     setManualOpen((current) => !current);
+    setReturnedFromPhoneMenu(false);
     setMessage(
       isIos
         ? "iPhone uses Safari's Share button for this. Follow these steps."
-        : "Install may say unavailable. Choose Create shortcut instead; it still adds GSN to your home screen."
+        : "Install may say unavailable. Create shortcut is the correct choice for this GSN pilot.",
     );
   }
 
-  const label = isIos ? "Show iPhone screen steps" : "Show 3 phone steps";
+  const label = !isCanonicalShortcutSurface
+    ? "Open phone shortcut setup"
+    : isIos
+      ? "Show iPhone screen steps"
+      : "Show 3 phone steps";
   const describedBy = `gsn-install-${surface.replace(/[^a-z0-9-]+/gi, "-")}`;
   const steps = manualSteps(isIos);
   const collapsedTitleIncludesSteps = /\b3\s+steps\b/i.test(title);
@@ -373,6 +450,38 @@ export default function GsnInstallPrompt({
               <li key={step}>{step}</li>
             ))}
           </ol>
+          <div
+            data-gsn-shortcut-home-screen-handoff="true"
+            style={{
+              marginTop: 10,
+              borderRadius: 12,
+              border: "1px solid rgba(243,208,106,0.34)",
+              background:
+                tone === "dark" ? "rgba(8,31,52,0.88)" : "rgba(255,248,218,0.92)",
+              padding: compact ? "10px" : "11px 12px",
+              display: "grid",
+              gap: 5,
+            }}
+          >
+            <strong
+              style={{
+                color: tone === "dark" ? "#F3D06A" : "#7A4B00",
+                fontSize: compact ? 12.5 : 13.2,
+                lineHeight: 1.25,
+              }}
+            >
+              {returnedFromPhoneMenu
+                ? "Shortcut added? Press Home now."
+                : "Find GSN in the right place"}
+            </strong>
+            <span style={helperTextStyle(tone, compact)}>
+              A browser shortcut appears on a home-screen page. It does not appear in All Apps.
+            </span>
+            <span style={helperTextStyle(tone, compact)}>
+              Already have two GSN icons? Long-press and remove the older or wrong one, then keep
+              the fresh icon. Removing a shortcut does not remove your GSN account.
+            </span>
+          </div>
         </div>
       ) : null}
     </section>

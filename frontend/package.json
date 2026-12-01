@@ -20,6 +20,8 @@
     "print:combined-local-batch-stage-plan": "node tools/print-combined-local-batch-stage-plan.mjs",
     "audit:link-contracts": "node tools/audit-link-contracts.mjs",
     "audit:pwa-boot-recovery": "node tools/audit-pwa-boot-recovery.mjs",
+    "audit:android-home-shortcut": "node tools/audit-android-home-shortcut-resilience.mjs",
+    "smoke:android-home-shortcut": "node tools/smoke-android-home-shortcut-resilience.mjs",
     "audit:entry-auth": "node tools/audit-entry-auth-contracts.mjs",
     "test:authenticated-return-target": "node tools/test-authenticated-return-target.mjs",
     "audit:route-fallthrough": "node tools/audit-route-fallthrough.mjs",
