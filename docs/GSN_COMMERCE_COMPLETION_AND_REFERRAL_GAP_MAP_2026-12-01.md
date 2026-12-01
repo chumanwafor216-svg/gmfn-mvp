@@ -11,8 +11,8 @@ The correct direction is therefore:
 1. keep one Demand Box request, one private conversation and one Trade Record;
 2. show one role-aware next action inside that conversation;
 3. reuse the existing protected-trade events instead of inventing a parallel completion flow;
-4. finish with a truthful outcome state;
-5. offer an optional referral/share action only after the buyer confirms receipt;
+4. finish with truthful but separate fulfilment and payment-settlement states;
+5. offer an optional referral/share action only after the buyer confirms receipt and any deferred-credit balance is seller-acknowledged as paid;
 6. preserve problem, not-received and dispute paths without presenting them as equal primary actions.
 
 ## Merchant Verification scope correction
@@ -64,9 +64,16 @@ This spine records evidence. It is not escrow, bank confirmation, a delivery gua
 | 7. Buyer records outcome | “Did I receive what was agreed?” | `receipt.confirmed`, `receipt.not_received` and dispute events exist. Marketplace already exposes `Received and OK`, `Not received` and `Open issue`. | Buyer may have to find Marketplace or another Trade Record surface. No obvious final conversation prompt. | No mutual completion evidence; unresolved problems remain invisible. | When release is recorded, show one buyer card in the conversation: primary `Received and OK`; secondary disclosure for `Not received` or `Report a problem`. | P0 UX |
 | 8. Close and show truth | “Is this finished, and what does GSN know?” | Backend derives `MUTUALLY_CONFIRMED`, provider-reported, requester-reported, not-received, disputed, cancelled and in-progress outcomes. The private conversation now uses that derived evidence as the sole authority for final wording. | Physical proof with legacy/inconsistent records is pending. A raw `received` or `closed` status now warns that completion is not mutually confirmed instead of claiming success. | GSN could still confuse users if old records do not carry complete evidence or if a constrained phone fails to refresh the derived outcome. | Preserve the evidence-derived final card. Never restore a raw-status fallback for mutual completion; test old records, two phones and a low-end Android device. | P0 implemented; proof pending |
 | 9. Trust result | “Did this create trustworthy evidence?” | Every protected-trade event logs a TrustEvent; derived outcome uses seller and buyer actor provenance. The private printable/shareable GSN document now uses that derived outcome, separates seller evidence from buyer evidence and states that it creates no TrustSlip, rating, score, endorsement or guarantee. | Physical print/share proof and legacy-record proof are still pending. An old or incomplete record must remain visibly unconfirmed rather than being upgraded by raw lifecycle status. | Misleading trust claims or an official-looking document that overstates completion. | Preserve the neutral GSN Transaction Outcome Record title for final states. Only MUTUALLY_CONFIRMED may say both sides recorded completion, and even then it remains evidence of participant statements rather than a GSN guarantee. | P0 implemented; proof pending |
-| 10. Referral/share | "Can I help another person find this seller?" | After mutually confirmed completion, the buyer now receives an optional in-conversation `Share this Shop`, linked-product alternative and `Not now`, using the existing public links and phone share sheet/copy fallback. | Physical two-phone proof is still required; no recommendation or referral record exists. | Sharing could still be misunderstood as endorsement if the bounded copy is changed later. | Keep the current action buyer-only, post-receipt and suppressed for problems. Do not add `Recommend this seller` without a separate explicit consent and withdrawal contract. | P1 implemented; proof pending |
+| 9a. Settle deferred credit | "The goods arrived; has the later payment been settled?" | The existing direct-seller payment reference, buyer `payment.claimed` and seller `payment.received` events now continue after fulfilment. Backend derives settlement separately from fulfilment. | Physical two-phone proof is pending. | Unpaid credit can look finished, and a positive Shop share can appear before repayment. | After credit fulfilment: seller sends payment details, buyer records payment, seller acknowledges receipt. Keep fulfilment confirmed while showing `payment still due`, `payment reported`, or `settled`. | P0 implemented; proof pending |
+| 10. Referral/share | "Can I help another person find this seller?" | After mutually confirmed fulfilment and seller-acknowledged payment settlement, the buyer receives an optional in-conversation `Share this Shop`, linked-product alternative and `Not now`, using the existing public links and phone share sheet/copy fallback. | Physical two-phone proof is still required; no recommendation or referral record exists. | Sharing could still be misunderstood as endorsement, or appear while deferred credit remains unpaid, if the gate is weakened. | Keep the current action buyer-only, post-receipt, financially settled and suppressed for problems. Do not add `Recommend this seller` without a separate explicit consent and withdrawal contract. | P1 implemented; proof pending |
 | 11. Ordinary unlisted offer | “The seller can help me, but there is no listed product.” | After a seller response and buyer reply, the selected seller can issue one request-bound Trade Record using the canonical private response. Product and Shop remain optional, participant checks remain server-owned, and retries reuse the same source-response identity. | Physical two-phone proof is pending. | A stale or mismatched conversation could still confuse users if recovery proof fails. | Preserve the implemented request/participants/source-response binding and never invent a fake product or Shop. | P0 implemented; proof pending |
 | 12. Interruption and sync | “What happens if my phone closes or the network fails?” | Conversation polls every four seconds while visible and refreshes on focus/visibility change. Existing request identities and stage checks reject invalid transitions. | Exact next-action restoration after browser kill, slow network and duplicate taps is not yet physically proven. No push guarantee should be claimed. | Duplicate action, stale stage, or users repeating payment/release. | Derive the next action from the saved Trade Record on every open; disable while saving; treat network uncertainty as “check status before repeating”. | P0 proof |
+
+### Stage 7a deferred-credit settlement correction - branch only
+
+Seller release plus buyer receipt now records mutual fulfilment without erasing the unpaid balance. The backend exposes a separate settlement state: `PAYMENT_DUE`, `PAYMENT_REPORTED`, or `SETTLED`, plus a direct `is_financially_settled` flag.
+
+The same private conversation continues after credit fulfilment. The seller sends the existing saved account details and shared payment code, the buyer records `I have paid`, and the seller records `Confirm payment received`. The GSN document shows fulfilment and settlement separately. The optional Shop/product share finish remains hidden until both mutual fulfilment and seller-acknowledged payment settlement exist. GSN still does not hold money, inspect bank accounts, independently verify transfer, or guarantee repayment.
 
 ### Stage 0 code correction - branch only
 
@@ -167,13 +174,13 @@ The secondary path may expose `Request changes`, `Payment issue`, `Release pause
 
 The first safe referral implementation should be sharing, not automatic endorsement.
 
-After `receipt.confirmed` and a mutually confirmed outcome:
+After `receipt.confirmed`, a mutually confirmed fulfilment outcome and seller-acknowledged payment settlement:
 
 - primary optional action: `Share this Shop`;
 - alternative when a product/service is present: `Share this product/service`;
 - dismiss action: `Not now`;
 - prefilled text may say the member found the Shop through GSN, but must not state that GSN guarantees or endorses the seller;
-- no referral should be created from seller release alone;
+- no referral should be created from seller release, buyer receipt or unpaid deferred credit alone;
 - no recommendation should be inferred from silence;
 - disputes and `not_received` must suppress the positive referral prompt.
 
@@ -189,7 +196,8 @@ The detailed implementation contract for the ordinary unlisted-offer gap is reco
 2. Render release, receipt and problem actions in `DemandResponsePanel`.
 3. Keep paid fulfilment in the exact conversation; use TrustSlip verification only for release-before-payment risk and return to the same Trade Record.
 4. Show the derived final outcome in the conversation.
-5. Preserve one primary action and collapse exceptions.
+5. Continue deferred credit through payment details, buyer report and seller acknowledgement after fulfilment.
+6. Preserve one primary action and collapse exceptions.
 
 ### P0 — Support unlisted goods and services safely (implemented; physical proof pending)
 
@@ -201,7 +209,7 @@ The detailed implementation contract for the ordinary unlisted-offer gap is reco
 ### P1 - Add the optional referral finish (implemented; physical proof pending)
 
 1. Reuse existing Shop/product sharing.
-2. Trigger only after mutually confirmed completion.
+2. Trigger only after mutually confirmed fulfilment and seller-acknowledged payment settlement.
 3. Record no endorsement; a future recommendation action still requires a separate explicit consent contract.
 
 ## Acceptance and recovery matrix
@@ -211,7 +219,7 @@ Each scenario must be completed on two separate signed-in phones. At least one f
 | Scenario | Required proof |
 |---|---|
 | Listed product, immediate payment | Both phones reopen the same request; agreement, payment, release and receipt finish without searching another large page. |
-| Listed product, deferred credit | Buyer can share one signed Merchant Verification desk in the private conversation; seller can review current evidence and record tracking there; Trade Record release remains blocked until the seller explicitly accepts the release-before-payment risk; no false payment-received claim appears. |
+| Listed product, deferred credit | Buyer can share one signed Merchant Verification desk in the private conversation; seller can review current evidence and record tracking there; release remains blocked until the seller accepts the risk; after receipt the same conversation says payment remains due, then supports seller details, buyer payment report and seller acknowledgement without false bank verification. |
 | Unlisted service | Seller can issue a request-bound agreement without creating a fake Shop product; buyer can accept and both can finish. |
 | Buyer requests amendment | Seller sees the requested change, reissues once, and the buyer returns to one current agreement. |
 | Missing seller bank details | Seller fixes details and returns to the same conversation; buyer does not receive incomplete instructions. |
@@ -219,7 +227,8 @@ Each scenario must be completed on two separate signed-in phones. At least one f
 | Seller release | Seller sees one `Released / done` action after fulfilment and buyer sees the receipt action after refresh. |
 | Not received | Buyer records `Not received`; positive referral is suppressed; both phones show the problem state. |
 | Dispute | Issue stays attached to the same Trade Record; no success state is shown until evidence supports it. |
-| Mutual completion | Seller release plus buyer receipt produces `MUTUALLY_CONFIRMED`; both phones show finished. |
+| Mutual fulfilment on credit | Seller release plus buyer receipt produces `MUTUALLY_CONFIRMED`, but both phones still show payment due until the seller acknowledges payment. |
+| Deferred-credit settlement | After fulfilment, seller sends the existing shared payment code, buyer records payment, seller acknowledges receipt, and only then the record shows settled and permits the optional share finish. |
 | Browser killed at every stage | Reopen restores the exact stage and one valid next action. |
 | Network lost after tap | Reopen checks saved state before offering the same action again. |
 | Double tap | One transition is recorded; duplicate or invalid transition is safely rejected and explained. |
@@ -237,12 +246,15 @@ It is closed only when:
 - dispatch or service fulfilment returns to the exact conversation;
 - release and receipt are recorded there;
 - the final state distinguishes mutual completion from one-sided reporting, closure and dispute;
+- deferred-credit fulfilment remains distinct from payment settlement;
 - an interrupted session resumes accurately;
 - an unlisted service can use the protected path safely;
 - referral remains optional, explicit and truthful;
 - two-phone and low-end Android evidence is recorded.
 
 ## Unabated truth
+
+**Current settlement correction:** agreement, payment, release, receipt, deferred-credit settlement and final outcome now stay in the private conversation. Fulfilment and settlement are separate: buyer receipt does not erase an unpaid credit balance, and the optional Shop share stays hidden until seller-acknowledged payment. This is code-connected but still requires two-phone and low-end Android proof.
 
 **Current branch correction:** agreement, payment, release, receipt and final outcome now stay in the private conversation, with saved-state recovery and duplicate-safe retry handling. The remaining weakness is physical proof: browser-kill recovery, slow-network replay, simultaneous first-create behavior, two real phones and a low-end Android device still need recorded evidence. Until that proof exists, the journey is code-connected but not fully production-proven.
 

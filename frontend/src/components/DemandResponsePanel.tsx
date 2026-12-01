@@ -240,6 +240,12 @@ function tradeConversationStage(input: {
 
   const status = String(input.trade.status || "").trim().toLowerCase();
   const outcome = String(input.trade.derived_outcome_state || "").trim().toUpperCase();
+  const settlement = String(input.trade.derived_settlement_state || "").trim().toUpperCase();
+  if (outcome === "MUTUALLY_CONFIRMED" && input.paymentTiming === "deferred_credit") {
+    if (settlement === "SETTLED") return "Finished and payment settled";
+    if (settlement === "PAYMENT_REPORTED") return "Seller to confirm payment";
+    return "Payment still due";
+  }
   if (outcome === "MUTUALLY_CONFIRMED") return "Finished by both sides";
   if (outcome === "NOT_RECEIVED") return "Not received reported";
   if (outcome === "DISPUTED") return "Issue open";
@@ -272,7 +278,7 @@ function tradeConversationStage(input: {
 }
 
 type TradeFinalOutcomePresentation = {
-  key: "mutually-confirmed" | "problem-recorded" | "cancelled" | "evidence-incomplete";
+  key: "mutually-confirmed" | "payment-due" | "payment-reported" | "problem-recorded" | "cancelled" | "evidence-incomplete";
   text: string;
   background: string;
   color: string;
@@ -281,11 +287,31 @@ type TradeFinalOutcomePresentation = {
 function tradeFinalOutcomePresentation(trade: ProtectedTradeRecord | null): TradeFinalOutcomePresentation | null {
   const status = String(trade?.status || "").trim().toLowerCase();
   const outcome = String(trade?.derived_outcome_state || "").trim().toUpperCase();
+  const settlement = String(trade?.derived_settlement_state || "").trim().toUpperCase();
+  const deferredCredit = trade?.meta?.payment_timing === "deferred_credit" || trade?.meta?.deferred_credit === true;
 
   if (outcome === "MUTUALLY_CONFIRMED") {
+    if (deferredCredit && settlement === "PAYMENT_REPORTED") {
+      return {
+        key: "payment-reported",
+        text: "Delivery or work is confirmed. The buyer reported payment; the seller still needs to confirm receiving it.",
+        background: "#FFF7E8",
+        color: "#8A4B08",
+      };
+    }
+    if (deferredCredit && settlement !== "SETTLED") {
+      return {
+        key: "payment-due",
+        text: "Delivery or work is confirmed, but payment is still due. This credit transaction is not settled.",
+        background: "#FFF7E8",
+        color: "#8A4B08",
+      };
+    }
     return {
       key: "mutually-confirmed",
-      text: "Both sides recorded completion. This is evidence of their statements, not a GSN guarantee.",
+      text: deferredCredit
+        ? "Both sides recorded fulfilment, and the seller acknowledged payment. GSN did not independently verify the transfer."
+        : "Both sides recorded completion. This is evidence of their statements, not a GSN guarantee.",
       background: "#EAF8EF",
       color: "#17663D",
     };
@@ -880,6 +906,7 @@ export default function DemandResponsePanel({
     activePeerUserId
   );
   const matchedDerivedOutcome = String(matchedProtectedTrade?.derived_outcome_state || "").toUpperCase();
+  const matchedSettlementState = String(matchedProtectedTrade?.derived_settlement_state || "").toUpperCase();
   const matchedFinalOutcome = tradeFinalOutcomePresentation(matchedProtectedTrade);
   const tradeAgreementAccepted = [
     "agreed",
@@ -899,8 +926,16 @@ export default function DemandResponsePanel({
   const creditRiskAccepted = matchedTradeStatus === "credit_risk_accepted";
   const fulfilmentReady =
     matchedTradeStatus === "payment_received" || creditRiskAccepted;
-  const fulfilmentRecorded = ["released", "received", "not_received", "disputed"].includes(matchedTradeStatus);
+  const fulfilmentRecorded = ["released", "received", "not_received", "disputed"].includes(matchedTradeStatus)
+    || ["MUTUALLY_CONFIRMED", "PROVIDER_REPORTED_COMPLETED", "REQUESTER_REPORTED_RECEIVED"].includes(matchedDerivedOutcome);
   const mutuallyConfirmed = matchedDerivedOutcome === "MUTUALLY_CONFIRMED";
+  const financiallySettled = matchedProtectedTrade?.is_financially_settled === true
+    || matchedSettlementState === "SETTLED"
+    || matchedPaymentStatus === "seller_confirmed_received";
+  const deferredSettlementPending = matchedPaymentTiming === "deferred_credit"
+    && mutuallyConfirmed
+    && !financiallySettled;
+  const completionShareReady = mutuallyConfirmed && financiallySettled;
   const matchedPendingTradeConversationNotice = pendingTradeConversationNotices.find(
     (notice) => Number(notice.tradeId) === Number(matchedProtectedTrade?.id || 0)
   ) || null;
@@ -984,8 +1019,8 @@ export default function DemandResponsePanel({
 
   async function shareCompletedTrade(kind: "shop" | "product") {
     const url = kind === "product" ? completedProductShareUrl : completedShopShareUrl;
-    if (!url || !isOwner || !mutuallyConfirmed) {
-      setError("A completed buyer Trade Record and a public Shop link are required before sharing.");
+    if (!url || !isOwner || !completionShareReady) {
+      setError("A completed and settled buyer Trade Record and a public Shop link are required before sharing.");
       return;
     }
     if (sharingCompletionReferral) return;
@@ -2865,7 +2900,9 @@ export default function DemandResponsePanel({
                           ? "The buyer requested changes. Agree the correction here, then reissue the agreement."
                           : "Waiting for the buyer to accept the agreement."}
                       </div>
-                    ) : tradeAgreementAccepted && matchedPaymentTiming === "pay_now" && !["claimed", "seller_confirmed_received"].includes(matchedPaymentStatus) && !fulfilmentRecorded ? (
+                    ) : tradeAgreementAccepted && !["claimed", "seller_confirmed_received"].includes(matchedPaymentStatus) && (
+                      (matchedPaymentTiming === "pay_now" && !fulfilmentRecorded) || deferredSettlementPending
+                    ) ? (
                       <SecondaryButton
                         type="button"
                         onClick={() => void sendSellerPaymentDetails()}
@@ -2981,7 +3018,7 @@ export default function DemandResponsePanel({
                   </div>
                 ) : matchedProtectedTrade?.id && isOwner ? (
                   <div data-gsn-demand-commerce-next-action="buyer" style={{ display: "grid", gap: 7 }}>
-                    {matchedPaymentTiming === "pay_now" && tradeAgreementAccepted && matchedPaymentStatus === "instruction_added" && matchedPaymentReference ? (
+                    {(matchedPaymentTiming === "pay_now" || deferredSettlementPending) && tradeAgreementAccepted && matchedPaymentStatus === "instruction_added" && matchedPaymentReference ? (
                       <PrimaryButton
                         type="button"
                         onClick={() => void recordProtectedTradeStage("payment.claimed", "Buyer recorded that payment was sent or handed to the seller using the shared payment code.", `Payment sent for ${matchedTradeCode} using code ${matchedPaymentReference}. Seller confirmation is still required.`)}
@@ -2993,6 +3030,8 @@ export default function DemandResponsePanel({
                       >I have paid</PrimaryButton>
                     ) : matchedPaymentTiming === "pay_now" && tradeAgreementAccepted && !["claimed", "seller_confirmed_received"].includes(matchedPaymentStatus) && !fulfilmentRecorded ? (
                       <div style={{ color: "#587087", fontSize: 11.5, lineHeight: 1.4 }}>Waiting for the seller to send bank details with the shared payment code.</div>
+                    ) : deferredSettlementPending && matchedPaymentStatus !== "claimed" && !matchedPaymentReference ? (
+                      <div style={{ color: "#8A4B08", fontSize: 11.5, fontWeight: 900, lineHeight: 1.4 }}>Delivery or work is confirmed. Waiting for the seller to send payment details for the credit balance.</div>
                     ) : null}
                     {deferredCreditAccepted && ["agreed", "payment_instructed", "release_pending"].includes(matchedTradeStatus) ? (
                       <div data-gsn-demand-credit-desk="buyer-share" style={{ display: "grid", gap: 7 }}>
@@ -3040,7 +3079,7 @@ export default function DemandResponsePanel({
                         </details>
                       </div>
                     ) : null}
-                    {mutuallyConfirmed && completedShopShareUrl && !completionReferralDismissed ? (
+                    {completionShareReady && completedShopShareUrl && !completionReferralDismissed ? (
                       <div data-gsn-demand-referral-finish="available" style={{ display: "grid", gap: 7, padding: 10, borderRadius: 13, background: "#F4F8FF", border: "1px solid rgba(11,108,227,0.2)" }}>
                         <strong style={{ color: "#0B1F33", fontSize: 12.5 }}>Share this Shop if it may help someone</strong>
                         <span style={{ color: "#587087", fontSize: 11, lineHeight: 1.4 }}>Optional. This shares the public Shop after both sides recorded completion. It is not a rating, recommendation, or GSN endorsement.</span>

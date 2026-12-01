@@ -7850,6 +7850,12 @@ export type ProtectedTradeRecord = {
   has_unresolved_dispute?: boolean;
   has_resolved_dispute_history?: boolean;
   derived_outcome_boundary_note?: string | null;
+  derived_settlement_state?: string | null;
+  derived_settlement_label?: string | null;
+  settlement_evidence_basis?: string[];
+  is_financially_settled?: boolean;
+  payment_due_after_fulfilment?: boolean;
+  derived_settlement_boundary_note?: string | null;
   events?: ProtectedTradeEventRecord[];
   boundary_note?: string | null;
 };

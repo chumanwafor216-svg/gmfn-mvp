@@ -327,10 +327,83 @@ def test_deferred_credit_requires_seller_risk_acceptance_before_release(
         assert detail["status"] == "received"
         assert detail["payment_status"] == "not_started"
         assert detail["derived_outcome_state"] == "MUTUALLY_CONFIRMED"
+        assert detail["derived_settlement_state"] == "PAYMENT_DUE"
+        assert detail["derived_settlement_label"] == "Fulfilment confirmed; payment still due"
+        assert detail["is_financially_settled"] is False
+        assert detail["payment_due_after_fulfilment"] is True
         assert [event["event_type"] for event in detail["events"]][-3:] == [
             "protected_trade.credit.risk_accepted",
             "protected_trade.release.recorded",
             "protected_trade.receipt.confirmed",
+        ]
+
+        destination = (
+            db.query(UserPayoutDestination)
+            .filter(UserPayoutDestination.user_id == 1)
+            .first()
+        )
+        if destination is None:
+            destination = UserPayoutDestination(
+                user_id=1,
+                destination_name="Deferred Credit Seller",
+                bank_name="Test Bank",
+                account_number="12345678",
+                country="NG",
+                currency="NGN",
+                verification_status="recorded",
+            )
+            db.add(destination)
+            db.commit()
+
+        payment_details = create_or_get_seller_payment_reference(
+            db,
+            trade=trade,
+            current_user=seller,
+        )
+        assert payment_details["payment_reference"].startswith("GSNTP")
+        assert trade.status == "payment_instructed"
+
+        add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="payment.claimed",
+                note="Buyer reported paying the credit balance.",
+                meta={"payment_reference": payment_details["payment_reference"]},
+            ),
+            current_user=buyer,
+        )
+        reported = trade_to_dict(trade)
+        assert reported["derived_outcome_state"] == "MUTUALLY_CONFIRMED"
+        assert reported["derived_settlement_state"] == "PAYMENT_REPORTED"
+        assert reported["is_financially_settled"] is False
+        assert reported["payment_due_after_fulfilment"] is True
+
+        add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="payment.received",
+                note="Seller acknowledged receiving the credit payment.",
+                meta={"payment_reference": payment_details["payment_reference"]},
+            ),
+            current_user=seller,
+        )
+        settled_events = (
+            db.query(ProtectedTradeEvent)
+            .filter(ProtectedTradeEvent.trade_id == trade_id)
+            .order_by(ProtectedTradeEvent.id.asc())
+            .all()
+        )
+        settled = trade_to_dict(trade, events=settled_events)
+        assert settled["derived_outcome_state"] == "MUTUALLY_CONFIRMED"
+        assert settled["derived_settlement_state"] == "SETTLED"
+        assert settled["is_financially_settled"] is True
+        assert settled["payment_due_after_fulfilment"] is False
+        assert [event["event_type"] for event in settled["events"]][-3:] == [
+            "protected_trade.payment.instruction_added",
+            "protected_trade.payment.claimed",
+            "protected_trade.payment.received",
         ]
 
 

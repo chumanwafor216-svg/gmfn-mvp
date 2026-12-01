@@ -218,5 +218,11 @@ class ProtectedTradeOut(BaseModel):
     has_unresolved_dispute: bool = False
     has_resolved_dispute_history: bool = False
     derived_outcome_boundary_note: Optional[str] = None
+    derived_settlement_state: str = "NOT_STARTED"
+    derived_settlement_label: str = "No payment step recorded"
+    settlement_evidence_basis: List[str] = Field(default_factory=list)
+    is_financially_settled: bool = False
+    payment_due_after_fulfilment: bool = False
+    derived_settlement_boundary_note: Optional[str] = None
     events: List[ProtectedTradeEventOut] = Field(default_factory=list)
     boundary_note: str

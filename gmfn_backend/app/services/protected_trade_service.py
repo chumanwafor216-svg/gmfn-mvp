@@ -38,6 +38,10 @@ PROTECTED_TRADE_PAYMENT_BOUNDARY_NOTE = (
     "Direct seller transfer reference only. GSN does not hold the money, inspect "
     "the seller's bank account, or automatically confirm receipt."
 )
+DERIVED_SETTLEMENT_BOUNDARY_NOTE = (
+    "Derived from participant-recorded payment steps. GSN does not hold the money, "
+    "inspect either bank account, or independently verify a transfer."
+)
 
 TERMINAL_STATUSES = {"closed", "cancelled"}
 TRADE_EVENT_PREFIX = "protected_trade."
@@ -580,6 +584,71 @@ def derive_protected_trade_outcome(
         "derived_outcome_boundary_note": DERIVED_OUTCOME_BOUNDARY_NOTE,
     }
 
+
+def derive_protected_trade_settlement(trade: ProtectedTradeRecord) -> Dict[str, Any]:
+    """Return payment-settlement truth without changing fulfilment evidence."""
+
+    status = _trade_state_value(trade, "status")
+    payment_status = _trade_state_value(trade, "payment_status")
+    release_status = _trade_state_value(trade, "release_status")
+    receipt_status = _trade_state_value(trade, "receipt_status")
+    trade_meta = trade.meta if isinstance(trade.meta, dict) else {}
+    deferred_credit = bool(trade_meta.get("deferred_credit")) or (
+        _safe_str(trade_meta.get("payment_timing")).lower() == "deferred_credit"
+    )
+    fulfilment_recorded = (
+        release_status in RELEASE_RECORDED_VALUES
+        and receipt_status in RECEIPT_CONFIRMED_VALUES
+    )
+
+    state = "NOT_STARTED"
+    label = "No payment step recorded"
+    evidence_basis: list[str] = []
+    is_financially_settled = False
+
+    if status in CANCELLED_TRADE_VALUES:
+        state = "CANCELLED"
+        label = "Transaction cancelled"
+    elif payment_status == "seller_confirmed_received":
+        state = "SETTLED"
+        label = "Seller acknowledged payment received"
+        evidence_basis.append("seller acknowledgement of payment is recorded")
+        is_financially_settled = True
+    elif payment_status in {"claimed", "under_review", "recorded_not_bank_confirmed"}:
+        state = "PAYMENT_REPORTED"
+        label = "Buyer reported payment; seller acknowledgement required"
+        evidence_basis.append("buyer-reported payment is recorded")
+    elif payment_status == "instruction_added":
+        state = "PAYMENT_DUE"
+        label = (
+            "Fulfilment confirmed; payment still due"
+            if deferred_credit and fulfilment_recorded
+            else "Payment details shared; payment still due"
+        )
+        evidence_basis.append("seller payment details and shared payment code are recorded")
+    elif deferred_credit:
+        state = "PAYMENT_DUE"
+        label = (
+            "Fulfilment confirmed; payment still due"
+            if fulfilment_recorded
+            else "Deferred payment remains due"
+        )
+        evidence_basis.append("release-before-payment terms are recorded")
+    elif status in TERMS_ACCEPTED_STATUSES:
+        state = "PAYMENT_DUE"
+        label = "Payment is due"
+
+    return {
+        "derived_settlement_state": state,
+        "derived_settlement_label": label,
+        "settlement_evidence_basis": evidence_basis,
+        "is_financially_settled": is_financially_settled,
+        "payment_due_after_fulfilment": bool(
+            deferred_credit and fulfilment_recorded and not is_financially_settled
+        ),
+        "derived_settlement_boundary_note": DERIVED_SETTLEMENT_BOUNDARY_NOTE,
+    }
+
 def trade_to_dict(
     trade: ProtectedTradeRecord,
     *,
@@ -587,6 +656,7 @@ def trade_to_dict(
 ) -> Dict[str, Any]:
     event_rows = list(events or [])
     derived_outcome = derive_protected_trade_outcome(trade, events=event_rows)
+    derived_settlement = derive_protected_trade_settlement(trade)
     return {
         "id": int(trade.id),
         "trade_code": trade.trade_code,
@@ -616,6 +686,7 @@ def trade_to_dict(
         "updated_at": trade.updated_at,
         "closed_at": trade.closed_at,
         **derived_outcome,
+        **derived_settlement,
         "events": [event_to_dict(event) for event in event_rows],
         "boundary_note": BOUNDARY_NOTE,
     }
@@ -796,14 +867,25 @@ def add_trade_event(
         raise ValueError("This Trade Record agreement is not awaiting the buyer's decision")
     if event_key == "terms.reissued" and old_status != "amendment_requested":
         raise ValueError("The seller can reissue terms only after the buyer requests changes")
-    if event_key == "payment.claimed" and old_status != "payment_instructed":
-        raise ValueError(
-            "The buyer can record payment only after the seller sends bank details with a payment code"
-        )
-    if event_key == "payment.received" and old_status not in {"payment_claimed", "payment_under_review"}:
-        raise ValueError("The seller can acknowledge payment only after the buyer records it as sent")
     trade_meta = trade.meta if isinstance(trade.meta, dict) else {}
     deferred_credit = bool(trade_meta.get("deferred_credit"))
+    if event_key == "payment.claimed":
+        payment_instruction_still_applies = (
+            deferred_credit
+            and _safe_str(trade.payment_status).lower() == "instruction_added"
+            and old_status in {
+                "credit_risk_accepted",
+                "release_pending",
+                "released",
+                "received",
+            }
+        )
+        if old_status != "payment_instructed" and not payment_instruction_still_applies:
+            raise ValueError(
+                "The buyer can record payment only after the seller sends bank details with a payment code"
+            )
+    if event_key == "payment.received" and old_status not in {"payment_claimed", "payment_under_review"}:
+        raise ValueError("The seller can acknowledge payment only after the buyer records it as sent")
     if event_key == "credit.risk_accepted":
         event_meta = payload.meta if isinstance(payload.meta, dict) else {}
         if not deferred_credit:

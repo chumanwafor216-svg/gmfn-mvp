@@ -41,6 +41,8 @@ type TradeOutcomeEvidence = {
 function tradeOutcomeEvidence(trade: ProtectedTradeRecord): TradeOutcomeEvidence {
   const status = String(trade.status || "").trim().toLowerCase();
   const state = String(trade.derived_outcome_state || "UNCONFIRMED").trim().toUpperCase() || "UNCONFIRMED";
+  const settlementState = String(trade.derived_settlement_state || "").trim().toUpperCase();
+  const deferredCredit = trade.meta?.payment_timing === "deferred_credit" || trade.meta?.deferred_credit === true;
   const sellerReleaseRecorded = trade.has_provider_release_event === true
     || ["MUTUALLY_CONFIRMED", "PROVIDER_REPORTED_COMPLETED"].includes(state);
   const buyerReceiptRecorded = ["MUTUALLY_CONFIRMED", "REQUESTER_REPORTED_RECEIVED"].includes(state);
@@ -51,7 +53,9 @@ function tradeOutcomeEvidence(trade: ProtectedTradeRecord): TradeOutcomeEvidence
     ? "This record has a final status, but GSN does not have evidence that both sides completed. Completion is not mutually confirmed."
     : "This transaction is still in progress. Completion is not mutually confirmed.";
   if (state === "MUTUALLY_CONFIRMED") {
-    label = "Both sides recorded completion. This is evidence of their statements, not a GSN guarantee.";
+    label = deferredCredit && settlementState !== "SETTLED"
+      ? "Both sides recorded fulfilment. Deferred payment remains due, so the credit transaction is not settled."
+      : "Both sides recorded completion. This is evidence of their statements, not a GSN guarantee.";
   } else if (state === "PROVIDER_REPORTED_COMPLETED") {
     label = "The seller recorded release or completion, but the buyer has not confirmed receipt. Completion is not mutually confirmed.";
   } else if (state === "REQUESTER_REPORTED_RECEIVED") {
@@ -111,7 +115,9 @@ function recordStage(trade: ProtectedTradeRecord): {
     title = "GSN Dispatch Record";
   }
   if (outcome.isFinal || receiptStatus === "confirmed") {
-    title = "GSN Transaction Outcome Record";
+    title = deferredCredit && outcome.state === "MUTUALLY_CONFIRMED" && trade.is_financially_settled !== true
+      ? "GSN Fulfilment Outcome Record"
+      : "GSN Transaction Outcome Record";
   }
 
   let payment = deferredCredit
@@ -170,6 +176,7 @@ function buildRecordText(
     `Fulfilment: ${fulfilment}`,
     `Terms: ${clean(trade.terms_summary)}`,
     `Payment state: ${stage.payment}`,
+    `Settlement state: ${clean(trade.derived_settlement_label, "Settlement not recorded")}`,
     "Privacy: This copy contains the transaction record only. The private conversation and seller bank details are not included.",
     `Trust boundary: ${stage.outcome.boundary}`,
     "Limitation: Recorded by GSN from participant-confirmed actions. This is not escrow, independent bank verification, or automatic proof of delivery.",

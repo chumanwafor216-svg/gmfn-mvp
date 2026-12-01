@@ -1,3 +1,13 @@
+# 2026-12-01 - Deferred-credit settlement after fulfilment (branch only, not deployed)
+
+- Closed the next mapped commerce gap without adding a page or payment engine. Deferred-credit seller release plus buyer receipt remains `MUTUALLY_CONFIRMED` fulfilment evidence, but now carries a separate settlement state: `PAYMENT_DUE`, `PAYMENT_REPORTED`, or `SETTLED`.
+- After credit fulfilment, the same private Demand Box conversation continues through the existing seller-direct payment reference: seller sends saved account details and the shared code, buyer records `I have paid`, and seller records `Confirm payment received`.
+- The conversation and private GSN document now say when fulfilment is confirmed but payment is still due. Buyer-reported payment remains distinct from seller acknowledgement, and neither claims independent bank verification.
+- The optional Shop/product share finish now requires both mutual fulfilment and financial settlement, preventing an unpaid credit transaction from being presented as fully finished.
+- Backend regression coverage proves the sequence from credit receipt through payment due, buyer report and seller acknowledgement while preserving the original fulfilment evidence. The Demand Box source audit cages the continuation, wording, document truth and share gate.
+- Validation passed: all nine protected-trade tests, Python syntax compilation for the changed backend and test files, `npm run audit:demand-box-front-package`, the full production TypeScript/Vite build with 356 transformed modules, and `git diff --check`.
+- Worktree: `C:\Users\chukwuma pc\gmfn_mvp\.codex-worktrees\commerce-completion-gap-map-20261201`; branch: `codex/commerce-completion-gap-map-20261201`. Nothing is promoted to `main` or deployed without the owner's explicit request.
+
 # 2026-12-01 - Evidence-aware private transaction outcome document
 
 - Closed the remaining contradiction between the truthful Demand Box completion card and the official-looking printable/shareable GSN transaction document.
