@@ -4,6 +4,7 @@ import VoiceNoteRecorder, {
   type VoiceNoteRecorderHandle,
 } from "./VoiceNoteRecorder";
 import { StableButton } from "./StableButton";
+import GsnFaintWatermarkField from "./GsnFaintWatermarkField";
 
 type Props = {
   text: string;
@@ -96,6 +97,7 @@ export default function UnifiedVoiceTextComposer({
       data-debug-id={`${debugPrefix}.composer`}
       style={{
         position: "relative",
+        isolation: "isolate",
         width: "100%",
         minWidth: 0,
         maxWidth: "100%",
@@ -110,6 +112,7 @@ export default function UnifiedVoiceTextComposer({
         overflow: "hidden",
       }}
     >
+      <GsnFaintWatermarkField variant="composer" />
       {!voiceRecording ? (
         <textarea
           ref={textareaRef}
@@ -119,6 +122,8 @@ export default function UnifiedVoiceTextComposer({
           placeholder={placeholder}
           aria-label={textareaLabel}
           style={{
+            position: "relative",
+            zIndex: 1,
             display: "block",
             width: "100%",
             minWidth: 0,
@@ -173,6 +178,7 @@ export default function UnifiedVoiceTextComposer({
         <div
           style={{
             position: "absolute",
+            zIndex: 2,
             right: 12,
             bottom: 12,
             display: "flex",

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { StableButton } from "./StableButton";
 import UnifiedVoiceTextComposer from "./UnifiedVoiceTextComposer";
+import GsnFaintWatermarkField from "./GsnFaintWatermarkField";
 import VideoSoundEditor from "./VideoSoundEditor";
 import {
   uploadMarketplaceImageFile,
@@ -466,6 +467,7 @@ export default function CommunityNoticeModal({
       aria-label={isMarketNeedPulse ? "Ask community question" : isReviewSubmission ? "Submit community record" : "Post community notice"}
     >
       <div style={modalStyle} data-gsn-community-announcement-composer={isMarketNeedPulse ? "legacy-pulse" : "unified"}>
+        <GsnFaintWatermarkField variant="single" />
         <div style={headerStyle}>
           <div style={{ minWidth: 0 }}>
             <div style={eyebrowStyle}>{isMarketNeedPulse ? "DemandBox question" : "Community announcement"}</div>
@@ -1158,6 +1160,8 @@ const overlayStyle: React.CSSProperties = {
 };
 
 const modalStyle: React.CSSProperties = {
+  position: "relative",
+  isolation: "isolate",
   width: "100%",
   maxWidth: 440,
   minWidth: 0,
@@ -1177,6 +1181,8 @@ const modalStyle: React.CSSProperties = {
 };
 
 const headerStyle: React.CSSProperties = {
+  position: "relative",
+  zIndex: 1,
   display: "flex",
   alignItems: "flex-start",
   justifyContent: "space-between",
@@ -1362,6 +1368,8 @@ const titleStyle: React.CSSProperties = {
 };
 
 const copyStyle: React.CSSProperties = {
+  position: "relative",
+  zIndex: 1,
   margin: "8px 0 12px",
   color: "#617085",
   fontSize: 13,

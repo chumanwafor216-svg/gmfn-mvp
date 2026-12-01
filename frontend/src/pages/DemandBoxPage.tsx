@@ -6,6 +6,7 @@ import DemandHistoryCard from "../components/DemandHistoryCard";
 import ProtectedVoiceNotePlayer from "../components/ProtectedVoiceNotePlayer";
 import ProtectedDemandMedia from "../components/ProtectedDemandMedia";
 import UnifiedVoiceTextComposer from "../components/UnifiedVoiceTextComposer";
+import GsnFaintWatermarkField from "../components/GsnFaintWatermarkField";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import {
   PrimaryButton,
@@ -493,6 +494,9 @@ function demandCreateCardStyle(isCompact: boolean): React.CSSProperties {
     minWidth: 0,
     maxWidth: "100%",
     boxSizing: "border-box",
+    position: "relative",
+    isolation: "isolate",
+    overflow: "hidden",
     borderRadius: isCompact ? 22 : 32,
     border: "2px solid rgba(112,217,255,0.88)",
     boxShadow:
@@ -502,6 +506,8 @@ function demandCreateCardStyle(isCompact: boolean): React.CSSProperties {
 
 function demandCreateHeroStyle(isCompact: boolean): React.CSSProperties {
   return {
+    position: "relative",
+    zIndex: 1,
     minHeight: isCompact ? 68 : 108,
     padding: isCompact ? "0 2px 6px" : "10px 10px 16px",
     borderRadius: isCompact ? 22 : 26,
@@ -4750,6 +4756,7 @@ export default function DemandBoxPage() {
         data-gsn-demand-create-card="premium"
         style={demandCreateCardStyle(isCompact)}
       >
+        <GsnFaintWatermarkField variant="single" />
         <div
           data-gsn-demand-create-hero="text-first"
           style={demandCreateHeroStyle(isCompact)}
@@ -4926,6 +4933,8 @@ export default function DemandBoxPage() {
         <div
           data-gsn-demand-create-form="simple"
           style={{
+            position: "relative",
+            zIndex: 1,
             marginTop: isCompact ? 8 : 18,
             width: "100%",
             minWidth: 0,

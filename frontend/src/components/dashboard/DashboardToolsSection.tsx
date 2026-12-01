@@ -1,6 +1,7 @@
 import React from "react";
 import { GsnLegacyIcon, type GsnIconName } from "../GsnLegacyIcon";
 import { StableButton } from "../StableButton";
+import GsnFaintWatermarkField from "../GsnFaintWatermarkField";
 
 export type DashboardToolsLaneKey = "evidence" | "work" | "community";
 
@@ -92,6 +93,8 @@ function dashboardAccordionIconStyle(
   color: string | undefined = undefined
 ): React.CSSProperties {
   return {
+    position: "relative",
+    zIndex: 1,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
@@ -243,6 +246,8 @@ export default function DashboardToolsSection({
               onPointerDown={onPointerDown}
               style={{
                 ...launcherButtonStyle,
+                position: "relative",
+                isolation: "isolate",
                 minHeight: isPhone ? 66 : 72,
                 height: "auto",
                 maxHeight: "none",
@@ -260,8 +265,11 @@ export default function DashboardToolsSection({
                   : "1px solid rgba(11,99,209,0.12)",
               }}
             >
+              {!selected ? <GsnFaintWatermarkField variant="single" /> : null}
               <span
                 style={{
+                  position: "relative",
+                  zIndex: 1,
                   fontSize: isPhone ? 13 : 14,
                   fontWeight: 950,
                   lineHeight: 1.15,
@@ -271,6 +279,8 @@ export default function DashboardToolsSection({
               </span>
               <span
                 style={{
+                  position: "relative",
+                  zIndex: 1,
                   color: selected ? "rgba(255,248,220,0.78)" : DASHBOARD_BRAND.helper,
                   fontSize: isPhone ? 11.5 : 12,
                   fontWeight: 750,
@@ -286,6 +296,8 @@ export default function DashboardToolsSection({
 
       <div
         style={{
+          position: "relative",
+          overflow: "hidden",
           borderRadius: isPhone ? 16 : 18,
           border: "1px solid rgba(214,170,69,0.18)",
           background:
@@ -295,8 +307,11 @@ export default function DashboardToolsSection({
           gap: isPhone ? 9 : 11,
         }}
       >
+        <GsnFaintWatermarkField variant="panel" />
         <div
           style={{
+            position: "relative",
+            zIndex: 1,
             display: "grid",
             gap: 3,
           }}
@@ -342,8 +357,9 @@ export default function DashboardToolsSection({
               type="button"
               onClick={(event) => onOpenRoute(event, item.to)}
               onPointerDown={onPointerDown}
-              style={launcherButtonStyle}
+              style={{ ...launcherButtonStyle, position: "relative", isolation: "isolate" }}
             >
+              <GsnFaintWatermarkField variant="single" />
               <span
                 aria-hidden="true"
                 style={dashboardAccordionIconStyle(
@@ -359,6 +375,8 @@ export default function DashboardToolsSection({
               </span>
               <span
                 style={{
+                  position: "relative",
+                  zIndex: 1,
                   minWidth: 0,
                   overflow: "hidden",
                   textOverflow: "ellipsis",
