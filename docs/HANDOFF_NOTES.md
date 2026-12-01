@@ -8449,3 +8449,12 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Added a team-only exclusion register covering participant data, confidential correspondence, funding material, private records, security internals, unmeasured claims and superseded trust-score language.
 - Updated `docs/GSN_MENTOR_KNOWLEDGE_ENGINE.md` to name the registry as the governance source and state the unabated truth: the current deterministic Mentor does not yet consume the Markdown registry automatically. A reviewed adapter is still required, and internal originals must not be bundled into the browser.
 - No frontend runtime, backend route, schema, permission, provider call, model spending, commit, push, main promotion or deployment was changed in this registry phase.
+
+## 2026-12-01 - Marketplace Demand Box approved concise replacement
+
+- Replaced only the compact Demand Box block inside `/app/marketplace` with the product-owner-approved hierarchy: a large `Demand Box` title, one plain-language sentence, one full-width green `Post a need` action, underline-style `All requests` / `My requests` navigation, and a calm compact request/empty-state area.
+- Removed the competing Demand Box header icon, plus symbol and pill-tab treatment from the phone presentation. Existing DemandBox routes, visibility permissions, request loading, provider matches and desktop layout remain unchanged.
+- The empty state now says `No open requests yet` and `Be the first to post a need in this community.` with one faint GSN watermark, matching the approved reference without inventing new behavior.
+- Updated the Marketplace phone smoke contract to require the new copy, stacked full-width primary action and readable inactive tab. Verification passed at 390x844 and 457x915 with no horizontal overflow, and the production TypeScript/Vite build passed (355 modules).
+- Unabated truth: the smoke fixture contains an active request, so automated browser coverage proves the populated state and the empty-state copy is code-reviewed rather than separately browser-captured in this change. Physical-phone acceptance is still required after deployment.
+- This work is committed only after verification and remains undeployed until the product owner explicitly requests deployment.

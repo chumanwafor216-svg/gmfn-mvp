@@ -3991,6 +3991,34 @@ function marketplaceLiveMarketCardStyle(tone: "needs" | "shops" | "matches", isC
   };
 }
 
+function marketplaceCompactDemandCardStyle(): React.CSSProperties {
+  return {
+    ...marketplaceLiveMarketCardStyle("needs", true),
+    borderRadius: 24,
+    padding: "22px 18px 18px",
+    background: "linear-gradient(180deg, #FFFFFF 0%, #FBFDFB 100%)",
+    border: "1px solid rgba(104, 218, 240, 0.74)",
+    boxShadow:
+      "0 0 0 1px rgba(255,255,255,0.92), 0 0 18px rgba(83,219,244,0.30), 0 18px 36px rgba(7,23,44,0.12)",
+  };
+}
+
+function marketplaceCompactDemandTabStyle(active: boolean): React.CSSProperties {
+  return {
+    minWidth: 0,
+    minHeight: 50,
+    border: 0,
+    borderBottom: active ? "3px solid #24713A" : "3px solid transparent",
+    borderRadius: 0,
+    background: "transparent",
+    color: active ? "#24713A" : "#202331",
+    boxShadow: "none",
+    fontSize: 17,
+    fontWeight: 950,
+    lineHeight: 1.1,
+  };
+}
+
 function marketplaceLiveRowStyle(isCompact: boolean): React.CSSProperties {
   return {
     borderRadius: 14,
@@ -9810,15 +9838,19 @@ export default function MarketplacePage() {
         >
           <div
             data-gmfn-debug-id="marketplace.front.needs"
-            style={marketplaceLiveMarketCardStyle("needs", isCompact)}
+            style={
+              isCompact
+                ? marketplaceCompactDemandCardStyle()
+                : marketplaceLiveMarketCardStyle("needs", false)
+            }
           >
             <div
               data-gmfn-debug-id="marketplace.front.needs-header"
               style={{
-                display: "grid",
-                gridTemplateColumns: "minmax(0, 1fr) auto",
-                gap: isCompact ? 8 : 10,
-                alignItems: "center",
+                display: isCompact ? "block" : "grid",
+                gridTemplateColumns: isCompact ? undefined : "minmax(0, 1fr) auto",
+                gap: isCompact ? undefined : 10,
+                alignItems: isCompact ? undefined : "center",
                 minWidth: 0,
               }}
             >
@@ -9826,30 +9858,11 @@ export default function MarketplacePage() {
                 style={{
                   minWidth: 0,
                   display: "grid",
-                  gridTemplateColumns: isCompact
-                    ? "42px minmax(0, 1fr)"
-                    : "auto minmax(0, 1fr)",
+                  gridTemplateColumns: isCompact ? "1fr" : "auto minmax(0, 1fr)",
                   gap: 10,
                   alignItems: "center",
                 }}
               >
-                {isCompact ? (
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: 42,
-                      height: 42,
-                      borderRadius: 14,
-                      display: "grid",
-                      placeItems: "center",
-                      flex: "0 0 auto",
-                      color: "#0B63D1",
-                      background: "#E7F1FE",
-                    }}
-                  >
-                    <MarketplaceGlyph name="demand" size={23} />
-                  </span>
-                ) : null}
                 <div style={{ minWidth: 0 }}>
                   {!isCompact ? (
                     <div style={{ ...sectionLabel(), color: "#0B4EA2" }}>Needs</div>
@@ -9859,13 +9872,33 @@ export default function MarketplacePage() {
                     style={{
                       marginTop: isCompact ? 0 : 6,
                       ...marketplaceLiveCardTitleStyle(isCompact),
+                      ...(isCompact
+                        ? {
+                            fontSize: 30,
+                            lineHeight: 1.05,
+                            letterSpacing: "-0.03em",
+                          }
+                        : {}),
                     }}
                   >
                     {isCompact ? "Demand Box" : "What people here need"}
                   </div>
-                  <div style={{ marginTop: 3, ...marketplaceLiveMetaStyle(isCompact) }}>
+                  <div
+                    style={{
+                      marginTop: isCompact ? 9 : 3,
+                      ...marketplaceLiveMetaStyle(isCompact),
+                      ...(isCompact
+                        ? {
+                            color: "#202331",
+                            fontSize: 16,
+                            fontWeight: 650,
+                            lineHeight: 1.45,
+                          }
+                        : {}),
+                    }}
+                  >
                     {isCompact
-                      ? "Post a need or find what people need."
+                      ? "Post a need or see what people in your community need."
                       : "Open requests from this community. Use DemandBox to add or manage a request."}
                   </div>
                 </div>
@@ -9876,19 +9909,23 @@ export default function MarketplacePage() {
                     to={demandBoxCreatePath}
                     debugId="marketplace.job.add-need-shortcut"
                     aria-label="Post a need"
-                    stableHeight={42}
+                    stableHeight={58}
                     style={{
-                      ...marketplaceInlineActionStyle("primary", false, true),
-                      minWidth: 104,
-                      padding: "8px 9px",
-                      borderRadius: 14,
-                      fontSize: 11.5,
-                      ...authenticatedStaticNeonAction("cyanViolet"),
+                      marginTop: 18,
+                      width: "100%",
+                      minWidth: 0,
+                      minHeight: 58,
+                      padding: "14px 18px",
+                      border: "1px solid rgba(36,113,58,0.72)",
+                      borderRadius: 16,
+                      background: "linear-gradient(180deg, #2E7C43 0%, #1F6835 100%)",
+                      color: "#FFFFFF",
+                      fontSize: 20,
+                      fontWeight: 950,
+                      boxShadow:
+                        "inset 0 1px 0 rgba(255,255,255,0.18), 0 9px 20px rgba(31,104,53,0.18)",
                     }}
                   >
-                    <span aria-hidden="true" style={{ marginRight: 5, fontSize: 19, lineHeight: 1 }}>
-                      +
-                    </span>
                     Post a need
                   </StableCtaLink>
                 ) : (
@@ -9908,13 +9945,14 @@ export default function MarketplacePage() {
                 data-gmfn-debug-id="marketplace.front.needs-queues"
                 aria-label="Demand Box request lists"
                 style={{
-                  marginTop: 12,
+                  marginTop: 16,
                   display: "grid",
                   gridTemplateColumns: "1fr 1fr",
-                  borderRadius: 999,
-                  border: "1px solid rgba(11,99,209,0.20)",
-                  background: "#F7FAFE",
-                  padding: 3,
+                  borderRadius: 0,
+                  border: 0,
+                  borderBottom: "2px solid #DDE3E7",
+                  background: "transparent",
+                  padding: 0,
                   overflow: "hidden",
                 }}
               >
@@ -9922,13 +9960,7 @@ export default function MarketplacePage() {
                   to={demandBoxAllRequestsPath}
                   debugId="marketplace.front.needs.all-requests"
                   stableHeight={40}
-                  style={{
-                    ...marketplaceInlineActionStyle("primary", false, true),
-                    minWidth: 0,
-                    borderRadius: 999,
-                    fontSize: 12,
-                    boxShadow: "none",
-                  }}
+                  style={marketplaceCompactDemandTabStyle(true)}
                 >
                   All requests
                 </StableCtaLink>
@@ -9936,16 +9968,7 @@ export default function MarketplacePage() {
                   to={demandBoxMyRequestsPath}
                   debugId="marketplace.front.needs.my-requests"
                   stableHeight={40}
-                  style={{
-                    ...marketplaceInlineActionStyle("secondary", false, true),
-                    minWidth: 0,
-                    border: 0,
-                    borderRadius: 999,
-                    background: "transparent",
-                    color: "#173750",
-                    fontWeight: 950,
-                    fontSize: 12,
-                  }}
+                  style={marketplaceCompactDemandTabStyle(false)}
                 >
                   My requests
                 </StableCtaLink>
@@ -10244,43 +10267,74 @@ export default function MarketplacePage() {
                 })
               ) : (
                 <div
+                  data-gmfn-debug-id="marketplace.front.needs-empty"
                   style={{
                     ...marketplaceLiveRowStyle(isCompact),
                     ...(isCompact
                       ? {
-                          gridTemplateColumns: "54px minmax(0, 1fr)",
-                          alignItems: "center",
-                          padding: 10,
+                          position: "relative",
+                          display: "block",
+                          minHeight: 128,
+                          padding: "20px 18px",
+                          border: 0,
+                          borderRadius: 16,
+                          background:
+                            "linear-gradient(135deg, rgba(247,252,247,0.98) 0%, rgba(235,246,236,0.96) 100%)",
+                          overflow: "hidden",
                         }
                       : {}),
                   }}
                 >
+                  <div style={{ position: "relative", zIndex: 1, maxWidth: "84%" }}>
+                    <div
+                      style={{
+                        ...marketplaceLiveMetaStyle(isCompact),
+                        ...(isCompact
+                          ? {
+                              color: "#07172C",
+                              fontSize: 21,
+                              fontWeight: 1000,
+                              lineHeight: 1.15,
+                            }
+                          : {}),
+                      }}
+                    >
+                      {isCompact
+                        ? "No open requests yet"
+                        : "No open requests are showing in this community yet."}
+                    </div>
+                    {isCompact ? (
+                      <div
+                        style={{
+                          marginTop: 9,
+                          color: "#202331",
+                          fontSize: 16,
+                          fontWeight: 650,
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        Be the first to post a need in this community.
+                      </div>
+                    ) : null}
+                  </div>
                   {isCompact ? (
                     <span
                       aria-hidden="true"
                       style={{
-                        width: 48,
-                        height: 48,
-                        borderRadius: 16,
-                        display: "grid",
-                        placeItems: "center",
-                        color: "#16824A",
-                        background: "linear-gradient(180deg, #F3FBF5 0%, #E7F6EA 100%)",
+                        position: "absolute",
+                        right: 10,
+                        bottom: -7,
+                        color: "rgba(43,113,59,0.08)",
+                        fontSize: 58,
+                        fontWeight: 1000,
+                        letterSpacing: "-0.06em",
+                        lineHeight: 1,
+                        userSelect: "none",
                       }}
                     >
-                      <MarketplaceGlyph name="spark" size={26} />
+                      GSN
                     </span>
                   ) : null}
-                  <div>
-                    <div style={marketplaceLiveMetaStyle(isCompact)}>
-                      No open requests are showing in this community yet.
-                    </div>
-                    {isCompact ? (
-                      <div style={{ marginTop: 4, ...marketplaceLiveMetaStyle(isCompact), fontWeight: 700 }}>
-                        Be the first to post a need and get support.
-                      </div>
-                    ) : null}
-                  </div>
                 </div>
               )}
               {isCompact && marketplaceNeedRows.length > visibleMarketNeeds.length ? (
