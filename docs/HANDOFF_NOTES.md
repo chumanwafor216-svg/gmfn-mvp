@@ -1,3 +1,9 @@
+# 2026-12-01 - Spotlight Contact advertiser first-paint correction
+
+- The Public Shop Spotlight action no longer treats an unresolved shop-ownership lookup as confirmed advertiser ownership. That false owner state was the direct cause of the owner-only `Share` button appearing briefly before changing to `Contact advertiser`.
+- Ownership now has a separate pending state. The commercial action and its correct label render from the Spotlight record on first paint; only a confirmed Shop or advert owner receives the owner-only `Share` action.
+- Write-capable product intentions and private engagement remain blocked while ownership is unresolved. Safe read/contact routes keep their existing behavior. Spotlight geometry, rotation, media, labels, permissions, serving and backend contracts are unchanged.
+- Validation passes: Public Shop Spotlight product actions, Spotlight presentation, controls, completion, Public Shop button inventory, `git diff --check`, and the production build with 353 modules. The existing full owner-visibility browser smoke started successfully but did not terminate within three minutes on this Windows host, so it is recorded as a timeout rather than a pass.
 # 2026-11-30 - Community Announcement neon hierarchy
 
 - The existing unified Community Announcement composer now uses the shared authenticated cyan-violet neon frame around one dominant white writing surface.

@@ -91,8 +91,12 @@ requirePattern(
   "Private save must preserve explicit false state for unsave/re-save and recover safely from incomplete success payloads."
 );
 requirePattern(
-  /spotlightOwnershipCheckRequired[\s\S]*?signedInOwnsSpotlightSourceShop[\s\S]*?signedInOwnsSpotlightAdvert[\s\S]*?spotlightSelfActionsBlocked[\s\S]*?\{!spotlightSelfActionsBlocked \? \([\s\S]*?data-spotlight-product-action="save"[\s\S]*?data-spotlight-product-action="like"[\s\S]*?shop-gallery\.spotlight-product\.share/,
+  /spotlightOwnershipCheckRequired[\s\S]*?signedInOwnsSpotlightSourceShop[\s\S]*?signedInOwnsSpotlightAdvert[\s\S]*?spotlightSelfActionsBlocked[\s\S]*?\{!spotlightSelfActionsBlocked && !spotlightOwnershipPending \? \([\s\S]*?data-spotlight-product-action="save"[\s\S]*?data-spotlight-product-action="like"[\s\S]*?shop-gallery\.spotlight-product\.share/,
   "Product owners and advert owners must not receive private self-engagement controls while visitor Share stays available."
+);
+requirePattern(
+  /const spotlightOwnershipPending = Boolean\([\s\S]*?spotlightOwnershipCheckRequired && !spotlightOwnershipResolved[\s\S]*?const spotlightSelfActionsBlocked = Boolean\([\s\S]*?signedInOwnsSpotlightAdvert \|\| signedInOwnsSpotlightSourceShop[\s\S]*?disabled=\{[\s\S]*?spotlightOwnershipPending &&[\s\S]*?spotlightCommercialAction\.kind === "intent"/,
+  "Pending ownership must keep the correct commercial label on first paint instead of impersonating the confirmed-owner Share state."
 );
 requirePattern(
   /ariaLabel=\{`Share this \$\{spotlightPreferenceKind\}`\}[\s\S]*?debugId="shop-gallery\.spotlight-product\.share"[\s\S]*?public_shop_spotlight_\$\{spotlightPreferenceKind\}_share_/,

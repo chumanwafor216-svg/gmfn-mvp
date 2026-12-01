@@ -4368,6 +4368,9 @@ export default function ShopGalleryPage() {
     !spotlightOwnershipCheckRequired ||
     (spotlightOwnershipStateMatchesSource &&
       spotlightShopFollowState.ownershipResolved === true);
+  const spotlightOwnershipPending = Boolean(
+    spotlightOwnershipCheckRequired && !spotlightOwnershipResolved
+  );
   const signedInOwnsSpotlightSourceShop = Boolean(
     spotlightOwnershipStateMatchesSource &&
       spotlightOwnershipResolved &&
@@ -4383,9 +4386,7 @@ export default function ShopGalleryPage() {
       )
   );
   const spotlightSelfActionsBlocked = Boolean(
-    signedInOwnsSpotlightAdvert ||
-      (spotlightOwnershipCheckRequired &&
-        (!spotlightOwnershipResolved || signedInOwnsSpotlightSourceShop))
+    signedInOwnsSpotlightAdvert || signedInOwnsSpotlightSourceShop
   );
   const spotlightCommercialAction = useMemo(() => {
     if (spotlightProductLinked) {
@@ -6730,7 +6731,7 @@ export default function ShopGalleryPage() {
     ) {
       return;
     }
-    if (spotlightSelfActionsBlocked) {
+    if (spotlightOwnershipPending || spotlightSelfActionsBlocked) {
       setNotice({
         tone: "error",
         text:
@@ -6818,7 +6819,7 @@ export default function ShopGalleryPage() {
     ) {
       return;
     }
-    if (spotlightSelfActionsBlocked) {
+    if (spotlightOwnershipPending || spotlightSelfActionsBlocked) {
       setNotice({
         tone: "error",
         text:
@@ -6894,7 +6895,7 @@ export default function ShopGalleryPage() {
     const productId = spotlightSourceProductId;
     const shopId = spotlightSourceShopId;
     if (!productId || !shopId) return;
-    if (spotlightSelfActionsBlocked) {
+    if (spotlightOwnershipPending || spotlightSelfActionsBlocked) {
       setNotice({
         tone: "error",
         text: signedInOwnsSpotlightSourceShop
@@ -6980,7 +6981,7 @@ export default function ShopGalleryPage() {
       openSpotlightSourceShop();
       return;
     }
-    if (spotlightSelfActionsBlocked) {
+    if (spotlightOwnershipPending || spotlightSelfActionsBlocked) {
       setNotice({
         tone: "error",
         text: signedInOwnsSpotlightSourceShop
@@ -7052,7 +7053,7 @@ export default function ShopGalleryPage() {
   async function toggleSpotlightShopFollow() {
     const shopId = spotlightSourceShopId;
     if (!shopId || spotlightShopFollowState.busy) return;
-    if (spotlightSelfActionsBlocked) {
+    if (spotlightOwnershipPending || spotlightSelfActionsBlocked) {
       setNotice({
         tone: "error",
         text: signedInOwnsSpotlightSourceShop
@@ -7142,7 +7143,7 @@ export default function ShopGalleryPage() {
 
   function contactSpotlightOwnerByWhatsApp() {
     pauseSpotlightPresentationRotation();
-    if (spotlightSelfActionsBlocked) {
+    if (spotlightOwnershipPending || spotlightSelfActionsBlocked) {
       setNotice({
         tone: "error",
         text: signedInOwnsSpotlightSourceShop
@@ -9336,7 +9337,11 @@ export default function ShopGalleryPage() {
                       ) : null}
                     <PrimaryButton
                       onClick={openSpotlightCommercialAction}
-                      disabled={spotlightCommercialAction.kind === "unavailable"}
+                      disabled={
+                        spotlightCommercialAction.kind === "unavailable" ||
+                        (spotlightOwnershipPending &&
+                          spotlightCommercialAction.kind === "intent")
+                      }
                       minWidth={0}
                       fullWidth={false}
                       stableHeight={isCompact ? 44 : 48}
@@ -9891,7 +9896,7 @@ export default function ShopGalleryPage() {
                       </SecondaryButton>
                       {spotlightProductActionsOpen ? (
                         <>
-                          {!spotlightSelfActionsBlocked ? (
+                          {!spotlightSelfActionsBlocked && !spotlightOwnershipPending ? (
                             <>
                               <SecondaryButton
                                 onClick={() => void toggleSpotlightProductSave()}
@@ -9979,7 +9984,7 @@ export default function ShopGalleryPage() {
                               ) : null}
                             </>
                           ) : null}
-                          {!spotlightSelfActionsBlocked ? (
+                          {!spotlightSelfActionsBlocked && !spotlightOwnershipPending ? (
                           <SocialTagShareButton
                             target={buildSpotlightProductShareTarget()}
                             buttonLabel=""
