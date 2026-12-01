@@ -3756,3 +3756,12 @@ an additional product engine.
 - Opening or returning from the native share sheet is not proof of external
   delivery or publication.
 - Direct Facebook or Instagram publication is not part of this local candidate.
+
+## Private Trade Outcome Document
+
+- The printable/shareable private transaction document must derive final wording from derived_outcome_state, never from raw received, closed or receipt status alone.
+- Preserve the in-progress agreement, payment acknowledgement and dispatch titles. Use the neutral GSN Transaction Outcome Record title for every final-looking state.
+- Show the evidence outcome, seller evidence and buyer evidence as separate plain-language facts.
+- Only MUTUALLY_CONFIRMED may say both sides recorded completion. Provider-only completion, requester-only receipt, not-received, dispute, cancellation and legacy final states must retain their distinct non-mutual or problem boundary.
+- The document must state that participant evidence does not create a TrustSlip, rating, score, endorsement, delivery guarantee, payment guarantee or product warranty.
+- Print and share copies remain private transaction records. They exclude chat and seller bank details and do not become escrow, bank verification or automatic proof of delivery.

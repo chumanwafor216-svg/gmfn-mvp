@@ -268,12 +268,22 @@ forbidPattern(responsePanelSource, responsePanelFile, /clientKey\("demand-(?:sel
 
 [
   [/data-gsn-trade-document="private-official-record"[\s\S]*?<GsnSnapshotPaperCard/, "the private record must use the established GSN headed-paper presentation"],
-  [/GSN Proposed Trade Agreement[\s\S]*?GSN Payment Report[\s\S]*?GSN Payment Acknowledgement[\s\S]*?GSN Fulfilment Record/, "the document title must follow the truthful transaction stage"],
+  [/GSN Proposed Trade Agreement[\s\S]*?GSN Payment Report[\s\S]*?GSN Payment Acknowledgement[\s\S]*?GSN Dispatch Record[\s\S]*?GSN Transaction Outcome Record/, "the document title must preserve in-progress stages and use a neutral final outcome title"],
+  [/MUTUALLY_CONFIRMED[\s\S]*?PROVIDER_REPORTED_COMPLETED[\s\S]*?REQUESTER_REPORTED_RECEIVED[\s\S]*?NOT_RECEIVED[\s\S]*?DISPUTED[\s\S]*?CANCELLED/, "the document must translate every derived final outcome into truthful member language"],
+  [/Evidence outcome:[\s\S]*?Seller evidence:[\s\S]*?Buyer evidence:/, "the document must show the evidence-derived outcome and each side's evidence separately"],
+  [/does not create a TrustSlip, rating, score, endorsement, delivery guarantee, payment guarantee, or product warranty/, "the exported record must preserve the TrustSlip, rating, endorsement, and guarantee boundary"],
   [/Buyer reported payment; seller acknowledgement remains required[\s\S]*?Seller acknowledged receipt; GSN did not independently verify the bank transfer/, "payment reporting and seller acknowledgement must remain distinct"],
-  [/The private conversation and seller bank details are not included[\s\S]*?not escrow, independent bank verification, a product warranty, or automatic proof of delivery/, "share copies must exclude private chat and preserve the non-custodial boundary"],
+  [/The private conversation and seller bank details are not included[\s\S]*?not escrow, independent bank verification, or automatic proof of delivery/, "share copies must exclude private chat and preserve the non-custodial boundary"],
   [/data-gsn-trade-document-actions="true"[\s\S]*?Print or save PDF[\s\S]*?Share record copy/, "the private record must provide deliberate print/save and share actions"],
   [/navigator\.share[\s\S]*?safeCopy\(recordText\)/, "sharing must use the native sheet with a copy fallback"],
 ].forEach(([pattern, message]) => requirePattern(tradeDocumentSource, tradeDocumentFile, pattern, message));
+
+forbidPattern(
+  tradeDocumentSource,
+  tradeDocumentFile,
+  /GSN Fulfilment Record|status === "received" \|\| receiptStatus === "confirmed"/,
+  "a raw received status or one-sided receipt report must not create a successful fulfilment document"
+);
 
 [
   [/GSN seller payment details[\s\S]*?Item:[\s\S]*?Amount:[\s\S]*?Account name:[\s\S]*?Account number:[\s\S]*?Bank \/ wallet:[\s\S]*?Payment code:/, "the seller payment message must contain only the compact trade and bank fields"],

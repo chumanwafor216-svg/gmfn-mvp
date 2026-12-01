@@ -1,3 +1,15 @@
+# 2026-12-01 - Evidence-aware private transaction outcome document
+
+- Closed the remaining contradiction between the truthful Demand Box completion card and the official-looking printable/shareable GSN transaction document.
+- Final document wording now uses derived_outcome_state as its authority. Raw received, closed or one-sided receipt state can no longer produce GSN Fulfilment Record; final-looking states use the neutral GSN Transaction Outcome Record.
+- The document states the evidence outcome, seller release/completion evidence and buyer receipt/non-receipt evidence separately. Only MUTUALLY_CONFIRMED says both sides recorded completion.
+- Provider-only completion, requester-only receipt, not-received, dispute, cancellation and legacy final statuses retain explicit non-mutual or problem wording.
+- Added the trust boundary that this record does not create a TrustSlip, rating, score, endorsement, delivery guarantee, payment guarantee or product warranty. Existing privacy, escrow, bank-verification and proof-of-delivery limits remain.
+- Added Demand Box audit guards that require all derived outcome translations and forbid restoring GSN Fulfilment Record or a raw received-status success condition.
+- Verification passed: Demand Box front-package audit, TypeScript/Vite production build (356 modules), and git diff check.
+- Unabated truth: the code and export copy are aligned, but physical print/share, legacy-record, two-phone and low-end Android proof remain pending.
+- This correction is not deployed. Deployment still requires the product owner's explicit request.
+
 # 2026-12-01 - Demand Box agreement summary-first correction (branch only, not deployed)
 
 - Replaced the exposed seller agreement form with one concise prepared summary covering item/service, quantity/scope, final total, payment timing, fulfilment and terms. Every correction now stays behind one `Change details` / `Add missing details` disclosure.

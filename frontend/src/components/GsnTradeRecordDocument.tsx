@@ -29,16 +29,74 @@ function utcTimestamp(value: unknown): string {
     : parsed.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
+type TradeOutcomeEvidence = {
+  state: string;
+  label: string;
+  sellerEvidence: string;
+  buyerEvidence: string;
+  boundary: string;
+  isFinal: boolean;
+};
+
+function tradeOutcomeEvidence(trade: ProtectedTradeRecord): TradeOutcomeEvidence {
+  const status = String(trade.status || "").trim().toLowerCase();
+  const state = String(trade.derived_outcome_state || "UNCONFIRMED").trim().toUpperCase() || "UNCONFIRMED";
+  const sellerReleaseRecorded = trade.has_provider_release_event === true
+    || ["MUTUALLY_CONFIRMED", "PROVIDER_REPORTED_COMPLETED"].includes(state);
+  const buyerReceiptRecorded = ["MUTUALLY_CONFIRMED", "REQUESTER_REPORTED_RECEIVED"].includes(state);
+  const isFinal = state !== "UNCONFIRMED"
+    || ["received", "closed", "not_received", "disputed", "cancelled"].includes(status);
+
+  let label = isFinal
+    ? "This record has a final status, but GSN does not have evidence that both sides completed. Completion is not mutually confirmed."
+    : "This transaction is still in progress. Completion is not mutually confirmed.";
+  if (state === "MUTUALLY_CONFIRMED") {
+    label = "Both sides recorded completion. This is evidence of their statements, not a GSN guarantee.";
+  } else if (state === "PROVIDER_REPORTED_COMPLETED") {
+    label = "The seller recorded release or completion, but the buyer has not confirmed receipt. Completion is not mutually confirmed.";
+  } else if (state === "REQUESTER_REPORTED_RECEIVED") {
+    label = "The buyer recorded receipt, but GSN does not have matching seller release evidence. Completion is not mutually confirmed.";
+  } else if (state === "NOT_RECEIVED") {
+    label = "The buyer recorded that the item or service was not received. This transaction is not recorded as completed.";
+  } else if (state === "DISPUTED") {
+    label = "A dispute is recorded. This transaction is not recorded as completed.";
+  } else if (state === "CANCELLED") {
+    label = "This transaction was cancelled. It is not recorded as completed.";
+  }
+
+  let buyerEvidence = buyerReceiptRecorded
+    ? "Buyer receipt confirmation is recorded."
+    : "No buyer receipt confirmation is recorded.";
+  if (state === "NOT_RECEIVED") {
+    buyerEvidence = "Buyer non-receipt report is recorded.";
+  } else if (trade.has_requester_receipt_event === true && !buyerReceiptRecorded) {
+    buyerEvidence = "A buyer receipt response is recorded, but it does not confirm receipt.";
+  }
+
+  return {
+    state,
+    label,
+    sellerEvidence: sellerReleaseRecorded
+      ? "Seller release or completion evidence is recorded."
+      : "No seller release or completion evidence is recorded.",
+    buyerEvidence,
+    boundary: "GSN records participant actions. This outcome does not create a TrustSlip, rating, score, endorsement, delivery guarantee, payment guarantee, or product warranty.",
+    isFinal,
+  };
+}
+
 function recordStage(trade: ProtectedTradeRecord): {
   title: string;
   status: string;
   payment: string;
+  outcome: TradeOutcomeEvidence;
 } {
   const status = String(trade.status || "").toLowerCase();
   const paymentStatus = String(trade.payment_status || "").toLowerCase();
   const receiptStatus = String(trade.receipt_status || "").toLowerCase();
   const releaseStatus = String(trade.release_status || "").toLowerCase();
   const deferredCredit = trade.meta?.payment_timing === "deferred_credit";
+  const outcome = tradeOutcomeEvidence(trade);
 
   let title = status === "awaiting_buyer_acceptance"
     ? "GSN Proposed Trade Agreement"
@@ -50,9 +108,10 @@ function recordStage(trade: ProtectedTradeRecord): {
     title = "GSN Payment Acknowledgement";
   }
   if (releaseStatus || ["released", "received", "not_received"].includes(status)) {
-    title = status === "received" || receiptStatus === "confirmed"
-      ? "GSN Fulfilment Record"
-      : "GSN Dispatch Record";
+    title = "GSN Dispatch Record";
+  }
+  if (outcome.isFinal || receiptStatus === "confirmed") {
+    title = "GSN Transaction Outcome Record";
   }
 
   let payment = deferredCredit
@@ -70,6 +129,7 @@ function recordStage(trade: ProtectedTradeRecord): {
     title,
     status: titleCase(status || "draft"),
     payment,
+    outcome,
   };
 }
 
@@ -97,6 +157,9 @@ function buildRecordText(
     `Reference: ${clean(trade.trade_code, "Pending reference")}`,
     "GSN record context",
     `Record status: ${stage.status}`,
+    `Evidence outcome: ${stage.outcome.label}`,
+    `Seller evidence: ${stage.outcome.sellerEvidence}`,
+    `Buyer evidence: ${stage.outcome.buyerEvidence}`,
     `Buyer: ${clean(details.buyerName, "Requesting buyer")}`,
     `Seller: ${clean(details.sellerName, "Matched seller")}`,
     `Shop: ${clean(details.shopName, "Matched Shop")}`,
@@ -108,7 +171,8 @@ function buildRecordText(
     `Terms: ${clean(trade.terms_summary)}`,
     `Payment state: ${stage.payment}`,
     "Privacy: This copy contains the transaction record only. The private conversation and seller bank details are not included.",
-    "Limitation: Recorded by GSN from participant-confirmed actions. This is not escrow, independent bank verification, a product warranty, or automatic proof of delivery.",
+    `Trust boundary: ${stage.outcome.boundary}`,
+    "Limitation: Recorded by GSN from participant-confirmed actions. This is not escrow, independent bank verification, or automatic proof of delivery.",
     "Footer: Global Support Network (GSN). A private record of what participants confirmed.",
   ].join("\n");
 }
