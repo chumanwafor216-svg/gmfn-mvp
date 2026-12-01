@@ -1073,8 +1073,8 @@ assertLayoutContains(
 );
 
 assertLayoutContains(
-  /function mainContent\(\s*isMobile: boolean,\s*taskMode: boolean\s*\): React\.CSSProperties \{[\s\S]*?const mobileBottomPadding = "calc\(16px \+ env\(safe-area-inset-bottom, 0px\)\)";[\s\S]*?function bottomNav\(\): React\.CSSProperties \{[\s\S]*?position: "relative"[\s\S]*?flexShrink: 0[\s\S]*?style=\{\{[\s\S]*?\.\.\.mainContent\(isMobile, !!taskMode\),[\s\S]*?\{showMobileBottomRail \?/,
-  "Marketplace mobile content must not double-reserve the bottom rail while the rail remains visible in normal layout flow."
+  /function mainContent\(\s*isMobile: boolean,\s*taskMode: boolean,\s*reserveBottomRail: boolean\s*\): React\.CSSProperties \{[\s\S]*?reserveBottomRail[\s\S]*?calc\(108px \+ env\(safe-area-inset-bottom, 0px\)\)[\s\S]*?function bottomNav\(\): React\.CSSProperties \{[\s\S]*?position: "fixed"[\s\S]*?bottom: 0[\s\S]*?\.\.\.mainContent\(isMobile, !!taskMode, showMobileBottomRail\)/,
+  "Marketplace mobile content must reserve the fixed bottom rail so its final cards remain reachable."
 );
 
 if (findings.length > 0) {

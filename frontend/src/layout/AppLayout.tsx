@@ -1082,6 +1082,7 @@ function mobileShell(): React.CSSProperties {
   return {
     minHeight: "100svh",
     height: "100dvh",
+    width: "100%",
     background: gmfnBrand.gradients.pageWash,
     display: "flex",
     flexDirection: "column",
@@ -1257,9 +1258,12 @@ function navItem(active = false, disabled = false): React.CSSProperties {
 
 function mainContent(
   isMobile: boolean,
-  taskMode: boolean
+  taskMode: boolean,
+  reserveBottomRail: boolean
 ): React.CSSProperties {
-  const mobileBottomPadding = "calc(16px + env(safe-area-inset-bottom, 0px))";
+  const mobileBottomPadding = reserveBottomRail
+    ? "calc(108px + env(safe-area-inset-bottom, 0px))"
+    : "calc(16px + env(safe-area-inset-bottom, 0px))";
 
   return {
     minWidth: 0,
@@ -1595,8 +1599,14 @@ function actionsLink(active = false, disabled = false): React.CSSProperties {
 
 function bottomNav(): React.CSSProperties {
   return {
-    position: "relative",
-    zIndex: 1,
+    position: "fixed",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: "100%",
+    maxWidth: "100vw",
+    boxSizing: "border-box",
+    zIndex: 180,
     flexShrink: 0,
     display: "grid",
     gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
@@ -3050,10 +3060,12 @@ export default function AppLayout({ initialAuthContext }: AppLayoutProps) {
       <main
         data-gmfn-mobile-scroll-root={isMobile ? "true" : undefined}
         style={{
-          ...mainContent(isMobile, !!taskMode),
+          ...mainContent(isMobile, !!taskMode, showMobileBottomRail),
           ...(isDemandBoxRoute
             ? {
-                padding: "0 16px calc(16px + env(safe-area-inset-bottom, 0px))",
+                padding: showMobileBottomRail
+                  ? "0 16px calc(108px + env(safe-area-inset-bottom, 0px))"
+                  : "0 16px calc(16px + env(safe-area-inset-bottom, 0px))",
                 background: "transparent",
               }
             : {}),

@@ -114,6 +114,74 @@ async function run() {
       throw error;
     }
 
+    const shellGeometry = await page.evaluate(() => {
+      const rail = document.querySelector('[data-gmfn-bottom-nav="true"]');
+      const main = document.querySelector('[data-gmfn-mobile-scroll-root="true"]');
+      if (!(rail instanceof HTMLElement) || !(main instanceof HTMLElement)) return null;
+      const railBox = rail.getBoundingClientRect();
+      const visibleBottom =
+        (window.visualViewport?.offsetTop || 0) +
+        (window.visualViewport?.height || window.innerHeight);
+      return {
+        railBottom: railBox.bottom,
+        visibleBottom,
+        position: window.getComputedStyle(rail).position,
+        mainPaddingBottom: Number.parseFloat(window.getComputedStyle(main).paddingBottom),
+      };
+    });
+    assert(shellGeometry, "Authenticated phone shell geometry was unavailable.");
+    assert(shellGeometry.position === "fixed", `Bottom rail is ${shellGeometry.position}, not fixed.`);
+    assert(
+      Math.abs(shellGeometry.railBottom - shellGeometry.visibleBottom) <= 1,
+      `Bottom rail left ${Math.abs(shellGeometry.railBottom - shellGeometry.visibleBottom)}px below or above the visible viewport edge.`
+    );
+    assert(
+      shellGeometry.mainPaddingBottom >= 108,
+      `Phone content reserved only ${shellGeometry.mainPaddingBottom}px below its final card.`
+    );
+
+    await page.evaluate(() => {
+      Element.prototype.setPointerCapture = function setPointerCaptureUnavailable() {
+        throw new Error("Pointer capture unavailable in this Android-browser simulation.");
+      };
+    });
+    const initialLauncherBox = await launcher.boundingBox();
+    assert(initialLauncherBox, "Assistant launcher geometry was unavailable before dragging.");
+    await page.mouse.move(
+      initialLauncherBox.x + initialLauncherBox.width / 2,
+      initialLauncherBox.y + initialLauncherBox.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(42, 240, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(80);
+    const firstDragBox = await launcher.boundingBox();
+    assert(firstDragBox, "Assistant launcher disappeared after the first drag.");
+    assert(firstDragBox.x <= 13, `Assistant did not snap to the left edge after dragging: ${firstDragBox.x}.`);
+    assert(
+      !(await page.locator('[data-gsn-personal-assistant-panel="true"]').isVisible().catch(() => false)),
+      "Dragging the assistant accidentally opened its panel."
+    );
+
+    await page.mouse.move(
+      firstDragBox.x + firstDragBox.width / 2,
+      firstDragBox.y + firstDragBox.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(348, 360, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    const secondDragBox = await launcher.boundingBox();
+    assert(secondDragBox, "Assistant launcher disappeared after the second drag.");
+    assert(secondDragBox.x >= 321, `Assistant did not remain flexible on the second drag: ${secondDragBox.x}.`);
+    const savedLauncherPosition = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("gsn.personal-assistant.launcher-position.v1") || "null")
+    );
+    assert(
+      savedLauncherPosition && Number.isFinite(savedLauncherPosition.x) && Number.isFinite(savedLauncherPosition.y),
+      "Assistant did not save its final dragged position."
+    );
+
     let panel = await ask(page, "How do I create a Reel?");
     await expectText(panel, "GSN Shop Reel turns", "direct Reel intent");
     await expectText(panel, "Create a Shop Reel", "direct Reel route");
@@ -165,7 +233,7 @@ async function run() {
     );
 
     console.log(
-      "GSN mentor intent smoke passed: direct, ambiguous, Nigerian-English, phone-install, repair-service and typo-tolerant requests resolve to reviewed guidance without a text-model call."
+      "GSN mentor phone smoke passed: the fixed bottom rail reaches the visible viewport edge, content reserves its height, repeated assistant drags work without pointer capture, and reviewed intent guidance remains intact."
     );
   } finally {
     await browser?.close();

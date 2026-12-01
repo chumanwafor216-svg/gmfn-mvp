@@ -37,6 +37,8 @@ type LauncherDragState = LauncherPosition & {
   pointerId: number;
   startX: number;
   startY: number;
+  currentX: number;
+  currentY: number;
   moved: boolean;
 };
 
@@ -73,17 +75,22 @@ const LAUNCHER_BOTTOM_GAP = 96;
 
 function clampLauncherPosition(position: LauncherPosition): LauncherPosition {
   if (typeof window === "undefined") return position;
+  const visibleViewport = window.visualViewport;
+  const viewportLeft = visibleViewport?.offsetLeft || 0;
+  const viewportTop = visibleViewport?.offsetTop || 0;
+  const viewportWidth = visibleViewport?.width || window.innerWidth;
+  const viewportHeight = visibleViewport?.height || window.innerHeight;
   const maximumX = Math.max(
-    LAUNCHER_EDGE_GAP,
-    window.innerWidth - LAUNCHER_SIZE - LAUNCHER_EDGE_GAP
+    viewportLeft + LAUNCHER_EDGE_GAP,
+    viewportLeft + viewportWidth - LAUNCHER_SIZE - LAUNCHER_EDGE_GAP
   );
   const maximumY = Math.max(
-    LAUNCHER_TOP_GAP,
-    window.innerHeight - LAUNCHER_SIZE - LAUNCHER_BOTTOM_GAP
+    viewportTop + LAUNCHER_TOP_GAP,
+    viewportTop + viewportHeight - LAUNCHER_SIZE - LAUNCHER_BOTTOM_GAP
   );
   return {
-    x: Math.min(maximumX, Math.max(LAUNCHER_EDGE_GAP, position.x)),
-    y: Math.min(maximumY, Math.max(LAUNCHER_TOP_GAP, position.y)),
+    x: Math.min(maximumX, Math.max(viewportLeft + LAUNCHER_EDGE_GAP, position.x)),
+    y: Math.min(maximumY, Math.max(viewportTop + LAUNCHER_TOP_GAP, position.y)),
   };
 }
 
@@ -393,26 +400,43 @@ export default function GsnPersonalAssistant({
       });
     }
     window.addEventListener("resize", keepLauncherOnScreen);
-    return () => window.removeEventListener("resize", keepLauncherOnScreen);
+    window.visualViewport?.addEventListener("resize", keepLauncherOnScreen);
+    window.visualViewport?.addEventListener("scroll", keepLauncherOnScreen);
+    return () => {
+      window.removeEventListener("resize", keepLauncherOnScreen);
+      window.visualViewport?.removeEventListener("resize", keepLauncherOnScreen);
+      window.visualViewport?.removeEventListener("scroll", keepLauncherOnScreen);
+    };
   }, []);
 
-  function moveLauncher(event: React.PointerEvent<HTMLDivElement>) {
+  const moveLauncher = React.useCallback((
+    pointerId: number,
+    clientX: number,
+    clientY: number,
+    preventDefault: () => void,
+  ) => {
     const drag = launcherDragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    const deltaX = event.clientX - drag.startX;
-    const deltaY = event.clientY - drag.startY;
-    if (!drag.moved && Math.hypot(deltaX, deltaY) < 5) return;
+    if (!drag || drag.pointerId !== pointerId) return;
+    const deltaX = clientX - drag.startX;
+    const deltaY = clientY - drag.startY;
+    if (!drag.moved && Math.hypot(deltaX, deltaY) < 3) return;
     drag.moved = true;
+    drag.currentX = clientX;
+    drag.currentY = clientY;
     setLauncherDragging(true);
-    event.preventDefault();
+    preventDefault();
     setLauncherPosition(
       clampLauncherPosition({ x: drag.x + deltaX, y: drag.y + deltaY })
     );
-  }
+  }, []);
 
-  function finishLauncherMove(event: React.PointerEvent<HTMLDivElement>) {
+  const finishLauncherMove = React.useCallback((
+    pointerId: number,
+    clientX: number,
+    clientY: number,
+  ) => {
     const drag = launcherDragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag || drag.pointerId !== pointerId) return;
     launcherDragRef.current = null;
     setLauncherDragging(false);
     if (!drag.moved) return;
@@ -421,19 +445,70 @@ export default function GsnPersonalAssistant({
       suppressLauncherClickRef.current = false;
     }, 250);
     const moved = clampLauncherPosition({
-      x: drag.x + event.clientX - drag.startX,
-      y: drag.y + event.clientY - drag.startY,
+      x: drag.x + clientX - drag.startX,
+      y: drag.y + clientY - drag.startY,
     });
+    const visibleViewport = window.visualViewport;
+    const viewportLeft = visibleViewport?.offsetLeft || 0;
+    const viewportWidth = visibleViewport?.width || window.innerWidth;
     const snapped = clampLauncherPosition({
       x:
-        moved.x + LAUNCHER_SIZE / 2 < window.innerWidth / 2
-          ? LAUNCHER_EDGE_GAP
-          : window.innerWidth - LAUNCHER_SIZE - LAUNCHER_EDGE_GAP,
+        moved.x + LAUNCHER_SIZE / 2 < viewportLeft + viewportWidth / 2
+          ? viewportLeft + LAUNCHER_EDGE_GAP
+          : viewportLeft + viewportWidth - LAUNCHER_SIZE - LAUNCHER_EDGE_GAP,
       y: moved.y,
     });
     setLauncherPosition(snapped);
     saveLauncherPosition(snapped);
-  }
+  }, []);
+
+  const cancelLauncherMove = React.useCallback((pointerId?: number) => {
+    const drag = launcherDragRef.current;
+    if (!drag || (pointerId !== undefined && drag.pointerId !== pointerId)) return;
+    launcherDragRef.current = null;
+    setLauncherDragging(false);
+    if (!drag.moved) return;
+    suppressLauncherClickRef.current = true;
+    window.setTimeout(() => {
+      suppressLauncherClickRef.current = false;
+    }, 250);
+    setLauncherPosition((current) => {
+      const next = clampLauncherPosition(
+        current || {
+          x: drag.x + drag.currentX - drag.startX,
+          y: drag.y + drag.currentY - drag.startY,
+        },
+      );
+      saveLauncherPosition(next);
+      return next;
+    });
+  }, []);
+
+  React.useEffect(() => {
+    function handlePointerMove(event: PointerEvent) {
+      moveLauncher(event.pointerId, event.clientX, event.clientY, () => event.preventDefault());
+    }
+    function handlePointerUp(event: PointerEvent) {
+      finishLauncherMove(event.pointerId, event.clientX, event.clientY);
+    }
+    function handlePointerCancel(event: PointerEvent) {
+      cancelLauncherMove(event.pointerId);
+    }
+    function handleWindowBlur() {
+      cancelLauncherMove();
+    }
+
+    window.addEventListener("pointermove", handlePointerMove, { capture: true, passive: false });
+    window.addEventListener("pointerup", handlePointerUp, true);
+    window.addEventListener("pointercancel", handlePointerCancel, true);
+    window.addEventListener("blur", handleWindowBlur);
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove, true);
+      window.removeEventListener("pointerup", handlePointerUp, true);
+      window.removeEventListener("pointercancel", handlePointerCancel, true);
+      window.removeEventListener("blur", handleWindowBlur);
+    };
+  }, [cancelLauncherMove, finishLauncherMove, moveLauncher]);
 
   function submit(raw = draft) {
     const memberText = safeText(raw);
@@ -943,25 +1018,22 @@ export default function GsnPersonalAssistant({
         <div
           data-gsn-personal-assistant-launcher-positioner="true"
           data-gsn-personal-assistant-launcher-draggable="true"
-          onPointerDown={(event) => {
+          onPointerDownCapture={(event) => {
             if (event.button !== 0) return;
             const bounds = event.currentTarget.getBoundingClientRect();
-            event.currentTarget.setPointerCapture(event.pointerId);
             launcherDragRef.current = {
               pointerId: event.pointerId,
               startX: event.clientX,
               startY: event.clientY,
+              currentX: event.clientX,
+              currentY: event.clientY,
               x: bounds.left,
               y: bounds.top,
               moved: false,
             };
-          }}
-          onPointerMove={moveLauncher}
-          onPointerUp={finishLauncherMove}
-          onPointerCancel={(event) => {
-            if (launcherDragRef.current?.pointerId !== event.pointerId) return;
-            launcherDragRef.current = null;
-            setLauncherDragging(false);
+            try {
+              event.currentTarget.setPointerCapture(event.pointerId);
+            } catch {}
           }}
           style={{
             position: "fixed",

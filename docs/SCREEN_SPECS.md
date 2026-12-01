@@ -241,6 +241,15 @@ Authenticated-entry rule:
   strongest static cyan-violet frame on the active tab across `Shop`,
   `Community Home`, `Marketplace`, `Dashboard`, and `Profile`. Pages must not
   introduce route-local tab treatments or change the shared order.
+- The authenticated phone rail must remain pinned to the bottom edge of the
+  visible phone viewport while Chrome or another Android browser expands or
+  collapses its address controls. Page content must reserve the rail height so
+  the final card remains scrollable above it; no blank page strip may appear
+  beneath the rail.
+- The closed GSN Personal Assistant launcher remains movable. Dragging must use
+  window-level pointer tracking as a fallback when an Android browser loses or
+  does not support element pointer capture, and its saved position must be
+  clamped to the current visual viewport above the phone rail.
 - Dashboard remains directly available from the primary phone navigation.
 - Explicit deep links, task returns, publish recovery, invite continuation, and
   session-expiry return targets must not be overwritten by the Public Shop

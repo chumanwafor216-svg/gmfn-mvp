@@ -26,8 +26,13 @@ assertContains(
 );
 
 assertContains(
-  /function bottomNav\(\): React\.CSSProperties \{[\s\S]*?position: "relative"[\s\S]*?gridTemplateColumns: "repeat\(5, minmax\(0, 1fr\)\)"[\s\S]*?linear-gradient\(180deg, rgba\(2,28,48,0\.995\)[\s\S]*?borderTop: "1px solid rgba\(85,232,255,0\.58\)"/,
-  "The shared rail must stay in normal flow with five equal columns and its permanent deep-navy finish."
+  /function bottomNav\(\): React\.CSSProperties \{[\s\S]*?position: "fixed"[\s\S]*?left: 0[\s\S]*?right: 0[\s\S]*?bottom: 0[\s\S]*?gridTemplateColumns: "repeat\(5, minmax\(0, 1fr\)\)"[\s\S]*?linear-gradient\(180deg, rgba\(2,28,48,0\.995\)[\s\S]*?borderTop: "1px solid rgba\(85,232,255,0\.58\)"/,
+  "The shared rail must stay pinned to the visible phone bottom with five equal columns and its permanent deep-navy finish."
+);
+
+assertContains(
+  /function mainContent\([\s\S]*?reserveBottomRail: boolean[\s\S]*?reserveBottomRail[\s\S]*?calc\(108px \+ env\(safe-area-inset-bottom, 0px\)\)[\s\S]*?mainContent\(isMobile, !!taskMode, showMobileBottomRail\)/,
+  "Phone content must reserve the fixed rail height so the final cards remain reachable above it."
 );
 
 assertContains(
