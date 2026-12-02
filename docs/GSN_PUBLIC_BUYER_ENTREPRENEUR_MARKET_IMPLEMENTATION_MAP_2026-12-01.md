@@ -651,6 +651,15 @@ This checkpoint does **not** implement institution claims, officer authority, ce
 
 Validation covers fail-closed feature gating, admin authorization, raw-reference non-disclosure, explicit publication, expiry replacement, suspension/history preservation, typed-link reuse, institution-only profile scope, absence of an anonymous route, the adjacent public-discovery suite, and a clean Alembic upgrade/downgrade/upgrade cycle.
 
+### 10.3 WP8 checkpoint - 2026-12-02
+
+A bounded backend directory projection is now implemented behind the separate, default-off `GSN_ENTREPRENEUR_MARKET_PUBLIC_DIRECTORY_V1_ENABLED` gate. It also requires the WP5 foundation gate.
+
+The anonymous `GET /marketplace/public-discovery/directory` route searches only explicit, current WP5 publications. Results show entrepreneur/institution type, factual verification scope, public geography, authority label and freshness, publication dates, non-sponsored status, and approved internal public-evidence paths. Suspended, withdrawn, expired, draft, and inactive-entry records do not appear. Private authority references are not exposed.
+
+Existing product discovery keeps its current route and pagination contract and now adds truthful result-type, owner-publication, non-endorsement, and non-sponsored fields. Directory ordering is publication-time ordering, not quality ranking. The directory response offers no Demand Box handoff.
+
+No frontend directory screen, search-engine indexing, Shop/product directory link projection, sponsored placement, fee, commission, settlement, allocation, or Mentor live search is claimed. Those remain subject to approved UX and later work packages.
 ## 11. Final implementation verdict
 
 The direction is practical if it is delivered as connected, reversible packages. It becomes unsafe if the team:

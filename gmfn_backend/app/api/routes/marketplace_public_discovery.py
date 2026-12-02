@@ -29,6 +29,10 @@ from app.services.marketplace_public_discovery_service import (
     public_discovery_ready,
     search_query_hash,
 )
+from app.services.entrepreneur_market_service import (
+    EntrepreneurMarketError,
+    search_public_directory,
+)
 from app.services.marketplace_shop_privacy_service import (
     ShopPrivacyScope,
     marketplace_shop_privacy_authority_enabled,
@@ -224,6 +228,34 @@ def search_public_merchants(
             "scan_limit": PUBLIC_DISCOVERY_SCAN_LIMIT,
         }
     )
+
+
+@router.get("/directory")
+def search_public_entrepreneur_market_directory(
+    q: str = Query(default="", max_length=160),
+    category: str = Query(default="", max_length=120),
+    area: str = Query(default="", max_length=120),
+    entry_type: Optional[Literal["venture", "institution"]] = Query(default=None),
+    cursor: int = Query(default=0, ge=0, le=100000),
+    limit: int = Query(default=20, ge=1, le=50),
+    db: Session = Depends(get_db),
+):
+    try:
+        payload = search_public_directory(
+            db,
+            query=q,
+            category=category,
+            area=area,
+            entry_type=entry_type,
+            cursor=cursor,
+            limit=limit,
+        )
+    except EntrepreneurMarketError as exc:
+        return _no_store(
+            {"detail": exc.message, "code": exc.code},
+            status_code=exc.status_code,
+        )
+    return _no_store(payload)
 
 
 @router.get("/owner/preview")

@@ -248,6 +248,14 @@ def test_anonymous_search_only_projects_eligible_publications(client, monkeypatc
     assert payload["next_cursor"] is None
     assert payload["suggestions"] == ["Mobile phone repair", "Safe Repairs", "Phone repairs"]
     item = payload["items"][0]
+    assert item["result_type"] == "product_or_service"
+    assert item["verification"] == {
+        "status": "owner_published",
+        "label": "Published by the Shop owner.",
+        "scope": "Public offer only; this is not a GSN quality endorsement.",
+    }
+    assert item["sponsored"] is False
+    assert item["sponsored_label"] is None
     assert item["publication_id"] == "pd_visible"
     assert item["offer_name"] == "Mobile phone repair"
     assert item["categories"] == ["Phone repairs"]

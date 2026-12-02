@@ -16,11 +16,14 @@ from app.db.entrepreneur_market_models import (
     EntrepreneurMarketPublication,
     InstitutionProfile,
 )
+from app.db.institution_authority_models import InstitutionClaim
 from app.db.models import Clan, CommunityDomain, MarketplaceProduct, MarketplaceShop
 
 
 FOUNDATION_FLAG = "GSN_ENTREPRENEUR_MARKET_FOUNDATION_V1_ENABLED"
+PUBLIC_DIRECTORY_FLAG = "GSN_ENTREPRENEUR_MARKET_PUBLIC_DIRECTORY_V1_ENABLED"
 REFERENCE_PEPPER_FLAG = "GSN_ENTREPRENEUR_MARKET_REFERENCE_PEPPER"
+PUBLIC_DIRECTORY_SCAN_LIMIT = 500
 
 
 class EntrepreneurMarketError(RuntimeError):
@@ -35,11 +38,32 @@ def _truthy(value: str | None) -> bool:
     return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
+def foundation_enabled() -> bool:
+    return _truthy(os.getenv(FOUNDATION_FLAG))
+
+
+def public_directory_enabled() -> bool:
+    return _truthy(os.getenv(PUBLIC_DIRECTORY_FLAG))
+
+
+def public_directory_ready() -> bool:
+    return foundation_enabled() and public_directory_enabled()
+
+
 def require_foundation_enabled() -> None:
-    if not _truthy(os.getenv(FOUNDATION_FLAG)):
+    if not foundation_enabled():
         raise EntrepreneurMarketError(
             "entrepreneur_market_foundation_disabled",
             "The private Entrepreneur Market identity foundation is not enabled.",
+            status_code=503,
+        )
+
+
+def require_public_directory_enabled() -> None:
+    if not public_directory_ready():
+        raise EntrepreneurMarketError(
+            "entrepreneur_market_public_directory_disabled",
+            "The public Entrepreneur Market directory is not enabled.",
             status_code=503,
         )
 
@@ -630,3 +654,197 @@ def list_public_projections(db: Session, *, now: Optional[datetime] = None) -> l
         }
         for publication, entry in rows
     ]
+
+
+
+def _directory_text(value: Any) -> str:
+    return " ".join(str(value or "").strip().lower().split())
+
+
+def _directory_verification(
+    db: Session,
+    *,
+    entry: EntrepreneurMarketEntry,
+) -> dict[str, str]:
+    if entry.entry_type != "institution":
+        return {
+            "status": "not_identity_verified",
+            "label": "No GSN identity verification is claimed for this venture.",
+            "scope": "Directory publication only; this is not a GSN endorsement.",
+        }
+
+    profile = (
+        db.query(InstitutionProfile)
+        .filter(InstitutionProfile.entry_id == entry.id)
+        .one_or_none()
+    )
+    approved_claim = None
+    if profile is not None:
+        approved_claim = (
+            db.query(InstitutionClaim)
+            .filter(InstitutionClaim.institution_profile_id == profile.id)
+            .filter(InstitutionClaim.status == "approved")
+            .one_or_none()
+        )
+    if approved_claim is None:
+        return {
+            "status": "not_connected",
+            "label": "No current approved institution representative is connected.",
+            "scope": "Directory publication only; this is not accreditation or endorsement.",
+        }
+    return {
+        "status": "authority_claim_approved",
+        "label": "A current institution representative claim is approved.",
+        "scope": "Representative authority only; this is not accreditation or endorsement.",
+    }
+
+
+def _directory_public_evidence_paths(
+    db: Session,
+    *,
+    entry_id: int,
+) -> list[str]:
+    rows = (
+        db.query(EntrepreneurMarketLink)
+        .filter(EntrepreneurMarketLink.entry_id == int(entry_id))
+        .filter(EntrepreneurMarketLink.link_type == "public_evidence")
+        .filter(EntrepreneurMarketLink.is_active.is_(True))
+        .order_by(EntrepreneurMarketLink.id.asc())
+        .all()
+    )
+    return [
+        str(row.public_evidence_reference)
+        for row in rows
+        if row.public_evidence_reference
+        and str(row.public_evidence_reference).startswith("/")
+        and not str(row.public_evidence_reference).startswith("//")
+        and "://" not in str(row.public_evidence_reference)
+    ]
+
+
+def search_public_directory(
+    db: Session,
+    *,
+    query: str = "",
+    category: str = "",
+    area: str = "",
+    entry_type: Optional[str] = None,
+    cursor: int = 0,
+    limit: int = 20,
+    now: Optional[datetime] = None,
+) -> dict[str, Any]:
+    """Anonymous, read-only projection of explicit current directory publications."""
+
+    require_public_directory_enabled()
+    effective_now = now or _now_utc()
+    scan_query = (
+        db.query(EntrepreneurMarketPublication, EntrepreneurMarketEntry)
+        .join(
+            EntrepreneurMarketEntry,
+            EntrepreneurMarketEntry.id == EntrepreneurMarketPublication.entry_id,
+        )
+        .filter(EntrepreneurMarketPublication.status == "published")
+        .filter(EntrepreneurMarketEntry.status == "active")
+        .filter(
+            or_(
+                EntrepreneurMarketPublication.expires_at.is_(None),
+                EntrepreneurMarketPublication.expires_at > effective_now,
+            )
+        )
+    )
+    if entry_type is not None:
+        scan_query = scan_query.filter(EntrepreneurMarketEntry.entry_type == entry_type)
+    scanned = (
+        scan_query.order_by(
+            EntrepreneurMarketPublication.published_at.desc(),
+            EntrepreneurMarketPublication.id.desc(),
+        )
+        .limit(PUBLIC_DIRECTORY_SCAN_LIMIT + 1)
+        .all()
+    )
+    scan_limit_reached = len(scanned) > PUBLIC_DIRECTORY_SCAN_LIMIT
+    rows = scanned[:PUBLIC_DIRECTORY_SCAN_LIMIT]
+    query_text = _directory_text(query)
+    category_text = _directory_text(category)
+    area_text = _directory_text(area)
+    eligible: list[dict[str, Any]] = []
+
+    for publication, entry in rows:
+        summary = publication.public_summary or entry.summary
+        geography_values = [
+            publication.country_code,
+            publication.region_name,
+            publication.locality_name,
+        ]
+        searchable = _directory_text(
+            " ".join(
+                str(value or "")
+                for value in [
+                    entry.display_name,
+                    summary,
+                    publication.category_code,
+                    *geography_values,
+                ]
+            )
+        )
+        if query_text and query_text not in searchable:
+            continue
+        if category_text and category_text not in _directory_text(publication.category_code):
+            continue
+        geography_text = _directory_text(
+            " ".join(str(value or "") for value in geography_values)
+        )
+        if area_text and area_text not in geography_text:
+            continue
+        eligible.append(
+            {
+                "result_type": "institution" if entry.entry_type == "institution" else "entrepreneur",
+                "entry_public_id": entry.public_id,
+                "publication_public_id": publication.public_id,
+                "display_name": entry.display_name,
+                "summary": summary,
+                "category_code": publication.category_code,
+                "geography": {
+                    "precision": publication.geography_precision,
+                    "country_code": publication.country_code,
+                    "region_name": publication.region_name,
+                    "locality_name": publication.locality_name,
+                },
+                "verification": _directory_verification(db, entry=entry),
+                "sponsored": False,
+                "sponsored_label": None,
+                "authority": {
+                    "source_type": publication.authority_source_type,
+                    "source_label": publication.authority_source_label,
+                    "observed_at": _iso(publication.source_observed_at),
+                },
+                "public_evidence_paths": _directory_public_evidence_paths(
+                    db,
+                    entry_id=entry.id,
+                ),
+                "published_at": _iso(publication.published_at),
+                "expires_at": _iso(publication.expires_at),
+            }
+        )
+
+    total = len(eligible)
+    page_items = eligible[cursor : cursor + limit]
+    next_cursor = cursor + len(page_items)
+    if next_cursor >= total:
+        next_cursor = None
+    return {
+        "items": page_items,
+        "count": len(page_items),
+        "total": total,
+        "next_cursor": next_cursor,
+        "scan_limit_reached": scan_limit_reached,
+        "coverage_complete": not scan_limit_reached,
+        "total_is_complete": not scan_limit_reached,
+        "scanned_publication_count": len(scanned),
+        "evaluated_publication_count": len(rows),
+        "scan_limit": PUBLIC_DIRECTORY_SCAN_LIMIT,
+        "ranking_notice": (
+            "Results are ordered by publication time, not quality. "
+            "GSN does not endorse or guarantee a listed venture or institution."
+        ),
+    }

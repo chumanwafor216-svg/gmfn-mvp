@@ -1,3 +1,13 @@
+# 2026-12-02 - Entrepreneur Market public directory WP8 backend slice (branch only, not deployed)
+
+- Added default-off anonymous `GET /marketplace/public-discovery/directory` over explicit current WP5 venture and institution publications.
+- Added factual result type, verification scope, authority freshness, non-sponsored status, public geography and approved public-evidence paths without exposing private authority references or implying accreditation, quality, guarantee, or endorsement.
+- Suspended, withdrawn, expired, draft, and inactive-entry publications are excluded. Results use publication-time ordering, not quality ranking, and the response includes no Demand Box handoff.
+- Existing product discovery retains its route and pagination contract and now declares `product_or_service`, owner-publication scope, no endorsement and no sponsored placement.
+- Public exposure requires both `GSN_ENTREPRENEUR_MARKET_FOUNDATION_V1_ENABLED` and the new `GSN_ENTREPRENEUR_MARKET_PUBLIC_DIRECTORY_V1_ENABLED`; both remain disabled unless explicitly configured.
+- Validation passed: 35 focused WP5-WP8 and existing product-discovery tests plus `git diff --check`.
+- Unabated truth: no approved frontend directory screen exists, so none was invented. Shop/product directory destinations, search-engine indexing, sponsorship, commercial allocation, Mentor live search and physical low-end Android proof remain outstanding.
+- See `docs/GSN_ENTREPRENEUR_MARKET_PUBLIC_DIRECTORY_WP8_IMPLEMENTATION_2026-12-02.md`.
 # 2026-12-02 - Institution certificate verification WP7 handoff pointer (branch only, not deployed)
 
 - See `docs/HANDOFF_NOTES_ADDENDUM_2026-12-02_INSTITUTION_VERIFICATION.md` for the separate institution certificate request, authorised-officer response, privacy-safe public outcome, review-history, validation, and default-off boundary.

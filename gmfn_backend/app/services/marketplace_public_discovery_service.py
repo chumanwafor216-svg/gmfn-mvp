@@ -249,7 +249,15 @@ def project_publication(
         return DiscoveryProjection(item=None, unavailable=True)
 
     item = {
+        "result_type": "product_or_service",
         "publication_id": publication.public_id,
+        "verification": {
+            "status": "owner_published",
+            "label": "Published by the Shop owner.",
+            "scope": "Public offer only; this is not a GSN quality endorsement.",
+        },
+        "sponsored": False,
+        "sponsored_label": None,
         "shop_path": f"/shop/{gmfn_id}",
         "shop_gsn_id": gmfn_id,
         "shop_name": str(shop.name or "").strip(),
