@@ -16,7 +16,7 @@ from app.db.entrepreneur_market_models import (
     EntrepreneurMarketPublication,
     InstitutionProfile,
 )
-from app.db.institution_authority_models import InstitutionClaim
+from app.db.institution_authority_models import InstitutionClaim, InstitutionOfficerAuthority
 from app.db.models import Clan, CommunityDomain, MarketplaceProduct, MarketplaceShop
 from app.services.entrepreneur_market_commercial_policy import (
     public_directory_commercial_boundary,
@@ -25,6 +25,8 @@ from app.services.entrepreneur_market_commercial_policy import (
 
 FOUNDATION_FLAG = "GSN_ENTREPRENEUR_MARKET_FOUNDATION_V1_ENABLED"
 PUBLIC_DIRECTORY_FLAG = "GSN_ENTREPRENEUR_MARKET_PUBLIC_DIRECTORY_V1_ENABLED"
+INSTITUTION_AUTHORITY_FLAG = "GSN_INSTITUTION_AUTHORITY_V1_ENABLED"
+INSTITUTION_VERIFICATION_FLAG = "GSN_INSTITUTION_VERIFICATION_V1_ENABLED"
 REFERENCE_PEPPER_FLAG = "GSN_ENTREPRENEUR_MARKET_REFERENCE_PEPPER"
 PUBLIC_DIRECTORY_SCAN_LIMIT = 500
 
@@ -702,6 +704,77 @@ def _directory_verification(
     }
 
 
+def _directory_certificate_verification_capability(
+    db: Session,
+    *,
+    entry: EntrepreneurMarketEntry,
+    at: datetime,
+) -> Optional[dict[str, Any]]:
+    if entry.entry_type != "institution":
+        return None
+
+    unavailable = {
+        "available": False,
+        "institution_profile_public_id": None,
+        "request_path": None,
+    }
+    if not all(
+        (
+            foundation_enabled(),
+            _truthy(os.getenv(INSTITUTION_AUTHORITY_FLAG)),
+            _truthy(os.getenv(INSTITUTION_VERIFICATION_FLAG)),
+        )
+    ):
+        return {**unavailable, "status": "not_enabled"}
+
+    profile = (
+        db.query(InstitutionProfile)
+        .filter(InstitutionProfile.entry_id == entry.id)
+        .filter(InstitutionProfile.status == "draft")
+        .one_or_none()
+    )
+    if profile is None:
+        return {**unavailable, "status": "not_available"}
+
+    authority = (
+        db.query(InstitutionOfficerAuthority)
+        .join(
+            InstitutionClaim,
+            InstitutionClaim.id == InstitutionOfficerAuthority.institution_claim_id,
+        )
+        .filter(InstitutionOfficerAuthority.institution_profile_id == profile.id)
+        .filter(InstitutionOfficerAuthority.scope == "certificate_verification")
+        .filter(InstitutionOfficerAuthority.status == "active")
+        .filter(InstitutionOfficerAuthority.accepted_at.is_not(None))
+        .filter(InstitutionOfficerAuthority.starts_at <= at)
+        .filter(
+            or_(
+                InstitutionOfficerAuthority.ends_at.is_(None),
+                InstitutionOfficerAuthority.ends_at > at,
+            )
+        )
+        .filter(InstitutionClaim.status == "approved")
+        .order_by(
+            InstitutionOfficerAuthority.accepted_at.desc(),
+            InstitutionOfficerAuthority.id.desc(),
+        )
+        .first()
+    )
+    if authority is None:
+        return {**unavailable, "status": "not_available"}
+
+    profile_public_id = str(profile.public_id)
+    return {
+        "available": True,
+        "institution_profile_public_id": profile_public_id,
+        "request_path": (
+            "/app/institution-certificate-verification"
+            f"?institution_profile_id={profile_public_id}"
+        ),
+        "status": "available",
+    }
+
+
 def _directory_public_evidence_paths(
     db: Session,
     *,
@@ -814,6 +887,11 @@ def search_public_directory(
                     "locality_name": publication.locality_name,
                 },
                 "verification": _directory_verification(db, entry=entry),
+                "certificate_verification": _directory_certificate_verification_capability(
+                    db,
+                    entry=entry,
+                    at=effective_now,
+                ),
                 "sponsored": False,
                 "sponsored_label": None,
                 "authority": {

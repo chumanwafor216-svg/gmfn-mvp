@@ -244,6 +244,16 @@ const NAVIGATION_ITEMS: NextActionGuideItem[] = [
     keywords: ["demand", "need", "buy", "request to buy", "purchase request"],
   },
   {
+    id: "institution-certificate-verification",
+    label: "Ask an institution to check a certificate",
+    detail:
+      "Open the certificate-check page. You will choose the issuing institution and review the certificate facts before sending anything.",
+    technical: "Institution certificate verification",
+    to: APP_ROUTES.INSTITUTION_CERTIFICATE_VERIFICATION,
+    keywords: ["verify certificate", "check certificate", "school certificate"],
+    tone: "primary",
+  },
+  {
     id: "community",
     label: "Open Community Home",
     detail: "Return to your selected community and its approved member actions.",
@@ -351,6 +361,35 @@ function directorySearchAnswer(
     ? ""
     : " This search covered only the current directory scan, so other eligible publications may not be shown.";
   return `Live GSN directory results for “${searchText}”: ${resultText}.${coverage} These are current publication records ordered by publication time, not quality. GSN does not endorse or guarantee a listed provider or institution.`;
+}
+
+function institutionCertificatePendingItem(
+  items: PublicEntrepreneurMarketDirectoryItem[]
+): NextActionGuideItem | null {
+  const item = items.find(
+    (candidate) =>
+      candidate.result_type === "institution" &&
+      candidate.certificate_verification?.available &&
+      safeText(candidate.certificate_verification.institution_profile_public_id)
+  );
+  const profileId = safeText(
+    item?.certificate_verification?.institution_profile_public_id
+  );
+  if (!item || !profileId) return null;
+
+  const params = new URLSearchParams({
+    institution_profile_id: profileId,
+    institution_name: safeText(item.display_name),
+  });
+  return {
+    id: `institution-certificate-verification-${profileId}`,
+    label: `Ask ${safeText(item.display_name)} to check a certificate`,
+    detail:
+      "I found a currently connected institution path. Open it only after you confirm, then review the certificate facts before sending the request.",
+    technical: "Institution certificate verification",
+    to: `${APP_ROUTES.INSTITUTION_CERTIFICATE_VERIFICATION}?${params.toString()}`,
+    tone: "primary",
+  };
 }
 
 function requestId(): string {
@@ -589,9 +628,10 @@ export default function GsnPersonalAssistant({
           },
         ]);
         setPendingItem(
-          items.length === 0
-            ? NAVIGATION_ITEMS.find((candidate) => candidate.id === "demand-box") || null
-            : null
+          institutionCertificatePendingItem(items) ||
+            (items.length === 0
+              ? NAVIGATION_ITEMS.find((candidate) => candidate.id === "demand-box") || null
+              : null)
         );
       } catch {
         setMessages((current) => [

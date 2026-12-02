@@ -496,6 +496,19 @@ function getTaskModeMeta(pathname: string): TaskModeMeta | null {
     };
   }
 
+  if (pathname === "/app/institution-certificate-verification") {
+    return {
+      title: "Certificate check",
+      hint:
+        "Ask the issuing institution to check one certificate record, then follow the recorded answer.",
+      actions: [
+        makeTrustPassportItem(),
+        { label: "Notifications", to: "/app/notifications" },
+        makeDashboardItem(),
+      ],
+    };
+  }
+
   if (pathname === "/app/build-first-circle") {
     return {
       title: "First Circle",
@@ -638,6 +651,7 @@ function getTaskModeMeta(pathname: string): TaskModeMeta | null {
 function shouldKeepBottomRailInTaskMode(pathname: string): boolean {
   return (
     pathname === "/app/demand-box" ||
+    pathname === "/app/institution-certificate-verification" ||
     pathname === "/app/shop-control" ||
     pathname === "/app/loans" ||
     pathname === "/app/loan-readiness" ||

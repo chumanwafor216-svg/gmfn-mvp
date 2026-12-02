@@ -44,6 +44,32 @@ async function installApiMocks(page) {
     if (path === "/notifications/me") {
       return route.fulfill(json({ items: [] }));
     }
+    if (path === "/institution-verifications/my-requests") {
+      return route.fulfill(json({ items: [], count: 0 }));
+    }
+    if (path === "/institution-verifications/requests" && request.method() === "POST") {
+      const payload = request.postDataJSON();
+      return route.fulfill(json({
+        request: {
+          request_id: "iver-smoke-1",
+          public_token: "public-smoke-1",
+          status: "pending",
+          institution_profile_public_id: payload.institution_profile_public_id,
+          institution_display_name: "Enugu Skills Institute",
+          holder_entered_name: payload.holder_entered_name,
+          certificate_reference_last4: String(payload.certificate_reference).slice(-4),
+          award_label: payload.award_label,
+          program_label: payload.program_label,
+          issue_date: payload.issue_date,
+          private_evidence_reference: payload.private_evidence_reference,
+          purpose: payload.purpose,
+          outcome_status: "pending",
+          response_type: null,
+          created_at: "2026-12-02T12:00:00Z",
+          expires_at: "2026-12-09T12:00:00Z",
+        },
+      }, 201));
+    }
     if (path === "/marketplace/public-discovery/directory") {
       const query = String(url.searchParams.get("q") || "").toLowerCase();
       if (query.includes("electrician")) {
@@ -75,6 +101,48 @@ async function installApiMocks(page) {
             sponsored: false,
             sponsored_label: null,
             authority: { source_type: "owner", source_label: "Owner publication", observed_at: "2026-12-02T09:00:00Z" },
+            public_evidence_paths: [],
+            published_at: "2026-12-02T09:00:00Z",
+            expires_at: null,
+          }],
+          count: 1,
+          total: 1,
+          next_cursor: null,
+          scan_limit_reached: false,
+          coverage_complete: true,
+          total_is_complete: true,
+          ranking_notice: "Results are ordered by publication time, not quality.",
+        }));
+      }
+      if (query.includes("enugu skills institute")) {
+        return route.fulfill(json({
+          items: [{
+            result_type: "institution",
+            entry_public_id: "eme-enugu-skills",
+            publication_public_id: "emp-enugu-skills",
+            display_name: "Enugu Skills Institute",
+            summary: "Practical vocational training.",
+            category_code: "education",
+            geography: {
+              precision: "locality",
+              country_code: "NG",
+              region_name: "Enugu",
+              locality_name: "Nsukka",
+            },
+            verification: {
+              status: "authority_claim_approved",
+              label: "A current institution representative claim is approved.",
+              scope: "Representative authority only; this is not accreditation or endorsement.",
+            },
+            certificate_verification: {
+              available: true,
+              institution_profile_public_id: "ins-enugu-skills",
+              request_path: "/app/institution-certificate-verification?institution_profile_id=ins-enugu-skills",
+              status: "available",
+            },
+            sponsored: false,
+            sponsored_label: null,
+            authority: { source_type: "platform_admin", source_label: "GSN publication review", observed_at: "2026-12-02T09:00:00Z" },
             public_evidence_paths: [],
             published_at: "2026-12-02T09:00:00Z",
             expires_at: null,
@@ -296,11 +364,13 @@ async function run() {
     panel = await ask(page, "Verify my school certificate");
     await expectText(panel, "authorised institution officer, not GSN", "institution response authority");
     await expectText(panel, "certificate holder name", "institution request information");
-    await expectText(panel, "approved member request screen is not available yet", "institution request UI boundary");
-    assert(
-      (await panel.getByRole("button", { name: "Take me there", exact: true }).count()) === 0,
-      "Certificate guidance exposed an unrelated verification route."
-    );
+    await expectText(panel, "open the certificate-check page", "institution request screen handoff");
+    await expectText(panel, "Ask an institution to check a certificate", "institution request action");
+    await clear(page);
+
+    panel = await ask(page, "Find Enugu Skills Institute");
+    await expectText(panel, "Enugu Skills Institute", "connected institution directory result");
+    await expectText(panel, "Ask Enugu Skills Institute to check a certificate", "preselected institution handoff");
     await clear(page);
 
     panel = await ask(page, "Can GSN guarantee this certificate?");
@@ -399,8 +469,21 @@ async function run() {
       "Institutional-future guidance exposed a misleading navigation action."
     );
 
+    await page.goto(
+      `http://127.0.0.1:${port}/app/institution-certificate-verification?institution_profile_id=ins-enugu-skills&institution_name=Enugu%20Skills%20Institute`,
+      { waitUntil: "networkidle" }
+    );
+    const requestPage = page.locator('[data-testid="institution-certificate-verification-request-page"]');
+    await requestPage.getByRole("heading", { name: "Ask the issuing institution" }).waitFor();
+    await requestPage.getByLabel("Name written on the certificate").fill("Ada Example");
+    await requestPage.getByLabel("Certificate or reference number").fill("CERT-2026-0042");
+    await requestPage.getByLabel("Award or certificate name").fill("Business Skills Certificate");
+    await requestPage.getByLabel("Why do you need this check?").fill("Before offering work");
+    await requestPage.getByRole("button", { name: "Send verification request" }).click();
+    await requestPage.getByText("Request sent to Enugu Skills Institute", { exact: false }).waitFor();
+
     console.log(
-      "GSN mentor phone smoke passed: the fixed bottom rail reaches the visible viewport edge, repeated assistant drags work, broad capabilities stay concise, bounded chat and voice remain truthful, and video-meeting guidance does not overclaim native calling."
+      "GSN mentor phone smoke passed: Mentor handoffs stay truthful, connected institutions can be preselected, and the compact certificate request submits one reviewed record without exposing optional sections."
     );
   } finally {
     await browser?.close();

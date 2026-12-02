@@ -670,7 +670,7 @@ const ADDITIONAL_PUBLIC_FEATURES: Array<
     example:
       "A member supplies the connected institution, certificate holder name, certificate reference, award name, purpose and any useful programme or issue-date detail. An authorised officer can answer confirmed issued, not confirmed, unable to verify, or record needs correction.",
     nextStep:
-      "The backend workflow exists, but the approved member request screen is not available yet. Do not use Community Verification or TrustSlip as a substitute request path.",
+      "Next step: open the certificate-check page, choose the connected issuing institution and send only the certificate facts that institution needs to answer.",
     connectsTo:
       "a connected institution profile, approved officer authority, private request evidence, a limited public outcome and review",
     completionSignal:
@@ -680,6 +680,7 @@ const ADDITIONAL_PUBLIC_FEATURES: Array<
     sourceAuthority: ["live-product", "research", "roadmap"],
     componentFeatureIds: ["community-confirmation", "trust-slip"],
     publicExposure: "public-summary",
+    navigationId: "institution-certificate-verification",
     keywords: [
       "institution certificate verification",
       "verify my certificate",

@@ -234,6 +234,8 @@ function liveDirectoryResolution(value: string): GsnMentorResolution | null {
     "training centre",
     "training center",
     "institution",
+    "institute",
+    "polytechnic",
   ];
   const ventureTerms = [
     "caterer",

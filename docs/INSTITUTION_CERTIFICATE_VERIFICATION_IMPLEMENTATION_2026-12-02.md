@@ -1,7 +1,7 @@
 ﻿# Institution-Issued Certificate Verification - WP7 Implementation
 
 Date: 2026-12-02
-Status: backend implementation complete on feature branch; default-off; not deployed
+Status: backend workflow and requester UI complete on feature branch; default-off; not deployed
 
 ## Scope delivered
 
@@ -69,9 +69,17 @@ It does not expose holder-entered name, award/program, private evidence, raw ref
 
 These are institution responses, not guarantees by GSN.
 
-## UI boundary
+## Requester UI boundary
 
-No frontend screen was invented in this package. The planned request, officer task, and public outcome screens are registered, but exact compact UX still requires the approved mockup/spec before implementation.
+The approved compact requester screen is implemented at `/app/institution-certificate-verification`.
+
+- Required content stays visible: institution, holder name, certificate/reference, award name and purpose.
+- Programme, issue date, private evidence reference/link and expiry are collapsed under `Add details`.
+- Previous requests are collapsed under `My certificate checks`.
+- The Mentor may preselect a directory institution only when the backend reports that certificate verification is currently available for that institution.
+- Success copy states only that the institution was asked; it does not imply that an answer or verification already exists.
+
+Officer-task and public/requester outcome screens are still not implemented. The backend routes exist, but claiming a complete end-to-end phone journey would be false.
 
 ## Validation
 
@@ -82,7 +90,8 @@ No frontend screen was invented in this package. The planned request, officer ta
 
 ## Remaining proof
 
-- exact product-owner-approved phone UI;
+- product-owner review of the implemented compact requester UI;
+- officer task and public/requester outcome UI;
 - low-end Android and two-account physical testing;
 - production authority setup and connected-institution operations;
 - retention/legal review for private certificate evidence;

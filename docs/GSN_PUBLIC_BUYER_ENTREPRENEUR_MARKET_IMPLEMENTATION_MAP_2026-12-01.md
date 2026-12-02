@@ -675,9 +675,9 @@ The authenticated GSN Personal Assistant now recognises a bounded live entrepren
 
 Zero results mean only that the current directory search found no published match; they do not become a claim that no provider exists anywhere. Zero, disabled and failed searches offer the existing Demand Box route only after confirmation. Generic product/seller discovery keeps its existing Marketplace-versus-Demand Box clarification.
 
-Institution-certificate questions now identify the connected institution officer as the response authority, explain the required request information and state that GSN does not guarantee a certificate, accredit an institution or certify character. No navigation action is exposed because no approved frontend member request screen exists. The WP10 acceptance item that requires opening that screen remains incomplete and must not be represented as delivered.
+Institution-certificate questions identify the connected institution officer as the response authority, explain the required request information and state that GSN does not guarantee a certificate, accredit an institution or certify character. The approved compact member request screen now exists at `/app/institution-certificate-verification`. A directory result exposes that path only when the backend confirms a current institution profile, approved claim, effective scoped officer authority and enabled verification gates; the Mentor may then preselect the institution.
 
-No migration, directory screen, certificate-request screen, private evidence exposure, commercial action or deployment was added. Focused 390×844 Mentor smoke and the production frontend build pass.
+No migration, general directory screen, officer-task UI, public/requester outcome UI, private authority exposure, commercial action or deployment was added in this requester slice. Focused 390x844 Mentor/request-page smoke, the public-directory capability tests and the production frontend build pass. The overall WP11 end-to-end scenario remains incomplete until an officer can answer through approved UI and the requester can open the resulting outcome on a physical low-end device.
 ## 11. Final implementation verdict
 
 The direction is practical if it is delivered as connected, reversible packages. It becomes unsafe if the team:

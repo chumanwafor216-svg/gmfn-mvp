@@ -3779,6 +3779,20 @@ an additional product engine.
   delivery or publication.
 - Direct Facebook or Instagram publication is not part of this local candidate.
 
+## Institution Certificate Verification Request
+
+Route: `/app/institution-certificate-verification`
+
+- This authenticated screen lets a member ask the connected issuing institution to check one certificate record. It does not let GSN approve, accredit or guarantee the certificate.
+- The first surface uses one compact hierarchy: `Ask the issuing institution`, a short explanation, institution selection, required certificate details and one `Send verification request` action.
+- Required details are institution, holder name, certificate/reference number, award name and purpose. The institution may arrive preselected from a confirmed GSN Mentor directory result.
+- Programme, issue date, supporting-evidence reference and expiry stay inside a closed `Add details` section. They must not lengthen the default phone surface.
+- Institution search uses only current public Entrepreneur Market institution publications. A request path is offered only when the directory says certificate verification is currently available for that exact institution.
+- `My certificate checks` stays closed by default and shows compact status records. It must not expose the raw certificate reference, private evidence, officer identity or internal notes.
+- The primary action creates a request only. It does not claim that the institution has replied, that the record is genuine, or that GSN has independently verified it.
+- Feature-gate, unavailable-institution and submission failures use calm plain language and preserve entered details. No substitute Community Verification, merchant verification or TrustSlip flow may be presented as institution certificate verification.
+- Keep the authenticated bottom rail, existing GSN shell and reusable design tokens. The screen must remain readable at 390x844 without horizontal overflow.
+
 ## Private Trade Outcome Document
 
 - The printable/shareable private transaction document must derive final wording from derived_outcome_state, never from raw received, closed or receipt status alone.

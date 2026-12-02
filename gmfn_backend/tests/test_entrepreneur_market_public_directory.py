@@ -10,14 +10,19 @@ from app.db.entrepreneur_market_models import (
     EntrepreneurMarketPublication,
     InstitutionProfile,
 )
-from app.db.institution_authority_models import InstitutionClaim
+from app.db.institution_authority_models import InstitutionClaim, InstitutionOfficerAuthority
 from app.db.models import User
 from app.db.pipeline_credit_models import (
     PipelineCreditLedgerEntry,
     PipelineCreditServiceQuote,
     PipelineCreditServiceSpendOrder,
 )
-from app.services.entrepreneur_market_service import FOUNDATION_FLAG, PUBLIC_DIRECTORY_FLAG
+from app.services.entrepreneur_market_service import (
+    FOUNDATION_FLAG,
+    INSTITUTION_AUTHORITY_FLAG,
+    INSTITUTION_VERIFICATION_FLAG,
+    PUBLIC_DIRECTORY_FLAG,
+)
 
 
 def _seed_directory() -> None:
@@ -37,7 +42,14 @@ def _seed_directory() -> None:
             role="user",
             display_name="Institution Representative",
         )
-        db.add_all([admin, representative])
+        officer = User(
+            id=3,
+            email="institution-officer@example.com",
+            hashed_password="hashed",
+            role="user",
+            display_name="Institution Verification Officer",
+        )
+        db.add_all([admin, representative, officer])
         db.flush()
 
         venture = EntrepreneurMarketEntry(
@@ -167,20 +179,37 @@ def _seed_directory() -> None:
         )
         db.add(profile)
         db.flush()
+        claim = InstitutionClaim(
+            id=1,
+            public_id="icl_enugu",
+            institution_profile_id=1,
+            claimant_user_id=2,
+            claimant_title="Registrar",
+            authority_basis="registrar",
+            evidence_type="official_email",
+            evidence_summary="Reviewed official institution email.",
+            status="approved",
+            review_reference="review-enugu-001",
+            reviewed_by_user_id=1,
+            submitted_at=now - timedelta(days=3),
+            reviewed_at=now - timedelta(days=2),
+        )
+        db.add(claim)
+        db.flush()
         db.add(
-            InstitutionClaim(
-                public_id="icl_enugu",
+            InstitutionOfficerAuthority(
+                public_id="ioa_enugu",
                 institution_profile_id=1,
-                claimant_user_id=2,
-                claimant_title="Registrar",
-                authority_basis="registrar",
-                evidence_type="official_email",
-                evidence_summary="Reviewed official institution email.",
-                status="approved",
-                review_reference="review-enugu-001",
-                reviewed_by_user_id=1,
-                submitted_at=now - timedelta(days=3),
-                reviewed_at=now - timedelta(days=2),
+                institution_claim_id=claim.id,
+                officer_user_id=3,
+                scope="certificate_verification",
+                status="active",
+                version=1,
+                starts_at=now - timedelta(days=1),
+                invited_by_user_id=2,
+                accepted_at=now - timedelta(hours=12),
+                state_changed_by_user_id=3,
+                state_changed_at=now - timedelta(hours=12),
             )
         )
         db.add(
@@ -240,15 +269,51 @@ def test_public_directory_projects_only_current_explicit_publications(client, mo
     assert set(by_id) == {"eme_venture", "eme_institution"}
     assert by_id["eme_venture"]["result_type"] == "entrepreneur"
     assert by_id["eme_venture"]["verification"]["status"] == "not_identity_verified"
+    assert by_id["eme_venture"]["certificate_verification"] is None
     assert by_id["eme_venture"]["public_evidence_paths"] == ["/id/GSN-U-BRIGHT"]
     assert by_id["eme_institution"]["result_type"] == "institution"
     assert by_id["eme_institution"]["verification"]["status"] == "authority_claim_approved"
+    assert by_id["eme_institution"]["certificate_verification"] == {
+        "available": False,
+        "institution_profile_public_id": None,
+        "request_path": None,
+        "status": "not_enabled",
+    }
     for item in payload["items"]:
         assert item["sponsored"] is False
         assert item["sponsored_label"] is None
         assert "source_reference" not in item["authority"]
         assert "demand_box" not in item
         assert "handoff" not in item
+
+
+def test_public_directory_exposes_bounded_certificate_request_path_only_when_ready(
+    client,
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(FOUNDATION_FLAG, "true")
+    monkeypatch.setenv(PUBLIC_DIRECTORY_FLAG, "true")
+    monkeypatch.setenv(INSTITUTION_AUTHORITY_FLAG, "true")
+    monkeypatch.setenv(INSTITUTION_VERIFICATION_FLAG, "true")
+    _seed_directory()
+
+    response = client.get(
+        "/marketplace/public-discovery/directory",
+        params={"entry_type": "institution", "q": "Enugu Skills"},
+    )
+
+    assert response.status_code == 200, response.text
+    item = response.json()["items"][0]
+    assert item["certificate_verification"] == {
+        "available": True,
+        "institution_profile_public_id": "ins_enugu",
+        "request_path": (
+            "/app/institution-certificate-verification"
+            "?institution_profile_id=ins_enugu"
+        ),
+        "status": "available",
+    }
+    assert "officer" not in item["certificate_verification"]
 
 
 def test_public_directory_read_has_no_commercial_side_effect(client, monkeypatch) -> None:

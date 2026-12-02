@@ -4,6 +4,8 @@
 - Added private certificate claims, authority-version-bound requests, one-response records, privacy-safe public outcomes, append-preserving reviews, request expiry, notifications, and a public token route.
 - Reused the Community Confirmation interaction pattern but not its data model or truth claim. An institution response remains distinct from community membership confirmation and is not an independent GSN guarantee.
 - Added fail-closed gate `GSN_INSTITUTION_VERIFICATION_V1_ENABLED`; WP5 and WP6 gates must also be active. Certificate references are HMAC-protected and never stored or returned raw.
-- Registered the planned request, officer-task, and public-outcome screens without implementing unapproved frontend structure.
-- Validation passed: Alembic head check, 10 WP7 lifecycle tests, and 28 combined WP5/WP6/WP7/metadata tests.
-- Unabated truth: this is backend infrastructure only. No production institution is connected by this commit, no approved phone UI exists yet, no physical-device proof has run, and nothing has been promoted to `main` or deployed.
+- Implemented the approved compact requester route at `/app/institution-certificate-verification`, with required facts visible, optional facts and request history collapsed, truthful pending copy, and no accreditation or guarantee claim.
+- Added a fail-closed public-directory capability. The request destination is exposed only when the current institution profile, approved claim, effective scoped officer authority and verification gates all permit it; no officer identity or private authority evidence is returned.
+- Connected the GSN Mentor to the real route and preselected institution only when that capability is available.
+- Validation passed: the focused public-directory suite, TypeScript/Vite production build, and the 390x844 Mentor/request-page smoke.
+- Unabated truth: requester UI is now implemented, but officer-task UI, public/requester outcome UI, production institution setup, physical-device proof, gate activation, main promotion and deployment are still outstanding.

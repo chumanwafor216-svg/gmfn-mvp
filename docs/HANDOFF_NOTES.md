@@ -1,3 +1,12 @@
+# 2026-12-02 - Institution certificate requester UI and Mentor handoff (branch only, not deployed)
+
+- Added the registered compact requester route `/app/institution-certificate-verification` over the existing WP7 backend contract.
+- Required certificate facts remain visible; optional details and prior checks are collapsed. Submission confirms only that the institution was asked, never that the certificate is already verified.
+- Added a fail-closed directory capability and Mentor handoff. The route is offered and preselected only when the institution has a current eligible profile, approved claim and effective `certificate_verification` officer authority under enabled gates.
+- Validation passed: 5 public-directory tests, production frontend build with 358 modules, and the focused 390x844 Mentor/request-page smoke.
+- Unabated truth: officer-task UI, public/requester outcome UI, live gate activation, production institution setup, physical-device proof, main promotion and deployment remain outstanding.
+- See `docs/INSTITUTION_CERTIFICATE_VERIFICATION_IMPLEMENTATION_2026-12-02.md` and `docs/GSN_MENTOR_LIVE_DIRECTORY_WP10_IMPLEMENTATION_2026-12-02.md`.
+
 # 2026-12-02 - GSN Mentor live directory WP10 bounded slice (branch only, not deployed)
 
 - Grounded specific provider/institution search intents in the existing anonymous Entrepreneur Market directory; no authentication or community header is sent.

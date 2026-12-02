@@ -7551,6 +7551,12 @@ export type PublicEntrepreneurMarketDirectoryItem = {
     label?: string | null;
     scope?: string | null;
   } | null;
+  certificate_verification?: {
+    available: boolean;
+    institution_profile_public_id?: string | null;
+    request_path?: string | null;
+    status: "available" | "not_available" | "not_enabled";
+  } | null;
   sponsored: false;
   sponsored_label?: null;
   authority?: {
@@ -7594,6 +7600,57 @@ export async function searchPublicEntrepreneurMarketDirectory(params: {
     "GET",
     undefined,
     { includeAuth: false, header_clan_id: null, quiet: true }
+  );
+}
+
+export type InstitutionCertificateVerificationRequestPayload = {
+  institution_profile_public_id: string;
+  holder_entered_name: string;
+  certificate_reference: string;
+  award_label: string;
+  program_label?: string | null;
+  issue_date?: string | null;
+  private_evidence_reference?: string | null;
+  purpose: string;
+  expires_in_days?: number;
+};
+
+export type InstitutionCertificateVerificationRequestItem = {
+  request_id: string;
+  public_token: string;
+  status: string;
+  institution_profile_public_id: string;
+  institution_display_name: string;
+  holder_entered_name: string;
+  certificate_reference_last4?: string | null;
+  award_label: string;
+  program_label?: string | null;
+  issue_date?: string | null;
+  private_evidence_reference?: string | null;
+  purpose: string;
+  outcome_status?: string | null;
+  response_type?: string | null;
+  created_at?: string | null;
+  expires_at?: string | null;
+};
+
+export async function createInstitutionCertificateVerificationRequest(
+  payload: InstitutionCertificateVerificationRequestPayload
+): Promise<{ request: InstitutionCertificateVerificationRequestItem }> {
+  return httpJson("/institution-verifications/requests", "POST", payload, {
+    header_clan_id: null,
+  });
+}
+
+export async function getMyInstitutionCertificateVerificationRequests(): Promise<{
+  items: InstitutionCertificateVerificationRequestItem[];
+  count: number;
+}> {
+  return httpJson(
+    "/institution-verifications/my-requests",
+    "GET",
+    undefined,
+    { header_clan_id: null }
   );
 }
 
