@@ -25,6 +25,11 @@ export type GsnMentorClarificationOption = {
 export type GsnMentorResolution =
   | { kind: "match"; feature: GsnMentorFeature }
   | {
+      kind: "live-directory-search";
+      searchText: string;
+      entryType?: "venture" | "institution";
+    }
+  | {
       kind: "clarify";
       question: string;
       options: GsnMentorClarificationOption[];
@@ -211,6 +216,50 @@ function directFeatureResolution(featureId: string): GsnMentorResolution {
   return feature ? { kind: "match", feature } : { kind: "unknown" };
 }
 
+function liveDirectoryResolution(value: string): GsnMentorResolution | null {
+  const match = value.match(
+    /(?:^|\b)(?:where can i )?(?:find|look for|search for)(?: me)?(?: a| an| some)? (.+)$/
+  );
+  if (!match) return null;
+
+  const target = String(match[1] || "")
+    .replace(/\b(?:near me|in my area|available now)\b/g, "")
+    .trim();
+  if (!target) return null;
+
+  const institutionTerms = [
+    "school",
+    "college",
+    "university",
+    "training centre",
+    "training center",
+    "institution",
+  ];
+  const ventureTerms = [
+    "caterer",
+    "catering",
+    "plumber",
+    "electrician",
+    "tailor",
+    "mechanic",
+    "cleaner",
+    "accountant",
+    "lawyer",
+    "business",
+    "entrepreneur",
+    "service provider",
+    "supplier",
+  ];
+  const entryType = institutionTerms.some((term) => target.includes(term))
+    ? "institution"
+    : ventureTerms.some((term) => target.includes(term))
+    ? "venture"
+    : null;
+  return entryType
+    ? { kind: "live-directory-search", searchText: target, entryType }
+    : null;
+}
+
 function levenshtein(left: string, right: string): number {
   const previous = Array.from({ length: right.length + 1 }, (_, index) => index);
   for (let leftIndex = 1; leftIndex <= left.length; leftIndex += 1) {
@@ -306,6 +355,18 @@ export function resolveGsnMentorQuery(
   if (value.includes("video call") || value.includes("call face to face")) {
     return directFeatureResolution("video-calls");
   }
+
+  if (
+    value.includes("certificate") &&
+    ["verify", "verification", "guarantee", "school", "institution"].some((term) =>
+      value.includes(term)
+    )
+  ) {
+    return directFeatureResolution("institution-certificate-verification");
+  }
+
+  const liveDirectory = liveDirectoryResolution(value);
+  if (liveDirectory) return liveDirectory;
 
   if (
     phraseMatches(value, "post a short video") ||

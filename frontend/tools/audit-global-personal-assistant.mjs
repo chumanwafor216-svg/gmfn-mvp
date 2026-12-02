@@ -109,7 +109,7 @@ includes(mentorKnowledge, "You are done when");
 includes(mentorKnowledge, "Remember:");
 includes(mentorKnowledge, "For example:");
 includes(mentorKnowledge, "GSN_MENTOR_PUBLIC_REGISTRY");
-includes(mentorRegistry, 'GSN_MENTOR_REGISTRY_VERSION = "2026-12-01.2"');
+includes(mentorRegistry, 'GSN_MENTOR_REGISTRY_VERSION = "2026-12-02.1"');
 includes(mentorRegistry, "GSN means Global Support Network");
 includes(mentorRegistry, "Its flagship product is TrustSlip");
 includes(mentorRegistry, "completionSignal:");

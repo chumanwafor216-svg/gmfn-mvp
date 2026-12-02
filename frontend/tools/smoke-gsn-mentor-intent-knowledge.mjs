@@ -44,7 +44,61 @@ async function installApiMocks(page) {
     if (path === "/notifications/me") {
       return route.fulfill(json({ items: [] }));
     }
-    if (url.pathname.startsWith("/api/") || url.origin === "http://127.0.0.1:8012") {
+    if (path === "/marketplace/public-discovery/directory") {
+      const query = String(url.searchParams.get("q") || "").toLowerCase();
+      if (query.includes("electrician")) {
+        return route.fulfill(json({
+          detail: "Public directory is not enabled.",
+          code: "entrepreneur_market_public_directory_disabled",
+        }, 503));
+      }
+      if (query.includes("caterer")) {
+        return route.fulfill(json({
+          items: [{
+            result_type: "entrepreneur",
+            entry_public_id: "eme-ada-catering",
+            publication_public_id: "emp-ada-catering",
+            display_name: "Ada Community Catering",
+            summary: "Catering for small community events.",
+            category_code: "catering",
+            geography: {
+              precision: "locality",
+              country_code: "NG",
+              region_name: "Enugu",
+              locality_name: "Nsukka",
+            },
+            verification: {
+              status: "not_identity_verified",
+              label: "No GSN identity verification is claimed for this venture.",
+              scope: "Directory publication only; this is not a GSN endorsement.",
+            },
+            sponsored: false,
+            sponsored_label: null,
+            authority: { source_type: "owner", source_label: "Owner publication", observed_at: "2026-12-02T09:00:00Z" },
+            public_evidence_paths: [],
+            published_at: "2026-12-02T09:00:00Z",
+            expires_at: null,
+          }],
+          count: 1,
+          total: 1,
+          next_cursor: null,
+          scan_limit_reached: false,
+          coverage_complete: true,
+          total_is_complete: true,
+          ranking_notice: "Results are ordered by publication time, not quality.",
+        }));
+      }
+      return route.fulfill(json({
+        items: [],
+        count: 0,
+        total: 0,
+        next_cursor: null,
+        scan_limit_reached: false,
+        coverage_complete: true,
+        total_is_complete: true,
+        ranking_notice: "Results are ordered by publication time, not quality.",
+      }));
+    }    if (url.pathname.startsWith("/api/") || url.origin === "http://127.0.0.1:8012") {
       return route.fulfill(json({ items: [], results: [], status: "ok", count: 0 }));
     }
     return route.continue();
@@ -76,7 +130,9 @@ async function clear(page) {
 }
 
 async function expectText(panel, expected, label) {
-  const count = await panel.getByText(expected, { exact: false }).count();
+  const matches = panel.getByText(expected, { exact: false });
+  await matches.first().waitFor({ timeout: 5000 });
+  const count = await matches.count();
   assert(count > 0, `${label}: missing response text ${expected}. Panel: ${(await panel.innerText()).slice(0, 1200)}`);
 }
 
@@ -215,6 +271,41 @@ async function run() {
     await expectText(panel, "Create a Spotlight advert", "specific advert route");
     await clear(page);
 
+    panel = await ask(page, "Find a caterer");
+    await expectText(panel, "Live GSN directory results", "live directory search");
+    await expectText(panel, "Ada Community Catering", "live directory result name");
+    await expectText(panel, "not quality", "live directory ranking boundary");
+    await expectText(panel, "does not endorse or guarantee", "live directory guarantee boundary");
+    assert(
+      (await panel.getByRole("button", { name: "Take me there", exact: true }).count()) === 0,
+      "A directory result exposed an unapproved generic result route."
+    );
+    await clear(page);
+
+    panel = await ask(page, "Find an electrician");
+    await expectText(panel, "live GSN directory is not available right now", "unavailable directory search");
+    await expectText(panel, "have not searched or confirmed a provider", "unavailable directory truth boundary");
+    await expectText(panel, "Open Demand Box", "unavailable directory handoff");
+    await clear(page);
+    panel = await ask(page, "Find a plumber");
+    await expectText(panel, "no current published match", "zero-result directory search");
+    await expectText(panel, "does not mean no such provider", "zero-result absence boundary");
+    await expectText(panel, "Open Demand Box", "zero-result Demand Box handoff");
+    await clear(page);
+
+    panel = await ask(page, "Verify my school certificate");
+    await expectText(panel, "authorised institution officer, not GSN", "institution response authority");
+    await expectText(panel, "certificate holder name", "institution request information");
+    await expectText(panel, "approved member request screen is not available yet", "institution request UI boundary");
+    assert(
+      (await panel.getByRole("button", { name: "Take me there", exact: true }).count()) === 0,
+      "Certificate guidance exposed an unrelated verification route."
+    );
+    await clear(page);
+
+    panel = await ask(page, "Can GSN guarantee this certificate?");
+    await expectText(panel, "does not guarantee the certificate", "certificate guarantee boundary");
+    await clear(page);
     panel = await ask(page, "Where can I find somebody selling shoes?");
     await expectText(panel, "browse sellers now", "seller-search clarification");
     await expectText(panel, "Browse Marketplace", "seller-search Marketplace choice");

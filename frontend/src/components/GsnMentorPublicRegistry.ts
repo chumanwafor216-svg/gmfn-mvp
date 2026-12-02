@@ -3,7 +3,7 @@ import {
   type GsnFeatureGuideEntry,
 } from "./GsnFeatureGuide";
 
-export const GSN_MENTOR_REGISTRY_VERSION = "2026-12-01.2";
+export const GSN_MENTOR_REGISTRY_VERSION = "2026-12-02.1";
 
 export type GsnMentorFeatureStatus =
   | "live"
@@ -656,6 +656,40 @@ const ADDITIONAL_PUBLIC_FEATURES: Array<
     boundary: "a confirmation supports only the fact inside its stated scope",
     sourceAuthority: ["live-product", "research"],
     keywords: ["community confirmation", "confirm activity", "witness response", "confirm evidence"],
+  },
+  {
+    id: "institution-certificate-verification",
+    name: "Institution certificate verification",
+    status: "partial",
+    capabilityLayer: "workflow",
+    availableTo: "authenticated-member",
+    answer:
+      "Institution certificate verification lets a member ask a connected institution to check one certificate record. The authorised institution officer, not GSN, gives the recorded response.",
+    whyItMatters:
+      "A certificate claim should be checked by the institution that holds the record instead of being accepted from a screenshot or from GSN alone.",
+    example:
+      "A member supplies the connected institution, certificate holder name, certificate reference, award name, purpose and any useful programme or issue-date detail. An authorised officer can answer confirmed issued, not confirmed, unable to verify, or record needs correction.",
+    nextStep:
+      "The backend workflow exists, but the approved member request screen is not available yet. Do not use Community Verification or TrustSlip as a substitute request path.",
+    connectsTo:
+      "a connected institution profile, approved officer authority, private request evidence, a limited public outcome and review",
+    completionSignal:
+      "the connected institution's scoped response is recorded and the requester can see its status and limits",
+    boundary:
+      "GSN does not guarantee the certificate, accredit the institution, certify the holder's character or turn an institution response into a universal approval",
+    sourceAuthority: ["live-product", "research", "roadmap"],
+    componentFeatureIds: ["community-confirmation", "trust-slip"],
+    publicExposure: "public-summary",
+    keywords: [
+      "institution certificate verification",
+      "verify my certificate",
+      "verify school certificate",
+      "school certificate",
+      "certificate guarantee",
+      "guarantee this certificate",
+      "verify award",
+      "verify qualification",
+    ],
   },
   {
     id: "shop-diary",

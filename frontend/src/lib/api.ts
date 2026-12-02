@@ -7533,6 +7533,70 @@ export async function searchPublicMerchantDiscovery(params: {
   );
 }
 
+export type PublicEntrepreneurMarketDirectoryItem = {
+  result_type: "entrepreneur" | "institution";
+  entry_public_id: string;
+  publication_public_id: string;
+  display_name: string;
+  summary?: string | null;
+  category_code?: string | null;
+  geography?: {
+    precision?: string | null;
+    country_code?: string | null;
+    region_name?: string | null;
+    locality_name?: string | null;
+  } | null;
+  verification?: {
+    status?: string | null;
+    label?: string | null;
+    scope?: string | null;
+  } | null;
+  sponsored: false;
+  sponsored_label?: null;
+  authority?: {
+    source_type?: string | null;
+    source_label?: string | null;
+    observed_at?: string | null;
+  } | null;
+  public_evidence_paths: string[];
+  published_at?: string | null;
+  expires_at?: string | null;
+};
+
+export type PublicEntrepreneurMarketDirectoryResponse = {
+  items: PublicEntrepreneurMarketDirectoryItem[];
+  count: number;
+  total: number;
+  next_cursor?: number | null;
+  scan_limit_reached: boolean;
+  coverage_complete: boolean;
+  total_is_complete: boolean;
+  ranking_notice: string;
+};
+
+export async function searchPublicEntrepreneurMarketDirectory(params: {
+  q?: string;
+  category?: string;
+  area?: string;
+  entry_type?: "venture" | "institution";
+  cursor?: number;
+  limit?: number;
+}): Promise<PublicEntrepreneurMarketDirectoryResponse> {
+  return httpJson(
+    `/marketplace/public-discovery/directory${buildQuery({
+      q: params.q || undefined,
+      category: params.category || undefined,
+      area: params.area || undefined,
+      entry_type: params.entry_type || undefined,
+      cursor: params.cursor ?? 0,
+      limit: params.limit ?? 5,
+    })}`,
+    "GET",
+    undefined,
+    { includeAuth: false, header_clan_id: null, quiet: true }
+  );
+}
+
 export async function getPublicDiscoveryOwnerPreview(): Promise<any> {
   return httpJson(
     "/marketplace/public-discovery/owner/preview",

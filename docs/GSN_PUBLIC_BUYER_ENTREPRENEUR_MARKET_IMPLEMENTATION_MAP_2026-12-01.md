@@ -669,6 +669,15 @@ The public directory now returns an explicit non-financial commercial boundary: 
 
 No migration, frontend action, quote, spend, debit, settlement, payout, or protected-trade change was added. Focused tests prove that a directory GET creates no Pipeline Credit quote, spend order, ledger entry, or advertising settlement. Revenue activation remains blocked until G6 is approved.
 
+### 10.5 WP10 bounded Mentor-grounding checkpoint - 2026-12-02
+
+The authenticated GSN Personal Assistant now recognises a bounded live entrepreneur/institution directory-search intent and calls the existing anonymous `GET /marketplace/public-discovery/directory` endpoint without authentication or community headers. It shows at most three current publication summaries and repeats the endpoint's core ordering and no-endorsement boundary.
+
+Zero results mean only that the current directory search found no published match; they do not become a claim that no provider exists anywhere. Zero, disabled and failed searches offer the existing Demand Box route only after confirmation. Generic product/seller discovery keeps its existing Marketplace-versus-Demand Box clarification.
+
+Institution-certificate questions now identify the connected institution officer as the response authority, explain the required request information and state that GSN does not guarantee a certificate, accredit an institution or certify character. No navigation action is exposed because no approved frontend member request screen exists. The WP10 acceptance item that requires opening that screen remains incomplete and must not be represented as delivered.
+
+No migration, directory screen, certificate-request screen, private evidence exposure, commercial action or deployment was added. Focused 390×844 Mentor smoke and the production frontend build pass.
 ## 11. Final implementation verdict
 
 The direction is practical if it is delivered as connected, reversible packages. It becomes unsafe if the team:

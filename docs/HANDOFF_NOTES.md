@@ -1,3 +1,13 @@
+# 2026-12-02 - GSN Mentor live directory WP10 bounded slice (branch only, not deployed)
+
+- Grounded specific provider/institution search intents in the existing anonymous Entrepreneur Market directory; no authentication or community header is sent.
+- Live results show only current public publication facts and state publication-time ordering plus the no-endorsement/no-guarantee boundary.
+- Zero, disabled and failed searches never invent results or claim market-wide absence; they offer the existing Demand Box route after confirmation.
+- Added institution-certificate guidance covering required information, institution-officer authority, scoped responses, review and no-guarantee limits.
+- Unabated truth: no approved frontend institution-verification request screen exists. The Mentor therefore exposes no fake route, and that WP10 acceptance item remains incomplete.
+- Validation passed: focused 390×844 Mentor smoke, three Assistant boundary audits, and the TypeScript/Vite production build with 357 transformed modules.
+- No migration, commercial action, main promotion or Render deployment was performed.
+- See `docs/GSN_MENTOR_LIVE_DIRECTORY_WP10_IMPLEMENTATION_2026-12-02.md`.
 # 2026-12-02 - Entrepreneur Market WP9 non-financial boundary (branch only, not deployed)
 
 - Confirmed approval gate G6 is still open: no approved Entrepreneur Market ranking, sponsored-placement, fee, commission, allocation, settlement, refund, reversal, or dispute contract exists.

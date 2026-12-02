@@ -20,7 +20,11 @@ import {
   SubtleButton,
 } from "./StableButton";
 import { GsnRealisticIcon } from "./GsnRealisticIcon";
-import { requestPersonalAssistantTranscription } from "../lib/api";
+import {
+  requestPersonalAssistantTranscription,
+  searchPublicEntrepreneurMarketDirectory,
+  type PublicEntrepreneurMarketDirectoryItem,
+} from "../lib/api";
 import { APP_ROUTES, routeWithCommunity } from "../lib/appRoutes";
 
 type AssistantMessage = {
@@ -315,6 +319,40 @@ function safeText(value: unknown): string {
   return String(value ?? "").trim();
 }
 
+function directoryArea(item: PublicEntrepreneurMarketDirectoryItem): string {
+  return [
+    item.geography?.locality_name,
+    item.geography?.region_name,
+    item.geography?.country_code,
+  ]
+    .map(safeText)
+    .filter(Boolean)
+    .join(", ");
+}
+
+function directorySearchAnswer(
+  searchText: string,
+  items: PublicEntrepreneurMarketDirectoryItem[],
+  coverageComplete: boolean
+): string {
+  if (items.length === 0) {
+    return `This live GSN directory search found no current published match for “${searchText}”. That does not mean no such provider or institution exists anywhere. You can post the exact need in Demand Box so an eligible member can respond.`;
+  }
+  const resultText = items
+    .slice(0, 3)
+    .map((item, index) => {
+      const area = directoryArea(item);
+      const summary = safeText(item.summary);
+      const details = [area, summary].filter(Boolean).join(" — ");
+      return `${index + 1}. ${safeText(item.display_name)}${details ? ` (${details})` : ""}`;
+    })
+    .join(" ");
+  const coverage = coverageComplete
+    ? ""
+    : " This search covered only the current directory scan, so other eligible publications may not be shown.";
+  return `Live GSN directory results for “${searchText}”: ${resultText}.${coverage} These are current publication records ordered by publication time, not quality. GSN does not endorse or guarantee a listed provider or institution.`;
+}
+
 function requestId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -365,6 +403,7 @@ export default function GsnPersonalAssistant({
   const [voiceFile, setVoiceFile] = React.useState<File | null>(null);
   const [voiceRecording, setVoiceRecording] = React.useState(false);
   const [voiceBusy, setVoiceBusy] = React.useState(false);
+  const [mentorBusy, setMentorBusy] = React.useState(false);
   const [voiceError, setVoiceError] = React.useState("");
   const [feedbackOpen, setFeedbackOpen] = React.useState(false);
   const [launcherPosition, setLauncherPosition] = React.useState<LauncherPosition | null>(null);
@@ -372,6 +411,7 @@ export default function GsnPersonalAssistant({
   const voiceIdentity = React.useRef<{ file: File; id: string } | null>(null);
   const voiceRecorderRef = React.useRef<VoiceNoteRecorderHandle | null>(null);
   const sendLockRef = React.useRef(false);
+  const mentorBusyRef = React.useRef(false);
   const launcherDragRef = React.useRef<LauncherDragState | null>(null);
   const suppressLauncherClickRef = React.useRef(false);
 
@@ -510,14 +550,68 @@ export default function GsnPersonalAssistant({
     };
   }, [cancelLauncherMove, finishLauncherMove, moveLauncher]);
 
-  function submit(raw = draft) {
+  async function submit(raw = draft) {
     const memberText = safeText(raw);
-    if (!memberText) return;
+    if (!memberText || mentorBusyRef.current) return;
     const resolution = resolveGsnMentorQuery(memberText, {
       pathname: location.pathname,
       hash: location.hash,
       role: memberRole,
     });
+    setDraft("");
+
+    if (resolution.kind === "live-directory-search") {
+      setMessages((current) => [
+        ...current.slice(-10),
+        { role: "member", text: memberText },
+      ]);
+      setClarificationOptions([]);
+      setPendingItem(null);
+      setFeedbackOpen(false);
+      mentorBusyRef.current = true;
+      setMentorBusy(true);
+      try {
+        const result = await searchPublicEntrepreneurMarketDirectory({
+          q: resolution.searchText,
+          entry_type: resolution.entryType,
+          limit: 3,
+        });
+        const items = Array.isArray(result.items) ? result.items : [];
+        setMessages((current) => [
+          ...current.slice(-10),
+          {
+            role: "assistant",
+            text: directorySearchAnswer(
+              resolution.searchText,
+              items,
+              result.coverage_complete !== false
+            ),
+          },
+        ]);
+        setPendingItem(
+          items.length === 0
+            ? NAVIGATION_ITEMS.find((candidate) => candidate.id === "demand-box") || null
+            : null
+        );
+      } catch {
+        setMessages((current) => [
+          ...current.slice(-10),
+          {
+            role: "assistant",
+            text: "The live GSN directory is not available right now, so I have not searched or confirmed a provider. You can post the exact need in Demand Box, but GSN cannot promise that a suitable person will respond.",
+          },
+        ]);
+        setPendingItem(
+          NAVIGATION_ITEMS.find((candidate) => candidate.id === "demand-box") || null
+        );
+      } finally {
+        mentorBusyRef.current = false;
+        setMentorBusy(false);
+        setFeedbackOpen(true);
+      }
+      return;
+    }
+
     const item =
       resolution.kind === "unknown"
         ? matchGuideItem(memberText, NAVIGATION_ITEMS)
@@ -551,7 +645,6 @@ export default function GsnPersonalAssistant({
         : item
     );
     setFeedbackOpen(resolution.kind !== "clarify");
-    setDraft("");
   }
 
   function chooseClarificationOption(option: GsnMentorClarificationOption) {
@@ -620,16 +713,16 @@ export default function GsnPersonalAssistant({
   }
 
   async function sendCurrent() {
-    if (sendLockRef.current || voiceBusy || voiceRecording) return;
+    if (sendLockRef.current || voiceBusy || mentorBusy || voiceRecording) return;
     if (!voiceFile) {
-      submit();
+      await submit();
       return;
     }
     sendLockRef.current = true;
     try {
       const transcript = await transcribeVoice();
       if (!transcript) return;
-      submit(transcript);
+      await submit(transcript);
       setVoiceFile(null);
       setVoiceOpen(false);
       voiceIdentity.current = null;
@@ -830,7 +923,7 @@ export default function GsnPersonalAssistant({
               <SubtleButton
                 key={action.prompt}
                 type="button"
-                onClick={() => submit(action.prompt)}
+                onClick={() => void submit(action.prompt)}
                 debugId={`gsn-assistant.suggestion.${action.prompt.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
                 stableHeight={88}
                 minWidth={0}
@@ -972,7 +1065,7 @@ export default function GsnPersonalAssistant({
                 setVoiceError("");
                 void voiceRecorderRef.current?.start();
               }}
-              disabled={voiceBusy || voiceRecording || Boolean(voiceFile)}
+              disabled={voiceBusy || mentorBusy || voiceRecording || Boolean(voiceFile)}
               debugId="gsn-assistant.voice.toggle"
               stableHeight={48}
               minWidth={52}
@@ -985,8 +1078,8 @@ export default function GsnPersonalAssistant({
               <PrimaryButton
                 type="button"
                 onClick={() => void sendCurrent()}
-                disabled={voiceBusy || voiceRecording || (!safeText(draft) && !voiceFile)}
-                busy={voiceBusy}
+                disabled={voiceBusy || mentorBusy || voiceRecording || (!safeText(draft) && !voiceFile)}
+                busy={voiceBusy || mentorBusy}
                 busyLabel="..."
                 debugId="gsn-assistant.submit"
                 stableHeight={48}
