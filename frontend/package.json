@@ -20,6 +20,7 @@
     "print:combined-local-batch-stage-plan": "node tools/print-combined-local-batch-stage-plan.mjs",
     "audit:link-contracts": "node tools/audit-link-contracts.mjs",
     "audit:public-buyer-continuity": "node tools/audit-public-buyer-continuity.mjs",
+    "audit:public-shop-spotlight-product-actions": "node tools/audit-public-shop-spotlight-product-actions.mjs",
     "audit:pwa-boot-recovery": "node tools/audit-pwa-boot-recovery.mjs",
     "audit:android-home-shortcut": "node tools/audit-android-home-shortcut-resilience.mjs",
     "smoke:android-home-shortcut": "node tools/smoke-android-home-shortcut-resilience.mjs",

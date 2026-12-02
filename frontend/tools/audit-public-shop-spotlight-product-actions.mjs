@@ -23,7 +23,11 @@ const shopAssetsSource = readFileSync(
 const findings = [];
 const spotlightContactFunction =
   source.match(
-    /async function contactSpotlightProductSeller\(\)[\s\S]*?\n  }\n\n  function openSpotlightSourceShop/
+    /async function contactSpotlightProductSeller\(\)[\s\S]*?\r?\n  }\r?\n\r?\n  function openSpotlightSourceShop/
+  )?.[0] || "";
+const spotlightCommercialFunction =
+  source.match(
+    /function openSpotlightCommercialAction\(\)[\s\S]*?\r?\n  }\r?\n\r?\n  function closeSpotlightPurchaseConfirmation/
   )?.[0] || "";
 
 function requirePattern(pattern, message) {
@@ -54,10 +58,18 @@ requirePattern(
   /async function contactSpotlightProductSeller\(\)[\s\S]*?createMarketplaceProductEnquiry\([\s\S]*?product_id: productId[\s\S]*?shop_id: shopId/,
   "Optional Ask seller must retain the product-linked DemandBox enquiry path."
 );
-requirePattern(
-  /async function contactSpotlightProductSeller\(\)[\s\S]*?!getAccessToken\(\)[\s\S]*?\/login\?next=\$\{encodeURIComponent\(publicShopReturnPath\)\}[\s\S]*?queue=mine&focus=conversation[\s\S]*?originPath: publicShopReturnPath/,
-  "Spotlight Ask seller must preserve sign-in return and open the exact private conversation."
-);
+if (
+  !/!getAccessToken\(\)[\s\S]*?writePublicShopEnquiryDraft\(enquiryDraft\)[\s\S]*?params\.set\("enquiry", "1"\)[\s\S]*?navigate\("\/login\?next=" \+ encodeURIComponent\(returnPath\)\)/.test(
+    spotlightContactFunction
+  ) ||
+  !/queue=mine&focus=conversation[\s\S]*?originPath: publicShopReturnPath/.test(
+    spotlightContactFunction
+  )
+) {
+  findings.push(
+    "Spotlight Ask seller must preserve sign-in return and open the exact private conversation."
+  );
+}
 requirePattern(
   /createMarketplacePurchaseIntention[\s\S]*?function openSpotlightCommercialAction\(\)[\s\S]*?async function submitSpotlightPurchaseIntention\(\)[\s\S]*?origin_source: "spotlight"/,
   "The principal commercial action must create a source-attributed structured purchase intention."
@@ -82,10 +94,18 @@ requirePattern(
   /setSpotlightPurchaseOpen\(false\);[\s\S]*?navigate\([\s\S]*?\/app\/demand-box\?demand_id=\$\{created\.id\}&queue=mine&focus=conversation[\s\S]*?originPath: publicShopReturnPath[\s\S]*?purchaseContinuation:/,
   "Confirmed Spotlight purchase requests must open the exact private DemandBox conversation with source and retry context."
 );
-requirePattern(
-  /function openSpotlightCommercialAction\(\)[\s\S]*?!getAccessToken\(\)[\s\S]*?\/login\?next=\$\{encodeURIComponent\(publicShopReturnPath\)\}/,
-  "Spotlight commercial actions must return an unauthenticated buyer to the same advert after sign-in."
-);
+if (
+  !/!getAccessToken\(\)[\s\S]*?writePublicSpotlightPurchaseDraft\(draft\)[\s\S]*?spotlightPurchaseReturnPath\(draft\)[\s\S]*?navigate\(`\/login\?next=\$\{encodeURIComponent\(returnPath\)\}`\)/.test(
+    spotlightCommercialFunction
+  ) ||
+  !/routeSpotlightPurchaseRequested[\s\S]*?readPublicSpotlightPurchaseDraft\(\)[\s\S]*?setMiniSpotlightIndex\(matchingIndex\)[\s\S]*?setSpotlightPurchaseOpen\(true\)/.test(
+    source
+  )
+) {
+  findings.push(
+    "Spotlight commercial actions must return an unauthenticated buyer to the same advert after sign-in."
+  );
+}
 requirePattern(
   /async function toggleSpotlightShopFollow\(\)[\s\S]*?followMarketplaceShop\([\s\S]*?unfollowMarketplaceShop\(/,
   "Spotlight follow must reuse the canonical Shop follow authority."

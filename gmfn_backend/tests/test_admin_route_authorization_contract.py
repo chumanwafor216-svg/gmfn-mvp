@@ -14,6 +14,8 @@ AUTH_MARKERS = (
     "Depends(_require_admin)",
 )
 ADMIN_GUARD_MARKERS = (
+    "Depends(require_admin)",
+    "Depends(_require_admin)",
     "_platform_admin_required(",
     "_require_platform_admin(",
     "_require_admin(",
