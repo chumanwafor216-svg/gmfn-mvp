@@ -89,6 +89,7 @@ Bottom navigation is allowed here.
 35. InstitutionOfficerAuthorityPage (planned authenticated screen; backend scoped invitation/acceptance/suspension/revocation lifecycle exists behind default-off feature gates; exact compact UI structure still requires product-owner visual approval before implementation)
 36. InstitutionCertificateVerificationRequestPage (`/app/institution-certificate-verification`; approved authenticated requester screen with institution search/preselection, one compact required-details card, collapsed optional details, one `Send verification request` action, and collapsed `My certificate checks`; backend lifecycle remains behind default-off gates)
 37. InstitutionVerificationTaskPage (`/app/institution-verification-tasks`; approved authenticated authorised-officer screen with one private task at a time, four exact institution response meanings, collapsed optional private note, explicit one-time `Send institution response` action, quiet empty state, and notification handoff; backend lifecycle remains behind default-off gates)
+38. InstitutionVerificationOutcomePage (`/verify/institution-certificate/:publicToken`; privacy-safe public certificate-result screen showing one institution response, approved reference fragment and dates, plain-language next step, disclaimer and one copy-link action; requester review stays authenticated inside My certificate checks)
 
 ## Current Repo Name Notes
 

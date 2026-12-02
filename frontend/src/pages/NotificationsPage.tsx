@@ -410,6 +410,18 @@ function resolveNoticeTarget(raw: any): string {
 
   if (
     containsAny(text, [
+      "institution_verification_answered",
+      "institution_verification_review_resolved",
+      "institution verification answered",
+      "institution verification review completed",
+      "open verification result",
+    ])
+  ) {
+    return NOTIFICATION_TARGETS.INSTITUTION_CERTIFICATE_VERIFICATION;
+  }
+
+  if (
+    containsAny(text, [
       "build first circle",
       "first circle",
       "grow your circle",
@@ -519,6 +531,13 @@ function normalizeNotificationCtaLabel(
     return "Open DemandBox";
   }
 
+  if (
+    targetPath === NOTIFICATION_TARGETS.INSTITUTION_CERTIFICATE_VERIFICATION &&
+    genericLabel
+  ) {
+    return "Open certificate result";
+  }
+
   if (targetPath === NOTIFICATION_TARGETS.TRUST && normalizedTarget.includes("focus=repair")) {
     return "Open trust repair";
   }
@@ -585,6 +604,12 @@ function notificationKindLabel(raw: any, fallback: string): string {
   const kind = safeStr(raw?.kind).toLowerCase();
   if (kind === "institution_verification_task") {
     return "Institution certificate check";
+  }
+  if (kind === "institution_verification_answered") {
+    return "Certificate result";
+  }
+  if (kind === "institution_verification_review_resolved") {
+    return "Certificate review";
   }
   if (kind === "community_verification.request_confirmation") {
     return "Community verification";

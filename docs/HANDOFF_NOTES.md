@@ -8786,3 +8786,11 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Rollout sequence: commit and push this preparation fix; require green GitHub backend CI; promote that exact commit to `main`; dispatch `Trigger Render Deploy` with `deploy_api=true` and `api_plan=keep`; require both frontend and API deploys to report the exact commit live; then test sign-in return, Demand Box conversation, payout return and protected-trade creation on production.
 - Rollback sequence: redeploy the previous known-good `main` commit for both frontend and API. Do not downgrade the production database during an application rollback; both new schema changes are additive and the older application can ignore the nullable protected-trade column and private Entrepreneur Market tables.
 - This preparation is not a deployment. No `main` promotion or Render action has been triggered.
+# 2026-12-02 - Institution certificate public outcome UI (branch only, not deployed)
+
+- Added `/verify/institution-certificate/:publicToken` as a privacy-safe public result using only the existing WP7 public projection.
+- Added `Open public result` and a collapsed requester-only review action to `My certificate checks`.
+- Routed answered and review-resolved institution notifications back to the authenticated certificate-check screen.
+- Validation passed: focused ESLint, the TypeScript/Vite production build with 361 transformed modules, the 390x844 confirmed/pending public-outcome smoke, route fallthrough, authenticated mobile tab-rail and notification-button inventory audits.
+- Unabated truth: the lifecycle is complete in code, but low-end Android and physical two-account proof, production institution setup, gate activation, `main` promotion and deployment remain outstanding.
+- No deployment or feature-gate activation was performed.

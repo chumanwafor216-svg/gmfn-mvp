@@ -3808,6 +3808,18 @@ Route: `/app/institution-verification-tasks`
 - The empty state says `No certificate checks need your answer` and offers one quiet `Check again` action.
 - Notifications with `institution_verification_task` open this route. The route must retain authenticated bottom navigation, use the existing GSN shell and reusable tokens, and remain readable at 390x844 without horizontal overflow.
 
+## Institution Verification Outcome
+
+Route: `/verify/institution-certificate/:publicToken`
+
+- This public screen shows one privacy-safe institution response. It must not expose the holder-entered name, award or programme, private evidence, raw certificate reference, officer identity/contact, private notes or internal review history.
+- The first surface shows `Certificate check result`, one plain-language status, the backend safe summary and the exact connected institution display name.
+- Show only the approved public facts: reference fragment, response date, request expiry, recheck date when present and the no-guarantee disclaimer.
+- Status language must keep `pending`, `expired`, `unable to verify`, `not confirmed`, `needs correction`, `under review`, `withdrawn` and `confirmed issued` distinct. Silence must never look negative and an institution response must never become a GSN guarantee.
+- Show one plain-language next step derived from the visible status and one `Copy result link` action. Do not add public review controls or reveal whether the viewer is the requester.
+- The authenticated requester reaches this page from `My certificate checks`. `Ask for review` stays optional and collapsed inside that private history card, requires an explicit reason and uses the existing requester-only review backend route.
+- Answered and review-resolved notifications open the authenticated certificate-check screen, where the requester can open the current public result. The public page has no authenticated bottom navigation and must remain readable at 390x844 without horizontal overflow.
+
 ## Private Trade Outcome Document
 
 - The printable/shareable private transaction document must derive final wording from derived_outcome_state, never from raw received, closed or receipt status alone.

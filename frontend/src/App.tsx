@@ -190,6 +190,9 @@ const InstitutionCertificateVerificationRequestPage = React.lazy(
 const InstitutionVerificationTaskPage = React.lazy(
   () => import("./pages/InstitutionVerificationTaskPage")
 );
+const InstitutionVerificationOutcomePage = React.lazy(
+  () => import("./pages/InstitutionVerificationOutcomePage")
+);
 const WhatsAppBridgePage = React.lazy(() => import("./pages/WhatsAppBridgePage"));
 const JoinRequestPendingPage = React.lazy(
   () => import("./pages/JoinRequestPendingPage")
@@ -1073,6 +1076,10 @@ export default function App() {
       <Route
         path="/community-confirmations/public/:token"
         element={<CommunityConfirmationOutcomePage />}
+      />
+      <Route
+        path="/verify/institution-certificate/:publicToken"
+        element={<InstitutionVerificationOutcomePage />}
       />
       <Route
         path="/community-domains/public/beneficiary-outcome-confirmations/:token"

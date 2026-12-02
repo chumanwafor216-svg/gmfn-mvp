@@ -1,11 +1,12 @@
 import React from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { entryFieldStyle, entryLabelStyle } from "../components/CommunityEntryShell";
 import { StableButton, StableDisclosureSummary } from "../components/StableButton";
 import {
   createInstitutionCertificateVerificationRequest,
   getMyInstitutionCertificateVerificationRequests,
+  requestInstitutionCertificateVerificationReview,
   searchPublicEntrepreneurMarketDirectory,
   type InstitutionCertificateVerificationRequestItem,
   type PublicEntrepreneurMarketDirectoryItem,
@@ -64,6 +65,7 @@ function institutionFromDirectory(
 }
 
 export default function InstitutionCertificateVerificationRequestPage() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialProfileId = clean(searchParams.get("institution_profile_id"));
   const initialName = clean(searchParams.get("institution_name"));
@@ -88,6 +90,10 @@ export default function InstitutionCertificateVerificationRequestPage() {
   const [requestsMessage, setRequestsMessage] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [submitMessage, setSubmitMessage] = React.useState("");
+  const [reviewReasonById, setReviewReasonById] = React.useState<Record<string, string>>({});
+  const [reviewNoteById, setReviewNoteById] = React.useState<Record<string, string>>({});
+  const [reviewBusyId, setReviewBusyId] = React.useState("");
+  const [reviewMessageById, setReviewMessageById] = React.useState<Record<string, string>>({});
 
   const canSubmit = Boolean(
     selectedInstitution &&
@@ -189,6 +195,43 @@ export default function InstitutionCertificateVerificationRequestPage() {
       );
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function askForReview(item: InstitutionCertificateVerificationRequestItem) {
+    const requestId = clean(item.request_id);
+    const reasonCode = clean(reviewReasonById[requestId]);
+    if (!requestId || !reasonCode || reviewBusyId) {
+      if (requestId && !reasonCode) {
+        setReviewMessageById((current) => ({
+          ...current,
+          [requestId]: "Choose why you are asking for review.",
+        }));
+      }
+      return;
+    }
+    setReviewBusyId(requestId);
+    setReviewMessageById((current) => ({ ...current, [requestId]: "" }));
+    try {
+      await requestInstitutionCertificateVerificationReview(requestId, {
+        reason_code: reasonCode,
+        private_note: clean(reviewNoteById[requestId]) || null,
+      });
+      setReviewMessageById((current) => ({
+        ...current,
+        [requestId]: "Review requested. The public result now shows that this check is under review.",
+      }));
+      await loadRequests();
+    } catch (error) {
+      setReviewMessageById((current) => ({
+        ...current,
+        [requestId]: structuredErrorMessage(
+          error,
+          "The review request was not sent. Your note is still here so you can try again."
+        ),
+      }));
+    } finally {
+      setReviewBusyId("");
     }
   }
 
@@ -413,8 +456,13 @@ export default function InstitutionCertificateVerificationRequestPage() {
           {!requestsMessage && requests.length === 0 ? (
             <div style={brandHelperText()}>You have not sent a certificate check yet.</div>
           ) : null}
-          {requests.map((item) => (
-            <article key={item.request_id} style={{ ...brandInnerCard(), display: "grid", gap: 7 }}>
+          {requests.map((item) => {
+            const requestId = clean(item.request_id);
+            const canRequestReview =
+              clean(item.status).toLowerCase() === "responded" &&
+              !["under_review", "withdrawn"].includes(clean(item.outcome_status).toLowerCase());
+            return (
+            <article key={item.request_id} style={{ ...brandInnerCard(), display: "grid", gap: 9 }}>
               <div style={{ fontWeight: 950 }}>{item.institution_display_name}</div>
               <div style={{ color: gmfnBrand.colors.inkSoft, fontWeight: 820 }}>{item.award_label}</div>
               <div style={brandBadge(item.outcome_status === "confirmed_issued")}>
@@ -424,8 +472,92 @@ export default function InstitutionCertificateVerificationRequestPage() {
                 Reference ending {item.certificate_reference_last4 || "-"}
                 {item.created_at ? ` - Sent ${shortDate(item.created_at)}` : ""}
               </div>
+              {item.public_token ? (
+                <StableButton
+                  type="button"
+                  kind="secondary"
+                  fullWidth
+                  stableHeight={44}
+                  onClick={() =>
+                    navigate(
+                      `/verify/institution-certificate/${encodeURIComponent(item.public_token)}`
+                    )
+                  }
+                  debugId={`institution-verification.${requestId}.open-result`}
+                >
+                  Open public result
+                </StableButton>
+              ) : null}
+              {canRequestReview ? (
+                <details style={brandSoftCard("#FFF9EC")}>
+                  <StableDisclosureSummary
+                    debugId={`institution-verification.${requestId}.review-toggle`}
+                    stableHeight={44}
+                    style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}
+                  >
+                    <span style={{ fontWeight: 950 }}>Ask for review</span>
+                    <span style={brandBadge(false)}>Optional</span>
+                  </StableDisclosureSummary>
+                  <div style={{ display: "grid", gap: 10, paddingTop: 10 }}>
+                    <p style={{ ...brandHelperText(), margin: 0 }}>
+                      Use this only when you believe the recorded answer needs another check.
+                    </p>
+                    <label style={entryLabelStyle}>
+                      Why should GSN review it?
+                      <select
+                        value={reviewReasonById[requestId] || ""}
+                        onChange={(event) =>
+                          setReviewReasonById((current) => ({
+                            ...current,
+                            [requestId]: event.target.value,
+                          }))
+                        }
+                        style={entryFieldStyle}
+                      >
+                        <option value="">Choose one reason</option>
+                        <option value="details_were_correct">The details I sent were correct</option>
+                        <option value="answer_may_be_wrong">I believe the answer may be wrong</option>
+                        <option value="other_concern">I have another concern</option>
+                      </select>
+                    </label>
+                    <label style={entryLabelStyle}>
+                      Private note (optional)
+                      <textarea
+                        value={reviewNoteById[requestId] || ""}
+                        onChange={(event) =>
+                          setReviewNoteById((current) => ({
+                            ...current,
+                            [requestId]: event.target.value,
+                          }))
+                        }
+                        rows={3}
+                        maxLength={1000}
+                        style={{ ...entryFieldStyle, minHeight: 88, resize: "vertical" }}
+                      />
+                    </label>
+                    {reviewMessageById[requestId] ? (
+                      <div style={{ ...brandHelperText(), fontWeight: 820 }}>
+                        {reviewMessageById[requestId]}
+                      </div>
+                    ) : null}
+                    <StableButton
+                      type="button"
+                      kind="primary"
+                      fullWidth
+                      stableHeight={46}
+                      busy={reviewBusyId === requestId}
+                      busyLabel="Sending review request"
+                      onClick={() => void askForReview(item)}
+                      debugId={`institution-verification.${requestId}.request-review`}
+                    >
+                      Ask GSN to review
+                    </StableButton>
+                  </div>
+                </details>
+              ) : null}
             </article>
-          ))}
+          );
+          })}
         </div>
       </details>
     </main>

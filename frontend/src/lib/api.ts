@@ -7640,6 +7640,20 @@ export type InstitutionCertificateVerificationResponseType =
   | "unable_to_verify"
   | "record_needs_correction";
 
+export type PublicInstitutionCertificateVerificationOutcome = {
+  status: string;
+  summary: string;
+  institution: {
+    name: string;
+    profile_public_id: string;
+  };
+  certificate_reference_fragment: string;
+  response_date?: string | null;
+  request_expires_at?: string | null;
+  recheck_at?: string | null;
+  disclaimer: string;
+};
+
 export async function createInstitutionCertificateVerificationRequest(
   payload: InstitutionCertificateVerificationRequestPayload
 ): Promise<{ request: InstitutionCertificateVerificationRequestItem }> {
@@ -7685,6 +7699,36 @@ export async function respondToInstitutionCertificateVerificationTask(
     "POST",
     payload,
     { header_clan_id: null }
+  );
+}
+
+export async function requestInstitutionCertificateVerificationReview(
+  requestId: string,
+  payload: {
+    reason_code: string;
+    private_note?: string | null;
+  }
+): Promise<{ request: InstitutionCertificateVerificationRequestItem }> {
+  return httpJson(
+    `/institution-verifications/${encodeURIComponent(requestId)}/review`,
+    "POST",
+    {
+      action: "request_review",
+      reason_code: payload.reason_code,
+      private_note: payload.private_note || undefined,
+    },
+    { header_clan_id: null }
+  );
+}
+
+export async function getPublicInstitutionCertificateVerificationOutcome(
+  publicToken: string
+): Promise<PublicInstitutionCertificateVerificationOutcome> {
+  return httpJson(
+    `/verify/institution-certificate/${encodeURIComponent(publicToken)}`,
+    "GET",
+    undefined,
+    { includeAuth: false, header_clan_id: null, quiet: true }
   );
 }
 

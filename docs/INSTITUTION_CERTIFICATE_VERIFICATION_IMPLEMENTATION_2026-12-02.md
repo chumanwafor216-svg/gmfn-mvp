@@ -1,7 +1,7 @@
 ﻿# Institution-Issued Certificate Verification - WP7 Implementation
 
 Date: 2026-12-02
-Status: backend workflow, requester UI and authorised-officer task UI complete on feature branch; default-off; not deployed
+Status: backend workflow, requester UI, authorised-officer task UI and privacy-safe outcome UI complete on feature branch; default-off; not deployed
 
 ## Scope delivered
 
@@ -92,7 +92,16 @@ The approved compact authorised-officer screen is implemented at `/app/instituti
 - The existing `institution_verification_task` notification now opens this route.
 - A quiet empty state is shown when no authorised pending task exists.
 
-The public/requester outcome screen is still not implemented. Claiming a complete end-to-end phone journey would therefore still be false.
+## Outcome UI boundary
+
+The privacy-safe public outcome is implemented at `/verify/institution-certificate/:publicToken`.
+
+- It uses only the existing public projection and does not load the requester-private record.
+- It keeps every backend outcome meaning distinct and gives one plain-language next step.
+- It shows only the connected institution, approved reference fragment, response/expiry/recheck dates and disclaimer.
+- The requester opens it from the collapsed `My certificate checks` history.
+- Optional requester review remains collapsed in the authenticated history card and uses the existing requester-only review route.
+- Answered and review-resolved notifications return the requester to the authenticated certificate-check screen.
 
 ## Validation
 
@@ -100,13 +109,15 @@ The public/requester outcome screen is still not implemented. Claiming a complet
 - WP7 lifecycle suite: 10 passed
 - Combined WP5/WP6/WP7 and metadata suite: 28 passed
 - Public privacy, response uniqueness, authority revocation, expiry, and review-history behavior are covered.
-- Focused frontend lint and production build passed with 360 transformed modules.
+- Focused frontend lint and production build passed with 361 transformed modules.
 - The 390x844 authorised-officer phone smoke passed, including one-task-at-a-time presentation, collapsed private note, no horizontal overflow, non-mutating navigation/selection, explicit one-response submission and empty state.
+- The 390x844 public-outcome phone smoke passed for confirmed and pending states, privacy exclusions, one clear copy action, no authenticated bottom navigation and no horizontal overflow.
+- Route fallthrough, authenticated mobile tab-rail and notification-button inventory audits passed.
 
 ## Remaining proof
 
 - product-owner review of the implemented compact requester and officer-task UIs;
-- public/requester outcome UI;
+- product-owner review of the privacy-safe outcome UI;
 - low-end Android and two-account physical testing;
 - production authority setup and connected-institution operations;
 - retention/legal review for private certificate evidence;

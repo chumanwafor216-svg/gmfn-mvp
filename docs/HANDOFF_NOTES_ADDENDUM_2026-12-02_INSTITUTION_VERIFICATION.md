@@ -8,5 +8,7 @@
 - Added a fail-closed public-directory capability. The request destination is exposed only when the current institution profile, approved claim, effective scoped officer authority and verification gates all permit it; no officer identity or private authority evidence is returned.
 - Connected the GSN Mentor to the real route and preselected institution only when that capability is available.
 - Implemented the approved authorised-officer route at `/app/institution-verification-tasks`: one private request at a time, four exact backend response meanings, collapsed optional private note, explicit one-time response action, quiet empty state and task-notification routing.
-- Validation passed: the focused public-directory suite, focused frontend lint, TypeScript/Vite production build, the 390x844 Mentor/request-page smoke and the 390x844 officer-task phone smoke.
-- Unabated truth: requester and officer-task UIs are now implemented, but the public/requester outcome UI, production institution setup, physical-device proof, gate activation, main promotion and deployment are still outstanding.
+- Validation passed: the focused public-directory suite, focused frontend lint, TypeScript/Vite production build, the 390x844 Mentor/request-page smoke, the 390x844 officer-task phone smoke and the 390x844 privacy-safe public-outcome smoke.
+- Added the privacy-safe public outcome route at `/verify/institution-certificate/:publicToken`, requester `Open public result`, collapsed requester-only review, and answered/review-resolved notification handoff.
+- Route fallthrough, authenticated mobile tab-rail and notification-button inventory audits also passed after the public outcome was added.
+- Unabated truth: requester, officer-task and public outcome UIs are now implemented, but production institution setup, physical-device proof, gate activation, main promotion and deployment are still outstanding.
