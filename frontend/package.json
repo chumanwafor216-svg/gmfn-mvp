@@ -209,6 +209,7 @@
     "audit:money-in-identity-fallback": "node tools/audit-money-in-identity-fallback.mjs",
     "audit:payment-instruction-phone-rows": "node tools/audit-payment-instruction-phone-rows.mjs",
     "smoke:marketplace-boundaries": "node tools/smoke-marketplace-boundaries.mjs",
+    "smoke:marketplace-community-members-phone": "node tools/smoke-marketplace-community-members-phone.mjs",
     "smoke:community-home-domain-list": "node tools/smoke-community-home-domain-list.mjs",
     "smoke:community-home-simple-phone": "node tools/smoke-community-home-simple-phone.mjs",
     "smoke:community-home-personalized-invite": "node tools/smoke-community-home-personalized-invite.mjs",

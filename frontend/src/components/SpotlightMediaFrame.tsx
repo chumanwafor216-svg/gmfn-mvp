@@ -308,6 +308,39 @@ export default function SpotlightMediaFrame(
     requestVideoPlayback(video, occurrenceGeneration, 'autoplay');
   }, [occurrenceGeneration, props.autoPlayVideo]);
 
+  useEffect(() => {
+    function pauseForBackground() {
+      if (document.visibilityState === 'visible') return;
+      playRequestRef.current = null;
+      playRequestSequenceRef.current += 1;
+      videoRef.current?.pause();
+      setVideoPlaying(false);
+    }
+
+    function handleVisibilityChange() {
+      if (document.visibilityState !== 'visible') {
+        pauseForBackground();
+        return;
+      }
+      const video = videoRef.current;
+      if (
+        (props.autoPlayVideo ?? false) &&
+        !manualPausedRef.current &&
+        video &&
+        isCurrentOccurrenceVideo(video, occurrenceGeneration)
+      ) {
+        requestVideoPlayback(video, occurrenceGeneration, 'recovery');
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', pauseForBackground);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', pauseForBackground);
+    };
+  }, [occurrenceGeneration, props.autoPlayVideo]);
+
   const candidateImageSrc = imageCandidates[imageIndex] || '';
   const imageSrc =
     videoFailed && !videoPosterFailed

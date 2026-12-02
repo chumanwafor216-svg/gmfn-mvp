@@ -765,8 +765,13 @@ export default function MarketplaceMembersSection({
   const [directoryHasMore, setDirectoryHasMore] = React.useState(false);
   const [directoryLoading, setDirectoryLoading] = React.useState(false);
   const [directoryError, setDirectoryError] = React.useState("");
+  const [directoryOpen, setDirectoryOpen] = React.useState(!isCompact);
   const requestSequenceRef = React.useRef(0);
   const normalizedSearch = shopSearch.trim();
+
+  React.useEffect(() => {
+    setDirectoryOpen(!isCompact);
+  }, [isCompact]);
 
   const loadDirectoryPage = React.useCallback(
     async (nextCursor: string | null, append: boolean) => {
@@ -847,7 +852,21 @@ export default function MarketplaceMembersSection({
   return (
     <section
       id="marketplace-members-shops"
-      style={{ ...pageCard("#FFFFFF"), ...marketplaceSectionStyle(), order: 4 }}
+      data-gsn-marketplace-member-focus={isCompact ? "true" : undefined}
+      style={{
+        ...pageCard("#FFFFFF"),
+        ...marketplaceSectionStyle(),
+        order: 4,
+        ...(isCompact
+          ? {
+              padding: 0,
+              border: 0,
+              background: "transparent",
+              boxShadow: "none",
+              overflow: "visible",
+            }
+          : {}),
+      }}
     >
       <div
         style={{
@@ -869,10 +888,25 @@ export default function MarketplaceMembersSection({
             <MarketplaceGlyph name="members" size={26} />
           </span>
           <div style={{ minWidth: 0 }}>
-            <div style={sectionLabel()}>Shops & Services Directory</div>
-            <div style={{ marginTop: 8, ...helperText() }}>
-              Search this selected marketplace. Results arrive in groups of 20,
-              so the page stays fast as the community grows.
+            <div
+              style={
+                isCompact
+                  ? { color: "#FFFFFF", fontSize: 24, fontWeight: 1000, lineHeight: 1.05 }
+                  : sectionLabel()
+              }
+            >
+              {isCompact ? "Members" : "Shops & Services Directory"}
+            </div>
+            <div
+              style={{
+                marginTop: 8,
+                ...helperText(),
+                ...(isCompact ? { color: "#D7E2EF", fontSize: 13 } : {}),
+              }}
+            >
+              {isCompact
+                ? "Find a community member, then open only the details you need."
+                : "Search this selected marketplace. Results arrive in groups of 20, so the page stays fast as the community grows."}
             </div>
           </div>
         </div>
@@ -883,29 +917,31 @@ export default function MarketplaceMembersSection({
           onClick={onToggleMembers}
           style={marketplaceActionStyle("soft")}
         >
-          Collapse
+          {isCompact ? "Back" : "Collapse"}
         </StableButton>
       </div>
 
-      <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8 }}>
-        <span style={stableStatusPillStyle(visibleDirectoryCount > 0)}>
-          {visibleDirectoryCount.toLocaleString()} public shop
-          {visibleDirectoryCount === 1 ? "" : "s"}
-        </span>
-        <span style={stableStatusPillStyle(directoryRows.length > 0)}>
-          {directoryRows.length} loaded now
-        </span>
-        <span style={stableStatusPillStyle(weakDataCount === 0)}>
-          {weakDataCount
-            ? weakDataCount +
-              " light profile" +
-              (weakDataCount === 1 ? "" : "s")
-            : "Profiles readable"}
-        </span>
-        {visibleTradeShopCount > directoryRows.length ? (
-          <span style={stableStatusPillStyle(false)}>Preview data refreshing</span>
-        ) : null}
-      </div>
+      {!isCompact ? (
+        <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <span style={stableStatusPillStyle(visibleDirectoryCount > 0)}>
+            {visibleDirectoryCount.toLocaleString()} public shop
+            {visibleDirectoryCount === 1 ? "" : "s"}
+          </span>
+          <span style={stableStatusPillStyle(directoryRows.length > 0)}>
+            {directoryRows.length} loaded now
+          </span>
+          <span style={stableStatusPillStyle(weakDataCount === 0)}>
+            {weakDataCount
+              ? weakDataCount +
+                " light profile" +
+                (weakDataCount === 1 ? "" : "s")
+              : "Profiles readable"}
+          </span>
+          {visibleTradeShopCount > directoryRows.length ? (
+            <span style={stableStatusPillStyle(false)}>Preview data refreshing</span>
+          ) : null}
+        </div>
+      ) : null}
 
       <MarketplaceCommunityMembers
         isCompact={isCompact}
@@ -916,6 +952,31 @@ export default function MarketplaceMembersSection({
         marketplaceSurfaceTouchProps={marketplaceSurfaceTouchProps}
         marketplaceFieldTouchProps={marketplaceFieldTouchProps}
       />
+
+      <details
+        data-gsn-marketplace-shop-directory="secondary"
+        open={directoryOpen}
+        onToggle={(event) => setDirectoryOpen(event.currentTarget.open)}
+        style={{ marginTop: 12 }}
+      >
+        <StableDisclosureSummary
+          debugId="marketplace.members.shop-directory.toggle"
+          stableHeight={46}
+          style={{
+            display: isCompact ? "flex" : "none",
+            alignItems: "center",
+            justifyContent: "space-between",
+            borderRadius: 14,
+            padding: "10px 12px",
+            color: "#EAF4FF",
+            background: "rgba(255,255,255,0.08)",
+            border: "1px solid rgba(255,255,255,0.14)",
+            fontSize: 13.5,
+            fontWeight: 950,
+          }}
+        >
+          Shops & Services Directory
+        </StableDisclosureSummary>
 
       {marketplaceCommunityDomainRows.length ? (
         <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
@@ -1068,6 +1129,7 @@ export default function MarketplaceMembersSection({
           </StableButton>
         ) : null}
       </div>
+      </details>
     </section>
   );
 }

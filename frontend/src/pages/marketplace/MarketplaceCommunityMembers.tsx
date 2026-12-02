@@ -137,6 +137,7 @@ export default function MarketplaceCommunityMembers({
   return (
     <div
       {...marketplaceSurfaceTouchProps("marketplace.members.community-roster")}
+      data-gsn-marketplace-community-members={isCompact ? "phone" : "desktop"}
       style={{
         marginTop: 14,
         borderRadius: isCompact ? 20 : 24,
@@ -151,17 +152,32 @@ export default function MarketplaceCommunityMembers({
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ color: "#173750", fontSize: 12, fontWeight: 1000, textTransform: "uppercase" }}>
-            Community members
+            {isCompact ? "Community confirmation" : "Community members"}
           </div>
           <div style={{ marginTop: 4, color: "#4A6178", fontSize: isCompact ? 12.5 : 13.5, fontWeight: 760, lineHeight: 1.45 }}>
             Find a member of {activeCommunityName || "this community"}, then open only the details you need.
           </div>
         </div>
-        <span style={{ borderRadius: 999, padding: "7px 10px", background: "#E9F4FC", color: "#1E4868", fontSize: 12, fontWeight: 950 }}>
-          {memberRows.length} member{memberRows.length === 1 ? "" : "s"}
-        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+          <span style={{ borderRadius: 999, padding: "7px 10px", background: "#E9F4FC", color: "#1E4868", fontSize: 12, fontWeight: 950 }}>
+            {memberRows.length} member{memberRows.length === 1 ? "" : "s"}
+          </span>
+          {canManageCommunityConfirmation ? (
+            <StableCtaLink
+              to={`${APP_ROUTES.COMMUNITY_CONFIRMATION_POLICY}?community_id=${encodeURIComponent(String(activeCommunityId))}`}
+              debugId="marketplace.members.settings"
+              kind="secondary"
+              stableHeight={38}
+              style={{ padding: "7px 10px", fontSize: 12 }}
+            >
+              Settings
+            </StableCtaLink>
+          ) : null}
+        </div>
       </div>
 
+      {!selectedMember ? (
+        <>
       <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: isCompact ? "minmax(0, 1fr) auto" : "minmax(0, 1fr) 160px", gap: 8 }}>
         <input
           {...marketplaceFieldTouchProps("marketplace.members.member-search")}
@@ -249,9 +265,16 @@ export default function MarketplaceCommunityMembers({
           </StableButton>
         </div>
       ) : null}
+        </>
+      ) : null}
 
       {selectedMember ? (
-        <div role="region" aria-label={`${selectedMember.name} member details`} style={{ marginTop: 12, borderRadius: 18, border: "1px solid rgba(199,54,255,0.50)", background: "#FFFFFF", padding: 14, boxShadow: "0 0 18px rgba(35,218,255,0.22), 0 0 26px rgba(199,54,255,0.15)" }}>
+        <div
+          role="region"
+          aria-label={`${selectedMember.name} member details`}
+          data-gsn-marketplace-member-detail="focused"
+          style={{ marginTop: 12, borderRadius: 18, border: "1px solid rgba(199,54,255,0.50)", background: "#FFFFFF", padding: 14, boxShadow: "0 0 18px rgba(35,218,255,0.22), 0 0 26px rgba(199,54,255,0.15)" }}
+        >
           <div style={{ display: "grid", gridTemplateColumns: "62px minmax(0, 1fr) auto", gap: 11, alignItems: "center" }}>
             <MemberAvatar row={selectedMember} large />
             <div style={{ minWidth: 0 }}>
@@ -265,10 +288,10 @@ export default function MarketplaceCommunityMembers({
           </div>
 
           <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
-            <StableCtaLink to={confirmationTarget(activeCommunityId, selectedMember, "record")} debugId="marketplace.members.member.confirm-known" kind="primary" fullWidth stableHeight={52}>
+            <StableCtaLink to={confirmationTarget(activeCommunityId, selectedMember, "record")} debugId="marketplace.members.member.confirm-known" preserveOrigin={false} kind="primary" fullWidth stableHeight={52}>
               Confirm I know this member ›
             </StableCtaLink>
-            <StableCtaLink to={confirmationTarget(activeCommunityId, selectedMember, "request")} debugId="marketplace.members.member.ask-confirmation" kind="secondary" fullWidth stableHeight={50}>
+            <StableCtaLink to={confirmationTarget(activeCommunityId, selectedMember, "request")} debugId="marketplace.members.member.ask-confirmation" preserveOrigin={false} kind="secondary" fullWidth stableHeight={50}>
               Ask this member to confirm me ›
             </StableCtaLink>
             {selectedMember.shopTo ? (

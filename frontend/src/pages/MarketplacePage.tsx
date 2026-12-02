@@ -9616,7 +9616,11 @@ export default function MarketplacePage() {
         </Suspense>
       ) : null}
 
-      <section style={marketplaceOsSectionStyle(isCompact)}>
+      <section
+        data-gsn-marketplace-front={isCompact && sectionsOpen.members ? "stepped-back" : "active"}
+        hidden={isCompact && sectionsOpen.members}
+        style={marketplaceOsSectionStyle(isCompact)}
+      >
         <div
           data-gmfn-debug-id="marketplace.identity"
           data-gsn-neon-surface="identity"

@@ -63,12 +63,31 @@ export default function ShopVoiceNotePlayer({
 
   useEffect(() => {
     if ((!compactInline && !symbolOnly) || !audioUrl || !playAfterLoadRef.current) return;
+    if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+      playAfterLoadRef.current = false;
+      return;
+    }
     playAfterLoadRef.current = false;
     void audioRef.current?.play().catch(() => {
       setPlaying(false);
       setError("Tap play again to hear this voice note.");
     });
   }, [audioUrl, compactInline, symbolOnly]);
+
+  useEffect(() => {
+    function pauseForBackground() {
+      if (document.visibilityState === "visible") return;
+      playAfterLoadRef.current = false;
+      audioRef.current?.pause();
+    }
+
+    document.addEventListener("visibilitychange", pauseForBackground);
+    window.addEventListener("pagehide", pauseForBackground);
+    return () => {
+      document.removeEventListener("visibilitychange", pauseForBackground);
+      window.removeEventListener("pagehide", pauseForBackground);
+    };
+  }, []);
 
   async function loadAudio() {
     if (!attachmentId) return;

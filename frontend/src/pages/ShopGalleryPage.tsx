@@ -5353,6 +5353,7 @@ export default function ShopGalleryPage() {
             spotlightQualifiedKeysRef.current.add(presentationKey);
             recordAcceptedAttention();
             if (communitySpotlightsRef.current.length <= 1) {
+              spotlightNextEmptyUntilRef.current = 0;
               void requestNextCanonicalSpotlight();
             }
           })

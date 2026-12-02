@@ -528,8 +528,8 @@ assertContains(
 assertFileContains(
   publicShopStylesFile,
   publicShopStylesSource,
-  /\.public-shop-spotlight-screen button\[data-media-control="true"\]::before[\s\S]*?inset: 7px;[\s\S]*?border: 1px solid rgba\(83, 189, 255, 0\.68\);[\s\S]*?background: rgba\(2, 18, 34, 0\.62\);[\s\S]*?backdrop-filter: blur\(6px\);[\s\S]*?:focus-visible[\s\S]*?outline: 2px solid #f2cf77 !important;/,
-  "Spotlight media and engagement controls must render as smaller translucent glass circles with subtle neon outlines over the media while retaining visible keyboard focus."
+  /\.public-shop-spotlight-screen button\[data-media-control="true"\]::before[\s\S]*?inset: 7px;[\s\S]*?border: 0;[\s\S]*?background: rgba\(2, 18, 34, 0\.62\);[\s\S]*?backdrop-filter: blur\(6px\);[\s\S]*?:focus-visible[\s\S]*?outline: 2px solid #f2cf77 !important;/,
+  "Spotlight media and engagement controls must remain compact translucent glass circles without persistent blue borders while retaining visible keyboard focus."
 );
 
 assertContains(
@@ -638,7 +638,14 @@ assertFileContains(
   publicShopStylesFile,
   publicShopStylesSource,
   /\.public-shop-neon-environment \[data-gmfn-action-root="true"\][\s\S]*?@supports \(\(-webkit-mask-composite: xor\) or \(mask-composite: exclude\)\)[\s\S]*?animation: public-shop-button-neon-travel 8s linear infinite alternate;[\s\S]*?@keyframes public-shop-button-neon-travel/,
-  "Public Shop must keep the approved travelling neon rim on every stable action without changing their stable geometry."
+  "Public Shop must keep the approved travelling neon rim on stable actions outside the owner-corrected Spotlight exception."
+);
+
+assertFileContains(
+  publicShopStylesFile,
+  publicShopStylesSource,
+  /\.public-shop-spotlight-action-row \[data-gmfn-action-root="true"\] \{[\s\S]*?border: 0 !important;[\s\S]*?outline: 0;[\s\S]*?\.public-shop-spotlight-action-row \[data-gmfn-action-root="true"\]::after \{[\s\S]*?display: none !important;[\s\S]*?:focus-visible[\s\S]*?outline: 2px solid #f2cf77;/,
+  "Spotlight actions must suppress persistent blue rims while retaining a gold keyboard-focus indicator."
 );
 
 assertFileContains(

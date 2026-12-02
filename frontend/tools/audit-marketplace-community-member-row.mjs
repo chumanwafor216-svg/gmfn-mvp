@@ -71,6 +71,11 @@ requirePattern(
 );
 requirePattern(
   "policy",
+  /memberWitnessRecordFocus[\s\S]*?APP_ROUTES\.MARKETPLACE[\s\S]*?#marketplace-members-shops/,
+  "Focused member confirmation must return to the anchored Marketplace Members lane."
+);
+requirePattern(
+  "policy",
   /data-gsn-member-confirmation-selected="true"[\s\S]*?Confirm I know this member[\s\S]*?data-gsn-member-confirmation-note="true"/,
   "Focused record mode must show the selected member, one explicit confirmation action, and keep the optional note collapsed."
 );
@@ -88,6 +93,26 @@ requirePattern(
   "roster",
   /boxShadow:[\s\S]*?rgba\(35,218,255[\s\S]*?rgba\(199,54,255/,
   "The approved member roster must retain restrained static cyan-violet neon framing."
+);
+requirePattern(
+  "page",
+  /data-gsn-marketplace-front=\{isCompact && sectionsOpen\.members \? "stepped-back" : "active"\}[\s\S]*?hidden=\{isCompact && sectionsOpen\.members\}/,
+  "The compact Members lane must replace the Marketplace front instead of being buried below it."
+);
+requirePattern(
+  "section",
+  /data-gsn-marketplace-member-focus=\{isCompact \? "true" : undefined\}[\s\S]*?<MarketplaceCommunityMembers[\s\S]*?<details[\s\S]*?data-gsn-marketplace-shop-directory="secondary"[\s\S]*?open=\{directoryOpen\}/,
+  "Phone member focus must lead with the roster and keep the existing shop directory as a secondary disclosure."
+);
+requirePattern(
+  "roster",
+  /!selectedMember \?[\s\S]*?Search name or GSN ID[\s\S]*?selectedMember \?[\s\S]*?data-gsn-marketplace-member-detail="focused"/,
+  "Selecting one member must replace the roster controls with one focused member panel."
+);
+requirePattern(
+  "roster",
+  /marketplace\.members\.member\.confirm-known" preserveOrigin=\{false\}[\s\S]*?marketplace\.members\.member\.ask-confirmation" preserveOrigin=\{false\}/,
+  "Focused member handoffs must use their explicit anchored Marketplace return instead of a root-page origin."
 );
 forbidPattern(
   "roster",

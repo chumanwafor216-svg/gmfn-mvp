@@ -2108,8 +2108,8 @@ function CommunityConfirmationPolicyPage() {
         backTo={
           memberWitnessRecordFocus
             ? communityId
-              ? `${APP_ROUTES.MARKETPLACE}?community_id=${encodeURIComponent(String(communityId))}`
-              : APP_ROUTES.MARKETPLACE
+              ? `${APP_ROUTES.MARKETPLACE}?community_id=${encodeURIComponent(String(communityId))}#marketplace-members-shops`
+              : `${APP_ROUTES.MARKETPLACE}#marketplace-members-shops`
             : memberWitnessRequestFocus
               ? APP_ROUTES.OPEN_TRUST
               : APP_ROUTES.COMMUNITY_CONFIRMATION_INBOX
