@@ -1,7 +1,7 @@
 ﻿# Institution-Issued Certificate Verification - WP7 Implementation
 
 Date: 2026-12-02
-Status: backend workflow and requester UI complete on feature branch; default-off; not deployed
+Status: backend workflow, requester UI and authorised-officer task UI complete on feature branch; default-off; not deployed
 
 ## Scope delivered
 
@@ -79,7 +79,20 @@ The approved compact requester screen is implemented at `/app/institution-certif
 - The Mentor may preselect a directory institution only when the backend reports that certificate verification is currently available for that institution.
 - Success copy states only that the institution was asked; it does not imply that an answer or verification already exists.
 
-Officer-task and public/requester outcome screens are still not implemented. The backend routes exist, but claiming a complete end-to-end phone journey would be false.
+## Officer task UI boundary
+
+The approved compact authorised-officer screen is implemented at `/app/institution-verification-tasks`.
+
+- It loads only tasks returned by the existing scoped officer-task backend route.
+- It shows one request at a time and exposes only the minimum private facts needed to answer.
+- Previous/Next navigation and response selection do not mutate the request.
+- The four visible meanings map directly to the four backend response types.
+- Optional reason and private note are collapsed and the page states that the private note is not public.
+- Only `Send institution response` records an answer; the page states that the response is one-time institution evidence and not a GSN guarantee.
+- The existing `institution_verification_task` notification now opens this route.
+- A quiet empty state is shown when no authorised pending task exists.
+
+The public/requester outcome screen is still not implemented. Claiming a complete end-to-end phone journey would therefore still be false.
 
 ## Validation
 
@@ -87,11 +100,13 @@ Officer-task and public/requester outcome screens are still not implemented. The
 - WP7 lifecycle suite: 10 passed
 - Combined WP5/WP6/WP7 and metadata suite: 28 passed
 - Public privacy, response uniqueness, authority revocation, expiry, and review-history behavior are covered.
+- Focused frontend lint and production build passed with 360 transformed modules.
+- The 390x844 authorised-officer phone smoke passed, including one-task-at-a-time presentation, collapsed private note, no horizontal overflow, non-mutating navigation/selection, explicit one-response submission and empty state.
 
 ## Remaining proof
 
-- product-owner review of the implemented compact requester UI;
-- officer task and public/requester outcome UI;
+- product-owner review of the implemented compact requester and officer-task UIs;
+- public/requester outcome UI;
 - low-end Android and two-account physical testing;
 - production authority setup and connected-institution operations;
 - retention/legal review for private certificate evidence;

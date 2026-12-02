@@ -110,6 +110,7 @@ const COMMUNITY_CONTEXT_ROUTE_PREFIXES = [
   "/app/trust",
   "/app/trust-slip",
   "/app/community-confirmations",
+  "/app/institution-verification-tasks",
   "/app/vault-control",
   "/app/demand-box",
   "/app/whatsapp-bridge",
@@ -509,6 +510,19 @@ function getTaskModeMeta(pathname: string): TaskModeMeta | null {
     };
   }
 
+  if (pathname === "/app/institution-verification-tasks") {
+    return {
+      title: "Certificate tasks",
+      hint:
+        "Check one institution record carefully, then send one final response.",
+      actions: [
+        { label: "Notifications", to: "/app/notifications" },
+        makeTrustPassportItem(),
+        makeDashboardItem(),
+      ],
+    };
+  }
+
   if (pathname === "/app/build-first-circle") {
     return {
       title: "First Circle",
@@ -652,6 +666,7 @@ function shouldKeepBottomRailInTaskMode(pathname: string): boolean {
   return (
     pathname === "/app/demand-box" ||
     pathname === "/app/institution-certificate-verification" ||
+    pathname === "/app/institution-verification-tasks" ||
     pathname === "/app/shop-control" ||
     pathname === "/app/loans" ||
     pathname === "/app/loan-readiness" ||

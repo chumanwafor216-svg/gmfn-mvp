@@ -178,6 +178,11 @@ const ROUTE_LOADERS: Array<{
     load: () => import("../pages/DemandBoxPage"),
   },
   {
+    key: "institution-verification-tasks",
+    match: (pathname) => pathname === "/app/institution-verification-tasks",
+    load: () => import("../pages/InstitutionVerificationTaskPage"),
+  },
+  {
     key: "profile",
     match: (pathname) => pathname === "/app/profile",
     load: () => import("../pages/MyGMFNAndIPage"),

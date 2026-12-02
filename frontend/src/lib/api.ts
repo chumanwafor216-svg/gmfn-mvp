@@ -7634,6 +7634,12 @@ export type InstitutionCertificateVerificationRequestItem = {
   expires_at?: string | null;
 };
 
+export type InstitutionCertificateVerificationResponseType =
+  | "confirmed_issued"
+  | "not_confirmed"
+  | "unable_to_verify"
+  | "record_needs_correction";
+
 export async function createInstitutionCertificateVerificationRequest(
   payload: InstitutionCertificateVerificationRequestPayload
 ): Promise<{ request: InstitutionCertificateVerificationRequestItem }> {
@@ -7650,6 +7656,34 @@ export async function getMyInstitutionCertificateVerificationRequests(): Promise
     "/institution-verifications/my-requests",
     "GET",
     undefined,
+    { header_clan_id: null }
+  );
+}
+
+export async function getMyInstitutionCertificateVerificationTasks(): Promise<{
+  items: InstitutionCertificateVerificationRequestItem[];
+  count: number;
+}> {
+  return httpJson(
+    "/institution-verifications/tasks",
+    "GET",
+    undefined,
+    { header_clan_id: null }
+  );
+}
+
+export async function respondToInstitutionCertificateVerificationTask(
+  requestId: string,
+  payload: {
+    response_type: InstitutionCertificateVerificationResponseType;
+    safe_reason_code?: string | null;
+    private_note?: string | null;
+  }
+): Promise<{ request: InstitutionCertificateVerificationRequestItem }> {
+  return httpJson(
+    `/institution-verifications/tasks/${encodeURIComponent(requestId)}/respond`,
+    "POST",
+    payload,
     { header_clan_id: null }
   );
 }

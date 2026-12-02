@@ -1,3 +1,12 @@
+# 2026-12-02 - Institution certificate officer task UI (branch only, not deployed)
+
+- Added the approved authenticated officer route `/app/institution-verification-tasks` over the existing scoped WP7 task and response contracts.
+- The route shows one private request at a time, maps four plain-language answers directly to the four backend response meanings, keeps optional private context collapsed and records nothing until the explicit `Send institution response` action.
+- Added notification routing for `institution_verification_task`, route preload, authenticated task-mode shell metadata and bottom-rail continuity.
+- Validation passed: focused ESLint, production build with 360 transformed modules, and the 390x844 officer phone smoke proving non-mutating navigation/selection, one explicit submission, quiet empty state and no horizontal overflow.
+- Unabated truth: the public/requester outcome UI, controlled gate activation, production institution setup, physical two-account testing, main promotion and deployment remain outstanding.
+- See `docs/INSTITUTION_CERTIFICATE_VERIFICATION_IMPLEMENTATION_2026-12-02.md`.
+
 # 2026-12-02 - Institution certificate requester UI and Mentor handoff (branch only, not deployed)
 
 - Added the registered compact requester route `/app/institution-certificate-verification` over the existing WP7 backend contract.

@@ -187,6 +187,9 @@ const DemandBoxPage = React.lazy(() => import("./pages/DemandBoxPage"));
 const InstitutionCertificateVerificationRequestPage = React.lazy(
   () => import("./pages/InstitutionCertificateVerificationRequestPage")
 );
+const InstitutionVerificationTaskPage = React.lazy(
+  () => import("./pages/InstitutionVerificationTaskPage")
+);
 const WhatsAppBridgePage = React.lazy(() => import("./pages/WhatsAppBridgePage"));
 const JoinRequestPendingPage = React.lazy(
   () => import("./pages/JoinRequestPendingPage")
@@ -1242,6 +1245,10 @@ export default function App() {
         <Route
           path="institution-certificate-verification"
           element={<InstitutionCertificateVerificationRequestPage />}
+        />
+        <Route
+          path="institution-verification-tasks"
+          element={<InstitutionVerificationTaskPage />}
         />
         <Route path="demands" element={<PreserveRedirect to={APP_ROUTES.DEMAND_BOX} />} />
         <Route path="whatsapp-bridge" element={<WhatsAppBridgePage />} />

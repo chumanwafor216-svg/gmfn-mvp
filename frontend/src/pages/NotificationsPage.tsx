@@ -400,6 +400,16 @@ function resolveNoticeTarget(raw: any): string {
 
   if (
     containsAny(text, [
+      "institution_verification_task",
+      "certificate verification needs your answer",
+      "open verification task",
+    ])
+  ) {
+    return NOTIFICATION_TARGETS.INSTITUTION_VERIFICATION_TASKS;
+  }
+
+  if (
+    containsAny(text, [
       "build first circle",
       "first circle",
       "grow your circle",
@@ -573,6 +583,9 @@ function normalizeNotificationCtaLabel(
 
 function notificationKindLabel(raw: any, fallback: string): string {
   const kind = safeStr(raw?.kind).toLowerCase();
+  if (kind === "institution_verification_task") {
+    return "Institution certificate check";
+  }
   if (kind === "community_verification.request_confirmation") {
     return "Community verification";
   }

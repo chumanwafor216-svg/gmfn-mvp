@@ -3793,6 +3793,21 @@ Route: `/app/institution-certificate-verification`
 - Feature-gate, unavailable-institution and submission failures use calm plain language and preserve entered details. No substitute Community Verification, merchant verification or TrustSlip flow may be presented as institution certificate verification.
 - Keep the authenticated bottom rail, existing GSN shell and reusable design tokens. The screen must remain readable at 390x844 without horizontal overflow.
 
+## Institution Verification Task
+
+Route: `/app/institution-verification-tasks`
+
+- This authenticated screen is only for a currently effective institution officer holding the exact `certificate_verification` authority scope selected for the request. Presentation alone must never create or widen authority.
+- The first surface uses one compact hierarchy: `Certificate checks to answer`, waiting count, one active request, one response chooser and one `Send institution response` action.
+- Show only the minimum private facts needed for the institution decision: institution, holder-entered name, award, programme when supplied, reference ending, issue date when supplied, purpose, expiry and private evidence reference when supplied.
+- When more than one request waits, show `Request x of y` with stable Previous and Next controls. Moving between requests and selecting an answer must not submit or mutate anything.
+- The exact response meanings are `Issued by us`, `Not confirmed`, `Cannot verify`, and `Details need correction`. They map respectively to `confirmed_issued`, `not_confirmed`, `unable_to_verify`, and `record_needs_correction`.
+- Optional short reason and private institution note stay inside a closed `Add a private note` disclosure. State that the private note is not shown on the public result.
+- Only the explicit `Send institution response` action may record the selected answer. State before that action that the response is recorded once and is the institution's response, not a guarantee by GSN.
+- Completed, expired, reassigned or unauthorised requests must not remain answerable. The backend authority, version, scope, expiry and uniqueness rules remain the source of truth.
+- The empty state says `No certificate checks need your answer` and offers one quiet `Check again` action.
+- Notifications with `institution_verification_task` open this route. The route must retain authenticated bottom navigation, use the existing GSN shell and reusable tokens, and remain readable at 390x844 without horizontal overflow.
+
 ## Private Trade Outcome Document
 
 - The printable/shareable private transaction document must derive final wording from derived_outcome_state, never from raw received, closed or receipt status alone.
