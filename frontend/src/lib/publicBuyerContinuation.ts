@@ -1,5 +1,8 @@
 const PUBLIC_BUYER_CONTINUATION_TTL_MS = 30 * 60 * 1000;
 const PUBLIC_SHOP_ENQUIRY_DRAFT_KEY = "gsn.public-shop.enquiry-draft.v1";
+const PUBLIC_SHOP_PURCHASE_DRAFT_KEY = "gsn.public-shop.purchase-draft.v2";
+const PUBLIC_SPOTLIGHT_PURCHASE_DRAFT_KEY =
+  "gsn.public-spotlight.purchase-draft.v1";
 const PUBLIC_DISCOVERY_DEMAND_DRAFT_KEY =
   "gsn.public-discovery.demand-draft.v1";
 
@@ -10,6 +13,32 @@ export type PublicShopEnquiryDraft = {
   note: string;
   clientRequestId: string;
   createdAtMs: number;
+};
+
+export type PublicPurchaseIntentType =
+  | "buy_now"
+  | "book_now"
+  | "request_quote"
+  | "notify_me";
+export type PublicPurchaseFulfilmentMethod =
+  | "collection"
+  | "delivery"
+  | "on_request";
+
+export type PublicShopPurchaseDraft = {
+  productId: number;
+  shopId: number;
+  clanId: number;
+  intentType: PublicPurchaseIntentType;
+  quantity: number;
+  fulfilmentMethod: PublicPurchaseFulfilmentMethod;
+  clientRequestId: string;
+  createdAtMs: number;
+};
+
+export type PublicSpotlightPurchaseDraft = PublicShopPurchaseDraft & {
+  campaignId: number;
+  broadcastId: number;
 };
 
 export type PublicDiscoveryDemandDraft = {
@@ -92,6 +121,95 @@ export function writePublicShopEnquiryDraft(
 
 export function clearPublicShopEnquiryDraft(): void {
   writeSessionValue(PUBLIC_SHOP_ENQUIRY_DRAFT_KEY, null);
+}
+
+function normalizePurchaseDraft(value: any): PublicShopPurchaseDraft | null {
+  const allowedIntentTypes: PublicPurchaseIntentType[] = [
+    "buy_now",
+    "book_now",
+    "request_quote",
+    "notify_me",
+  ];
+  const allowedFulfilmentMethods: PublicPurchaseFulfilmentMethod[] = [
+    "collection",
+    "delivery",
+    "on_request",
+  ];
+  const intentType = safeText(value?.intentType) as PublicPurchaseIntentType;
+  const fulfilmentMethod = safeText(
+    value?.fulfilmentMethod
+  ) as PublicPurchaseFulfilmentMethod;
+  if (
+    !allowedIntentTypes.includes(intentType) ||
+    !allowedFulfilmentMethods.includes(fulfilmentMethod)
+  ) {
+    return null;
+  }
+  const draft: PublicShopPurchaseDraft = {
+    productId: safePositiveNumber(value?.productId),
+    shopId: safePositiveNumber(value?.shopId),
+    clanId: safePositiveNumber(value?.clanId),
+    intentType,
+    quantity: Math.min(safePositiveNumber(value?.quantity), 99),
+    fulfilmentMethod,
+    clientRequestId: safeText(value?.clientRequestId),
+    createdAtMs: safePositiveNumber(value?.createdAtMs),
+  };
+  if (
+    !draft.productId ||
+    !draft.shopId ||
+    !draft.quantity ||
+    draft.clientRequestId.length < 8 ||
+    !draftIsCurrent(draft.createdAtMs)
+  ) {
+    return null;
+  }
+  return draft;
+}
+
+export function readPublicShopPurchaseDraft(): PublicShopPurchaseDraft | null {
+  const draft = normalizePurchaseDraft(
+    readSessionValue(PUBLIC_SHOP_PURCHASE_DRAFT_KEY)
+  );
+  if (!draft) clearPublicShopPurchaseDraft();
+  return draft;
+}
+
+export function writePublicShopPurchaseDraft(
+  draft: PublicShopPurchaseDraft
+): void {
+  writeSessionValue(PUBLIC_SHOP_PURCHASE_DRAFT_KEY, draft);
+}
+
+export function clearPublicShopPurchaseDraft(): void {
+  writeSessionValue(PUBLIC_SHOP_PURCHASE_DRAFT_KEY, null);
+}
+
+export function readPublicSpotlightPurchaseDraft(): PublicSpotlightPurchaseDraft | null {
+  const parsed = readSessionValue(PUBLIC_SPOTLIGHT_PURCHASE_DRAFT_KEY) as any;
+  const purchaseDraft = normalizePurchaseDraft(parsed);
+  const draft = purchaseDraft
+    ? {
+        ...purchaseDraft,
+        campaignId: safePositiveNumber(parsed?.campaignId),
+        broadcastId: safePositiveNumber(parsed?.broadcastId),
+      }
+    : null;
+  if (!draft || (!draft.campaignId && !draft.broadcastId)) {
+    clearPublicSpotlightPurchaseDraft();
+    return null;
+  }
+  return draft;
+}
+
+export function writePublicSpotlightPurchaseDraft(
+  draft: PublicSpotlightPurchaseDraft
+): void {
+  writeSessionValue(PUBLIC_SPOTLIGHT_PURCHASE_DRAFT_KEY, draft);
+}
+
+export function clearPublicSpotlightPurchaseDraft(): void {
+  writeSessionValue(PUBLIC_SPOTLIGHT_PURCHASE_DRAFT_KEY, null);
 }
 
 export function readPublicDiscoveryDemandDraft(): PublicDiscoveryDemandDraft | null {

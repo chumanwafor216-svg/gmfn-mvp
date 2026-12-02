@@ -8687,3 +8687,13 @@ under `docs/` or `docs/archive/`, then link that file here.
 - The broad protected-button audit still reports unrelated pre-existing failures in DemandBox/Spotlight smooth scrolling, Marketplace overscroll, raw VoiceNoteRecorder buttons and visual checks. This slice does not add those patterns and does not represent that broad audit as passing.
 - Unabated truth: this is not the Entrepreneur Market, institution directory or certificate-verification system. It closes only the public-search-to-Demand-Box draft and signed-out seller-enquiry continuity gaps. Physical two-phone and low-end Android proof remains pending.
 - This work is not deployed. Deployment still requires the product owner's explicit request.
+
+## 2026-12-02 - Public Shop and Spotlight purchase continuity
+
+- Completed the next reversible WP3 frontend slice. Ordinary Public Shop purchase/quote actions and product-linked Spotlight purchase/quote actions now preserve the exact private intent through sign-in for no more than 30 minutes.
+- Centralised Shop and Spotlight purchase drafts in frontend/src/lib/publicBuyerContinuation.ts. Drafts carry the exact product, Shop, community, commercial action, fulfilment choice, stable retry identity and creation time; Spotlight also carries the exact campaign and broadcast identity.
+- Return from sign-in revalidates the exact active Shop product or Spotlight advert and reopens the existing write-free confirmation. Authentication alone never calls the purchase-intention API. Expired, malformed, inactive, mismatched or owner-conflicting drafts are discarded rather than converted to another offer.
+- Explicit confirmation remains the only write boundary. An uncertain API failure keeps the buyer's choices for retry; successful creation and deliberate close clear the draft. Existing private Demand Box conversation, Trade Record, permissions, payment and Spotlight-serving contracts remain unchanged.
+- Updated the public-buyer continuity and Public Shop inventory audits. Verification passed: npm run audit:public-buyer-continuity, npm run audit:shop-gallery-button-inventory, npm run audit:entry-flow-polish, production TypeScript/Vite build, and git diff --check.
+- Unabated truth: source and build verification are complete, but physical two-phone, interruption and low-end Android acceptance are still pending. This does not implement the Entrepreneur Market, institution directory or certificate verification.
+- This work is not deployed. Deployment still requires the product owner's explicit request.

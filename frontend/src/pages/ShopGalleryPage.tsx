@@ -74,10 +74,18 @@ import { selectShopHeroSource } from "../lib/shopHeroSelection";
 import { ownerSurfaceIdentityMatches } from "../lib/ownerSurfaceIdentity";
 import { APP_ROUTES, routeWithCommunity } from "../lib/appRoutes";
 import {
+  clearPublicShopPurchaseDraft,
   clearPublicShopEnquiryDraft,
+  clearPublicSpotlightPurchaseDraft,
+  readPublicShopPurchaseDraft,
   readPublicShopEnquiryDraft,
+  readPublicSpotlightPurchaseDraft,
+  writePublicShopPurchaseDraft,
   writePublicShopEnquiryDraft,
+  writePublicSpotlightPurchaseDraft,
+  type PublicShopPurchaseDraft as ShopPurchaseDraft,
   type PublicShopEnquiryDraft,
+  type PublicSpotlightPurchaseDraft,
 } from "../lib/publicBuyerContinuation";
 import { OWNER_SHOP_HASHES } from "../lib/ownerShopHandles";
 import { revealElementWithoutJump } from "../lib/mobileRevealStability";
@@ -249,16 +257,6 @@ type SpotlightCommercialIntentType =
 
 type SpotlightFulfilmentMethod = "collection" | "delivery" | "on_request";
 
-type ShopPurchaseDraft = {
-  productId: number;
-  shopId: number;
-  clanId: number;
-  intentType: "buy_now" | "request_quote";
-  quantity: number;
-  fulfilmentMethod: SpotlightFulfilmentMethod;
-  clientRequestId: string;
-};
-
 type SpotlightTransitionState = {
   phase: 'holding' | 'neutral' | 'handoff';
   sourceOccurrenceId: string;
@@ -284,8 +282,6 @@ const publicShopSpotlightSelectionCycles = new Map<
   string,
   PublicShopSpotlightSelectionCycle
 >();
-const PUBLIC_SHOP_PURCHASE_DRAFT_KEY = "gsn.public-shop.purchase-draft.v1";
-
 function newPurchaseRequestId(productId: number): string {
   const randomPart =
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -303,57 +299,6 @@ function newShopEnquiryRequestId(
       ? crypto.randomUUID()
       : Date.now() + "-" + Math.random().toString(36).slice(2, 12);
   return (source + "-enquiry-" + productId + "-" + randomPart).slice(0, 80);
-}
-
-function readShopPurchaseDraft(): ShopPurchaseDraft | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const parsed = JSON.parse(
-      window.sessionStorage.getItem(PUBLIC_SHOP_PURCHASE_DRAFT_KEY) || "null"
-    );
-    const productId = positiveNumber(parsed?.productId);
-    const shopId = positiveNumber(parsed?.shopId);
-    const quantity = positiveNumber(parsed?.quantity);
-    const intentType =
-      parsed?.intentType === "request_quote" ? "request_quote" : "buy_now";
-    const fulfilmentMethod = ["collection", "delivery", "on_request"].includes(
-      parsed?.fulfilmentMethod
-    )
-      ? parsed.fulfilmentMethod
-      : intentType === "request_quote"
-      ? "on_request"
-      : "collection";
-    const clientRequestId = safeStr(parsed?.clientRequestId);
-    if (!productId || !shopId || !quantity || clientRequestId.length < 8) {
-      return null;
-    }
-    return {
-      productId,
-      shopId,
-      clanId: positiveNumber(parsed?.clanId),
-      intentType,
-      quantity: Math.min(quantity, 99),
-      fulfilmentMethod,
-      clientRequestId,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writeShopPurchaseDraft(draft: ShopPurchaseDraft | null): void {
-  if (typeof window === "undefined") return;
-  try {
-    if (!draft) {
-      window.sessionStorage.removeItem(PUBLIC_SHOP_PURCHASE_DRAFT_KEY);
-      return;
-    }
-    window.sessionStorage.setItem(
-      PUBLIC_SHOP_PURCHASE_DRAFT_KEY,
-      JSON.stringify(draft)
-    );
-  } catch {
-  }
 }
 
 function shopProductCommercialAction(product: ShopProduct): {
@@ -2152,6 +2097,10 @@ export default function ShopGalleryPage() {
     const query = new URLSearchParams(location.search);
     return query.get("purchase") === "1";
   }, [location.search]);
+  const routeSpotlightPurchaseRequested = useMemo(() => {
+    const query = new URLSearchParams(location.search);
+    return query.get("spotlight_purchase") === "1";
+  }, [location.search]);
   const routeShopEnquiryRequested = useMemo(() => {
     const query = new URLSearchParams(location.search);
     return query.get("enquiry") === "1";
@@ -2180,6 +2129,7 @@ export default function ShopGalleryPage() {
   }, [location.hash, location.pathname, location.search]);
   const expiredSessionRecoveryStartedRef = useRef(false);
   const shopPurchaseReturnHandledRef = useRef("");
+  const spotlightPurchaseReturnHandledRef = useRef("");
   const shopEnquiryReturnHandledRef = useRef("");
   const recoverExpiredPublicShopSession = useCallback(() => {
     if (expiredSessionRecoveryStartedRef.current) return;
@@ -2323,6 +2273,8 @@ export default function ShopGalleryPage() {
   const [spotlightPurchaseFulfilment, setSpotlightPurchaseFulfilment] =
     useState<SpotlightFulfilmentMethod>("collection");
   const [spotlightPurchaseBusy, setSpotlightPurchaseBusy] = useState(false);
+  const [spotlightPurchaseDraft, setSpotlightPurchaseDraft] =
+    useState<PublicSpotlightPurchaseDraft | null>(null);
   const [shopPurchaseDraft, setShopPurchaseDraft] =
     useState<ShopPurchaseDraft | null>(null);
   const [shopEnquiryDraft, setShopEnquiryDraft] =
@@ -4460,11 +4412,138 @@ export default function ShopGalleryPage() {
         ).toFixed(2)}`.trim();
 
   useEffect(() => {
+    if (
+      routeSpotlightPurchaseRequested &&
+      spotlightPurchaseDraft?.productId === spotlightSourceProductId &&
+      spotlightPurchaseDraft?.shopId === spotlightSourceShopId
+    ) {
+      setSpotlightPurchaseBusy(false);
+      return;
+    }
     setSpotlightPurchaseOpen(false);
+    setSpotlightPurchaseDraft(null);
     setSpotlightPurchaseQuantity(1);
     setSpotlightPurchaseFulfilment("collection");
     setSpotlightPurchaseBusy(false);
-  }, [spotlightSourceProductId, spotlightSourceShopId]);
+  }, [
+    routeSpotlightPurchaseRequested,
+    spotlightPurchaseDraft,
+    spotlightSourceProductId,
+    spotlightSourceShopId,
+  ]);
+
+  useEffect(() => {
+    if (
+      !routeSpotlightPurchaseRequested ||
+      loading ||
+      error ||
+      !getAccessToken() ||
+      communitySpotlights.length <= 0
+    ) {
+      return;
+    }
+    const savedDraft = readPublicSpotlightPurchaseDraft();
+    if (!savedDraft) return;
+    const returnKey = [
+      location.pathname,
+      savedDraft.productId,
+      savedDraft.shopId,
+      savedDraft.campaignId,
+      savedDraft.broadcastId,
+    ].join(":");
+    if (spotlightPurchaseReturnHandledRef.current === returnKey) return;
+
+    const matchingIndex = communitySpotlights.findIndex((candidate) => {
+      const campaignMatches =
+        !savedDraft.campaignId ||
+        positiveNumber(candidate.opportunityCampaignId) === savedDraft.campaignId;
+      const broadcastMatches =
+        !savedDraft.broadcastId ||
+        positiveNumber(candidate.id) === savedDraft.broadcastId;
+      const expectedIntent = safeStr(candidate.sourceProductPrice)
+        ? "buy_now"
+        : "request_quote";
+      return (
+        positiveNumber(candidate.sourceProductId) === savedDraft.productId &&
+        positiveNumber(candidate.shopId) === savedDraft.shopId &&
+        campaignMatches &&
+        broadcastMatches &&
+        candidate.sourceProductIsActive !== false &&
+        expectedIntent === savedDraft.intentType
+      );
+    });
+    if (matchingIndex < 0) {
+      spotlightPurchaseReturnHandledRef.current = returnKey;
+      clearPublicSpotlightPurchaseDraft();
+      setSpotlightPurchaseDraft(null);
+      setNotice({
+        tone: "error",
+        text: "That exact Spotlight offer is no longer available. Nothing was sent.",
+      });
+      return;
+    }
+
+    setSpotlightPurchaseDraft(savedDraft);
+    setSpotlightPurchaseQuantity(savedDraft.quantity);
+    setSpotlightPurchaseFulfilment(savedDraft.fulfilmentMethod);
+    miniSpotlightIndexRef.current = matchingIndex;
+    setMiniSpotlightIndex(matchingIndex);
+  }, [
+    communitySpotlights,
+    error,
+    loading,
+    location.pathname,
+    routeSpotlightPurchaseRequested,
+  ]);
+
+  useEffect(() => {
+    const draft = spotlightPurchaseDraft;
+    if (
+      !routeSpotlightPurchaseRequested ||
+      !draft ||
+      draft.productId !== spotlightSourceProductId ||
+      draft.shopId !== spotlightSourceShopId ||
+      (draft.campaignId && draft.campaignId !== spotlightCampaignId) ||
+      (draft.broadcastId &&
+        draft.broadcastId !== positiveNumber(miniSpotlight?.id)) ||
+      spotlightOwnershipPending
+    ) {
+      return;
+    }
+    const returnKey = [
+      location.pathname,
+      draft.productId,
+      draft.shopId,
+      draft.campaignId,
+      draft.broadcastId,
+    ].join(":");
+    if (spotlightPurchaseReturnHandledRef.current === returnKey) return;
+    spotlightPurchaseReturnHandledRef.current = returnKey;
+    if (spotlightSelfActionsBlocked) {
+      clearPublicSpotlightPurchaseDraft();
+      setSpotlightPurchaseDraft(null);
+      setNotice({
+        tone: "error",
+        text: "Shop owners cannot submit a commercial request to their own Spotlight. Nothing was sent.",
+      });
+      return;
+    }
+    setSpotlightPurchaseOpen(true);
+    setNotice({
+      tone: "success",
+      text: "Your Spotlight request is ready to review. Nothing was sent when you signed in.",
+    });
+  }, [
+    location.pathname,
+    miniSpotlight?.id,
+    routeSpotlightPurchaseRequested,
+    spotlightCampaignId,
+    spotlightOwnershipPending,
+    spotlightPurchaseDraft,
+    spotlightSelfActionsBlocked,
+    spotlightSourceProductId,
+    spotlightSourceShopId,
+  ]);
 
   const nextMiniSpotlight = useMemo(() => {
     if (communitySpotlights.length <= 1) return null;
@@ -5801,6 +5880,23 @@ export default function ShopGalleryPage() {
     return `${location.pathname}${query ? `?${query}` : ""}`;
   }
 
+  function spotlightPurchaseReturnPath(
+    draft: PublicSpotlightPurchaseDraft
+  ): string {
+    const params = new URLSearchParams(location.search);
+    params.set("product_id", String(draft.productId));
+    if (draft.clanId) params.set("clan_id", String(draft.clanId));
+    params.set("spotlight_purchase", "1");
+    params.set("gsn_source", "spotlight_purchase_action");
+    params.delete("purchase");
+    params.delete("enquiry");
+    const query = params.toString();
+    const sourceOwnerId = firstMeaningful(miniSpotlight?.authorGmfnId);
+    return sourceOwnerId
+      ? `/shop/${encodeURIComponent(sourceOwnerId)}${query ? `?${query}` : ""}`
+      : `${location.pathname}${query ? `?${query}` : ""}`;
+  }
+
   useEffect(() => {
     if (
       !routeShopPurchaseRequested ||
@@ -5812,18 +5908,37 @@ export default function ShopGalleryPage() {
     ) {
       return;
     }
+    const savedDraft = readPublicShopPurchaseDraft();
+    const shopId = positiveNumber(effectiveShop?.id);
+    const returnKey = [
+      location.pathname,
+      routeProductId,
+      shopId,
+    ].join(":");
+    if (
+      !savedDraft ||
+      !shopId ||
+      savedDraft.productId !== routeProductId ||
+      savedDraft.shopId !== shopId ||
+      shopPurchaseReturnHandledRef.current === returnKey
+    ) {
+      return;
+    }
     const product = products.find(
       (candidate) =>
         positiveNumber(candidate.id) === routeProductId && candidate.isActive
     );
-    const returnKey = [
-      location.pathname,
-      routeProductId,
-      positiveNumber(effectiveShop?.id),
-    ].join(":");
-    if (!product || shopPurchaseReturnHandledRef.current === returnKey) return;
+    if (
+      !product ||
+      savedDraft.intentType !== shopProductCommercialAction(product).intentType
+    ) {
+      clearPublicShopPurchaseDraft();
+      return;
+    }
+
     shopPurchaseReturnHandledRef.current = returnKey;
-    openShopProductPurchase(product);
+    setShopPurchaseDraft(savedDraft);
+    setOpenProductId(product.id ?? product.slotNumber);
   }, [
     effectiveShop?.id,
     error,
@@ -6331,7 +6446,7 @@ export default function ShopGalleryPage() {
     }
 
     const action = shopProductCommercialAction(product);
-    const savedDraft = readShopPurchaseDraft();
+    const savedDraft = readPublicShopPurchaseDraft();
     const draft: ShopPurchaseDraft =
       savedDraft &&
       savedDraft.productId === productId &&
@@ -6347,8 +6462,9 @@ export default function ShopGalleryPage() {
             fulfilmentMethod:
               action.intentType === "request_quote" ? "on_request" : "collection",
             clientRequestId: newPurchaseRequestId(productId),
+            createdAtMs: Date.now(),
           };
-    writeShopPurchaseDraft(draft);
+    writePublicShopPurchaseDraft(draft);
     setShopPurchaseDraft(draft);
     setOpenProductId(product.id ?? product.slotNumber);
 
@@ -6364,9 +6480,14 @@ export default function ShopGalleryPage() {
     setShopPurchaseDraft((current) => {
       if (!current) return current;
       const next = { ...current, ...update };
-      writeShopPurchaseDraft(next);
+      writePublicShopPurchaseDraft(next);
       return next;
     });
+  }
+
+  function closeShopPurchaseConfirmation() {
+    clearPublicShopPurchaseDraft();
+    setShopPurchaseDraft(null);
   }
 
   async function submitShopProductPurchase(product: ShopProduct) {
@@ -6404,7 +6525,7 @@ export default function ShopGalleryPage() {
       });
       const continuation = created.purchase_continuation;
       const savedIntent = created.commercial_intent;
-      writeShopPurchaseDraft(null);
+      clearPublicShopPurchaseDraft();
       setShopPurchaseDraft(null);
       navigate(
         `/app/demand-box?demand_id=${created.id}&queue=mine&focus=conversation`,
@@ -6489,7 +6610,7 @@ export default function ShopGalleryPage() {
               </span>
             </div>
             <SecondaryButton
-              onClick={() => setShopPurchaseDraft(null)}
+              onClick={closeShopPurchaseConfirmation}
               minWidth={0}
               stableHeight={40}
               debugId="shop-gallery.product.purchase.close"
@@ -7239,10 +7360,53 @@ export default function ShopGalleryPage() {
       return;
     }
     if (!getAccessToken()) {
-      navigate(`/login?next=${encodeURIComponent(publicShopReturnPath)}`);
+      const broadcastId = positiveNumber(miniSpotlight?.id);
+      if (!spotlightCampaignId && !broadcastId) {
+        setNotice({
+          tone: "error",
+          text: "This Spotlight cannot preserve a private purchase request yet.",
+        });
+        return;
+      }
+      const savedDraft = readPublicSpotlightPurchaseDraft();
+      const draft: PublicSpotlightPurchaseDraft =
+        savedDraft &&
+        savedDraft.productId === spotlightSourceProductId &&
+        savedDraft.shopId === spotlightSourceShopId &&
+        savedDraft.campaignId === spotlightCampaignId &&
+        savedDraft.broadcastId === broadcastId &&
+        savedDraft.intentType === spotlightCommercialAction.intentType
+          ? savedDraft
+          : {
+              productId: spotlightSourceProductId,
+              shopId: spotlightSourceShopId,
+              clanId: spotlightSourceClanId,
+              campaignId: spotlightCampaignId,
+              broadcastId,
+              intentType: spotlightCommercialAction.intentType,
+              quantity: 1,
+              fulfilmentMethod:
+                spotlightCommercialAction.intentType === "request_quote"
+                  ? "on_request"
+                  : "collection",
+              clientRequestId: newPurchaseRequestId(spotlightSourceProductId),
+              createdAtMs: Date.now(),
+            };
+      writePublicSpotlightPurchaseDraft(draft);
+      setSpotlightPurchaseDraft(draft);
+      const returnPath = spotlightPurchaseReturnPath(draft);
+      navigate(`/login?next=${encodeURIComponent(returnPath)}`);
       return;
     }
+    clearPublicSpotlightPurchaseDraft();
+    setSpotlightPurchaseDraft(null);
     setSpotlightPurchaseOpen(true);
+  }
+
+  function closeSpotlightPurchaseConfirmation() {
+    clearPublicSpotlightPurchaseDraft();
+    setSpotlightPurchaseDraft(null);
+    setSpotlightPurchaseOpen(false);
   }
 
   async function submitSpotlightPurchaseIntention() {
@@ -7259,14 +7423,26 @@ export default function ShopGalleryPage() {
       const requiresFulfilment = ["buy_now", "book_now"].includes(
         spotlightCommercialAction.intentType
       );
+      const draftMatchesCurrentSpotlight = Boolean(
+        spotlightPurchaseDraft &&
+          spotlightPurchaseDraft.productId === spotlightSourceProductId &&
+          spotlightPurchaseDraft.shopId === spotlightSourceShopId &&
+          spotlightPurchaseDraft.campaignId === spotlightCampaignId &&
+          spotlightPurchaseDraft.broadcastId ===
+            positiveNumber(miniSpotlight?.id) &&
+          spotlightPurchaseDraft.intentType ===
+            spotlightCommercialAction.intentType
+      );
       const created = await createMarketplacePurchaseIntention({
         product_id: spotlightSourceProductId,
         shop_id: spotlightSourceShopId,
         clan_id: null,
         client_request_id:
+          (draftMatchesCurrentSpotlight &&
+            spotlightPurchaseDraft?.clientRequestId) ||
           `spotlight-${spotlightCommercialAction.intentType}-` +
-          `${spotlightCampaignId || positiveNumber(miniSpotlight?.id) || 0}-` +
-          `${spotlightSourceProductId}`,
+            `${spotlightCampaignId || positiveNumber(miniSpotlight?.id) || 0}-` +
+            `${spotlightSourceProductId}`,
         intent_type: spotlightCommercialAction.intentType,
         quantity:
           spotlightCommercialAction.intentType === "notify_me"
@@ -7281,6 +7457,8 @@ export default function ShopGalleryPage() {
       });
       const continuation = created.purchase_continuation;
       const savedIntent = created.commercial_intent;
+      clearPublicSpotlightPurchaseDraft();
+      setSpotlightPurchaseDraft(null);
       setSpotlightPurchaseOpen(false);
       navigate(
         `/app/demand-box?demand_id=${created.id}&queue=mine&focus=conversation`,
@@ -7308,8 +7486,9 @@ export default function ShopGalleryPage() {
       setNotice({
         tone: "error",
         text:
-          safeStr(error?.message) ||
-          "GSN could not record this purchase intention right now.",
+          (safeStr(error?.message) ||
+            "GSN could not record this purchase intention right now.") +
+          " Your choices are still here. Try again; GSN will not divert this request outside the private transaction path.",
       });
     } finally {
       setSpotlightPurchaseBusy(false);
@@ -10378,7 +10557,7 @@ export default function ShopGalleryPage() {
                           {spotlightCommercialAction.label}
                         </strong>
                         <SecondaryButton
-                          onClick={() => setSpotlightPurchaseOpen(false)}
+                          onClick={closeSpotlightPurchaseConfirmation}
                           minWidth={0}
                           stableHeight={40}
                           debugId="shop-gallery.spotlight.purchase.close"

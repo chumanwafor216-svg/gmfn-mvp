@@ -575,7 +575,7 @@ assertContains(
 );
 
 assertContains(
-  /PUBLIC_SHOP_PURCHASE_DRAFT_KEY[\s\S]*?params\.set\("purchase", "1"\)[\s\S]*?writeShopPurchaseDraft\(draft\)[\s\S]*?createMarketplacePurchaseIntention\([\s\S]*?origin_source: "shop"[\s\S]*?created\.purchase_continuation[\s\S]*?focus=conversation/,
+  /readPublicShopPurchaseDraft[\s\S]*?params\.set\("purchase", "1"\)[\s\S]*?writePublicShopPurchaseDraft\(draft\)[\s\S]*?createMarketplacePurchaseIntention\([\s\S]*?origin_source: "shop"[\s\S]*?created\.purchase_continuation[\s\S]*?focus=conversation/,
   "Public Shop purchase requests must preserve one retry identity, return to the exact product after sign-in, revalidate through the purchase-intention API, and open the private conversation."
 );
 

@@ -34,8 +34,13 @@ requirePattern(
 );
 requirePattern(
   "helper",
-  /sessionStorage[\s\S]*?readPublicShopEnquiryDraft[\s\S]*?readPublicDiscoveryDemandDraft/,
-  "both public-buyer continuations must use tab-session storage"
+  /sessionStorage[\s\S]*?readPublicShopPurchaseDraft[\s\S]*?readPublicSpotlightPurchaseDraft[\s\S]*?readPublicDiscoveryDemandDraft/,
+  "all public-buyer continuations must use tab-session storage"
+);
+requirePattern(
+  "helper",
+  /normalizePurchaseDraft[\s\S]*?draftIsCurrent\(draft\.createdAtMs\)/,
+  "Shop and Spotlight purchase drafts must use the bounded continuation expiry"
 );
 requirePattern(
   "discovery",
@@ -87,6 +92,55 @@ requirePattern(
   /savedDraft\?\.productId === productId[\s\S]*?Your enquiry is still here; try again\.[\s\S]*?return;/,
   "a failed resumed enquiry must remain in GSN instead of falling through to WhatsApp"
 );
+requirePattern(
+  "shop",
+  /routeShopPurchaseRequested[\s\S]*?readPublicShopPurchaseDraft\(\)[\s\S]*?setShopPurchaseDraft\(savedDraft\)/,
+  "Shop purchase return must reopen only the exact unexpired saved draft"
+);
+requirePattern(
+  "shop",
+  /writePublicSpotlightPurchaseDraft\(draft\)[\s\S]*?spotlightPurchaseReturnPath\(draft\)[\s\S]*?\/login\?next=/,
+  "signed-out Spotlight purchase intent must be saved before sign-in"
+);
+requirePattern(
+  "shop",
+  /communitySpotlights\.findIndex[\s\S]*?candidate\.sourceProductId[\s\S]*?candidate\.shopId[\s\S]*?expectedIntent === savedDraft\.intentType[\s\S]*?setMiniSpotlightIndex\(matchingIndex\)/,
+  "Spotlight return must select the exact saved advert and commercial action"
+);
+requirePattern(
+  "shop",
+  /setSpotlightPurchaseOpen\(true\)[\s\S]*?Your Spotlight request is ready to review\. Nothing was sent when you signed in\./,
+  "Spotlight return must open a review step without claiming that sign-in sent it"
+);
+requirePattern(
+  "shop",
+  /createMarketplacePurchaseIntention\([\s\S]*?clearPublicSpotlightPurchaseDraft\(\)[\s\S]*?setSpotlightPurchaseDraft\(null\)/,
+  "Spotlight purchase continuation must clear only after explicit successful creation"
+);
+requirePattern(
+  "shop",
+  /function closeSpotlightPurchaseConfirmation\(\)[\s\S]*?clearPublicSpotlightPurchaseDraft\(\)/,
+  "closing Spotlight purchase review must discard its private continuation"
+);
+
+const spotlightOpenStart = source.shop.indexOf(
+  "function openSpotlightCommercialAction()"
+);
+const spotlightSubmitStart = source.shop.indexOf(
+  "async function submitSpotlightPurchaseIntention()"
+);
+if (
+  spotlightOpenStart < 0 ||
+  spotlightSubmitStart < 0 ||
+  /createMarketplacePurchaseIntention\(/.test(
+    source.shop.slice(spotlightOpenStart, spotlightSubmitStart)
+  )
+) {
+  failures.push(
+    files.shop +
+      ": authentication and review opening must never create a Spotlight purchase request"
+  );
+}
 
 if (failures.length) {
   console.error("Public buyer continuity audit failed:");

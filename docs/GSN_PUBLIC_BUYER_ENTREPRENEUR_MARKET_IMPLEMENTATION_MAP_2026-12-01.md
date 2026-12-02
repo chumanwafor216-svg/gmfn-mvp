@@ -622,6 +622,18 @@ It improves public discovery and preserves buyer intent without pretending that 
 
 The first institution slice should then be **WP5 + WP6 + a synthetic-only WP7**, with no public institution claim until the approval gates are closed.
 
+### 10.1 WP3 checkpoint - 2026-12-02
+
+The current frontend now closes the bounded signed-out intent-preservation slice for:
+
+- ordinary Public Shop purchase/quote actions;
+- product-linked Spotlight purchase/quote actions;
+- the seller-enquiry continuation completed in the preceding slice.
+
+Purchase continuations are stored only in tab-session storage, expire after 30 minutes, retain one retry identity and reopen the existing write-free confirmation after sign-in. Spotlight restoration requires the exact product, Shop, campaign/broadcast and commercial intent. Authentication does not submit. A stale, malformed, inactive or mismatched continuation opens no substitute action.
+
+No backend route, schema, permission, payment, Spotlight-serving or commerce-engine change was required. This checkpoint does not prove physical-phone behavior and does not complete WP5-WP11, the Entrepreneur Market, institution directory or certificate verification.
+
 ## 11. Final implementation verdict
 
 The direction is practical if it is delivered as connected, reversible packages. It becomes unsafe if the team:
