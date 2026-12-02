@@ -3485,6 +3485,18 @@ Rules:
   availability exclusion.
 - The route fails closed when the discovery feature or shop privacy authority is
   disabled.
+- A zero-result search shows one plain `Ask your community for this` action.
+  GSN keeps the search words in expiring tab-session storage, routes a signed-out
+  visitor through the existing sign-in screen, then opens the existing Demand Box
+  create form with those words ready for review. Authentication and form opening
+  must never post the request automatically, and private request text must not be
+  placed in the URL.
+- A signed-out public-Shop or linked-Spotlight seller enquiry preserves the exact
+  product, Shop, community context, buyer note and stable retry identity in the
+  same expiring tab-session boundary. After sign-in, the exact product reopens
+  with one explicit `Continue seller enquiry` decision. Signing in must not send
+  the enquiry, and a resumed in-app enquiry must not be diverted automatically to
+  WhatsApp or copied text when the in-app write fails.
 - Search responses are not publicly cacheable.
 
 Primary action:

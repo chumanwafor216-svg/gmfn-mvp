@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
+  getAccessToken,
   searchPublicMerchantDiscovery,
   type PublicDiscoveryResult,
 } from "../lib/api";
@@ -11,6 +12,7 @@ import {
   entryLabelStyle,
 } from "../components/CommunityEntryShell";
 import { StableButton, StableCtaLink } from "../components/StableButton";
+import { writePublicDiscoveryDemandDraft } from "../lib/publicBuyerContinuation";
 import { brandInnerCard, brandHelperText, gmfnBrand } from "../styles/gmfnBrand";
 
 type SearchFilters = {
@@ -109,6 +111,7 @@ function ResultCard({
 
 export default function PublicMerchantDiscoveryPage() {
   const location = useLocation();
+  const navigate = useNavigate();
   const initialParams = useRef(new URLSearchParams(location.search));
   const initialQuery = String(initialParams.current.get("q") || "").trim();
   const similarProductsMode = initialParams.current.get("source") === "similar-products";
@@ -200,6 +203,21 @@ export default function PublicMerchantDiscoveryPage() {
     });
   }
 
+  function continueInDemandBox() {
+    writePublicDiscoveryDemandDraft({
+      query: activeFilters.q,
+      category: activeFilters.category,
+      area: activeFilters.area,
+      createdAtMs: Date.now(),
+    });
+    const demandPath = "/app/demand-box?mode=create&source=public-discovery";
+    navigate(
+      getAccessToken()
+        ? demandPath
+        : "/login?next=" + encodeURIComponent(demandPath)
+    );
+  }
+
   return (
     <CommunityEntryShell
       eyebrow={similarProductsMode ? "Similar products" : "Public shops"}
@@ -268,12 +286,25 @@ export default function PublicMerchantDiscoveryPage() {
       ) : null}
 
       {!notice && searched && !busy && items.length === 0 ? (
-        <div style={{ marginTop: 14 }}>
+        <div style={{ marginTop: 14, display: "grid", gap: 10 }}>
           <EntryNotice>
             {coverageComplete
               ? "No published product matched this search. Try fewer words, another category, or a wider area."
               : `No match was found among the ${evaluatedPublicationCount} most recent published offers checked. Older published offers may still exist; try fewer words, another category, or a wider area.`}
           </EntryNotice>
+          <StableButton
+            type="button"
+            kind="primary"
+            fullWidth
+            onClick={continueInDemandBox}
+            debugId="public-discovery.ask-community"
+          >
+            Ask your community for this
+          </StableButton>
+          <div style={{ ...brandHelperText(), margin: 0 }}>
+            GSN will carry your search words into Demand Box. Check them before
+            posting; nothing is sent automatically.
+          </div>
         </div>
       ) : null}
 

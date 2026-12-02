@@ -1,3 +1,22 @@
+# 2026-12-01 — Public buyer, Entrepreneur Market and institution verification implementation map
+
+- Added `docs/GSN_PUBLIC_BUYER_ENTREPRENEUR_MARKET_IMPLEMENTATION_MAP_2026-12-01.md` as the executable sequence for the current-revision audit. It maps approval gates, dependencies, exact frontend/backend touchpoints, proposed contracts, tests, rollback boundaries and controlled rollout evidence.
+- Kept the architecture honest: public buying, entrepreneur/institution discovery and Demand Box are three user intentions over existing GSN infrastructure, not three new platforms.
+- Recorded the institution-verification reuse boundary. The implementation should reuse the community verification request → authorised responder → response → audit interaction pattern, but must use separate institution, officer-authority, certificate-claim, request, response and outcome records because community-member confirmation encodes the wrong subject and truth claim.
+- Defined the first safe executable slice as production proof plus public discovery entry, signed-out intent preservation and zero-result Demand Box handoff. Institution schema work follows only after identity, authority, privacy, retention, correction, revocation and commercial decisions are approved.
+- No runtime code, database migration, production data, feature flag, commit, push or deployment was performed.
+
+# 2026-12-01 — Public buyer and Entrepreneur Market current-revision audit
+
+- Added `docs/GSN_PUBLIC_BUYER_AND_ENTREPRENEUR_MARKET_CURRENT_REVISION_AUDIT_2026-12-01.md` after reconciling the founder's public-buyer and Entrepreneur Market directives with current frontend, backend, models and tests.
+- Confirmed the strongest current public path is the direct Shop/product purchase draft through sign-in into one protected Demand Box conversation and the existing Protected Trade lifecycle.
+- Confirmed `/discover` is a bounded explicit-publication product projection, not a platform-wide Entrepreneur Market or institution directory.
+- Confirmed the public entry surfaces do not currently expose product/service discovery clearly, and signed-out service enquiry does not preserve the exact unfinished in-app request like product purchase does.
+- Confirmed Community Domain is reusable operating/governance infrastructure but no first-class directory entry, institution claim or institution-issued certificate verification model exists.
+- Recorded the founder clarification that institution-issued verification should reuse the community verification request-to-authorised-responder interaction pattern. The audit explicitly prevents reusing community membership truth as certificate truth and preserves institution-officer authority and private record scope.
+- Confirmed existing Pipeline Credit, Spotlight and advertising settlement infrastructure is reusable, but current community advertising revenue is restricted to governed GSN house campaigns and no Entrepreneur Market operator allocation contract exists.
+- No runtime code, migration, production data, feature flag or deployment was changed. Next safe action is founder review of the data/authority/commercial decision register before implementation.
+
 # 2026-12-01 - Demand Box atomic transaction actions (branch only, not deployed)
 
 - Closed the server-side race gap without adding any user step. Listed and unlisted Demand Box handoffs now derive one deterministic source identity and unique Trade Record code; a concurrent duplicate creation returns the saved record after the database uniqueness collision.
@@ -8656,3 +8675,15 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Verification passed: `npm.cmd run audit:demand-box-front-package`, TypeScript/Vite production build (356 modules), and `git diff --check`.
 - Unabated truth: code now distinguishes lifecycle status from mutual evidence, but old inconsistent records and refresh behavior still need two-phone and low-end Android proof after deployment.
 - This correction is not deployed. Deployment still requires the product owner's explicit request.
+
+## 2026-12-01 - Public buyer continuity first implementation slice
+
+- Implemented the first reversible frontend slice from the public buyer and Entrepreneur Market implementation map without changing the protected Cover or Welcome choices.
+- `/discover` now gives a zero-result buyer one `Ask your community for this` action. It stores the search words in an expiring 30-minute session draft and restores them in `/app/demand-box?mode=create&source=public-discovery` for review. Nothing is posted automatically.
+- Public Shop and Spotlight seller enquiries now preserve the exact product, Shop, community, safe note and stable request identity through sign-in. Private free text is not placed in the URL.
+- Returning from sign-in reopens the exact item and asks the buyer to confirm `Continue seller enquiry`; authentication alone never sends a message. A resumed in-app failure does not silently switch to WhatsApp or copied contact information.
+- Updated the Public Shop stable-action inventory from 44 to 46 for the explicit close/continue controls, and added `audit:public-buyer-continuity` to guard expiry, exact-item restoration, no-auto-send and no-fallback behavior.
+- Verification passed: `npm run audit:public-buyer-continuity`, `npm run audit:entry-flow-polish`, `npm run audit:demand-box-front-package`, `npm run audit:shop-gallery-button-inventory`, production TypeScript/Vite build, and `git diff --check`.
+- The broad protected-button audit still reports unrelated pre-existing failures in DemandBox/Spotlight smooth scrolling, Marketplace overscroll, raw VoiceNoteRecorder buttons and visual checks. This slice does not add those patterns and does not represent that broad audit as passing.
+- Unabated truth: this is not the Entrepreneur Market, institution directory or certificate-verification system. It closes only the public-search-to-Demand-Box draft and signed-out seller-enquiry continuity gaps. Physical two-phone and low-end Android proof remains pending.
+- This work is not deployed. Deployment still requires the product owner's explicit request.

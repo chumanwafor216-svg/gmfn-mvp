@@ -60,6 +60,10 @@ import {
 } from "../lib/communityDomainFeaturePolicy";
 import { revealElementWithoutJump } from "../lib/mobileRevealStability";
 import {
+  clearPublicDiscoveryDemandDraft,
+  readPublicDiscoveryDemandDraft,
+} from "../lib/publicBuyerContinuation";
+import {
   buildWhatsAppChatUrl,
   normalizeWhatsAppRecipient,
 } from "../lib/whatsappLinks";
@@ -1306,6 +1310,7 @@ export default function DemandBoxPage() {
     useState(() => routeSelectedClanId > 0);
   const demandCreateRevealRef = useRef<number | null>(null);
   const demandMountedRef = useRef(true);
+  const publicDiscoveryDraftAppliedRef = useRef(false);
   const demandLoadSeqRef = useRef(0);
   const demandQueueIntentAppliedRef = useRef(false);
   const demandLoadContextRef = useRef("");
@@ -1854,6 +1859,9 @@ export default function DemandBoxPage() {
       const created = voiceFile
         ? await createMarketplaceVoiceRequest(payload, voiceFile)
         : await createMarketplaceRequest(payload);
+      if (publicDiscoverySource) {
+        clearPublicDiscoveryDemandDraft();
+      }
       let attachmentError = "";
       if (requestMediaFile || requestMediaLink.trim()) {
         try {
@@ -3836,6 +3844,10 @@ export default function DemandBoxPage() {
     const params = new URLSearchParams(location.search);
     return safeStr(params.get("mode") || "").toLowerCase();
   }, [location.search]);
+  const publicDiscoverySource = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get("source") === "public-discovery";
+  }, [location.search]);
   const directDemandId = useMemo(() => {
     const params = new URLSearchParams(location.search);
     return positiveNumber(params.get("demand_id"));
@@ -4104,6 +4116,33 @@ export default function DemandBoxPage() {
     revealDemandCreate,
     routeAskCommunityMode,
   ]);
+
+  useEffect(() => {
+    if (
+      loading ||
+      !isCreateMode ||
+      !publicDiscoverySource ||
+      publicDiscoveryDraftAppliedRef.current
+    ) {
+      return;
+    }
+    publicDiscoveryDraftAppliedRef.current = true;
+    const draft = readPublicDiscoveryDemandDraft();
+    if (!draft) return;
+
+    const suggestedNeed = [
+      draft.query,
+      draft.category ? "Category: " + draft.category : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    setTitle((current) => current.trim() || suggestedNeed);
+    setArea((current) => current.trim() || draft.area);
+    showNotice(
+      "success",
+      "Your public search is ready here. Check the words, then tap Post need. Nothing has been posted yet."
+    );
+  }, [isCreateMode, loading, publicDiscoverySource]);
 
   useEffect(() => {
     demandMountedRef.current = true;

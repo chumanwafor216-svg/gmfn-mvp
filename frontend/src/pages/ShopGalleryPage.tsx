@@ -73,6 +73,12 @@ import { getCachedShopProductMedia } from "../lib/shopProductMediaCache";
 import { selectShopHeroSource } from "../lib/shopHeroSelection";
 import { ownerSurfaceIdentityMatches } from "../lib/ownerSurfaceIdentity";
 import { APP_ROUTES, routeWithCommunity } from "../lib/appRoutes";
+import {
+  clearPublicShopEnquiryDraft,
+  readPublicShopEnquiryDraft,
+  writePublicShopEnquiryDraft,
+  type PublicShopEnquiryDraft,
+} from "../lib/publicBuyerContinuation";
 import { OWNER_SHOP_HASHES } from "../lib/ownerShopHandles";
 import { revealElementWithoutJump } from "../lib/mobileRevealStability";
 import {
@@ -286,6 +292,17 @@ function newPurchaseRequestId(productId: number): string {
       ? crypto.randomUUID()
       : Date.now() + "-" + Math.random().toString(36).slice(2, 12);
   return ("shop-purchase-" + productId + "-" + randomPart).slice(0, 80);
+}
+
+function newShopEnquiryRequestId(
+  productId: number,
+  source: "shop" | "spotlight"
+): string {
+  const randomPart =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : Date.now() + "-" + Math.random().toString(36).slice(2, 12);
+  return (source + "-enquiry-" + productId + "-" + randomPart).slice(0, 80);
 }
 
 function readShopPurchaseDraft(): ShopPurchaseDraft | null {
@@ -2135,6 +2152,10 @@ export default function ShopGalleryPage() {
     const query = new URLSearchParams(location.search);
     return query.get("purchase") === "1";
   }, [location.search]);
+  const routeShopEnquiryRequested = useMemo(() => {
+    const query = new URLSearchParams(location.search);
+    return query.get("enquiry") === "1";
+  }, [location.search]);
   const ownerSpotlightPreviewRequested = useMemo(() => {
     const query = new URLSearchParams(location.search);
     return query.get("owner_spotlight_preview") === "1";
@@ -2159,6 +2180,7 @@ export default function ShopGalleryPage() {
   }, [location.hash, location.pathname, location.search]);
   const expiredSessionRecoveryStartedRef = useRef(false);
   const shopPurchaseReturnHandledRef = useRef("");
+  const shopEnquiryReturnHandledRef = useRef("");
   const recoverExpiredPublicShopSession = useCallback(() => {
     if (expiredSessionRecoveryStartedRef.current) return;
     expiredSessionRecoveryStartedRef.current = true;
@@ -2303,6 +2325,8 @@ export default function ShopGalleryPage() {
   const [spotlightPurchaseBusy, setSpotlightPurchaseBusy] = useState(false);
   const [shopPurchaseDraft, setShopPurchaseDraft] =
     useState<ShopPurchaseDraft | null>(null);
+  const [shopEnquiryDraft, setShopEnquiryDraft] =
+    useState<PublicShopEnquiryDraft | null>(null);
   const [shopPurchaseBusy, setShopPurchaseBusy] = useState(false);
   const [spotlightProductActionsOpen, setSpotlightProductActionsOpen] =
     useState(true);
@@ -5810,6 +5834,52 @@ export default function ShopGalleryPage() {
     routeShopPurchaseRequested,
     signedInOwnsShop,
   ]);
+  useEffect(() => {
+    if (
+      !routeShopEnquiryRequested ||
+      loading ||
+      error ||
+      !getAccessToken() ||
+      signedInOwnsShop ||
+      routeProductId <= 0
+    ) {
+      return;
+    }
+    const savedDraft = readPublicShopEnquiryDraft();
+    const shopId = positiveNumber(effectiveShop?.id);
+    const returnKey = [
+      location.pathname,
+      routeProductId,
+      shopId,
+    ].join(":");
+    if (
+      !savedDraft ||
+      !shopId ||
+      savedDraft.productId !== routeProductId ||
+      savedDraft.shopId !== shopId ||
+      shopEnquiryReturnHandledRef.current === returnKey
+    ) {
+      return;
+    }
+    const product = products.find(
+      (candidate) =>
+        positiveNumber(candidate.id) === routeProductId && candidate.isActive
+    );
+    if (!product) return;
+
+    shopEnquiryReturnHandledRef.current = returnKey;
+    setShopEnquiryDraft(savedDraft);
+    setOpenProductId(product.id ?? product.slotNumber);
+  }, [
+    effectiveShop?.id,
+    error,
+    loading,
+    location.pathname,
+    products,
+    routeProductId,
+    routeShopEnquiryRequested,
+    signedInOwnsShop,
+  ]);
   const shopNameText = safeStr(effectiveShop?.shopName || "Shop");
   const shopCategoryText = publicShopCategory();
   const shopDescriptionText = safeStr(
@@ -6510,6 +6580,100 @@ export default function ShopGalleryPage() {
     );
   }
 
+  function closeShopEnquiryContinuation() {
+    clearPublicShopEnquiryDraft();
+    setShopEnquiryDraft(null);
+  }
+
+  function renderShopEnquiryContinuation(product: ShopProduct) {
+    const productId = positiveNumber(product.id);
+    if (!shopEnquiryDraft || shopEnquiryDraft.productId !== productId) {
+      return null;
+    }
+    return (
+      <div
+        data-shop-enquiry-card-shell="true"
+        role="presentation"
+        onClick={(event) => event.stopPropagation()}
+        style={{
+          position: "absolute",
+          inset: 0,
+          zIndex: 21,
+          display: "grid",
+          alignItems: "end",
+          padding: isCompact ? 10 : 16,
+          background: "rgba(2,12,27,0.64)",
+        }}
+      >
+        <div
+          data-shop-enquiry-card="true"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Continue seller enquiry"
+          style={{
+            width: "100%",
+            maxWidth: 520,
+            margin: "0 auto",
+            boxSizing: "border-box",
+            padding: isCompact ? 14 : 18,
+            border: "1px solid rgba(85,232,255,0.58)",
+            borderRadius: isCompact ? 18 : 22,
+            color: "#0B1F33",
+            background: "rgba(255,255,255,0.99)",
+            boxShadow: "0 18px 44px rgba(2,12,27,0.48)",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+            <div style={{ display: "grid", gap: 3 }}>
+              <strong style={{ fontSize: isCompact ? 18 : 21 }}>
+                Continue seller enquiry
+              </strong>
+              <span style={{ color: "#52677C", fontSize: 12, fontWeight: 760 }}>
+                You are back at the exact product. Nothing was sent when you signed in.
+              </span>
+            </div>
+            <SecondaryButton
+              onClick={closeShopEnquiryContinuation}
+              minWidth={0}
+              stableHeight={40}
+              debugId="shop-gallery.product.enquiry.close"
+              aria-label="Close seller enquiry"
+              style={{ width: 40, minHeight: 40, borderRadius: 999, padding: 0 }}
+            >
+              {"\u00D7"}
+            </SecondaryButton>
+          </div>
+          <div style={{ marginTop: 10, display: "grid", gap: 3 }}>
+            <strong>{productDisplayTitle(product)}</strong>
+            <span style={{ color: "#52677C", fontSize: 13, lineHeight: 1.4 }}>
+              Ask whether it is still available before making a buying decision.
+            </span>
+          </div>
+          <PrimaryButton
+            onClick={() => void contactOwnerAboutProduct(product)}
+            minWidth={0}
+            fullWidth
+            stableHeight={48}
+            debugId="shop-gallery.product.enquiry.continue"
+            style={{ ...primaryBtn(false), marginTop: 12, width: "100%", borderRadius: 14 }}
+          >
+            Continue seller enquiry
+          </PrimaryButton>
+          <SubtleButton
+            onClick={closeShopEnquiryContinuation}
+            minWidth={0}
+            fullWidth
+            stableHeight={42}
+            debugId="shop-gallery.product.enquiry.not-now"
+            style={{ width: "100%", marginTop: 6, borderRadius: 12 }}
+          >
+            Not now
+          </SubtleButton>
+        </div>
+      </div>
+    );
+  }
+
   async function contactOwnerAboutProduct(product: ShopProduct) {
     trackMarketplaceAttention("contact_tap", {
       source: "public_shop_product_contact",
@@ -6532,6 +6696,37 @@ export default function ShopGalleryPage() {
     const productId = positiveNumber(product.id);
     const shopId = positiveNumber(effectiveShop?.id);
     const clanId = positiveNumber(product.originClanId || effectiveShop?.clanId);
+    const savedDraft = readPublicShopEnquiryDraft();
+    const enquiryDraft: PublicShopEnquiryDraft =
+      savedDraft &&
+      savedDraft.productId === productId &&
+      savedDraft.shopId === shopId
+        ? savedDraft
+        : {
+            productId,
+            shopId,
+            clanId,
+            note: "Is this product still available?",
+            clientRequestId: newShopEnquiryRequestId(productId, "shop"),
+            createdAtMs: Date.now(),
+          };
+
+    if (productId && shopId && !getAccessToken()) {
+      writePublicShopEnquiryDraft(enquiryDraft);
+      setShopEnquiryDraft(enquiryDraft);
+      setOpenProductId(product.id ?? product.slotNumber);
+      const params = new URLSearchParams(location.search);
+      params.set("product_id", String(productId));
+      if (clanId) params.set("clan_id", String(clanId));
+      params.set("enquiry", "1");
+      params.set("gsn_source", "shop_enquiry_action");
+      params.delete("purchase");
+      const query = params.toString();
+      const returnPath =
+        location.pathname + (query ? "?" + query : "");
+      navigate("/login?next=" + encodeURIComponent(returnPath));
+      return;
+    }
 
     if (productId && shopId) {
       try {
@@ -6539,16 +6734,29 @@ export default function ShopGalleryPage() {
           product_id: productId,
           shop_id: shopId,
           clan_id: clanId || undefined,
-          note: "Is this product still available?",
-          client_request_id: `shop-enquiry-${productId}-${Date.now()}`,
+          note: enquiryDraft.note,
+          client_request_id: enquiryDraft.clientRequestId,
         });
+        closeShopEnquiryContinuation();
         navigate(`/app/demand-box?demand_id=${created.id}&queue=mine`);
         setNotice({
           tone: "success",
           text: "Your private seller conversation is open in GSN.",
         });
         return;
-      } catch {
+      } catch (error: any) {
+        if (
+          shopEnquiryDraft?.productId === productId ||
+          savedDraft?.productId === productId
+        ) {
+          setNotice({
+            tone: "error",
+            text:
+              safeStr(error?.message) ||
+              "GSN could not open the private seller conversation. Your enquiry is still here; try again.",
+          });
+          return;
+        }
       }
     }
 
@@ -6905,7 +7113,37 @@ export default function ShopGalleryPage() {
       return;
     }
     if (!getAccessToken()) {
-      navigate(`/login?next=${encodeURIComponent(publicShopReturnPath)}`);
+      const savedDraft = readPublicShopEnquiryDraft();
+      const enquiryDraft: PublicShopEnquiryDraft =
+        savedDraft &&
+        savedDraft.productId === productId &&
+        savedDraft.shopId === shopId
+          ? savedDraft
+          : {
+              productId,
+              shopId,
+              clanId: spotlightSourceClanId,
+              note: "Is this product still available?",
+              clientRequestId: newShopEnquiryRequestId(productId, "spotlight"),
+              createdAtMs: Date.now(),
+            };
+      writePublicShopEnquiryDraft(enquiryDraft);
+      const params = new URLSearchParams(location.search);
+      params.set("product_id", String(productId));
+      if (spotlightSourceClanId) {
+        params.set("clan_id", String(spotlightSourceClanId));
+      }
+      params.set("enquiry", "1");
+      params.set("gsn_source", "spotlight_enquiry_action");
+      params.delete("purchase");
+      const query = params.toString();
+      const sourceOwnerId = firstMeaningful(miniSpotlight?.authorGmfnId);
+      const returnPath = sourceOwnerId
+        ? "/shop/" +
+          encodeURIComponent(sourceOwnerId) +
+          (query ? "?" + query : "")
+        : location.pathname + (query ? "?" + query : "");
+      navigate("/login?next=" + encodeURIComponent(returnPath));
       return;
     }
 
@@ -10637,6 +10875,9 @@ export default function ShopGalleryPage() {
                 const productPurchaseCardOpen =
                   isProductOpen &&
                   shopPurchaseDraft?.productId === positiveNumber(product.id);
+                const productEnquiryCardOpen =
+                  isProductOpen &&
+                  shopEnquiryDraft?.productId === positiveNumber(product.id);
                 const productMediaKey = [
                   productOpenId,
                   isProductOpen ? "open" : "closed",
@@ -10909,7 +11150,9 @@ export default function ShopGalleryPage() {
                         </div>
                       )}
                     </div>
-                    {productPurchaseCardOpen
+                    {productEnquiryCardOpen
+                      ? renderShopEnquiryContinuation(product)
+                      : productPurchaseCardOpen
                       ? renderShopPurchaseConfirmation(product)
                       : null}
                     {showOwnerProductVoiceAction ? (
