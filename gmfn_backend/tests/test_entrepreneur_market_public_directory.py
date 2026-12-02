@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+from app.db.advertising_revenue_models import AdvertisingCampaignSettlement
 from app.db.database import SessionLocal
 from app.db.entrepreneur_market_models import (
     EntrepreneurMarketEntry,
@@ -11,6 +12,11 @@ from app.db.entrepreneur_market_models import (
 )
 from app.db.institution_authority_models import InstitutionClaim
 from app.db.models import User
+from app.db.pipeline_credit_models import (
+    PipelineCreditLedgerEntry,
+    PipelineCreditServiceQuote,
+    PipelineCreditServiceSpendOrder,
+)
 from app.services.entrepreneur_market_service import FOUNDATION_FLAG, PUBLIC_DIRECTORY_FLAG
 
 
@@ -212,6 +218,24 @@ def test_public_directory_projects_only_current_explicit_publications(client, mo
     assert payload["total"] == 2
     assert payload["coverage_complete"] is True
     assert "not quality" in payload["ranking_notice"]
+    boundary = payload["commercial_boundary"]
+    assert boundary["approval_gate"] == "G6"
+    assert boundary["approval_status"] == "not_approved"
+    assert boundary["free_actions"] == [
+        "directory_search",
+        "directory_result_read",
+        "public_evidence_path_read",
+    ]
+    assert boundary["purchasable_service"] is None
+    assert boundary["pipeline_credit_service_code"] is None
+    assert boundary["service_order"] is None
+    assert boundary["settlement_authority"] is None
+    assert boundary["refund_reversal_dispute_policy"] is None
+    assert boundary["operator_community_beneficiary_allocation"] is None
+    assert boundary["sponsored_placement"] == "unavailable"
+    assert boundary["commission"] is None
+    assert boundary["advertising_revenue_scope"] == "governed_gsn_house_campaigns_only"
+    assert boundary["financial_effect"] == "none"
     by_id = {item["entry_public_id"]: item for item in payload["items"]}
     assert set(by_id) == {"eme_venture", "eme_institution"}
     assert by_id["eme_venture"]["result_type"] == "entrepreneur"
@@ -225,6 +249,33 @@ def test_public_directory_projects_only_current_explicit_publications(client, mo
         assert "source_reference" not in item["authority"]
         assert "demand_box" not in item
         assert "handoff" not in item
+
+
+def test_public_directory_read_has_no_commercial_side_effect(client, monkeypatch) -> None:
+    monkeypatch.setenv(FOUNDATION_FLAG, "true")
+    monkeypatch.setenv(PUBLIC_DIRECTORY_FLAG, "true")
+    _seed_directory()
+
+    with SessionLocal() as db:
+        before = {
+            "quotes": db.query(PipelineCreditServiceQuote).count(),
+            "orders": db.query(PipelineCreditServiceSpendOrder).count(),
+            "ledger": db.query(PipelineCreditLedgerEntry).count(),
+            "settlements": db.query(AdvertisingCampaignSettlement).count(),
+        }
+
+    response = client.get("/marketplace/public-discovery/directory")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["commercial_boundary"]["financial_effect"] == "none"
+    with SessionLocal() as db:
+        after = {
+            "quotes": db.query(PipelineCreditServiceQuote).count(),
+            "orders": db.query(PipelineCreditServiceSpendOrder).count(),
+            "ledger": db.query(PipelineCreditLedgerEntry).count(),
+            "settlements": db.query(AdvertisingCampaignSettlement).count(),
+        }
+    assert after == before
 
 
 def test_public_directory_filters_and_paginates_without_quality_ranking(client, monkeypatch) -> None:

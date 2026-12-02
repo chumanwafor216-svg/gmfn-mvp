@@ -18,6 +18,9 @@ from app.db.entrepreneur_market_models import (
 )
 from app.db.institution_authority_models import InstitutionClaim
 from app.db.models import Clan, CommunityDomain, MarketplaceProduct, MarketplaceShop
+from app.services.entrepreneur_market_commercial_policy import (
+    public_directory_commercial_boundary,
+)
 
 
 FOUNDATION_FLAG = "GSN_ENTREPRENEUR_MARKET_FOUNDATION_V1_ENABLED"
@@ -847,4 +850,5 @@ def search_public_directory(
             "Results are ordered by publication time, not quality. "
             "GSN does not endorse or guarantee a listed venture or institution."
         ),
+        "commercial_boundary": public_directory_commercial_boundary(),
     }

@@ -660,6 +660,15 @@ The anonymous `GET /marketplace/public-discovery/directory` route searches only 
 Existing product discovery keeps its current route and pagination contract and now adds truthful result-type, owner-publication, non-endorsement, and non-sponsored fields. Directory ordering is publication-time ordering, not quality ranking. The directory response offers no Demand Box handoff.
 
 No frontend directory screen, search-engine indexing, Shop/product directory link projection, sponsored placement, fee, commission, settlement, allocation, or Mentor live search is claimed. Those remain subject to approved UX and later work packages.
+
+### 10.4 WP9 bounded commercial-boundary checkpoint - 2026-12-02
+
+Approval gate G6 remains open. No approved Entrepreneur Market fee, commission, sponsored-placement, settlement, beneficiary-allocation, refund, reversal, or dispute contract was found.
+
+The public directory now returns an explicit non-financial commercial boundary: directory search, result reading, and approved public-evidence-path reading are free; no purchasable service, Pipeline Credit service code, service order, settlement authority, commission, allocation, sponsored placement, or financial effect exists. Existing advertising revenue remains scoped to governed GSN house campaigns.
+
+No migration, frontend action, quote, spend, debit, settlement, payout, or protected-trade change was added. Focused tests prove that a directory GET creates no Pipeline Credit quote, spend order, ledger entry, or advertising settlement. Revenue activation remains blocked until G6 is approved.
+
 ## 11. Final implementation verdict
 
 The direction is practical if it is delivered as connected, reversible packages. It becomes unsafe if the team:

@@ -1,3 +1,12 @@
+# 2026-12-02 - Entrepreneur Market WP9 non-financial boundary (branch only, not deployed)
+
+- Confirmed approval gate G6 is still open: no approved Entrepreneur Market ranking, sponsored-placement, fee, commission, allocation, settlement, refund, reversal, or dispute contract exists.
+- Added one reusable commercial-policy module and exposed its boundary on the existing public directory response: current directory reads are free and have no purchasable service, Pipeline Credit service code, order, settlement, allocation, commission, sponsorship, or financial effect.
+- Preserved the existing advertising-revenue boundary as governed GSN house campaigns only. No ledger write, quote, spend, payout, migration, frontend action, or Protected Trade behavior was added.
+- Added a side-effect test proving a directory GET creates no Pipeline Credit quote, spend order, ledger entry, or advertising settlement.
+- Validation passed: 41 focused Entrepreneur Market, Pipeline Credit commerce, advertising-revenue, and Protected Trade tests plus `git diff --check`.
+- Unabated truth: this does not complete commercial WP9 or activate Entrepreneur Market revenue. It makes the current non-commercial state explicit and blocks false commercial claims until G6 is approved.
+- See `docs/GSN_ENTREPRENEUR_MARKET_COMMERCIAL_BOUNDARY_WP9_IMPLEMENTATION_2026-12-02.md`.
 # 2026-12-02 - Entrepreneur Market public directory WP8 backend slice (branch only, not deployed)
 
 - Added default-off anonymous `GET /marketplace/public-discovery/directory` over explicit current WP5 venture and institution publications.
