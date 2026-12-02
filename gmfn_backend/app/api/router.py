@@ -69,6 +69,7 @@ from app.api.routes.merchant_risk import router as merchant_risk_router
 from app.api.routes.merchant_release import router as merchant_release_router
 from app.api.routes.marketplace import router as marketplace_router
 from app.api.routes.marketplace_public_discovery import router as marketplace_public_discovery_router
+from app.api.routes.entrepreneur_market import router as entrepreneur_market_router
 from app.api.routes.commerce_taxonomy import router as commerce_taxonomy_router
 from app.api.routes.marketplace_media import router as marketplace_media_router
 from app.api.routes.marketplace_analytics import router as marketplace_analytics_router
@@ -192,6 +193,7 @@ api_router.include_router(merchant_release_router)
 api_router.include_router(marketplace_media_router)
 api_router.include_router(marketplace_router)
 api_router.include_router(marketplace_public_discovery_router)
+api_router.include_router(entrepreneur_market_router)
 api_router.include_router(commerce_taxonomy_router)
 api_router.include_router(marketplace_analytics_router)
 api_router.include_router(protected_trades_router)

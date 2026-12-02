@@ -634,6 +634,23 @@ Purchase continuations are stored only in tab-session storage, expire after 30 m
 
 No backend route, schema, permission, payment, Spotlight-serving or commerce-engine change was required. This checkpoint does not prove physical-phone behavior and does not complete WP5-WP11, the Entrepreneur Market, institution directory or certificate verification.
 
+### 10.2 WP5 checkpoint - 2026-12-02
+
+The private Entrepreneur Market identity/publication foundation is now implemented behind `GSN_ENTREPRENEUR_MARKET_FOUNDATION_V1_ENABLED` and is disabled by default.
+
+The bounded package adds:
+
+- stable venture and institution identity records;
+- versioned draft/published/suspended/withdrawn/expired publication decisions;
+- explicit source authority, source observation time, geography precision, expiry and revocation behavior;
+- typed references to existing Shop, product/service, community, Community Domain and internal public-evidence records without copying commercial truth;
+- a draft Institution Profile that stores a server-keyed registration-reference digest (never the raw reference), fails closed without its protection secret, and makes no verification claim;
+- admin-only management routes and an internal future-directory projection with no anonymous route.
+
+This checkpoint does **not** implement institution claims, officer authority, certificate verification, anonymous directory/search, commercial allocation, public UI, or Mentor routing. Temporary publication authority is limited to `platform_admin`; later authority types remain blocked until WP6 supplies durable claim and officer-authority evidence.
+
+Validation covers fail-closed feature gating, admin authorization, raw-reference non-disclosure, explicit publication, expiry replacement, suspension/history preservation, typed-link reuse, institution-only profile scope, absence of an anonymous route, the adjacent public-discovery suite, and a clean Alembic upgrade/downgrade/upgrade cycle.
+
 ## 11. Final implementation verdict
 
 The direction is practical if it is delivered as connected, reversible packages. It becomes unsafe if the team:

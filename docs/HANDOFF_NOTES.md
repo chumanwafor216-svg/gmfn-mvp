@@ -1,3 +1,15 @@
+# 2026-12-02 - Entrepreneur Market identity foundation (WP5, branch only, not deployed)
+
+- Added the private, admin-only WP5 foundation for stable venture/institution identities, versioned publication decisions, typed links to existing GSN records, and draft Institution Profiles.
+- Added Alembic revision `20261202_entrepreneur_market_identity` after `20261201_trade_demand_response`. The four new tables are `entrepreneur_market_entries`, `entrepreneur_market_publications`, `entrepreneur_market_links`, and `institution_profiles`.
+- Added explicit fail-closed gate `GSN_ENTREPRENEUR_MARKET_FOUNDATION_V1_ENABLED`. When disabled or absent, every foundation route returns `503`; every route also requires the existing admin role.
+- Publication is deliberately two-step: create a draft, then explicitly publish it with current source authority and observation time. Only temporary `platform_admin` authority is accepted in WP5. Expired publications are retired before a replacement can publish; suspension/archival removes the current projection without deleting source history.
+- Registration references are never returned or stored raw. The foundation stores only a server-keyed HMAC-SHA256 digest and last four characters; reference storage fails closed when no protection secret is configured. Institution Profile status remains `draft`; it does not claim ownership, officer authority, accreditation, certificate validity, or GSN verification.
+- Typed links point to existing Shop, product/service, community, Community Domain, or internal public-evidence records. They do not copy prices, offers, product descriptions, community truth, or evidence contents, and linked records cannot be deleted while referenced.
+- No anonymous/public Entrepreneur Market route, frontend screen, institution claim, officer-authority workflow, certificate verification, directory search, fee, revenue allocation, or Mentor capability was opened. Those remain WP6-WP10.
+- Validation passed: 10 focused foundation tests plus 6 adjacent public-discovery tests; Python compilation; Alembic clean-database upgrade -> downgrade -> upgrade; and `git diff --check`. Ruff is not installed in this environment, so no Ruff result is claimed.
+- Unabated truth: this is only the private identity/publication substrate. It is feature-gated off by default, has no public user value until later packages are approved, and has not been deployed.
+
 # 2026-12-01 — Public buyer, Entrepreneur Market and institution verification implementation map
 
 - Added `docs/GSN_PUBLIC_BUYER_ENTREPRENEUR_MARKET_IMPLEMENTATION_MAP_2026-12-01.md` as the executable sequence for the current-revision audit. It maps approval gates, dependencies, exact frontend/backend touchpoints, proposed contracts, tests, rollback boundaries and controlled rollout evidence.
