@@ -1,3 +1,14 @@
+# 2026-12-02 - Remaining media and Marketplace phone fixes reconciled (branch only, not deployed)
+
+- Reconciled the remaining validated frontend fixes onto one clean candidate branch without merging the unrelated dirty root worktree or changing backend contracts.
+- Audio and video players now stop physical playback when the page is hidden or backgrounded, cancel delayed starts, and resume Spotlight autoplay only when the page is visible and the member has not manually paused it.
+- Spotlight now clears a stale no-next cooldown after the only visible item becomes canonically qualified, and the Shop Spotlight surface removes the persistent blue side/control rims while preserving keyboard focus visibility.
+- On compact phones, opening Marketplace Members now replaces the long Marketplace front, the member roster appears before the secondary Shops & Services directory, selecting one member replaces the list, and Community Confirmation returns to the same anchored member lane.
+- Added a dedicated 390x844 phone smoke for the Marketplace member-to-confirmation journey and strengthened the focused media, Spotlight, Shop Gallery, and member-row audits.
+- Validation passed: production TypeScript/Vite build with 357 transformed modules; audio, Shop Gallery, Spotlight presentation, Marketplace member-row, and Marketplace front-package audits; the 390x844 member-to-confirmation phone smoke; and `git diff --check`.
+- Unabated truth: three broad Marketplace audits are already stale on the untouched release base. The button inventory expects 94 actions while the release contains 102, and the department/trade audits still assert superseded structures. They were not silently re-baselined or misreported as regressions from this patch.
+- No main promotion or Render deployment has been performed.
+
 # 2026-12-02 - Entrepreneur Market identity foundation (WP5, branch only, not deployed)
 
 - Added the private, admin-only WP5 foundation for stable venture/institution identities, versioned publication decisions, typed links to existing GSN records, and draft Institution Profiles.

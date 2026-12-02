@@ -1297,7 +1297,12 @@ Rules:
   confirmation availability such as Receiving/Paused. A direct Confirm I know
   this member handoff must open a focused selected-member task with one record
   action and a Marketplace return; it must not expose the full manager settings
-  workspace. The existing bounded server-side Shops & Services directory,
+  workspace. On compact phones, opening this member lane replaces the Marketplace
+  front desk until Back is used. Selecting one member replaces the list with that
+  member's focused panel. The bounded Shops & Services directory remains present
+  as a closed secondary disclosure, and focused confirmation returns to the same
+  member lane rather than the Marketplace root. The existing bounded server-side
+  Shops & Services directory,
   neutral ordering, filters, routes,
   permissions, evidence rules, and backend contracts remain unchanged. Static
   cyan-violet neon may frame this roster; flashing or global neon is forbidden.

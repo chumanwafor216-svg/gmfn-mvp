@@ -238,12 +238,17 @@ Current explicit frozen paths:
     focused member panel. Existing member-witness actions may be deep-linked
     with the selected member prefilled; the record handoff must remain a focused
     selected-member task and must not fall through to the full manager policy
-    workspace. Confirmation settings remain manager-only. Do not expose private
+    workspace. On compact phones the member lane replaces the Marketplace front
+    until Back is used, one selected member replaces the list, the server-paged
+    shop directory waits behind one closed secondary disclosure, and the focused
+    confirmation return must reopen that member lane instead of the Marketplace
+    root. Confirmation settings remain manager-only. Do not expose private
     contact fields or fabricate
     Receiving/Paused confirmation status. The server-paged neutral shop
     directory, ranking, permissions, actions, routes, APIs, and backend remain
     frozen. This exception is caged by
-    `frontend/tools/audit-marketplace-community-member-row.mjs`, the existing
+    `frontend/tools/audit-marketplace-community-member-row.mjs`,
+    `frontend/tools/smoke-marketplace-community-members-phone.mjs`, the existing
     Marketplace audits, and the production build.
   - Approved 2026-10-18 novice-language clarification: the Marketplace front may replace implementation-facing labels such as request lifecycle, provider connections, shop faces, local net position, scoped, and abstract secondary-tool names with direct request, possible-match, shop, recorded-money, share, promote, and record-a-trade language. The no-community state must tell the member to choose a community. Needs-first order, neutral possible-match semantics and backend ordering, DemandBox ownership, Shops & Services discovery, money calculations, permissions, routes, and lane behavior remain unchanged. This copy boundary is caged by `frontend/tools/audit-marketplace-front-package.mjs` and the existing Marketplace audits.
   - Approved 2026-10-26 paid-promotion focus exception: the two Shop Control launchers may add an explicit source parameter so Promote in another community opens the existing paid Network Repost task without permitting a naked hash. The focused phone lane may replace exposed implementation wording and simultaneous payment/place controls with one state-aware next step and the final label Publish promotion; desktop retains the full workbench. Product/block identity, permitted-target suggestions, duration pricing, paid-credit proof and confirmation, placement permissions, backend routes and the separation from direct Subscription Spotlight remain frozen.
