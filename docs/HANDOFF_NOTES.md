@@ -1,3 +1,7 @@
+# 2026-12-02 - Institution authority WP6 handoff pointer (branch only, not deployed)
+
+- See `docs/HANDOFF_NOTES_ADDENDUM_2026-12-02_INSTITUTION_AUTHORITY.md` for the scoped claim and officer-authority implementation, validation, feature-gate boundary, and remaining WP7/UI work.
+
 # 2026-12-02 - Remaining media and Marketplace phone fixes reconciled (branch only, not deployed)
 
 - Reconciled the remaining validated frontend fixes onto one clean candidate branch without merging the unrelated dirty root worktree or changing backend contracts.

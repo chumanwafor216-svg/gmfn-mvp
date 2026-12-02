@@ -22,6 +22,7 @@ from app.db.database import Base, SessionLocal, engine
 import app.db.bank_models  # noqa: F401
 import app.db.advertising_revenue_models  # noqa: F401
 import app.db.entrepreneur_market_models  # noqa: F401
+import app.db.institution_authority_models  # noqa: F401
 import app.db.identity_models  # noqa: F401
 import app.db.models  # noqa: F401
 import app.db.notification_models  # noqa: F401

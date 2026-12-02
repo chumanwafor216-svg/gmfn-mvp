@@ -84,6 +84,8 @@ Bottom navigation is allowed here.
 31. VaultControlPage (`/app/vault-control`; frozen owner-side two-slot private-offer activation, content, and block-scoped link control)
 32. PipelineCreditPricingPage (`/app/command-center/pipeline-credit-pricing`; platform-admin-only Pipeline Credit conversion and versioned GSN service-price control)
 33. PublicDiscoveryControlPage (`/app/shop-control/public-discovery`; owner-only product-by-product public publication preview, confirmation, pause, hide, withdrawal, and expiry control; direct shop links remain separate)
+34. InstitutionClaimPage (planned authenticated screen; backend claim lifecycle exists behind default-off feature gates; exact compact UI structure still requires product-owner visual approval before implementation)
+35. InstitutionOfficerAuthorityPage (planned authenticated screen; backend scoped invitation/acceptance/suspension/revocation lifecycle exists behind default-off feature gates; exact compact UI structure still requires product-owner visual approval before implementation)
 
 ## Current Repo Name Notes
 

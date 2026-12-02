@@ -8,6 +8,7 @@ from app.db.base import Base
 from app.db import models  # noqa: F401  (ensure core models are registered)
 from app.db import bank_models  # noqa: F401  (ensure bank models are registered)
 from app.db import entrepreneur_market_models  # noqa: F401  (ensure Entrepreneur Market models are registered)
+from app.db import institution_authority_models  # noqa: F401  (ensure institution authority models are registered)
 from app.db import notification_models  # noqa: F401  (ensure notification models are registered)
 from app.db import pipeline_credit_models  # noqa: F401  (ensure pipeline credit models are registered)
 from app.db import spotlight_commercial_models  # noqa: F401  (ensure Spotlight commercial models are registered)
