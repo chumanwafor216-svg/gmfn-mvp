@@ -1,3 +1,7 @@
+# 2026-12-02 - Institution certificate verification WP7 handoff pointer (branch only, not deployed)
+
+- See `docs/HANDOFF_NOTES_ADDENDUM_2026-12-02_INSTITUTION_VERIFICATION.md` for the separate institution certificate request, authorised-officer response, privacy-safe public outcome, review-history, validation, and default-off boundary.
+
 # 2026-12-02 - Institution authority WP6 handoff pointer (branch only, not deployed)
 
 - See `docs/HANDOFF_NOTES_ADDENDUM_2026-12-02_INSTITUTION_AUTHORITY.md` for the scoped claim and officer-authority implementation, validation, feature-gate boundary, and remaining WP7/UI work.

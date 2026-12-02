@@ -69,6 +69,10 @@ from app.api.routes.merchant_risk import router as merchant_risk_router
 from app.api.routes.merchant_release import router as merchant_release_router
 from app.api.routes.marketplace import router as marketplace_router
 from app.api.routes.marketplace_public_discovery import router as marketplace_public_discovery_router
+from app.api.routes.institution_verifications import (
+    public_router as institution_verifications_public_router,
+    router as institution_verifications_router,
+)
 from app.api.routes.entrepreneur_market import router as entrepreneur_market_router
 from app.api.routes.institution_authority import router as institution_authority_router
 from app.api.routes.commerce_taxonomy import router as commerce_taxonomy_router
@@ -199,6 +203,8 @@ api_router.include_router(institution_authority_router)
 api_router.include_router(commerce_taxonomy_router)
 api_router.include_router(marketplace_analytics_router)
 api_router.include_router(protected_trades_router)
+api_router.include_router(institution_verifications_router)
+api_router.include_router(institution_verifications_public_router)
 api_router.include_router(shop_diary_router)
 api_router.include_router(shop_voice_router)
 api_router.include_router(ai_assistance_router)

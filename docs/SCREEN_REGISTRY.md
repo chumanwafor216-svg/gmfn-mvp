@@ -37,6 +37,7 @@ No bottom navigation on these screens.
 11. TrustSlipVerifyPage stable GSN ID card variant (`/id/:gmfnId`; remains available while TrustSlip is pending)
 12. TrustSlipVerifyPage stable minimal public-professional-profile variant (`/id/:gmfnId/profile`; explicit member opt-in; no phone, email, named-community, community-count/role, exact-location, verification-signal, or private-evidence disclosure)
 13. TrustSlipVerifyPage legacy TrustSlip-keyed card/profile variants (`/t/:code/card`, `/t/:code/profile`; retained for existing shared links)
+14. InstitutionVerificationOutcomePage (planned public privacy-safe certificate-result screen at `/verify/institution-certificate/:publicToken`; backend exists behind default-off gates; exact compact UI still requires product-owner visual approval)
 
 ## Public Access Screens
 
@@ -86,6 +87,8 @@ Bottom navigation is allowed here.
 33. PublicDiscoveryControlPage (`/app/shop-control/public-discovery`; owner-only product-by-product public publication preview, confirmation, pause, hide, withdrawal, and expiry control; direct shop links remain separate)
 34. InstitutionClaimPage (planned authenticated screen; backend claim lifecycle exists behind default-off feature gates; exact compact UI structure still requires product-owner visual approval before implementation)
 35. InstitutionOfficerAuthorityPage (planned authenticated screen; backend scoped invitation/acceptance/suspension/revocation lifecycle exists behind default-off feature gates; exact compact UI structure still requires product-owner visual approval before implementation)
+36. InstitutionCertificateVerificationRequestPage (planned authenticated requester screen; backend request/my-request lifecycle exists behind default-off gates; exact compact UI still requires product-owner visual approval)
+37. InstitutionVerificationTaskPage (planned authenticated authorised-officer task screen; backend task/response lifecycle exists behind default-off gates; exact compact UI still requires product-owner visual approval)
 
 ## Current Repo Name Notes
 
