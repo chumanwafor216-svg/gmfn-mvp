@@ -24,6 +24,8 @@ export const APP_ROUTES = {
   DEMAND_BOX: "/app/demand-box",
   INSTITUTION_CERTIFICATE_VERIFICATION: "/app/institution-certificate-verification",
   INSTITUTION_VERIFICATION_TASKS: "/app/institution-verification-tasks",
+  INSTITUTION_VERIFICATION_REVIEWS:
+    "/app/command-center/institution-verification-reviews",
   WHATSAPP_BRIDGE: "/app/whatsapp-bridge",
   TRUST: "/app/trust",
   OPEN_TRUST: "/app/open-trust-reading",

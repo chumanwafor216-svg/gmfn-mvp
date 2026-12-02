@@ -814,6 +814,17 @@ function getSpecialRouteMeta(
   }
 
   if (canUseAdminTools && pathname.startsWith("/app/command-center")) {
+    if (
+      pathname.startsWith(
+        APP_ROUTES.INSTITUTION_VERIFICATION_REVIEWS
+      )
+    ) {
+      return {
+        section: "Main",
+        page: "Certificate Reviews",
+      };
+    }
+
     if (pathname.startsWith("/app/command-center/trust-analytics")) {
       return {
         section: "Main",

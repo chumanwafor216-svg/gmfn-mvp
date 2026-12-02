@@ -153,6 +153,9 @@ const AdminCommunityOwnershipPage = React.lazy(
 const AdminIncompleteLoansPage = React.lazy(
   () => import("./pages/AdminIncompleteLoansPage")
 );
+const InstitutionVerificationReviewPage = React.lazy(
+  () => import("./pages/InstitutionVerificationReviewPage")
+);
 const AdminSupportPage = React.lazy(() => import("./pages/AdminSupportPage"));
 const AdminGsnHouseCampaignPage = React.lazy(
   () => import("./pages/AdminGsnHouseCampaignPage")
@@ -1404,6 +1407,7 @@ export default function App() {
             <Route path="identity-risk" element={<AdminIdentityRiskPage />} />
             <Route path="community-ownership" element={<AdminCommunityOwnershipPage />} />
             <Route path="incomplete-loans" element={<AdminIncompleteLoansPage />} />
+            <Route path="institution-verification-reviews" element={<InstitutionVerificationReviewPage />} />
             <Route path="support" element={<AdminSupportPage />} />
             <Route path="gsn-campaigns" element={<AdminGsnHouseCampaignPage />} />
             <Route path="pipeline-credit-pricing" element={<PipelineCreditPricingPage />} />

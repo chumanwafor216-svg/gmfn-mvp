@@ -74,6 +74,7 @@ for (const routePath of [
   "identity-risk",
   "community-ownership",
   "incomplete-loans",
+  "institution-verification-reviews",
   "support",
   "gsn-campaigns",
   "system-operations",

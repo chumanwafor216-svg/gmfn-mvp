@@ -681,6 +681,7 @@ export default function TrustCommandCentrePage() {
       systemOperations: routeTarget("systemOperations", selectedClanId, "trust-command.route.system-operations"),
       trustGraph: routeTarget("trustGraph", selectedClanId, "trust-command.route.trust-graph"),
       identityRisk: routeTarget("identityRisk", selectedClanId, "trust-command.route.identity-risk"),
+      institutionVerificationReviews: "/app/command-center/institution-verification-reviews",
       communityOwnership: "/app/command-center/community-ownership",
       gsnCampaigns: "/app/command-center/gsn-campaigns",
       pipelineCreditPricing: "/app/command-center/pipeline-credit-pricing",
@@ -1100,6 +1101,11 @@ export default function TrustCommandCentrePage() {
           detail: "Resolve blocked community names and record canonical owners.",
         },
         {
+          label: "Certificate Reviews",
+          to: routes.institutionVerificationReviews,
+          detail: "Resolve challenged institution-issued certificate responses.",
+        },
+        {
           label: "Incomplete Support",
           to: routes.incompleteLoans,
           detail: "Inspect unresolved support items still in motion.",
@@ -1134,6 +1140,7 @@ export default function TrustCommandCentrePage() {
     routes.gsnCampaigns,
     routes.identityRisk,
     routes.communityOwnership,
+    routes.institutionVerificationReviews,
     routes.incompleteLoans,
     routes.pipelineCreditPricing,
     routes.revenueAllocation,

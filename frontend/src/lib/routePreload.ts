@@ -183,6 +183,12 @@ const ROUTE_LOADERS: Array<{
     load: () => import("../pages/InstitutionVerificationTaskPage"),
   },
   {
+    key: "institution-verification-reviews",
+    match: (pathname) =>
+      pathname === "/app/command-center/institution-verification-reviews",
+    load: () => import("../pages/InstitutionVerificationReviewPage"),
+  },
+  {
     key: "profile",
     match: (pathname) => pathname === "/app/profile",
     load: () => import("../pages/MyGMFNAndIPage"),

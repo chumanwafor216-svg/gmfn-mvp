@@ -37,7 +37,7 @@ No bottom navigation on these screens.
 11. TrustSlipVerifyPage stable GSN ID card variant (`/id/:gmfnId`; remains available while TrustSlip is pending)
 12. TrustSlipVerifyPage stable minimal public-professional-profile variant (`/id/:gmfnId/profile`; explicit member opt-in; no phone, email, named-community, community-count/role, exact-location, verification-signal, or private-evidence disclosure)
 13. TrustSlipVerifyPage legacy TrustSlip-keyed card/profile variants (`/t/:code/card`, `/t/:code/profile`; retained for existing shared links)
-14. InstitutionVerificationOutcomePage (planned public privacy-safe certificate-result screen at `/verify/institution-certificate/:publicToken`; backend exists behind default-off gates; exact compact UI still requires product-owner visual approval)
+14. InstitutionVerificationOutcomePage (`/verify/institution-certificate/:publicToken`; implemented public privacy-safe certificate-result screen; backend remains behind default-off gates)
 
 ## Public Access Screens
 
@@ -90,6 +90,7 @@ Bottom navigation is allowed here.
 36. InstitutionCertificateVerificationRequestPage (`/app/institution-certificate-verification`; approved authenticated requester screen with institution search/preselection, one compact required-details card, collapsed optional details, one `Send verification request` action, and collapsed `My certificate checks`; backend lifecycle remains behind default-off gates)
 37. InstitutionVerificationTaskPage (`/app/institution-verification-tasks`; approved authenticated authorised-officer screen with one private task at a time, four exact institution response meanings, collapsed optional private note, explicit one-time `Send institution response` action, quiet empty state, and notification handoff; backend lifecycle remains behind default-off gates)
 38. InstitutionVerificationOutcomePage (`/verify/institution-certificate/:publicToken`; privacy-safe public certificate-result screen showing one institution response, approved reference fragment and dates, plain-language next step, disclaimer and one copy-link action; requester review stays authenticated inside My certificate checks)
+39. InstitutionVerificationReviewPage (`/app/command-center/institution-verification-reviews`; platform-admin-only compact queue showing one open requester review at a time, collapsed private context, five exact resolution outcomes, required reason and one explicit resolve action that preserves original history)
 
 ## Current Repo Name Notes
 

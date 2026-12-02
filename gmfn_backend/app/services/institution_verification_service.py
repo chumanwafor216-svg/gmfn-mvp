@@ -231,6 +231,7 @@ def _notify(
     title: str,
     message: str,
     action_label: str,
+    action_url: str = "/app/notifications",
 ) -> None:
     create_notification(
         db,
@@ -238,7 +239,7 @@ def _notify(
         kind=kind,
         title=title,
         message=message,
-        action_url="/app/notifications",
+        action_url=action_url,
         action_label=action_label,
         commit=False,
         refresh=False,
@@ -254,6 +255,7 @@ def _notify_admins_for_review(db: Session, request: InstitutionVerificationReque
             title="Institution verification review requested",
             message="A certificate-verification requester has asked for an outcome review.",
             action_label="Open review queue",
+            action_url="/app/command-center/institution-verification-reviews",
         )
 
 
@@ -434,6 +436,53 @@ def list_officer_tasks(db: Session, *, officer_user_id: int) -> list[dict[str, A
         items.append(_private_request_item(db, request))
     if changed:
         db.flush()
+    return items
+
+
+def list_open_verification_reviews(
+    db: Session,
+    *,
+    actor_is_admin: bool,
+) -> list[dict[str, Any]]:
+    require_verification_enabled()
+    if not actor_is_admin:
+        raise EntrepreneurMarketError(
+            "institution_verification_review_forbidden",
+            "Only a platform administrator can open this review queue.",
+            status_code=403,
+        )
+    rows = (
+        db.query(InstitutionVerificationReview, InstitutionVerificationRequest)
+        .join(
+            InstitutionVerificationRequest,
+            InstitutionVerificationRequest.id == InstitutionVerificationReview.request_id,
+        )
+        .filter(InstitutionVerificationReview.status == "requested")
+        .filter(InstitutionVerificationRequest.status == "under_review")
+        .order_by(InstitutionVerificationReview.requested_at.asc())
+        .all()
+    )
+    items: list[dict[str, Any]] = []
+    for review, request in rows:
+        item = _private_request_item(db, request)
+        response = (
+            db.query(InstitutionVerificationResponse)
+            .filter(InstitutionVerificationResponse.request_id == request.id)
+            .one_or_none()
+        )
+        item["review"] = {
+            "review_id": review.public_id,
+            "reason_code": review.reason_code,
+            "private_note": review.private_note,
+            "requested_at": _iso(review.requested_at),
+        }
+        item["original_response"] = {
+            "response_type": response.response_type if response else None,
+            "safe_reason_code": response.safe_reason_code if response else None,
+            "private_note": response.private_note if response else None,
+            "responded_at": _iso(response.responded_at) if response else None,
+        }
+        items.append(item)
     return items
 
 

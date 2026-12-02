@@ -16,6 +16,7 @@ from app.services.entrepreneur_market_service import EntrepreneurMarketError
 from app.services.institution_verification_service import (
     _private_request_item,
     create_verification_request,
+    list_open_verification_reviews,
     list_officer_tasks,
     list_requester_verifications,
     public_verification_outcome,
@@ -94,6 +95,23 @@ def get_my_institution_verification_tasks(
 ):
     try:
         items = list_officer_tasks(db, officer_user_id=current_user.id)
+        db.commit()
+        return {"items": items, "count": len(items)}
+    except EntrepreneurMarketError as exc:
+        db.rollback()
+        _raise_service_error(exc)
+
+
+@router.get("/reviews")
+def get_open_institution_verification_reviews(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        items = list_open_verification_reviews(
+            db,
+            actor_is_admin=_is_admin(current_user),
+        )
         db.commit()
         return {"items": items, "count": len(items)}
     except EntrepreneurMarketError as exc:

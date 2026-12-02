@@ -410,6 +410,16 @@ function resolveNoticeTarget(raw: any): string {
 
   if (
     containsAny(text, [
+      "institution_verification_review_requested",
+      "institution verification review requested",
+      "open review queue",
+    ])
+  ) {
+    return NOTIFICATION_TARGETS.INSTITUTION_VERIFICATION_REVIEWS;
+  }
+
+  if (
+    containsAny(text, [
       "institution_verification_answered",
       "institution_verification_review_resolved",
       "institution verification answered",
@@ -532,6 +542,13 @@ function normalizeNotificationCtaLabel(
   }
 
   if (
+    targetPath === NOTIFICATION_TARGETS.INSTITUTION_VERIFICATION_REVIEWS &&
+    genericLabel
+  ) {
+    return "Open review queue";
+  }
+
+  if (
     targetPath === NOTIFICATION_TARGETS.INSTITUTION_CERTIFICATE_VERIFICATION &&
     genericLabel
   ) {
@@ -610,6 +627,9 @@ function notificationKindLabel(raw: any, fallback: string): string {
   }
   if (kind === "institution_verification_review_resolved") {
     return "Certificate review";
+  }
+  if (kind === "institution_verification_review_requested") {
+    return "Certificate review request";
   }
   if (kind === "community_verification.request_confirmation") {
     return "Community verification";

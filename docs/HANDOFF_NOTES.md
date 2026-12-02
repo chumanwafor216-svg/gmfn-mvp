@@ -1,3 +1,12 @@
+# 2026-12-02 - Institution certificate admin review queue (branch only, not deployed)
+
+- Closed the stranded-review gap: platform administrators now have `/app/command-center/institution-verification-reviews`, while requesters and institution officers receive no extra process.
+- Added an admin-only backend queue for open reviews, direct review-request notification routing, one-case-at-a-time mobile UI, collapsed private context, five existing resolution outcomes and one explicit resolve action.
+- Review resolution keeps the original institution response and review history; completed reviews leave the queue and the public projection updates through the existing backend contract.
+- Validation passed: 10 focused backend tests; focused frontend ESLint; admin-route, route-fallthrough, authenticated-tab-rail and notification-action audits; the 390x844 admin review phone smoke; the TypeScript/Vite production build with 362 transformed modules; and `git diff --check`.
+- The queue is reachable from its review-request notification and from the platform-admin Command Center. It is not added to the permanent five-item navigation rail.
+- No main promotion or Render deployment has been performed.
+
 # 2026-12-02 - Institution certificate officer task UI (branch only, not deployed)
 
 - Added the approved authenticated officer route `/app/institution-verification-tasks` over the existing scoped WP7 task and response contracts.

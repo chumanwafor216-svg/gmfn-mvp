@@ -31,6 +31,7 @@ from app.services.institution_verification_service import (
     REFERENCE_PEPPER_FLAG,
     VERIFICATION_FLAG,
     create_verification_request,
+    list_open_verification_reviews,
     list_officer_tasks,
     list_requester_verifications,
     public_verification_outcome,
@@ -304,6 +305,14 @@ def test_review_updates_public_projection_without_deleting_response_history() ->
             resolution_type=None,
         )
         db.flush()
+        queue = list_open_verification_reviews(db, actor_is_admin=True)
+        assert len(queue) == 1
+        assert queue[0]["request_id"] == request.public_id
+        assert queue[0]["review"]["reason_code"] == "reference_corrected"
+        assert queue[0]["original_response"]["response_type"] == "not_confirmed"
+        with pytest.raises(EntrepreneurMarketError) as exc_info:
+            list_open_verification_reviews(db, actor_is_admin=False)
+        assert exc_info.value.code == "institution_verification_review_forbidden"
         review_verification_outcome(
             db,
             request_public_id=request.public_id,
@@ -327,3 +336,4 @@ def test_review_updates_public_projection_without_deleting_response_history() ->
         assert review.reason_code == "reference_corrected"
         assert review.resolution_reason_code == "institution_rechecked"
         assert review.resolution_type == "confirmed_issued"
+        assert list_open_verification_reviews(db, actor_is_admin=True) == []

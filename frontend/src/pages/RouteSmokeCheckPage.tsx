@@ -96,6 +96,10 @@ const adminRoutes: SmokeRoute[] = [
   { to: "/app/command-center/trust-graph", label: "Trust Graph" },
   { to: "/app/command-center/identity-risk", label: "Identity Risk" },
   { to: "/app/command-center/incomplete-loans", label: "Incomplete Loans" },
+  {
+    to: "/app/command-center/institution-verification-reviews",
+    label: "Institution Verification Reviews",
+  },
   { to: "/app/command-center/revenue-allocation", label: "Revenue Allocation" },
   { to: "/app/command-center/bank-console", label: "Bank Console" },
   { to: "/app/command-center/system-operations", label: "System Operations" },

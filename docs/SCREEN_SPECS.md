@@ -3820,6 +3820,20 @@ Route: `/verify/institution-certificate/:publicToken`
 - The authenticated requester reaches this page from `My certificate checks`. `Ask for review` stays optional and collapsed inside that private history card, requires an explicit reason and uses the existing requester-only review backend route.
 - Answered and review-resolved notifications open the authenticated certificate-check screen, where the requester can open the current public result. The public page has no authenticated bottom navigation and must remain readable at 390x844 without horizontal overflow.
 
+## Institution Verification Review Queue
+
+Route: `/app/command-center/institution-verification-reviews`
+
+- This is a platform-admin-only queue for requester-opened certificate outcome reviews. It does not create another requester or institution-officer step.
+- Show one open review at a time with stable `Review x of y` navigation. Moving between cases or selecting an outcome must not mutate anything.
+- The first surface explains what is wrong, why it matters and the first action: the requester says the current institution result may be wrong; the public result stays `under review`; the admin must inspect and record one resolution.
+- Show the institution, holder-entered name, award, certificate reference fragment, original institution answer, requester reason and request date. Keep requester note, institution private note, private evidence reference and other private context collapsed.
+- The exact resolution outcomes are `confirmed_issued`, `not_confirmed`, `unable_to_verify`, `record_needs_correction`, and `withdrawn`. A short resolution reason is required. A private admin note is optional and collapsed.
+- Only `Resolve review` may update the public projection. State that the original institution response and review history are preserved.
+- Completed or otherwise closed reviews must leave the queue. The empty state says `No certificate reviews are waiting` and offers one quiet `Check again` action.
+- `institution_verification_review_requested` notifications open this route directly. The route remains inside the existing platform-admin Command Center guard and must not be accessible through community-admin authority alone.
+- Preserve authenticated bottom navigation and mobile readability at 390x844 without horizontal overflow.
+
 ## Private Trade Outcome Document
 
 - The printable/shareable private transaction document must derive final wording from derived_outcome_state, never from raw received, closed or receipt status alone.

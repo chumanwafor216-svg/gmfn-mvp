@@ -7640,6 +7640,26 @@ export type InstitutionCertificateVerificationResponseType =
   | "unable_to_verify"
   | "record_needs_correction";
 
+export type InstitutionCertificateVerificationResolutionType =
+  | InstitutionCertificateVerificationResponseType
+  | "withdrawn";
+
+export type InstitutionCertificateVerificationReviewItem =
+  InstitutionCertificateVerificationRequestItem & {
+    review: {
+      review_id: string;
+      reason_code: string;
+      private_note?: string | null;
+      requested_at?: string | null;
+    };
+    original_response: {
+      response_type?: InstitutionCertificateVerificationResponseType | null;
+      safe_reason_code?: string | null;
+      private_note?: string | null;
+      responded_at?: string | null;
+    };
+  };
+
 export type PublicInstitutionCertificateVerificationOutcome = {
   status: string;
   summary: string;
@@ -7714,6 +7734,39 @@ export async function requestInstitutionCertificateVerificationReview(
     "POST",
     {
       action: "request_review",
+      reason_code: payload.reason_code,
+      private_note: payload.private_note || undefined,
+    },
+    { header_clan_id: null }
+  );
+}
+
+export async function getOpenInstitutionCertificateVerificationReviews(): Promise<{
+  items: InstitutionCertificateVerificationReviewItem[];
+  count: number;
+}> {
+  return httpJson(
+    "/institution-verifications/reviews",
+    "GET",
+    undefined,
+    { header_clan_id: null }
+  );
+}
+
+export async function resolveInstitutionCertificateVerificationReview(
+  requestId: string,
+  payload: {
+    resolution_type: InstitutionCertificateVerificationResolutionType;
+    reason_code: string;
+    private_note?: string | null;
+  }
+): Promise<{ request: InstitutionCertificateVerificationRequestItem }> {
+  return httpJson(
+    `/institution-verifications/${encodeURIComponent(requestId)}/review`,
+    "POST",
+    {
+      action: "resolve",
+      resolution_type: payload.resolution_type,
       reason_code: payload.reason_code,
       private_note: payload.private_note || undefined,
     },
