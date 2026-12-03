@@ -1,5 +1,14 @@
 # Active Handoff Notes
 
+## DemandBox-to-Shop continuity local validation - 2026-11-23
+
+- Added an isolated local study harness under `frontend/tools/demos/demandbox-shop-continuity/`; it is not an application route and is excluded from the production build.
+- The harness demonstrates the deployed five-action DemandBox seller-contact path and a simulated four-action path with validated request context, one `Ask seller` action, `Back to request`, and intercepted WhatsApp preview.
+- The proposed path mirrors the existing authenticated DemandBox trade-handoff contract locally. Anonymous, non-owner and mismatched handoffs reveal no request context and fall back to ordinary Shop contact. Generic Shop and Spotlight contact remain unchanged.
+- Automated verification recorded five versus four intentional actions, zero external requests, zero mutating requests, safe behavior at 360px, 390px and 430px, and no agreement or trade-record creation. Screenshots and machine results are generated under `frontend/screenshots/demandbox-shop-continuity-validation/`.
+- Human novice sessions remain at zero. Automated elapsed time is not usability evidence; task time, real navigation errors, coordinator assistance, comprehension and preference require supervised participants before any permanent correction is approved.
+- Verification passed: the dedicated local Playwright smoke, scoped ESLint, DemandBox front-package audit, Public Shop button-inventory audit and the 332-module production build. No production route, data, analytics, schema, migration, deployment or frozen taxonomy work changed.
+
 ## DemandBox reliable-match Phase 0-1 - 2026-11-22
 
 - Founder-authorised local-only implementation preserves the existing DemandBox request, protected voice, private replies, lifecycle, Shop/product destinations, Ask Community and governed one-hop relay.
@@ -7481,3 +7490,37 @@ under `docs/` or `docs/archive/`, then link that file here.
 - The entered spending ceiling is not a Render billing cap. Cleanup failure leaves unbounded financial exposure until an administrator deletes leaked databases/workers; cloud execution therefore remains NO-GO pending a named cleanup owner, hard deadline and approved ceiling.
 - No Render API call, production or clone database access, credential operation, push, merge, deployment, workflow execution or product change occurred.
 - Final focused local verification: `13 passed in 4.87s`; disposable PostgreSQL authority proof: `1 passed in 53.71s` with zero skips.
+
+# Development storage governance and recovery audit - 2026-11-25
+
+- Completed the founder-directed audit without deletion, upload, Git-history mutation, commit, push, deployment or environment change. Final measured free space was about `32.02 GiB` on `C:`.
+- Physical allocation was concentrated in Codex state (`30.026 GiB`), this repository (`22.017 GiB`) and `C:\tmp` (`16.628 GiB`). Windows had expanded the system-managed pagefile to `8.5 GiB`; event evidence also showed low-disk update failures and shadow-copy deletion pressure.
+- Git object integrity passed `git fsck --full`. Preserve the dirty root, all dirty worktrees, the canonical clean Spotlight checkout, Codex sessions, Docker data and dangling Git recovery evidence.
+- A non-overlapping Phase 1 candidate can recover `18.891 GiB`: `29` verified clean registered worktree checkouts (`15.497 GiB`) plus `927` generated `gmfn_backend\test_*.db` files in the active root (`3.394 GiB`). This remains unexecuted and requires explicit founder approval.
+- Spotlight frontend workflow evidence is successful for `origin/main` commit `359b691e`; commercial activation remains NO-GO, and a current-main measurement ticket must replace the earlier exact-SHA ticket before resumed release work.
+- Google archive capacity is unverified because the available connector exposes no quota endpoint and local `rclone` has no configured remote. No archive was uploaded.
+- Full evidence, classifications, recovery order, encrypted archive design and readiness decision: `docs/GSN_DEVELOPMENT_STORAGE_GOVERNANCE_AND_RECOVERY_AUDIT_2026-11-25.md`.
+- Reusable non-destructive threshold and physical-inventory guard: `tools/storage-governance.ps1`; it includes a default `4 GiB` pagefile contingency in pre-operation projections.
+
+# Controlled Phase 1 storage recovery halted - 2026-11-25
+
+- Founder authorisation was executed conservatively. The enhanced ignored-file review excluded 8 of the 29 candidate worktrees because they contain 41 unique screenshot or screenshot-metrics files totalling `38,973,857` bytes with no retained hash-identical copy.
+- Git safely removed `C:\tmp\gmfn-free-pilot-governance-successor` and `C:\tmp\gmfn-spotlight-permission-successor`; both branch references remain at `938b4e74d6c4b4340d9b6eef239c4397e7b3bf24`.
+- The next `git worktree remove` returned a non-empty-directory error for `C:\tmp\gmfn_demand_voice`. Git deregistered the checkout and removed its `.git` marker but left `2,061` files and `529,375,725` bytes. The residue was not manually deleted or opened for credential contents.
+- The failed candidate branch remains at `a0d304bb94f5e109af547831f9d266ed775259fb`. Residue comparison found `1,665` files matching tracked HEAD paths and `396` untracked generated test-database/bytecode files. Preserve the entire residue pending a separate founder decision.
+- Execution stopped immediately. The remaining 18 worktrees and all 927 root generated test databases were not removed. Free space rose from displayed `32.03 GiB` to `32.706 GiB` immediately after the stop and measured `32.703 GiB` at final documentation validation.
+- Post-stop `git fsck --full --no-dangling` passed; active HEAD and branch stayed `dce5355d50370cc1add5d22c84c9a4cf2e2f6474` / `codex/taxonomy-repair-readiness-20261122`; dry-run worktree prune reported nothing.
+- Exact execution register, exclusions and revised Spotlight NO-GO assessment: `docs/GSN_PHASE1_STORAGE_RECOVERY_EXECUTION_2026-11-25.md`.
+- No test database deletion, manual residual deletion, Git prune, cloud upload, commit, push, deployment or production change occurred.
+
+# Phase 1B storage recovery investigation - 2026-11-25
+
+- Completed the founder-authorised read-only Phase 1B investigation. No deletion, Git mutation, cloud upload, commit, push, deployment or production change occurred.
+- Reconciled `C:\tmp\gmfn_demand_voice`: Git removed registration and 895 tracked paths before a broken ignored `frontend\node_modules` junction left the directory non-empty. The branch is preserved locally and remotely at `a0d304bb94f5e109af547831f9d266ed775259fb`; the 2,061-file, `529,375,725`-byte residue remains protected.
+- Reconciled all 29 original worktrees: 2 safely removed, 1 failed residue, 8 protected for 41 unique evidence files, 7 junction-conditional, and 11 direct future candidates totalling `6,675,715,194` bytes (`6.217244 GiB`).
+- Classified all 927 root test databases as generated SQLite artifacts from the PID-based pytest fixture. A conservative exact subset of 264 empty, migrated files totals `1,077,739,520` bytes (`1.003723 GiB`); 663 nonempty/anomalous files remain excluded.
+- Verified live GitHub refs read-only. `origin/main` remains `359b691e`; five local branch tips and 12 local-only commit objects are not recoverable from live remote branches. The dirty root, six other dirty worktrees, standalone unified-review copy, local `gmfn.db`, Codex history and untracked founder records require protected replacement-laptop recovery.
+- Final free-space validation measured `34,601,562,112` bytes (`32.225216 GiB`). It fell `0.473778 GiB` during read-only reporting because of concurrent system/background storage drift; no deletion occurred.
+- Revised future proposal: database subset first, then 11 direct worktrees, for `7.220967 GiB` projected recovery and about `39.446183 GiB` free. Junction worktrees need a separately approved procedure. Even all unprotected worktrees plus all 927 test databases project only `45.456264 GiB` free.
+- Full report: `docs/GSN_PHASE1B_RECOVERY_INVESTIGATION_2026-11-25.md`. Exact database candidate register: `docs/GSN_PHASE1B_SAFE_TEST_DATABASE_REGISTER_2026-11-25.md`.
+- Spotlight remains NO-GO. No implementation automatically resumes.

@@ -31,9 +31,9 @@ const findings = [];
 
 const expectedPageSourceActions = {
   PrimaryButton: 7,
-  SecondaryButton: 12,
+  SecondaryButton: 13,
   StableCtaLink: 7,
-  total: 26,
+  total: 27,
 };
 const expectedExistingWorkflowPlusShortcuts = 4;
 const expectedNativeFieldCount = 0;
@@ -216,6 +216,8 @@ const expectedActionOrder = [
   "shop-gallery.sign-in-reconnect-shop",
   "shop-gallery.open-marketplace-refresh",
   "shop-gallery.product.${productOpenId}.toggle",
+  "shop-gallery.product.${productOpenId}.contact",
+  "shop-gallery.product.${productOpenId}.share",
   "shop-gallery.product.${productOpenId}.owner-share",
   "shop-gallery.product.${productOpenId}.paid-placement",
   "shop-gallery.product.${productOpenId}.owner-manage",
@@ -467,9 +469,9 @@ assertNotContains(
   "Public Shop product shelf must not show placeholder Browse / Ask owner / Owner confirms chips."
 );
 
-assertNotContains(
-  /shop-gallery\.product\.\$\{productOpenId\}\.contact|productAskActionWidth|<span>Ask<\/span>/,
-  "Public Shop product cards must not duplicate the owner contact path inside every product block."
+assertContains(
+  /showProductContactAction[\s\S]*?shop-gallery\.product\.\$\{productOpenId\}\.contact[\s\S]*?Contact seller about \$\{displayTitle\}/,
+  "Public Shop visitor product cards must expose the existing seller contact path without changing owner controls."
 );
 
 assertFileContains(
@@ -648,7 +650,7 @@ assertContains(
 );
 
 assertContains(
-  /const diaryOpenDockHeight = isCompact \? 92 : 104;[\s\S]*?padding: isProductOpen[\s\S]*?\? "7px 9px"[\s\S]*?: "9px 12px"[\s\S]*?maxHeight: isProductOpen[\s\S]*?\? diaryOpenDockHeight[\s\S]*?: diaryClosedDockHeight[\s\S]*?minHeight: isProductOpen[\s\S]*?\? diaryOpenDockHeight[\s\S]*?: diaryClosedDockHeight/,
+  /const diaryOpenDockHeight = isCompact \? 108 : 120;[\s\S]*?padding: isProductOpen[\s\S]*?\? "7px 9px"[\s\S]*?: "9px 12px"[\s\S]*?maxHeight: isProductOpen[\s\S]*?\? diaryOpenDockHeight[\s\S]*?: diaryClosedDockHeight[\s\S]*?minHeight: isProductOpen[\s\S]*?\? diaryOpenDockHeight[\s\S]*?: diaryClosedDockHeight/,
   "Public Shop opened diary cards must keep a compact info dock so the existing block gives more height to the media window."
 );
 assertContains(

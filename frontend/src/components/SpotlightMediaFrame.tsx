@@ -160,6 +160,21 @@ export default function SpotlightMediaFrame(
       document.removeEventListener("visibilitychange", retryVisibleMedia);
     };
   }, [imageCandidateKey, imageCandidates.length]);
+  useEffect(() => {
+    const pauseWhenHidden = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        videoRef.current?.pause();
+      }
+    };
+
+    document.addEventListener("visibilitychange", pauseWhenHidden);
+    window.addEventListener("pagehide", pauseWhenHidden);
+
+    return () => {
+      document.removeEventListener("visibilitychange", pauseWhenHidden);
+      window.removeEventListener("pagehide", pauseWhenHidden);
+    };
+  }, []);
 
   useEffect(() => {
     const video = videoRef.current;

@@ -447,12 +447,15 @@ export default function CommunityMarketplaceSpotlight() {
   useEffect(() => {
     if (spotlightItems.length <= 1) return;
 
-    const timer = window.setInterval(() => {
+    const rotationDelay = activeItemView.heroVideoSrc
+      ? SPOTLIGHT_PILOT_MAX_VIDEO_SECONDS * 1000
+      : SPOTLIGHT_PILOT_ROTATION_MS;
+    const timer = window.setTimeout(() => {
       setSpotlightIndex((prev) => (prev + 1) % spotlightItems.length);
-    }, SPOTLIGHT_PILOT_ROTATION_MS);
+    }, rotationDelay);
 
-    return () => window.clearInterval(timer);
-  }, [spotlightItems.length]);
+    return () => window.clearTimeout(timer);
+  }, [activeItemView.heroVideoSrc, spotlightItems.length, spotlightIndex]);
 
   const broadcastCount = feed.length;
 
@@ -571,7 +574,7 @@ export default function CommunityMarketplaceSpotlight() {
                 showVideoControls={false}
                 autoPlayVideo={Boolean(activeItemView.heroVideoSrc)}
                 mutedVideo={Boolean(activeItemView.heroVideoSrc)}
-                loopVideo={Boolean(activeItemView.heroVideoSrc)}
+                loopVideo={false}
                 showAudioUnlock={Boolean(activeItemView.heroVideoSrc)}
                 audioUnlockLabel="Sound on"
                 maxVideoSeconds={SPOTLIGHT_PILOT_MAX_VIDEO_SECONDS}

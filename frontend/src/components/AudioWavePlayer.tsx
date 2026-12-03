@@ -97,6 +97,21 @@ export default function AudioWavePlayer({
     : 0;
 
   useEffect(() => {
+    const pauseWhenHidden = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        audioRef.current?.pause();
+      }
+    };
+
+    document.addEventListener("visibilitychange", pauseWhenHidden);
+    window.addEventListener("pagehide", pauseWhenHidden);
+
+    return () => {
+      document.removeEventListener("visibilitychange", pauseWhenHidden);
+      window.removeEventListener("pagehide", pauseWhenHidden);
+    };
+  }, []);
+  useEffect(() => {
     setCurrentTime(0);
     setPlaying(false);
   }, [src]);

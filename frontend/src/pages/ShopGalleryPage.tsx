@@ -4718,6 +4718,7 @@ export default function ShopGalleryPage() {
     }
   }, [hiddenShelfEntryCount, showAllProducts]);
   const showBlockPlacementAction = signedInOwnsShop && !shopLoadFailed;
+  const showProductContactAction = !signedInOwnsShop && !shopLoadFailed;
   function blockPlacementPath(product: ShopProduct): string {
     const params = new URLSearchParams();
     const productId = positiveNumber(product.id);
@@ -5249,6 +5250,32 @@ export default function ShopGalleryPage() {
     });
   }
 
+  function contactOwnerAboutProduct(product: ShopProduct) {
+    trackMarketplaceAttention("contact_tap", {
+      product_id: positiveNumber(product.id) || undefined,
+      source: "public_shop_product_contact",
+    });
+
+    const productTitle = productDisplayTitle(product);
+    const shopTitle = firstMeaningful(
+      effectiveShop?.shopName,
+      effectiveShop?.ownerName,
+      "this GSN shop"
+    );
+    const priceText = firstMeaningful(product.priceText);
+    const message = [
+      "Hello, I found \"" + productTitle + "\" in " + shopTitle + " on GSN.",
+      priceText
+        ? "The listed price is " + priceText + "."
+        : "Please confirm the current price and availability.",
+      "I would like to ask about buying it.",
+    ].join(" ");
+
+    openOwnerWhatsAppChat(
+      message,
+      "WhatsApp opened with the product details. Confirm price, availability and fulfilment with the seller."
+    );
+  }
   async function requestShopTrustSlip() {
     const shopTitle = firstMeaningful(
       effectiveShop?.shopName,
@@ -8292,13 +8319,23 @@ export default function ShopGalleryPage() {
                   : 44;
                 const productOpenActionRailWidth = showBlockPlacementAction
                   ? diaryActionWidth * 4 + (isCompact ? 6 : 8) * 3
+                  : showProductContactAction
+                  ? diaryActionWidth * 3 + (isCompact ? 6 : 8) * 2
                   : diaryActionWidth;
                 const productOpenActionColumns = showBlockPlacementAction
-                  ? `repeat(4, ${diaryActionWidth}px)`
-                  : `${diaryActionWidth}px`;
+                  ? "repeat(4, " + diaryActionWidth + "px)"
+                  : showProductContactAction
+                  ? "repeat(3, " + diaryActionWidth + "px)"
+                  : diaryActionWidth + "px";
+                const productClosedActionRailWidth = showProductContactAction
+                  ? diaryActionWidth * 2 + (isCompact ? 6 : 8)
+                  : diaryActionWidth;
+                const productClosedActionColumns = showProductContactAction
+                  ? "repeat(2, " + diaryActionWidth + "px)"
+                  : diaryActionWidth + "px";
                 const diaryMediaControlHeight = isCompact ? 34 : 38;
-                const diaryClosedDockHeight = isCompact ? 58 : 68;
-                const diaryOpenDockHeight = isCompact ? 92 : 104;
+                const diaryClosedDockHeight = isCompact ? 78 : 88;
+                const diaryOpenDockHeight = isCompact ? 108 : 120;
 
                 return (
                   <article
@@ -8375,7 +8412,7 @@ export default function ShopGalleryPage() {
                           showVideoControls={isProductOpen}
                           autoPlayVideo={!isProductOpen}
                           mutedVideo={true}
-                          loopVideo={!isProductOpen}
+                          loopVideo={false}
                           showAudioUnlock={hasVideoStory}
                           audioUnlockLabel="Sound on"
                           audioUnlockOffLabel="Muted"
@@ -8503,10 +8540,8 @@ export default function ShopGalleryPage() {
                         display: "grid",
                         gridTemplateColumns: isProductOpen
                           ? `minmax(0, 1fr) ${productOpenActionRailWidth}px`
-                          : `minmax(0, 1fr) ${diaryActionWidth}px`,
-                        gridTemplateRows: isProductOpen
-                          ? "auto auto auto"
-                          : "auto auto",
+                          : `minmax(0, 1fr) ${productClosedActionRailWidth}px`,
+                        gridTemplateRows: "auto auto auto",
                         gap: isProductOpen ? (isCompact ? 3 : 4) : "2px 7px",
                         alignContent: "end",
                         background:
@@ -8565,12 +8600,29 @@ export default function ShopGalleryPage() {
                         >
                           {buyerCue}
                         </div>
-                      ) : null}
+                      ) : (
+                        <div
+                          style={{
+                            color: "#526C84",
+                            fontWeight: 650,
+                            fontSize: isCompact ? 10.5 : 12,
+                            lineHeight: 1.08,
+                            gridColumn: "1",
+                            gridRow: "2",
+                            display: "-webkit-box",
+                            WebkitLineClamp: 1,
+                            WebkitBoxOrient: "vertical" as any,
+                            overflow: "hidden",
+                          }}
+                        >
+                          {buyerCue}
+                        </div>
+                      )}
                       <span
                         style={{
                           ...badge(true),
                           gridColumn: isProductOpen ? "1" : "1",
-                          gridRow: isProductOpen ? "3" : "2",
+                          gridRow: "3",
                           width: "fit-content",
                           maxWidth: "100%",
                           minHeight: isProductOpen
@@ -8605,11 +8657,11 @@ export default function ShopGalleryPage() {
                       <div
                         style={{
                           gridColumn: isProductOpen ? "2" : "2",
-                          gridRow: isProductOpen ? "3" : "1 / span 2",
+                          gridRow: isProductOpen ? "3" : "1 / span 3",
                           display: "grid",
                           gridTemplateColumns: isProductOpen
                             ? productOpenActionColumns
-                            : `${diaryActionWidth}px`,
+                            : productClosedActionColumns,
                           gap: isCompact ? 6 : 8,
                           width: "fit-content",
                           maxWidth: "100%",
@@ -8672,6 +8724,85 @@ export default function ShopGalleryPage() {
                             {isProductOpen ? "×" : "+"}
                           </span>
                         </SecondaryButton>
+                        {showProductContactAction ? (
+                          <SecondaryButton
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              contactOwnerAboutProduct(product);
+                            }}
+                            minWidth={0}
+                            stableHeight={diaryActionHeight}
+                            debugId={`shop-gallery.product.${productOpenId}.contact`}
+                            aria-label={`Contact seller about ${displayTitle}`}
+                            title="Contact seller"
+                            data-product-contact-action="true"
+                            style={{
+                              ...secondaryBtn(false),
+                              display: "inline-flex",
+                              width: diaryActionWidth,
+                              maxWidth: diaryActionWidth,
+                              minWidth: 0,
+                              minHeight: diaryActionHeight,
+                              padding: 0,
+                              borderRadius: 999,
+                              fontSize: isCompact ? 15 : 17,
+                              lineHeight: 1,
+                              whiteSpace: "nowrap",
+                              overflow: "hidden",
+                              color: "#0B63B6",
+                              background:
+                                "linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(244,248,255,0.92) 100%)",
+                            }}
+                          >
+                            {inlineShopIcon("phone", "#0B63B6", isCompact ? 15 : 17)}
+                          </SecondaryButton>
+                        ) : null}
+                        {showProductContactAction ? (
+                          <SocialTagShareButton
+                            target={buildProductSocialShareTarget(product)}
+                            buttonLabel="Share"
+                            minWidth={0}
+                            stableHeight={diaryActionHeight}
+                            debugId={`shop-gallery.product.${productOpenId}.share`}
+                            onResult={(tone, text, channel) => {
+                              if (tone === "success") {
+                                trackShopShareAction(
+                                  "share_product",
+                                  appendShopShareAttribution(
+                                    publicShopShareUrl({
+                                      gmfnId: firstMeaningful(effectiveShop?.gmfnId, gmfnId),
+                                      productId: product.id,
+                                      block: product.slotNumber,
+                                    }),
+                                    "share_product",
+                                    channel
+                                  ),
+                                  product
+                                );
+                              }
+                              setNotice({ tone, text });
+                            }}
+                            style={{
+                              ...secondaryBtn(false),
+                              display: isProductOpen ? "inline-flex" : "none",
+                              width: diaryActionWidth,
+                              maxWidth: diaryActionWidth,
+                              minWidth: 0,
+                              minHeight: diaryActionHeight,
+                              padding: 0,
+                              borderRadius: 999,
+                              fontSize: isCompact ? 9.3 : 10.2,
+                              lineHeight: 1,
+                              whiteSpace: "nowrap",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              overflowWrap: "normal",
+                              overflowAnchor: "none",
+                              background:
+                                "linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(244,248,255,0.92) 100%)",
+                            }}
+                          />
+                        ) : null}
                         {showBlockPlacementAction ? (
                           <SocialTagShareButton
                             target={buildProductSocialShareTarget(product)}

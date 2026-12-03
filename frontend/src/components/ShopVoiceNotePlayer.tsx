@@ -51,6 +51,22 @@ export default function ShopVoiceNotePlayer({
   const effectiveDeletedAt = localDeletedAt || String(deletedAt || "");
 
   useEffect(() => {
+    const pauseWhenHidden = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        audioRef.current?.pause();
+      }
+    };
+
+    document.addEventListener("visibilitychange", pauseWhenHidden);
+    window.addEventListener("pagehide", pauseWhenHidden);
+
+    return () => {
+      document.removeEventListener("visibilitychange", pauseWhenHidden);
+      window.removeEventListener("pagehide", pauseWhenHidden);
+    };
+  }, []);
+
+  useEffect(() => {
     return () => {
       audioRef.current?.pause();
       if (audioUrl) URL.revokeObjectURL(audioUrl);
