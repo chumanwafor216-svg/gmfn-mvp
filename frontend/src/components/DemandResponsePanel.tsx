@@ -67,7 +67,7 @@ export default function DemandResponsePanel({
   const [text, setText] = useState("");
   const [voice, setVoice] = useState<File | null>(null);
   const [voiceRecording, setVoiceRecording] = useState(false);
-  const [showPhoto, setShowPhoto] = useState(false);
+  const [showPhoto, setShowPhoto] = useState(true);
   const [recipientUserId, setRecipientUserId] = useState(0);
   const [error, setError] = useState("");
   const threadRef = useRef<HTMLDivElement | null>(null);
@@ -184,7 +184,7 @@ export default function DemandResponsePanel({
       );
       setText("");
       setVoice(null);
-      setShowPhoto(false);
+      setShowPhoto(true);
       await load();
     } catch (err: any) {
       setError(String(err?.message || "Reply could not be sent."));
@@ -505,6 +505,9 @@ export default function DemandResponsePanel({
               />
               <span>
                 Show my current profile photo with this reply. This is optional and does not prove reliability.
+                <span style={{ display: 'block', marginTop: 5, color: '#587087', fontSize: 12 }}>
+                  Included by default. Turn this off before sending if you do not want to share it.
+                </span>
               </span>
             </label>
           ) : null}
