@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 from uuid import uuid4
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.db.entrepreneur_market_models import EntrepreneurMarketEntry, InstitutionProfile
@@ -179,7 +179,7 @@ def _notify_admins_for_review(db: Session, claim: InstitutionClaim) -> None:
             kind="institution_claim_review",
             title="Institution claim needs review",
             message="A person says they represent an institution. Check the evidence before approving authority.",
-            action_url="/app/notifications",
+            action_url="/app/command-center/institution-claims",
             action_label="Review claim",
         )
 
@@ -207,6 +207,8 @@ def serialize_claim(claim: InstitutionClaim) -> dict[str, Any]:
 
 def serialize_authority(db: Session, authority: InstitutionOfficerAuthority) -> dict[str, Any]:
     officer = db.get(User, authority.officer_user_id)
+    profile = db.get(InstitutionProfile, authority.institution_profile_id)
+    entry = db.get(EntrepreneurMarketEntry, profile.entry_id) if profile is not None else None
     return {
         "public_id": authority.public_id,
         "institution_profile_id": authority.institution_profile_id,
@@ -214,6 +216,12 @@ def serialize_authority(db: Session, authority: InstitutionOfficerAuthority) -> 
         "officer_user_id": authority.officer_user_id,
         "officer_email": officer.email if officer is not None else None,
         "officer_display_name": officer.display_name if officer is not None else None,
+        "institution_profile_public_id": profile.public_id if profile is not None else None,
+        "institution_display_name": (
+            (profile.public_display_name or (entry.display_name if entry is not None else None))
+            if profile is not None
+            else None
+        ),
         "scope": authority.scope,
         "status": authority.status,
         "version": authority.version,
@@ -225,6 +233,43 @@ def serialize_authority(db: Session, authority: InstitutionOfficerAuthority) -> 
         "created_at": _iso(authority.created_at),
         "updated_at": _iso(authority.updated_at),
     }
+
+
+def search_claimable_institutions(
+    db: Session,
+    *,
+    query: Optional[str],
+    limit: int = 8,
+) -> list[dict[str, Any]]:
+    """Return only the minimum institution identity needed to start an authority claim."""
+    require_authority_enabled()
+    normalized_query = _clean_text(query)
+    rows = (
+        db.query(InstitutionProfile, EntrepreneurMarketEntry)
+        .join(EntrepreneurMarketEntry, EntrepreneurMarketEntry.id == InstitutionProfile.entry_id)
+        .filter(EntrepreneurMarketEntry.entry_type == "institution")
+        .filter(EntrepreneurMarketEntry.status == "active")
+        .filter(InstitutionProfile.status == "draft")
+    )
+    if normalized_query:
+        pattern = f"%{normalized_query.casefold()}%"
+        rows = rows.filter(
+            or_(
+                func.lower(InstitutionProfile.public_display_name).like(pattern),
+                func.lower(InstitutionProfile.legal_name).like(pattern),
+                func.lower(EntrepreneurMarketEntry.display_name).like(pattern),
+            )
+        )
+    results = rows.order_by(InstitutionProfile.public_display_name.asc()).limit(max(1, min(limit, 20))).all()
+    return [
+        {
+            "institution_profile_public_id": profile.public_id,
+            "institution_display_name": profile.public_display_name or entry.display_name,
+            "institution_type": profile.institution_type,
+            "country_code": profile.country_code,
+        }
+        for profile, entry in results
+    ]
 
 
 def submit_claim(
@@ -353,7 +398,7 @@ def review_claim(
         kind="institution_claim_decision",
         title=title,
         message=message,
-        action_url="/app/notifications",
+        action_url="/app/institution-claim",
         action_label="Open institution claim",
     )
     db.flush()
@@ -413,7 +458,7 @@ def suspend_claim(
         kind="institution_claim_suspended",
         title="Institution authority suspended",
         message="This institution claim can no longer authorize officers. Existing history remains unchanged.",
-        action_url="/app/notifications",
+        action_url="/app/institution-claim",
         action_label="Review claim",
     )
     db.flush()
@@ -505,7 +550,7 @@ def invite_officer(
         kind="institution_officer_invitation",
         title="Institution task invitation",
         message="An approved institution representative invited you to answer certificate verification requests. Accept before you can act.",
-        action_url="/app/notifications",
+        action_url="/app/institution-officer-authority",
         action_label="Review invitation",
     )
     db.flush()
@@ -633,7 +678,7 @@ def change_authority_state(
         kind="institution_authority_changed",
         title=f"Institution authority {status}",
         message="You can no longer answer new requests under this authority. Earlier history has not been changed.",
-        action_url="/app/notifications",
+        action_url="/app/institution-officer-authority",
         action_label="Review authority",
     )
     db.flush()

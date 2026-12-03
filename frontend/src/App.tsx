@@ -156,6 +156,9 @@ const AdminIncompleteLoansPage = React.lazy(
 const InstitutionVerificationReviewPage = React.lazy(
   () => import("./pages/InstitutionVerificationReviewPage")
 );
+const InstitutionClaimReviewPage = React.lazy(
+  () => import("./pages/InstitutionClaimReviewPage")
+);
 const AdminSupportPage = React.lazy(() => import("./pages/AdminSupportPage"));
 const AdminGsnHouseCampaignPage = React.lazy(
   () => import("./pages/AdminGsnHouseCampaignPage")
@@ -192,6 +195,10 @@ const InstitutionCertificateVerificationRequestPage = React.lazy(
 );
 const InstitutionVerificationTaskPage = React.lazy(
   () => import("./pages/InstitutionVerificationTaskPage")
+);
+const InstitutionClaimPage = React.lazy(() => import("./pages/InstitutionClaimPage"));
+const InstitutionOfficerAuthorityPage = React.lazy(
+  () => import("./pages/InstitutionOfficerAuthorityPage")
 );
 const InstitutionVerificationOutcomePage = React.lazy(
   () => import("./pages/InstitutionVerificationOutcomePage")
@@ -1260,6 +1267,8 @@ export default function App() {
           path="institution-verification-tasks"
           element={<InstitutionVerificationTaskPage />}
         />
+        <Route path="institution-claim" element={<InstitutionClaimPage />} />
+        <Route path="institution-officer-authority" element={<InstitutionOfficerAuthorityPage />} />
         <Route path="demands" element={<PreserveRedirect to={APP_ROUTES.DEMAND_BOX} />} />
         <Route path="whatsapp-bridge" element={<WhatsAppBridgePage />} />
         <Route path="gsn-whatsapp-bridge" element={<PreserveRedirect to={APP_ROUTES.WHATSAPP_BRIDGE} />} />
@@ -1408,6 +1417,7 @@ export default function App() {
             <Route path="community-ownership" element={<AdminCommunityOwnershipPage />} />
             <Route path="incomplete-loans" element={<AdminIncompleteLoansPage />} />
             <Route path="institution-verification-reviews" element={<InstitutionVerificationReviewPage />} />
+            <Route path="institution-claims" element={<InstitutionClaimReviewPage />} />
             <Route path="support" element={<AdminSupportPage />} />
             <Route path="gsn-campaigns" element={<AdminGsnHouseCampaignPage />} />
             <Route path="pipeline-credit-pricing" element={<PipelineCreditPricingPage />} />

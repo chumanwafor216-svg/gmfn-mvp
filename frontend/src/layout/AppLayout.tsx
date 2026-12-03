@@ -111,6 +111,8 @@ const COMMUNITY_CONTEXT_ROUTE_PREFIXES = [
   "/app/trust-slip",
   "/app/community-confirmations",
   "/app/institution-verification-tasks",
+  "/app/institution-claim",
+  "/app/institution-officer-authority",
   "/app/vault-control",
   "/app/demand-box",
   "/app/whatsapp-bridge",
@@ -523,6 +525,14 @@ function getTaskModeMeta(pathname: string): TaskModeMeta | null {
     };
   }
 
+  if (pathname === APP_ROUTES.INSTITUTION_CLAIM) {
+    return { title: "Institution claim", hint: "Connect one institution and submit evidence of your authority.", actions: [{ label: "Certificate officers", to: APP_ROUTES.INSTITUTION_OFFICER_AUTHORITY }, { label: "Notifications", to: APP_ROUTES.NOTIFICATIONS }, makeDashboardItem()] };
+  }
+
+  if (pathname === APP_ROUTES.INSTITUTION_OFFICER_AUTHORITY) {
+    return { title: "Certificate authority", hint: "Accept an invitation or appoint one certificate verification officer.", actions: [{ label: "Institution claim", to: APP_ROUTES.INSTITUTION_CLAIM }, { label: "Certificate tasks", to: APP_ROUTES.INSTITUTION_VERIFICATION_TASKS }, makeDashboardItem()] };
+  }
+
   if (pathname === "/app/build-first-circle") {
     return {
       title: "First Circle",
@@ -814,6 +824,9 @@ function getSpecialRouteMeta(
   }
 
   if (canUseAdminTools && pathname.startsWith("/app/command-center")) {
+    if (pathname.startsWith(APP_ROUTES.INSTITUTION_CLAIM_REVIEWS)) {
+      return { section: "Main", page: "Institution Claims" };
+    }
     if (
       pathname.startsWith(
         APP_ROUTES.INSTITUTION_VERIFICATION_REVIEWS

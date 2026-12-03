@@ -399,6 +399,24 @@ function resolveNoticeTarget(raw: any): string {
     .toLowerCase();
 
   if (
+    containsAny(text, ["institution_claim_review", "institution claim needs review", "review claim"])
+  ) {
+    return NOTIFICATION_TARGETS.INSTITUTION_CLAIM_REVIEWS;
+  }
+
+  if (
+    containsAny(text, ["institution_claim_decision", "institution_claim_suspended", "institution claim approved", "institution claim rejected"])
+  ) {
+    return NOTIFICATION_TARGETS.INSTITUTION_CLAIM;
+  }
+
+  if (
+    containsAny(text, ["institution_officer_invitation", "institution_authority_changed", "certificate officer invitation"])
+  ) {
+    return NOTIFICATION_TARGETS.INSTITUTION_OFFICER_AUTHORITY;
+  }
+
+  if (
     containsAny(text, [
       "institution_verification_task",
       "certificate verification needs your answer",
@@ -542,6 +560,18 @@ function normalizeNotificationCtaLabel(
   }
 
   if (
+    targetPath === NOTIFICATION_TARGETS.INSTITUTION_CLAIM_REVIEWS && genericLabel
+  ) return "Review institution claim";
+
+  if (targetPath === NOTIFICATION_TARGETS.INSTITUTION_CLAIM && genericLabel) {
+    return "Open institution claim";
+  }
+
+  if (targetPath === NOTIFICATION_TARGETS.INSTITUTION_OFFICER_AUTHORITY && genericLabel) {
+    return "Open certificate authority";
+  }
+
+  if (
     targetPath === NOTIFICATION_TARGETS.INSTITUTION_VERIFICATION_REVIEWS &&
     genericLabel
   ) {
@@ -619,6 +649,9 @@ function normalizeNotificationCtaLabel(
 
 function notificationKindLabel(raw: any, fallback: string): string {
   const kind = safeStr(raw?.kind).toLowerCase();
+  if (kind === "institution_claim_review") return "Institution claim review";
+  if (kind === "institution_claim_decision" || kind === "institution_claim_suspended") return "Institution claim";
+  if (kind === "institution_officer_invitation" || kind === "institution_authority_changed") return "Certificate authority";
   if (kind === "institution_verification_task") {
     return "Institution certificate check";
   }

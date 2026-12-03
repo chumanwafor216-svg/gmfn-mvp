@@ -7785,6 +7785,98 @@ export async function getPublicInstitutionCertificateVerificationOutcome(
   );
 }
 
+export type ClaimableInstitutionItem = {
+  institution_profile_public_id: string;
+  institution_display_name: string;
+  institution_type?: string | null;
+  country_code?: string | null;
+};
+
+export type InstitutionAuthorityClaimItem = {
+  public_id: string;
+  institution_profile_public_id?: string | null;
+  institution_display_name?: string | null;
+  claimant_title: string;
+  authority_basis: "owner" | "director" | "registrar" | "authorised_representative" | "other";
+  evidence_type: "employment_letter" | "board_resolution" | "government_registry" | "official_email" | "other";
+  evidence_summary: string;
+  status: string;
+  review_reference?: string | null;
+  decision_reason_code?: string | null;
+  submitted_at?: string | null;
+  reviewed_at?: string | null;
+};
+
+export type InstitutionOfficerAuthorityItem = {
+  public_id: string;
+  institution_profile_public_id?: string | null;
+  institution_display_name?: string | null;
+  officer_email?: string | null;
+  officer_display_name?: string | null;
+  scope: "certificate_verification";
+  status: string;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  accepted_at?: string | null;
+  reason_code?: string | null;
+  created_at?: string | null;
+};
+
+export async function searchClaimableInstitutions(query: string): Promise<{ items: ClaimableInstitutionItem[]; count: number }> {
+  return httpJson(
+    `/institution-authority/institutions${buildQuery({ query, limit: 8 })}`,
+    "GET",
+    undefined,
+    { header_clan_id: null }
+  );
+}
+
+export async function createInstitutionAuthorityClaim(payload: {
+  institution_profile_public_id: string;
+  claimant_title: string;
+  authority_basis: InstitutionAuthorityClaimItem["authority_basis"];
+  evidence_type: InstitutionAuthorityClaimItem["evidence_type"];
+  evidence_summary: string;
+}): Promise<{ claim: InstitutionAuthorityClaimItem }> {
+  return httpJson("/institution-authority/claims", "POST", payload, { header_clan_id: null });
+}
+
+export async function getMyInstitutionAuthorityClaims(): Promise<{ items: InstitutionAuthorityClaimItem[]; count: number }> {
+  return httpJson("/institution-authority/claims/me", "GET", undefined, { header_clan_id: null });
+}
+
+export async function withdrawInstitutionAuthorityClaim(claimId: string): Promise<{ claim: InstitutionAuthorityClaimItem }> {
+  return httpJson(`/institution-authority/claims/${encodeURIComponent(claimId)}/withdraw`, "POST", undefined, { header_clan_id: null });
+}
+
+export async function getInstitutionAuthorityClaimReviewQueue(): Promise<{ items: InstitutionAuthorityClaimItem[]; count: number }> {
+  return httpJson("/institution-authority/claims/review-queue", "GET", undefined, { header_clan_id: null });
+}
+
+export async function decideInstitutionAuthorityClaim(claimId: string, decision: "approve" | "reject", payload: { review_reference?: string | null; reason_code?: string | null }): Promise<{ claim: InstitutionAuthorityClaimItem }> {
+  return httpJson(`/institution-authority/claims/${encodeURIComponent(claimId)}/${decision}`, "POST", payload, { header_clan_id: null });
+}
+
+export async function inviteInstitutionOfficer(claimId: string, payload: { officer_email: string; starts_at?: string | null; ends_at?: string | null }): Promise<{ authority: InstitutionOfficerAuthorityItem }> {
+  return httpJson(`/institution-authority/claims/${encodeURIComponent(claimId)}/officers`, "POST", { ...payload, scope: "certificate_verification" }, { header_clan_id: null });
+}
+
+export async function getInstitutionOfficers(claimId: string): Promise<{ items: InstitutionOfficerAuthorityItem[]; count: number }> {
+  return httpJson(`/institution-authority/claims/${encodeURIComponent(claimId)}/officers`, "GET", undefined, { header_clan_id: null });
+}
+
+export async function getMyInstitutionOfficerAuthorities(): Promise<{ items: InstitutionOfficerAuthorityItem[]; count: number }> {
+  return httpJson("/institution-authority/officers/me", "GET", undefined, { header_clan_id: null });
+}
+
+export async function respondToInstitutionOfficerInvitation(authorityId: string, response: "accept" | "decline"): Promise<{ authority: InstitutionOfficerAuthorityItem }> {
+  return httpJson(`/institution-authority/officers/${encodeURIComponent(authorityId)}/${response}`, "POST", undefined, { header_clan_id: null });
+}
+
+export async function changeInstitutionOfficerAuthority(authorityId: string, status: "suspend" | "revoke", reason_code?: string | null): Promise<{ authority: InstitutionOfficerAuthorityItem }> {
+  return httpJson(`/institution-authority/officers/${encodeURIComponent(authorityId)}/${status}`, "POST", { reason_code: reason_code || undefined }, { header_clan_id: null });
+}
+
 export async function getPublicDiscoveryOwnerPreview(): Promise<any> {
   return httpJson(
     "/marketplace/public-discovery/owner/preview",

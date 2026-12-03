@@ -682,6 +682,7 @@ export default function TrustCommandCentrePage() {
       trustGraph: routeTarget("trustGraph", selectedClanId, "trust-command.route.trust-graph"),
       identityRisk: routeTarget("identityRisk", selectedClanId, "trust-command.route.identity-risk"),
       institutionVerificationReviews: "/app/command-center/institution-verification-reviews",
+      institutionClaimReviews: "/app/command-center/institution-claims",
       communityOwnership: "/app/command-center/community-ownership",
       gsnCampaigns: "/app/command-center/gsn-campaigns",
       pipelineCreditPricing: "/app/command-center/pipeline-credit-pricing",
@@ -1099,6 +1100,11 @@ export default function TrustCommandCentrePage() {
           label: "Community Ownership",
           to: routes.communityOwnership,
           detail: "Resolve blocked community names and record canonical owners.",
+        },
+        {
+          label: "Institution Claims",
+          to: routes.institutionClaimReviews,
+          detail: "Review who may represent an institution before officer authority exists.",
         },
         {
           label: "Certificate Reviews",

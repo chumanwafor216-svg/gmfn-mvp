@@ -2,7 +2,7 @@
 
 ## Status
 
-WP6 backend foundation is implemented on branch `codex/wp6-institution-authority-implementation-20261202`. It has not been promoted to `main` or deployed.
+WP6 backend foundation and the approved compact claimant, officer and administrator interfaces are implemented on branch `codex/wp6-institution-authority-implementation-20261202`. They have not been promoted to `main` or deployed.
 
 ## Implemented records
 
@@ -38,7 +38,13 @@ Both remain disabled by default.
 
 ## UX truth
 
-Lifecycle notices use the existing authenticated Notifications screen. `InstitutionClaimPage` and `InstitutionOfficerAuthorityPage` are registered as planned screens, but their exact compact UI was not invented without product-owner visual approval. The feature gates must remain off until that UI is approved, implemented, and accepted.
+Lifecycle notices route into the implemented authenticated screens:
+
+- `/app/institution-claim` for a representative to find an institution, submit one evidence-backed claim, see its state and withdraw while pending;
+- `/app/institution-officer-authority` for an invited officer to accept or decline, and for an approved representative to invite, suspend or revoke certificate-verification officers;
+- `/app/command-center/institution-claims` for a platform administrator to review one submitted claim at a time and record the required approval reference or rejection reason.
+
+The interfaces do not bypass backend state rules. Invitations grant no authority before acceptance, pending invitations cannot be suspended, and every consequential change remains explicit. Both feature gates remain disabled by default pending controlled rollout and acceptance.
 
 ## Validation scope
 

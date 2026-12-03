@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -25,6 +25,7 @@ from app.services.institution_authority_service import (
     list_claims_for_user,
     list_review_queue,
     respond_to_invitation,
+    search_claimable_institutions,
     review_claim,
     serialize_authority,
     serialize_claim,
@@ -71,6 +72,20 @@ def _claim_payload(db: Session, claim: InstitutionClaim) -> dict:
 
 def _is_admin(user: User) -> bool:
     return str(getattr(user, "role", "") or "").strip().lower() == "admin"
+
+
+@router.get("/institutions")
+def find_claimable_institutions(
+    query: str = Query(default="", max_length=160),
+    limit: int = Query(default=8, ge=1, le=20),
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+):
+    try:
+        items = search_claimable_institutions(db, query=query, limit=limit)
+        return {"items": items, "count": len(items)}
+    except EntrepreneurMarketError as exc:
+        _raise_service_error(exc)
 
 
 @router.post("/claims", status_code=201)

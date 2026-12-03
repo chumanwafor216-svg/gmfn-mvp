@@ -25,6 +25,7 @@ from app.services.institution_authority_service import (
     require_effective_authority,
     respond_to_invitation,
     review_claim,
+    search_claimable_institutions,
     submit_claim,
     suspend_claim,
 )
@@ -109,6 +110,22 @@ def test_authority_fails_closed_when_wp6_flag_is_disabled(
 
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "institution_authority_disabled"
+
+
+def test_claimable_institution_search_returns_only_minimum_active_profile_identity() -> None:
+    _seed_users()
+    profile_public_id = _seed_profile()
+    with SessionLocal() as db:
+        items = search_claimable_institutions(db, query="hillview", limit=8)
+
+    assert items == [
+        {
+            "institution_profile_public_id": profile_public_id,
+            "institution_display_name": "Hillview College",
+            "institution_type": "college",
+            "country_code": "NG",
+        }
+    ]
 
 
 def test_invited_officer_cannot_act_until_accepting() -> None:

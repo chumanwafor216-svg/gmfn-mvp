@@ -64,6 +64,8 @@ const memberRoutes: SmokeRoute[] = [
   { to: "/app/trust-slip", label: "TrustSlip" },
   { to: "/app/identity", label: "Identity Integrity" },
   { to: "/app/notifications", label: "Notifications" },
+  { to: "/app/institution-claim", label: "Institution Claim" },
+  { to: "/app/institution-officer-authority", label: "Institution Officer Authority" },
   { to: "/app/settings", label: "Settings" },
   {
     to: "/app/shop-control",
@@ -96,6 +98,10 @@ const adminRoutes: SmokeRoute[] = [
   { to: "/app/command-center/trust-graph", label: "Trust Graph" },
   { to: "/app/command-center/identity-risk", label: "Identity Risk" },
   { to: "/app/command-center/incomplete-loans", label: "Incomplete Loans" },
+  {
+    to: "/app/command-center/institution-claims",
+    label: "Institution Claim Reviews",
+  },
   {
     to: "/app/command-center/institution-verification-reviews",
     label: "Institution Verification Reviews",

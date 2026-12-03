@@ -3779,6 +3779,36 @@ an additional product engine.
   delivery or publication.
 - Direct Facebook or Instagram publication is not part of this local candidate.
 
+## Institution Representative Claim
+
+Route: `/app/institution-claim`
+
+- Authenticated members may search only the minimum registered institution identity needed to start a claim.
+- The first surface shows the current claim state. Pending claims expose one explicit withdrawal action; approved claims lead to certificate-officer management.
+- A new claim requires the institution, representative title, authority basis, evidence type and a short evidence summary.
+- Submission does not approve authority. It creates a reviewable claim and must say that GSN will check the evidence.
+- Previous claims remain collapsed. Authority feature gates remain authoritative and default off.
+
+## Institution Officer Authority
+
+Route: `/app/institution-officer-authority`
+
+- Invited officers see one clear accept-or-decline decision. An invitation alone grants no authority.
+- Active officer roles stay compact and lead to certificate-verification tasks.
+- An approved institution representative may invite a member by their GSN account email. Optional start and end dates remain collapsed.
+- Pending invitations may be cancelled, not suspended. Only active authority may be suspended; revocation preserves history.
+- The scope is certificate verification only and must never imply wider institution control.
+
+## Institution Claim Review
+
+Route: `/app/command-center/institution-claims`
+
+- Platform administrators review one submitted claim at a time.
+- Show the institution, claimant, representative title, authority basis, evidence type and evidence summary before the decision.
+- Approval requires a review reference. Rejection requires a reason.
+- Selecting a decision is non-mutating; only the explicit final action records it.
+- Completed claims leave the active queue while preserved history remains available through backend records.
+
 ## Institution Certificate Verification Request
 
 Route: `/app/institution-certificate-verification`

@@ -183,6 +183,21 @@ const ROUTE_LOADERS: Array<{
     load: () => import("../pages/InstitutionVerificationTaskPage"),
   },
   {
+    key: "institution-claim",
+    match: (pathname) => pathname === "/app/institution-claim",
+    load: () => import("../pages/InstitutionClaimPage"),
+  },
+  {
+    key: "institution-officer-authority",
+    match: (pathname) => pathname === "/app/institution-officer-authority",
+    load: () => import("../pages/InstitutionOfficerAuthorityPage"),
+  },
+  {
+    key: "institution-claim-reviews",
+    match: (pathname) => pathname === "/app/command-center/institution-claims",
+    load: () => import("../pages/InstitutionClaimReviewPage"),
+  },
+  {
     key: "institution-verification-reviews",
     match: (pathname) =>
       pathname === "/app/command-center/institution-verification-reviews",

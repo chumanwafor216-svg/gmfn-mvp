@@ -24,6 +24,9 @@ export const APP_ROUTES = {
   DEMAND_BOX: "/app/demand-box",
   INSTITUTION_CERTIFICATE_VERIFICATION: "/app/institution-certificate-verification",
   INSTITUTION_VERIFICATION_TASKS: "/app/institution-verification-tasks",
+  INSTITUTION_CLAIM: "/app/institution-claim",
+  INSTITUTION_OFFICER_AUTHORITY: "/app/institution-officer-authority",
+  INSTITUTION_CLAIM_REVIEWS: "/app/command-center/institution-claims",
   INSTITUTION_VERIFICATION_REVIEWS:
     "/app/command-center/institution-verification-reviews",
   WHATSAPP_BRIDGE: "/app/whatsapp-bridge",
@@ -140,6 +143,8 @@ export function appRoute(key: AppRouteKey, context: AppRouteContext = {}): strin
       "DEMAND_BOX",
       "INSTITUTION_CERTIFICATE_VERIFICATION",
       "INSTITUTION_VERIFICATION_TASKS",
+      "INSTITUTION_CLAIM",
+      "INSTITUTION_OFFICER_AUTHORITY",
       "WHATSAPP_BRIDGE",
       "TRUST",
       "OPEN_TRUST",

@@ -1,3 +1,11 @@
+# 2026-12-03 - Institution authority operations UI (branch only, not deployed)
+
+- Implemented the approved compact authority operations routes: claimant `/app/institution-claim`, officer/representative `/app/institution-officer-authority`, and platform-admin review `/app/command-center/institution-claims`.
+- Added authenticated minimum-identity institution search for claim selection, frontend API wrappers, route preload, task-shell metadata, notification targeting, Command Center access and route-smoke coverage.
+- Claim submission remains review-only. Officer invitations grant no authority before acceptance. Pending invitations can be cancelled but not suspended; only active authority can be suspended. Revocation and earlier history remain preserved by backend contracts.
+- Validation passed: 7 focused backend authority tests and the TypeScript/Vite production build with 365 transformed modules.
+- Both `GSN_ENTREPRENEUR_MARKET_FOUNDATION_V1_ENABLED` and `GSN_INSTITUTION_AUTHORITY_V1_ENABLED` remain disabled by default. This branch has not been promoted to `main` or deployed.
+
 # 2026-12-02 - Institution certificate admin review queue (branch only, not deployed)
 
 - Closed the stranded-review gap: platform administrators now have `/app/command-center/institution-verification-reviews`, while requesters and institution officers receive no extra process.
