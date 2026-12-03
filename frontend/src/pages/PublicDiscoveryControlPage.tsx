@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import PageTopNav from "../components/PageTopNav";
 import { StableButton } from "../components/StableButton";
 import {
+  getPublicDiscoveryOwnerEnquiries,
   getPublicDiscoveryOwnerPreview,
   updatePublicDiscoveryPublication,
 } from "../lib/api";
@@ -26,11 +28,19 @@ export default function PublicDiscoveryControlPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [expiryByProduct, setExpiryByProduct] = useState<Record<number, string>>({});
+  const [enquiries, setEnquiries] = useState<any[]>([]);
+  const [searchParams] = useSearchParams();
+  const highlightedEnquiryId = searchParams.get("enquiry_id") || "";
 
   const load = useCallback(async () => {
     setError("");
     try {
-      setPreview(await getPublicDiscoveryOwnerPreview());
+      const [nextPreview, nextEnquiries] = await Promise.all([
+        getPublicDiscoveryOwnerPreview(),
+        getPublicDiscoveryOwnerEnquiries(),
+      ]);
+      setPreview(nextPreview);
+      setEnquiries(Array.isArray(nextEnquiries?.items) ? nextEnquiries.items : []);
     } catch (caught) {
       setError(errorMessage(caught));
     }
@@ -39,6 +49,14 @@ export default function PublicDiscoveryControlPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!highlightedEnquiryId) return;
+    document.getElementById(`public-discovery-enquiry-${highlightedEnquiryId}`)?.scrollIntoView({
+      block: "center",
+      behavior: "smooth",
+    });
+  }, [highlightedEnquiryId, enquiries.length]);
 
   async function changeState(item: any, state: PublicationState) {
     const productId = Number(item?.product_id || 0);
@@ -55,7 +73,7 @@ export default function PublicDiscoveryControlPage() {
     setError("");
     setSuccess("");
     try {
-      await updatePublicDiscoveryPublication(productId, {
+      const updated = await updatePublicDiscoveryPublication(productId, {
         state,
         confirm_publication: state === "published",
         authority_version: preview?.authority_version,
@@ -63,6 +81,24 @@ export default function PublicDiscoveryControlPage() {
         expires_at: expiryByProduct[productId]
           ? new Date(`${expiryByProduct[productId]}T23:59:59Z`).toISOString()
           : null,
+      });
+      const savedState = String(
+        updated?.publication?.effective_state || updated?.publication?.state || state
+      ) as PublicationState;
+      setPreview((current: any) => {
+        if (!current) return current;
+        return {
+          ...current,
+          items: (current.items || []).map((currentItem: any) =>
+            Number(currentItem.product_id) === productId
+              ? {
+                  ...currentItem,
+                  effective_state: savedState,
+                  publication: updated?.publication || currentItem.publication,
+                }
+              : currentItem
+          ),
+        };
       });
       setSuccess(
         state === "published"
@@ -133,6 +169,56 @@ export default function PublicDiscoveryControlPage() {
           {success}
         </div>
       ) : null}
+
+      <section style={{ ...institutionalSoftCard("#F7FAFE"), padding: 16, display: "grid", gap: 12 }}>
+        <div>
+          <div style={{ color: gmfnBrand.colors.accent, fontSize: 12, fontWeight: 900, textTransform: "uppercase" }}>
+            Private seller inbox
+          </div>
+          <h2 style={{ margin: "6px 0 4px", color: gmfnBrand.colors.ink, fontSize: 22 }}>
+            Enquiries from public search
+          </h2>
+          <p style={{ margin: 0, color: gmfnBrand.colors.inkSoft, lineHeight: 1.5 }}>
+            People can ask about a published offer without signing up. Only you can see their contact and request details here.
+          </p>
+        </div>
+        {enquiries.length ? (
+          <div style={{ display: "grid", gap: 10 }}>
+            {enquiries.map((enquiry) => {
+              const isHighlighted = enquiry.enquiry_id === highlightedEnquiryId;
+              return (
+                <article
+                  key={enquiry.enquiry_id}
+                  id={`public-discovery-enquiry-${enquiry.enquiry_id}`}
+                  style={{
+                    ...institutionalInnerCard("#FFFFFF"),
+                    padding: 14,
+                    display: "grid",
+                    gap: 6,
+                    border: isHighlighted ? "2px solid #F2C766" : undefined,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <strong style={{ color: gmfnBrand.colors.ink }}>{enquiry.offer_name}</strong>
+                    <span style={{ color: gmfnBrand.colors.accent, fontWeight: 900, textTransform: "capitalize" }}>
+                      {enquiry.status}
+                    </span>
+                  </div>
+                  <div style={{ color: gmfnBrand.colors.inkSoft }}>
+                    {enquiry.buyer_name} · {enquiry.buyer_contact}
+                  </div>
+                  <div style={{ color: gmfnBrand.colors.ink, fontWeight: 800 }}>
+                    {enquiry.quantity} · {enquiry.buyer_area}
+                  </div>
+                  {enquiry.message ? <div style={{ color: gmfnBrand.colors.inkSoft }}>{enquiry.message}</div> : null}
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div style={{ color: gmfnBrand.colors.inkSoft }}>No public enquiries yet.</div>
+        )}
+      </section>
 
       <section style={{ display: "grid", gap: 12 }}>
         {(preview?.items || []).map((item: any) => {

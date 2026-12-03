@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   getAccessToken,
+  createPublicDiscoveryGuestEnquiry,
   searchPublicMerchantDiscovery,
   type PublicDiscoveryResult,
 } from "../lib/api";
@@ -35,12 +36,46 @@ function safeReturnPath(value: string | null): string {
 
 function ResultCard({
   item,
+  initialArea,
   source,
 }: {
   item: PublicDiscoveryResult;
+  initialArea: string;
   source: "public-discovery" | "similar-products";
 }) {
   const terms = [...(item.categories || []), ...(item.capability_terms || [])].slice(0, 3);
+  const [showEnquiry, setShowEnquiry] = useState(false);
+  const [buyerName, setBuyerName] = useState("");
+  const [buyerContact, setBuyerContact] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [buyerArea, setBuyerArea] = useState(initialArea);
+  const [message, setMessage] = useState("");
+  const [enquiryBusy, setEnquiryBusy] = useState(false);
+  const [enquiryError, setEnquiryError] = useState("");
+  const [enquirySuccess, setEnquirySuccess] = useState("");
+
+  async function submitEnquiry(event: FormEvent) {
+    event.preventDefault();
+    setEnquiryBusy(true);
+    setEnquiryError("");
+    setEnquirySuccess("");
+    try {
+      await createPublicDiscoveryGuestEnquiry({
+        publication_id: item.publication_id,
+        buyer_name: buyerName.trim(),
+        buyer_contact: buyerContact.trim(),
+        quantity: quantity.trim(),
+        buyer_area: buyerArea.trim(),
+        message: message.trim() || undefined,
+      });
+      setEnquirySuccess(`Sent to ${item.shop_name}. The seller will see ${item.offer_name}, ${quantity.trim()}, and ${buyerArea.trim()}.`);
+      setShowEnquiry(false);
+    } catch (caught) {
+      setEnquiryError(errorMessage(caught));
+    } finally {
+      setEnquiryBusy(false);
+    }
+  }
   return (
     <article
       style={{
@@ -97,14 +132,43 @@ function ResultCard({
             : "Open the shop to view its published information."}
         </div>
       </div>
-      <StableCtaLink
-        to={`${item.shop_path}?product_id=${encodeURIComponent(String(item.offer_id))}&source=${source}`}
-        kind="primary"
-        fullWidth
-        debugId={`public-discovery.open.${item.publication_id}`}
-      >
-        Open shop
-      </StableCtaLink>
+      <div style={{ display: "grid", gap: 8 }}>
+        <StableButton
+          type="button"
+          kind="primary"
+          fullWidth
+          onClick={() => {
+            setShowEnquiry((current) => !current);
+            setEnquiryError("");
+          }}
+          debugId={`public-discovery.enquire.${item.publication_id}`}
+        >
+          {showEnquiry ? "Close enquiry" : "Ask this seller"}
+        </StableButton>
+        <StableCtaLink
+          to={`${item.shop_path}?product_id=${encodeURIComponent(String(item.offer_id))}&source=${source}`}
+          kind="secondary"
+          fullWidth
+          debugId={`public-discovery.open.${item.publication_id}`}
+        >
+          Open shop
+        </StableCtaLink>
+      </div>
+      {showEnquiry ? (
+        <form onSubmit={submitEnquiry} style={{ display: "grid", gap: 10, padding: 14, borderRadius: 16, background: "#F5F8FC", border: `1px solid ${gmfnBrand.colors.line}` }}>
+          <div style={{ color: gmfnBrand.colors.ink, fontWeight: 900 }}>Send a simple enquiry — no sign-up or download</div>
+          <label style={entryLabelStyle}>Your name<input required value={buyerName} onChange={(event) => setBuyerName(event.target.value)} style={entryFieldStyle} /></label>
+          <label style={entryLabelStyle}>Phone or WhatsApp<input required value={buyerContact} onChange={(event) => setBuyerContact(event.target.value)} style={entryFieldStyle} /></label>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+            <label style={entryLabelStyle}>Quantity<input required value={quantity} onChange={(event) => setQuantity(event.target.value)} placeholder="Example: 1 bag" style={entryFieldStyle} /></label>
+            <label style={entryLabelStyle}>Where do you need it?<input required value={buyerArea} onChange={(event) => setBuyerArea(event.target.value)} placeholder="Example: New Haven, Enugu" style={entryFieldStyle} /></label>
+          </div>
+          <label style={entryLabelStyle}>Extra detail (optional)<textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={3} style={{ ...entryFieldStyle, resize: "vertical" }} /></label>
+          {enquiryError ? <EntryNotice tone="error">{enquiryError}</EntryNotice> : null}
+          <StableButton type="submit" kind="primary" fullWidth busy={enquiryBusy} busyLabel="Sending..." debugId={`public-discovery.send.${item.publication_id}`}>Send enquiry</StableButton>
+        </form>
+      ) : null}
+      {enquirySuccess ? <EntryNotice tone="success">{enquirySuccess}</EntryNotice> : null}
     </article>
   );
 }
@@ -333,6 +397,7 @@ export default function PublicMerchantDiscoveryPage() {
             <ResultCard
               key={item.publication_id}
               item={item}
+              initialArea={activeFilters.area}
               source={similarProductsMode ? "similar-products" : "public-discovery"}
             />
           ))}

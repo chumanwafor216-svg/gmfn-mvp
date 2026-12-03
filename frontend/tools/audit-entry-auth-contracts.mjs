@@ -1,4 +1,4 @@
-/* global console, process */
+﻿/* global console, process */
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -245,7 +245,7 @@ assertContains(
 
 assertContains(
   "src/lib/gsnSupportContacts.ts",
-  /GSN_SIGN_IN_SUPPORT_WHATSAPP_NUMBER = "\+44 7903 165266"[\s\S]*GSN_SIGN_IN_SUPPORT_EMAIL = "support_gsn@GMFN-GSN\.uk\.co"[\s\S]*buildWhatsAppChatUrl[\s\S]*signInSupportEmailUrl/,
+  /GSN_SIGN_IN_SUPPORT_WHATSAPP_NUMBER = "\+44 7903 165266"[\s\S]*GSN_SIGN_IN_SUPPORT_EMAIL = "support@globalsupportnetwork\.org"[\s\S]*buildWhatsAppChatUrl[\s\S]*signInSupportEmailUrl/,
   "The pre-auth sign-in support contact values must stay centralized in the shared support contact helper."
 );
 

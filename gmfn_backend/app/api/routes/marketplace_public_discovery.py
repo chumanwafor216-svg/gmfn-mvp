@@ -4,15 +4,17 @@ from datetime import datetime, timezone
 import secrets
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
+from app.core.rate_limit import client_ip
 from app.db.database import get_db
 from app.db.models import (
     MarketplaceProduct,
+    MarketplacePublicDiscoveryEnquiry,
     MarketplacePublicDiscoveryPublication,
     MarketplacePublicDiscoverySearchEvent,
     MarketplaceShop,
@@ -34,6 +36,8 @@ from app.services.marketplace_shop_privacy_service import (
     marketplace_shop_privacy_authority_enabled,
     resolve_shop_privacy_decision,
 )
+from app.services.notification_service import create_notification
+from app.services.public_rate_limit_service import RateLimitRule, check_rate_limit
 
 
 router = APIRouter(
@@ -50,6 +54,40 @@ class PublicationUpdateInput(BaseModel):
     authority_version: str = Field(default=PUBLIC_DISCOVERY_AUTHORITY_VERSION, max_length=40)
     notice_version: str = Field(default=PUBLIC_DISCOVERY_NOTICE_VERSION, max_length=40)
     expires_at: Optional[datetime] = None
+
+
+class PublicDiscoveryGuestEnquiryInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    publication_id: str = Field(min_length=1, max_length=64)
+    buyer_name: str = Field(min_length=1, max_length=120)
+    buyer_contact: str = Field(min_length=3, max_length=120)
+    quantity: str = Field(min_length=1, max_length=80)
+    buyer_area: str = Field(min_length=1, max_length=120)
+    message: Optional[str] = Field(default=None, max_length=500)
+
+
+def _clean_enquiry_text(value: Optional[str]) -> str:
+    return ' '.join(str(value or '').strip().split())
+
+
+def _serialize_enquiry(enquiry: MarketplacePublicDiscoveryEnquiry) -> dict:
+    return {
+        'enquiry_id': enquiry.public_id,
+        'publication_id': enquiry.publication_public_id,
+        'product_id': enquiry.product_id,
+        'shop_id': enquiry.shop_id,
+        'shop_name': enquiry.shop_name_snapshot,
+        'offer_name': enquiry.offer_name_snapshot,
+        'buyer_name': enquiry.buyer_name,
+        'buyer_contact': enquiry.buyer_contact,
+        'quantity': enquiry.quantity,
+        'buyer_area': enquiry.buyer_area,
+        'message': enquiry.message,
+        'status': enquiry.status,
+        'created_at': enquiry.created_at.isoformat() if enquiry.created_at else None,
+        'updated_at': enquiry.updated_at.isoformat() if enquiry.updated_at else None,
+    }
 
 
 def _no_store(payload: dict, *, status_code: int = 200) -> JSONResponse:
@@ -412,5 +450,131 @@ def update_owner_publication(
             "direct_shop_link_changed": False,
             "payment_changed": False,
             "spotlight_changed": False,
+        }
+    )
+
+
+@router.post("/enquiries", status_code=201)
+def create_public_discovery_enquiry(
+    payload: PublicDiscoveryGuestEnquiryInput,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Create a seller-routed enquiry without requiring a buyer account."""
+
+    if not public_discovery_ready():
+        return _no_store(
+            {
+                "detail": "Public merchant discovery is not available.",
+                "code": "PUBLIC_DISCOVERY_NOT_READY",
+            },
+            status_code=503,
+        )
+
+    ip = client_ip(dict(request.headers), request.client.host if request.client else "unknown")
+    if not check_rate_limit(
+        bucket="public_discovery_enquiry",
+        key=ip,
+        rule=RateLimitRule(window_seconds=600, max_requests=10),
+    ):
+        raise HTTPException(status_code=429, detail="Too many enquiries. Please try again later.")
+
+    publication = (
+        db.query(MarketplacePublicDiscoveryPublication)
+        .filter(
+            MarketplacePublicDiscoveryPublication.public_id == _clean_enquiry_text(payload.publication_id),
+            MarketplacePublicDiscoveryPublication.state == "published",
+        )
+        .first()
+    )
+    if publication is None:
+        raise HTTPException(status_code=404, detail="This public offer is no longer available.")
+
+    projection = project_publication(db, publication=publication)
+    if projection.item is None:
+        raise HTTPException(status_code=409, detail="This public offer is no longer available.")
+
+    buyer_name = _clean_enquiry_text(payload.buyer_name)
+    buyer_contact = _clean_enquiry_text(payload.buyer_contact)
+    quantity = _clean_enquiry_text(payload.quantity)
+    buyer_area = _clean_enquiry_text(payload.buyer_area)
+    message = _clean_enquiry_text(payload.message) or None
+    if not buyer_name or not buyer_contact or not quantity or not buyer_area:
+        raise HTTPException(
+            status_code=422,
+            detail="Name, contact, quantity and area are required.",
+        )
+
+    enquiry = MarketplacePublicDiscoveryEnquiry(
+        public_id=f"pde_{secrets.token_urlsafe(18)}",
+        publication_public_id=publication.public_id,
+        product_id=int(publication.product_id),
+        shop_id=int(publication.shop_id),
+        seller_user_id=int(publication.owner_user_id),
+        shop_name_snapshot=str(projection.item.get("shop_name") or "GSN shop"),
+        offer_name_snapshot=str(projection.item.get("offer_name") or "Published offer"),
+        buyer_name=buyer_name,
+        buyer_contact=buyer_contact,
+        quantity=quantity,
+        buyer_area=buyer_area,
+        message=message,
+        status="new",
+    )
+    db.add(enquiry)
+    create_notification(
+        db,
+        user_id=int(publication.owner_user_id),
+        kind="public_discovery_guest_enquiry",
+        title="New public enquiry",
+        message=(
+            f"{buyer_name} asked about {enquiry.offer_name_snapshot}: "
+            f"{quantity} for {buyer_area}."
+        ),
+        action_url=f"/app/shop-control/public-discovery?enquiry_id={enquiry.public_id}",
+        action_label="Open enquiry",
+        commit=False,
+    )
+    try:
+        db.commit()
+        db.refresh(enquiry)
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="GSN could not save this enquiry.")
+
+    return _no_store(
+        {
+            "enquiry_id": enquiry.public_id,
+            "status": enquiry.status,
+            "shop_name": enquiry.shop_name_snapshot,
+            "offer_name": enquiry.offer_name_snapshot,
+            "quantity": enquiry.quantity,
+            "buyer_area": enquiry.buyer_area,
+        },
+        status_code=201,
+    )
+
+
+@router.get("/owner/enquiries")
+def owner_public_discovery_enquiries(
+    status: Optional[Literal["new", "opened", "replied", "closed"]] = Query(default=None),
+    limit: int = Query(default=30, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    query = (
+        db.query(MarketplacePublicDiscoveryEnquiry)
+        .filter(MarketplacePublicDiscoveryEnquiry.seller_user_id == int(current_user.id))
+        .order_by(
+            MarketplacePublicDiscoveryEnquiry.created_at.desc(),
+            MarketplacePublicDiscoveryEnquiry.id.desc(),
+        )
+    )
+    if status is not None:
+        query = query.filter(MarketplacePublicDiscoveryEnquiry.status == status)
+    items = query.limit(limit).all()
+    return _no_store(
+        {
+            "items": [_serialize_enquiry(item) for item in items],
+            "count": len(items),
         }
     )

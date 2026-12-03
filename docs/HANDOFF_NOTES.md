@@ -8731,3 +8731,9 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Rollout sequence: commit and push this preparation fix; require green GitHub backend CI; promote that exact commit to `main`; dispatch `Trigger Render Deploy` with `deploy_api=true` and `api_plan=keep`; require both frontend and API deploys to report the exact commit live; then test sign-in return, Demand Box conversation, payout return and protected-trade creation on production.
 - Rollback sequence: redeploy the previous known-good `main` commit for both frontend and API. Do not downgrade the production database during an application rollback; both new schema changes are additive and the older application can ignore the nullable protected-trade column and private Entrepreneur Market tables.
 - This preparation is not a deployment. No `main` promotion or Render action has been triggered.
+
+## 2026-12-03 - Public discovery handoff and support destination
+
+- Promoted the verified public discovery enquiry handoff and corrected the pre-auth support destination to `support@globalsupportnetwork.org`; the shared fallback and production example now agree.
+- The public discovery path remains an enquiry handoff, not anonymous payment or full two-way chat. Seller ownership, notification navigation, pause persistence and stale-offer rejection remain enforced.
+- Campaign assets remain on `globalsupportnetwork.org`; forwarding into the founder Gmail mailbox is external configuration and still requires a real delivery test.

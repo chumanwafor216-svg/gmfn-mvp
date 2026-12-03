@@ -1,11 +1,11 @@
-import { buildWhatsAppChatUrl } from "./whatsappLinks";
+﻿import { buildWhatsAppChatUrl } from "./whatsappLinks";
 
 function cleanText(value: unknown): string {
   return String(value ?? "").trim();
 }
 
 export const GSN_SIGN_IN_SUPPORT_WHATSAPP_NUMBER = "+44 7903 165266";
-export const GSN_SIGN_IN_SUPPORT_EMAIL = "support_gsn@GMFN-GSN.uk.co";
+export const GSN_SIGN_IN_SUPPORT_EMAIL = "support@globalsupportnetwork.org";
 
 export const GSN_SIGN_IN_SUPPORT_MESSAGE =
   "Hello GSN support. I need help signing in. My GSN ID is: . Phone on account: . Community: . Error shown: .";
