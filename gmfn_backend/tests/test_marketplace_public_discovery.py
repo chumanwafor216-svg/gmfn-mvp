@@ -10,6 +10,7 @@ from app.db.models import (
     CommerceTaxonomyRelease,
     MarketplaceProduct,
     MarketplaceProductCapability,
+    MarketplacePublicDiscoveryEnquiry,
     MarketplacePublicDiscoveryPublication,
     MarketplacePublicDiscoverySearchEvent,
     MarketplaceShop,
@@ -19,6 +20,7 @@ from app.db.models import (
     User,
     UserSettings,
 )
+from app.db.notification_models import Notification
 
 
 DISCOVERY_FLAG = "GSN_PUBLIC_MERCHANT_DISCOVERY_V1_ENABLED"
@@ -274,6 +276,55 @@ def test_anonymous_search_only_projects_eligible_publications(client, monkeypatc
         assert event.coverage_complete is True
         assert event.scan_limit_reached is False
         assert event.scanned_publication_count == 3
+
+
+def test_guest_enquiry_reaches_the_selected_seller_without_account(
+    client,
+    monkeypatch,
+    override_current_user_user,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    _seed_discovery_case()
+
+    response = client.post(
+        "/marketplace/public-discovery/enquiries",
+        json={
+            "publication_id": "pd_visible",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "1 bag",
+            "buyer_area": "New Haven, Enugu",
+            "message": "Please tell me when I can collect it.",
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    result = response.json()
+    assert result["offer_name"] == "Mobile phone repair"
+    assert result["quantity"] == "1 bag"
+    assert result["buyer_area"] == "New Haven, Enugu"
+
+    with SessionLocal() as db:
+        enquiry = db.query(MarketplacePublicDiscoveryEnquiry).one()
+        assert enquiry.seller_user_id == 1
+        assert enquiry.product_id == 1
+        assert enquiry.shop_id == 1
+        assert enquiry.status == "new"
+        assert enquiry.buyer_contact == "+447900000000"
+        notification = (
+            db.query(Notification)
+            .filter(Notification.kind == "public_discovery_guest_enquiry")
+            .one()
+        )
+        assert notification.user_id == 1
+        assert notification.action_url.endswith(enquiry.public_id)
+
+    inbox = client.get("/marketplace/public-discovery/owner/enquiries")
+    assert inbox.status_code == 200, inbox.text
+    assert inbox.json()["count"] == 1
+    assert inbox.json()["items"][0]["enquiry_id"] == result["enquiry_id"]
+    assert inbox.json()["items"][0]["offer_name"] == "Mobile phone repair"
 
 
 def test_counts_suggestions_and_zero_results_exclude_protected_inventory(

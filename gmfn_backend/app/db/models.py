@@ -3805,6 +3805,68 @@ class MarketplacePublicDiscoverySearchEvent(Base):
     )
 
 
+class MarketplacePublicDiscoveryEnquiry(Base):
+    __tablename__ = "marketplace_public_discovery_enquiries"
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('new', 'opened', 'replied', 'closed')",
+            name="ck_marketplace_public_discovery_enquiry_status_v1",
+        ),
+        Index(
+            "ix_marketplace_public_discovery_enquiry_seller_status_v1",
+            "seller_user_id",
+            "status",
+            "created_at",
+        ),
+        Index(
+            "ix_marketplace_public_discovery_enquiry_publication_created_v1",
+            "publication_public_id",
+            "created_at",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    public_id: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    publication_public_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    product_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("marketplace_products.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    shop_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("marketplace_shops.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    seller_user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    shop_name_snapshot: Mapped[str] = mapped_column(String(180), nullable=False)
+    offer_name_snapshot: Mapped[str] = mapped_column(String(180), nullable=False)
+    buyer_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    buyer_contact: Mapped[str] = mapped_column(String(120), nullable=False)
+    quantity: Mapped[str] = mapped_column(String(80), nullable=False)
+    buyer_area: Mapped[str] = mapped_column(String(120), nullable=False)
+    message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="new", server_default="new", index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now(), index=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
 class ShopDiaryEntry(Base):
     __tablename__ = "shop_diary_entries"
 

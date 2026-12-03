@@ -85,6 +85,7 @@ type RequestOptions = {
   quiet?: boolean;
   timeoutMs?: number;
   headers?: Record<string, string>;
+  cache?: RequestCache;
 };
 
 class HttpStatusError extends Error {
@@ -647,6 +648,7 @@ async function httpJson(
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       keepalive: options?.keepalive === true,
+      cache: options?.cache,
     },
     options?.timeoutMs ?? DEFAULT_JSON_TIMEOUT_MS
   );
@@ -7358,12 +7360,52 @@ export async function searchPublicMerchantDiscovery(params: {
   );
 }
 
+export type PublicDiscoveryGuestEnquiryInput = {
+  publication_id: string;
+  buyer_name: string;
+  buyer_contact: string;
+  quantity: string;
+  buyer_area: string;
+  message?: string;
+};
+
+export async function createPublicDiscoveryGuestEnquiry(
+  payload: PublicDiscoveryGuestEnquiryInput
+): Promise<{
+  enquiry_id: string;
+  status: string;
+  shop_name: string;
+  offer_name: string;
+  quantity: string;
+  buyer_area: string;
+}> {
+  return httpJson(
+    "/marketplace/public-discovery/enquiries",
+    "POST",
+    payload,
+    { includeAuth: false, header_clan_id: null, quiet: true }
+  );
+}
+
+export async function getPublicDiscoveryOwnerEnquiries(params?: {
+  status?: "new" | "opened" | "replied" | "closed";
+  limit?: number;
+}): Promise<{ items: any[]; count: number }> {
+  return httpJson(
+    "/marketplace/public-discovery/owner/enquiries" +
+      buildQuery({ status: params?.status, limit: params?.limit ?? 30 }),
+    "GET",
+    undefined,
+    { header_clan_id: null, cache: "no-store" }
+  );
+}
+
 export async function getPublicDiscoveryOwnerPreview(): Promise<any> {
   return httpJson(
     "/marketplace/public-discovery/owner/preview",
     "GET",
     undefined,
-    { header_clan_id: null }
+    { header_clan_id: null, cache: "no-store" }
   );
 }
 

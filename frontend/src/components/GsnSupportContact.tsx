@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { GsnLegacyIcon } from "./GsnLegacyIcon";
 import { StableCtaLink } from "./StableButton";
+import { GSN_SIGN_IN_SUPPORT_EMAIL } from "../lib/gsnSupportContacts";
 
 type GsnSupportContactProps = {
   context: string;
@@ -14,7 +15,11 @@ function configuredSupportEmail(): string {
   const env =
     (import.meta as unknown as { env?: Record<string, string | undefined> }).env ||
     {};
-  return String(env.VITE_GSN_SUPPORT_EMAIL || env.VITE_SUPPORT_EMAIL || "").trim();
+  return String(
+    env.VITE_GSN_SUPPORT_EMAIL ||
+      env.VITE_SUPPORT_EMAIL ||
+      GSN_SIGN_IN_SUPPORT_EMAIL
+  ).trim();
 }
 
 function isValidSupportEmail(email: string): boolean {

@@ -7524,3 +7524,20 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Revised future proposal: database subset first, then 11 direct worktrees, for `7.220967 GiB` projected recovery and about `39.446183 GiB` free. Junction worktrees need a separately approved procedure. Even all unprotected worktrees plus all 927 test databases project only `45.456264 GiB` free.
 - Full report: `docs/GSN_PHASE1B_RECOVERY_INVESTIGATION_2026-11-25.md`. Exact database candidate register: `docs/GSN_PHASE1B_SAFE_TEST_DATABASE_REGISTER_2026-11-25.md`.
 - Spotlight remains NO-GO. No implementation automatically resumes.
+
+
+## 2026-12-03 - Route 3 location and guest journey correction
+
+- Updated the local Route 3 buyer-discovery simulation to test the real stranger path: ordinary need -> source-area choice (near me, another place, anywhere) -> multiple published offers -> optional delivery destination -> guest contact -> seller conversation.
+- Removed the impossible sign-in boundary from this simulation. A stranger now starts with name and phone/WhatsApp; no membership or app download is implied.
+- Added a beans scenario with contrasting local and source-market offers, and preserved the no-result Demand Box handoff.
+- Validation passed with node tools/smoke-route3-buyer-discovery-demo.mjs and npm.cmd run build from frontend.
+- This remains local engineering evidence only. No production /discover adapter, seller alerting, payments, delivery calculation, live guest conversation, commit, push, or deployment was made.
+
+## 2026-12-03 - Social-to-web public discovery enquiry handoff
+
+- Added the real anonymous public-search handoff: a stranger can open `/discover?q=beans&area=New%20Haven`, review currently published seller-approved offers, and submit an enquiry without an account or app download.
+- Added `marketplace_public_discovery_guest_enquiries` persistence plus seller-scoped inbox retrieval. The selected seller receives an in-app notification linking to `/app/shop-control/public-discovery?enquiry_id=...` and can see the chosen offer, quantity, area and buyer contact.
+- Revalidated the selected publication at submission time so unpublished, private or no-longer-eligible offers cannot receive a guest enquiry.
+- This is an enquiry handoff, not yet a full anonymous two-way chat, payment, delivery or purchase-completion journey. Independent Google discovery remains a separate unverified result; WhatsApp doorway work is intentionally deferred.
+- Validation passed: `python -m pytest -q gmfn_backend/tests/test_marketplace_public_discovery.py` (`7 passed`) and `npm run build` from `frontend` (success). No commit, push or deployment was made.

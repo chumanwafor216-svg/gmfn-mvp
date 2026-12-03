@@ -271,6 +271,7 @@ const SAFE_STATIC_APP_PATHS = new Set([
   "build-first-circle",
   "shop/me",
   "shop-control",
+  "shop-control/public-discovery",
   "shop-control/subscription-spotlight",
   "shop-gallery-control",
   "vault-control",

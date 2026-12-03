@@ -1,5 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
+  createPublicDiscoveryGuestEnquiry,
   searchPublicMerchantDiscovery,
   type PublicDiscoveryResult,
 } from "../lib/api";
@@ -23,8 +25,43 @@ function errorMessage(error: any): string {
   return String(detail?.message || detail || error?.message || "Public discovery is not available.");
 }
 
-function ResultCard({ item }: { item: PublicDiscoveryResult }) {
+function ResultCard({ item, initialArea }: { item: PublicDiscoveryResult; initialArea: string }) {
   const terms = [...(item.categories || []), ...(item.capability_terms || [])].slice(0, 3);
+  const [showEnquiry, setShowEnquiry] = useState(false);
+  const [buyerName, setBuyerName] = useState("");
+  const [buyerContact, setBuyerContact] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [buyerArea, setBuyerArea] = useState(initialArea);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  async function submitEnquiry(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      await createPublicDiscoveryGuestEnquiry({
+        publication_id: item.publication_id,
+        buyer_name: buyerName.trim(),
+        buyer_contact: buyerContact.trim(),
+        quantity: quantity.trim(),
+        buyer_area: buyerArea.trim(),
+        message: message.trim() || undefined,
+      });
+      setSuccess(
+        `Sent to ${item.shop_name}. The seller will see ${item.offer_name}, ${quantity.trim()}, and ${buyerArea.trim()}.`
+      );
+      setShowEnquiry(false);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <article
       style={{
@@ -85,22 +122,87 @@ function ResultCard({ item }: { item: PublicDiscoveryResult }) {
             : "Open the shop to view its published information."}
         </div>
       </div>
-      <StableCtaLink
-        to={`${item.shop_path}?product_id=${encodeURIComponent(String(item.offer_id))}&source=public-discovery`}
-        kind="primary"
-        fullWidth
-        debugId={`public-discovery.open.${item.publication_id}`}
-      >
-        Open shop
-      </StableCtaLink>
+      <div style={{ display: "grid", gap: 8 }}>
+        <StableButton
+          type="button"
+          kind="primary"
+          fullWidth
+          onClick={() => {
+            setShowEnquiry((current) => !current);
+            setError("");
+          }}
+          debugId={`public-discovery.enquire.${item.publication_id}`}
+        >
+          {showEnquiry ? "Close enquiry" : "Ask this seller"}
+        </StableButton>
+        <StableCtaLink
+          to={`${item.shop_path}?product_id=${encodeURIComponent(String(item.offer_id))}&source=public-discovery`}
+          kind="secondary"
+          fullWidth
+          debugId={`public-discovery.open.${item.publication_id}`}
+        >
+          Open shop
+        </StableCtaLink>
+      </div>
+
+      {showEnquiry ? (
+        <form
+          onSubmit={submitEnquiry}
+          style={{
+            display: "grid",
+            gap: 10,
+            padding: 14,
+            borderRadius: 16,
+            background: "#F5F8FC",
+            border: `1px solid ${gmfnBrand.colors.line}`,
+          }}
+        >
+          <div style={{ color: gmfnBrand.colors.ink, fontWeight: 900 }}>
+            Send a simple enquiry — no sign-up or download
+          </div>
+          <label style={entryLabelStyle}>
+            Your name
+            <input required value={buyerName} onChange={(event) => setBuyerName(event.target.value)} style={entryFieldStyle} />
+          </label>
+          <label style={entryLabelStyle}>
+            Phone or WhatsApp
+            <input required value={buyerContact} onChange={(event) => setBuyerContact(event.target.value)} style={entryFieldStyle} />
+          </label>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+            <label style={entryLabelStyle}>
+              Quantity
+              <input required value={quantity} onChange={(event) => setQuantity(event.target.value)} placeholder="Example: 1 bag" style={entryFieldStyle} />
+            </label>
+            <label style={entryLabelStyle}>
+              Where do you need it?
+              <input required value={buyerArea} onChange={(event) => setBuyerArea(event.target.value)} placeholder="Example: New Haven, Enugu" style={entryFieldStyle} />
+            </label>
+          </div>
+          <label style={entryLabelStyle}>
+            Extra detail (optional)
+            <textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={3} style={{ ...entryFieldStyle, resize: "vertical" }} />
+          </label>
+          {error ? <EntryNotice tone="error">{error}</EntryNotice> : null}
+          <StableButton type="submit" kind="primary" fullWidth busy={busy} busyLabel="Sending..." debugId={`public-discovery.send.${item.publication_id}`}>
+            Send enquiry
+          </StableButton>
+        </form>
+      ) : null}
+      {success ? <EntryNotice tone="success">{success}</EntryNotice> : null}
     </article>
   );
 }
 
 export default function PublicMerchantDiscoveryPage() {
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
-  const [area, setArea] = useState("");
+  const [searchParams] = useSearchParams();
+  const initialFilters: SearchFilters = {
+    q: searchParams.get("q")?.trim() || "",
+    category: searchParams.get("category")?.trim() || "",
+    area: searchParams.get("area")?.trim() || "",
+  };
+  const [query, setQuery] = useState(initialFilters.q);
+  const [category, setCategory] = useState(initialFilters.category);
+  const [area, setArea] = useState(initialFilters.area);
   const [items, setItems] = useState<PublicDiscoveryResult[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [total, setTotal] = useState(0);
@@ -108,7 +210,7 @@ export default function PublicMerchantDiscoveryPage() {
   const [coverageComplete, setCoverageComplete] = useState(true);
   const [scannedPublicationCount, setScannedPublicationCount] = useState(0);
   const [evaluatedPublicationCount, setEvaluatedPublicationCount] = useState(0);
-  const [activeFilters, setActiveFilters] = useState<SearchFilters>({ q: "", category: "", area: "" });
+  const [activeFilters, setActiveFilters] = useState<SearchFilters>(initialFilters);
   const [busy, setBusy] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [searched, setSearched] = useState(false);
@@ -162,11 +264,11 @@ export default function PublicMerchantDiscoveryPage() {
   }
 
   useEffect(() => {
-    void runSearch({ q: "", category: "", area: "" });
+    void runSearch(initialFilters);
     return () => {
       requestSequence.current += 1;
     };
-  }, []);
+  }, [searchParams]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -270,7 +372,7 @@ export default function PublicMerchantDiscoveryPage() {
             Showing {items.length} of {coverageComplete ? "" : "at least "}{total} {total === 1 ? "published result" : "published results"}
           </div>
           {items.map((item) => (
-            <ResultCard key={item.publication_id} item={item} />
+            <ResultCard key={item.publication_id} item={item} initialArea={activeFilters.area} />
           ))}
           {nextCursor !== null ? (
             <StableButton
