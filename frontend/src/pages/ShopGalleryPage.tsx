@@ -5249,6 +5249,10 @@ export default function ShopGalleryPage() {
             spotlightQualifiedKeysRef.current.add(presentationKey);
             recordAcceptedAttention();
             if (communitySpotlightsRef.current.length <= 1) {
+              // A pre-qualification refill can be authoritatively empty because
+              // the only campaign is still reserved. Qualification changes that
+              // server state and can make its accounting-neutral replay eligible.
+              spotlightNextEmptyUntilRef.current = 0;
               void requestNextCanonicalSpotlight();
             }
           })

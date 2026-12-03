@@ -294,8 +294,8 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/ShopGalleryPage.tsx",
-  /spotlightQualificationInFlightKeysRef[\s\S]*?qualifySpotlightPresentation[\s\S]*?const accepted = Boolean[\s\S]*?if \(!accepted\)[\s\S]*?spotlightQualifiedKeysRef\.current\.add\(presentationKey\)[\s\S]*?recordAcceptedAttention\(\)/,
-  "Canonical qualification must remain retryable in flight and become locally complete only after server acceptance."
+  /spotlightQualificationInFlightKeysRef[\s\S]*?qualifySpotlightPresentation[\s\S]*?const accepted = Boolean[\s\S]*?if \(!accepted\)[\s\S]*?spotlightQualifiedKeysRef\.current\.add\(presentationKey\)[\s\S]*?recordAcceptedAttention\(\)[\s\S]*?spotlightNextEmptyUntilRef\.current = 0[\s\S]*?requestNextCanonicalSpotlight\(\)/,
+  "Canonical qualification must become locally complete only after server acceptance and invalidate any pre-qualification empty cooldown before requesting continuity."
 );
 
 assertContains(

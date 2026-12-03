@@ -1,4 +1,12 @@
 # Active Handoff Notes
+## Public Shop Spotlight border, continuity and background-media correction - 2026-11-30
+
+- Owner phone evidence showed persistent cyan borders around the unified Spotlight stage, its lower Share/add actions and its floating media controls. The Spotlight-only exception now removes those default cyan borders and glow while preserving the internal navy/gold media artwork and a gold keyboard-focus outline.
+- The visible `No other Spotlight is ready` state was not caused by five-second image or duration-aware video dwell. A pre-qualification refill could correctly return empty while the only campaign was still reserved, but its 30-second empty cooldown survived successful qualification and blocked the now-eligible accounting-neutral replay. Qualification now clears that stale cooldown before requesting continuity; governed dwell is unchanged rather than being lengthened to hide the defect.
+- Shared voice playback and compact Public Shop voice playback now cancel delayed autoplay and pause whenever the page is hidden or leaving. Spotlight video also physically pauses in the background and resumes only when its existing autoplay policy permits; a member's manual pause remains authoritative.
+- The seven-file root worktree was reconciled rather than copied wholesale. Stale unmounted `CommunityMarketplaceSpotlight` work, superseded product-contact handling, obsolete audit counts and non-looping Spotlight edits were deliberately excluded because current `main` already has stronger protected-sales behavior or because they conflict with the approved playback contract.
+- Validation passes: audio background-playback audit; Shop Gallery button inventory; Spotlight presentation, premium-media and control audits; playback-reliability test; the eight-case Spotlight presentation-policy test; git diff --check; and the TypeScript/Vite production build with 347 modules. The broad protected-button audit passed its early static groups but its browser-backed checks exceeded the two-minute runner window; physical-phone visual, continuity and background/playback verification remains required before deployment.
+
 ## Legacy daily mentor lesson and device audio - 2026-11-30
 
 - Owner-approved product transition changes the user-visible Dashboard `Market Wisdom` surface to `Legacy` with the line `Building to last`. Existing `market_wisdom` routes, database tables, API fields, permissions, exposure/feedback records, Focus Commitments and Shop Analytics handoffs remain intact.

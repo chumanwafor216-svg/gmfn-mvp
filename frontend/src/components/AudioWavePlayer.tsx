@@ -103,12 +103,33 @@ export default function AudioWavePlayer({
 
   useEffect(() => {
     if (!src || !playWhenReadyRef.current) return;
+    if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+      playWhenReadyRef.current = false;
+      return;
+    }
     playWhenReadyRef.current = false;
     void audioRef.current?.play().catch(() => {
       setPlaying(false);
       onPlaybackError?.("Tap play again to hear this recording.");
     });
   }, [onPlaybackError, src]);
+
+  useEffect(() => {
+    function pauseForBackground() {
+      if (document.visibilityState === "visible") return;
+      playWhenReadyRef.current = false;
+      audioRef.current?.pause();
+    }
+
+    document.addEventListener("visibilitychange", pauseForBackground);
+    window.addEventListener("pagehide", pauseForBackground);
+    return () => {
+      document.removeEventListener("visibilitychange", pauseForBackground);
+      window.removeEventListener("pagehide", pauseForBackground);
+      playWhenReadyRef.current = false;
+      audioRef.current?.pause();
+    };
+  }, []);
 
   async function togglePlayback() {
     if (!src) {

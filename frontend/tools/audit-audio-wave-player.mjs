@@ -34,6 +34,7 @@ requirePattern("shared", /const WAVE_HEIGHTS = \[/, "shared playback must keep i
 requirePattern("shared", /mode\?: "inline" \| "symbol" \| "hero"[\s\S]*?const hero = mode === "hero"[\s\S]*?height: hero \? 44/, "shared playback must retain the large hero waveform presentation");
 requirePattern("shared", /<audio[\s\S]*?preload="metadata"/, "shared playback must keep the real hidden audio element");
 forbidPattern("shared", /<audio[^>]*\bcontrols\b/, "shared playback must not expose browser-native controls");
+requirePattern("shared", /document\.visibilityState !== "visible"[\s\S]*?playWhenReadyRef\.current = false[\s\S]*?function pauseForBackground[\s\S]*?audioRef\.current\?\.pause\(\)[\s\S]*?visibilitychange[\s\S]*?pagehide/, "shared playback must cancel delayed play and pause when the page is backgrounded");
 
 for (const key of ["community", "demand", "shop", "recorder"]) {
   requirePattern(key, /import AudioWavePlayer(?:, \{ AudioWaveSignal \})? from "\.\/AudioWavePlayer";/, "voice playback must use the shared waveform component");
@@ -43,6 +44,7 @@ for (const key of ["community", "demand", "shop", "recorder"]) {
 
 requirePattern("shop", /<AudioWaveSignal mode="inline" playing=\{playing\}/, "the owner strip must show the shared waveform signal");
 requirePattern("shop", /<AudioWaveSignal mode="symbol" playing=\{playing\}/, "the visitor coming-soon control must show the shared waveform signal");
+requirePattern("shop", /document\.visibilityState !== "visible"[\s\S]*?playAfterLoadRef\.current = false[\s\S]*?function pauseForBackground[\s\S]*?audioRef\.current\?\.pause\(\)[\s\S]*?visibilitychange[\s\S]*?pagehide/, "compact Shop playback must cancel delayed play and pause when the page is backgrounded");
 forbidPattern("shop", /setCompleted\(|keepVisibleAfterPlayback/, "compact Shop waveform controls must remain available after playback");
 requirePattern("community", /compactPresentation\?: boolean[\s\S]*?data-gsn-community-notice-voice-presentation=\{compactPresentation \? "compact" : "full"\}[\s\S]*?<AudioWavePlayer/, "Community Home voice must support the compact shared waveform presentation without another large audio card");
 requirePattern("community", /data-gsn-community-notice-voice-deleted="true"[\s\S]*?compact-removed[\s\S]*?width: "min\(100%, 220px\)"[\s\S]*?<AudioWaveSignal mode="hero" \/>[\s\S]*?Recording removed/, "a deleted Community Home recording must make the clearly disabled hero waveform its central visual instead of returning a blank audio panel");
