@@ -721,11 +721,13 @@ export default function GsnPersonalAssistant({
             maxHeight: isCompact ? "min(78dvh, 720px)" : "min(82vh, 760px)",
             overflowY: "auto",
             zIndex: 210,
+            overscrollBehavior: 'contain',
+            scrollPaddingBottom: isCompact ? 24 : 14,
             borderRadius: 28,
             border: "2px solid rgba(178,104,255,0.9)",
             background: "radial-gradient(circle at 16% 9%, rgba(35,178,255,0.25), transparent 28%), radial-gradient(circle at 86% 18%, rgba(157,62,255,0.26), transparent 32%), linear-gradient(155deg, #07162E 0%, #111650 48%, #090F35 100%)",
             boxShadow: "0 0 0 4px rgba(91,210,255,0.16), 0 0 34px rgba(150,70,255,0.58), 0 28px 76px rgba(2,8,28,0.58)",
-            padding: 14,
+            padding: isCompact ? '14px 14px 24px' : 14,
             color: "#FFFFFF",
           }}
         >
@@ -958,14 +960,14 @@ export default function GsnPersonalAssistant({
                         type='button'
                         onClick={() => submit(item.keywords?.[0] || item.label)}
                         debugId={'gsn-assistant.full-path.' + item.id}
-                        stableHeight={46}
                         fullWidth
                         style={{
                           height: 'auto',
-                          minHeight: 46,
-                          padding: '8px 10px 8px 13px',
+                          minHeight: isCompact ? 74 : 64,
+                          padding: isCompact ? '11px 10px 11px 13px' : '10px 10px 10px 13px',
                           borderRadius: 13,
                           justifyContent: 'space-between',
+                          alignItems: 'flex-start',
                           textAlign: 'left',
                           whiteSpace: 'normal',
                           background: 'rgba(255,255,255,0.08)',
@@ -973,11 +975,11 @@ export default function GsnPersonalAssistant({
                           color: '#F5F8FF',
                         }}
                       >
-                        <span style={{ display: 'grid', gap: 2, minWidth: 0 }}>
-                          <span style={{ fontWeight: 900 }}>{item.label}</span>
-                          <span style={{ fontSize: 11, lineHeight: 1.25, opacity: 0.78 }}>{item.detail}</span>
+                        <span style={{ display: 'grid', gap: 3, minWidth: 0, flex: '1 1 auto', overflowWrap: 'anywhere' }}>
+                          <span style={{ fontWeight: 900, fontSize: isCompact ? 14.5 : 15, lineHeight: 1.2 }}>{item.label}</span>
+                          <span style={{ fontSize: isCompact ? 11.5 : 12, lineHeight: 1.3, opacity: 0.78, overflowWrap: 'anywhere' }}>{item.detail}</span>
                         </span>
-                        <span aria-hidden='true' style={{ flex: '0 0 auto', marginLeft: 8, fontSize: 22, color: '#C9B2FF' }}>›</span>
+                        <span aria-hidden='true' style={{ flex: '0 0 auto', alignSelf: 'center', marginLeft: 8, fontSize: 22, color: '#C9B2FF' }}>›</span>
                       </SecondaryButton>
                     ))}
                   </div>
