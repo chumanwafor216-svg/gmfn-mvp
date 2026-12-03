@@ -27,6 +27,32 @@ export const GSN_FEATURE_GUIDE: GsnFeatureGuideEntry[] = [
     navigationId: "onboarding-guide",
   },
   {
+    id: "first-circle",
+    name: "First Circle",
+    answer:
+      "Your First Circle is the first community of people you trust on GSN. It gives your work a real place to begin: people can join, respond, support one another and build useful records together.",
+    whyItMatters:
+      "GSN is more useful when your Shop, requests, trust records and learning are connected to people you actually know. Starting with a small trusted circle is easier than trying to organise everyone at once.",
+    example:
+      "Invite three people you already know, such as a customer, neighbour, colleague or family member, then use the Community Home to decide what to do together.",
+    nextStep:
+      "Next step: open First Circle, choose whether to create a community or join an existing one, then invite the first people you trust.",
+    connectsTo:
+      "onboarding, Community Home, GSN ID, Shop, Demand Box, TrustSlip, Trust Passport, Legacy and Focus Commitments",
+    keywords: [
+      "first circle",
+      "first community",
+      "create a circle",
+      "join a circle",
+      "build my circle",
+      "start with people",
+      "invite trusted people",
+      "community first",
+      "how do i start my community",
+    ],
+    navigationId: "invite-friend",
+  },
+  {
     id: "trust-slip",
     name: "TrustSlip",
     answer:

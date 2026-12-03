@@ -1,12 +1,14 @@
 import {
   GSN_MENTOR_PUBLIC_REGISTRY,
   type GsnMentorFeature,
+  type GsnMentorJourneyStage,
 } from "./GsnMentorPublicRegistry";
 
 export type {
   GsnMentorCapabilityLayer,
   GsnMentorFeature,
   GsnMentorFeatureStatus,
+  GsnMentorJourneyStage,
   GsnMentorSourceAuthority,
 } from "./GsnMentorPublicRegistry";
 
@@ -118,6 +120,16 @@ const INTENT_SIGNALS: Record<string, string[]> = {
     "send joining link",
     "add a member",
   ],
+  "first-circle": [
+    "first circle",
+    "first community",
+    "create a circle",
+    "join a circle",
+    "build my circle",
+    "start with trusted people",
+    "invite trusted people",
+    "community first",
+  ],
   finance: [
     "add bank details",
     "where are my bank details",
@@ -157,6 +169,7 @@ const INTENT_SIGNALS: Record<string, string[]> = {
 };
 
 const CONTEXT_FEATURES: Array<{ prefix: string; featureId: string }> = [
+  { prefix: "/app/build-first-circle", featureId: "first-circle" },
   { prefix: "/app/shop-control", featureId: "shop" },
   { prefix: "/app/shop/", featureId: "shop" },
   { prefix: "/app/demand-box", featureId: "demand-box" },
@@ -368,10 +381,43 @@ function mentorStatusSentence(feature: GsnMentorFeature): string {
   return "Current status: an institutional future idea, not a complete member feature today.";
 }
 
-export function buildGsnMentorAnswer(feature: GsnMentorFeature): string {
+function journeyStageLabel(stage: GsnMentorJourneyStage | undefined): string {
+  switch (stage) {
+    case "visibility":
+      return "being seen and making a useful offer";
+    case "trust":
+      return "checking and protecting an exchange";
+    case "learning":
+      return "learning and improving through practice";
+    case "integrity":
+      return "building your identity and useful record";
+    default:
+      return "starting with people and a clear place to belong";
+  }
+}
+
+function mentorStageSentence(
+  feature: GsnMentorFeature,
+  context: GsnMentorContext = {}
+): string {
+  const activeFeature = CONTEXT_FEATURES.find((item) =>
+    String(context.pathname || "").startsWith(item.prefix)
+  )?.featureId;
+  const stage = journeyStageLabel(feature.journeyStage);
+  if (activeFeature === feature.id) {
+    return "Stage check: you are currently at the " + stage + " stage.";
+  }
+  return "Where this fits: this is part of " + stage + ".";
+}
+
+export function buildGsnMentorAnswer(
+  feature: GsnMentorFeature,
+  context: GsnMentorContext = {}
+): string {
   if (feature.id === "capability-overview") {
     return [
       feature.answer,
+      "The practical path is: start with a trusted circle, make a useful offer visible, check and protect the exchange, learn through practice, then keep your identity and records clear.",
       feature.nextStep,
       `Remember: ${feature.boundary}.`,
     ].join(" ");
@@ -380,6 +426,7 @@ export function buildGsnMentorAnswer(feature: GsnMentorFeature): string {
   if (feature.id === "gsn") {
     return [
       feature.answer,
+      "A member normally moves from community and First Circle, to Shop and visibility, to Trust, then to Legacy and useful records.",
       `For example: ${feature.example}`,
       feature.nextStep,
       `Remember: ${feature.boundary}.`,
@@ -388,6 +435,7 @@ export function buildGsnMentorAnswer(feature: GsnMentorFeature): string {
 
   return [
     feature.answer,
+    mentorStageSentence(feature, context),
     `Why it helps: ${feature.whyItMatters}`,
     feature.connectsTo ? `How it connects: ${feature.connectsTo}.` : "",
     `For example: ${feature.example}`,

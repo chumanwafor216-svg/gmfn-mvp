@@ -3,7 +3,7 @@ import {
   type GsnFeatureGuideEntry,
 } from "./GsnFeatureGuide";
 
-export const GSN_MENTOR_REGISTRY_VERSION = "2026-12-01.2";
+export const GSN_MENTOR_REGISTRY_VERSION = "2026-12-03.1";
 
 export type GsnMentorFeatureStatus =
   | "live"
@@ -28,9 +28,17 @@ export type GsnMentorCapabilityLayer =
   | "trust-enabled-opportunity"
   | "infrastructure";
 
+export type GsnMentorJourneyStage =
+  | "start"
+  | "visibility"
+  | "trust"
+  | "learning"
+  | "integrity";
+
 export type GsnMentorFeature = GsnFeatureGuideEntry & {
   status: GsnMentorFeatureStatus;
   capabilityLayer: GsnMentorCapabilityLayer;
+  journeyStage?: GsnMentorJourneyStage;
   availableTo: "authenticated-member" | "shop-owner" | "community-member";
   completionSignal: string;
   boundary: string;
@@ -61,6 +69,48 @@ const APPROVED_OVERRIDES: Record<string, Partial<GsnFeatureGuideEntry>> = {
       "who is gsn for",
       "founder vision",
       "gsn purpose",
+    ],
+  },
+  onboarding: {
+    answer:
+      "GSN onboarding helps a new member take the right first step without learning every page first. Full member use starts with a community: you can create one or join an existing one, then build your First Circle.",
+    whyItMatters:
+      "A small trusted starting group gives your Shop, requests, trust records and learning a place to work together.",
+    example:
+      "A new member can create a community for a local group, or request to join one that already exists, then invite or meet the first people there.",
+    nextStep:
+      "Next step: open the GSN guide, choose create or join a community, and continue to First Circle. Public visitors can still browse a shared Shop or send a guest enquiry without joining.",
+    connectsTo: "sign-up, create-community, join-community, First Circle and Community Home",
+    keywords: [
+      "onboarding",
+      "onboard",
+      "getting started",
+      "new user",
+      "new member",
+      "start gsn",
+    ],
+  },
+  "first-circle": {
+    answer:
+      "Your First Circle is the first community of people you trust on GSN. It gives your work a real place to begin, where people can join, respond, support one another and build useful records together.",
+    whyItMatters:
+      "GSN is more useful when your Shop, requests, trust records and learning are connected to people you actually know. Starting with a small trusted circle is easier than trying to organise everyone at once.",
+    example:
+      "Invite three people you already know, such as a customer, neighbour, colleague or family member, then use Community Home to decide what to do together.",
+    nextStep:
+      "Next step: open First Circle, choose whether to create a community or join an existing one, then invite the first people you trust.",
+    connectsTo:
+      "onboarding, Community Home, GSN ID, Shop, Demand Box, TrustSlip, Trust Passport, Legacy and Focus Commitments",
+    keywords: [
+      "first circle",
+      "first community",
+      "create a circle",
+      "join a circle",
+      "build my circle",
+      "start with people",
+      "invite trusted people",
+      "community first",
+      "how do i start my community",
     ],
   },
   "trust-slip": {
@@ -209,7 +259,8 @@ const COMPLETION_SIGNALS: Record<string, string> = {
   "shop-reel": "the checked Reel is saved or shared with its Shop link",
   "gsn-id-card": "your current card opens and its share or verification route works",
   "gsn-invite": "the official invite link is created and ready for the intended person",
-  onboarding: "you reach the correct sign-up, create-community or join-community path",
+  onboarding: "you reach the correct sign-up, create-community or join-community path and continue to the first-circle step",
+  "first-circle": "the first trusted people are selected and the official invite or join path is ready",
   "demand-box": "the need is posted to the intended audience and its request record is visible",
   marketplace: "you find a relevant offer or move into the correct request workflow",
   vault: "the private offer and intended access route are active",
@@ -231,7 +282,8 @@ const BOUNDARIES: Record<string, string> = {
   "shop-reel": "the owner remains responsible for the media and product claims",
   "gsn-id-card": "a GSN ID alone does not prove legal identity, honesty, skill or reliability",
   "gsn-invite": "an invite starts a membership request; it does not bypass community approval",
-  onboarding: "create-community and join-community are separate flows with their own checks",
+  onboarding: "create-community and join-community are separate flows with their own checks; public guest buying remains separate",
+  "first-circle": "a First Circle does not make every person trustworthy, guarantee sales or remove community approval",
   "demand-box": "posting a need does not promise a response, suitable provider or completed service",
   marketplace: "a visible listing is not a GSN guarantee of quality, payment or fulfilment",
   vault: "private access does not guarantee availability, quality or acceptance",
@@ -250,6 +302,8 @@ const SOURCE_AUTHORITIES: Record<string, GsnMentorSourceAuthority[]> = {
   trust: ["mission", "research", "live-product"],
   spotlight: ["approved-public-brief", "live-product"],
   shop: ["approved-public-brief", "live-product"],
+  onboarding: ["mission", "canonical-product-language", "live-product"],
+  "first-circle": ["mission", "canonical-product-language", "live-product"],
   "market-wisdom": ["mission", "live-product"],
   finance: ["live-product", "commercial"],
 };
@@ -260,6 +314,8 @@ const CAPABILITY_LAYERS: Record<string, GsnMentorCapabilityLayer> = {
   "trust-passport": "infrastructure",
   "trade-record": "workflow",
   community: "infrastructure",
+  onboarding: "workflow",
+  "first-circle": "workflow",
   finance: "infrastructure",
   assistant: "infrastructure",
   "protected-sales": "workflow",
@@ -271,12 +327,37 @@ const CAPABILITY_LAYERS: Record<string, GsnMentorCapabilityLayer> = {
   "trust-based-hiring": "trust-enabled-opportunity",
 };
 
+const JOURNEY_STAGES: Record<string, GsnMentorJourneyStage> = {
+  onboarding: "start",
+  "first-circle": "start",
+  "gsn-invite": "start",
+  community: "start",
+  shop: "visibility",
+  "shop-reel": "visibility",
+  spotlight: "visibility",
+  marketplace: "visibility",
+  "demand-box": "visibility",
+  "protected-sales": "trust",
+  "trust-slip": "trust",
+  "trust-passport": "trust",
+  trust: "trust",
+  "trust-events": "trust",
+  "community-confirmation": "trust",
+  "trade-record": "trust",
+  "market-wisdom": "learning",
+  "focus-commitments": "learning",
+  rosca: "learning",
+  "gsn-id-card": "integrity",
+  finance: "integrity",
+};
+
 function publicFeature(entry: GsnFeatureGuideEntry): GsnMentorFeature {
   const approved = { ...entry, ...APPROVED_OVERRIDES[entry.id] };
   return {
     ...approved,
     status: "live",
     capabilityLayer: CAPABILITY_LAYERS[entry.id] || "direct",
+    journeyStage: JOURNEY_STAGES[entry.id] || "start",
     availableTo: ["spotlight", "shop", "shop-reel", "vault"].includes(entry.id)
       ? "shop-owner"
       : entry.id === "community"
