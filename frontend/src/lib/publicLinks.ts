@@ -258,6 +258,33 @@ export function publicShopUrl(gmfnId: string): string {
   return path ? shareablePublicFrontendUrl(path) : "";
 }
 
+export function publicDiscoveryPath(params?: {
+  q?: string | null;
+  category?: string | null;
+  area?: string | null;
+}): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of [
+    ['q', params?.q],
+    ['category', params?.category],
+    ['area', params?.area],
+  ] as const) {
+    const cleanValue = cleanText(value);
+    if (cleanValue) query.set(key, cleanValue);
+  }
+
+  const suffix = query.toString();
+  return suffix ? `/discover?${suffix}` : '/discover';
+}
+
+export function publicDiscoveryUrl(params?: {
+  q?: string | null;
+  category?: string | null;
+  area?: string | null;
+}): string {
+  return shareablePublicFrontendUrl(publicDiscoveryPath(params));
+}
+
 export function publicCommunityMemberCredentialPath(params: {
   communityKey?: string | number | null;
   memberKey?: string | number | null;

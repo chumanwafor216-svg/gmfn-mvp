@@ -4638,6 +4638,10 @@ export default function ShopGalleryPage() {
     `${APP_ROUTES.SHOP_ME}#${OWNER_SHOP_HASHES.summary}`,
     ownerSurfaceCommunityId
   );
+  const ownerPublicDiscoveryPath = routeWithCommunity(
+    APP_ROUTES.PUBLIC_DISCOVERY_CONTROL,
+    ownerSurfaceCommunityId
+  );
   const ownerShopEditPath = routeWithCommunity(
     `${APP_ROUTES.SHOP_ME}#${OWNER_SHOP_HASHES.billboard}`,
     ownerSurfaceCommunityId
@@ -6154,6 +6158,40 @@ export default function ShopGalleryPage() {
                 </StableCtaLink>
               ) : null}
               </details>
+              {shopOptionsOwner ? (
+                <StableCtaLink
+                  className='public-shop-discovery-button'
+                  to={ownerPublicDiscoveryPath}
+                  fullWidth
+                  stableHeight={isCompact ? 44 : 46}
+                  debugId={'shop-gallery.owner.public-discovery'}
+                  aria-label='Open public discovery controls'
+                  style={{
+                    gridColumn: '1 / -1',
+                    order: 3,
+                    borderRadius: isCompact ? 14 : 16,
+                    background: 'linear-gradient(180deg, #F8D979 0%, #C98D2D 100%)',
+                    color: '#07172C',
+                    border: '1px solid rgba(255,255,255,0.62)',
+                    fontSize: isCompact ? 10.8 : 13,
+                    fontWeight: 950,
+                    gap: isCompact ? 6 : 8,
+                    minWidth: 0,
+                    minHeight: isCompact ? 44 : 46,
+                    padding: isCompact ? '5px 8px' : undefined,
+                    justifyContent: 'center',
+                    whiteSpace: 'normal',
+                    textOverflow: 'clip',
+                    boxShadow: '0 7px 0 rgba(121,78,16,0.34), 0 14px 25px rgba(201,141,45,0.24), inset 0 2px 0 rgba(255,255,255,0.58), inset 0 -2px 5px rgba(98,56,6,0.18)',
+                  }}
+                >
+                  {inlineShopIcon('globe', '#07172C', isCompact ? 9 : 15)}
+                  <span style={{ display: isCompact ? 'block' : 'grid', gap: 1, minWidth: 0, lineHeight: 1.05, textAlign: 'center', overflow: 'visible', textOverflow: 'clip', whiteSpace: isCompact ? 'normal' : 'nowrap' }}>
+                    <span>{isCompact ? 'Discover' : 'Public discovery'}</span>
+                    {!isCompact ? <span style={{ color: 'rgba(7,23,44,0.72)', fontSize: 11, fontWeight: 800 }}>Share visibility</span> : null}
+                  </span>
+                </StableCtaLink>
+              ) : null}
               <div
                 className="public-shop-identity-grid"
                 style={{

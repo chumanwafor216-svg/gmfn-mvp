@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import PageTopNav from "../components/PageTopNav";
 import { StableButton } from "../components/StableButton";
 import {
+  getMe,
   getPublicDiscoveryOwnerEnquiries,
   getPublicDiscoveryOwnerPreview,
   updatePublicDiscoveryPublication,
@@ -17,6 +18,13 @@ import { gmfnBrand } from "../styles/gmfnBrand";
 
 type PublicationState = "published" | "hidden" | "paused" | "withdrawn";
 
+import SocialTagShareButton from '../components/SocialTagShareButton';
+import {
+  publicDiscoveryUrl,
+  publicShopShareUrl,
+  publicShopSocialPreviewUrl,
+} from '../lib/publicLinks';
+
 function errorMessage(error: any): string {
   const detail = error?.detail || error?.response?.detail;
   return String(detail?.message || detail || error?.message || "GSN could not update public discovery.");
@@ -24,6 +32,7 @@ function errorMessage(error: any): string {
 
 export default function PublicDiscoveryControlPage() {
   const [preview, setPreview] = useState<any>(null);
+  const [ownerGmfnId, setOwnerGmfnId] = useState('');
   const [busyProductId, setBusyProductId] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -35,12 +44,14 @@ export default function PublicDiscoveryControlPage() {
   const load = useCallback(async () => {
     setError("");
     try {
-      const [nextPreview, nextEnquiries] = await Promise.all([
+      const [nextPreview, nextEnquiries, me] = await Promise.all([
         getPublicDiscoveryOwnerPreview(),
         getPublicDiscoveryOwnerEnquiries(),
+        getMe(),
       ]);
       setPreview(nextPreview);
       setEnquiries(Array.isArray(nextEnquiries?.items) ? nextEnquiries.items : []);
+      setOwnerGmfnId(String(me?.gmfn_id || '').trim());
     } catch (caught) {
       setError(errorMessage(caught));
     }
@@ -158,6 +169,68 @@ export default function PublicDiscoveryControlPage() {
           </span>
         </section>
       ) : null}
+
+      <section style={{ ...institutionalSoftCard('#F7FAFE'), padding: 16, display: 'grid', gap: 12 }}>
+        <div>
+          <div style={{ color: gmfnBrand.colors.accent, fontSize: 12, fontWeight: 900, textTransform: 'uppercase' }}>
+            Two ways to be found
+          </div>
+          <h2 style={{ margin: '6px 0 4px', color: gmfnBrand.colors.ink, fontSize: 22 }}>
+            Share the right GSN link
+          </h2>
+          <p style={{ margin: 0, color: gmfnBrand.colors.inkSoft, lineHeight: 1.5 }}>
+            Share your shop with people who already know what you sell. Share the general GSN search on Facebook, Instagram, TikTok or other public places so people can ask for what they need.
+          </p>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+          <div style={{ ...institutionalInnerCard('#FFFFFF'), padding: 12, display: 'grid', gap: 8 }}>
+            <strong style={{ color: gmfnBrand.colors.ink }}>Your shop link</strong>
+            <span style={{ color: gmfnBrand.colors.inkSoft, lineHeight: 1.4 }}>
+              Opens your shop and its published products directly.
+            </span>
+            <SocialTagShareButton
+              target={{
+                title: `${preview?.shop?.name || 'My GSN Shop'} on GSN`,
+                socialMessage: 'See what I sell and contact me on GSN.',
+                socialUrl: ownerGmfnId ? publicShopSocialPreviewUrl({ gmfnId: ownerGmfnId }) : '',
+                url: ownerGmfnId ? publicShopShareUrl({ gmfnId: ownerGmfnId }) : '',
+              }}
+              disabled={!ownerGmfnId}
+              buttonLabel='Share my shop'
+              buttonKind='primary'
+              fullWidth
+              stableHeight={46}
+              debugId='public-discovery.share-direct-shop'
+              onResult={(tone, text) => {
+                setError(tone === 'error' ? text : '');
+                setSuccess(tone === 'success' ? text : '');
+              }}
+            />
+          </div>
+          <div style={{ ...institutionalInnerCard('#FFFFFF'), padding: 12, display: 'grid', gap: 8 }}>
+            <strong style={{ color: gmfnBrand.colors.ink }}>General GSN search</strong>
+            <span style={{ color: gmfnBrand.colors.inkSoft, lineHeight: 1.4 }}>
+              Opens a public search where someone can say what they need and compare published offers.
+            </span>
+            <SocialTagShareButton
+              target={{
+                title: 'Find products and services on GSN',
+                socialMessage: 'Looking for something? Search public GSN offers and contact a seller.',
+                url: publicDiscoveryUrl(),
+              }}
+              buttonLabel='Share GSN search'
+              buttonKind='secondary'
+              fullWidth
+              stableHeight={46}
+              debugId='public-discovery.share-general-search'
+              onResult={(tone, text) => {
+                setError(tone === 'error' ? text : '');
+                setSuccess(tone === 'success' ? text : '');
+              }}
+            />
+          </div>
+        </div>
+      </section>
 
       {error ? (
         <div role="alert" style={{ ...institutionalSoftCard("#FFF2F2"), padding: 14, color: "#8A2020" }}>

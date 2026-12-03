@@ -11484,6 +11484,22 @@ export async function getVaultShopAccessView(
   return normalizeVaultAccessView(res);
 }
 
+export async function requestPersonalAssistantTranscription(payload: {
+  client_request_id: string;
+  duration_seconds: number;
+  clan_id?: number | null;
+  audio: File;
+}): Promise<any> {
+  const form = new FormData();
+  form.append('client_request_id', payload.client_request_id);
+  form.append('duration_seconds', String(payload.duration_seconds));
+  if (payload.clan_id) form.append('clan_id', String(payload.clan_id));
+  form.append('audio', payload.audio, payload.audio.name || 'assistant-request.webm');
+  return httpMultipart('/ai-assistance/personal-assistant-transcriptions', form, {
+    timeoutMs: 45_000,
+  });
+}
+
 export async function recordVaultShopAccessOpen(
   token: string
 ): Promise<VaultShopAccessView> {

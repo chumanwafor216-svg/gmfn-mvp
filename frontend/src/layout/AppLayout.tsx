@@ -23,6 +23,8 @@ import {
   refreshGsnAppBadge,
 } from "../lib/appBadge";
 
+import GsnPersonalAssistant from '../components/GsnPersonalAssistant';
+
 type NavLinkItem = {
   label: string;
   to: string;
@@ -3088,6 +3090,16 @@ export default function AppLayout({ initialAuthContext }: AppLayoutProps) {
         <WorkspaceSettingsBridge />
         <Outlet context={{ myShopGalleryTo, myShopGalleryDisabled }} />
       </main>
+
+      <GsnPersonalAssistant
+        key={myGmfnId || String(initialAuthContext?.me?.id || 'authenticated-member')}
+        communityId={activeCommunityId || null}
+        isCompact={isMobile}
+        memberKey={myGmfnId || String(initialAuthContext?.me?.id || '')}
+        /*
+        memberKey={myGmfnId || String(initialAuthContext?.me?.id || ")}
+        */ memberRole={myClanRole || myRole || 'member'}
+      />
 
       {showMobileBottomRail ? (
         <nav

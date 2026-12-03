@@ -2359,6 +2359,38 @@ export default function BuildFirstCirclePage() {
                 ? "Move an existing group into GSN with one approved join link."
                 : "Add people you already trust."}
             </div>
+            {!communityDomainCircleMode ? (
+              <div
+                style={{
+                  marginTop: 16,
+                  maxWidth: 720,
+                  padding: "14px 16px",
+                  borderRadius: 16,
+                  border: "1px solid rgba(147,197,253,0.26)",
+                  background: "rgba(2, 12, 28, 0.32)",
+                  color: "#E5EEF9",
+                  lineHeight: 1.55,
+                  fontSize: 14,
+                }}
+              >
+                <strong style={{ color: "#F6D58B" }}>Why this comes first:</strong>{" "}
+                your First Circle gives your Shop, requests, trust records and
+                learning a trusted place to work together. A public visitor can
+                still browse a shared Shop or send a guest enquiry without
+                joining a community.
+                <div
+                  style={{
+                    marginTop: 9,
+                    color: "#B9D7F4",
+                    fontWeight: 800,
+                    letterSpacing: "0.01em",
+                  }}
+                >
+                  First Circle -&gt; Profile and GSN ID -&gt; Shop and visibility -&gt;
+                  Trust -&gt; Legacy and commitments
+                </div>
+              </div>
+            ) : null}
             <div
               style={{
                 marginTop: 22,

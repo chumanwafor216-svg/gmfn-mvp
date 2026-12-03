@@ -5,7 +5,7 @@ import sqlalchemy as sa
 
 
 revision = "20261203_public_discovery_guest_enquiries"
-down_revision = "20261202_entrepreneur_market_identity"
+down_revision = "20261122_taxonomy_repair"
 branch_labels = None
 depends_on = None
 
