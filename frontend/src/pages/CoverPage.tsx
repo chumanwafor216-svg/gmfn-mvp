@@ -1588,7 +1588,6 @@ export default function CoverPage() {
               tone='dark'
               compact
               surface='cover'
-              title='Put GSN nearby in 3 steps'
               collapsedLauncher
             />
           </div>

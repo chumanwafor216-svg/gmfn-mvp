@@ -127,48 +127,49 @@ Let people who receive GSN links in WhatsApp or another conversation keep GSN
 reachable from the phone home screen.
 
 Must show:
-- Keep GSN on this phone
-- one clear install/setup action
-- simple emoji-assisted phone steps when the browser cannot show a native
-  install prompt
+- Keep GSN nearby
+- Open GSN anytime without searching for the link again.
+- one clear Add GSN to my phone action
+- short device-specific steps when the browser cannot show a native install
+  prompt
 
 Rules:
 - The app may request browser-supported install only after the user taps the
   install action.
 - Do not claim GSN can silently place itself on the phone screen.
-- Pilot safety note: because Android Play Protect can block browser-generated
-  WebAPK installs outside this repo with an old-target-SDK warning, the current
-  web build must not actively trigger the native Android app-install prompt.
-  Use browser home-screen/bookmark steps until a verified Android package or
-  WebAPK-safe path exists.
+- A native install prompt may open only after the user taps the install action
+  and only when the browser exposes beforeinstallprompt. Never instruct a user
+  to disable Play Protect or another phone security check.
 - The phone-screen shortcut should open the public entry at
   `/cover?source=pwa` first. Cover then continues to Welcome. If a valid signed-in
   session is already present, the normal public-entry guard may carry the member
   onward to the authenticated app instead of trapping them on entry screens.
-- On Cover, the shortcut launcher is persistent for an ordinary browser visit,
-  begins as one slim row, and expands only after a deliberate tap. It is not a
-  timed pop-up and does not appear when GSN is already running as an installed
-  home-screen experience.
+- On Cover, Welcome, Sign In, Create Community, Find/Join Community and direct
+  invitation entry, the shortcut launcher is persistent for an ordinary browser
+  visit and begins as one slim top row. It does not appear when GSN is already
+  running as an installed home-screen experience.
 - Cover and Welcome must remain free to view for ordinary public browsing, but
   they must not trap signed-in PWA users away from the real app shell.
-- The prompt must not show competing install buttons. Use one clear button that
-  opens three short manual steps.
+- Tapping the launcher opens one central mobile-friendly dialog. Instructions
+  must not expand below the current page content or push the entry action below
+  the fold.
+- The dialog must keep one primary install action, Android/iPhone manual
+  guidance and one Maybe later close action.
 - Do not cache private API responses or uploaded user data in the service
   worker.
-- The prompt may appear on Cover, Sign In, invite/public access, and other entry
-  surfaces where installation does not compete with the page's main job.
-- Welcome must remain focused on Create, Find a community, and Sign in; do not
-  add phone-install guidance there.
 - The prompt must stay compact, must not replace the main page action, and must
   disappear when GSN is already running from a home-screen install.
-- On Sign In, the unopened phone-shortcut reminder is transient: it disappears
-  after 10 seconds and exposes one close control. Opening the phone steps pauses
-  automatic dismissal so instructions do not vanish while the user follows
-  them. Closing is limited to the current mounted visit; a later entry visit may
-  show the reminder again.
+- Closing the dialog must leave the slim launcher available. Do not auto-dismiss
+  the launcher; hide it only when standalone display or the browser's
+  appinstalled event reliably confirms installation.
+- An accepted native prompt is not by itself proof that installation finished.
+  Say that the browser accepted the request and wait for reliable confirmation.
 - On iPhone/iPad, do not promise the Android native install prompt. If the user
   may be inside WhatsApp, explain the Safari path: open in Safari, tap Share,
   then Add to Home Screen.
+- In WhatsApp and other in-app browsers, preserve the exact current URL and
+  explain how to open that same page in Chrome, Samsung Internet or Safari
+  before showing the matching home-screen steps.
 - Public My GSN and I should use a one-column iPhone layout so capability cards
   read one-by-one instead of compressing text into two narrow columns. This
   iPhone correction must not change the existing Android compact grid.

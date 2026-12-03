@@ -8,6 +8,20 @@ export type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<BeforeInstallPromptChoice>;
 };
 
+export type PwaInstallPlatform = "android" | "ios" | "desktop" | "other-mobile";
+export type PwaInstallBrowser =
+  | "chrome"
+  | "samsung"
+  | "safari"
+  | "in-app"
+  | "other";
+
+export type PwaInstallEnvironment = {
+  platform: PwaInstallPlatform;
+  browser: PwaInstallBrowser;
+  inAppBrowser: boolean;
+};
+
 const installListeners = new Set<() => void>();
 let deferredPrompt: BeforeInstallPromptEvent | null = null;
 let supportRegistered = false;
@@ -55,6 +69,42 @@ export function isIosManualInstallTarget(): boolean {
     /iphone|ipad|ipod/.test(userAgent) ||
     (platform === "macintel" && maxTouchPoints > 1)
   );
+}
+
+export function getPwaInstallEnvironment(): PwaInstallEnvironment {
+  if (typeof window === "undefined") {
+    return { platform: "desktop", browser: "other", inAppBrowser: false };
+  }
+
+  const userAgent = String(window.navigator?.userAgent || "").toLowerCase();
+  const ios = isIosManualInstallTarget();
+  const android = /android/.test(userAgent);
+  const mobile = ios || android || /mobile|opera mini|iemobile/.test(userAgent);
+  const inAppBrowser =
+    /whatsapp|fban|fbav|instagram|messenger|line\/|;\s*wv\)/.test(userAgent) ||
+    (ios &&
+      /crios|fxios/.test(userAgent) === false &&
+      /safari/.test(userAgent) === false);
+
+  const platform: PwaInstallPlatform = ios
+    ? "ios"
+    : android
+      ? "android"
+      : mobile
+        ? "other-mobile"
+        : "desktop";
+
+  let browser: PwaInstallBrowser = "other";
+  if (inAppBrowser) browser = "in-app";
+  else if (/samsungbrowser/.test(userAgent)) browser = "samsung";
+  else if (
+    /chrome|crios/.test(userAgent) &&
+    !/edg|opr\//.test(userAgent)
+  ) {
+    browser = "chrome";
+  } else if (ios && /safari/.test(userAgent)) browser = "safari";
+
+  return { platform, browser, inAppBrowser };
 }
 
 function isIosInstalledShortcut(): boolean {

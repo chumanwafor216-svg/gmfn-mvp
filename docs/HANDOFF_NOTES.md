@@ -1,4 +1,32 @@
 # Active Handoff Notes
+## Enugu pilot persistent GSN phone access - 2026-11-30
+
+- Pilot observation confirmed that members repeatedly search WhatsApp for the
+  GSN link because the existing shortcut guidance was easy to miss and expanded
+  below the visible entry content.
+- The shared install helper now presents one persistent compact top launcher on
+  Cover, Welcome, Sign In, Create Community, Find/Join Community and direct
+  invitation entry. It opens a centered dialog rather than expanding the page.
+- The dialog uses one Add GSN to my phone action, Android/iPhone guidance,
+  Samsung Internet steps where detected, and a truthful WhatsApp/in-app-browser
+  handoff that preserves the current page. It never asks users to disable Play
+  Protect or other security.
+- A browser-native install prompt is invoked only after a deliberate user tap
+  and only when the browser exposes it. Acceptance is not presented as completed
+  installation; the launcher hides only after standalone display or
+  appinstalled confirmation.
+- Route purpose, invitation parameters, authentication, membership writes,
+  service-worker private-data rules and pre-auth bottom-navigation exclusion are
+  unchanged. Real Android Chrome, Samsung Internet, iPhone Safari and WhatsApp
+  acceptance remains a release requirement before deployment.
+- Validation passes: TypeScript/Vite production build with 348 modules; entry
+  flow, entry/auth, entry copy, member-entry and PWA boot-recovery audits; and
+  the corrected Pixel 5 entry smoke covering Cover, Welcome, Find/Join and
+  Create Community. The protected-button audit no longer reports this install
+  component; its full run retains unrelated baseline failures in DemandBox,
+  Marketplace, Spotlight smooth scrolling, VoiceNoteRecorder raw buttons and
+  visual-smoke port contention.
+
 ## Legacy beginner mentor and Think & Apply contract - 2026-11-30
 
 - Founder-approved refinement makes the Dashboard Legacy lesson speak to a complete beginner: the actual governed lesson is now the visible nugget, while internal selection observations no longer appear as the teaching message. All `137` governed seeds use plain action-led wording, and stored version-1 governed seed copy refreshes safely to copy version `2`; non-governed content is not rewritten.

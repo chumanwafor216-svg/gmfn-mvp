@@ -279,6 +279,7 @@ export default function IdentityFirstCreateCommunityPage() {
             : "Secure your personal GSN identity first, then continue directly to creating one new community."
       }
       exitLabel="Leave create journey"
+      installSurface="create-community"
     >
       <div style={{ display: "grid", gap: 16 }} data-gsn-identity-first-create="true">
         {existingAccountFound ? (
