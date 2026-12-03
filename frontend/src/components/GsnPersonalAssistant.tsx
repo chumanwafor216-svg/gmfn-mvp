@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   matchGuideItem,
@@ -311,6 +311,11 @@ const NAVIGATION_ITEMS: NextActionGuideItem[] = [
   },
 ];
 
+const PRIMARY_ACTION_IDS = new Set(['onboarding-guide', 'shop-reel', 'invite-friend']);
+const EXTENDED_QUICK_ACTIONS = NAVIGATION_ITEMS.filter(
+  (item) => !PRIMARY_ACTION_IDS.has(item.id)
+);
+
 function safeText(value: unknown): string {
   return String(value ?? "").trim();
 }
@@ -358,6 +363,7 @@ export default function GsnPersonalAssistant({
   const [messages, setMessages] = React.useState<AssistantMessage[]>([]);
   const [draft, setDraft] = React.useState("");
   const [pendingItem, setPendingItem] = React.useState<NextActionGuideItem | null>(null);
+  const [quickActionsOpen, setQuickActionsOpen] = React.useState(false);
   const [clarificationOptions, setClarificationOptions] = React.useState<
     GsnMentorClarificationOption[]
   >([]);
@@ -648,6 +654,7 @@ export default function GsnPersonalAssistant({
     setVoiceRecording(false);
     setVoiceError("");
     setFeedbackOpen(false);
+    setQuickActionsOpen(false);
     voiceIdentity.current = null;
   }
 
@@ -816,51 +823,90 @@ export default function GsnPersonalAssistant({
               ))}
             </div>
           ) : null}
-          <div
-            aria-label="Common GSN help"
-            data-gsn-assistant-primary-paths="true"
-            style={{
-              marginTop: 13,
-              display: "grid",
-              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-              gap: 8,
-            }}
+          {pendingItem ? (
+            <div style={{ marginTop: 12, borderRadius: 17, background: '#FFF8E2', border: '1px solid rgba(255,205,74,0.72)', padding: 12, color: '#102A43', boxShadow: '0 10px 26px rgba(0,0,0,0.18)' }}>
+              <div style={{ fontWeight: 950 }}>Would you like me to take you there?</div>
+              <div style={{ marginTop: 4, fontSize: 12.5, lineHeight: 1.4 }}>{pendingItem.label}. You will review the next step before anything is completed.</div>
+              <PrimaryButton type='button' onClick={openPendingItem} debugId={'gsn-assistant.open.' + pendingItem.id} fullWidth stableHeight={46} style={{ marginTop: 9 }}>Take me there</PrimaryButton>
+            </div>
+          ) : null}
+          <SubtleButton
+            type='button'
+            onClick={() => setQuickActionsOpen((current) => !current)}
+            aria-expanded={quickActionsOpen}
+            debugId='gsn-assistant.toggle-more-paths'
+            stableHeight={42}
+            fullWidth
+            style={{ marginTop: 10, borderRadius: 15, color: '#EAF2FF', border: '1px solid rgba(199,220,255,0.34)', background: 'rgba(255,255,255,0.08)' }}
           >
-            {QUICK_ACTIONS.map((action) => (
-              <SubtleButton
-                key={action.prompt}
-                type="button"
-                onClick={() => submit(action.prompt)}
-                debugId={`gsn-assistant.suggestion.${action.prompt.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
-                stableHeight={88}
-                minWidth={0}
-                aria-label={action.prompt}
+            {quickActionsOpen ? 'Show fewer paths' : 'More things I can help with'}
+          </SubtleButton>
+          {quickActionsOpen ? (
+            <div data-gsn-assistant-full-paths='true' style={{ marginTop: 8, display: 'grid', gap: 7 }}>
+              <div
+                aria-label='Common GSN help'
+                data-gsn-assistant-primary-paths='true'
                 style={{
-                  width: "100%",
-                  borderRadius: 22,
-                  border: "1px solid rgba(204,222,255,0.86)",
-                  background: "linear-gradient(160deg, #FFFFFF, #EEF0FF)",
-                  color: "#101B42",
-                  boxShadow: "0 8px 24px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.9)",
-                  padding: "8px 5px",
-                  whiteSpace: "normal",
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                  gap: 8,
                 }}
               >
-                <span style={{ display: "grid", placeItems: "center", gap: 4, width: "100%" }}>
-                  <GsnRealisticIcon name={action.icon} size={34} decorative />
-                  <span style={{ fontSize: 11.5, lineHeight: 1.12, fontWeight: 950 }}>{action.label}</span>
-                </span>
-              </SubtleButton>
-            ))}
-          </div>
+                {QUICK_ACTIONS.map((action) => (
+                  <SubtleButton
+                    key={action.prompt}
+                    type='button'
+                    onClick={() => submit(action.prompt)}
+                    debugId={'gsn-assistant.suggestion.' + action.prompt.toLowerCase().replace(/[^a-z0-9]+/g, '-')}
+                    stableHeight={88}
+                    minWidth={0}
+                    aria-label={action.prompt}
+                    style={{
+                      width: '100%',
+                      borderRadius: 22,
+                      border: '1px solid rgba(204,222,255,0.86)',
+                      background: 'linear-gradient(160deg, #FFFFFF, #EEF0FF)',
+                      color: '#101B42',
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.9)',
+                      padding: '8px 5px',
+                      whiteSpace: 'normal',
+                    }}
+                  >
+                    <span style={{ display: 'grid', placeItems: 'center', gap: 4, width: '100%' }}>
+                      <GsnRealisticIcon name={action.icon} size={34} decorative />
+                      <span style={{ fontSize: 11.5, lineHeight: 1.12, fontWeight: 950 }}>{action.label}</span>
+                    </span>
+                  </SubtleButton>
+                ))}
+              </div>
+              <div style={{ display: 'grid', gap: 7, gridTemplateColumns: isCompact ? '1fr' : 'repeat(2, minmax(0, 1fr))' }}>
+              {EXTENDED_QUICK_ACTIONS.map((item) => (
+                <SecondaryButton
+                  key={item.id}
+                  type='button'
+                  onClick={() => submit(item.keywords?.[0] || item.label)}
+                  debugId={'gsn-assistant.full-path.' + item.id}
+                  stableHeight={46}
+                  fullWidth
+                  style={{ height: 'auto', minHeight: 46, padding: '8px 10px', borderRadius: 14, textAlign: 'left', whiteSpace: 'normal' }}
+                >
+                  <span style={{ display: 'grid', gap: 2 }}>
+                    <span style={{ fontWeight: 900 }}>{item.label}</span>
+                    <span style={{ fontSize: 11, lineHeight: 1.25, opacity: 0.82 }}>{item.detail}</span>
+                  </span>
+                </SecondaryButton>
+              ))}
+              </div>
+            </div>
+          ) : null}
 
-          {pendingItem ? (
+          {pendingItem && pendingItem.to && false ? (/*
             <div style={{ marginTop: 12, borderRadius: 17, background: "#FFF8E2", border: "1px solid rgba(255,205,74,0.72)", padding: 12, color: "#102A43", boxShadow: "0 10px 26px rgba(0,0,0,0.18)" }}>
               <div style={{ fontWeight: 950 }}>{pendingItem.label}</div>
               <div style={{ marginTop: 4, fontSize: 12.5, lineHeight: 1.4 }}>You will review the next step before anything is completed.</div>
               <PrimaryButton type="button" onClick={openPendingItem} debugId={`gsn-assistant.open.${pendingItem.id}`} fullWidth stableHeight={46} style={{ marginTop: 9 }}>Take me there</PrimaryButton>
             </div>
-          ) : null}
+          */ null) : null}
 
           {feedbackOpen ? (
             <div style={{ marginTop: 9, display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", color: "#D9E8FF", fontSize: 12 }}>
