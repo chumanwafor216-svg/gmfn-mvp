@@ -451,7 +451,7 @@ export default function DemandResponsePanel({
   const [mediaLink, setMediaLink] = useState("");
   const [mediaKind, setMediaKind] = useState<"image" | "video" | "document">("image");
   const [voiceRecording, setVoiceRecording] = useState(false);
-  const [showPhoto, setShowPhoto] = useState(false);
+  const [showPhoto, setShowPhoto] = useState(true);
   const [recipientUserId, setRecipientUserId] = useState(
     isOwner ? Number(preferredRecipientUserId || 0) : 0
   );
@@ -1703,10 +1703,11 @@ export default function DemandResponsePanel({
       setVoice(null);
       setMediaFile(null);
       setMediaLink("");
-      setShowPhoto(false);
+      setShowPhoto(true);
       setAttachmentsOpen(false);
       setVoiceOpen(false);
       stickToLatestRef.current = true;
+      setShowPhoto(true);
       await load();
       if (attachmentError) {
         setError(`Reply sent, but the attachment was not added: ${attachmentError}`);
@@ -2526,6 +2527,9 @@ export default function DemandResponsePanel({
               />
               <span>
                 Show my current profile photo with this reply. This is optional and does not prove reliability.
+                <span style={{ display: 'block', marginTop: 5, color: '#587087', fontSize: 12 }}>
+                  Included by default. Turn this off before sending if you do not want to share it.
+                </span>
               </span>
             </label>
             ) : null}
