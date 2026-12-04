@@ -28,6 +28,7 @@ import {
 } from "../lib/api";
 import { resolveCtaTarget, type CtaIntent } from "../lib/ctaTargets";
 import { buildGsnPaymentInstructionPackage } from "../lib/gsnSnapshotPaper";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 type NoticeTone = "success" | "error";
 type RepaymentMode = "full" | "part";
@@ -380,7 +381,12 @@ export default function RepaymentPage() {
   const [loading, setLoading] = useState(true);
   const [generatingInstruction, setGeneratingInstruction] = useState(false);
   const [declaringPayment, setDeclaringPayment] = useState(false);
-  const [notice, setNotice] = useState<{ tone: NoticeTone; text: string } | null>(null);
+  const [notice, setLocalNotice] = useState<{ tone: NoticeTone; text: string } | null>(null);
+
+  function setNotice(next: { tone: NoticeTone; text: string } | null) {
+    setLocalNotice(next);
+    if (next) emitActionResponse(next);
+  }
 
   const [me, setMe] = useState<any>(null);
   const [currentClan, setCurrentClan] = useState<any>(null);

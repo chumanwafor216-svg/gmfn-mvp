@@ -21,6 +21,15 @@ export type MarketWisdomPair = {
   sourceAttribution?: string;
   actionPrompt?: string;
   warning?: string;
+  principle?: string;
+  explanation?: string;
+  story?: string;
+  caseStatus?: string;
+  decisionPrompt?: string;
+  decisionChoices?: Array<{ id: string; label: string }>;
+  outcome?: string;
+  mechanism?: string;
+  proofNextWeek?: string;
 };
 
 export type SmartMarketWisdomParams = {
@@ -351,9 +360,18 @@ export function marketWisdomPairFromDailyInsight(input: any): MarketWisdomPair |
       input?.whyItMayMatterNow ||
       input?.detail
   );
+  const story = safeStr(input?.story);
   const attribution = safeStr(input?.source_attribution || input?.source);
   const actionPrompt = safeStr(input?.action_prompt || input?.actionPrompt);
   const warning = safeStr(input?.warning);
+  const decisionChoices = Array.isArray(input?.decision_choices)
+    ? input.decision_choices
+        .map((choice: any) => ({
+          id: safeStr(choice?.id),
+          label: safeStr(choice?.label),
+        }))
+        .filter((choice: { id: string; label: string }) => choice.id && choice.label)
+    : [];
   const support = [explanation, attribution ? `Source: ${attribution}` : ""]
     .filter(Boolean)
     .join(" ");
@@ -370,6 +388,15 @@ export function marketWisdomPairFromDailyInsight(input: any): MarketWisdomPair |
     sourceAttribution: attribution,
     actionPrompt,
     warning,
+    principle: safeStr(input?.principle),
+    explanation,
+    story,
+    caseStatus: safeStr(input?.case_status),
+    decisionPrompt: safeStr(input?.decision_prompt),
+    decisionChoices,
+    outcome: safeStr(input?.outcome),
+    mechanism: safeStr(input?.mechanism),
+    proofNextWeek: safeStr(input?.proof_next_week),
   };
 }
 

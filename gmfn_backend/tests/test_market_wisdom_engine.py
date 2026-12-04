@@ -366,3 +366,28 @@ def test_exposure_and_feedback_are_recorded(
     with engine.begin() as conn:
         count = conn.execute(text("SELECT COUNT(*) FROM market_wisdom_exposures")).scalar_one()
     assert count == 2
+
+
+def test_seeded_decision_case_exposes_optional_case_fields(
+    client,
+    override_current_user,
+    seed_clan_admin_membership,
+):
+    res = client.get("/admin/market-wisdom/entries?status=approved&limit=250")
+
+    assert res.status_code == 200
+    case = next(
+        item
+        for item in res.json()["items"]
+        if item["public_id"] == "MW-CASE-SELLER-ONE-TAP-AWAY"
+    )
+    assert case["case_status"] == "GSN pilot case study \u2014 synthetic test."
+    assert case["decision_prompt"]
+    assert [choice["id"] for choice in case["decision_choices"]] == [
+        "more-traffic",
+        "clarify-advert",
+        "repair-next-tap",
+    ]
+    assert case["outcome"]
+    assert case["mechanism"]
+    assert case["proof_next_week"]

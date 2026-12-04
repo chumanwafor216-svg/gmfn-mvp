@@ -19,6 +19,7 @@ import {
   type MerchantVerifyPublicResponse,
 } from "../lib/merchantChannel";
 import { safeCopy } from "../lib/api";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 type NoticeTone = "success" | "error";
 
@@ -238,7 +239,12 @@ export default function MerchantReleasePage() {
   const [submitting, setSubmitting] = useState(false);
   const [verifyResult, setVerifyResult] = useState<MerchantVerifyPublicResponse | null>(null);
   const [releaseResult, setReleaseResult] = useState<MerchantReleaseResponse | null>(null);
-  const [notice, setNotice] = useState<{ tone: NoticeTone; text: string } | null>(null);
+  const [notice, setLocalNotice] = useState<{ tone: NoticeTone; text: string } | null>(null);
+
+  function setNotice(next: { tone: NoticeTone; text: string } | null) {
+    setLocalNotice(next);
+    if (next) emitActionResponse(next);
+  }
   const [goodsValue, setGoodsValue] = useState("");
   const [currency, setCurrency] = useState("NGN");
   const [merchantNote, setMerchantNote] = useState("");

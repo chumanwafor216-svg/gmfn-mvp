@@ -13,6 +13,7 @@ import {
 } from "../lib/ownerShopHandles";
 import { publicShopDiariesPath, publicShopDiariesUrl } from "../lib/publicLinks";
 import { getContextualEvidencePosture } from "../lib/trustBandLanguage";
+import { emitActionError, emitActionSuccess } from "../lib/actionResponseProtocol";
 
 type NoticeTone = "success" | "error";
 
@@ -670,6 +671,9 @@ export default function CommunityShopControlPanel({
         tone: "error",
         text: "Public shop link is not connected to an active shop yet. Open Marketplace and refresh the public shop link first.",
       });
+      emitActionError(
+        "Public shop link is not connected to an active shop yet. Open Marketplace and refresh the public shop link first."
+      );
       return;
     }
 
@@ -688,6 +692,13 @@ export default function CommunityShopControlPanel({
         ? "Public shop package copied."
         : "Clipboard copy was blocked. Use Marketplace to refresh and copy the public shop link.",
     });
+    if (copied) {
+      emitActionSuccess("Public shop package copied.");
+    } else {
+      emitActionError(
+        "Clipboard copy was blocked. Use Marketplace to refresh and copy the public shop link."
+      );
+    }
   }
 
   function openPanelRoute(to: string) {

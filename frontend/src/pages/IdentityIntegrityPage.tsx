@@ -59,6 +59,7 @@ import {
 import { resolveProfileImageUrl } from "../lib/profileImage";
 import { getRealLifeTrustGuidance } from "../lib/realLifeTrustGuidance";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
+import { emitActionError, emitActionSuccess } from "../lib/actionResponseProtocol";
 import gsnConnectedGlobeMark from "../assets/identity/gsn-connected-globe-mark.jpg";
 
 const LazyQRCodeSVG = React.lazy(async () => {
@@ -3029,6 +3030,8 @@ export default function IdentityIntegrityPage() {
 
   function showNotice(tone: NoticeTone, text: string) {
     setNotice({ tone, text });
+    if (tone === "error") emitActionError(text);
+    else emitActionSuccess(text);
   }
 
   function toggleSection(key: keyof CollapseState) {

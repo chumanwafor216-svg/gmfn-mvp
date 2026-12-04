@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 import { useLocation } from "react-router-dom";
 import ExplainToggle from "../components/ExplainToggle";
 import GsnSupportContact from "../components/GsnSupportContact";
@@ -808,10 +809,15 @@ export default function PaymentInstructionsPage() {
   const [generatingInstruction, setGeneratingInstruction] =
     useState<boolean>(false);
 
-  const [notice, setNotice] = useState<{
+  const [notice, setLocalNotice] = useState<{
     tone: NoticeTone;
     text: string;
   } | null>(null);
+
+  function setNotice(next: { tone: NoticeTone; text: string } | null) {
+    setLocalNotice(next);
+    if (next) emitActionResponse(next);
+  }
 
   const [me, setMe] = useState<unknown | null>(null);
   const [currentClan, setCurrentClan] = useState<unknown | null>(null);

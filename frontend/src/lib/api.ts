@@ -9208,6 +9208,7 @@ export async function recordMarketWisdomExposure(payload: {
 }
 
 export async function sendMarketWisdomFeedback(payload: {
+  exposure_id?: number;
   public_id: string;
   action?: "shown" | "opened" | "dismissed" | "acted_on";
   clan_id?: number | string | null;

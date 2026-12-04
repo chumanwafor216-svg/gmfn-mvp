@@ -29,6 +29,7 @@ import TrustDocumentActionGuide from "../components/TrustDocumentActionGuide";
 import TrustDocumentFamilyMap from "../components/TrustDocumentFamilyMap";
 import TrustDocumentUseCases from "../components/TrustDocumentUseCases";
 import TrustSlipReaderBlock from "../components/TrustSlipReaderBlock";
+import { emitActionError, emitActionSuccess } from "../lib/actionResponseProtocol";
 import * as api from "../lib/api";
 import {
   compactDecisionPackBoundaries,
@@ -4908,6 +4909,11 @@ export default function TrustSlipPage() {
 
   function showNotice(tone: NoticeTone, text: string) {
     setNotice({ tone, text });
+    if (tone === "success") {
+      emitActionSuccess(text);
+    } else {
+      emitActionError(text);
+    }
   }
 
   function toggleSection(key: keyof CollapseState) {

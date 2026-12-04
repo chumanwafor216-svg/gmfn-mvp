@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 import { QRCodeSVG } from "qrcode.react";
 import { useLocation, useParams } from "react-router-dom";
 import { PrimaryButton, SecondaryButton, StableCtaLink, StableDisclosureSummary } from "../components/StableButton";
@@ -508,7 +509,12 @@ export default function CommunityConfirmationOutcomePage() {
   const [outcome, setOutcome] = useState<PublicOutcome | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setLocalNotice] = useState<Notice | null>(null);
+
+  function setNotice(next: Notice | null) {
+    setLocalNotice(next);
+    if (next) emitActionResponse(next);
+  }
   const [decisionBusy, setDecisionBusy] = useState("");
   const [requestStatusBusy, setRequestStatusBusy] = useState("");
   const [requestStatusNote, setRequestStatusNote] = useState("");

@@ -61,6 +61,7 @@ import {
   publicShopUpdateSocialPreviewUrl,
   publicShopUpdateUrl,
 } from "../lib/publicLinks";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 import {
   createShopGalleryCoverFromVideo,
   SHOP_GALLERY_IMAGE_UPLOAD_TARGET_BYTES,
@@ -1086,7 +1087,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
   );
   const ownerProductManageAppliedRef = useRef(false);
   const [loading, setLoading] = useState(true);
-  const [notice, setNotice] = useState<{ tone: NoticeTone; text: string } | null>(
+  const [notice, setLocalNotice] = useState<{ tone: NoticeTone; text: string } | null>(
     null
   );
   const mountedRef = useRef(false);
@@ -1286,7 +1287,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 2800);
+    const timer = window.setTimeout(() => setLocalNotice(null), 2800);
     return () => window.clearTimeout(timer);
   }, [notice]);
 
@@ -1318,7 +1319,9 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
 
 
   const showNotice = useCallback((tone: NoticeTone, text: string) => {
-    setNotice({ tone, text });
+    const next = { tone, text };
+    setLocalNotice(next);
+    emitActionResponse(next);
   }, []);
 
   const showProductFormNotice = useCallback((tone: NoticeTone, text: string) => {

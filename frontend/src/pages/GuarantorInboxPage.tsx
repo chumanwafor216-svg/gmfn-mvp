@@ -26,6 +26,7 @@ import {
   buildGsnSupportEvidencePackage,
   buildGsnSupportEvidenceShareText,
 } from "../lib/gsnSnapshotPaper";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 type FilterKey = "pending" | "approved" | "declined" | "all";
 
@@ -559,9 +560,20 @@ export default function GuarantorInboxPage() {
   const [pendingRows, setPendingRows] = useState<InboxRow[]>([]);
   const [approvedRows, setApprovedRows] = useState<InboxRow[]>([]);
   const [declinedRows, setDeclinedRows] = useState<InboxRow[]>([]);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setLocalNotice] = useState<Notice | null>(null);
   const inboxContextRef = useRef("");
   const inboxLoadSeqRef = useRef(0);
+
+  function setNotice(next: Notice | null) {
+    setLocalNotice(next);
+    if (next) {
+      emitActionResponse({
+        tone: next.tone,
+        title: next.tone === "success" ? "Decision recorded" : "Could not record decision",
+        message: next.text,
+      });
+    }
+  }
 
   useEffect(() => {
     if (routeClanId > 0) {

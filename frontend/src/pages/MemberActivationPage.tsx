@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   CardActionRow,
@@ -951,6 +952,15 @@ export default function MemberActivationPage() {
   ) {
     clearScheduledActions();
     setNotice(nextNotice);
+    emitActionResponse({
+      tone:
+        nextNotice.tone === "error"
+          ? "error"
+          : nextNotice.tone === "success"
+            ? "success"
+            : "info",
+      text: `${nextNotice.title}: ${nextNotice.message}`,
+    });
 
     if (typeof window === "undefined") return;
 

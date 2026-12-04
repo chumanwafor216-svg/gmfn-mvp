@@ -28,7 +28,11 @@ import {
   communityQrPolicyByKey,
   isCommunityQrPolicyKey,
 } from "../lib/communityQrPolicies";
-import { buildActionSuccessMessage } from "../lib/actionResponseProtocol";
+import {
+  buildActionSuccessMessage,
+  emitActionError,
+  emitActionSuccess,
+} from "../lib/actionResponseProtocol";
 import { emitWorkspaceDataChanged } from "../lib/workspaceEvents";
 
 type JoinRequestItem = {
@@ -1138,24 +1142,26 @@ export default function CommunityJoinRequestsPage() {
         reason_text: reason.text,
       })) as VoteResponse;
 
+      let successMessage: string;
       if (vote === "approve" && res?.approved_now && res?.approval_result?.gmfn_id) {
-        setSuccess(approvalSuccessText(res, "This person was accepted. Their joining details are ready to send."));
+        successMessage = approvalSuccessText(res, "This person was accepted. Their joining details are ready to send.");
+        setSuccess(successMessage);
         setActivationPack(res.approval_result || null);
         setActivationPackDetailsOpen(true);
       } else if (vote === "approve") {
-        setSuccess(approvalSuccessText(res, "Your answer was saved."));
+        successMessage = approvalSuccessText(res, "Your answer was saved.");
+        setSuccess(successMessage);
       } else if (res?.rejected_now) {
-        setSuccess(approvalSuccessText(res, "You chose not to accept this person."));
+        successMessage = approvalSuccessText(res, "You chose not to accept this person.");
+        setSuccess(successMessage);
       } else if (vote === "neutral") {
-        setSuccess(
-          approvalSuccessText(
-            res,
-            "You said you are not sure. Your reason was saved."
-          )
-        );
+        successMessage = approvalSuccessText(res, "You said you are not sure. Your reason was saved.");
+        setSuccess(successMessage);
       } else {
-        setSuccess(approvalSuccessText(res, "You chose not to accept this person."));
+        successMessage = approvalSuccessText(res, "You chose not to accept this person.");
+        setSuccess(successMessage);
       }
+      emitActionSuccess(successMessage);
 
       emitWorkspaceDataChanged({
         scope: "community-join-request",
@@ -1166,7 +1172,9 @@ export default function CommunityJoinRequestsPage() {
 
       await load();
     } catch (err: any) {
-      setError("Your answer could not be saved. Please try again.");
+      const message = "Your answer could not be saved. Please try again.";
+      setError(message);
+      emitActionError(message);
     } finally {
       setBusyId(null);
     }
@@ -1185,18 +1193,20 @@ export default function CommunityJoinRequestsPage() {
 
       const res = (await adminApproveJoinRequest(requestId)) as VoteResponse;
 
+      let successMessage: string;
       if (res?.approval_result?.gmfn_id) {
-        setSuccess(
-          approvalSuccessText(
-            res,
-            "This person was accepted. Their joining details are ready to send."
-          )
+        successMessage = approvalSuccessText(
+          res,
+          "This person was accepted. Their joining details are ready to send."
         );
+        setSuccess(successMessage);
         setActivationPack(res.approval_result || null);
         setActivationPackDetailsOpen(true);
       } else {
-        setSuccess(approvalSuccessText(res, "This person was accepted."));
+        successMessage = approvalSuccessText(res, "This person was accepted.");
+        setSuccess(successMessage);
       }
+      emitActionSuccess(successMessage);
 
       emitWorkspaceDataChanged({
         scope: "community-join-request",
@@ -1210,7 +1220,9 @@ export default function CommunityJoinRequestsPage() {
 
       await load();
     } catch (err: any) {
-      setError("This person could not be accepted. Please try again.");
+      const message = "This person could not be accepted. Please try again.";
+      setError(message);
+      emitActionError(message);
     } finally {
       setBusyId(null);
     }
@@ -1235,8 +1247,15 @@ export default function CommunityJoinRequestsPage() {
           ? "The joining message is ready. Copy it and send it to the person."
           : "This person already has an account. No new joining message is needed."
       );
+      emitActionSuccess(
+        result.activation_message
+          ? "The joining message is ready. Copy it and send it to the person."
+          : "This person already has an account. No new joining message is needed."
+      );
     } catch (err: any) {
-      setError("The joining details could not be opened. Please try again.");
+      const message = "The joining details could not be opened. Please try again.";
+      setError(message);
+      emitActionError(message);
     } finally {
       setActivationHandoffBusyId(null);
     }
@@ -1276,8 +1295,11 @@ export default function CommunityJoinRequestsPage() {
       setSuccess(
         "The private number is ready. Give it only to this person, in private."
       );
+      emitActionSuccess("The private number is ready. Give it only to this person, in private.");
     } catch (err: any) {
-      setError("The private number could not be made. Please try again.");
+      const message = "The private number could not be made. Please try again.";
+      setError(message);
+      emitActionError(message);
     } finally {
       setAssistanceBusyId(null);
     }
@@ -1314,9 +1336,16 @@ export default function CommunityJoinRequestsPage() {
           ? "Saved. Old invite links no longer work. Make a new invite."
           : "Saved."
       );
+      emitActionSuccess(
+        Number(result?.retired_invites || 0) > 0
+          ? "Saved. Old invite links no longer work. Make a new invite."
+          : "Saved."
+      );
       await load();
     } catch (err: any) {
-      setError("This choice could not be saved. Please try again.");
+      const message = "This choice could not be saved. Please try again.";
+      setError(message);
+      emitActionError(message);
     } finally {
       setAdmissionSaving(false);
     }

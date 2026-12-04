@@ -24,6 +24,7 @@ import {
   publicShopShareUrl,
   publicShopSocialPreviewUrl,
 } from '../lib/publicLinks';
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 function errorMessage(error: any): string {
   const detail = error?.detail || error?.response?.detail;
@@ -116,9 +117,19 @@ export default function PublicDiscoveryControlPage() {
           ? "This product is now published for wider discovery."
           : `This product is now ${state}. Its direct shop link was not changed.`
       );
+      emitActionResponse({
+        tone: "success",
+        title: state === "published" ? "Published" : "Discovery updated",
+        message:
+          state === "published"
+            ? "People outside your communities can now find this product."
+            : `This product is now ${state}.`,
+      });
       await load();
     } catch (caught) {
-      setError(errorMessage(caught));
+      const message = errorMessage(caught);
+      setError(message);
+      emitActionResponse({ tone: "error", title: "Could not update discovery", message });
     } finally {
       setBusyProductId(null);
     }
@@ -204,6 +215,13 @@ export default function PublicDiscoveryControlPage() {
               onResult={(tone, text) => {
                 setError(tone === 'error' ? text : '');
                 setSuccess(tone === 'success' ? text : '');
+                if (tone === "success" || tone === "error") {
+                  emitActionResponse({
+                    tone,
+                    title: tone === "success" ? "Link ready" : "Could not share link",
+                    message: text,
+                  });
+                }
               }}
             />
           </div>
@@ -226,6 +244,13 @@ export default function PublicDiscoveryControlPage() {
               onResult={(tone, text) => {
                 setError(tone === 'error' ? text : '');
                 setSuccess(tone === 'success' ? text : '');
+                if (tone === "success" || tone === "error") {
+                  emitActionResponse({
+                    tone,
+                    title: tone === "success" ? "Link ready" : "Could not share link",
+                    message: text,
+                  });
+                }
               }}
             />
           </div>

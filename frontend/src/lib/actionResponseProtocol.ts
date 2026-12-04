@@ -2,8 +2,53 @@ export type ActionResponseTone = "success" | "error" | "info";
 
 export type ActionResponse = {
   tone: ActionResponseTone;
-  text: string;
+  text?: string;
+  message?: string;
+  title?: string;
 };
+
+export const GSN_ACTION_RESPONSE_EVENT = "gsn:action-response";
+
+export type ActionResponseEventDetail = ActionResponse & {
+  id?: string;
+  title?: string;
+};
+
+export function emitActionResponse(
+  response: ActionResponse,
+  options?: Pick<ActionResponseEventDetail, "id" | "title">
+): void {
+  if (typeof window === "undefined") return;
+
+  const text = clean(response.text ?? response.message);
+  if (!text) return;
+
+  window.dispatchEvent(
+    new CustomEvent<ActionResponseEventDetail>(GSN_ACTION_RESPONSE_EVENT, {
+      detail: {
+        tone: response.tone,
+        text,
+        ...(response.title ? { title: clean(response.title) } : {}),
+        ...(options?.id ? { id: options.id } : {}),
+        ...(options?.title ? { title: options.title } : {}),
+      },
+    })
+  );
+}
+
+export function emitActionSuccess(
+  text: string,
+  options?: Pick<ActionResponseEventDetail, "id" | "title">
+): void {
+  emitActionResponse({ tone: "success", text }, options);
+}
+
+export function emitActionError(
+  text: string,
+  options?: Pick<ActionResponseEventDetail, "id" | "title">
+): void {
+  emitActionResponse({ tone: "error", text }, options);
+}
 
 function clean(value: unknown): string {
   return String(value ?? "").trim();

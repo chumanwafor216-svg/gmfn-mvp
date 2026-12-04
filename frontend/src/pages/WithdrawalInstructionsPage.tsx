@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 import { useLocation, useNavigate } from "react-router-dom";
 import GsnSupportContact from "../components/GsnSupportContact";
 import PageTopNav from "../components/PageTopNav";
@@ -756,7 +757,7 @@ export default function WithdrawalInstructionsPage() {
   const [savingDestination, setSavingDestination] = useState(false);
   const [submittingWithdrawal, setSubmittingWithdrawal] = useState(false);
 
-  const [notice, setNotice] = useState<{
+  const [notice, setLocalNotice] = useState<{
     tone: NoticeTone;
     text: string;
   } | null>(null);
@@ -764,6 +765,11 @@ export default function WithdrawalInstructionsPage() {
     tone: NoticeTone;
     text: string;
   } | null>(null);
+
+  function setNotice(next: { tone: NoticeTone; text: string } | null) {
+    setLocalNotice(next);
+    if (next) emitActionResponse(next);
+  }
 
   const [me, setMe] = useState<unknown | null>(null);
   const [currentClan, setCurrentClan] = useState<unknown | null>(null);

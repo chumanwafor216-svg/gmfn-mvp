@@ -50,6 +50,7 @@ import {
   rememberShopProductMedia,
 } from "../lib/shopProductMediaCache";
 import { structuredErrorMessage } from "../lib/structuredErrors";
+import { emitActionError, emitActionSuccess } from "../lib/actionResponseProtocol";
 import {
   SPOTLIGHT_MAX_IMAGE_BYTES,
   SPOTLIGHT_MAX_VIDEO_BYTES,
@@ -966,6 +967,8 @@ export default function VaultControlPage() {
 
   function showNotice(tone: NoticeTone, text: string) {
     setNotice({ tone, text });
+    if (tone === "error") emitActionError(text);
+    else emitActionSuccess(text);
   }
 
   const vaultFeatureCommunityId = Number(shop?.clan_id || selectedClanId || 0);

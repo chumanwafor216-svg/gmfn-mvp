@@ -9,6 +9,7 @@ import { GsnLegacyIcon } from "./GsnLegacyIcon";
 import ProtectedVoiceNotePlayer from "./ProtectedVoiceNotePlayer";
 import { PrimaryButton } from "./StableButton";
 import VoiceNoteRecorder from "./VoiceNoteRecorder";
+import { emitActionError, emitActionSuccess } from "../lib/actionResponseProtocol";
 
 type DemandResponsePanelProps = {
   requestId: number;
@@ -158,14 +159,17 @@ export default function DemandResponsePanel({
   async function send() {
     if (voiceRecording) {
       setError("Tap Stop and wait for Voice note ready before sending your reply.");
+      emitActionError("Tap Stop and wait for Voice note ready before sending your reply.");
       return;
     }
     if (!text.trim() && !voice) {
       setError("Add a short message or voice note.");
+      emitActionError("Add a short message or voice note.");
       return;
     }
     if (isOwner && !recipientUserId) {
       setError("Choose the member you are replying to.");
+      emitActionError("Choose the member you are replying to.");
       return;
     }
 
@@ -186,8 +190,11 @@ export default function DemandResponsePanel({
       setVoice(null);
       setShowPhoto(true);
       await load();
+      emitActionSuccess("Reply sent.");
     } catch (err: any) {
-      setError(String(err?.message || "Reply could not be sent."));
+      const message = String(err?.message || "Reply could not be sent.");
+      setError(message);
+      emitActionError(message);
     } finally {
       setSending(false);
     }

@@ -30,6 +30,7 @@ import {
   buildGsnInviteLinkPackage,
 } from "../lib/gsnSnapshotPaper";
 import { normalizedJoinInviteUrl } from "../lib/joinLinks";
+import { emitActionError, emitActionSuccess } from "../lib/actionResponseProtocol";
 
 type FirstCircleContact = {
   id: string;
@@ -1748,6 +1749,8 @@ export default function BuildFirstCirclePage() {
 
   function showNotice(tone: NoticeTone, text: string) {
     setNotice({ tone, text });
+    if (tone === "error") emitActionError(text);
+    else emitActionSuccess(text);
   }
 
   function blockCommunityDomainInviteUntilIdentityReady(): boolean {

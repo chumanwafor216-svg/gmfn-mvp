@@ -24,6 +24,7 @@ import {
 } from "../lib/appBadge";
 
 import GsnPersonalAssistant from '../components/GsnPersonalAssistant';
+import ActionResponseLayer from "../components/ActionResponseLayer";
 
 type NavLinkItem = {
   label: string;
@@ -3100,6 +3101,8 @@ export default function AppLayout({ initialAuthContext }: AppLayoutProps) {
         memberKey={myGmfnId || String(initialAuthContext?.me?.id || ")}
         */ memberRole={myClanRole || myRole || 'member'}
       />
+
+      <ActionResponseLayer />
 
       {showMobileBottomRail ? (
         <nav

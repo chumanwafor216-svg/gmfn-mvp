@@ -68,6 +68,7 @@ import {
   identityEvidenceStageWord,
 } from "../lib/identityEvidenceCompletion";
 import { revealElementWithoutJump } from "../lib/mobileRevealStability";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 const TrustPassportDocumentLane = lazy(
   () => import("./trustScore/TrustPassportDocumentLane")
@@ -1488,10 +1489,26 @@ export default function TrustScorePage() {
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [notice, setNotice] = useState<{
+  const [notice, setLocalNotice] = useState<{
     tone: NoticeTone;
     text: string;
   } | null>(null);
+
+  function setNotice(
+    next: React.SetStateAction<{ tone: NoticeTone; text: string } | null>
+  ) {
+    setLocalNotice((previous) => {
+      const resolved = typeof next === "function" ? next(previous) : next;
+      if (resolved) {
+        emitActionResponse({
+          tone: resolved.tone,
+          title: resolved.tone === "success" ? "Trust update" : "Trust action needs attention",
+          text: resolved.text,
+        });
+      }
+      return resolved;
+    });
+  }
   const [activeTrustPassportLane, setActiveTrustPassportLane] =
     useState<TrustPassportLaneKey>(() => trustPassportLaneFromLocation(location));
   const [showIdentityCompletionPaths, setShowIdentityCompletionPaths] =

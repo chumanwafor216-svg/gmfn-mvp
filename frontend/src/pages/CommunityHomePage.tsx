@@ -27,6 +27,7 @@ import { revealElementWithoutJump } from "../lib/mobileRevealStability";
 import { isCompactAppViewport } from "../lib/responsiveLayout";
 import { gsnGovernanceErrorMessage } from "../lib/structuredErrors";
 import { getRealLifeTrustGuidance } from "../lib/realLifeTrustGuidance";
+import { emitActionError, emitActionSuccess } from "../lib/actionResponseProtocol";
 import communityFallbackImage from "../assets/dashboard/dashboard-demand-market.jpg";
 import {
   getPoolMe,
@@ -2914,6 +2915,11 @@ export default function CommunityHomePage() {
   }
   function showNotice(tone: NoticeTone, text: string) {
     setNotice({ tone, text });
+    if (tone === "success") {
+      emitActionSuccess(text);
+    } else {
+      emitActionError(text);
+    }
   }
 
   function openCommunityWhatsAppContact(event: React.SyntheticEvent<HTMLElement>) {

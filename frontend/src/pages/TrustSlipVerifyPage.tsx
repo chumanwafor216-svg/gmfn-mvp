@@ -33,6 +33,7 @@ import {
   type VerifyBannerTone,
 } from "./trustSlipVerify/trustSlipVerifyData";
 import { buildTrustSlipVerifyViewModel } from "./trustSlipVerify/trustSlipVerifyViewModel";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 const TrustSlipVerifyPublicPaper = React.lazy(
   () => import("./trustSlipVerify/TrustSlipVerifyPublicPaper")
@@ -300,10 +301,21 @@ export default function TrustSlipVerifyPage() {
   });
 
   const [loading, setLoading] = useState(true);
-  const [notice, setNotice] = useState<{
+  const [notice, setLocalNotice] = useState<{
     tone: NoticeTone;
     text: string;
   } | null>(null);
+
+  function setNotice(next: { tone: NoticeTone; text: string } | null) {
+    setLocalNotice(next);
+    if (next) {
+      emitActionResponse({
+        tone: next.tone,
+        title: next.tone === "success" ? "TrustSlip updated" : "TrustSlip action needs attention",
+        message: next.text,
+      });
+    }
+  }
 
   const [me, setMe] = useState<any>(null);
   const [currentClan, setCurrentClan] = useState<any>(null);

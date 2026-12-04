@@ -117,7 +117,57 @@ LEGACY_INSIGHTS: List[str] = [
     "People support traders who honour commitments.",
 ]
 
+LEGACY_ONE_TAP_AWAY_STORY = (
+    "Listen carefully. Never bring a crowd to a door your own people cannot open.\n\n"
+    "The afternoon before the next pilot, a test buyer found a public beans offer from a seller they had never met. "
+    "They chose a quantity, entered their area and sent an enquiry.\n\n"
+    "The seller's phone lit up.\n\n"
+    "One tap should have opened the buyer's request. Instead, it left the seller on the notifications page. "
+    "The enquiry was inside GSN. The seller could not reach it from the alert.\n\n"
+    "Until then, the team had been thinking about more posts, more views and more buyers. Now they had watched one buyer do everything the next advert would ask of them. "
+    "The seller was ready to look. The information was already there. The opportunity stalled between the alert and the screen.\n\n"
+    "One afternoon remained. Where would you spend it?"
+)
+
 SEED_WISDOM_ENTRIES: List[Dict[str, Any]] = [
+    {
+        "public_id": "MW-CASE-SELLER-ONE-TAP-AWAY",
+        "title": "The Door You Cannot Open",
+        "principle": "Fix the step blocking the next required action before paying to send more people through it.",
+        "short_message": "Repair the blocked next step before buying more traffic.",
+        "explanation": "The correct seller received the beans enquiry, but the notification opened the wrong screen. More traffic would have sent more buyers into the same broken handoff.",
+        "story": LEGACY_ONE_TAP_AWAY_STORY,
+        "business_application": "Trace one promotion from the first click to the person who must act next. Fix the first point where someone gets stuck.",
+        "community_application": "When a member reports a blocked step, test the handoff before asking more people to use it.",
+        "leadership_application": "Use evidence from the next required action before expanding a pilot.",
+        "action_prompt": "Trace one promotion today. Record the first stuck point and test one repair there.",
+        "warning": "This is a synthetic local pilot case. It proves the test handoff, not real buyer behaviour, seller response, or completed sales.",
+        "when_to_apply": "Use when attention, enquiries, or referrals are increasing but the next actor cannot complete the required step.",
+        "when_not_to_apply": "Do not treat a working local test as proof of demand, profit, or willingness to pay.",
+        "case_status": "GSN pilot case study \u2014 synthetic test.",
+        "decision_prompt": "You have one afternoon before the next pilot. Which do you do first: test more traffic to see how often the problem occurs, clarify the buyer-facing advert, or repair the seller\u2019s next tap? What evidence would change your mind?",
+        "decision_choices": [
+            {"id": "more-traffic", "label": "Test more traffic."},
+            {"id": "clarify-advert", "label": "Clarify the buyer-facing advert."},
+            {"id": "repair-next-tap", "label": "Repair the seller\u2019s next tap."},
+        ],
+        "outcome": "The team fixed the notification route. On the local rerun, the seller opened the exact enquiry. The handoff worked in the test setup, but real buyer behaviour, seller response, and completed sales remained unproven.",
+        "mechanism": "The blocked step was the seller\u2019s next required action. Repairing that handoff made the existing enquiry usable; buying more reach would not have repaired it.",
+        "proof_next_week": "Trace one new promotion from first click to the next person who must act. Check whether someone new can pass the repaired step unaided.",
+        "category": "Legacy",
+        "subcategory": "decision-case",
+        "behaviour_tags": ["decision", "handoff", "pilot", "evidence"],
+        "context_tags": ["marketplace", "spotlight", "seller", "pilot"],
+        "audience_tags": ["merchant", "founder", "leader"],
+        "related_gsn_modules": ["Spotlight", "Marketplace", "DemandBox", "Shop Control"],
+        "source_type": "general_practical_wisdom",
+        "source_title": "GSN local Route 3 integrated browser test",
+        "source_note": "Synthetic local test case. The rerun verified the notification handoff only; it did not test real buyers, seller response, completed sales, or payment.",
+        "evidence_level": "local_test",
+        "confidence_level": "high",
+        "ethical_risk_level": "low",
+        "sensitivity_level": "low",
+    },
     {
         "public_id": "MW-SEED-TRUST-001",
         "title": "Make Trust Readable",
@@ -784,9 +834,16 @@ def public_market_wisdom_entry(entry: MarketWisdomEntry, *, why_selected: Option
         "short_message": text,
         "text": text,
         "explanation": entry.explanation,
+        "story": entry.story,
         "why_it_may_matter_now": why_selected or entry.when_to_apply,
         "action_prompt": entry.action_prompt,
         "warning": entry.warning,
+        "case_status": entry.case_status,
+        "decision_prompt": entry.decision_prompt,
+        "decision_choices": _read_json_choices(entry.decision_choices_json),
+        "outcome": entry.outcome,
+        "mechanism": entry.mechanism,
+        "proof_next_week": entry.proof_next_week,
         "category": entry.category,
         "subcategory": entry.subcategory,
         "source_attribution": attribution,
@@ -846,6 +903,37 @@ def _safe_json_dict(value: Any) -> Dict[str, Any]:
     except Exception:
         return {}
     return raw if isinstance(raw, dict) else {}
+
+
+def _json_choices(value: Any) -> str:
+    if not isinstance(value, list):
+        return "[]"
+    choices = []
+    for item in value:
+        if not isinstance(item, dict):
+            continue
+        choice_id = _safe_str(item.get("id"))
+        label = _safe_str(item.get("label"))
+        if choice_id and label:
+            choices.append({"id": choice_id, "label": label})
+    return json.dumps(choices, ensure_ascii=True, sort_keys=True)
+
+
+def _read_json_choices(value: Any) -> List[Dict[str, str]]:
+    text = _safe_str(value)
+    if not text:
+        return []
+    try:
+        raw = json.loads(text)
+    except Exception:
+        return []
+    if not isinstance(raw, list):
+        return []
+    return [
+        {"id": _safe_str(item.get("id")), "label": _safe_str(item.get("label"))}
+        for item in raw
+        if isinstance(item, dict) and _safe_str(item.get("id")) and _safe_str(item.get("label"))
+    ]
 
 
 def _find_or_create_source(db: Session, payload: Dict[str, Any]) -> Optional[MarketWisdomSource]:
@@ -990,6 +1078,7 @@ def create_market_wisdom_entry(
         principle=_safe_str(payload.get("principle")),
         short_message=_safe_str(payload.get("short_message")),
         explanation=_safe_str(payload.get("explanation")) or None,
+        story=_safe_str(payload.get("story")) or None,
         business_application=_safe_str(payload.get("business_application")) or None,
         community_application=_safe_str(payload.get("community_application")) or None,
         leadership_application=_safe_str(payload.get("leadership_application")) or None,
@@ -997,6 +1086,12 @@ def create_market_wisdom_entry(
         warning=_safe_str(payload.get("warning")) or None,
         when_to_apply=_safe_str(payload.get("when_to_apply")) or None,
         when_not_to_apply=_safe_str(payload.get("when_not_to_apply")) or None,
+        case_status=_safe_str(payload.get("case_status")) or None,
+        decision_prompt=_safe_str(payload.get("decision_prompt")) or None,
+        decision_choices_json=_json_choices(payload.get("decision_choices")),
+        outcome=_safe_str(payload.get("outcome")) or None,
+        mechanism=_safe_str(payload.get("mechanism")) or None,
+        proof_next_week=_safe_str(payload.get("proof_next_week")) or None,
         category=_safe_str(payload.get("category")) or "General",
         subcategory=_safe_str(payload.get("subcategory")) or None,
         behaviour_tags_json=_json_list(payload.get("behaviour_tags")),
@@ -1106,7 +1201,8 @@ def get_daily_market_wisdom(db: Optional[Session] = None) -> Dict[str, Any]:
     if not entries:
         return _legacy_daily_market_wisdom()
 
-    entry = entries[_today_seed() % len(entries)]
+    decision_cases = [entry for entry in entries if _safe_str(entry.case_status)]
+    entry = decision_cases[0] if decision_cases else entries[_today_seed() % len(entries)]
     public = public_market_wisdom_entry(entry)
     return {
         "date": _now().strftime("%Y-%m-%d"),
@@ -1155,6 +1251,7 @@ def update_market_wisdom_entry(
         "principle",
         "short_message",
         "explanation",
+        "story",
         "business_application",
         "community_application",
         "leadership_application",
@@ -1162,6 +1259,11 @@ def update_market_wisdom_entry(
         "warning",
         "when_to_apply",
         "when_not_to_apply",
+        "case_status",
+        "decision_prompt",
+        "outcome",
+        "mechanism",
+        "proof_next_week",
         "category",
         "subcategory",
         "source_type",
@@ -1182,6 +1284,8 @@ def update_market_wisdom_entry(
     for field in ("behaviour_tags", "context_tags", "audience_tags", "related_gsn_modules"):
         if field in payload:
             merged[field] = payload.get(field)
+    if "decision_choices" in payload:
+        merged["decision_choices"] = payload.get("decision_choices")
 
     validation = validate_market_wisdom_payload(db, merged, exclude_public_id=public_id)
     if not validation.get("ok"):
@@ -1190,6 +1294,9 @@ def update_market_wisdom_entry(
     for field in editable_fields:
         if field in payload:
             setattr(entry, field, _safe_str(payload.get(field)) or None)
+    if "decision_choices" in payload:
+        entry.decision_choices_json = _json_choices(payload.get("decision_choices"))
+
     for field, column in (
         ("behaviour_tags", "behaviour_tags_json"),
         ("context_tags", "context_tags_json"),
@@ -1394,6 +1501,8 @@ def recommend_market_wisdom(
                 value += 8
         if entry.id in exposed_ids:
             value -= 20
+        if _safe_str(entry.case_status):
+            value += 12
         if _safe_str(entry.ethical_risk_level) == "low":
             value += 2
         return value

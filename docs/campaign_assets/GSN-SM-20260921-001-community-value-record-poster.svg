@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" role="img" aria-labelledby="title desc">
+  <title id="title">GSN campaign poster - community value needs a record</title>
+  <desc id="desc">A navy and gold GSN campaign poster reading: Your community creates value every day. Does the record survive?</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#061827"/>
+      <stop offset="0.55" stop-color="#08233A"/>
+      <stop offset="1" stop-color="#0B2D4A"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="34%" r="58%">
+      <stop offset="0" stop-color="#F2C766" stop-opacity="0.22"/>
+      <stop offset="0.46" stop-color="#D6AA45" stop-opacity="0.09"/>
+      <stop offset="1" stop-color="#061827" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#020B13" flood-opacity="0.38"/>
+    </filter>
+  </defs>
+
+  <rect width="1080" height="1350" fill="url(#bg)"/>
+  <rect width="1080" height="1350" fill="url(#glow)"/>
+
+  <g opacity="0.36" stroke="#F2C766" stroke-width="2" fill="none">
+    <path d="M126 285 C302 140, 520 118, 720 235 S1000 425, 928 638"/>
+    <path d="M166 965 C305 805, 512 780, 704 880 S943 1045, 955 1190"/>
+    <path d="M276 625 C420 510, 632 502, 804 618"/>
+  </g>
+
+  <g fill="#F2C766" opacity="0.88">
+    <circle cx="172" cy="306" r="8"/>
+    <circle cx="382" cy="176" r="7"/>
+    <circle cx="686" cy="220" r="9"/>
+    <circle cx="914" cy="444" r="7"/>
+    <circle cx="282" cy="895" r="8"/>
+    <circle cx="694" cy="875" r="7"/>
+    <circle cx="940" cy="1168" r="8"/>
+  </g>
+
+  <g transform="translate(72 72)">
+    <circle cx="50" cy="50" r="48" fill="none" stroke="#D6AA45" stroke-width="4"/>
+    <circle cx="50" cy="50" r="34" fill="#F2C766" opacity="0.16"/>
+    <text x="50" y="61" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="31" font-weight="800" fill="#F7FAFF">GSN</text>
+    <text x="122" y="45" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="760" fill="#F7FAFF">Global Support Network</text>
+    <text x="122" y="82" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="500" fill="#F2C766">Community value, carried forward.</text>
+  </g>
+
+  <g filter="url(#softShadow)">
+    <rect x="74" y="210" width="932" height="772" rx="38" fill="#F7FAFF" opacity="0.965"/>
+    <rect x="96" y="232" width="888" height="728" rx="28" fill="none" stroke="#D6AA45" stroke-width="3" opacity="0.75"/>
+  </g>
+
+  <text x="134" y="330" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="780" letter-spacing="3" fill="#D6AA45">COMMUNITY PILOT INVITATION</text>
+
+  <text x="134" y="444" font-family="Inter, Arial, sans-serif" font-size="82" font-weight="850" fill="#07172C">
+    <tspan x="134" dy="0">Your community</tspan>
+    <tspan x="134" dy="92">creates value</tspan>
+    <tspan x="134" dy="92">every day.</tspan>
+  </text>
+
+  <text x="134" y="762" font-family="Inter, Arial, sans-serif" font-size="61" font-weight="800" fill="#0B2D4A">
+    <tspan x="134" dy="0">Does the record</tspan>
+    <tspan x="134" dy="72">survive?</tspan>
+  </text>
+
+  <rect x="134" y="866" width="812" height="2" fill="#D6AA45" opacity="0.8"/>
+
+  <text x="134" y="923" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="560" fill="#324154">
+    <tspan x="134" dy="0">GSN helps organised communities preserve useful</tspan>
+    <tspan x="134" dy="43">evidence of membership, contribution, support</tspan>
+    <tspan x="134" dy="43">and opportunity.</tspan>
+  </text>
+
+  <g transform="translate(86 1044)">
+    <rect x="0" y="0" width="908" height="174" rx="32" fill="#061827" stroke="#D6AA45" stroke-width="3"/>
+    <text x="48" y="64" font-family="Inter, Arial, sans-serif" font-size="34" font-weight="800" fill="#F2C766">Explore a community pilot</text>
+    <text x="48" y="119" font-family="Inter, Arial, sans-serif" font-size="42" font-weight="850" fill="#FFFFFF">globalsupportnetwork.org/pilot/</text>
+  </g>
+
+  <g transform="translate(86 1246)">
+    <text x="0" y="0" font-family="Inter, Arial, sans-serif" font-size="23" font-weight="600" fill="#F7FAFF" opacity="0.82">GSN-SM-20260921-001</text>
+    <text x="906" y="0" text-anchor="end" font-family="Inter, Arial, sans-serif" font-size="23" font-weight="600" fill="#F2C766">Founder review draft</text>
+  </g>
+</svg>

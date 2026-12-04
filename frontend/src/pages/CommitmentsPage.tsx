@@ -7,6 +7,7 @@ import {
   StableDisclosureSummary,
 } from "../components/StableButton";
 import { APP_ROUTES } from "../lib/appRoutes";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 import {
   acceptParticipantRoscaInvitation,
   activateParticipantRoscaRun,
@@ -266,7 +267,8 @@ export default function CommitmentsPage() {
   const [me, setMe] = useState<any>(null);
   const [runs, setRuns] = useState<ParticipantRoscaRunOut[]>([]);
   const [loading, setLoading] = useState(true);
-  const [notice, setNotice] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
+  type CommitmentNotice = { tone: "success" | "error" | "info"; text: string };
+  const [notice, setLocalNotice] = useState<CommitmentNotice | null>(null);
   const [focusCount, setFocusCount] = useState(0);
   const [isCompact, setIsCompact] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth <= 980 : false
@@ -287,6 +289,11 @@ export default function CommitmentsPage() {
   });
   const [invite, setInvite] = useState({ gsnId: "", rotation: "1" });
   const [contributionDraft, setContributionDraft] = useState<Record<number, string>>({});
+
+  function setNotice(next: CommitmentNotice | null) {
+    setLocalNotice(next);
+    if (next) emitActionResponse(next);
+  }
 
   const userId = me?.id ? Number(me.id) : null;
 

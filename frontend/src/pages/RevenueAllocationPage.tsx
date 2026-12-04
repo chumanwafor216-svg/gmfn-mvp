@@ -16,6 +16,7 @@ import {
   getSelectedClanId,
   safeCopy,
 } from "../lib/api";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 import { resolveCtaTarget, type CtaIntent } from "../lib/ctaTargets";
 import { buildGsnSnapshotPaper } from "../lib/gsnSnapshotPaper";
 
@@ -517,9 +518,20 @@ export default function RevenueAllocationPage() {
   });
 
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ tone: NoticeTone; text: string } | null>(
+  const [notice, setLocalNotice] = useState<{ tone: NoticeTone; text: string } | null>(
     null
   );
+
+  function setNotice(next: { tone: NoticeTone; text: string } | null) {
+    setLocalNotice(next);
+    if (next) {
+      emitActionResponse({
+        tone: next.tone,
+        title: next.tone === "success" ? "Revenue update" : "Revenue action needs attention",
+        text: next.text,
+      });
+    }
+  }
 
   const [me, setMe] = useState<any>(null);
   const [currentClan, setCurrentClan] = useState<any>(null);

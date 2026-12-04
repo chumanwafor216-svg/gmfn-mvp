@@ -38,6 +38,7 @@ import {
 import { useLocation, useNavigate } from "react-router-dom";
 import { StableButton, StableCtaLink } from "../components/StableButton";
 import { StableDisclosureSummary } from "../components/StableButton";
+import { emitActionError, emitActionSuccess } from "../lib/actionResponseProtocol";
 import {
   addLoanGuarantorRequest,
   cancelLoanRequest,
@@ -5250,6 +5251,11 @@ export default function MarketplacePage() {
 
   const showNotice = useCallback((tone: NoticeTone, text: string) => {
     setNotice({ tone, text });
+    if (tone === "success") {
+      emitActionSuccess(text);
+    } else {
+      emitActionError(text);
+    }
   }, []);
 
   const loadMarketplaceNotices = useCallback(async (background = false) => {

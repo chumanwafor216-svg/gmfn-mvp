@@ -50,6 +50,7 @@ import {
   brandSectionLabel,
   gmfnBrand,
 } from "../styles/gmfnBrand";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 type NoticeTone = "success" | "error" | "info";
 type Notice = { tone: NoticeTone; text: string } | null;
@@ -504,7 +505,7 @@ function PhonePaidPromotionStage({
 export default function SubscriptionSpotlightPage() {
   const [loading, setLoading] = useState(true);
   const [isCompact, setIsCompact] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
+  const [notice, setLocalNotice] = useState<Notice>(null);
   const [me, setMe] = useState<any>(null);
   const [identityBlocked, setIdentityBlocked] = useState(false);
   const [shop, setShop] = useState<ShopRecord | null>(null);
@@ -564,7 +565,7 @@ export default function SubscriptionSpotlightPage() {
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 3600);
+    const timer = window.setTimeout(() => setLocalNotice(null), 3600);
     return () => window.clearTimeout(timer);
   }, [notice]);
 
@@ -589,7 +590,9 @@ export default function SubscriptionSpotlightPage() {
   }, [videoFile]);
 
   function showNotice(tone: NoticeTone, text: string) {
-    setNotice({ tone, text });
+    const next = { tone, text };
+    setLocalNotice(next);
+    emitActionResponse(next);
   }
 
   function canApplyLoad(seq: number): boolean {

@@ -26,6 +26,7 @@ import {
   safeCopy,
 } from "../lib/api";
 import { publicFrontendUrl } from "../lib/publicLinks";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 type CommunityMemberCredential = {
   community_name?: string | null;
@@ -350,7 +351,9 @@ export default function CommunityMemberVerifyPage() {
     if (!cleanCommunityKey || !cleanMemberKey) {
       setCredential(null);
       setCopied("");
-      setError("Community ID and member GSN ID are required.");
+      const message = "Community ID and member GSN ID are required.";
+      setError(message);
+      emitActionResponse({ tone: "error", title: "Check not completed", text: message });
       setLoading(false);
       return;
     }
@@ -379,7 +382,9 @@ export default function CommunityMemberVerifyPage() {
         return;
       }
       setCredential(null);
-      setError(publicVerificationErrorMessage(err));
+      const message = publicVerificationErrorMessage(err);
+      setError(message);
+      emitActionResponse({ tone: "error", title: "Check not completed", text: message });
     } finally {
       if (
         credentialLoadSeqRef.current === loadSeq &&
@@ -403,7 +408,15 @@ export default function CommunityMemberVerifyPage() {
 
   async function copyLink() {
     const ok = await safeCopy(publicLink);
-    setCopied(ok ? "Credential link copied." : "Copy failed. You can copy the browser address.");
+    const message = ok
+      ? "Credential link copied."
+      : "Copy failed. You can copy the browser address.";
+    setCopied(message);
+    emitActionResponse({
+      tone: ok ? "success" : "error",
+      title: ok ? "Copied" : "Copy failed",
+      text: message,
+    });
   }
 
   function credentialActions(compact = false) {

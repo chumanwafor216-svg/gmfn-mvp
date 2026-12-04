@@ -3,6 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import GSNBrandMark from "../components/GSNBrandMark";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
+import { emitActionError, emitActionSuccess } from "../lib/actionResponseProtocol";
 
 import { GsnRealisticIcon, type Gsn3DIconKey } from "../components/GsnRealisticIcon";
 import PublicShopPhotoHero from "../components/shop/PublicShopPhotoHero";
@@ -2051,7 +2052,7 @@ export default function ShopGalleryPage() {
   const [publicShopVerification, setPublicShopVerification] = useState<
     Record<string, any> | null
   >(null);
-  const [notice, setNotice] = useState<{ tone: NoticeTone; text: string } | null>(
+  const [notice, setLocalNotice] = useState<{ tone: NoticeTone; text: string } | null>(
     null
   );
   const [shopFollowState, setShopFollowState] = useState<ShopFollowState>({
@@ -2071,6 +2072,16 @@ export default function ShopGalleryPage() {
   const [shopVerificationQrOpen, setShopVerificationQrOpen] = useState(false);
   const [shopOptionsOpen, setShopOptionsOpen] = useState(false);
   const [shopMoreOpen, setShopMoreOpen] = useState(true);
+
+  function setNotice(next: { tone: NoticeTone; text: string } | null) {
+    setLocalNotice(next);
+    if (!next) return;
+    if (next.tone === "success") {
+      emitActionSuccess(next.text);
+    } else {
+      emitActionError(next.text);
+    }
+  }
   const [spotlightInformationOpen, setSpotlightInformationOpen] =
     useState<boolean>(() => {
       if (typeof window === "undefined") return true;

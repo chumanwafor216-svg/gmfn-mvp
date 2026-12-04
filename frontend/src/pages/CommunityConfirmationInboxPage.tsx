@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 import { useLocation, useNavigate } from "react-router-dom";
 import CommunityProofPanel from "../components/CommunityProofPanel";
 import {
@@ -833,7 +834,12 @@ function CommunityConfirmationInboxPage() {
   const [reviewCasesLoading, setReviewCasesLoading] = useState(true);
   const [settings, setSettings] = useState<ContactSetting[]>([]);
   const [settingsLoading, setSettingsLoading] = useState(true);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setLocalNotice] = useState<Notice | null>(null);
+
+  function setNotice(next: Notice | null) {
+    setLocalNotice(next);
+    if (next) emitActionResponse(next);
+  }
   const [busyKey, setBusyKey] = useState("");
   const [communityVerificationTask, setCommunityVerificationTask] =
     useState<CommunityVerificationTask | null>(null);

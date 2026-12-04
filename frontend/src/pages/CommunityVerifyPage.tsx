@@ -34,6 +34,7 @@ import {
 } from "../lib/api";
 import { buildGsnCommunityVerifyLinkMessage } from "../lib/gsnSnapshotPaper";
 import { publicFrontendUrl } from "../lib/publicLinks";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 type CommunityVerifyRecord = {
   community_name?: string | null;
@@ -382,7 +383,7 @@ export default function CommunityVerifyPage() {
   const [record, setRecord] = useState<CommunityVerifyRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setLocalNotice] = useState<Notice | null>(null);
   const [requestingConfirmation, setRequestingConfirmation] = useState(false);
   const [communityFollowState, setCommunityFollowState] =
     useState<CommunityFollowState>({
@@ -400,6 +401,10 @@ export default function CommunityVerifyPage() {
   const keyText = safeStr(communityKey);
   const verifyContextKey = `${keyText}:${firstTruthy(record?.community_id)}`;
   verifyContextRef.current = verifyContextKey;
+  function setNotice(next: Notice | null) {
+    setLocalNotice(next);
+    if (next) emitActionResponse(next);
+  }
   const publicLink = useMemo(
     () => publicFrontendUrl(`/verify/community/${encodeURIComponent(keyText)}`),
     [keyText]

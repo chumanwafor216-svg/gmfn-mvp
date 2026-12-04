@@ -1,0 +1,313 @@
+gmfn_backend\app\api\routes\admin.py
+  GET /admin/community-ownership/lookup auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /admin/community-ownership/reconcile auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /admin/community-steward-setup auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /admin/community-lifecycle auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /admin/community-domain-ownership/reconcile auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /admin/community-domain-lifecycle auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\admin_evidence_trustwhy.py
+  GET /admin/evidence/trust-why/{user_id}.json auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\admin_reconcile.py
+  POST /admin/reconcile/{clan_id} auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\admin_trust_events.py
+  GET /admin/trust/why/{user_id} auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\admin_trust_manual.py
+  POST /admin/trust-events/manual auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\admin_trust_why.py
+  GET /admin/trust/why/{user_id} auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\analytics.py
+  GET /analytics/clans/{clan_id}/invites auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /analytics/clans/{clan_id}/invites/recent-joins auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /analytics/clans/{clan_id}/trust-events auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /analytics/clans/{clan_id}/invites/recent-joins.csv auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /analytics/clans/{clan_id}/trust-events.csv auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /analytics/clans/{clan_id}/evidence-pack.pdf auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /analytics/loans/{loan_id}/evidence-pack.pdf auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\analytics_liquidity.py
+  GET /analytics/clan-liquidity auth=Depends(get_current_clan_membership),Depends(get_db)
+gmfn_backend\app\api\routes\attention_spine.py
+  GET /attention-spine/me auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\auth.py
+  POST /auth/signup-with-invite auth=Depends(get_current_user),Depends(get_db),Depends(require_dev_mode),get_current_user
+gmfn_backend\app\api\routes\cci.py
+  GET /trust-events/score auth=Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-events/score/users/{user_id} auth=Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\clans.py
+  POST /clans/dev/bootstrap auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  POST /clans/ auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  GET /clans/me auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  POST /clans/{clan_id}/follow auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  DELETE /clans/{clan_id}/follow auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  GET /clans/{clan_id}/followers/count auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  GET /clans/{clan_id}/follow-status auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  POST /clans/{clan_id}/join auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  DELETE /clans/{clan_id}/leave auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  POST /clans/{clan_id}/select auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  POST /clans/{clan_id}/invite auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  GET /clans/{clan_id}/invite-link auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  GET /clans/join-invite/preview auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  GET /clans/join-invite/request-status auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  GET /clans/join auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  POST /clans/join-requests auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  GET /clans/{clan_id}/qr-preapprovals auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  POST /clans/{clan_id}/qr-preapprovals auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  POST /clans/{clan_id}/qr-preapprovals/bulk auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  PATCH /clans/{clan_id}/qr-preapprovals/{preapproval_id} auth=Depends(_optional_current_user),Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db)
+  ... 25 more
+gmfn_backend\app\api\routes\community_confirmations.py
+  POST /community-confirmations/request auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  GET /community-confirmations/public/{public_token} auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  GET /community-confirmations/inbox auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  GET /community-confirmations/my-contact-settings auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  PATCH /community-confirmations/my-contact-settings/{community_id} auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  GET /community-confirmations/community/{community_id}/policy auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  PATCH /community-confirmations/community/{community_id}/policy auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  PATCH /community-confirmations/community/{community_id}/contacts/{target_user_id} auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  POST /community-confirmations/{request_id}/respond auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  POST /community-confirmations/{request_id}/decision auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  GET /community-confirmations/{request_id}/decision auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  PATCH /community-confirmations/decisions/{decision_id} auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  PATCH /community-confirmations/{request_id}/status auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  GET /community-confirmations/{request_id}/review-case auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  GET /community-confirmations/review-cases/inbox auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  POST /community-confirmations/review-cases/scan-sla-events auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  PATCH /community-confirmations/review-cases/{review_case_id}/assignment auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  GET /community-confirmations/review-cases/{review_case_id}/evidence auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  POST /community-confirmations/review-cases/{review_case_id}/evidence auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  PATCH /community-confirmations/review-cases/{review_case_id} auth=Depends(_optional_current_user),Depends(get_current_user),Depends(get_db),Depends(oauth2_scheme)
+  ... 4 more
+gmfn_backend\app\api\routes\community_domains.py
+  GET /community-domains/availability auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  GET /community-domains/templates auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  GET /community-domains/templates/{template_key}/operating-blueprint auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  POST /community-domains/drafts auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  PATCH /community-domains/{community_domain_id}/profile auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  GET /community-domains/{community_domain_id}/invite-template auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  PATCH /community-domains/{community_domain_id}/invite-template auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  POST /community-domains/{community_domain_id}/setup-editor auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  GET /community-domains/{community_domain_id}/setup-evidence auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  POST /community-domains/{community_domain_id}/setup-evidence auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  POST /community-domains/{community_domain_id}/package-quote auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  GET /community-domains/{community_domain_id}/collection-instructions auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  POST /community-domains/{community_domain_id}/collection-instructions auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  GET /community-domains/public/collection-instructions/{public_code} auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  GET /community-domains/{community_domain_id}/attendance-sessions auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  POST /community-domains/{community_domain_id}/attendance-sessions auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  GET /community-domains/public/attendance-sessions/{public_code} auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  POST /community-domains/public/attendance-sessions/{public_code}/check-ins auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  GET /community-domains/{community_domain_id}/response-channels auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  POST /community-domains/{community_domain_id}/response-channels auth=Depends(get_current_user),Depends(get_db),get_current_user,require_payload_user_id
+  ... 117 more
+gmfn_backend\app\api\routes\community_integrity.py
+  GET /community/active auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_membership
+  POST /community/active auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_membership
+  POST /community/join-by-invite auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_membership
+  GET /admin/community/invite-audit auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_membership
+gmfn_backend\app\api\routes\community_meetings.py
+  POST /community-meetings/reminders auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /community-meetings/{meeting_id}/attendance-sessions auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /community-meetings/{meeting_id}/attendance-check-ins auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /community-meetings/{meeting_id}/interest auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /community-meetings/{meeting_id}/summary auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\community_notices.py
+  GET /community-notices/public/{public_code} auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_records
+  GET /community-notices/review-queue auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_records
+  POST /community-notices/review-queue/{submission_event_id}/decision auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_records
+  GET /community-notices/{notice_event_id}/acknowledgements auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_records
+  POST /community-notices/{notice_event_id}/acknowledgements auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_records
+  POST /community-notices/{notice_event_id}/availability auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_records
+  GET /community-notices/settings auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_records
+  PATCH /community-notices/settings auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_records
+gmfn_backend\app\api\routes\community_pay_in_accounts.py
+  GET /community-pay-in-accounts/{clan_id} auth=Depends(get_current_user),Depends(get_db),get_current_user
+  PUT /community-pay-in-accounts/{clan_id} auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /community-pay-in-accounts/{clan_id}/settlement auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\daily_insight.py
+  GET /public/daily-insight auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\entry.py
+  POST /entry/phone/start auth=Depends(get_db),require_admin_approval_after_invite,require_admin_approval_for_listings,require_admin_approval_for_records
+  POST /entry/phone/confirm auth=Depends(get_db),require_admin_approval_after_invite,require_admin_approval_for_listings,require_admin_approval_for_records
+  POST /entry/phone/resume auth=Depends(get_db),require_admin_approval_after_invite,require_admin_approval_for_listings,require_admin_approval_for_records
+  POST /entry/bank-details auth=Depends(get_db),require_admin_approval_after_invite,require_admin_approval_for_listings,require_admin_approval_for_records
+  GET /entry/community-name/check auth=Depends(get_db),require_admin_approval_after_invite,require_admin_approval_for_listings,require_admin_approval_for_records
+  POST /entry/create auth=Depends(get_db),require_admin_approval_after_invite,require_admin_approval_for_listings,require_admin_approval_for_records
+gmfn_backend\app\api\routes\entry_verification.py
+  POST /entry/signed-in/phone/start auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /entry/signed-in/phone/confirm auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /entry/signed-in/official-id/record auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /entry/bank/verify auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /entry/licence/verify auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /entry/official-id/record auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /entry/identity-photo/record auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /entry/signed-in/identity-photo/record auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /entry/verification/{verification_check_id} auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\evidence_pack.py
+  GET /trust/me/evidence-pack/meta auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust/me/evidence-pack.zip auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\evidence_pack_trustwhy.py
+  GET /evidence-pack/me/trust-why.json auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\evidence_verify.py
+  GET /evidence-pack/me/merchant-token auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\exposure.py
+  GET /exposure/admin/cci-scores auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\exposure_admin.py
+  GET /exposure/admin/cci-scores auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\invites.py
+  POST /invites/clans/{clan_id} auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /invites/clans/{clan_id} auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /invites/share/{code} auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /invites/preview/{code} auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /invites/join auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /invites/revoke/{code} auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\liquidity.py
+  GET /admin/liquidity/clan/{clan_id} auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\loan_hardening.py
+  POST /admin/trust-events/dedup-check auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\loans.py
+  GET /loans/{loan_id}/trustslip_preview auth=Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\marketplace.py
+  GET /marketplace/shops auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  GET /marketplace/shops/me auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  GET /marketplace/shops/by-gmfn/{gmfn_id} auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  GET /marketplace/public/shop/{gmfn_id} auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  POST /marketplace/shops auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  PUT /marketplace/shops/{shop_id} auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  PATCH /marketplace/shops/{shop_id} auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  POST /marketplace/shops/{shop_id}/follow auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  DELETE /marketplace/shops/{shop_id}/follow auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  GET /marketplace/shops/{shop_id}/followers/count auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  GET /marketplace/shops/{shop_id}/follow-status auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  GET /marketplace/products auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  POST /marketplace/products auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  GET /marketplace/listing-review-queue auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  POST /marketplace/listing-review-queue/{submission_event_id}/decision auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  PUT /marketplace/products/{product_id} auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  PATCH /marketplace/products/{product_id} auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  DELETE /marketplace/products/{product_id} auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  POST /marketplace/products/{product_id}/delete auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  POST /marketplace/products/{product_id}/archive auth=Depends(get_current_user),Depends(get_db),get_current_user,require_admin_approval_for_listings
+  ... 7 more
+gmfn_backend\app\api\routes\marketplace_analytics.py
+  POST /marketplace/analytics/attention auth=Depends(get_db),Depends(oauth2_scheme)
+  GET /marketplace/analytics/shops/{shop_id}/summary auth=Depends(get_db),Depends(oauth2_scheme)
+gmfn_backend\app\api\routes\marketplace_media.py
+  POST /marketplace/media/upload-url auth=
+  PUT /marketplace/media/upload-direct/{kind}/{filename} auth=
+  POST /marketplace/media/image auth=
+  POST /marketplace/media/video auth=
+  GET /marketplace/media/ping auth=
+gmfn_backend\app\api\routes\marketplace_requests.py
+  GET /marketplace/requests/{request_id} auth=Depends(get_current_user),Depends(get_db),get_current_user,require_domain_demand_box_enabled
+  POST /marketplace/requests/{request_id}/status auth=Depends(get_current_user),Depends(get_db),get_current_user,require_domain_demand_box_enabled
+gmfn_backend\app\api\routes\merchant_release.py
+  POST /merchant/releases auth=Depends(get_db)
+gmfn_backend\app\api\routes\merchant_risk.py
+  GET /merchant/risk/{user_id} auth=Depends(get_current_clan_membership),Depends(get_db)
+gmfn_backend\app\api\routes\merchant_verify.py
+  GET /trust-slips/me/merchant-link auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/me/merchant-view auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/merchant/verify/{token} auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\merchant_view.py
+  GET /merchant-view/me auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /merchant-view/me auth=Depends(get_current_user),Depends(get_db),get_current_user
+  PATCH /merchant-view/me auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\payment_instructions.py
+  POST /payment-instructions/vault auth=Depends(get_current_user),Depends(get_db),get_current_user,require_community_domain_feature_enabled
+  POST /payment-instructions/merchant-verify auth=Depends(get_current_user),Depends(get_db),get_current_user,require_community_domain_feature_enabled
+  POST /payment-instructions/spotlight auth=Depends(get_current_user),Depends(get_db),get_current_user,require_community_domain_feature_enabled
+  GET /payment-instructions/community-package/status auth=Depends(get_current_user),Depends(get_db),get_current_user,require_community_domain_feature_enabled
+  POST /payment-instructions/community-package/use auth=Depends(get_current_user),Depends(get_db),get_current_user,require_community_domain_feature_enabled
+  POST /payment-instructions/community-package auth=Depends(get_current_user),Depends(get_db),get_current_user,require_community_domain_feature_enabled
+gmfn_backend\app\api\routes\pool.py
+  POST /pool/deposits/request auth=Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db),get_current_user
+  POST /pool/withdrawals/request auth=Depends(get_current_clan_membership),Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\reports.py
+  GET /reports/clans/{clan_id}/exposure.csv auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /reports/clans/{clan_id}/exposure.pdf auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /reports/clans/{clan_id}/governance-pack.zip auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /reports/loans/{loan_id}/trust-report.csv auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /reports/loans/{loan_id}/trust-report.pdf auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\share.py
+  GET /share/loans/{loan_id}/audit-links auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\share_preview.py
+  GET /share/vault-request/{gmfn_id} auth=Depends(get_db)
+  GET /share/vault-request/{gmfn_id}/card.png auth=Depends(get_db)
+  GET /share/shop/{gmfn_id} auth=Depends(get_db)
+  GET /share/shop/{gmfn_id}/card.png auth=Depends(get_db)
+  GET /share/shop/{gmfn_id}/card.svg auth=Depends(get_db)
+gmfn_backend\app\api\routes\system_diagnostics.py
+  GET /system/public-shop-identity/{identity_key} auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\trust.py
+  GET /trust/score/explained auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust/me/latest-source auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust/me auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\trust_events.py
+  GET /trust-events/me auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /trust-events/me/focus-commitment auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /admin/trust-events/recent auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\trust_evidence_pack.py
+  GET /trust/me/evidence-pack/meta auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust/me/evidence-pack.zip auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\trust_explainability.py
+  GET /trust/explain/me auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /admin/trust/events/recent auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\trust_graph.py
+  GET /admin/trust-graph/{user_id} auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\trust_recompute.py
+  GET /trust/recompute/me auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /admin/trust/recompute/{user_id} auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /admin/trust/recompute/{user_id}/apply auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /admin/trust/evidence/{user_id} auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\trust_score.py
+  GET /trust/score/explained-clan auth=Depends(get_current_clan_membership),Depends(get_db),get_current_user
+  GET /trust/score/explained-clan/{user_id} auth=Depends(get_current_clan_membership),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\trust_slip_evidence.py
+  GET /trust-slips/me/evidence.pdf auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\trust_slips.py
+  GET /trust-slips/ping auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/me auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/me/summary auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/me/decision-pack-accesses auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/me/decision-pack-evidence auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /trust-slips/me/decision-pack-consent-shares auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/me/decision-pack-consent-shares auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /trust-slips/me/issue auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/me/reissue-check auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /trust-slips/me/reissue auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /trust-slips/admin/backfill-snapshots auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/verify/{code} auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/verify/{code}/share-text auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/verify/{code}/lite auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/verify/{code}/qr.png auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/verify/{code}/page auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/verify/{code}/print auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/{code}/share auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /trust-slips/{code}/release auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust-slips/{code}/release/page auth=Depends(get_current_user),Depends(get_db),get_current_user
+  ... 5 more
+gmfn_backend\app\api\routes\trust_slips_verify_ui.py
+  GET /trust-slips/verify/{token} auth=Depends(get_db)
+gmfn_backend\app\api\routes\trust_timeline.py
+  GET /trust/me/timeline auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust/timeline/{user_id} auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\trust_timeline_pdf.py
+  GET /trust/me/timeline.pdf auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust/me/trust-timeline.pdf auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\trust_why.py
+  GET /trust/me/why auth=Depends(get_current_user),Depends(get_db),get_current_user
+  GET /trust/why/{user_id} auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\vault.py
+  GET /vault/shops/{shop_id}/status auth=Depends(get_current_user),Depends(get_db),get_current_user
+gmfn_backend\app\api\routes\vault_access.py
+  POST /marketplace/shops/{shop_id}/vault-access-links auth=Depends(get_current_user),Depends(get_db),get_current_user,require_domain_vault_enabled
+  GET /marketplace/shops/{shop_id}/vault-access-links auth=Depends(get_current_user),Depends(get_db),get_current_user,require_domain_vault_enabled
+  GET /marketplace/shops/{shop_id}/vault-status auth=Depends(get_current_user),Depends(get_db),get_current_user,require_domain_vault_enabled
+  POST /marketplace/vault-access-links/{link_id}/revoke auth=Depends(get_current_user),Depends(get_db),get_current_user,require_domain_vault_enabled
+  POST /marketplace/vault-access-links/{link_id}/extend auth=Depends(get_current_user),Depends(get_db),get_current_user,require_domain_vault_enabled
+  GET /marketplace/vault-access/{token} auth=Depends(get_current_user),Depends(get_db),get_current_user,require_domain_vault_enabled
+  POST /marketplace/vault-access/{token}/open auth=Depends(get_current_user),Depends(get_db),get_current_user,require_domain_vault_enabled
+gmfn_backend\app\api\routes\web_push.py
+  GET /web-push/status auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /web-push/subscriptions auth=Depends(get_current_user),Depends(get_db),get_current_user
+  DELETE /web-push/subscriptions auth=Depends(get_current_user),Depends(get_db),get_current_user
+  POST /web-push/test auth=Depends(get_current_user),Depends(get_db),get_current_user

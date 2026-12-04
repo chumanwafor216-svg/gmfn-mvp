@@ -21,6 +21,7 @@ import { resolveCtaTarget, type CtaIntent } from "../lib/ctaTargets";
 import { buildGsnSupportEvidenceShareText } from "../lib/gsnSnapshotPaper";
 import { getContextualEvidencePosture } from "../lib/trustBandLanguage";
 import { brandClampLines } from "../styles/gmfnBrand";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 type NoticeTone = "success" | "error";
 
@@ -824,9 +825,14 @@ export default function LoanWorkbenchPage() {
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [notice, setNotice] = useState<{ tone: NoticeTone; text: string } | null>(
+  const [notice, setLocalNotice] = useState<{ tone: NoticeTone; text: string } | null>(
     null
   );
+
+  function setNotice(next: { tone: NoticeTone; text: string } | null) {
+    setLocalNotice(next);
+    if (next) emitActionResponse(next);
+  }
 
   const [me, setMe] = useState<any>(null);
   const [currentClan, setCurrentClan] = useState<any>(null);

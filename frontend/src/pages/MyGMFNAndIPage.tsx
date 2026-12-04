@@ -43,6 +43,7 @@ import {
   authenticatedStaticNeonFrame,
 } from "../design/authenticatedNeon";
 import * as api from "../lib/api";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 const CompanionSettingsPanel = lazy(
   () => import("../components/CompanionSettingsPanel")
@@ -1574,7 +1575,7 @@ export default function MyGMFNAndIPage() {
   const [saving, setSaving] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [professionalProfileSaving, setProfessionalProfileSaving] = useState(false);
-  const [notice, setNotice] = useState<{
+  const [notice, setLocalNotice] = useState<{
     tone: NoticeTone;
     text: string;
   } | null>(null);
@@ -1657,7 +1658,7 @@ export default function MyGMFNAndIPage() {
     if (!notice) return;
 
     const timer = window.setTimeout(() => {
-      setNotice(null);
+      setLocalNotice(null);
     }, 2400);
 
     return () => window.clearTimeout(timer);
@@ -2715,7 +2716,12 @@ export default function MyGMFNAndIPage() {
   );
 
   function showNotice(tone: NoticeTone, text: string) {
-    setNotice({ tone, text });
+    setLocalNotice({ tone, text });
+    emitActionResponse({
+      tone,
+      title: tone === "success" ? "Done" : "Not completed",
+      text,
+    });
   }
 
   function copyGsnHandle() {
@@ -4065,7 +4071,7 @@ export default function MyGMFNAndIPage() {
                   debugId="my-gmfn.public-website.copy"
                   onClick={() => {
                     void navigator.clipboard?.writeText(GSN_PUBLIC_WEBSITE_URL);
-                    setNotice({ tone: "success", text: "GSN website link copied." });
+                    showNotice("success", "GSN website link copied.");
                   }}
                 >
                   <GsnLegacyIcon name="copy" size={20} decorative />
@@ -4100,11 +4106,11 @@ export default function MyGMFNAndIPage() {
                 debugId="my-gmfn.gsn-handle.copy"
                 onClick={() => {
                   if (!gsnHandle) {
-                    setNotice({ tone: "error", text: "Your GSN ID is not issued yet." });
+                    showNotice("error", "Your GSN ID is not issued yet.");
                     return;
                   }
                   void navigator.clipboard?.writeText(`@${gsnHandle}`);
-                  setNotice({ tone: "success", text: "GSN handle copied." });
+                  showNotice("success", "GSN handle copied.");
                 }}
                 style={{ marginTop: 10, width: "100%", justifyContent: "center" }}
               >

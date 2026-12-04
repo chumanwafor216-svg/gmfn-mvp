@@ -21,6 +21,7 @@ import { brandHelperText, brandInnerCard, gmfnBrand } from "../styles/gmfnBrand"
 import { saveActivationContinuation } from "../lib/activationContinuation";
 import OriginLink from "../components/OriginLink";
 import { StableButton } from "../components/StableButton";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 type CommunityResult = {
   community_id: number;
@@ -52,7 +53,18 @@ export default function FindCommunityJoinPage() {
   const [verificationCode, setVerificationCode] = useState("");
   const [phoneVerified, setPhoneVerified] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ tone: "info" | "error" | "success"; text: string } | null>(null);
+  const [notice, setLocalNotice] = useState<{ tone: "info" | "error" | "success"; text: string } | null>(null);
+
+  function setNotice(next: { tone: "info" | "error" | "success"; text: string } | null) {
+    setLocalNotice(next);
+    if (next) {
+      emitActionResponse({
+        tone: next.tone,
+        title: next.tone === "success" ? "Done" : next.tone === "error" ? "Could not continue" : "Next step",
+        message: next.text,
+      });
+    }
+  }
 
   useEffect(() => {
     if (!getAccessToken()) return;

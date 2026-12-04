@@ -43,6 +43,7 @@ class MarketWisdomEntryIn(BaseModel):
     principle: str = Field(..., min_length=2)
     short_message: str = Field(..., min_length=2, max_length=280)
     explanation: Optional[str] = None
+    story: Optional[str] = None
     business_application: Optional[str] = None
     community_application: Optional[str] = None
     leadership_application: Optional[str] = None
@@ -87,6 +88,7 @@ class MarketWisdomEntryPatchIn(BaseModel):
     principle: Optional[str] = None
     short_message: Optional[str] = None
     explanation: Optional[str] = None
+    story: Optional[str] = None
     business_application: Optional[str] = None
     community_application: Optional[str] = None
     leadership_application: Optional[str] = None

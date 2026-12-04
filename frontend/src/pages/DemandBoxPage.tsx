@@ -18,6 +18,7 @@ import {
   institutionalPageCard,
   institutionalSoftCard,
 } from "../lib/institutionalSurface";
+import { emitActionError, emitActionSuccess } from "../lib/actionResponseProtocol";
 import {
   createMarketplaceRequest,
   createMarketplaceVoiceRequest,
@@ -1395,6 +1396,11 @@ export default function DemandBoxPage() {
 
   const showNotice = useCallback((tone: NoticeTone, text: string) => {
     setNotice({ tone, text });
+    if (tone === "success") {
+      emitActionSuccess(text);
+    } else {
+      emitActionError(text);
+    }
   }, []);
 
   const loadOlderVisibleDemandRows = useCallback(async () => {

@@ -1115,7 +1115,20 @@ def _ensure_my_trust_slip_payload(
             or not getattr(current_user, "phone_e164", None)
         )
     ):
-        payload = _payload_with_identity(db, user_id=int(current_user.id))
+        try:
+            payload = _payload_with_identity(db, user_id=int(current_user.id))
+        except ValueError as exc:
+            if "No active clan membership found" not in str(exc):
+                raise
+            return {
+                "ok": True,
+                "active": False,
+                "reason": "community_membership_required",
+                "detail": "Join or create a community before activating TrustSlip.",
+                "gmfn_id": getattr(current_user, "gmfn_id", None),
+                "merchant_verify_active": False,
+                "merchant_verify_subscription_required": True,
+            }
         return {
             **payload,
             "ok": True,

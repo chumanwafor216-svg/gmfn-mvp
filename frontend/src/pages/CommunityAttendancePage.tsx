@@ -9,6 +9,7 @@ import {
   getPublicCommunityDomainAttendanceSession,
   recordPublicCommunityDomainAttendanceCheckin,
 } from "../lib/api";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 function safeText(value: unknown, fallback = ""): string {
   const text = String(value ?? "").trim();
@@ -178,10 +179,14 @@ export default function CommunityAttendancePage() {
         note: "Member scanned the live Community Domain attendance QR.",
       });
       setRecorded(true);
-      setMessage(safeText(result?.message, "Attendance recorded from live QR."));
+      const message = safeText(result?.message, "Attendance recorded from live QR.");
+      setMessage(message);
+      emitActionResponse({ tone: "success", title: "Attendance recorded", text: message });
       await load();
     } catch (error: any) {
-      setMessage(errorMessage(error));
+      const message = errorMessage(error);
+      setMessage(message);
+      emitActionResponse({ tone: "error", title: "Attendance not recorded", text: message });
     } finally {
       setBusy(false);
     }

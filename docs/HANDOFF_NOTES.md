@@ -7584,3 +7584,147 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Renamed the secondary toggle to More actions and grouped the existing destinations into Sell and promote, Find and connect, Identity and trust, and a collapsed Account and support section.
 - Added a compact Back to chat action, a clearer panel grab handle, a single-line GSN Personal Assistant heading, and the shorter Ask GSN anything composer prompt.
 - Existing mentor resolution, navigation destinations, ownership rules and voice controls remain unchanged. This is local only; no commit, push or deployment was made.
+
+## 2026-12-04 Legacy weekly Decision Case — local implementation
+
+- Added optional Decision Case fields to `MarketWisdomEntry`: case status, decision prompt, choices, outcome, mechanism, and next-week proof, with migration `20261204_market_wisdom_decision_case` and rollback.
+- Added the synthetic pilot case `MW-CASE-SELLER-ONE-TAP-AWAY`: the beans enquiry reached the correct seller, but the notification opened the wrong screen; the local fix proved the handoff only, not real buyer behaviour, seller response, completed sales, or willingness to pay.
+- Public/admin Market Wisdom responses and publishing updates now carry the optional case fields without changing ordinary short readings.
+- Added a compact optional case panel to the existing dashboard Legacy/Market Wisdom reading. It shows the synthetic status before reading, then Situation -> Decision -> Choices; `See what happened` reveals Outcome -> Why it happened -> Principle -> Try this this week -> Source/status. Choices are optional and are not submitted.
+- Added a backend regression test for the seeded case fields. Focused Market Wisdom tests passed: `15 passed`; privacy/authorization plus engine tests passed: `21 passed`.
+- Frontend build was not run successfully because this checkout has no installed frontend TypeScript tool (`tsc` not found). `git diff --check` and Python syntax checks passed. No deployment, commit, or push was made; the brief remains local-only pending phone review.
+- The one-week value test is still open: an outside reader must explain the lesson, try the action, return evidence, and answer willingness to pay at a stated price before TrustSlip work begins.
+
+## 2026-12-04 � Legacy dashboard restoration
+- Restored the approved Legacy dashboard presentation into `frontend/src/pages/DashboardPage.tsx`: Legacy identity, �Bridging the Gap� hero, compact decision-case lesson, device audio action, and collapsed explanation/tools surface.
+- Preserved the current Decision Case data and reveal flow while replacing the old visible Market Wisdom presentation; internal market-wisdom API identifiers remain unchanged for compatibility.
+- Restored the Legacy-specific assets/components from the newer local implementation and widened the feedback payload type for its existing `exposure_id` action.
+- `npm.cmd run build` passes locally. No Render deployment was performed. Browser verification remains pending because the local Vite process did not stay listening on port 5173 in this environment.
+
+## 2026-12-04 � Legacy story-first decision case
+- Added an optional `story` field to the Market Wisdom/Legacy case model, create/update payloads, public API response, and migration `gmfn_backend/alembic/versions/20261205_market_wisdom_story.py`.
+- The synthetic �The Seller Was One Tap Away� case now includes an original narrative. Legacy device audio speaks the story before the takeaway, decision, choices, action, and question; the written decision card stays compact and points readers to the audio.
+- The outcome remains hidden until �See what happened� is tapped.
+- Verified `npm.cmd run build` passes. Local API `http://127.0.0.1:8012/public/daily-insight` returns the case with a 943-character story. Local Vite route `/app/dashboard` returns HTTP 200.
+- Local-only database used for verification: `gmfn_backend/gmfn_local_clean.db`; its story column/value was updated locally. No production database, commit, or deployment was touched.
+
+## 2026-12-04 � Legacy story content strengthened
+- Kept the audio action in its existing position and retained the full story-first audio sequence.
+- Reworked the synthetic pilot narrative to use a human problem, a clear tension, concrete stakes, and an unresolved decision rather than a terse technical summary.
+- The written Decision Case now shows the story before `IN SHORT`, then the decision and optional choices; the outcome remains hidden until `See what happened`.
+- The story remains explicitly labelled as a synthetic local pilot case. It does not claim real buyer demand, seller response, completed sales, or willingness to pay.
+- Local disposable database was updated to the revised 1,288-character story. Frontend build passed with `npm.cmd run build` from `frontend`. No deployment, commit, or push was made.
+
+## 2026-12-04 — Legacy operator-style case voice
+
+- Replaced the first synthetic Legacy decision-case story with the approved **The Door You Cannot Open** narrative and opening line: “Listen carefully. Never bring a crowd to a door your own people cannot open.”
+- Added the editorial voice rule to `docs/GSN_LEGACY_WEEKLY_MENTOR_PILOT_WEEK1.md`: direct, disciplined business-operator language with the tension of a fictional business-mafia mentor, while explicitly rejecting fraud, coercion, fake scarcity, deception, exploitation, and unsupported claims.
+- Kept the existing story-first audio position, optional decision, hidden outcome, case-status label, and GSN route handoff unchanged.
+- Updated the disposable local database `gmfn_backend/gmfn_local_clean.db`; production data was not touched.
+- No deployment, commit, or push was performed. The local build and API verification remain the next checks.
+## 2026-12-04 � Legacy decision case simplified
+
+- Simplified the `/app/dashboard` Legacy decision case by removing the repeated `IN SHORT` summary and the empty optional-answer helper row.
+- The story now ends at the decision point; choices remain the single decision interaction.
+- Moved the supporting explanation behind the existing `See what happened` reveal as `WHY IT MATTERS`, while retaining outcome, mechanism, principle, weekly action, source, and synthetic case status.
+- Kept the existing audio position and sequence unchanged; this is a presentation simplification, not a content or route redesign.
+- Local-only verification completed. No commit, push, or deployment performed.
+
+## 2026-12-04 � Legacy case details folded behind disclosure
+
+- Updated `frontend/src/pages/DashboardPage.tsx` so the Legacy decision case keeps the case status and story visible, while the decision prompt, choices, reveal, outcome, explanation, principle, weekly action, source, and status details sit inside one closed-by-default disclosure.
+- The surface now teaches the story first and avoids exposing the full case worksheet immediately.
+- Existing outcome reveal state, choice selection, audio flow, and deeper explanation/tools disclosure remain intact.
+- Local-only change; no commit, push, or deployment performed.
+
+## 2026-12-04 � Legacy case status and story folded
+
+- Moved the case status, `Decision case` label, `SITUATION` heading, and story behind a closed-by-default top-level dropdown in `frontend/src/pages/DashboardPage.tsx`.
+- The visible surface now exposes only `Open today's Legacy case`; opening it reveals the story first, followed by the existing decision/evidence disclosure.
+- Confirmed the frontend production Vite build passes after correcting the nested disclosure closing order.
+- Local-only change; no commit, push, or deployment performed.
+
+## 2026-12-04 — Legacy mentor voice playback refinement
+
+- Updated `frontend/src/pages/DashboardPage.tsx` so Legacy prefers available natural English mentor voices, deprioritises Microsoft George when alternatives exist, uses a steadier 0.92 speech rate, full volume, and a slightly lowered pitch.
+- Split long Legacy audio sections into sentence-sized browser speech units so mobile playback is less likely to sound rushed or distorted.
+- This is a generic GSN elder-business-mentor treatment, not an imitation of Pete Edochie, Arnold Schwarzenegger, Barack Obama, or Robert De Niro.
+- Browser speech synthesis remains device-dependent; a consistent licensed voice would require a later audio-service decision.
+- Local-only change; no commit, push, or deployment performed.
+
+## 2026-12-04 — TrustSlip decision translation
+
+- Added an existing-reader decision card for the `supplier_decision` purpose in `frontend/src/pages/TrustSlipPage.tsx` and `frontend/src/components/TrustSlipReaderBlock.tsx`.
+- The card answers the practical question “Should I release goods before payment?” and separates the visible evidence, missing evidence, status, and next safe step.
+- The wording explicitly avoids approval, repayment guarantees, escrow claims, delivery guarantees, or treating a TrustSlip as proof that a buyer will pay.
+- No backend evidence schema was added; the decision layer honestly translates the evidence already available on the TrustSlip and names what still needs confirmation.
+- `npx tsc --noEmit` passes. The full `npm run build` previously timed out after 124 seconds without compiler output; no deployment was performed.
+## 2026-12-04 — Public TrustSlip merchant decision reading
+
+- Passed the existing merchant-credit fields from `frontend/src/pages/TrustSlipVerifyPage.tsx` into `frontend/src/pages/trustSlipVerify/TrustSlipVerifyPublicPaper.tsx` for the public verification route.
+- The Supplier Decision Pack now asks `Should I release goods before payment?` and shows the release boundary, merchant-verification status, last release signal, repayment signal, missing evidence, and the next safe step in the existing public decision/evidence surfaces.
+- Public wording states that merchant verification is a check, not payment protection, repayment proof, release authority, escrow, approval, or a guarantee.
+- No backend schema or new claim was added. If the current record does not contain release or repayment evidence, the public paper says it is not shown.
+- Validation: `npx tsc --noEmit` passed; targeted ESLint for `TrustSlipVerifyPage.tsx` and `TrustSlipVerifyPublicPaper.tsx` passed; `git diff --check` passed. No deployment, commit, or push performed.
+## 2026-12-04 — Actionable message Web Push and vibration hint
+
+- Expanded the existing Web Push allowlist to cover `demand_response`, `demand_tagged`, and `public_discovery_guest_enquiry`, so actionable buyer/seller messages can reach registered devices.
+- Added `renotify` and a short `vibrate` pattern to the existing service-worker notification display. Browser permission, Android notification settings, battery rules, silent mode, and device support can still suppress delivery or vibration.
+- Documented that a Chrome home-screen shortcut is not itself a push subscription; a signed-in user must enable System notifications, grant browser permission, and register the device.
+- Validation: `python -m pytest tests/test_web_push_notifications.py -q` passed with 9 tests; `npm run audit:web-push-production-readiness` passed.
+- Local-only. No commit, push, backend secret configuration, or deployment performed.
+## 2026-12-04 — Public enquiry push dispatch correction
+
+- Fixed `gmfn_backend/app/api/routes/marketplace_public_discovery.py` so a seller notification created with `commit=False` is dispatched after the enquiry transaction commits.
+- This closes the gap where `public_discovery_guest_enquiry` existed in the notification feed but could never reach the registered phone through Web Push.
+- Validation: `python -m pytest tests/test_web_push_notifications.py tests/test_marketplace_public_discovery.py -q` passed with 16 tests; Web Push readiness audit passed.
+- Local-only. No commit, push, backend secret configuration, or deployment performed.
+
+## 2026-12-04 � Opt-in WhatsApp Demand fallback
+
+Implemented locally, not deployed. The existing notification spine now optionally queues a delayed WhatsApp fallback for actionable Demand notifications only. It requires a verified user phone and the new `whatsappAlertsEnabled` setting. `gmfn_backend/app/services/whatsapp_notification_service.py` contains the Meta Cloud API adapter, delayed queue dispatcher, read-before-send cancellation, provider status handling, and signed webhook status updates. The worker is disabled by default with `GSN_ENABLE_WHATSAPP_FALLBACK_LOOP`; no real WhatsApp request can occur until Meta credentials, an approved three-parameter template, public app URL, and webhook secrets are configured. Migration: `gmfn_backend/alembic/versions/20261206_add_whatsapp_notification_fallback.py`. Frontend settings now sync the existing `/settings/me` route and expose a compact WhatsApp Demand alert opt-in. Focused tests: `gmfn_backend/tests/test_whatsapp_notification_fallback.py`.
+
+
+## 2026-12-04 - Immediate action completion feedback
+
+- Added the shared rontend/src/components/ActionResponseLayer.tsx result banner and event helpers in rontend/src/lib/actionResponseProtocol.ts.
+- Wired existing registration and community-approval success/error paths to publish their result immediately. The banner is fixed above the current mobile content, aria-live, and remains until dismissed or replaced by a newer result.
+- Validation: TypeScript build passed and Vite production build passed. No deployment, commit, or push performed.
+- Coverage is not universal yet: pages that still use bespoke setNotice or setSuccess state must publish through the shared helpers as their completion paths are audited.
+
+2026-12-04 - Completion feedback coverage expanded
+- Mirrored the shared action-response banner into Demand Box, Shop Control, Marketplace, TrustSlip, Community Home, public Shop, Community Shop Control, Demand replies, and additional community join-management actions.
+- Existing inline notices remain in place; the shared banner now appears immediately at the top of the authenticated app and stays visible until dismissed or replaced.
+- Validation: frontend TypeScript build passed; Vite production build passed; git diff --check passed.
+- Remaining limitation: lower-priority screens that still use isolated page-local result state are not yet migrated, so this is not a universal completion-event contract across every action in the app.
+2026-12-04 - Completion feedback coverage expanded again
+- Added shared action-result publishing to Build First Circle, Community Verify, Identity & Integrity, Vault Control, Commitments, Repayment, Loan Workbench, Merchant Release, Shop Assets, and Subscription Spotlight.
+- Existing page-local notices and auto-dismiss behavior remain; the shared fixed banner now surfaces the same result immediately for these core flows.
+- Validation: frontend TypeScript build passed; Vite production build passed; git diff --check passed.
+- No commit, push, or deployment performed.
+- Remaining limitation: several admin, trust-detail, voice/media, and lower-priority screens still use isolated result state and are not yet covered by the shared event contract.
+2026-12-04 - Completion feedback coverage: confirmations and money actions
+- Added shared action-result publishing to Community Confirmation Inbox, Confirmation Outcome, Confirmation Policy, Member Activation, Payment Instructions, and Withdrawal Instructions.
+- Existing inline notices, navigation, and timeout behavior remain unchanged; the shared banner now makes completion or failure visible immediately for these flows.
+- Validation: frontend TypeScript build passed; Vite production build passed; git diff --check passed.
+- No commit, push, or deployment performed.
+- Remaining limitation: admin, trust-detail, voice/media, and some discovery/support pages still need individual audit before completion feedback can be called universal.
+## 2026-12-04 - Completion feedback coverage expanded: discovery, support, trust
+- Continued the shared `gsn:action-response` completion-feedback pass without changing API contracts or deployment state.
+- Added immediate result reporting to public discovery publication/link actions, signed-out merchant enquiry submission, community search/join verification, support case/reply actions, guarantor decisions, Revenue Allocation actions, TrustScore actions, TrustSlip verification actions, and the shared NextActionGuide blocked-state path.
+- Extended `frontend/src/lib/actionResponseProtocol.ts` to accept optional `title` and `message` aliases while preserving existing `text` callers; `ActionResponseLayer` displays the optional title.
+- Validation passed: frontend TypeScript build, Vite production build, and `git diff --check` for the touched files.
+- No commit, push, or deployment was performed. Remaining coverage is not universal: admin-only workflows and several voice/media-specific controls still need a separate audit.2026-12-04 - Completion feedback coverage expanded: profile and public credential actions
+
+- Wired MyGMFNAndIPage profile/settings and copy actions into the shared ActionResponseLayer while preserving its local notice behavior.
+- Wired CommunityMemberVerifyPage credential validation failures and credential-link copy results into the shared action response layer.
+- TypeScript build and Vite production build pass.
+- No commit, push, or deployment performed.
+- Admin-only dashboards and media/voice controls remain outside this member/trust pass.
+2026-12-04 - Completion feedback expanded to public actions
+
+- Public beneficiary outcome confirmations now report recorded or failed responses through the shared action response layer.
+- Public community attendance check-ins now report success or failure immediately.
+- Public community responses now report sent or failed submissions immediately.
+- TypeScript build and Vite production build pass.
+- No commit, push, or deployment performed.

@@ -10,6 +10,7 @@ import {
   recordPublicCommunityDomainResponse,
   type CommunityDomainResponseType,
 } from "../lib/api";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 type ResponseDraft = {
   response_type: CommunityDomainResponseType;
@@ -244,10 +245,14 @@ export default function CommunityResponsePage() {
       });
       setSubmitted(true);
       setDraft((current) => ({ ...current, body: "", wants_private_follow_up: false }));
-      setMessage(safeText(result?.message, "Response recorded for the organisers."));
+      const message = safeText(result?.message, "Response recorded for the organisers.");
+      setMessage(message);
+      emitActionResponse({ tone: "success", title: "Response sent", text: message });
       await load();
     } catch (error: any) {
-      setMessage(errorMessage(error));
+      const message = errorMessage(error);
+      setMessage(message);
+      emitActionResponse({ tone: "error", title: "Response not sent", text: message });
     } finally {
       setBusy(false);
     }

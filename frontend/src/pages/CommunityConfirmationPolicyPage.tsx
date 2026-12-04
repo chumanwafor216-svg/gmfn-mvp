@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 import { QRCodeSVG } from "qrcode.react";
 import { useLocation, useNavigate } from "react-router-dom";
 import CommunityProofPanel from "../components/CommunityProofPanel";
@@ -918,7 +919,12 @@ function CommunityConfirmationPolicyPage() {
     return Number(params.get("community_id") || params.get("clan_id") || getSelectedClanId() || 0);
   });
   const [loading, setLoading] = useState(true);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setLocalNotice] = useState<Notice | null>(null);
+
+  function setNotice(next: Notice | null) {
+    setLocalNotice(next);
+    if (next) emitActionResponse(next);
+  }
   const [busyKey, setBusyKey] = useState("");
   const [community, setCommunity] = useState<any>(null);
   const [policy, setPolicy] = useState<Policy>({});

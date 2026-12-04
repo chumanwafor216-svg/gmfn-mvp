@@ -1,5 +1,6 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StableButton } from "./StableButton";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 export type NextActionGuideTone = "primary" | "secondary" | "soft";
 
@@ -338,7 +339,7 @@ export default function NextActionGuide({
 }: NextActionGuideProps) {
   const [open, setOpen] = useState(() => readOpenState(storageKey, defaultOpen));
   const [query, setQuery] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setLocalNotice] = useState("");
   const [resolvingId, setResolvingId] = useState("");
   const [branchItem, setBranchItem] = useState<NextActionGuideItem | null>(null);
   const [selection, setSelection] = useState<{
@@ -348,6 +349,13 @@ export default function NextActionGuide({
   const [assistanceView, setAssistanceView] = useState<"explain" | "guide" | null>(null);
   const lastPressRef = useRef<{ key: string; at: number } | null>(null);
   const eyebrowText = eyebrow.trim();
+
+  function setNotice(next: string) {
+    setLocalNotice(next);
+    if (next) {
+      emitActionResponse({ tone: "error", title: "Cannot continue", text: next });
+    }
+  }
 
   useEffect(() => {
     writeOpenState(storageKey, open);

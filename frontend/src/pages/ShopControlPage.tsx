@@ -16,6 +16,7 @@ import {
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import GsnSignalChart from "../components/GsnSignalChart";
 import ShopAssetsPage from "./ShopAssetsPage";
+import { emitActionError, emitActionSuccess } from "../lib/actionResponseProtocol";
 import {
   createMarketplaceShop,
   createMarketplaceBroadcast,
@@ -4069,6 +4070,11 @@ export default function ShopControlPage() {
 
   function showNotice(tone: NoticeTone, text: string) {
     setNotice({ tone, text });
+    if (tone === "success") {
+      emitActionSuccess(text);
+    } else {
+      emitActionError(text);
+    }
   }
 
   const cancelPendingControlReveal = useCallback(() => {

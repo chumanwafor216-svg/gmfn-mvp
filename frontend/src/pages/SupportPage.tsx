@@ -15,6 +15,7 @@ import {
   type SupportCaseIssueType,
   type SupportCaseStatus,
 } from "../lib/api";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 type SupportCaseRow = {
   id: number;
@@ -214,7 +215,7 @@ function SupportPage() {
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
   }, []);
-  const [notice, setNotice] = useState("");
+  const [notice, setLocalNotice] = useState("");
   const [error, setError] = useState("");
   const [issueType, setIssueType] = useState<SupportCaseIssueType>("technical");
   const [subject, setSubject] = useState("");
@@ -223,6 +224,17 @@ function SupportPage() {
   const [reply, setReply] = useState("");
   const [replyAttachment, setReplyAttachment] = useState<File | null>(null);
   const [threadsOpen, setThreadsOpen] = useState(Boolean(queryCaseId));
+
+  function setNotice(next: string) {
+    setLocalNotice(next);
+    if (next) {
+      emitActionResponse({
+        tone: "success",
+        title: "Support updated",
+        message: next,
+      });
+    }
+  }
 
   const loadCases = useCallback(async () => {
     setLoading(true);
@@ -316,7 +328,9 @@ function SupportPage() {
       await loadCases();
       setNotice("Support request sent. Admin can now reply from the queue.");
     } catch (err: any) {
-      setError(structuredErrorMessage(err, "Support request could not be sent."));
+      const message = structuredErrorMessage(err, "Support request could not be sent.");
+      setError(message);
+      emitActionResponse({ tone: "error", title: "Support request failed", message });
     } finally {
       setBusy(false);
     }
@@ -347,7 +361,9 @@ function SupportPage() {
       await loadCases();
       setNotice("Reply sent.");
     } catch (err: any) {
-      setError(structuredErrorMessage(err, "Reply could not be sent."));
+      const message = structuredErrorMessage(err, "Reply could not be sent.");
+      setError(message);
+      emitActionResponse({ tone: "error", title: "Reply failed", message });
     } finally {
       setBusy(false);
     }

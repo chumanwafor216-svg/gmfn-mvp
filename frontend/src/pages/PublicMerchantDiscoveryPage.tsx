@@ -13,6 +13,7 @@ import {
 } from "../components/CommunityEntryShell";
 import { StableButton, StableCtaLink } from "../components/StableButton";
 import { brandInnerCard, brandHelperText, gmfnBrand } from "../styles/gmfnBrand";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 type SearchFilters = {
   q: string;
@@ -54,9 +55,16 @@ function ResultCard({ item, initialArea }: { item: PublicDiscoveryResult; initia
       setSuccess(
         `Sent to ${item.shop_name}. The seller will see ${item.offer_name}, ${quantity.trim()}, and ${buyerArea.trim()}.`
       );
+      emitActionResponse({
+        tone: "success",
+        title: "Enquiry sent",
+        message: `The seller will see ${item.offer_name}, ${quantity.trim()}, and ${buyerArea.trim()}.`,
+      });
       setShowEnquiry(false);
     } catch (caught) {
-      setError(errorMessage(caught));
+      const message = errorMessage(caught);
+      setError(message);
+      emitActionResponse({ tone: "error", title: "Enquiry not sent", message });
     } finally {
       setBusy(false);
     }

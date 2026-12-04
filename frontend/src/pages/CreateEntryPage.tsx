@@ -36,6 +36,8 @@ import {
 import {
   buildActionBlockedMessage,
   buildActionSuccessMessage,
+  emitActionError,
+  emitActionSuccess,
 } from "../lib/actionResponseProtocol";
 import {
   clearCreateEntryDraft,
@@ -2575,12 +2577,14 @@ export default function CreateEntryPage() {
     setFeedbackTarget(target);
     setSuccess("");
     setError(message);
+    emitActionError(message, { title: "Could not complete" });
   }
 
   function showSuccess(target: FeedbackTarget, message: string) {
     setFeedbackTarget(target);
     setError("");
     setSuccess(message);
+    emitActionSuccess(message);
   }
 
   function clearFeedback(target?: FeedbackTarget) {

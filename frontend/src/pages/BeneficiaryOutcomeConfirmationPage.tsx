@@ -7,6 +7,7 @@ import {
   getPublicBeneficiaryOutcomeConfirmation,
   respondPublicBeneficiaryOutcomeConfirmation,
 } from "../lib/api";
+import { emitActionResponse } from "../lib/actionResponseProtocol";
 
 type ResponseOption = {
   value: "confirm" | "partly_confirm" | "challenge" | "cannot_confirm";
@@ -209,9 +210,13 @@ export default function BeneficiaryOutcomeConfirmationPage() {
         correction_note: correctionNote,
       });
       setSubmitted(payload);
-      setMessage("Your response has been recorded as a GSN Trust Event.");
+      const message = "Your response has been recorded as a GSN Trust Event.";
+      setMessage(message);
+      emitActionResponse({ tone: "success", title: "Response recorded", text: message });
     } catch (error: any) {
-      setMessage(errorMessage(error));
+      const message = errorMessage(error);
+      setMessage(message);
+      emitActionResponse({ tone: "error", title: "Response not recorded", text: message });
     } finally {
       setSubmitting(false);
     }
