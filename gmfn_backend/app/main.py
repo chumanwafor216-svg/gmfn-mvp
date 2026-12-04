@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import asyncio
 import os
@@ -46,6 +46,8 @@ from app.services.marketplace_media_cleanup_service import (
 )
 from app.services.reconciliation_service import reconcile_batch
 from app.services.spotlight_retention_service import compact_expired_spotlight_payloads
+from app.services.whatsapp_notification_service import dispatch_due_whatsapp_fallbacks
+
 from app.services.spotlight_commercial_service import (
     reconcile_due_bookings,
     spotlight_commercial_enabled,
@@ -81,6 +83,19 @@ def _spotlight_retention_loop_enabled() -> bool:
     if raw is not None and str(raw).strip() != "":
         return _truthy(raw)
     return False
+
+
+def _whatsapp_fallback_loop_enabled() -> bool:
+    return _truthy(os.getenv("GSN_ENABLE_WHATSAPP_FALLBACK_LOOP"))
+
+
+def _whatsapp_fallback_interval_seconds() -> int:
+    return _bounded_env_int(
+        "GSN_WHATSAPP_FALLBACK_INTERVAL_SECONDS",
+        default=30,
+        minimum=10,
+        maximum=3600,
+    )
 
 
 def _spotlight_commercial_reconciliation_loop_enabled() -> bool:
@@ -294,6 +309,25 @@ async def _spotlight_commercial_reconciliation_loop() -> None:
 
 
 @asynccontextmanager
+def _dispatch_due_whatsapp_fallbacks_once() -> None:
+    db: Session = SessionLocal()
+    try:
+        dispatch_due_whatsapp_fallbacks(db, limit=50)
+    finally:
+        db.close()
+
+
+async def _whatsapp_fallback_loop() -> None:
+    await asyncio.sleep(15)
+    while True:
+        try:
+            await asyncio.to_thread(_dispatch_due_whatsapp_fallbacks_once)
+        except Exception:
+            print("[GSN WhatsApp fallback] failed")
+            print(traceback.format_exc())
+        await asyncio.sleep(_whatsapp_fallback_interval_seconds())
+
+
 async def lifespan(app: FastAPI):
     # ---- Startup ----
     if _auto_create_schema():
@@ -332,6 +366,16 @@ async def lifespan(app: FastAPI):
             app.state.spotlight_commercial_reconciliation_task = None
     else:
         app.state.spotlight_commercial_reconciliation_task = None
+
+    whatsapp_fallback_task: Optional[asyncio.Task] = None
+    if _whatsapp_fallback_loop_enabled():
+        try:
+            whatsapp_fallback_task = asyncio.create_task(_whatsapp_fallback_loop())
+            app.state.whatsapp_fallback_task = whatsapp_fallback_task
+        except Exception:
+            app.state.whatsapp_fallback_task = None
+    else:
+        app.state.whatsapp_fallback_task = None
 
     if _runtime_memory_logging_enabled():
         log_runtime_event(

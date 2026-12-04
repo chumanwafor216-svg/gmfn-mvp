@@ -6201,6 +6201,7 @@ export type MySettingsPayload = {
   preferredLandingTab: "guide" | "settings";
   notificationsMode: "summary" | "detailed";
   quietNotifications: boolean;
+  whatsappAlertsEnabled: boolean;
   soundEnabled: boolean;
   unreadFirst: boolean;
   openActionsDirectly: boolean;
@@ -6223,6 +6224,7 @@ const DEFAULT_MY_SETTINGS: MySettingsPayload = {
   preferredLandingTab: "guide",
   notificationsMode: "summary",
   quietNotifications: false,
+  whatsappAlertsEnabled: false,
   soundEnabled: false,
   unreadFirst: true,
   openActionsDirectly: true,
@@ -6330,6 +6332,10 @@ function normalizeMySettingsPayload(input: any): MySettingsPayload {
       src.quietNotifications ?? src.quiet_notifications,
       DEFAULT_MY_SETTINGS.quietNotifications
     ),
+    whatsappAlertsEnabled: normalizeBooleanSetting(
+      src.whatsappAlertsEnabled ?? src.whatsapp_alerts_enabled,
+      DEFAULT_MY_SETTINGS.whatsappAlertsEnabled
+    ),
     soundEnabled: normalizeBooleanSetting(
       src.soundEnabled ?? src.sound_enabled,
       DEFAULT_MY_SETTINGS.soundEnabled
@@ -6366,7 +6372,16 @@ function writeLocalMySettings(settings: MySettingsPayload): void {
 }
 
 export async function getMySettings(): Promise<MySettingsPayload> {
-  return readLocalMySettings();
+  try {
+    const remote = await httpJson("/settings/me", "GET", undefined, {
+      quiet: true,
+    });
+    const next = normalizeMySettingsPayload(remote);
+    writeLocalMySettings(next);
+    return next;
+  } catch {
+    return readLocalMySettings();
+  }
 }
 
 export async function updateMySettings(
@@ -6377,8 +6392,10 @@ export async function updateMySettings(
     ...payload,
   });
 
-  writeLocalMySettings(next);
-  return next;
+  const remote = await httpJson("/settings/me", "PATCH", payload);
+  const saved = normalizeMySettingsPayload(remote || next);
+  writeLocalMySettings(saved);
+  return saved;
 }
 
 export async function resetMySettings(): Promise<MySettingsPayload> {
