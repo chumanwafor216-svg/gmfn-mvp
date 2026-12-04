@@ -5470,6 +5470,7 @@ export default function DashboardPage() {
   const marketWisdomCaseOutcome = safeStr((activeWisdom as any)?.outcome);
   const marketWisdomCaseMechanism = safeStr((activeWisdom as any)?.mechanism);
   const marketWisdomCaseProofNextWeek = safeStr((activeWisdom as any)?.proofNextWeek);
+  const marketWisdomCaseCompletionBoundary = safeStr((activeWisdom as any)?.completionBoundary);
   const isDecisionCase = Boolean(
     marketWisdomCaseStatus &&
       marketWisdomStory &&
@@ -6016,6 +6017,8 @@ export default function DashboardPage() {
     const warning = safeStr((activeWisdom as any)?.warning);
     const whenToApply = safeStr((activeWisdom as any)?.whenToApply);
     const story = safeStr((activeWisdom as any)?.story);
+    const proofNextWeek = safeStr((activeWisdom as any)?.proofNextWeek);
+    const completionBoundary = safeStr((activeWisdom as any)?.completionBoundary);
     const decisionChoicesText = marketWisdomDecisionChoices
       .map((choice: any) => safeStr(choice?.label))
       .filter(Boolean)
@@ -6055,6 +6058,8 @@ export default function DashboardPage() {
       warning ? `One caution: ${warning}` : "",
       capability ? `How GSN can help: ${capability}` : "",
       challengeQuestion ? `Here is the question. ${challengeQuestion}` : "",
+      proofNextWeek ? `Bring back next week: ${proofNextWeek}` : "",
+      completionBoundary ? `You are done when: ${completionBoundary}` : "",
     ].filter(Boolean);
     const transcript = audioSections.join(" ");
 
@@ -6073,6 +6078,8 @@ export default function DashboardPage() {
       reason,
       source,
       capability,
+      proofNextWeek,
+      completionBoundary,
       audioSections,
       transcript,
     };
@@ -12126,7 +12133,10 @@ export default function DashboardPage() {
                       <div><strong>SEE WHAT HAPPENED</strong><div>{marketWisdomCaseOutcome}</div></div>
                       <div><strong>WHY IT HAPPENED</strong><div>{marketWisdomCaseMechanism}</div></div>
                       <div><strong>PRINCIPLE</strong><div>{activeWisdom?.proverb}</div></div>
-                      <div><strong>NEXT WEEK CHECK</strong><div>{marketWisdomCaseProofNextWeek}</div></div>
+                      <div><strong>BRING BACK NEXT WEEK</strong><div>{marketWisdomCaseProofNextWeek}</div></div>
+                      {marketWisdomCaseCompletionBoundary ? (
+                        <div><strong>DONE WHEN</strong><div>{marketWisdomCaseCompletionBoundary}</div></div>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>
@@ -12466,11 +12476,12 @@ export default function DashboardPage() {
                   ) : null}
                 </div>
               ) : null}
-
-              <DashboardLegacyThinkApply
-                key={activeWisdomPublicId || "legacy-daily-fallback"}
-                challenge={legacyThinkApplyChallenge}
-              />
+              {!isDecisionCase ? (
+                <DashboardLegacyThinkApply
+                  key={activeWisdomPublicId || "legacy-daily-fallback"}
+                  challenge={legacyThinkApplyChallenge}
+                />
+              ) : null}
 
               {marketWisdomFeedbackReady ? (
                 <DashboardMarketWisdomFeedback

@@ -1,4 +1,14 @@
-﻿# 2026-12-02 - Remaining media and Marketplace phone fixes reconciled (branch only, not deployed)
+## 2026-12-04 - Legacy decision-case simplification
+
+- Updated `frontend/src/pages/DashboardPage.tsx` so the existing `DashboardLegacyThinkApply` exercise stays available for ordinary Legacy lessons but is not rendered beneath a decision case that already has its own choices and reveal flow.
+- This keeps the first Legacy case to one story, one decision, one reveal, and one weekly action; no route, API, schema, permission, or deployment behavior changed.
+- Validation: `frontend` `npm run build` passes. `frontend/tools/audit-market-wisdom-contracts.mjs` remains red on three existing contract-pattern checks (audio contract, decision-case route-action pattern, and the intentional `proofNextWeek` type field); these were not introduced by this edit and still need a separate audit-maintenance pass.
+## 2026-12-04 - GSN feature value standard and Legacy outcome audit
+
+- Added `docs/GSN_FEATURE_VALUE_STANDARD_2026-12-04.md`, a reusable outcome-led standard for evaluating every GSN feature by starting problem, promised movement, first action, evidence, boundaries, repeat value and commercial value.
+- Added `docs/GSN_LEGACY_OUTCOME_AUDIT_2026-12-04.md`, which maps the current Legacy implementation and finds the main gap: the local story/decision structure exists, but improved capability, weekly evidence and willingness to pay are not yet demonstrated.
+- No frontend, backend, schema, route, permission, deployment or release behavior changed in this audit.
+# 2026-12-02 - Remaining media and Marketplace phone fixes reconciled (branch only, not deployed)
 
 - Reconciled the remaining validated frontend fixes onto one clean candidate branch without merging the unrelated dirty root worktree or changing backend contracts.
 - Audio and video players now stop physical playback when the page is hidden or backgrounded, cancel delayed starts, and resume Spotlight autoplay only when the page is visible and the member has not manually paused it.
@@ -8771,3 +8781,20 @@ under `docs/` or `docs/archive/`, then link that file here.
 - The first CI rerun with the 0.142.3+ pin still failed before application tests could run because FastAPI 0.142.4 invoked `get_logger` with the incompatible signature. A new CI run is required before deployment; the prior Render API deployment timed out and must not be treated as deployed.
 
 - The next CI run resolved the telemetry failure and exposed one stale migration-head assertion: the repository's current single Alembic head is 20261207_merge_market_wisdom_story_whatsapp, so the commerce taxonomy migration test was updated to assert that merged head.
+
+## 2026-12-04 - Added financial-inclusion acceptance lens
+
+- Added a non-negotiable inclusion test to `docs/GSN_FEATURE_VALUE_STANDARD_2026-12-04.md` and `docs/GSN_LEGACY_OUTCOME_AUDIT_2026-12-04.md`.
+- The standard now evaluates movement from point zero to first useful action, visible proof, trusted exchange, repeat opportunity, and a stronger position.
+- The wording explicitly avoids promising income, credit, customers, approval, or fame. No runtime or deployment behavior changed.
+## 2026-12-04 - Audited Legacy for appropriate enhancement
+
+Added an appropriate-enhancement audit to `docs/GSN_LEGACY_OUTCOME_AUDIT_2026-12-04.md`. The audit confirms that Legacy's compact first view and closed decision case are directionally correct, while the real gap is proof of changed capability: the current `proof_next_week` is guidance text, not captured evidence. The recommended next step is one bounded evidence-return loop tested with people outside the GSN team; do not add a course catalogue, score engine, subscription logic, or more visible controls yet. No runtime, schema, deployment, or production changes were made in this audit pass.
+## 4 December 2026 — Legacy objective evidence boundary
+
+Implemented the smallest no-new-button improvement for Legacy decision cases. Added optional `completion_boundary` to the Market Wisdom model, API inputs, governed seed/update flow, and migration `gmfn_backend/alembic/versions/20261208_market_wisdom_completion_boundary.py`. The existing Legacy reveal and audio now label the evidence check as **Bring back next week** and show **Done when** when the case defines it. The synthetic seller-handoff case now states the exact completion evidence: identify the stuck point, test the repair, and check whether a new person passes unaided.
+
+Validation: frontend `npm run build` passed; backend Python compile passed; `git diff --check` and literal-newline marker checks passed. This work is local only; it has not been committed, migrated against a live database, or deployed. The remaining product proof is still an outside-user/week-later evidence loop, not another control on the screen.
+## 4 December 2026 — Legacy inclusion wording
+
+Tightened the existing synthetic case copy rather than adding controls. The action now says to use one existing promotion and an ordinary phone, not to buy more traffic, and to record the first blocked handoff. The next-week check asks for three facts and accepts **not enough evidence** when no one tried it. Backend compile and diff checks passed. No commit or deployment performed.

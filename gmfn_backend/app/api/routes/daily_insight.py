@@ -56,6 +56,7 @@ class MarketWisdomEntryIn(BaseModel):
     outcome: Optional[str] = None
     mechanism: Optional[str] = None
     proof_next_week: Optional[str] = None
+    completion_boundary: Optional[str] = None
     when_to_apply: Optional[str] = None
     when_not_to_apply: Optional[str] = None
     category: str = Field(..., min_length=2, max_length=80)
@@ -107,6 +108,7 @@ class MarketWisdomEntryPatchIn(BaseModel):
     outcome: Optional[str] = None
     mechanism: Optional[str] = None
     proof_next_week: Optional[str] = None
+    completion_boundary: Optional[str] = None
     when_to_apply: Optional[str] = None
     when_not_to_apply: Optional[str] = None
     category: Optional[str] = None

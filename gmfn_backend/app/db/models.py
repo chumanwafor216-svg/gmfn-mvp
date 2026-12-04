@@ -4975,6 +4975,7 @@ class MarketWisdomEntry(Base):
     outcome: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     mechanism: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     proof_next_week: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    completion_boundary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     category: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     subcategory: Mapped[Optional[str]] = mapped_column(String(120), nullable=True, index=True)

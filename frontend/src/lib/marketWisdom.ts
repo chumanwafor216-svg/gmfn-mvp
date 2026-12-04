@@ -36,6 +36,7 @@ export type MarketWisdomPair = {
   outcome?: string;
   mechanism?: string;
   proofNextWeek?: string;
+  completionBoundary?: string;
   departmentKey?: string;
   departmentName?: string;
   sourceStreamKey?: string;
@@ -427,6 +428,9 @@ export function marketWisdomPairFromDailyInsight(input: any): MarketWisdomPair |
   const outcome = safeStr(input?.outcome);
   const mechanism = safeStr(input?.mechanism);
   const proofNextWeek = safeStr(input?.proof_next_week || input?.proofNextWeek);
+  const completionBoundary = safeStr(
+    input?.completion_boundary || input?.completionBoundary
+  );
   const support = [explanation, marketWisdomSourceLine(attribution)]
     .filter(Boolean)
     .join(" ");
@@ -458,6 +462,7 @@ export function marketWisdomPairFromDailyInsight(input: any): MarketWisdomPair |
     outcome,
     mechanism,
     proofNextWeek,
+    completionBoundary,
     departmentKey: legacyStructure.department.key,
     departmentName: legacyStructure.department.name,
     sourceStreamKey: legacyStructure.sourceStream.key,
