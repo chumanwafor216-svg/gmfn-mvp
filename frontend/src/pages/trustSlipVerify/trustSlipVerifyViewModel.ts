@@ -14,6 +14,14 @@ import type { TrustSlipVerifyQuickAnswer } from "./TrustSlipVerifyPublicPaper";
 type VerifyBannerTone = "success" | "warning" | "error" | "info";
 
 
+type DecisionPackEvidenceRecord = {
+  fact: string;
+  recordedAt: string;
+  scope: string;
+  source: string;
+  state: string;
+};
+
 type DecisionPackEvidenceCategory = {
   key: string;
   label: string;
@@ -21,6 +29,7 @@ type DecisionPackEvidenceCategory = {
   evidenceCount: number | null;
   latestAt: string;
   decisionUse: string;
+  evidenceRecords: DecisionPackEvidenceRecord[];
   evidenceSignals: DecisionPackEvidenceSignal[];
 };
 
@@ -436,7 +445,14 @@ function normalizeDecisionPackEvidenceExtract(raw: any): DecisionPackEvidenceExt
           category?.decisionUse,
           "Use this as a public pointer only; ask for direct confirmation before relying on it."
         ),
-        evidenceSignals: normalizeDecisionPackEvidenceSignals(category),
+        evidenceRecords: (Array.isArray(category?.evidence_records) ? category.evidence_records : Array.isArray(category?.evidenceRecords) ? category.evidenceRecords : [])
+          .map((record: any) => ({
+            fact: firstTruthy(record?.fact, "Recorded activity"),
+            recordedAt: safeDateTime(record?.recorded_at || record?.recordedAt),
+            scope: firstTruthy(record?.scope, "Scoped record"),
+            source: firstTruthy(record?.source, "GSN platform record"),
+            state: firstTruthy(record?.state, "recorded"),
+          })),        evidenceSignals: normalizeDecisionPackEvidenceSignals(category),
       }))
       .filter((category: DecisionPackEvidenceCategory) => category.key || category.label)
       .slice(0, 6),

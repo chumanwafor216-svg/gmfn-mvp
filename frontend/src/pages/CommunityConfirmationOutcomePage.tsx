@@ -533,6 +533,7 @@ export default function CommunityConfirmationOutcomePage() {
   const decisionActionRef = useRef<HTMLDetailsElement | null>(null);
 
   const tokenText = safeStr(token);
+  const canRecordDecision = Boolean(getAccessToken());
   const notificationDecisionFocus = useMemo(() => {
     const focus = safeStr(new URLSearchParams(location.search).get("focus")).toLowerCase();
     const hash = safeStr(location.hash).replace(/^#/, "").toLowerCase();
@@ -1499,6 +1500,106 @@ export default function CommunityConfirmationOutcomePage() {
                     />
                   </div>
                 </section>
+                <details
+                  id="community-confirmation-outcome-record-decision"
+                  ref={decisionActionRef}
+                  open
+                  style={sectionCard("#F7FAFF")}
+                >
+                  <StableDisclosureSummary
+                    debugId="community-confirmation-outcome.record-decision"
+                    stableHeight={52}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 12,
+                      fontWeight: 1000,
+                      color: "#07172C",
+                    }}
+                  >
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+                      {outcomeIconBadge("pen", 28, "blue")}
+                      Record your decision
+                    </span>
+                    <span style={badgeStyle("info")}>Signed-in action</span>
+                  </StableDisclosureSummary>
+                  <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
+                                    <section
+                  data-gsn-community-confirmation-outcome-decision-first="true"
+                  aria-label="Record decision"
+                  style={{
+                    ...sectionCard("#F7FAFF"),
+                    display: "grid",
+                    gap: 12,
+                    border: "1px solid rgba(11,99,209,0.22)",
+                    boxShadow: "0 14px 34px rgba(6,24,39,0.07)",
+                  }}
+                >
+                  <div style={{ display: "grid", gap: 5 }}>
+                    <div style={{ color: "#0B63D1", fontSize: 12, fontWeight: 1000, letterSpacing: 1.3, textTransform: "uppercase" }}>
+                      Next action
+                    </div>
+                    <h2 style={{ ...sectionTitle(), fontSize: 21 }}>Record your decision</h2>
+                    <p style={{ ...helperText(), lineHeight: 1.4 }}>
+                      Check the community response and outcome summary above. If you cannot confirm the matter yet, choose Ask for evidence; that is not an objection.
+                    </p>
+                  </div>
+                  {decisionSnapshot ? (
+                    <div style={{ ...sectionCard("#FFFFFF"), display: "grid", gap: 8, boxShadow: "none" }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                        <span style={badgeStyle("good")}>Decision: {labelize(decisionSnapshot.decision)}</span>
+                        <span style={badgeStyle(decisionSnapshot.status === "issue_reported" ? "bad" : "info")}>
+                          Status: {decisionStatusLabel(decisionSnapshot.status)}
+                        </span>
+                      </div>
+                      <p style={helperText()}>This decision is saved on the same evidence trail.</p>
+                    </div>
+                  ) : liveWindowOpen && canRecordDecision ? (
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+                        gap: 10,
+                      }}
+                    >
+                      <PrimaryButton
+                        debugId="community-confirmation-outcome.decision.partial-release"
+                        stableHeight={58}
+                        busy={decisionBusy === "partial_release"}
+                        onClick={() => void recordDecision("partial_release")}
+                      >
+                        {outcomeButtonLabel("check", "Reduce and proceed", "green")}
+                      </PrimaryButton>
+                      <SecondaryButton
+                        debugId="community-confirmation-outcome.decision.did-not-release"
+                        stableHeight={58}
+                        busy={decisionBusy === "did_not_release"}
+                        onClick={() => void recordDecision("did_not_release")}
+                      >
+                        {outcomeButtonLabel("lock", "Do not proceed", "navy")}
+                      </SecondaryButton>
+                      <SecondaryButton
+                        debugId="community-confirmation-outcome.decision.deferred"
+                        stableHeight={58}
+                        busy={decisionBusy === "deferred"}
+                        onClick={() => void recordDecision("deferred")}
+                      >
+                        {outcomeButtonLabel("search", "Ask for evidence", "blue")}
+                      </SecondaryButton>
+                    </div>
+                  ) : liveWindowOpen ? (
+                    <div style={{ ...sectionCard("#F7FAFF"), boxShadow: "none" }}>
+                      <strong style={{ color: "#183B66" }}>Sign in to record a decision.</strong>
+                      <p style={helperText()}>The evidence remains public; only an authorised signed-in responder can save the decision.</p>
+                    </div>
+                  ) : (
+                    <div style={{ ...sectionCard("#FFF8E8"), boxShadow: "none" }}>
+                      <strong style={{ color: "#7A4D00" }}>This request is no longer open for a new decision.</strong>
+                    </div>
+                  )}                    </section>
+                  </div>
+                </details>
                 <TrustDocumentDisclosureSection
                   title="Outcome Details"
                   summary="Open for community evidence, who was confirmed, what was requested, and response counts."
@@ -1914,8 +2015,7 @@ export default function CommunityConfirmationOutcomePage() {
                 ) : null}
 
                 <details
-                  id="community-confirmation-outcome-record-decision"
-                  ref={decisionActionRef}
+                  id="community-confirmation-outcome-decision-history"
                   style={sectionCard("#F7FAFF")}
                 >
                   <StableDisclosureSummary
@@ -1932,7 +2032,7 @@ export default function CommunityConfirmationOutcomePage() {
                   >
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
                       {outcomeIconBadge("pen", 28, "blue")}
-                      Record your decision
+                      Decision history and request status
                     </span>
                     <span style={badgeStyle("info")}>Signed-in action</span>
                   </StableDisclosureSummary>
@@ -1941,38 +2041,6 @@ export default function CommunityConfirmationOutcomePage() {
                       If you acted on this paper, record the decision. GSN adds it to the trust
                       trail without exposing private contacts.
                     </p>
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
-                        gap: 10,
-                      }}
-                    >
-                      <PrimaryButton
-                        debugId="community-confirmation-outcome.decision.partial-release"
-                        stableHeight={58}
-                        busy={decisionBusy === "partial_release"}
-                        onClick={() => void recordDecision("partial_release")}
-                      >
-                        {outcomeButtonLabel("check", "Reduce and proceed", "green")}
-                      </PrimaryButton>
-                      <SecondaryButton
-                        debugId="community-confirmation-outcome.decision.did-not-release"
-                        stableHeight={58}
-                        busy={decisionBusy === "did_not_release"}
-                        onClick={() => void recordDecision("did_not_release")}
-                      >
-                        {outcomeButtonLabel("lock", "Do not proceed", "navy")}
-                      </SecondaryButton>
-                      <SecondaryButton
-                        debugId="community-confirmation-outcome.decision.deferred"
-                        stableHeight={58}
-                        busy={decisionBusy === "deferred"}
-                        onClick={() => void recordDecision("deferred")}
-                      >
-                        {outcomeButtonLabel("search", "Ask for evidence", "blue")}
-                      </SecondaryButton>
-                    </div>
                     {decisionSnapshot ? (
                       <div
                         style={{

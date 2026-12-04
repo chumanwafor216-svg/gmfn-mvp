@@ -938,6 +938,7 @@ def _event_category_row(category: str, rows: list[TrustEvent]) -> dict[str, Any]
         "evidence_count": len(rows),
         "latest_at": latest.isoformat() if latest else None,
         "source": "redacted_trust_events",
+        "evidence_records": [_public_event_reference(row) for row in rows[:5]],
         "evidence_signals": _event_signal_rows(rows, category),
         "decision_use": PUBLIC_EVENT_CATEGORY_USES.get(
             category,
@@ -945,6 +946,20 @@ def _event_category_row(category: str, rows: list[TrustEvent]) -> dict[str, Any]
         ),
     }
 
+
+
+def _public_event_reference(row: TrustEvent) -> dict[str, str | None]:
+    safe_meta = _scrub_private_event_meta(getattr(row, "metadata", None))
+    role = safe_meta.get("role")
+    event_type = getattr(row, "event_type", None)
+    created_at = getattr(row, "created_at", None)
+    return {
+        "fact": f"Recorded {role}" if role else _private_event_label(event_type),
+        "recorded_at": created_at.isoformat() if created_at else None,
+        "scope": "primary community" if safe_meta.get("community_id") else "holder record",
+        "source": "GSN platform record",
+        "state": "recorded",
+    }
 
 PRIVATE_META_ALLOWLIST = {
     "status",

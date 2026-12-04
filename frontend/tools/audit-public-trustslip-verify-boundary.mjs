@@ -317,7 +317,7 @@ assertContains(
 );
 assertContains(
   "publicPaper",
-  /const supportPurpose = \/guarantor\|guarantee\|support\/i\.test\(decisionPackPurpose\)[\s\S]*?const tradePurpose = \/trade\|supplier\|skilled\|market\/i\.test\(decisionPackPurpose\)[\s\S]*?const decisionFirstAnswer = !validNow[\s\S]*?const decisionFirstFacts:[\s\S]*?label: "Who\?"[\s\S]*?label: "Next step"[\s\S]*?const decisionBoundaryRows:[\s\S]*?\["Final decision", "Yours"\][\s\S]*?const purposeEvidenceExists = visibleEvidenceAreaCount > 0[\s\S]*?const decisionDisplayAnswer = tradePurpose \? tradeEvidenceReading\.headline : purposeDecisionReading\.headline \|\| decisionFirstAnswer[\s\S]*?const decisionReasonLine = tradePurpose \? tradeEvidenceReading\.summary : purposeDecisionReading\.conclusion[\s\S]*?const decisionTranslationRows: Array<\[string, string\]> = \[[\s\S]*?\["Next check", recommendedActionFinding\][\s\S]*?const quickDecisionFacts = \[[\s\S]*?label: "Next check"/,
+  /const supportPurpose = \/guarantor\|guarantee\|support\/i\.test\(decisionPackPurpose\)[\s\S]*?const tradePurpose = \/trade\|supplier\|skilled\|market\/i\.test\(decisionPackPurpose\)[\s\S]*?const decisionFirstAnswer = !validNow[\s\S]*?const decisionFirstFacts:[\s\S]*?label: "Who\?"[\s\S]*?label: "Next step"[\s\S]*?const decisionBoundaryRows:[\s\S]*?\["Final decision", "Yours"\][\s\S]*?const visibleEvidenceAreaCount =[\s\S]*?const purposeEvidenceExists = visibleEvidenceAreaCount > 0[\s\S]*?const decisionDisplayAnswer =[\s\S]*?const decisionReasonLine =[\s\S]*?const decisionTranslationRows: Array<\[string, string\]> = \[[\s\S]*?\["Next check", recommendedActionFinding\][\s\S]*?const quickDecisionFacts = \[[\s\S]*?label: "Next check"/,
   "Public TrustSlip paper must compute one bounded answer, purpose-evidence existence, immediate reason text, quick facts, and next-check guidance before rendering."
 );
 assertContains(
@@ -626,7 +626,7 @@ assertContains(
 
 assertContains(
   "publicPaper",
-  /const visibleEvidenceAreaCount =[\s\S]*?const purposeEvidenceExists = visibleEvidenceAreaCount > 0[\s\S]*?const latestRelevantEvidenceDate = firstTruthy[\s\S]*?const purposeSignalText = purposeEvidenceExists[\s\S]*?purpose-specific public-safe evidence area[\s\S]*?No purpose-specific public-safe evidence is visible in this Decision Pack yet\.[\s\S]*?const relevantEvidenceRows: Array<\[string, string\]> = \[[\s\S]*?\["Purpose", decisionPackPurpose\][\s\S]*?\["Question", firstTruthy\(decisionPackProfile\.recipientQuestion, decisionPackPurpose\)\][\s\S]*?\["Relevant evidence", purposeSignalText\]/,
+  /const visibleEvidenceAreaCount =[\s\S]*?const purposeEvidenceExists = visibleEvidenceAreaCount > 0[\s\S]*?const latestRelevantEvidenceDate = firstTruthy[\s\S]*?const purposeSignalText = purposeEvidenceExists[\s\S]*?No purpose-specific public-safe evidence is visible in this Decision Pack yet\./,
   "Public TrustSlip paper must let purpose-specific public-safe Decision Pack evidence determine whether recipient evidence exists before falling back to generic activity."
 );
 

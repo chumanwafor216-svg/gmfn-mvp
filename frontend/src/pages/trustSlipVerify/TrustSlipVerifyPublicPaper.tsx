@@ -217,6 +217,13 @@ type TrustSlipVerifyPublicPaperProps = {
         evidenceCount: number | null;
         latestAt: string;
         decisionUse: string;
+        evidenceRecords?: Array<{
+          fact: string;
+          recordedAt: string;
+          scope: string;
+          source: string;
+          state: string;
+        }>;
         evidenceSignals?: Array<{
           key: string;
           label: string;
@@ -420,7 +427,7 @@ function firstTruthy(...values: unknown[]): string {
 function encouragingCertificateHeadline(value: unknown, fallback: string): string {
   const headline = firstTruthy(value, fallback);
   const positiveLead = headline
-    .replace(/\s*(?:,|;|—)\s*(?:but\s+)?not\b.*$/i, "")
+    .replace(/\s*(?:,|;|â€”)\s*(?:but\s+)?not\b.*$/i, "")
     .trim();
   return positiveLead || fallback;
 }
@@ -2012,7 +2019,7 @@ export default function TrustSlipVerifyPublicPaper({
           : "Community recognition supported; guarantee still needs confirmation"
         : employmentPurpose
           ? hasCommunityEvidence || hasWitnessEvidence
-            ? "Suitable for employment screening"
+            ? "Review the recorded work evidence; this paper is not a hiring decision"
             : "Employment screening still needs confirmation"
           : housingPurpose
             ? hasCommunityEvidence || hasWitnessEvidence
@@ -2235,38 +2242,33 @@ export default function TrustSlipVerifyPublicPaper({
       }${knownAsCategoryLabel ? ` across ${knownAsCategoryLabel}` : ""}.`
     : "Missing: recorded community activity is not visible on this paper.";
   const roleFinding = holderRoleLabel && holderRoleLabel !== "Community member"
-    ? `Supported: active role shown as ${holderRoleLabel}.`
-    : "Shown: community member role only.";
+    ? `Recorded role: ${holderRoleLabel}. Confirm the role, period, and source before relying on it.`
+    : "Only a community-member role is shown; no specific work role is recorded here.";
   const activityCountNumber = positiveNumber(communityActivityCountLabel);
   const activityCategoryReading = knownAsCategoryLabel || "general community activity";
   const communityActivityMeaningLead = activityCountNumber > 0
-    ? `${holderName} has repeated visible activity inside ${communityLabel || "the community"}${knownAsCategoryLabel ? ` across ${activityCategoryReading}` : ""}. This gives the reader a practical clue that the holder has been present, reachable, and active where people can know them.`
-    : "This public TrustSlip does not yet show enough recorded activity for the reader to infer community participation.";
-
-  const visibleEvidenceAreaCount =
-    decisionPackPositiveCategories.length +
-    decisionPackVisibleDeclaredClaims.length +
-    decisionPackVisibleRecordPointers.length +
-    decisionPackVisibleHousingReferencePointers.length +
-    decisionPackVisibleGuaranteeOutcomePointers.length +
-    decisionPackVisibleFulfillmentOutcomePointers.length +
+    ? "Recorded activity: " + holderName + " has " + communityActivityCountLabel + " event" + (communityActivityCountLabel === "1" ? "" : "s") + " inside " + (communityLabel || "the community") + (knownAsCategoryLabel ? " across " + activityCategoryReading : "") + (communityActivityLatest ? "; latest recorded " + communityActivityLatest : "") + ". This is a platform record, not proof of dependability or work quality."
+    : "This public TrustSlip does not show a recorded activity event for this reading. That is not a negative judgement.";
+  const decisionPackRecordedEvidenceRows: Array<[string, string]> = decisionPackPositiveCategories
+    .flatMap((category) => (category.evidenceRecords || []).map((record) => [
+      record.fact,
+      record.source + "; " + record.scope + (record.recordedAt ? "; recorded " + record.recordedAt : "") + ". State: " + record.state + ".",
+    ] as [string, string]))
+    .slice(0, 5);
+  const visibleEvidenceAreaCount = decisionPackRecordedEvidenceRows.length +
     decisionPackVisibleCompletedWorkPointers.length +
-    decisionPackVisibleDemandRequestOutcomePointers.length +
-    decisionPackVisibleConfirmationPointers.length +
-    decisionPackVisibleIssueResolutionPointers.length;
+    decisionPackVisibleConfirmationPointers.length;
   const purposeEvidenceExists = visibleEvidenceAreaCount > 0;
   const latestRelevantEvidenceDate = firstTruthy(
     ...decisionPackPositiveCategories.map((category) => category.latestAt),
     communityActivityLatest
   );
   const purposeSignalText = purposeEvidenceExists
-    ? `${visibleEvidenceAreaCount} purpose-specific public-safe evidence area${
-        visibleEvidenceAreaCount === 1 ? "" : "s"
-      } visible in this Decision Pack.`
+    ? decisionPackRecordedEvidenceRows[0]?.[0]
+      ? "Recorded fact: " + decisionPackRecordedEvidenceRows[0][0] + "."
+      : String(visibleEvidenceAreaCount) + " purpose-relevant record pointer" + (visibleEvidenceAreaCount === 1 ? "" : "s") + " is shown; inspect its source and scope before relying on it."
     : activityCountNumber > 0
-      ? `${communityActivityCountLabel} recorded activity event${
-          communityActivityCountLabel === "1" ? "" : "s"
-        }${knownAsCategoryLabel ? ` across ${activityCategoryReading}` : ""}.`
+      ? "Recorded activity: " + communityActivityCountLabel + " event" + (communityActivityCountLabel === "1" ? "" : "s") + (knownAsCategoryLabel ? " across " + activityCategoryReading : "") + "."
       : "No purpose-specific public-safe evidence is visible in this Decision Pack yet.";
   const decisionPackDetailTables: Array<{ title: string; rows: Array<[string, string]> }> = [
     { title: "Evidence categories", rows: decisionPackEvidenceRows },
@@ -2284,14 +2286,14 @@ export default function TrustSlipVerifyPublicPaper({
     "Public-safe evidence only: no raw TrustEvents, private notes, contacts, payment records, addresses, allegations, or full Trust Passport.";
   const relevantSupportFinding = supportPurpose
     ? hasSupportOutcomeEvidence
-      ? `Visible: ${decisionPackGuaranteeOutcomeRows[0]?.[1] || "support outcome pointer found"}.`
+      ? "Visible: " + (decisionPackGuaranteeOutcomeRows[0]?.[1] || "support outcome pointer found") + "."
       : "Missing: repayment or support outcome evidence is not yet available here."
     : tradePurpose
       ? tradeEvidenceReading.evidenceStatement
       : visibleEvidenceAreaCount > 0
-        ? `Visible: ${visibleEvidenceAreaCount} detailed public-safe evidence area${
-            visibleEvidenceAreaCount === 1 ? "" : "s"
-          }.`
+        ? decisionPackRecordedEvidenceRows[0]?.[0]
+          ? "Recorded: " + decisionPackRecordedEvidenceRows[0][0] + "."
+          : "Visible: " + visibleEvidenceAreaCount + " purpose-relevant record pointer" + (visibleEvidenceAreaCount === 1 ? "" : "s") + "."
         : activityCountNumber > 0
           ? "Visible: community activity meaning is the main public evidence; detailed category records are not shown here."
           : "Missing: purpose-specific evidence still needs confirmation.";
@@ -2325,10 +2327,8 @@ export default function TrustSlipVerifyPublicPaper({
           ]
         : employmentPurpose
           ? [
-              ...decisionPackEvidenceRows,
+              ...decisionPackRecordedEvidenceRows,
               ...decisionPackCompletedWorkRows,
-              ...decisionPackDeclaredClaimRows,
-              ...decisionPackDemandRequestOutcomeRows,
               ...decisionPackConfirmationPointerRows,
             ]
           : tradePurpose

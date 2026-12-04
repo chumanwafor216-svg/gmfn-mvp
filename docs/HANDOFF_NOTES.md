@@ -8798,3 +8798,11 @@ Validation: frontend `npm run build` passed; backend Python compile passed; `git
 ## 4 December 2026 — Legacy inclusion wording
 
 Tightened the existing synthetic case copy rather than adding controls. The action now says to use one existing promotion and an ordinary phone, not to buy more traffic, and to record the first blocked handoff. The next-week check asks for three facts and accepts **not enough evidence** when no one tried it. Backend compile and diff checks passed. No commit or deployment performed.
+## 4 December 2026 — TrustSlip evidence and community decision corrections
+
+- Added privacy-safe evidence_records to the existing scoped TrustSlip Decision Pack categories. Each record is limited to a plain fact label, recorded date, coarse scope, source state, and GSN platform record provenance; private metadata is not exposed.
+- Removed the unsupported public employment conclusion “Suitable for employment screening”. The paper now tells the recipient to review recorded work evidence and states that the TrustSlip is not a hiring decision.
+- Replaced configured-category counts and activity over-interpretation with recorded-fact language, explicit scope/date cues, and honest missing-state wording.
+- Moved the community confirmation decision controls directly below Decision Summary. The existing decision contract remains unchanged: deferred is still “Ask for evidence”, explicitly not an objection; closed or expired requests show no decision buttons. The lower section now contains saved decision history and request-status controls.
+- Validation passed: frontend npm run build, backend python -m py_compile app/services/trust_slip_decision_packs.py, and git diff --check.
+- This work is local only. No database migration, commit, push, Render deployment, or live account verification was performed. The public outcome page still cannot show private subject identity/facts from a public token unless the authorized inbox payload supplies them; that is an intentional privacy boundary, not evidence that those facts exist publicly.
