@@ -8756,3 +8756,10 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Validation passed: frontend `npm run build`, frontend `npx tsc -b --pretty false`, backend `python -m py_compile`, Alembic `heads` (`20261207_merge_market_wisdom_story_whatsapp`), and `git diff --check`.
 - `pytest` could not run because the command is not installed in this environment. No disposable database or production deployment was touched.
 - The case is a synthetic local pilot test; it does not prove real buyer behaviour, seller response, completed sales, or willingness to pay.
+
+## 2026-12-04 — Backend CI telemetry compatibility
+
+- Pinned `gmfn_backend/requirements.txt` to `fastapi>=0.142.3,<0.143.0` because CI resolved FastAPI 0.142.2 and failed request handling in FastAPI native telemetry when OpenTelemetry logging was present.
+- The upstream FastAPI fix is released in 0.142.3; this is a dependency compatibility correction, not a test suppression or application workaround.
+- Local targeted validation passed: `python -m pytest -q tests/test_market_wisdom_engine.py` (`30 passed`), backend syntax compilation, and `git diff --check`.
+- The previous backend CI run failed broadly on the telemetry TypeError, and the previous API Render deploy timed out in `update_in_progress`; rerun CI and deployment after this pin before claiming production health.
