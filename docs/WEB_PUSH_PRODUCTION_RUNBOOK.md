@@ -14,9 +14,14 @@ Current allowed production kinds:
 - `community_domain.notice.posted`
 - `marketplace.listing.submitted`
 - `marketplace.listing.review_decided`
+- `demand_response`
+- `demand_tagged`
+- `public_discovery_guest_enquiry`
 
 These are official board notices plus Community Records and Marketplace listing
-review prompts/results only.
+review prompts/results, and actionable buyer/seller message events. General
+nearby-demand broadcasts and the sender's own "request is live" confirmation
+remain in the in-app notification feed rather than creating phone noise.
 
 ## Generate VAPID Keys
 
@@ -140,6 +145,13 @@ PWA install state, and device settings.
 GSN preserves the notification meaning.
 Web Push carries the alert.
 WhatsApp carries the conversation.
+
+On supported Android browsers, the service worker also requests a short
+notification vibration pattern for these push alerts. The browser, Android
+notification channel, battery rules, silent mode, and the phone manufacturer
+can still suppress sound or vibration. A Chrome home-screen shortcut is only a
+shortcut; it does not grant notification permission or create a push
+subscription by itself.
 
 ## Do Not Expand Casually
 

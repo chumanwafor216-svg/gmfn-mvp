@@ -261,6 +261,8 @@ self.addEventListener("push", (event) => {
             title: actionLabel,
           },
         ],
+        renotify: true,
+        vibrate: [250, 100, 250],
       }),
     ]),
   );

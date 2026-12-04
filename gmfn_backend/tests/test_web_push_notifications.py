@@ -492,3 +492,10 @@ def test_official_notice_dispatches_web_push_to_registered_member(
             assert subscription.last_success_at is not None
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+
+def test_actionable_buyer_seller_message_notifications_are_web_push_allowed():
+    assert {
+        "demand_response",
+        "demand_tagged",
+        "public_discovery_guest_enquiry",
+    }.issubset(WEB_PUSH_NOTIFICATION_KINDS)
