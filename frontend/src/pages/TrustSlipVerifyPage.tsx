@@ -984,6 +984,10 @@ export default function TrustSlipVerifyPage() {
     communityEvidenceCurrentnessScope,
     identityContext,
     relationshipEvidenceSummary,
+    merchantVerifyActive,
+    lastReleaseText,
+    lastFullRepaymentText,
+    daysSinceRepayment,
     communityActivityCount,
     communityActivityLatestAt,
     communityActivityCategories,
@@ -1750,6 +1754,10 @@ export default function TrustSlipVerifyPage() {
             communityEvidenceCurrentnessScope={communityEvidenceCurrentnessScope}
             memberCredentialPath={memberCredentialPath}
             relationshipEvidenceSummary={relationshipEvidenceSummary}
+            merchantVerifyActive={merchantVerifyActive}
+            lastReleaseText={lastReleaseText}
+            lastFullRepaymentText={lastFullRepaymentText}
+            daysSinceRepayment={daysSinceRepayment}
             communityActivityCount={communityActivityCount}
             communityActivityLatestAt={communityActivityLatestAt}
             communityActivityCategories={communityActivityCategories}

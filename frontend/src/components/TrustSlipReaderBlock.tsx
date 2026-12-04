@@ -10,6 +10,15 @@ type TrustSlipQuestion = {
   answer: string;
 };
 
+type TrustSlipDecisionRead = {
+  question: string;
+  status: "pause" | "verify" | "continue";
+  bottomLine: string;
+  evidence: string[];
+  missing: string[];
+  nextStep: string;
+};
+
 type TrustSlipReaderBlockProps = {
   compact?: boolean;
   holderName: string;
@@ -43,6 +52,7 @@ type TrustSlipReaderBlockProps = {
   currency?: string | null;
   readerVerdict?: string | null;
   questions: TrustSlipQuestion[];
+  decisionRead?: TrustSlipDecisionRead | null;
 };
 
 function clean(value: unknown, fallback = ""): string {
@@ -187,6 +197,7 @@ export default function TrustSlipReaderBlock({
   currency,
   readerVerdict,
   questions,
+  decisionRead,
 }: TrustSlipReaderBlockProps) {
   const phoneText =
     phoneVerified === true
@@ -274,6 +285,101 @@ export default function TrustSlipReaderBlock({
         )}
       </div>
 
+      {decisionRead ? (
+        <div
+          style={{
+            marginTop: 14,
+            borderRadius: 18,
+            border: `1px solid ${
+              decisionRead.status === "pause"
+                ? "rgba(185,28,28,0.22)"
+                : decisionRead.status === "verify"
+                  ? "rgba(180,120,0,0.24)"
+                  : "rgba(22,101,52,0.22)"
+            }`,
+            background:
+              decisionRead.status === "pause"
+                ? "#FFF7F7"
+                : decisionRead.status === "verify"
+                  ? "#FFFBEB"
+                  : "#F3FBF5",
+            padding: compact ? 13 : 16,
+          }}
+        >
+          <div style={label()}>Decision in plain words</div>
+          <div
+            style={{
+              marginTop: 6,
+              color: "#0B1F33",
+              fontSize: compact ? 18 : 21,
+              fontWeight: 1000,
+              lineHeight: 1.25,
+            }}
+          >
+            {decisionRead.question}
+          </div>
+          <div
+            style={{
+              marginTop: 10,
+              display: "inline-flex",
+              alignItems: "center",
+              borderRadius: 999,
+              padding: "6px 10px",
+              background:
+                decisionRead.status === "pause"
+                  ? "#FEE2E2"
+                  : decisionRead.status === "verify"
+                    ? "#FEF3C7"
+                    : "#DCFCE7",
+              color:
+                decisionRead.status === "pause"
+                  ? "#991B1B"
+                  : decisionRead.status === "verify"
+                    ? "#92400E"
+                    : "#166534",
+              fontSize: 12,
+              fontWeight: 1000,
+            }}
+          >
+            {decisionRead.status === "pause"
+              ? "Pause"
+              : decisionRead.status === "verify"
+                ? "Verify before relying"
+                : "Continue with normal checks"}
+          </div>
+          <div style={{ marginTop: 10, ...body(), color: "#0B1F33", fontWeight: 850 }}>
+            {decisionRead.bottomLine}
+          </div>
+          <div
+            style={{
+              marginTop: 12,
+              display: "grid",
+              gridTemplateColumns: compact ? "1fr" : "1fr 1fr",
+              gap: 10,
+            }}
+          >
+            <div style={tile("rgba(255,255,255,0.78)")}>
+              <div style={label()}>What this evidence supports</div>
+              <ul style={{ margin: "8px 0 0", paddingLeft: 18, ...body() }}>
+                {decisionRead.evidence.map((item) => (
+                  <li key={item} style={{ marginTop: 4 }}>{item}</li>
+                ))}
+              </ul>
+            </div>
+            <div style={tile("rgba(255,255,255,0.78)")}>
+              <div style={label()}>What is still missing</div>
+              <ul style={{ margin: "8px 0 0", paddingLeft: 18, ...body() }}>
+                {decisionRead.missing.map((item) => (
+                  <li key={item} style={{ marginTop: 4 }}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <div style={{ marginTop: 11, ...body(), color: "#0B1F33" }}>
+            <b>Next safe step:</b> {decisionRead.nextStep}
+          </div>
+        </div>
+      ) : null}
       <div style={{ marginTop: 14 }}>
         <TrustSlipEvidencePatternStack
           compact={compact}

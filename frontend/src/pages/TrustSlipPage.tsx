@@ -4266,6 +4266,41 @@ export default function TrustSlipPage() {
     witnessEvidence: memberWitnessSignal,
     validNow: Boolean(trustSlipValidNow),
   });
+  const supplierReleaseDecisionRead = selectedPurposeOption.key === "supplier_decision"
+    ? {
+        question: "Should I release goods before payment?",
+        status: hasBlockingTrustSlipState ? ("pause" as const) : ("verify" as const),
+        bottomLine: hasBlockingTrustSlipState
+          ? "No. This TrustSlip is not current enough for a release-before-payment decision. Refresh it and check the new record first."
+          : "Do not release goods before payment from this TrustSlip alone. It may help you decide what to check, but it does not protect the payment or prove the buyer will repay you.",
+        evidence: [
+          `Visible record: ${merchantBandDisplay}.`,
+          `Community context: ${communityName}; ${memberWitnessSignal}.`,
+          safeStr(summary?.last_full_repayment_at)
+            ? `A full repayment is recorded: ${lastFullRepaymentText}.`
+            : "No completed repayment is shown for this reading.",
+        ],
+        missing: [
+          "Confirmation that this buyer is known for this specific obligation.",
+          "Evidence of completed repayment after a similar release.",
+          "A clear protection or recovery plan if payment does not arrive.",
+        ],
+        nextStep: "Ask the relevant community or merchant witnesses the exact question, agree the amount and due date in writing, and reduce or refuse the exposure if the answer is unclear.",
+      }
+    : {
+        question: selectedPurposeOption.recipientQuestion,
+        status: hasBlockingTrustSlipState ? ("pause" as const) : ("continue" as const),
+        bottomLine: hasBlockingTrustSlipState
+          ? "Do not rely on this TrustSlip until its current status is restored."
+          : decisionPackDecisionReading.conclusion,
+        evidence: [
+          `Visible evidence: ${merchantBandDisplay}.`,
+          `Community context: ${communityName}; ${memberWitnessSignal}.`,
+          `Activity signal: ${communityActivitySignal}.`,
+        ],
+        missing: selectedPurposeOption.missingLinks.slice(0, 3),
+        nextStep: compactDecisionPackConfirmation(selectedPurposeOption),
+      };
   const decisionPackDecisionBecauseRows = decisionPackDecisionReading.because.slice(0, isCompact ? 3 : 5);
   const trustSlipReadingRows = [
     {
@@ -9401,6 +9436,7 @@ export default function TrustSlipPage() {
               currency={merchantCurrency}
               readerVerdict={readerVerdict}
               questions={fourDecisionQuestions}
+              decisionRead={supplierReleaseDecisionRead}
             />
           </div>
         ) : null}
