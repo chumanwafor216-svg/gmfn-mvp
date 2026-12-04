@@ -37,6 +37,7 @@ from app.services.marketplace_shop_privacy_service import (
     resolve_shop_privacy_decision,
 )
 from app.services.notification_service import create_notification
+from app.services.web_push_service import dispatch_web_push_for_notification
 from app.services.public_rate_limit_service import RateLimitRule, check_rate_limit
 
 
@@ -521,7 +522,7 @@ def create_public_discovery_enquiry(
         status="new",
     )
     db.add(enquiry)
-    create_notification(
+    notification = create_notification(
         db,
         user_id=int(publication.owner_user_id),
         kind="public_discovery_guest_enquiry",
@@ -540,6 +541,12 @@ def create_public_discovery_enquiry(
     except Exception:
         db.rollback()
         raise HTTPException(status_code=500, detail="GSN could not save this enquiry.")
+
+    try:
+        dispatch_web_push_for_notification(db, notification)
+    except Exception:
+        # The saved enquiry and in-app notification remain the source of truth.
+        pass
 
     return _no_store(
         {
