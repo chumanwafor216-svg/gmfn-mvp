@@ -143,6 +143,10 @@ type TrustSlipVerifyPublicPaperProps = {
   evidenceScopeReadingScope?: string | null;
   identityContext?: Record<string, any> | null;
   relationshipEvidenceSummary?: Record<string, any> | null;
+  merchantVerifyActive?: string | null;
+  lastReleaseText?: string | null;
+  lastFullRepaymentText?: string | null;
+  daysSinceRepayment?: string | number | null;
   visibleBand: string;
   visibleBandLabel: string;
   visibleBandMeaning: string;
@@ -1764,6 +1768,10 @@ export default function TrustSlipVerifyPublicPaper({
   evidenceScopeReadingScope,
   identityContext,
   relationshipEvidenceSummary,
+  merchantVerifyActive,
+  lastReleaseText,
+  lastFullRepaymentText,
+  daysSinceRepayment,
   visibleBand,
   visibleBandLabel,
   visibleBandMeaning,
@@ -1793,7 +1801,6 @@ export default function TrustSlipVerifyPublicPaper({
   onRequestCommunityPulse,
   publicActions,
   publicOpportunityShopPath = "",
-  publicIdentityPath = "",
   publicIdentityUrl = "",
   publicProfilePath = "",
   publicProfessionalProfileEnabled = false,
@@ -1966,36 +1973,65 @@ export default function TrustSlipVerifyPublicPaper({
     !memberWitnessCurrentness.toLowerCase().includes("not");
   const supportPurpose = /guarantor|guarantee|support/i.test(decisionPackPurpose);
   const tradePurpose = /trade|supplier|skilled|market/i.test(decisionPackPurpose);
+  const supplierDecisionPurpose = /supplier/i.test(decisionPackPurpose);
   const employmentPurpose = !tradePurpose && /employment|work|job/i.test(decisionPackPurpose);
+  const supplierRepaymentEvidence = lastFullRepaymentText && lastFullRepaymentText !== "Not shown"
+    ? `A full repayment is recorded: ${lastFullRepaymentText}${daysSinceRepayment ? ` (${daysSinceRepayment} days ago)` : ""}.`
+    : "No completed repayment is shown for this reading.";
+  const supplierReleaseDecision = supplierDecisionPurpose
+    ? {
+        question: "Should I release goods before payment?",
+        headline: validNow
+          ? "Do not release goods before payment from this paper alone"
+          : "Pause: refresh this TrustSlip before deciding",
+        bottomLine: validNow
+          ? "Merchant verification can help you check the buyer, but it does not protect the payment or prove the buyer will repay you."
+          : "This TrustSlip is not current enough for a release-before-payment decision. Ask for a fresh record first.",
+        evidence: [
+          `Merchant verification status: ${merchantVerifyActive || "Not stated"}.`,
+          `Last goods release shown: ${lastReleaseText || "Not shown"}.`,
+          supplierRepaymentEvidence,
+        ],
+        missing: [
+          "Confirmation that this buyer is known for this specific obligation.",
+          "Evidence of completed repayment after a similar release.",
+          "A clear protection or recovery plan if payment does not arrive.",
+        ],
+        nextStep: "Ask the relevant community or merchant witnesses the exact question, agree the amount and due date in writing, and reduce or refuse the exposure if the answer is unclear.",
+      }
+    : null;
   const housingPurpose = /housing|tenant|rent/i.test(decisionPackPurpose);
   const hasSupportOutcomeEvidence = decisionPackProfile.evidenceExtract.guaranteeOutcomePointers.length > 0;
   const decisionFirstAnswer = !validNow
     ? "Fresh TrustSlip needed before decision"
-    : supportPurpose
-      ? hasWitnessEvidence && hasSupportOutcomeEvidence
-        ? "Use as support evidence; confirm before guarantee"
-        : "Community recognition supported; guarantee still needs confirmation"
-      : employmentPurpose
-        ? hasCommunityEvidence || hasWitnessEvidence
-          ? "Suitable for employment screening"
-          : "Employment screening still needs confirmation"
-        : housingPurpose
+    : supplierDecisionPurpose
+      ? "Do not release goods before payment from this paper alone"
+      : supportPurpose
+        ? hasWitnessEvidence && hasSupportOutcomeEvidence
+          ? "Use as support evidence; confirm before guarantee"
+          : "Community recognition supported; guarantee still needs confirmation"
+        : employmentPurpose
           ? hasCommunityEvidence || hasWitnessEvidence
-            ? "Community recognition visible; housing still needs confirmation"
-            : "Housing decision still needs confirmation"
-          : tradePurpose
-            ? "Trade evidence must be checked from public records"
-            : hasCommunityEvidence || hasWitnessEvidence
-              ? "Community recognition supported"
-              : "Evidence still needs confirmation";
+            ? "Suitable for employment screening"
+            : "Employment screening still needs confirmation"
+          : housingPurpose
+            ? hasCommunityEvidence || hasWitnessEvidence
+              ? "Community recognition visible; housing still needs confirmation"
+              : "Housing decision still needs confirmation"
+            : tradePurpose
+              ? "Trade evidence must be checked from public records"
+              : hasCommunityEvidence || hasWitnessEvidence
+                ? "Community recognition supported"
+                : "Evidence still needs confirmation";
   const decisionFirstTone: "trust" | "warning" | "neutral" = !validNow
     ? "warning"
-    : supportPurpose && (!hasWitnessEvidence || !hasSupportOutcomeEvidence)
+    : supplierDecisionPurpose
       ? "warning"
-      : hasCommunityEvidence || hasWitnessEvidence
-        ? "trust"
-        : "neutral";
-  const decisionFirstFacts: Array<{
+      : supportPurpose && (!hasWitnessEvidence || !hasSupportOutcomeEvidence)
+        ? "warning"
+        : hasCommunityEvidence || hasWitnessEvidence
+          ? "trust"
+          : "neutral";  const decisionFirstFacts: Array<{
     icon: Gsn3DIconKey;
     label: string;
     title: string;
@@ -2321,9 +2357,13 @@ export default function TrustSlipVerifyPublicPaper({
     visibleSnapshotEvidenceRows.push(["Visible public-safe evidence", relevantSupportFinding]);
   }
   const publicDecisionEvidenceSnapshotRows: Array<[string, string]> = [
-    ["Question", firstTruthy(decisionPackProfile.recipientQuestion, decisionPackPurpose)] as [string, string],
+    ["Question", supplierReleaseDecision?.question || firstTruthy(decisionPackProfile.recipientQuestion, decisionPackPurpose)] as [string, string],
   ];
-  if (tradePurpose) {
+  if (supplierReleaseDecision) {
+    publicDecisionEvidenceSnapshotRows.push(["Decision", supplierReleaseDecision.bottomLine]);
+    publicDecisionEvidenceSnapshotRows.push(["Still missing", supplierReleaseDecision.missing.join(" ")]);
+    publicDecisionEvidenceSnapshotRows.push(["First safe next step", supplierReleaseDecision.nextStep]);
+  } else if (tradePurpose) {
     tradeEvidenceReading.snapshotRows.forEach((row) => {
       if (publicDecisionEvidenceSnapshotRows.length < 4) publicDecisionEvidenceSnapshotRows.push(row);
     });
@@ -2361,8 +2401,8 @@ export default function TrustSlipVerifyPublicPaper({
     witnessEvidence: witnessCurrentnessFinding,
     validNow,
   });
-  const decisionDisplayAnswer = tradePurpose ? tradeEvidenceReading.headline : purposeDecisionReading.headline || decisionFirstAnswer;
-  const decisionReasonLine = tradePurpose ? tradeEvidenceReading.summary : purposeDecisionReading.conclusion;
+  const decisionDisplayAnswer = supplierReleaseDecision?.headline || (tradePurpose ? tradeEvidenceReading.headline : purposeDecisionReading.headline || decisionFirstAnswer);
+  const decisionReasonLine = supplierReleaseDecision?.bottomLine || (tradePurpose ? tradeEvidenceReading.summary : purposeDecisionReading.conclusion);
   const certificateDecisionAnswer = encouragingCertificateHeadline(
     decisionDisplayAnswer,
     validNow ? "Community evidence available" : "TrustSlip update needed"
@@ -2385,7 +2425,7 @@ export default function TrustSlipVerifyPublicPaper({
     .slice(0, 3);
   const relevantEvidenceRows: Array<[string, string]> = [
     ["Purpose", decisionPackPurpose] as [string, string],
-    ["Question", firstTruthy(decisionPackProfile.recipientQuestion, decisionPackPurpose)] as [string, string],
+    ["Question", supplierReleaseDecision?.question || firstTruthy(decisionPackProfile.recipientQuestion, decisionPackPurpose)] as [string, string],
     ["Relevant evidence", purposeSignalText] as [string, string],
     ...(purposeEvidenceExists
       ? purposeEvidenceLeadRows.map(([label, value]): [string, string] => [label, value])
@@ -2404,16 +2444,29 @@ export default function TrustSlipVerifyPublicPaper({
     ["Currentness", `${publicValidityLabel}. Expires: ${expiresAtLabel || "not shown"}.`],
     ["Correction status", validNow ? "No stale, expired, or superseded state is shown for this paper." : firstTruthy(bannerDetail, publicValidityLabel)],
   ];
-  const suggestionRows: Array<[string, string]> = [
-    ["Reading", decisionReasonLine],
-    ["What it supports", purposeEvidenceExists ? relevantSupportFinding : "This pack needs live confirmation or fuller evidence before the recipient relies."],
-    ["Boundary", firstTruthy(decisionPackProfile.boundaryNote, "Evidence for judgement only; the recipient still decides.")],
-  ];
-  const nextCheckRows: Array<[string, string]> = [
-    ["Next check", recommendedActionFinding],
-    ["Live confirmation", liveConfirmationFinding],
-    ["If evidence is thin", "Ask for the fuller Trust Passport or direct community confirmation before relying."],
-  ];
+  const suggestionRows: Array<[string, string]> = supplierReleaseDecision
+    ? [
+        ["Release-before-payment decision", supplierReleaseDecision.bottomLine],
+        ["Evidence visible", supplierReleaseDecision.evidence.join(" ")],
+        ["Still missing", supplierReleaseDecision.missing.join(" ")],
+        ["Next safe step", supplierReleaseDecision.nextStep],
+      ]
+    : [
+        ["Reading", decisionReasonLine],
+        ["What it supports", purposeEvidenceExists ? relevantSupportFinding : "This pack needs live confirmation or fuller evidence before the recipient relies."],
+        ["Boundary", firstTruthy(decisionPackProfile.boundaryNote, "Evidence for judgement only; the recipient still decides.")],
+      ];
+  const nextCheckRows: Array<[string, string]> = supplierReleaseDecision
+    ? [
+        ["Next check", supplierReleaseDecision.nextStep],
+        ["Still missing", supplierReleaseDecision.missing.join(" ")],
+        ["Release boundary", "This public TrustSlip is evidence for judgement, not permission to release goods before payment."],
+      ]
+    : [
+        ["Next check", recommendedActionFinding],
+        ["Live confirmation", liveConfirmationFinding],
+        ["If evidence is thin", "Ask for the fuller Trust Passport or direct community confirmation before relying."],
+      ];
   const limitationRows: Array<[string, string]> = [
     ["Public-safe only", "Raw TrustEvents, private notes, contacts, payment records, addresses, and full Trust Passport pages are not exposed."],
     ["Private review", decisionPackPrivateReviewRows.length ? `${decisionPackPrivateReviewRows.length} sensitive evidence categor${decisionPackPrivateReviewRows.length === 1 ? "y" : "ies"} require Trust Passport or live confirmation.` : "No sensitive private-review category is listed for this public view."],
@@ -2444,9 +2497,17 @@ export default function TrustSlipVerifyPublicPaper({
     {
       icon: "trust-shield" as Gsn3DIconKey,
       label: "Next check",
-      title: validNow ? (supportPurpose ? "Live confirmation required" : tradePurpose ? tradeEvidenceReading.quickTitle : "Use with caution") : "Fresh TrustSlip required",
-      text: recommendedActionFinding,
-      tone: tradePurpose ? tradeEvidenceReading.tone : validNow && !supportPurpose ? "trust" as const : "warning" as const,
+      title: validNow
+        ? supplierReleaseDecision
+          ? "Confirm before release"
+          : supportPurpose
+            ? "Live confirmation required"
+            : tradePurpose
+              ? tradeEvidenceReading.quickTitle
+              : "Use with caution"
+        : "Fresh TrustSlip required",
+      text: supplierReleaseDecision?.nextStep || recommendedActionFinding,
+      tone: supplierReleaseDecision ? "warning" as const : tradePurpose ? tradeEvidenceReading.tone : validNow && !supportPurpose ? "trust" as const : "warning" as const,
     },
   ];
   const trustSlipPattern = buildTrustSlipEvidencePatternStack({
