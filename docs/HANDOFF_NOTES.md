@@ -1,4 +1,4 @@
-# 2026-12-02 - Remaining media and Marketplace phone fixes reconciled (branch only, not deployed)
+﻿# 2026-12-02 - Remaining media and Marketplace phone fixes reconciled (branch only, not deployed)
 
 - Reconciled the remaining validated frontend fixes onto one clean candidate branch without merging the unrelated dirty root worktree or changing backend contracts.
 - Audio and video players now stop physical playback when the page is hidden or backgrounded, cancel delayed starts, and resume Spotlight autoplay only when the page is visible and the member has not manually paused it.
@@ -8737,3 +8737,11 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Promoted the verified public discovery enquiry handoff and corrected the pre-auth support destination to `support@globalsupportnetwork.org`; the shared fallback and production example now agree.
 - The public discovery path remains an enquiry handoff, not anonymous payment or full two-way chat. Seller ownership, notification navigation, pause persistence and stale-offer rejection remain enforced.
 - Campaign assets remain on `globalsupportnetwork.org`; forwarding into the founder Gmail mailbox is external configuration and still requires a real delivery test.
+
+## 2026-12-04 — Legacy mentor voice playback refinement
+
+- Updated `frontend/src/pages/DashboardPage.tsx` so Legacy prefers available natural English mentor voices, deprioritises Microsoft George when alternatives exist, uses a steadier 0.92 speech rate, full volume, and a slightly lowered pitch.
+- Split long Legacy audio sections into sentence-sized browser speech units so mobile playback is less likely to sound rushed or distorted.
+- This is a generic GSN elder-business-mentor treatment, not an imitation of Pete Edochie, Arnold Schwarzenegger, Barack Obama, or Robert De Niro.
+- Browser speech synthesis remains device-dependent; a consistent licensed voice would require a later audio-service decision.
+- Main-branch release preparation only; no API or database changes are included.

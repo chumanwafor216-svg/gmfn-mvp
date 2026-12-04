@@ -1095,7 +1095,8 @@ function safeStr(x: unknown): string {
 }
 
 const LEGACY_MENTOR_VOICE_NAME =
-  /George|David|Daniel|James|Mark|Richard|Thomas|Edward|Arthur|Male|Grandpa|Elder/i;
+  /David|Daniel|James|Mark|Richard|Thomas|Edward|Arthur|Male|Grandpa|Elder|Google.*English|English.*Male/i;
+const LEGACY_AVOIDED_VOICE_NAME = /Microsoft\s+George/i;
 
 function isLegacyNigerianEnglishVoice(voice: SpeechSynthesisVoice): boolean {
   return /^en[-_]NG$/i.test(voice.lang) || /Nigerian|Nigeria/i.test(voice.name);
@@ -1103,6 +1104,29 @@ function isLegacyNigerianEnglishVoice(voice: SpeechSynthesisVoice): boolean {
 
 function isLegacyMentorStyleVoice(voice: SpeechSynthesisVoice): boolean {
   return LEGACY_MENTOR_VOICE_NAME.test(voice.name);
+}
+function splitLegacySpeechSection(section: string): string[] {
+  const normalized = section.replace(/\s+/g, " ").trim();
+  if (!normalized) return [];
+
+  const sentences = normalized.match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g) || [
+    normalized,
+  ];
+  const units: string[] = [];
+  let current = "";
+
+  for (const sentence of sentences) {
+    const next = current ? `${current} ${sentence.trim()}` : sentence.trim();
+    if (current && next.length > 280) {
+      units.push(current);
+      current = sentence.trim();
+    } else {
+      current = next;
+    }
+  }
+
+  if (current) units.push(current);
+  return units;
 }
 
 function formatPipelineCreditAmount(value: unknown): string {
@@ -6067,6 +6091,8 @@ export default function DashboardPage() {
       const isMentorStyle = isLegacyMentorStyleVoice(voice);
       const isEnglish = /^en(?:-|_)/i.test(voice.lang);
 
+      if (LEGACY_AVOIDED_VOICE_NAME.test(voice.name)) return 8;
+
       if (isNigerianEnglish && isMentorStyle) return 0;
       if (isNigerianEnglish) return 1;
       if (isEnglish && isMentorStyle) return 2;
@@ -6127,7 +6153,7 @@ export default function DashboardPage() {
       return;
     }
 
-    const sections = legacyLesson.audioSections.filter(Boolean);
+    const sections = legacyLesson.audioSections.flatMap(splitLegacySpeechSection);
     if (sections.length === 0) return;
 
     legacySpeechRunRef.current += 1;
@@ -6149,10 +6175,10 @@ export default function DashboardPage() {
         utterance.voice = selectedVoice;
         utterance.lang = selectedVoice.lang;
       }
-      utterance.rate = 0.84;
-      utterance.volume = 0.86;
+      utterance.rate = 0.92;
+      utterance.volume = 1;
       utterance.pitch =
-        selectedVoice && isLegacyMentorStyleVoice(selectedVoice) ? 0.96 : 1;
+        selectedVoice && isLegacyMentorStyleVoice(selectedVoice) ? 0.94 : 0.98;
       utterance.onstart = () => {
         if (speechRun !== legacySpeechRunRef.current) return;
         legacySpeechRef.current = utterance;
