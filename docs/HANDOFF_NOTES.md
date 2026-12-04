@@ -8769,3 +8769,5 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Pinned `gmfn_backend/requirements.txt` to `fastapi>=0.141.1,<0.142.0` because FastAPI 0.142 introduced native OpenTelemetry request telemetry that is not used by this app and is incompatible with the current OpenTelemetry logger API resolved in CI.
 - Local targeted validation passed: `python -m pytest -q tests/test_market_wisdom_engine.py` (`30 passed`), backend syntax compilation, and `git diff --check`.
 - The first CI rerun with the 0.142.3+ pin still failed before application tests could run because FastAPI 0.142.4 invoked `get_logger` with the incompatible signature. A new CI run is required before deployment; the prior Render API deployment timed out and must not be treated as deployed.
+
+- The next CI run resolved the telemetry failure and exposed one stale migration-head assertion: the repository's current single Alembic head is 20261207_merge_market_wisdom_story_whatsapp, so the commerce taxonomy migration test was updated to assert that merged head.
