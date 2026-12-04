@@ -29,6 +29,13 @@ export type MarketWisdomPair = {
   leadershipApplication?: string;
   whenToApply?: string;
   whenNotToApply?: string;
+  story?: string;
+  caseStatus?: string;
+  decisionPrompt?: string;
+  decisionChoices?: Array<{ id: string; label: string }>;
+  outcome?: string;
+  mechanism?: string;
+  proofNextWeek?: string;
   departmentKey?: string;
   departmentName?: string;
   sourceStreamKey?: string;
@@ -409,6 +416,17 @@ export function marketWisdomPairFromDailyInsight(input: any): MarketWisdomPair |
   const whenNotToApply = safeStr(
     input?.when_not_to_apply || input?.whenNotToApply
   );
+  const story = safeStr(input?.story);
+  const caseStatus = safeStr(input?.case_status || input?.caseStatus);
+  const decisionPrompt = safeStr(input?.decision_prompt || input?.decisionPrompt);
+  const decisionChoices = Array.isArray(input?.decision_choices || input?.decisionChoices)
+    ? (input?.decision_choices || input?.decisionChoices)
+        .map((choice: any) => ({ id: safeStr(choice?.id), label: safeStr(choice?.label) }))
+        .filter((choice: { id: string; label: string }) => choice.id && choice.label)
+    : [];
+  const outcome = safeStr(input?.outcome);
+  const mechanism = safeStr(input?.mechanism);
+  const proofNextWeek = safeStr(input?.proof_next_week || input?.proofNextWeek);
   const support = [explanation, marketWisdomSourceLine(attribution)]
     .filter(Boolean)
     .join(" ");
@@ -433,6 +451,13 @@ export function marketWisdomPairFromDailyInsight(input: any): MarketWisdomPair |
     leadershipApplication,
     whenToApply,
     whenNotToApply,
+    story,
+    caseStatus,
+    decisionPrompt,
+    decisionChoices,
+    outcome,
+    mechanism,
+    proofNextWeek,
     departmentKey: legacyStructure.department.key,
     departmentName: legacyStructure.department.name,
     sourceStreamKey: legacyStructure.sourceStream.key,

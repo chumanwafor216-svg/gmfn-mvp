@@ -3549,6 +3549,9 @@ export default function DashboardPage() {
   const [activeWisdom, setActiveWisdom] = useState<MarketWisdomPair | null>(
     null
   );
+  const [marketWisdomCaseRevealed, setMarketWisdomCaseRevealed] =
+    useState(false);
+  const [marketWisdomCaseChoice, setMarketWisdomCaseChoice] = useState("");
   const [marketWisdomCommerceSignal, setMarketWisdomCommerceSignal] =
     useState<any>(null);
   const [marketWisdomMentorshipContext, setMarketWisdomMentorshipContext] =
@@ -4165,6 +4168,11 @@ export default function DashboardPage() {
     () => getOpenTrustState(me, trustSlip, trustExplanation, Boolean(selectedClanId)),
     [me, trustSlip, trustExplanation, selectedClanId]
   );
+
+  useEffect(() => {
+    setMarketWisdomCaseRevealed(false);
+    setMarketWisdomCaseChoice("");
+  }, [activeWisdom?.publicId]);
 
   useEffect(() => {
     const hour = new Date().getHours();
@@ -5453,6 +5461,21 @@ export default function DashboardPage() {
   const activeWisdomCapability = safeStr((activeWisdom as any)?.capability || "");
   const activeWisdomTitle = safeStr((activeWisdom as any)?.title || "");
   const activeWisdomPublicId = safeStr((activeWisdom as any)?.publicId || "");
+  const marketWisdomCaseStatus = safeStr((activeWisdom as any)?.caseStatus);
+  const marketWisdomStory = safeStr((activeWisdom as any)?.story);
+  const marketWisdomDecisionPrompt = safeStr((activeWisdom as any)?.decisionPrompt);
+  const marketWisdomDecisionChoices = Array.isArray((activeWisdom as any)?.decisionChoices)
+    ? (activeWisdom as any).decisionChoices
+    : [];
+  const marketWisdomCaseOutcome = safeStr((activeWisdom as any)?.outcome);
+  const marketWisdomCaseMechanism = safeStr((activeWisdom as any)?.mechanism);
+  const marketWisdomCaseProofNextWeek = safeStr((activeWisdom as any)?.proofNextWeek);
+  const isDecisionCase = Boolean(
+    marketWisdomCaseStatus &&
+      marketWisdomStory &&
+      marketWisdomDecisionPrompt &&
+      marketWisdomDecisionChoices.length
+  );
   const activeMentorshipContext =
     activeWisdomPublicId &&
     activeWisdomPublicId === safeStr(marketWisdomMentorshipContext?.public_id)
@@ -5992,6 +6015,11 @@ export default function DashboardPage() {
       safeStr((activeWisdom as any)?.businessApplication) || explanation;
     const warning = safeStr((activeWisdom as any)?.warning);
     const whenToApply = safeStr((activeWisdom as any)?.whenToApply);
+    const story = safeStr((activeWisdom as any)?.story);
+    const decisionChoicesText = marketWisdomDecisionChoices
+      .map((choice: any) => safeStr(choice?.label))
+      .filter(Boolean)
+      .join(" Or ");
     const action =
       marketWisdomMentorshipAction ||
       activeWisdomActionPrompt ||
@@ -6012,12 +6040,16 @@ export default function DashboardPage() {
     const audioSections = [
       `Today's Legacy lesson is ${title}.`,
       `The takeaway is: ${mainIdea}`,
+      story ? `Here is the story behind today's lesson. ${story}` : "",
+      story ? "Now let us slow down and decide what should happen next." : "",
       challengeScenario ? `Let us use a real situation. ${challengeScenario}` : "",
       mentorExplanation
         ? `What an experienced mentor would point out is this. ${mentorExplanation}`
         : `In simple words: ${explanation}`,
       `In your business: ${businessApplication}`,
       whenToApply ? `Use this lesson when: ${whenToApply}` : "",
+      marketWisdomDecisionPrompt ? `The decision is: ${marketWisdomDecisionPrompt}` : "",
+      decisionChoicesText ? `The choices are: ${decisionChoicesText}` : "",
       `Try this today: ${action}`,
       `Why this helps: ${reason}`,
       warning ? `One caution: ${warning}` : "",
@@ -6029,6 +6061,9 @@ export default function DashboardPage() {
     return {
       title,
       mainIdea,
+      story,
+      decisionPrompt: marketWisdomDecisionPrompt,
+      decisionChoices: marketWisdomDecisionChoices,
       explanation,
       businessApplication,
       warning,
@@ -6046,6 +6081,8 @@ export default function DashboardPage() {
     activeWisdomActionPrompt,
     activeWisdomActionReason,
     activeWisdomTitle,
+    marketWisdomDecisionChoices,
+    marketWisdomDecisionPrompt,
     marketWisdomCapabilityLine,
     marketWisdomMentorshipAction,
     marketWisdomMentorshipActionReason,
@@ -12009,6 +12046,93 @@ export default function DashboardPage() {
           ) : null}
 
 
+          {isDecisionCase ? (
+            <div data-dashboard-legacy-decision-case="compact" style={{ marginTop: 12, borderRadius: 17, border: "1px solid rgba(57,128,177,0.20)", background: "rgba(255,255,255,0.82)", overflow: "hidden" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", padding: "10px 13px", color: "#52667B", fontSize: 10.5, fontWeight: 800 }}>
+                <span style={{ padding: "4px 8px", borderRadius: 999, background: "#EEF6FC", color: "#1C668F", textTransform: "uppercase", letterSpacing: 0.35 }}>{marketWisdomCaseStatus}</span>
+                {legacyLesson.source ? <span>Source: {legacyLesson.source}</span> : null}
+              </div>
+              <details data-dashboard-legacy-decision-details="closed-by-default">
+                <StableDisclosureSummary debugId="dashboard.market-wisdom.open-decision-case" stableHeight={isPhone ? 58 : 62} onPointerDown={stopDashboardPointerEvent} onMouseDown={stopDashboardPointerEvent} style={{ padding: isPhone ? "8px 13px" : "9px 16px", color: "#103A60", background: "linear-gradient(180deg, #FFFFFF 0%, #F3F9FD 100%)" }}>
+                  <span style={{ width: "100%", display: "grid", gridTemplateColumns: "auto minmax(0, 1fr) auto", gap: 10, alignItems: "center" }}>
+                    <GsnLegacyIcon name="document" size={isPhone ? 28 : 32} />
+                    <span style={{ minWidth: 0 }}>
+                      <span style={{ display: "block", fontSize: isPhone ? 12.5 : 14, fontWeight: 950 }}>Read the story and make the decision</span>
+                      <span style={{ display: "block", marginTop: 3, color: "#60758A", fontSize: isPhone ? 9.4 : 10.5 }}>A short business case. Your answer is optional.</span>
+                    </span>
+                    <span aria-hidden="true" style={{ fontSize: 22, fontWeight: 900 }}>+</span>
+                  </span>
+                </StableDisclosureSummary>
+                <div style={{ display: "grid", gap: 12, padding: isPhone ? "14px 15px 17px" : "16px 22px 20px" }}>
+                  <div>
+                    <div style={{ color: "#8A5A0A", fontSize: 10.5, fontWeight: 950, letterSpacing: 0.55 }}>SITUATION</div>
+                    <p style={{ margin: "6px 0 0", color: "#243E58", fontSize: isPhone ? 12.2 : 13.3, lineHeight: 1.58, whiteSpace: "pre-line" }}>{marketWisdomStory}</p>
+                  </div>
+                  <div style={{ padding: "11px 0 11px 12px", borderLeft: "3px solid rgba(29,78,216,0.60)", background: "rgba(219,234,254,0.32)" }}>
+                    <div style={{ color: "#1C668F", fontSize: 10.5, fontWeight: 950, letterSpacing: 0.55 }}>DECISION</div>
+                    <p style={{ margin: "6px 0 0", color: "#173654", fontSize: isPhone ? 12.3 : 13.4, fontWeight: 750, lineHeight: 1.55 }}>{marketWisdomDecisionPrompt}</p>
+                  </div>
+                  <div style={{ display: "grid", gap: 8 }}>
+                    {marketWisdomDecisionChoices.map((choice: any) => {
+                      const choiceId = safeStr(choice?.id)
+                      const choiceLabel = safeStr(choice?.label)
+                      if (!choiceId || !choiceLabel) return null
+                      const selected = marketWisdomCaseChoice === choiceId
+                      return (
+                        <StableButton
+                          key={choiceId}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setMarketWisdomCaseChoice(choiceId)}
+                          onPointerDown={consumeDashboardPointerEvent}
+                          style={dashboardStableActionFrame({
+                            minHeight: 42,
+                            justifyContent: "flex-start",
+                            padding: "9px 12px",
+                            borderRadius: 12,
+                            background: selected ? "#EAF3FF" : "rgba(255,255,255,0.90)",
+                            color: "#173654",
+                            fontSize: 12,
+                            fontWeight: 800,
+                            textAlign: "left",
+                          })}
+                        >
+                          {choiceLabel}
+                        </StableButton>
+                      )
+                    })}
+                  </div>
+                  <div style={{ color: "#617085", fontSize: 10.5 }}>
+                    {marketWisdomCaseChoice ? "You chose an option. Compare it with what happened." : "Choose an answer if you want. You do not need to submit it."}
+                  </div>
+                  <StableButton
+                    type="button"
+                    aria-expanded={marketWisdomCaseRevealed}
+                    onClick={() => setMarketWisdomCaseRevealed((current) => !current)}
+                    onPointerDown={consumeDashboardPointerEvent}
+                    style={dashboardStableActionFrame({
+                      minHeight: 44,
+                      borderRadius: 13,
+                      background: "linear-gradient(135deg, #0B5A94 0%, #123E70 100%)",
+                      color: "#FFFFFF",
+                      fontSize: 12.5,
+                      fontWeight: 900,
+                    })}
+                  >
+                    {marketWisdomCaseRevealed ? "Hide what happened" : "See what happened"}
+                  </StableButton>
+                  {marketWisdomCaseRevealed ? (
+                    <div style={{ display: "grid", gap: 10, color: "#40566D", fontSize: 11.7, lineHeight: 1.5 }}>
+                      <div><strong>SEE WHAT HAPPENED</strong><div>{marketWisdomCaseOutcome}</div></div>
+                      <div><strong>WHY IT HAPPENED</strong><div>{marketWisdomCaseMechanism}</div></div>
+                      <div><strong>PRINCIPLE</strong><div>{activeWisdom?.proverb}</div></div>
+                      <div><strong>NEXT WEEK CHECK</strong><div>{marketWisdomCaseProofNextWeek}</div></div>
+                    </div>
+                  ) : null}
+                </div>
+              </details>
+            </div>
+          ) : null}
           <details
             key={activeWisdomPublicId || "legacy-daily-fallback"}
             data-dashboard-legacy-details="closed-by-default"

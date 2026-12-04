@@ -44,11 +44,18 @@ class MarketWisdomEntryIn(BaseModel):
     principle: str = Field(..., min_length=2)
     short_message: str = Field(..., min_length=2, max_length=280)
     explanation: Optional[str] = None
+    story: Optional[str] = None
     business_application: Optional[str] = None
     community_application: Optional[str] = None
     leadership_application: Optional[str] = None
     action_prompt: Optional[str] = Field(default=None, max_length=280)
     warning: Optional[str] = None
+    case_status: Optional[str] = None
+    decision_prompt: Optional[str] = None
+    decision_choices: List[Dict[str, str]] = Field(default_factory=list)
+    outcome: Optional[str] = None
+    mechanism: Optional[str] = None
+    proof_next_week: Optional[str] = None
     when_to_apply: Optional[str] = None
     when_not_to_apply: Optional[str] = None
     category: str = Field(..., min_length=2, max_length=80)
@@ -76,7 +83,7 @@ class MarketWisdomEntryIn(BaseModel):
     @field_validator("*", mode="before")
     @classmethod
     def _reject_non_text_scalars(cls, value: Any, info: Any) -> Any:
-        list_fields = {"behaviour_tags", "context_tags", "audience_tags", "related_gsn_modules"}
+        list_fields = {"behaviour_tags", "context_tags", "audience_tags", "related_gsn_modules", "decision_choices"}
         numeric_fields = {"version"}
         if info.field_name in list_fields or info.field_name in numeric_fields:
             return value
@@ -88,11 +95,18 @@ class MarketWisdomEntryPatchIn(BaseModel):
     principle: Optional[str] = None
     short_message: Optional[str] = None
     explanation: Optional[str] = None
+    story: Optional[str] = None
     business_application: Optional[str] = None
     community_application: Optional[str] = None
     leadership_application: Optional[str] = None
     action_prompt: Optional[str] = None
     warning: Optional[str] = None
+    case_status: Optional[str] = None
+    decision_prompt: Optional[str] = None
+    decision_choices: Optional[List[Dict[str, str]]] = None
+    outcome: Optional[str] = None
+    mechanism: Optional[str] = None
+    proof_next_week: Optional[str] = None
     when_to_apply: Optional[str] = None
     when_not_to_apply: Optional[str] = None
     category: Optional[str] = None
@@ -116,7 +130,7 @@ class MarketWisdomEntryPatchIn(BaseModel):
     @field_validator("*", mode="before")
     @classmethod
     def _reject_non_text_scalars(cls, value: Any, info: Any) -> Any:
-        list_fields = {"behaviour_tags", "context_tags", "audience_tags", "related_gsn_modules"}
+        list_fields = {"behaviour_tags", "context_tags", "audience_tags", "related_gsn_modules", "decision_choices"}
         if info.field_name in list_fields:
             return value
         return _safe_text(value, info.field_name)

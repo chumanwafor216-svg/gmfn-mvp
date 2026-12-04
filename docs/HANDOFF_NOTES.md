@@ -8745,3 +8745,14 @@ under `docs/` or `docs/archive/`, then link that file here.
 - This is a generic GSN elder-business-mentor treatment, not an imitation of Pete Edochie, Arnold Schwarzenegger, Barack Obama, or Robert De Niro.
 - Browser speech synthesis remains device-dependent; a consistent licensed voice would require a later audio-service decision.
 - Main-branch release preparation only; no API or database changes are included.
+
+## 2026-12-04 — Legacy decision case integration
+
+- Ported the approved first Legacy decision case, `The Door You Cannot Open`, onto the current `origin/main` codebase without merging the stale divergent feature branch.
+- Added nullable Market Wisdom case fields (`story`, `case_status`, `decision_prompt`, `decision_choices_json`, `outcome`, `mechanism`, `proof_next_week`) and idempotent migrations `20261204_market_wisdom_decision_case`, `20261205_market_wisdom_story`, and merge revision `20261207_merge_market_wisdom_story_whatsapp`.
+- The backend seed now publishes the synthetic Route 3 case with the story, decision choices, local-test outcome, business principle, next-week check, source and evidence limits. The public API and admin create/update schemas expose the new fields.
+- The Dashboard mapper and `/app/dashboard` Legacy surface now show only a compact case status/source row by default. The story, decision, optional choices, and outcome remain inside a closed dropdown; `See what happened` reveals outcome, mechanism, principle and next-week check.
+- Legacy audio includes the story and decision choices so the full spoken lesson does not omit the case context.
+- Validation passed: frontend `npm run build`, frontend `npx tsc -b --pretty false`, backend `python -m py_compile`, Alembic `heads` (`20261207_merge_market_wisdom_story_whatsapp`), and `git diff --check`.
+- `pytest` could not run because the command is not installed in this environment. No disposable database or production deployment was touched.
+- The case is a synthetic local pilot test; it does not prove real buyer behaviour, seller response, completed sales, or willingness to pay.
