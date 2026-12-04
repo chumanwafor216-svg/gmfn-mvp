@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -34,6 +35,7 @@ DEFAULT_SETTINGS = {
     "preferredLandingTab": "guide",
     "notificationsMode": "summary",
     "quietNotifications": False,
+    "whatsappAlertsEnabled": False,
     "soundEnabled": False,
     "unreadFirst": True,
     "openActionsDirectly": True,
@@ -65,6 +67,7 @@ class SettingsPatchIn(BaseModel):
 
     notificationsMode: Optional[Literal["summary", "detailed"]] = None
     quietNotifications: Optional[bool] = None
+    whatsappAlertsEnabled: Optional[bool] = None
     soundEnabled: Optional[bool] = None
     unreadFirst: Optional[bool] = None
     openActionsDirectly: Optional[bool] = None
@@ -133,6 +136,7 @@ def _row_to_payload(row: UserSettings) -> dict:
         "preferredLandingTab": row.preferred_landing_tab or DEFAULT_SETTINGS["preferredLandingTab"],
         "notificationsMode": row.notifications_mode or DEFAULT_SETTINGS["notificationsMode"],
         "quietNotifications": bool(row.quiet_notifications),
+        "whatsappAlertsEnabled": bool(getattr(row, "whatsapp_alerts_enabled", False)),
         "soundEnabled": bool(row.sound_enabled),
         "unreadFirst": bool(row.unread_first),
         "openActionsDirectly": bool(row.open_actions_directly),
@@ -157,6 +161,9 @@ def _apply_defaults(row: UserSettings) -> UserSettings:
     row.preferred_landing_tab = "guide"
     row.notifications_mode = "summary"
     row.quiet_notifications = False
+    row.whatsapp_alerts_enabled = False
+    row.whatsapp_alerts_enabled_at = None
+    row.whatsapp_alerts_disabled_at = None
     row.sound_enabled = False
     row.unread_first = True
     row.open_actions_directly = True
@@ -234,6 +241,25 @@ def update_my_settings(
 
     if "quietNotifications" in data:
         row.quiet_notifications = bool(data["quietNotifications"])
+
+
+    if "whatsappAlertsEnabled" in data:
+        wants_whatsapp = bool(data["whatsappAlertsEnabled"])
+        if wants_whatsapp and (
+            not getattr(current_user, "phone_e164", None)
+            or getattr(current_user, "phone_verified_at", None) is None
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Verify your phone number before enabling WhatsApp alerts",
+            )
+        was_enabled = bool(getattr(row, "whatsapp_alerts_enabled", False))
+        row.whatsapp_alerts_enabled = wants_whatsapp
+        if wants_whatsapp and not was_enabled:
+            row.whatsapp_alerts_enabled_at = datetime.now(timezone.utc)
+            row.whatsapp_alerts_disabled_at = None
+        elif not wants_whatsapp and was_enabled:
+            row.whatsapp_alerts_disabled_at = datetime.now(timezone.utc)
 
     if "soundEnabled" in data:
         row.sound_enabled = bool(data["soundEnabled"])

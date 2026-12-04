@@ -6556,6 +6556,20 @@ class UserSettings(Base):
         server_default="0",
     )
     unread_first: Mapped[bool] = mapped_column(
+    whatsapp_alerts_enabled: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="0",
+    )
+    whatsapp_alerts_enabled_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    whatsapp_alerts_disabled_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
         Boolean,
         nullable=False,
         default=True,

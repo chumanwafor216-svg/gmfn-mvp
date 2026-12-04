@@ -51,6 +51,7 @@ type SettingsState = {
   notificationsMode: "summary" | "detailed";
   unreadFirst: boolean;
   openActionsDirectly: boolean;
+  whatsappAlertsEnabled: boolean;
   tonePreset: "balanced-default" | "cooperative-warm" | "enterprise-green";
   preferredCurrency: string;
 };
@@ -212,6 +213,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   notificationsMode: "summary",
   unreadFirst: true,
   openActionsDirectly: true,
+  whatsappAlertsEnabled: false,
   tonePreset: "balanced-default",
   preferredCurrency: "NGN",
 };
@@ -1472,6 +1474,9 @@ function normalizeSettings(raw: any): SettingsState {
     unreadFirst: Boolean(raw?.unreadFirst ?? raw?.unread_first ?? true),
     openActionsDirectly: Boolean(
       raw?.openActionsDirectly ?? raw?.open_actions_directly ?? true
+    ),
+    whatsappAlertsEnabled: Boolean(
+      raw?.whatsappAlertsEnabled ?? raw?.whatsapp_alerts_enabled ?? false
     ),
     tonePreset:
       tone === "cooperative-warm" || tone === "enterprise-green"
@@ -2783,6 +2788,7 @@ export default function MyGMFNAndIPage() {
         unread_first: settings.unreadFirst,
         openActionsDirectly: settings.openActionsDirectly,
         open_actions_directly: settings.openActionsDirectly,
+        whatsappAlertsEnabled: settings.whatsappAlertsEnabled,
         tonePreset: settings.tonePreset,
         tone_preset: settings.tonePreset,
       };
@@ -5217,6 +5223,23 @@ export default function MyGMFNAndIPage() {
                         {isCompact
                           ? "Open the destination directly"
                           : "Open the destination page directly from the primary action instead of reviewing it here first."}
+                      </span>
+                    </label>
+                    <label style={checkboxRow()}>
+                      <input
+                        type="checkbox"
+                        checked={settings.whatsappAlertsEnabled}
+                        onChange={(e) =>
+                          setSettings((prev) => ({
+                            ...prev,
+                            whatsappAlertsEnabled: e.target.checked,
+                          }))
+                        }
+                      />
+                      <span data-my-gsn-whatsapp-alerts-label={isCompact ? "compact" : "full"}>
+                        {isCompact
+                          ? "WhatsApp Demand alerts"
+                          : "Send a WhatsApp alert if an important DemandBox notification is still unread after a short delay. Requires a verified phone number."}
                       </span>
                     </label>
                   </div>

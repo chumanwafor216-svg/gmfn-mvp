@@ -19,6 +19,7 @@ from app.db.models import (
 )
 from app.db.notification_models import Notification
 from app.services.web_push_service import dispatch_web_push_for_notification
+from app.services.whatsapp_notification_service import enqueue_whatsapp_fallback_for_notification
 
 NOTIFICATION_VISIBLE_LIMIT_DEFAULT = 20
 NOTIFICATION_VISIBLE_LIMIT_MAX = 20
@@ -76,6 +77,11 @@ def create_notification(
             dispatch_web_push_for_notification(db, row)
         except Exception:
             # Push delivery is best-effort; the GSN notification row is the truth.
+            pass
+        try:
+            enqueue_whatsapp_fallback_for_notification(db, row)
+        except Exception:
+            # WhatsApp fallback is opt-in and best-effort; never break the in-app alert.
             pass
 
     return row
