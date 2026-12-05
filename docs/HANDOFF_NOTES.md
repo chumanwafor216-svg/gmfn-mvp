@@ -8862,3 +8862,10 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The full authoritative `GsnTradeRecordDocument` remains available in the private transaction disclosure with its existing print/save/share controls. A standalone prepared invoice, delivery agreement, or service agreement entity/generator is not present in this route; inventing one would be unsafe, so that is the precise remaining document-capability gap.
 - Validation: frontend `npm run build` passed; focused protected-trade and Demand Box tests passed (`18 passed`); backend `compileall` and `git diff --check` passed. No new migration was required.
 - No physical-phone test or live two-account browser exchange was performed in this pass. The automated disposable-database lifecycle proves the recorded agreement version and existing payment/receipt transitions, not live-device rendering or real payment receipt.
+
+## 2026-12-05 - Buy now payment continuation release evidence
+
+- Commit `00aca2f96fe2b8fb34601ab37a874a9a5d7c4437` was pushed to `codex/payment-fulfilment-continuation-20261205` and promoted to `main`.
+- GitHub Actions `Trigger Render deploy` run `47569033384` completed successfully for that exact SHA: https://github.com/chumanwafor216-svg/gmfn-mvp/actions/runs/47569033384
+- Render reported the frontend deploy `dep-dca7olm8bjmc73975qmg` live and the API deploy `dep-dca7ph0jo6nc73afdup0` live. Public frontend shell and live API identity-contract checks passed. No new migration was required for this correction.
+- The deployed result is not evidence of a physical two-account phone exchange or real payment settlement. Standalone invoice/service-agreement generation remains unavailable in this route; the deployed supported path is the existing authoritative Trade Record plus private summary sharing.
