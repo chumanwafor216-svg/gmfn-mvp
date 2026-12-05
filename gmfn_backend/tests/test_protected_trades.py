@@ -151,6 +151,7 @@ def test_protected_trade_create_and_lifecycle_logs_trust_events(
         trade = db.get(ProtectedTradeRecord, trade_id)
         assert trade is not None
         assert trade.status == "released"
+        assert str((trade.meta or {}).get("agreement_version", "")).startswith("AGR-")
         trade_events = (
             db.query(ProtectedTradeEvent)
             .filter(ProtectedTradeEvent.trade_id == trade_id)

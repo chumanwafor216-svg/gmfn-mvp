@@ -279,6 +279,27 @@ def _trade_action_fingerprint(payload: ProtectedTradeEventIn) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def _agreement_version_for_trade(trade: ProtectedTradeRecord) -> str:
+    trade_meta = trade.meta if isinstance(trade.meta, dict) else {}
+    canonical = {
+        "trade_id": _positive_int(trade.id),
+        "item_title": _safe_str(trade.item_title),
+        "quantity": _safe_str(trade_meta.get("quantity")),
+        "amount": _safe_str(trade.amount),
+        "currency": _safe_str(trade.currency).upper(),
+        "terms_summary": _safe_str(trade.terms_summary),
+        "payment_timing": _safe_str(trade_meta.get("payment_timing"), "pay_now").lower(),
+    }
+    encoded = json.dumps(
+        canonical,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    ).encode("utf-8")
+    return f"AGR-{hashlib.sha256(encoded).hexdigest()[:16].upper()}"
+
+
 def _is_admin(user: Any) -> bool:
     if bool(getattr(user, "is_admin", False)):
         return True
@@ -1114,6 +1135,13 @@ def add_trade_event(
 
     if event_key in {"terms.agreed", "terms.amendment_requested"} and old_status != "awaiting_buyer_acceptance":
         raise ValueError("This Trade Record agreement is not awaiting the buyer's decision")
+    if event_key == "terms.agreed":
+        agreement_version = _agreement_version_for_trade(trade)
+        event_meta = _merge_meta(event_meta, {"agreement_version": agreement_version})
+        trade.meta = _merge_meta(
+            trade.meta if isinstance(trade.meta, dict) else {},
+            {"agreement_version": agreement_version},
+        )
     if event_key == "terms.reissued" and old_status != "amendment_requested":
         raise ValueError("The seller can reissue terms only after the buyer requests changes")
     trade_meta = trade.meta if isinstance(trade.meta, dict) else {}
@@ -1448,6 +1476,7 @@ def create_or_get_seller_payment_reference(
             "shop_id": _positive_int(trade.shop_id),
             "product_id": _positive_int(trade.product_id),
             "source_demand_id": _positive_int(trade_meta.get("source_demand_id")),
+            "agreement_version": _safe_str(trade_meta.get("agreement_version")) or _agreement_version_for_trade(trade),
             "seller_payout_snapshot": payout_snapshot,
             "direct_to_seller": True,
             "automatic_bank_reconciliation": False,
@@ -1465,6 +1494,7 @@ def create_or_get_seller_payment_reference(
             "payment_reference": payment_reference,
             "payment_reference_expected_payment_id": int(expected.id),
             "payment_reference_scope": "seller_direct",
+            "agreement_version": _safe_str(trade_meta.get("agreement_version")) or _agreement_version_for_trade(trade),
         },
     )
     db.flush()

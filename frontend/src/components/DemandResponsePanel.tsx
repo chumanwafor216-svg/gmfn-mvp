@@ -238,6 +238,40 @@ function agreementSignature(agreement: ProtectedTradeAgreementMessage | null): s
   });
 }
 
+function tradeRecordConversationSummary(
+  trade: ProtectedTradeRecord,
+  details: {
+    buyerName?: string;
+    sellerName?: string;
+    shopName?: string;
+    fulfilmentMethod?: string;
+  }
+): string {
+  const meta = trade.meta || {};
+  const amount = String(trade.amount ?? "Not recorded").trim() || "Not recorded";
+  const currency = String(trade.currency || "Currency not recorded").trim().toUpperCase();
+  const quantity = String(meta.quantity || "Not recorded").trim();
+  const fulfilment = String(meta.fulfilment_method || details.fulfilmentMethod || "On request")
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+  const agreementVersion = String(meta.agreement_version || "Not recorded").trim();
+  return [
+    "GSN Trade Record summary",
+    "Reference: " + String(trade.trade_code || "Pending reference").trim(),
+    "Agreement version: " + agreementVersion,
+    "Buyer: " + String(details.buyerName || "Requesting buyer").trim(),
+    "Seller: " + String(details.sellerName || "Matched seller").trim(),
+    "Shop: " + String(details.shopName || "Matched Shop").trim(),
+    "Item: " + String(trade.item_title || "Not recorded").trim(),
+    "Quantity: " + quantity,
+    "Amount: " + currency + " " + amount,
+    "Fulfilment: " + fulfilment,
+    "Terms: " + String(trade.terms_summary || "Not recorded").trim(),
+    "Current stage: " + String(trade.status || "Not recorded").replace(/[_-]+/g, " "),
+    "This is a private transaction summary. It does not include bank details, confirm payment, create a sale, or mark an invoice paid.",
+  ].join("\n");
+}
+
 function tradeConversationStage(input: {
   trade: ProtectedTradeRecord | null;
   access: "loading" | "available" | "uncertain";
@@ -471,6 +505,7 @@ export default function DemandResponsePanel({
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [presenceStatus, setPresenceStatus] = useState<"typing" | "in_chat" | "offline" | "unavailable">("unavailable");
   const [sendingPaymentDetails, setSendingPaymentDetails] = useState(false);
+  const [sharingTradeRecord, setSharingTradeRecord] = useState(false);
   const [requestingPaymentDetails, setRequestingPaymentDetails] = useState(false);
   const [conversationActionNotice, setConversationActionNotice] = useState("");
   const [sharingMerchantDesk, setSharingMerchantDesk] = useState(false);
@@ -514,6 +549,7 @@ export default function DemandResponsePanel({
   const creatingProtectedTradeRef = useRef(false);
   const recordingTradeRef = useRef(0);
   const sendingPaymentDetailsRef = useRef(false);
+  const sharingTradeRecordRef = useRef(false);
   const currentUserId = Number(currentUser?.id || currentUser?.user_id || 0);
   const canSharePhoto = Boolean(String(currentUser?.profile_image_url || "").trim());
 
@@ -1551,6 +1587,38 @@ export default function DemandResponsePanel({
     );
   }
 
+  async function shareTradeRecordSummary() {
+    if (sharingTradeRecordRef.current || !matchedProtectedTrade?.id) return;
+    if (!requireFreshTradeState()) return;
+    sharingTradeRecordRef.current = true;
+    setSharingTradeRecord(true);
+    setError("");
+    try {
+      const trade = matchedProtectedTrade;
+      const summary = tradeRecordConversationSummary(trade, {
+        buyerName: documentBuyerName,
+        sellerName: documentSellerName,
+        shopName: transactionContext?.shopName,
+        fulfilmentMethod: transactionContext?.fulfilmentMethod,
+      });
+      const versionKey = shortStableTextKey(
+        String(trade.updated_at || "") + "|" + String(trade.status || "") + "|" + String(trade.meta?.agreement_version || "")
+      );
+      await createTradeConversationResponse(
+        summary,
+        stableTradeConversationKey("demand-trade-record-summary", requestId, Number(trade.id), versionKey)
+      );
+      setConversationActionNotice("Trade Record summary sent in this private conversation.");
+      stickToLatestRef.current = true;
+      await load();
+    } catch (err: any) {
+      setError(String(err?.message || "The Trade Record summary could not be sent. Retry the same action."));
+    } finally {
+      sharingTradeRecordRef.current = false;
+      setSharingTradeRecord(false);
+    }
+  }
+
   async function restoreProtectedTradeAgreementCard() {
     if (creatingProtectedTradeRef.current || !requireFreshTradeState()) return;
     creatingProtectedTradeRef.current = true;
@@ -2417,7 +2485,7 @@ export default function DemandResponsePanel({
                               stableHeight={40}
                               style={{ borderRadius: 11, fontSize: 11.5 }}
                             >
-                              Accept agreement
+                              Buy now
                             </PrimaryButton>
                             <SecondaryButton
                               type="button"
@@ -2746,7 +2814,7 @@ export default function DemandResponsePanel({
                       stableHeight={40}
                       style={{ borderRadius: 11, fontSize: 11.5 }}
                     >
-                      {matchedPaymentReference ? "Resend payment details" : "Send payment details"}
+                      {matchedPaymentReference ? "Resend payment request" : "Send payment request"}
                     </PrimaryButton>
                   ) : null}
                   {canClaimPayment ? (
@@ -2800,6 +2868,20 @@ export default function DemandResponsePanel({
                     <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>
                       Agree the item, quantity, price and terms before sending payment information.
                     </div>
+                  ) : null}
+                  {matchedProtectedTrade?.id ? (
+                    <SecondaryButton
+                      type="button"
+                      onClick={() => void shareTradeRecordSummary()}
+                      busy={sharingTradeRecord}
+                      busyLabel="Sending"
+                      debugId={"demand-box.response." + requestId + ".plus.send-trade-record"}
+                      data-gsn-demand-plus-action="send-trade-record"
+                      stableHeight={38}
+                      style={{ borderRadius: 11, fontSize: 11 }}
+                    >
+                      Send Trade Record summary
+                    </SecondaryButton>
                   ) : null}
                   <SecondaryButton
                     type="button"
