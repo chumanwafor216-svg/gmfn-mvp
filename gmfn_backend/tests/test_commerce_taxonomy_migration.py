@@ -11,7 +11,7 @@ from app.db.database import engine
 
 
 PREVIOUS_REVISION = "20261030_market_dir_scale"
-HEAD_REVISION = "20261207_merge_market_wisdom_story_whatsapp"
+HEAD_REVISION = "20261209_marketplace_conversation_activity"
 
 
 EXPECTED_TABLES = {

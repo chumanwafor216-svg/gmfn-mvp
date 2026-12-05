@@ -8905,3 +8905,12 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - GitHub Actions `Trigger Render deploy` run `47580360176` completed successfully for that exact SHA: https://github.com/chumanwafor216-svg/gmfn-mvp/actions/runs/47580360176.
 - Render frontend verification passed for `https://gmfn-frontend.onrender.com`; the backend deploy `dep-dca9hpbrjlhs7397s76g` became `live`, and live API identity/public-contract verification passed at `https://gmfn-api.onrender.com`.
 - No migration was required. This release proves source corrections and automated/disposable backend behavior; it does not prove a live two-browser exchange, physical-phone behavior, real invoice/agreement generation, or WhatsApp provider delivery.
+
+## 2026-12-05 - Agreement-version and payment-review integration repairs
+
+- Current release baseline confirmed before editing: detached `e348f12c`, which contains the prior protected-trade release evidence and is also the inspected `origin/main` tip. The requested `9ec98b55` behavior is therefore continued from the newer release-evidence commit, not reset.
+- Agreement cards now preserve the canonical server `agreement_version` through Trade Record conversion and serialization. Reissued agreements are re-fetched from the server; frontend recovery only treats an idempotent accepted event as complete when the accepted version matches the current version. Backend action fingerprints include the agreement version, so retries are version-specific while stale acceptance remains rejected.
+- Payment review is visible from both the open `+` tray path and the Trade Records entry path. The review can be cancelled before Send, and the existing payment reference/obligation remains stable across same-version retries.
+- Regression coverage now includes agreement creation, V1 amendment to V2, stale-card rejection, same-version retry idempotency, legacy-card parsing/review fallback, and the corrected migration-head assertion.
+- Validation: focused backend suite passed `19 passed`; `node tools/audit-protected-trade-corrections.mjs` passed; frontend `npm run build` passed (`tsc -b` and Vite, 359 modules); `git diff --check` passed. The first backend run hit Windows temp-directory permissions, then passed with an elevated disposable temp directory; this was an environment restriction, not a test failure.
+- Live two-browser acceptance, physical-phone acceptance, real invoice/agreement generation, and WhatsApp provider acceptance/delivery remain unperformed and are not claimed by this release.

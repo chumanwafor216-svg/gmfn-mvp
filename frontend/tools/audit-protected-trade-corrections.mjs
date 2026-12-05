@@ -7,10 +7,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const panel = fs.readFileSync(path.join(root, "src/components/DemandResponsePanel.tsx"), "utf8");
 const document = fs.readFileSync(path.join(root, "src/components/GsnTradeRecordDocument.tsx"), "utf8");
 const snapshot = fs.readFileSync(path.join(root, "src/lib/protectedTradeSnapshot.ts"), "utf8");
+const parser = fs.readFileSync(path.join(root, "src/lib/protectedTradeAgreementMessage.ts"), "utf8");
 
 // 1. Agreement acceptance must carry the card version, and the backend regression
 // rejects both stale and absent versions in test_protected_trade_corrections.py.
 assert.match(panel, /agreement_version: accepted \? agreement\.agreementVersion \|\| null : null/);
+assert.match(panel, /agreementVersion: String\(trade\?\.agreement_version \|\| meta\.agreement_version/);
+assert.match(parser, /agreementVersion: agreementVersion \|\| undefined/);
+assert.match(panel, /created = await getProtectedTrade\(Number\(matchedProtectedTrade\.id\)\)/);
+assert.match(panel, /currentAgreementVersion[\s\S]*acceptedAgreementVersion[\s\S]*sameAcceptedVersion/);
 
 // 2. Dispatch is evidence-gated; not_requested cannot claim dispatch.
 assert.match(document, /const dispatchRecorded =/);
@@ -31,5 +36,6 @@ assert.match(panel, /data-gsn-demand-payment-preview="true"/);
 assert.match(panel, /Cancel review/);
 assert.match(panel, /if \(!paymentRequestPreview\)[\s\S]*await prepareSellerPaymentDetails\(\);[\s\S]*return;/);
 assert.match(panel, /paymentRequestPreview \? "Send payment request" : "Review payment request"/);
+assert.match(panel, /paymentRequestPreview && !attachmentsOpen[\s\S]*data-gsn-demand-account-details="seller-direct-reference"/);
 
 console.log("protected trade correction source audit passed: 5 findings covered");

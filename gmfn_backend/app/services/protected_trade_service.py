@@ -263,6 +263,7 @@ def _trade_action_fingerprint(payload: ProtectedTradeEventIn) -> str:
     canonical = {
         "event_type": _event_key(payload.event_type),
         "note": _safe_str(payload.note),
+        "agreement_version": _safe_str(payload.agreement_version),
         "expected_payment_id": _positive_int(payload.expected_payment_id),
         "shipment_pack_id": _safe_str(payload.shipment_pack_id),
         "evidence_pack_id": _safe_str(payload.evidence_pack_id),

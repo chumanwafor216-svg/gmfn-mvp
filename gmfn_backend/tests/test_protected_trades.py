@@ -838,6 +838,8 @@ def test_trade_record_amendment_reissues_same_record(
     )
     assert created.status_code == 201, created.text
     trade_id = int(created.json()["id"])
+    v1 = created.json()["agreement_version"]
+    assert str(v1).startswith("AGR-")
 
     with SessionLocal() as db:
         trade = db.get(ProtectedTradeRecord, trade_id)
@@ -881,6 +883,53 @@ def test_trade_record_amendment_reissues_same_record(
     assert payload["terms_summary"] == "Two chargers; buyer pays before collection tomorrow."
     assert payload["meta"]["quantity"] == "2"
     assert payload["meta"]["payment_timing"] == "pay_now"
+    v2 = payload["agreement_version"]
+    assert str(v2).startswith("AGR-")
+    assert v2 != v1
+
+    with SessionLocal() as db:
+        trade = db.get(ProtectedTradeRecord, trade_id)
+        buyer = db.get(User, 2)
+        assert trade is not None and buyer is not None
+        with pytest.raises(ValueError, match="Agreement has changed"):
+            add_trade_event(
+                db,
+                trade=trade,
+                payload=ProtectedTradeEventIn(
+                    event_type="terms.agreed",
+                    agreement_version=v1,
+                    note="Buyer tapped an old V1 agreement card.",
+                ),
+                current_user=buyer,
+            )
+        db.refresh(trade)
+        assert trade.status == "awaiting_buyer_acceptance"
+
+        accepted_payload = ProtectedTradeEventIn(
+            event_type="terms.agreed",
+            agreement_version=v2,
+            note="Buyer accepted the current V2 agreement card.",
+            meta={"source": "amendment_integration"},
+        )
+        accepted = add_trade_event(
+            db,
+            trade=trade,
+            payload=accepted_payload,
+            current_user=buyer,
+        )
+        retry = add_trade_event(
+            db,
+            trade=trade,
+            payload=accepted_payload,
+            current_user=buyer,
+        )
+        assert retry.id == accepted.id
+        assert db.query(ProtectedTradeEvent).filter(
+            ProtectedTradeEvent.trade_id == trade_id,
+            ProtectedTradeEvent.event_type == "protected_trade.terms.agreed",
+        ).count() == 1
+        assert trade_to_dict(trade)["agreement_version"] == v2
+
     assert [event["event_type"] for event in payload["events"]] == [
         "protected_trade.created",
         "protected_trade.terms.issued",

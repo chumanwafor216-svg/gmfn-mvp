@@ -6,6 +6,7 @@ import {
   createProtectedTrade,
   createProtectedTradePaymentReference,
   previewProtectedTradePaymentReference,
+  getProtectedTrade,
   getDemandSupplyTradeHandoff,
   getMarketplaceConversationActivity,
   listMarketplaceRequestResponses,
@@ -222,6 +223,7 @@ function agreementFromTrade(
     currency: String(trade?.currency || "").trim().toUpperCase(),
     termsSummary: String(trade?.terms_summary || "").trim(),
     paymentTiming: meta.payment_timing === "deferred_credit" ? "deferred_credit" : "pay_now",
+    agreementVersion: String(trade?.agreement_version || meta.agreement_version || "").trim() || undefined,
   };
   return agreement.tradeId && agreement.tradeCode && agreement.itemTitle && agreement.quantity &&
     agreement.amount && agreement.currency && agreement.termsSummary ? agreement : null;
@@ -1524,22 +1526,7 @@ export default function DemandResponsePanel({
             request_id: requestId,
           },
         });
-        created = {
-          ...matchedProtectedTrade,
-          item_title: itemTitle,
-          amount,
-          currency,
-          terms_summary: termsSummary,
-          status: "awaiting_buyer_acceptance",
-          meta: {
-            ...(matchedProtectedTrade.meta || {}),
-            quantity,
-            payment_timing: protectedTradeDraft.paymentTiming,
-            deferred_credit: protectedTradeDraft.paymentTiming === "deferred_credit",
-            fulfilment_method: transactionContext?.fulfilmentMethod || "on_request",
-            listed_unit_price: transactionContext?.unitPrice || null,
-          },
-        };
+        created = await getProtectedTrade(Number(matchedProtectedTrade.id));
       } else {
         const sourcePayload = listedTradeContextAvailable
           ? {
@@ -1708,7 +1695,15 @@ export default function DemandResponsePanel({
         const currentTrade = items.find(
           (trade) => Number(trade.id || 0) === agreement.tradeId
         );
-        if (String(currentTrade?.status || "").toLowerCase() !== expectedStatus) {
+        const currentAgreementVersion = String(
+          currentTrade?.agreement_version || currentTrade?.meta?.agreement_version || ""
+        ).trim();
+        const acceptedAgreementVersion = String(agreement.agreementVersion || "").trim();
+        const sameAcceptedVersion = !accepted || currentAgreementVersion === acceptedAgreementVersion;
+        if (
+          String(currentTrade?.status || "").toLowerCase() !== expectedStatus ||
+          !sameAcceptedVersion
+        ) {
           throw eventError;
         }
       }
@@ -2857,8 +2852,8 @@ export default function DemandResponsePanel({
                       style={{ display: "grid", gap: 5, padding: 9, borderRadius: 12, border: "1px solid rgba(13,95,168,0.2)", background: "#F7FAFD", color: "#17324A", fontSize: 11, lineHeight: 1.35 }}
                     >
                       <strong>Review payment request</strong>
-                      <span>{paymentRequestPreview.item_title} · {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
-                      <span>Pay to: {paymentRequestPreview.account_name} · {paymentRequestPreview.bank_name} · {paymentRequestPreview.account_number}</span>
+                      <span>{paymentRequestPreview.item_title} Â· {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
+                      <span>Pay to: {paymentRequestPreview.account_name} Â· {paymentRequestPreview.bank_name} Â· {paymentRequestPreview.account_number}</span>
                       <span>Purpose: payment for {paymentRequestPreview.item_title}. Reference: {paymentRequestPreview.payment_reference}</span>
                       <SecondaryButton type="button" onClick={() => setPaymentRequestPreview(null)} stableHeight={34} style={{ borderRadius: 10, fontSize: 11 }}>
                         Cancel review
@@ -2936,7 +2931,7 @@ export default function DemandResponsePanel({
                     <div data-gsn-demand-prepared-record="trade" style={{ display: "grid", gap: 7, padding: 9, borderRadius: 12, border: "1px solid rgba(13,95,168,0.16)", background: "#F7FAFD" }}>
                       <div style={{ color: "#17324A", fontSize: 12, fontWeight: 900 }}>Trade record</div>
                       <div style={{ color: "#587087", fontSize: 10.5, lineHeight: 1.4 }}>
-                        {matchedTradeSnapshot.reference} · {matchedTradeSnapshot.item} · {matchedTradeSnapshot.currency} {matchedTradeSnapshot.total}
+                        {matchedTradeSnapshot.reference} Â· {matchedTradeSnapshot.item} Â· {matchedTradeSnapshot.currency} {matchedTradeSnapshot.total}
                       </div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
                         <SecondaryButton
@@ -3427,18 +3422,36 @@ export default function DemandResponsePanel({
                     ) : tradeAgreementAccepted && !["claimed", "seller_confirmed_received"].includes(matchedPaymentStatus) && (
                       (matchedPaymentTiming === "pay_now" && !fulfilmentRecorded) || deferredSettlementPending
                     ) ? (
-                      <SecondaryButton
-                        type="button"
-                        onClick={() => void sendSellerPaymentDetails()}
-                        busy={sendingPaymentDetails}
-                        busyLabel="Sending"
-                        debugId={`demand-box.response.${requestId}.account-details`}
-                        data-gsn-demand-account-details="seller-direct-reference"
-                        stableHeight={42}
-                        style={{ borderRadius: 12, fontSize: 12 }}
-                      >
-                        {paymentRequestPreview ? "Send payment request" : "Review payment request"}
-                      </SecondaryButton>
+                      <>
+                        {paymentRequestPreview && !attachmentsOpen ? (
+                          <div
+                            role="region"
+                            aria-label="Review payment request"
+                            data-gsn-demand-payment-preview="trade-records"
+                            style={{ display: "grid", gap: 5, marginBottom: 7, padding: 9, borderRadius: 12, border: "1px solid rgba(13,95,168,0.2)", background: "#F7FAFD", color: "#17324A", fontSize: 11, lineHeight: 1.35 }}
+                          >
+                            <strong>Review payment request</strong>
+                            <span>{paymentRequestPreview.item_title} Â· {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
+                            <span>Pay to: {paymentRequestPreview.account_name} Â· {paymentRequestPreview.bank_name} Â· {paymentRequestPreview.account_number}</span>
+                            <span>Purpose: payment for {paymentRequestPreview.item_title}. Reference: {paymentRequestPreview.payment_reference}</span>
+                            <SecondaryButton type="button" onClick={() => setPaymentRequestPreview(null)} stableHeight={34} style={{ borderRadius: 10, fontSize: 11 }}>
+                              Cancel review
+                            </SecondaryButton>
+                          </div>
+                        ) : null}
+                        <SecondaryButton
+                          type="button"
+                          onClick={() => void sendSellerPaymentDetails()}
+                          busy={sendingPaymentDetails}
+                          busyLabel="Sending"
+                          debugId={`demand-box.response.${requestId}.account-details`}
+                          data-gsn-demand-account-details="seller-direct-reference"
+                          stableHeight={42}
+                          style={{ borderRadius: 12, fontSize: 12 }}
+                        >
+                          {paymentRequestPreview ? "Send payment request" : "Review payment request"}
+                        </SecondaryButton>
+                      </>
                     ) : null}
                     {matchedPaymentStatus === "claimed" ? (
                       <PrimaryButton
