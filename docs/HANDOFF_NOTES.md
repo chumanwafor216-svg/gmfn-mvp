@@ -8845,3 +8845,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The current payout model permits one saved destination per seller (`user_id` unique); no multi-account selector was invented. The conversation route also has no separate invoice, delivery-agreement, or service-agreement entity, so the existing Trade Record and generic attachment flow remain the supported document path.
 - Validation after this pass: frontend production build, focused protected-trade/Demand Box backend suite (`18 passed`), backend compileall and `git diff --check` passed. This does not substitute for a physical two-account phone test.
 - Release state: changes are ready to commit from the detached `92f7c75e` baseline. WhatsApp provider acceptance/delivery and physical-phone checks remain unverified because the runtime provider credentials and authorised test recipient are unavailable.
+
+## 2026-12-05 - Payment continuation release evidence
+
+- Commit `19941a3de292253ea2cd6f27b32017d06ff742dd` was pushed to `codex/payment-fulfilment-continuation-20261205` and promoted to `main` from the `92f7c75e` baseline.
+- GitHub Actions `Trigger Render Deploy` run `47566419314` completed successfully for that exact SHA. Render frontend deploy id: `dep-dca7bptg1s2s73aq6gt0`.
+- The workflow confirmed the exact Render deploy became `live`, the public URL served the current build marker, and shell responses retained `Cache-Control: no-store, max-age=0`. This was a frontend-only release; backend deploy and production migration were intentionally skipped.
+- No physical two-account phone journey was performed. The focused automated backend suite validates the protected-trade lifecycle, but it is not evidence of a live buyer/seller exchange on two devices.
+- WhatsApp remains incomplete at runtime: automatic fallback code exists, but provider credentials and an authorised recipient were not available for provider acceptance or delivery confirmation.
