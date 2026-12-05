@@ -8869,3 +8869,13 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - GitHub Actions `Trigger Render deploy` run `47569033384` completed successfully for that exact SHA: https://github.com/chumanwafor216-svg/gmfn-mvp/actions/runs/47569033384
 - Render reported the frontend deploy `dep-dca7olm8bjmc73975qmg` live and the API deploy `dep-dca7ph0jo6nc73afdup0` live. Public frontend shell and live API identity-contract checks passed. No new migration was required for this correction.
 - The deployed result is not evidence of a physical two-account phone exchange or real payment settlement. Standalone invoice/service-agreement generation remains unavailable in this route; the deployed supported path is the existing authoritative Trade Record plus private summary sharing.
+
+## 2026-12-05 - Prepared Trade Record connection
+
+- Added a collapsed `Prepared records` chooser to the existing private conversation `+` tray in `frontend/src/components/DemandResponsePanel.tsx`.
+- The chooser exposes the one canonical prepared item currently available in this route: the authorised GSN Trade Record covering agreement, payment and fulfilment. It provides a compact preview, opens the existing full `GsnTradeRecordDocument`, and sends the existing stable Trade Record summary to the same private conversation.
+- Sharing uses the existing idempotent conversation key and does not create another sale, invoice, receipt, or payment confirmation. Existing permissions and conversation context are preserved; photo/file attachments remain alongside it.
+- Precise document boundary: this route has no separate invoice, delivery agreement, collection agreement, or service agreement generator/entity. The Trade Record is not presented as any of those documents. No unsafe substitute was invented.
+- Validation: frontend production build passed; protected-trade suite passed 13 tests; DemandBox voice/response suite passed 5 tests after running with normal temp-directory access; `git diff --check` passed.
+- Automated backend coverage confirms one saved payout destination, stable payment reference/idempotency, buyer payment report, seller receipt confirmation, and fulfilment transition. No physical two-account phone journey was performed.
+- WhatsApp remains blocked at runtime for real provider testing by missing provider configuration and an authorised test recipient; the automatic fallback code exists but provider acceptance/delivery is unverified.

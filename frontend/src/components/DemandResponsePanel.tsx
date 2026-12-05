@@ -2869,30 +2869,59 @@ export default function DemandResponsePanel({
                       Agree the item, quantity, price and terms before sending payment information.
                     </div>
                   ) : null}
+
                   {matchedProtectedTrade?.id ? (
-                    <SecondaryButton
-                      type="button"
-                      onClick={() => void shareTradeRecordSummary()}
-                      busy={sharingTradeRecord}
-                      busyLabel="Sending"
-                      debugId={"demand-box.response." + requestId + ".plus.send-trade-record"}
-                      data-gsn-demand-plus-action="send-trade-record"
-                      stableHeight={38}
-                      style={{ borderRadius: 11, fontSize: 11 }}
-                    >
-                      Send Trade Record summary
-                    </SecondaryButton>
+                    <details data-gsn-demand-prepared-records="collapsed">
+                      <summary style={{ cursor: "pointer", color: "#17324A", fontSize: 12, fontWeight: 900 }}>
+                        Prepared records <span style={{ color: "#587087", fontWeight: 700 }}>- 1 available</span>
+                      </summary>
+                      <div style={{ display: "grid", gap: 7, marginTop: 7 }}>
+                        <label style={{ display: "grid", gap: 4, color: "#587087", fontSize: 10.5, fontWeight: 800 }}>
+                          Record to share
+                          <select
+                            aria-label="Prepared transaction record"
+                            defaultValue="trade-record"
+                            style={{ minHeight: 36, borderRadius: 9, border: "1px solid rgba(13,95,168,0.2)", padding: "0 8px", color: "#17324A", background: "#FFFFFF" }}
+                          >
+                            <option value="trade-record">GSN Trade Record - agreement, payment and fulfilment record</option>
+                          </select>
+                        </label>
+                        <div style={{ padding: 8, borderRadius: 9, background: "#F7FAFD", color: "#587087", fontSize: 10.5, lineHeight: 1.4 }}>
+                          Preview: {matchedTradeCode || "saved transaction"} - {transactionContext?.productTitle || "agreed item"} - {transactionContext?.currency || "currency"} {transactionContext?.unitPrice || "amount"}
+                        </div>
+                        <div style={{ color: "#587087", fontSize: 10.5, lineHeight: 1.4 }}>
+                          The full authorised record stays private to this conversation. Sharing it does not create another sale, invoice, receipt, or payment confirmation.
+                        </div>
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
+                          <SecondaryButton
+                            type="button"
+                            onClick={openTradeRecordPanel}
+                            debugId={`demand-box.response.${requestId}.plus.preview-trade-record`}
+                            data-gsn-demand-plus-action="preview-trade-record"
+                            stableHeight={38}
+                            style={{ borderRadius: 11, fontSize: 11 }}
+                          >
+                            Preview full record
+                          </SecondaryButton>
+                          <SecondaryButton
+                            type="button"
+                            onClick={() => void shareTradeRecordSummary()}
+                            busy={sharingTradeRecord}
+                            busyLabel="Sending"
+                            debugId={"demand-box.response." + requestId + ".plus.send-trade-record"}
+                            data-gsn-demand-plus-action="send-trade-record"
+                            stableHeight={38}
+                            style={{ borderRadius: 11, fontSize: 11 }}
+                          >
+                            Send to conversation
+                          </SecondaryButton>
+                        </div>
+                        <div style={{ color: "#6E4D0A", fontSize: 10.5, lineHeight: 1.4 }}>
+                          Invoice, receipt, and separate delivery/service agreements are not generated in this route; they remain distinct from this Trade Record.
+                        </div>
+                      </div>
+                    </details>
                   ) : null}
-                  <SecondaryButton
-                    type="button"
-                    onClick={openTradeRecordPanel}
-                    debugId={`demand-box.response.${requestId}.plus.open-trade-record`}
-                    data-gsn-demand-plus-action="open-trade-record"
-                    stableHeight={38}
-                    style={{ borderRadius: 11, fontSize: 11 }}
-                  >
-                    Open Trade Record
-                  </SecondaryButton>
                   {conversationActionNotice ? (
                     <div role="status" style={{ color: "#17663D", fontSize: 11, fontWeight: 850, lineHeight: 1.35 }}>
                       {conversationActionNotice}
