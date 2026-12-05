@@ -54,6 +54,23 @@ def test_terms_agreed_rejects_outdated_agreement_version(client, override_curren
             ProtectedTradeEvent.event_type == "protected_trade.terms.agreed",
         ).first()
 
+        with pytest.raises(ValueError, match="Agreement version is required"):
+            add_trade_event(
+                db,
+                trade=trade,
+                payload=ProtectedTradeEventIn(
+                    event_type="terms.agreed",
+                    note="Buyer accepted without comparing the displayed card.",
+                ),
+                current_user=buyer,
+            )
+        db.refresh(trade)
+        assert trade.status == "awaiting_buyer_acceptance"
+        assert not db.query(ProtectedTradeEvent).filter(
+            ProtectedTradeEvent.trade_id == trade_id,
+            ProtectedTradeEvent.event_type == "protected_trade.terms.agreed",
+        ).first()
+
         current_version = _agreement_version_for_trade(trade)
         accepted = add_trade_event(
             db,

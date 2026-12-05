@@ -1139,7 +1139,9 @@ def add_trade_event(
     if event_key == "terms.agreed":
         agreement_version = _agreement_version_for_trade(trade)
         requested_agreement_version = _safe_str(getattr(payload, "agreement_version", None)) or _safe_str(event_meta.get("agreement_version"))
-        if requested_agreement_version and requested_agreement_version != agreement_version:
+        if not requested_agreement_version:
+            raise ValueError("Agreement version is required. Review the current agreement before accepting.")
+        if requested_agreement_version != agreement_version:
             raise ValueError("Agreement has changed. Review the current agreement before accepting.")
         event_meta = _merge_meta(event_meta, {"agreement_version": agreement_version})
         trade.meta = _merge_meta(

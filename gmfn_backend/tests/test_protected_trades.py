@@ -19,6 +19,7 @@ from app.db.models import (
 )
 from app.schemas.protected_trades import ProtectedTradeEventIn
 from app.services.protected_trade_service import (
+    _agreement_version_for_trade,
     add_trade_event,
     create_or_get_seller_payment_reference,
     trade_to_dict,
@@ -75,6 +76,7 @@ def test_protected_trade_create_and_lifecycle_logs_trust_events(
             trade=trade,
             payload=ProtectedTradeEventIn(
                 event_type="terms.agreed",
+                agreement_version=_agreement_version_for_trade(trade),
                 note="Buyer accepted the seller-issued agreement.",
             ),
             current_user=buyer,
@@ -202,6 +204,7 @@ def test_exact_trade_event_retry_returns_first_saved_event(
     trade_id = created.json()["id"]
     payload = ProtectedTradeEventIn(
         event_type="terms.agreed",
+        agreement_version=created.json()["agreement_version"],
         note="Buyer accepted the saved agreement.",
         meta={"source": "pytest_exact_retry"},
     )
@@ -280,6 +283,7 @@ def test_stale_conflicting_trade_action_reloads_saved_state(
             trade=winner_trade,
             payload=ProtectedTradeEventIn(
                 event_type="terms.agreed",
+                agreement_version=_agreement_version_for_trade(winner_trade),
                 note="Buyer accepted first.",
             ),
             current_user=winner_buyer,
@@ -358,6 +362,7 @@ def test_deferred_credit_requires_seller_risk_acceptance_before_release(
             trade=trade,
             payload=ProtectedTradeEventIn(
                 event_type="terms.agreed",
+                agreement_version=_agreement_version_for_trade(trade),
                 note="Buyer accepted the release-before-payment terms.",
             ),
             current_user=buyer,
@@ -1238,6 +1243,7 @@ def test_seller_payment_reference_uses_direct_account_and_is_idempotent(
             trade=trade,
             payload=ProtectedTradeEventIn(
                 event_type="terms.agreed",
+                agreement_version=_agreement_version_for_trade(trade),
                 note="Buyer accepted the seller-issued agreement.",
             ),
             current_user=buyer,

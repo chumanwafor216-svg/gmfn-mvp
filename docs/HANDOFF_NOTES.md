@@ -8890,3 +8890,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The backend two-account integration test completed agreement, payment reference, buyer payment report, seller receipt confirmation, and fulfilment transition against disposable test state. This is automated backend evidence, not a live browser/device result.
 - Live two-browser acceptance remains unperformed: no authenticated buyer and seller browser sessions or authorised disposable browser credentials were available, and no local frontend/backend servers were running at verification time. Physical-phone acceptance is also unverified. Do not describe either as passed.
 - Real invoice/agreement generation and real WhatsApp delivery remain separate outstanding capabilities; no provider acceptance or delivery was claimed.
+
+## 2026-12-05 - Five protected-trade source corrections
+
+- Reconfirmed the local release baseline before editing: `9ec98b558f04a4abb135af1862ab6ed00f3b7fcc` was the current checked-out release tip; the older review reference `55563593` was not the active HEAD.
+- Corrected the direct protected-trade service path so `terms.agreed` requires the buyer to provide the displayed agreement version, not merely a matching version when one happens to be supplied. Existing tests were updated to pass the canonical displayed version.
+- Added/strengthened focused regressions for all five findings: missing or stale agreement acceptance, no Dispatch Record before release evidence, canonical negotiated total in prepared/payment previews, actual full-record opening, and reversible payment-preview cancellation with stable references.
+- Validation: `18 passed, 22 deselected`; `node tools/audit-protected-trade-corrections.mjs` passed with all five findings covered; frontend `npm run build` passed; backend `compileall` and `git diff --check` passed.
+- This correction remains uncommitted and undeployed until the release step completes. Live two-browser, physical-phone, real invoice/agreement generation, and WhatsApp provider delivery remain separately unverified.
