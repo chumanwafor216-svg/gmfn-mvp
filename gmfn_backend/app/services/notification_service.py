@@ -56,6 +56,30 @@ def create_notification(
         action_url=action_url,
         action_label=action_label,
     )
+    if str(kind) == "demand_response" and normalized_action_url:
+        existing = (
+            db.query(Notification)
+            .filter(
+                Notification.user_id == int(user_id),
+                Notification.kind == "demand_response",
+                Notification.action_url == normalized_action_url,
+                Notification.is_read.is_(False),
+            )
+            .order_by(Notification.created_at.desc(), Notification.id.desc())
+            .first()
+        )
+        if existing:
+            existing.title = str(title)
+            existing.message = str(message)
+            existing.action_label = normalized_action_label
+            existing.created_at = _now_utc()
+            existing.is_read = False
+            existing.read_at = None
+            if commit:
+                db.commit()
+                if refresh:
+                    db.refresh(existing)
+            return existing
     row = Notification(
         user_id=int(user_id),
         kind=str(kind),

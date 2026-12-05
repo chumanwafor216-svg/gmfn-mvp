@@ -10791,6 +10791,38 @@ export async function markMarketplaceRequestResponsesRead(
   );
 }
 
+export type MarketplaceConversationActivityStatus =
+  | "typing"
+  | "in_chat"
+  | "offline"
+  | "unavailable";
+
+export async function publishMarketplaceConversationActivity(
+  requestId: number,
+  peerUserId: number,
+  state: "active" | "typing" | "offline",
+): Promise<{ request_id: number; state: string; expires_at: string }> {
+  return httpJson(
+    `/demand-box/requests/${encodeURIComponent(String(requestId))}/activity`,
+    "POST",
+    { peer_user_id: peerUserId, state },
+  );
+}
+
+export async function getMarketplaceConversationActivity(
+  requestId: number,
+  peerUserId: number,
+): Promise<{
+  request_id: number;
+  peer_user_id: number;
+  status: MarketplaceConversationActivityStatus;
+}> {
+  return httpJson(
+    `/demand-box/requests/${encodeURIComponent(String(requestId))}/activity?peer_user_id=${encodeURIComponent(String(peerUserId))}`,
+    "GET",
+  );
+}
+
 export async function createMarketplaceRequestResponse(
   requestId: number,
   payload: {

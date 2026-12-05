@@ -134,16 +134,16 @@ export default function ProtectedVoiceNotePlayer({
       data-gsn-protected-voice-player="true"
       data-gsn-demand-voice-presentation="hero-live"
       style={{
-        padding: 12,
-        borderRadius: 16,
-        border: "1px solid rgba(13,95,168,0.16)",
+        padding: 4,
+        borderRadius: 12,
+        border: "1px solid rgba(13,95,168,0.10)",
         background: "#F8FBFF",
         display: "grid",
-        gap: 9,
+        gap: 4,
       }}
     >
-      <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr) auto", alignItems: "center", gap: 8, color: "#0B1F33", fontWeight: 900 }}>
-        <GsnLegacyIcon name="speaker" size={24} />
+      <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr) auto", alignItems: "center", gap: 6, color: "#0B1F33", fontWeight: 900, fontSize: 11 }}>
+        <GsnLegacyIcon name="speaker" size={18} />
         <span>{label}</span>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
           {Number(durationSeconds || 0) > 0 ? (

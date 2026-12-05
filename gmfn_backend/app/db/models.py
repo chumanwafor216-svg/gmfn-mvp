@@ -5729,6 +5729,51 @@ class MarketplaceRequestResponse(Base):
     )
 
 
+class MarketplaceConversationActivity(Base):
+    __tablename__ = "marketplace_conversation_activity"
+    __table_args__ = (
+        UniqueConstraint(
+            "marketplace_request_id",
+            "user_id",
+            name="uq_marketplace_conversation_activity_request_user_v1",
+        ),
+        Index(
+            "ix_marketplace_conversation_activity_expiry_v1",
+            "marketplace_request_id",
+            "expires_at",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    marketplace_request_id: Mapped[int] = mapped_column(
+        ForeignKey("marketplace_requests.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    state: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="offline",
+        server_default="offline",
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        server_default=func.now(),
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        index=True,
+    )
+
+
 class MarketplaceRequestActivity(Base):
     __tablename__ = "marketplace_request_activities"
 

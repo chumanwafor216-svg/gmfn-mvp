@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Path as ApiPath, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -19,10 +20,12 @@ from app.api.routes.marketplace_requests import (
 )
 from app.core.auth import get_current_user
 from app.db.database import get_db
+from app.db.notification_models import Notification
 from app.db.models import (
     ClanMembership,
     DemandAudioAttachment,
     DemandMediaAttachment,
+    MarketplaceConversationActivity,
     MarketplaceRequest,
     MarketplaceRequestActivity,
     MarketplaceRequestResponse,
@@ -394,6 +397,112 @@ async def create_voice_request(
         raise
 
 
+class MarketplaceConversationActivityCreate(BaseModel):
+    peer_user_id: int
+    state: Literal["active", "typing", "offline"]
+
+
+def _require_conversation_participant(
+    db: Session,
+    *,
+    request_id: int,
+    peer_user_id: int,
+    current_user: User,
+) -> MarketplaceRequest:
+    demand = _require_request_access(
+        db,
+        request_id=request_id,
+        current_user=current_user,
+    )
+    if peer_user_id <= 0 or peer_user_id == int(current_user.id):
+        raise HTTPException(status_code=400, detail="Choose the other participant.")
+    exchange = (
+        db.query(MarketplaceRequestResponse.id)
+        .filter(
+            MarketplaceRequestResponse.marketplace_request_id == int(demand.id),
+            or_(
+                (MarketplaceRequestResponse.author_user_id == int(current_user.id))
+                & (MarketplaceRequestResponse.recipient_user_id == peer_user_id),
+                (MarketplaceRequestResponse.author_user_id == peer_user_id)
+                & (MarketplaceRequestResponse.recipient_user_id == int(current_user.id)),
+            ),
+        )
+        .first()
+    )
+    if not exchange:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return demand
+
+
+@router.post("/requests/{request_id}/activity")
+def publish_conversation_activity(
+    payload: MarketplaceConversationActivityCreate,
+    request_id: int = ApiPath(..., ge=1),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    demand = _require_conversation_participant(
+        db,
+        request_id=request_id,
+        peer_user_id=int(payload.peer_user_id),
+        current_user=current_user,
+    )
+    now = datetime.now(timezone.utc)
+    expiry_seconds = {"typing": 5, "active": 90, "offline": 1}[payload.state]
+    row = (
+        db.query(MarketplaceConversationActivity)
+        .filter(
+            MarketplaceConversationActivity.marketplace_request_id == int(demand.id),
+            MarketplaceConversationActivity.user_id == int(current_user.id),
+        )
+        .first()
+    )
+    if row is None:
+        row = MarketplaceConversationActivity(
+            marketplace_request_id=int(demand.id),
+            user_id=int(current_user.id),
+        )
+        db.add(row)
+    row.state = payload.state
+    row.updated_at = now
+    row.expires_at = now + timedelta(seconds=expiry_seconds)
+    db.commit()
+    return {"request_id": int(demand.id), "state": payload.state, "expires_at": row.expires_at}
+
+
+@router.get("/requests/{request_id}/activity")
+def get_conversation_activity(
+    peer_user_id: int,
+    request_id: int = ApiPath(..., ge=1),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    demand = _require_conversation_participant(
+        db,
+        request_id=request_id,
+        peer_user_id=int(peer_user_id),
+        current_user=current_user,
+    )
+    now = datetime.now(timezone.utc)
+    row = (
+        db.query(MarketplaceConversationActivity)
+        .filter(
+            MarketplaceConversationActivity.marketplace_request_id == int(demand.id),
+            MarketplaceConversationActivity.user_id == int(peer_user_id),
+        )
+        .first()
+    )
+    state = "unavailable"
+    if row and row.expires_at and row.expires_at > now:
+        if row.state == "typing":
+            state = "typing"
+        elif row.state == "active":
+            state = "in_chat"
+        elif row.state == "offline":
+            state = "offline"
+    return {"request_id": int(demand.id), "peer_user_id": int(peer_user_id), "status": state}
+
+
 @router.get(
     "/requests/{request_id}/responses",
     response_model=list[MarketplaceRequestResponseOut],
@@ -490,6 +599,16 @@ def mark_request_responses_read(
         )
     marked_read = query.update(
         {MarketplaceRequestResponse.read_at: datetime.now(timezone.utc)},
+        synchronize_session=False,
+    )
+    notification_action_url = _request_action_url(demand, focus_conversation=True)
+    db.query(Notification).filter(
+        Notification.user_id == int(current_user.id),
+        Notification.kind == "demand_response",
+        Notification.action_url == notification_action_url,
+        Notification.is_read.is_(False),
+    ).update(
+        {Notification.is_read: True, Notification.read_at: datetime.now(timezone.utc)},
         synchronize_session=False,
     )
     db.commit()

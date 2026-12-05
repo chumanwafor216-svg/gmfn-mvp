@@ -6,9 +6,11 @@ import {
   createProtectedTrade,
   createProtectedTradePaymentReference,
   getDemandSupplyTradeHandoff,
+  getMarketplaceConversationActivity,
   listMarketplaceRequestResponses,
   listProtectedTrades,
   markMarketplaceRequestResponsesRead,
+  publishMarketplaceConversationActivity,
   safeCopy,
   type MarketplaceRequestResponseItem,
   type ProtectedTradeRecord,
@@ -28,6 +30,7 @@ import {
   serializeSellerPaymentMessage,
 } from "../lib/protectedTradePaymentMessage";
 import DemandPaymentDetailsCard from "./DemandPaymentDetailsCard";
+import EmojiPicker from "./EmojiPicker";
 import GsnTradeRecordDocument from "./GsnTradeRecordDocument";
 import GsnMicrophoneIcon from "./GsnMicrophoneIcon";
 import { GsnLegacyIcon } from "./GsnLegacyIcon";
@@ -459,6 +462,8 @@ export default function DemandResponsePanel({
   const [newMessageCount, setNewMessageCount] = useState(0);
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [presenceStatus, setPresenceStatus] = useState<"typing" | "in_chat" | "offline" | "unavailable">("unavailable");
   const [sendingPaymentDetails, setSendingPaymentDetails] = useState(false);
   const [sharingMerchantDesk, setSharingMerchantDesk] = useState(false);
   const [sharingCompletionReferral, setSharingCompletionReferral] = useState<"shop" | "product" | "">("");
@@ -491,6 +496,8 @@ export default function DemandResponsePanel({
   const threadRef = useRef<HTMLDivElement | null>(null);
   const tradeStepsRef = useRef<HTMLDetailsElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const typingTimerRef = useRef<number | null>(null);
+  const lastTypingSentAtRef = useRef(0);
   const rowsRef = useRef<MarketplaceRequestResponseItem[]>([]);
   const recipientRef = useRef(recipientUserId);
   const recipientSelectionDismissedRef = useRef(false);
@@ -711,6 +718,81 @@ export default function DemandResponsePanel({
   }, [visibleRows]);
 
   const activePeerUserId = isOwner ? recipientUserId : ownerUserId;
+
+  async function publishActivity(state: "active" | "typing" | "offline") {
+    if (conversationAccess !== "available" || !requestId || !activePeerUserId) return;
+    try {
+      await publishMarketplaceConversationActivity(requestId, activePeerUserId, state);
+    } catch {
+      setPresenceStatus("unavailable");
+    }
+  }
+
+  function insertEmoji(emoji: string) {
+    const element = textareaRef.current;
+    if (!element) {
+      setText((current) => `${current}${emoji}`);
+      return;
+    }
+    const start = element.selectionStart ?? text.length;
+    const end = element.selectionEnd ?? start;
+    const next = `${text.slice(0, start)}${emoji}${text.slice(end)}`;
+    setText(next);
+    setEmojiOpen(false);
+    window.requestAnimationFrame(() => {
+      element.focus();
+      const cursor = start + emoji.length;
+      element.setSelectionRange(cursor, cursor);
+    });
+  }
+
+  function handleComposerTextChange(value: string) {
+    setText(value);
+    if (!activePeerUserId || conversationAccess !== "available") return;
+    const now = Date.now();
+    if (typingTimerRef.current !== null) window.clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = window.setTimeout(() => {
+      void publishActivity(value.trim() ? "active" : "offline");
+    }, 5000);
+    if (value.trim() && now - lastTypingSentAtRef.current >= 2000) {
+      lastTypingSentAtRef.current = now;
+      void publishActivity("typing");
+    } else if (!value.trim()) {
+      void publishActivity("active");
+    }
+  }
+
+  useEffect(() => {
+    if (conversationAccess !== "available" || !activePeerUserId) {
+      setPresenceStatus("unavailable");
+      return;
+    }
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const result = await getMarketplaceConversationActivity(requestId, activePeerUserId);
+        if (!cancelled) setPresenceStatus(result.status);
+      } catch {
+        if (!cancelled) setPresenceStatus("unavailable");
+      }
+    };
+    void publishActivity("active");
+    void refresh();
+    const poll = window.setInterval(() => void refresh(), 4000);
+    const heartbeat = window.setInterval(() => void publishActivity("active"), 30000);
+    const onVisibilityChange = () => {
+      void publishActivity(document.visibilityState === "visible" ? "active" : "offline");
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      cancelled = true;
+      window.clearInterval(poll);
+      window.clearInterval(heartbeat);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      if (typingTimerRef.current !== null) window.clearTimeout(typingTimerRef.current);
+      void publishActivity("offline");
+    };
+  }, [activePeerUserId, conversationAccess, requestId]);
   const privateSellerUserId = isOwner ? recipientUserId : currentUserId;
   const sourceDemandResponse = visibleRows.find((row) => (
     Number(row.author_user_id || 0) === privateSellerUserId &&
@@ -1700,6 +1782,7 @@ export default function DemandResponsePanel({
         }
       }
       setText("");
+      void publishActivity("active");
       setVoice(null);
       setMediaFile(null);
       setMediaLink("");
@@ -1913,6 +1996,22 @@ export default function DemandResponsePanel({
           style={{ color: "#587087", fontSize: 11, fontWeight: 850 }}
         >
           Conversation with {selectedParticipant.name}
+        </div>
+      ) : null}
+      {conversationAccess === "available" && activePeerUserId ? (
+        <div
+          data-gsn-demand-presence={presenceStatus}
+          aria-live="polite"
+          style={{ color: presenceStatus === "typing" ? "#17663D" : "#587087", fontSize: 11, fontWeight: 850 }}
+        >
+          <span aria-hidden="true" style={{ color: presenceStatus === "typing" || presenceStatus === "in_chat" ? "#2F9E62" : "#9AA8B5" }}>●</span>{" "}
+          {presenceStatus === "typing"
+            ? "Typing…"
+            : presenceStatus === "in_chat"
+              ? "In this chat"
+              : presenceStatus === "offline"
+                ? "Offline"
+                : "Presence unavailable"}
         </div>
       ) : null}
       {showConversationIdentity ? (
@@ -2371,7 +2470,7 @@ export default function DemandResponsePanel({
             data-gsn-demand-composer-row="compact"
             style={{
               display: "grid",
-              gridTemplateColumns: "42px minmax(0, 1fr) 46px",
+              gridTemplateColumns: "42px 42px minmax(0, 1fr) 46px",
               gap: 7,
               alignItems: "end",
               minWidth: 0,
@@ -2388,10 +2487,29 @@ export default function DemandResponsePanel({
             >
               +
             </SubtleButton>
+            <div style={{ position: "relative" }}>
+              <SubtleButton
+                type="button"
+                aria-label="Add emoji"
+                aria-expanded={emojiOpen}
+                onClick={() => setEmojiOpen((current) => !current)}
+                debugId={`demand-box.response.${requestId}.emoji`}
+                stableHeight={42}
+                style={{ minWidth: 42, width: 42, padding: 0, borderRadius: 999, fontSize: 20 }}
+              >
+                🙂
+              </SubtleButton>
+              <EmojiPicker
+                open={emojiOpen}
+                onClose={() => setEmojiOpen(false)}
+                onSelect={insertEmoji}
+                debugId={`demand-box.response.${requestId}.emoji-picker`}
+              />
+            </div>
             <textarea
               ref={textareaRef}
               value={text}
-              onChange={(event) => setText(event.target.value)}
+              onChange={(event) => handleComposerTextChange(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey) {
                   event.preventDefault();
