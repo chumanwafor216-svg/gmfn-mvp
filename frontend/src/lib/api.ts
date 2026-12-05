@@ -7853,6 +7853,7 @@ export type ProtectedTradeCreatePayload = {
 export type ProtectedTradeEventPayload = {
   event_type: string;
   note?: string | null;
+  agreement_version?: string | null;
   expected_payment_id?: number | null;
   shipment_pack_id?: string | null;
   evidence_pack_id?: string | null;
@@ -7889,6 +7890,7 @@ export type ProtectedTradeRecord = {
   shipment_pack_id?: string | null;
   evidence_pack_id?: string | null;
   item_title?: string | null;
+  agreement_version?: string | null;
   terms_summary?: string | null;
   amount?: string | number | null;
   currency?: string | null;
@@ -7940,6 +7942,15 @@ export type ProtectedTradePaymentReference = {
   boundary_note: string;
   due_at?: string | null;
 };
+
+export async function previewProtectedTradePaymentReference(
+  tradeId: number
+): Promise<ProtectedTradePaymentReference> {
+  return httpJson(
+    `/protected-trades/${encodeURIComponent(String(tradeId))}/payment-reference/preview`,
+    "POST"
+  );
+}
 
 export async function createProtectedTradePaymentReference(
   tradeId: number

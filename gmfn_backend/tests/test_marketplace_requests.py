@@ -1779,6 +1779,7 @@ def test_spotlight_purchase_two_user_acceptance_recovers_same_transaction_after_
             f"/protected-trades/{trade_id}/events",
             json={
                 "event_type": "terms.agreed",
+                "agreement_version": trade_created.json()["agreement_version"],
                 "note": "Buyer accepted the isolated seller-issued terms.",
             },
         )

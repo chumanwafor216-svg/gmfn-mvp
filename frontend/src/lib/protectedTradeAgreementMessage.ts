@@ -9,6 +9,7 @@ export type ProtectedTradeAgreementMessage = {
   currency: string;
   termsSummary: string;
   paymentTiming: "pay_now" | "deferred_credit";
+  agreementVersion?: string;
 };
 
 function singleLine(value: unknown): string {
@@ -26,6 +27,7 @@ export function serializeProtectedTradeAgreementMessage(
   const currency = singleLine(details.currency).toUpperCase();
   const termsSummary = singleLine(details.termsSummary);
   const paymentTiming = details.paymentTiming === "deferred_credit" ? "deferred_credit" : "pay_now";
+  const agreementVersion = singleLine(details.agreementVersion);
   if (!tradeId || !tradeCode || !itemTitle || !quantity || !amount || !currency || !termsSummary) {
     throw new Error("Complete Trade Record agreement details are required.");
   }
@@ -38,9 +40,10 @@ export function serializeProtectedTradeAgreementMessage(
     `Amount: ${currency} ${amount}`,
     `Payment timing: ${paymentTiming}`,
     `Terms: ${termsSummary}`,
+    agreementVersion ? `Agreement version: ${agreementVersion}` : "",
     "Buyer: accept or request changes before the trade continues.",
     "GSN records evidence but does not hold money or guarantee delivery.",
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 }
 
 export function parseProtectedTradeAgreementMessage(
@@ -56,6 +59,7 @@ export function parseProtectedTradeAgreementMessage(
   const amountLine = field("Amount");
   const amountMatch = amountLine.match(/^([A-Za-z]{3,8})\s+(.+)$/);
   const paymentTiming = field("Payment timing") === "deferred_credit" ? "deferred_credit" : "pay_now";
+  const agreementVersion = field("Agreement version");
   const parsed: ProtectedTradeAgreementMessage = {
     tradeId: Number(field("Trade ID") || 0),
     tradeCode: field("Trade code"),
@@ -65,6 +69,7 @@ export function parseProtectedTradeAgreementMessage(
     currency: amountMatch?.[1]?.trim().toUpperCase() || "",
     termsSummary: field("Terms"),
     paymentTiming,
+    agreementVersion: agreementVersion || undefined,
   };
   return parsed.tradeId && parsed.tradeCode && parsed.itemTitle && parsed.quantity &&
     parsed.amount && parsed.currency && parsed.termsSummary ? parsed : null;

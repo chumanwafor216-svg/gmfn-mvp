@@ -5,6 +5,7 @@ import {
   createMarketplaceRequestResponse,
   createProtectedTrade,
   createProtectedTradePaymentReference,
+  previewProtectedTradePaymentReference,
   getDemandSupplyTradeHandoff,
   getMarketplaceConversationActivity,
   listMarketplaceRequestResponses,
@@ -13,6 +14,7 @@ import {
   publishMarketplaceConversationActivity,
   safeCopy,
   type MarketplaceRequestResponseItem,
+  type ProtectedTradePaymentReference,
   type ProtectedTradeRecord,
 } from "../lib/api";
 import { APP_ROUTES } from "../lib/appRoutes";
@@ -25,6 +27,7 @@ import {
   serializeProtectedTradeAgreementMessage,
   type ProtectedTradeAgreementMessage,
 } from "../lib/protectedTradeAgreementMessage";
+import { buildProtectedTradeSnapshot } from "../lib/protectedTradeSnapshot";
 import {
   parseSellerPaymentMessage,
   serializeSellerPaymentMessage,
@@ -235,6 +238,7 @@ function agreementSignature(agreement: ProtectedTradeAgreementMessage | null): s
     currency: agreement.currency.trim().toUpperCase(),
     termsSummary: agreement.termsSummary.trim(),
     paymentTiming: agreement.paymentTiming,
+    agreementVersion: String(agreement.agreementVersion || "").trim(),
   });
 }
 
@@ -247,31 +251,23 @@ function tradeRecordConversationSummary(
     fulfilmentMethod?: string;
   }
 ): string {
-  const meta = trade.meta || {};
-  const amount = String(trade.amount ?? "Not recorded").trim() || "Not recorded";
-  const currency = String(trade.currency || "Currency not recorded").trim().toUpperCase();
-  const quantity = String(meta.quantity || "Not recorded").trim();
-  const fulfilment = String(meta.fulfilment_method || details.fulfilmentMethod || "On request")
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (character) => character.toUpperCase());
-  const agreementVersion = String(meta.agreement_version || "Not recorded").trim();
+  const snapshot = buildProtectedTradeSnapshot(trade, details);
   return [
     "GSN Trade Record summary",
-    "Reference: " + String(trade.trade_code || "Pending reference").trim(),
-    "Agreement version: " + agreementVersion,
-    "Buyer: " + String(details.buyerName || "Requesting buyer").trim(),
-    "Seller: " + String(details.sellerName || "Matched seller").trim(),
-    "Shop: " + String(details.shopName || "Matched Shop").trim(),
-    "Item: " + String(trade.item_title || "Not recorded").trim(),
-    "Quantity: " + quantity,
-    "Amount: " + currency + " " + amount,
-    "Fulfilment: " + fulfilment,
-    "Terms: " + String(trade.terms_summary || "Not recorded").trim(),
-    "Current stage: " + String(trade.status || "Not recorded").replace(/[_-]+/g, " "),
+    "Reference: " + snapshot.reference,
+    "Agreement version: " + snapshot.agreementVersion,
+    "Buyer: " + snapshot.buyer,
+    "Seller: " + snapshot.seller,
+    "Shop: " + snapshot.shop,
+    "Item: " + snapshot.item,
+    "Quantity: " + snapshot.quantity,
+    "Amount: " + snapshot.currency + " " + snapshot.total,
+    "Fulfilment: " + snapshot.fulfilment,
+    "Terms: " + snapshot.terms,
+    "Current stage: " + snapshot.stage,
     "This is a private transaction summary. It does not include bank details, confirm payment, create a sale, or mark an invoice paid.",
   ].join("\n");
 }
-
 function tradeConversationStage(input: {
   trade: ProtectedTradeRecord | null;
   access: "loading" | "available" | "uncertain";
@@ -505,6 +501,7 @@ export default function DemandResponsePanel({
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [presenceStatus, setPresenceStatus] = useState<"typing" | "in_chat" | "offline" | "unavailable">("unavailable");
   const [sendingPaymentDetails, setSendingPaymentDetails] = useState(false);
+  const [paymentRequestPreview, setPaymentRequestPreview] = useState<ProtectedTradePaymentReference | null>(null);
   const [sharingTradeRecord, setSharingTradeRecord] = useState(false);
   const [requestingPaymentDetails, setRequestingPaymentDetails] = useState(false);
   const [conversationActionNotice, setConversationActionNotice] = useState("");
@@ -514,6 +511,7 @@ export default function DemandResponsePanel({
   const [completionReferralNotice, setCompletionReferralNotice] = useState("");
   const [paymentAccountSetupRequired, setPaymentAccountSetupRequired] = useState(false);
   const [tradeStepsOpen, setTradeStepsOpen] = useState(Boolean(openTradeRecords));
+  const [tradeDocumentOpen, setTradeDocumentOpen] = useState(false);
   const [protectedTradeFormOpen, setProtectedTradeFormOpen] = useState(false);
   const [creatingProtectedTrade, setCreatingProtectedTrade] = useState(false);
   const [recordingAgreementTradeId, setRecordingAgreementTradeId] = useState(0);
@@ -538,6 +536,7 @@ export default function DemandResponsePanel({
   >("loading");
   const threadRef = useRef<HTMLDivElement | null>(null);
   const tradeStepsRef = useRef<HTMLDetailsElement | null>(null);
+  const tradeDocumentRef = useRef<HTMLDetailsElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const typingTimerRef = useRef<number | null>(null);
   const lastTypingSentAtRef = useRef(0);
@@ -893,6 +892,7 @@ export default function DemandResponsePanel({
   function openTradeRecordPanel() {
     setAttachmentsOpen(false);
     setTradeStepsOpen(true);
+    setTradeDocumentOpen(true);
     window.requestAnimationFrame(() => {
       tradeStepsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
@@ -933,6 +933,7 @@ export default function DemandResponsePanel({
       return;
     }
     setTradeStepsOpen(true);
+    setTradeDocumentOpen(true);
     if (typeof window !== "undefined") {
       window.requestAnimationFrame(() => {
         tradeStepsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -992,6 +993,7 @@ export default function DemandResponsePanel({
   const matchedTradeMeta = matchedProtectedTrade?.meta || {};
   const matchedPaymentReference = String(matchedTradeMeta.payment_reference || "").trim();
   const matchedAgreement = agreementFromTrade(matchedProtectedTrade);
+  const matchedTradeSnapshot = matchedProtectedTrade ? buildProtectedTradeSnapshot(matchedProtectedTrade, { buyerName: documentBuyerName, sellerName: documentSellerName, shopName: transactionContext?.shopName, fulfilmentMethod: transactionContext?.fulfilmentMethod }) : null;
   const currentAgreementCard = matchedProtectedTrade?.id
     ? latestAgreementByTrade.get(Number(matchedProtectedTrade.id))?.agreement || null
     : null;
@@ -1295,7 +1297,7 @@ export default function DemandResponsePanel({
     }
   }
 
-  async function sendSellerPaymentDetails() {
+  async function sendSellerPaymentDetailsNow() {
     if (sendingPaymentDetailsRef.current) return;
     if (!requireFreshTradeState()) return;
     const tradeId = Number(matchedProtectedTrade?.id || 0);
@@ -1334,6 +1336,7 @@ export default function DemandResponsePanel({
       );
       const items = await listProtectedTrades({ limit: 50 });
       setProtectedTrades(Array.isArray(items) ? items : []);
+      setPaymentRequestPreview(null);
       setConversationActionNotice("The payment request was sent in this private conversation.");
       stickToLatestRef.current = true;
       await load();
@@ -1361,6 +1364,41 @@ export default function DemandResponsePanel({
     }
   }
 
+  async function prepareSellerPaymentDetails() {
+    if (sendingPaymentDetailsRef.current) return;
+    if (!requireFreshTradeState()) return;
+    const tradeId = Number(matchedProtectedTrade?.id || 0);
+    if (isOwner || !tradeId) {
+      setError("A matched Trade Record is required before the seller can send payment details.");
+      return;
+    }
+    sendingPaymentDetailsRef.current = true;
+    setSendingPaymentDetails(true);
+    setPaymentAccountSetupRequired(false);
+    setError("");
+    try {
+      const details = await previewProtectedTradePaymentReference(tradeId);
+      setPaymentRequestPreview(details);
+      setConversationActionNotice("Review the payment details before sending them to the buyer.");
+    } catch (err: any) {
+      const message = String(err?.message || "Payment details could not be prepared. Check the saved seller account.");
+      setPaymentAccountSetupRequired(
+        /(?:seller|saved) account details (?:are missing|are incomplete)|account name, number, and bank/i.test(message)
+      );
+      setError(message);
+    } finally {
+      sendingPaymentDetailsRef.current = false;
+      setSendingPaymentDetails(false);
+    }
+  }
+
+  async function sendSellerPaymentDetails() {
+    if (!paymentRequestPreview) {
+      await prepareSellerPaymentDetails();
+      return;
+    }
+    await sendSellerPaymentDetailsNow();
+  }
   async function requestPaymentDetails() {
     if (requestingPaymentDetails) return;
     if (!requireFreshTradeState()) return;
@@ -1661,6 +1699,7 @@ export default function DemandResponsePanel({
           note: accepted
             ? "Buyer accepted the seller's Trade Record agreement."
             : "Buyer requested changes to the Trade Record agreement in the conversation.",
+          agreement_version: accepted ? agreement.agreementVersion || null : null,
           meta: { source: "demand_box_conversation", request_id: requestId },
         });
       } catch (eventError) {
@@ -1690,16 +1729,23 @@ export default function DemandResponsePanel({
         window.requestAnimationFrame(() => textareaRef.current?.focus());
       }
       setTradeStepsOpen(true);
+      setTradeDocumentOpen(true);
       stickToLatestRef.current = true;
       const items = await listProtectedTrades({ limit: 50 });
       setProtectedTrades(Array.isArray(items) ? items : []);
       await load();
     } catch (err: any) {
+      const errorMessage = String(err?.message || "Trade Record decision could not be recorded.");
       setError(
         decisionSaved
           ? "Your Trade Record decision was saved, but its conversation update could not be completed. Do not create another agreement; reopen this conversation and retry the same action."
-          : String(err?.message || "Trade Record decision could not be recorded.")
+          : errorMessage
       );
+      if (!decisionSaved && /agreement has changed|review the current agreement/i.test(errorMessage)) {
+        setTradeStepsOpen(true);
+        setTradeDocumentOpen(true);
+        setConversationActionNotice("This agreement is out of date. Review the current agreement card before accepting.");
+      }
     } finally {
       recordingTradeRef.current = 0;
       setRecordingAgreementTradeId(0);
@@ -2803,6 +2849,22 @@ export default function DemandResponsePanel({
                       Request payment details
                     </PrimaryButton>
                   ) : null}
+                  {paymentRequestPreview ? (
+                    <div
+                      role="region"
+                      aria-label="Review payment request"
+                      data-gsn-demand-payment-preview="true"
+                      style={{ display: "grid", gap: 5, padding: 9, borderRadius: 12, border: "1px solid rgba(13,95,168,0.2)", background: "#F7FAFD", color: "#17324A", fontSize: 11, lineHeight: 1.35 }}
+                    >
+                      <strong>Review payment request</strong>
+                      <span>{paymentRequestPreview.item_title} � {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
+                      <span>Pay to: {paymentRequestPreview.account_name} � {paymentRequestPreview.bank_name} � {paymentRequestPreview.account_number}</span>
+                      <span>Purpose: payment for {paymentRequestPreview.item_title}. Reference: {paymentRequestPreview.payment_reference}</span>
+                      <SecondaryButton type="button" onClick={() => setPaymentRequestPreview(null)} stableHeight={34} style={{ borderRadius: 10, fontSize: 11 }}>
+                        Cancel review
+                      </SecondaryButton>
+                    </div>
+                  ) : null}
                   {canSendPaymentDetails ? (
                     <PrimaryButton
                       type="button"
@@ -2814,7 +2876,7 @@ export default function DemandResponsePanel({
                       stableHeight={40}
                       style={{ borderRadius: 11, fontSize: 11.5 }}
                     >
-                      {matchedPaymentReference ? "Resend payment request" : "Send payment request"}
+                      {paymentRequestPreview ? "Send payment request" : "Review payment request"}
                     </PrimaryButton>
                   ) : null}
                   {canClaimPayment ? (
@@ -2870,57 +2932,37 @@ export default function DemandResponsePanel({
                     </div>
                   ) : null}
 
-                  {matchedProtectedTrade?.id ? (
-                    <details data-gsn-demand-prepared-records="collapsed">
-                      <summary style={{ cursor: "pointer", color: "#17324A", fontSize: 12, fontWeight: 900 }}>
-                        Prepared records <span style={{ color: "#587087", fontWeight: 700 }}>- 1 available</span>
-                      </summary>
-                      <div style={{ display: "grid", gap: 7, marginTop: 7 }}>
-                        <label style={{ display: "grid", gap: 4, color: "#587087", fontSize: 10.5, fontWeight: 800 }}>
-                          Record to share
-                          <select
-                            aria-label="Prepared transaction record"
-                            defaultValue="trade-record"
-                            style={{ minHeight: 36, borderRadius: 9, border: "1px solid rgba(13,95,168,0.2)", padding: "0 8px", color: "#17324A", background: "#FFFFFF" }}
-                          >
-                            <option value="trade-record">GSN Trade Record - agreement, payment and fulfilment record</option>
-                          </select>
-                        </label>
-                        <div style={{ padding: 8, borderRadius: 9, background: "#F7FAFD", color: "#587087", fontSize: 10.5, lineHeight: 1.4 }}>
-                          Preview: {matchedTradeCode || "saved transaction"} - {transactionContext?.productTitle || "agreed item"} - {transactionContext?.currency || "currency"} {transactionContext?.unitPrice || "amount"}
-                        </div>
-                        <div style={{ color: "#587087", fontSize: 10.5, lineHeight: 1.4 }}>
-                          The full authorised record stays private to this conversation. Sharing it does not create another sale, invoice, receipt, or payment confirmation.
-                        </div>
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
-                          <SecondaryButton
-                            type="button"
-                            onClick={openTradeRecordPanel}
-                            debugId={`demand-box.response.${requestId}.plus.preview-trade-record`}
-                            data-gsn-demand-plus-action="preview-trade-record"
-                            stableHeight={38}
-                            style={{ borderRadius: 11, fontSize: 11 }}
-                          >
-                            Preview full record
-                          </SecondaryButton>
-                          <SecondaryButton
-                            type="button"
-                            onClick={() => void shareTradeRecordSummary()}
-                            busy={sharingTradeRecord}
-                            busyLabel="Sending"
-                            debugId={"demand-box.response." + requestId + ".plus.send-trade-record"}
-                            data-gsn-demand-plus-action="send-trade-record"
-                            stableHeight={38}
-                            style={{ borderRadius: 11, fontSize: 11 }}
-                          >
-                            Send to conversation
-                          </SecondaryButton>
-                        </div>
-                        <div style={{ color: "#6E4D0A", fontSize: 10.5, lineHeight: 1.4 }}>
-                          Invoice, receipt, and separate delivery/service agreements are not generated in this route; they remain distinct from this Trade Record.
-                        </div>
+                  {matchedProtectedTrade?.id && matchedTradeSnapshot ? (
+                    <div data-gsn-demand-prepared-record="trade" style={{ display: "grid", gap: 7, padding: 9, borderRadius: 12, border: "1px solid rgba(13,95,168,0.16)", background: "#F7FAFD" }}>
+                      <div style={{ color: "#17324A", fontSize: 12, fontWeight: 900 }}>Trade record</div>
+                      <div style={{ color: "#587087", fontSize: 10.5, lineHeight: 1.4 }}>
+                        {matchedTradeSnapshot.reference} � {matchedTradeSnapshot.item} � {matchedTradeSnapshot.currency} {matchedTradeSnapshot.total}
                       </div>
-                    </details>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
+                        <SecondaryButton
+                          type="button"
+                          onClick={openTradeRecordPanel}
+                          debugId={`demand-box.response.${requestId}.plus.preview-trade-record`}
+                          data-gsn-demand-plus-action="preview-trade-record"
+                          stableHeight={38}
+                          style={{ borderRadius: 11, fontSize: 11 }}
+                        >
+                          Preview full record
+                        </SecondaryButton>
+                        <SecondaryButton
+                          type="button"
+                          onClick={() => void shareTradeRecordSummary()}
+                          busy={sharingTradeRecord}
+                          busyLabel="Sending"
+                          debugId={`demand-box.response.${requestId}.plus.send-trade-record`}
+                          data-gsn-demand-plus-action="send-trade-record"
+                          stableHeight={38}
+                          style={{ borderRadius: 11, fontSize: 11 }}
+                        >
+                          Send to conversation
+                        </SecondaryButton>
+                      </div>
+                    </div>
                   ) : null}
                   {conversationActionNotice ? (
                     <div role="status" style={{ color: "#17663D", fontSize: 11, fontWeight: 850, lineHeight: 1.35 }}>
@@ -3339,7 +3381,7 @@ export default function DemandResponsePanel({
                 ) : null}
 
                 {matchedProtectedTrade?.id ? (
-                  <details data-gsn-demand-transaction-document="private" style={{ minWidth: 0 }}>
+                  <details ref={tradeDocumentRef} open={tradeDocumentOpen} onToggle={(event) => setTradeDocumentOpen(event.currentTarget.open)} data-gsn-demand-transaction-document="private" style={{ minWidth: 0 }}>
                     <StableDisclosureSummary
                       debugId={`demand-box.response.${requestId}.transaction-document`}
                       stableHeight={42}
@@ -3395,7 +3437,7 @@ export default function DemandResponsePanel({
                         stableHeight={42}
                         style={{ borderRadius: 12, fontSize: 12 }}
                       >
-                        {matchedPaymentReference ? "Resend payment request" : "Send payment request"}
+                        {paymentRequestPreview ? "Send payment request" : "Review payment request"}
                       </SecondaryButton>
                     ) : null}
                     {matchedPaymentStatus === "claimed" ? (

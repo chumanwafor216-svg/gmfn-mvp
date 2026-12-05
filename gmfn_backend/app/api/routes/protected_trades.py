@@ -36,7 +36,10 @@ def _http_error(exc: Exception) -> HTTPException:
     if isinstance(exc, LookupError):
         return HTTPException(status_code=404, detail=str(exc))
     if isinstance(exc, ValueError):
-        return HTTPException(status_code=400, detail=str(exc))
+        detail = str(exc)
+        if "agreement" in detail.lower() and ("version" in detail.lower() or "changed" in detail.lower()):
+            return HTTPException(status_code=409, detail=detail)
+        return HTTPException(status_code=400, detail=detail)
     return HTTPException(status_code=500, detail="Trade Record failed.")
 
 
@@ -88,6 +91,28 @@ def get_protected_trade(
 
 
 @router.post(
+    "/{trade_id}/payment-reference/preview",
+    response_model=ProtectedTradePaymentReferenceOut,
+    status_code=200,
+)
+def preview_protected_trade_payment_reference(
+    trade_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        trade = get_trade_for_user(db, trade_id=trade_id, current_user=current_user)
+        return create_or_get_seller_payment_reference(
+            db,
+            trade=trade,
+            current_user=current_user,
+            record_instruction=False,
+        )
+    except Exception as exc:
+        raise _http_error(exc) from exc
+
+
+@router.post(
     "/{trade_id}/payment-reference",
     response_model=ProtectedTradePaymentReferenceOut,
     status_code=201,
@@ -117,6 +142,12 @@ def add_protected_trade_event(
 ):
     try:
         trade = get_trade_for_user(db, trade_id=trade_id, current_user=current_user)
+        if (
+            payload.event_type.strip().lower() == "terms.agreed"
+            and int(getattr(current_user, "id", 0) or 0) == int(trade.buyer_user_id or 0)
+            and not payload.agreement_version
+        ):
+            raise ValueError("Agreement version is required. Review the current agreement before accepting.")
         event = add_trade_event(
             db,
             trade=trade,

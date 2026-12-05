@@ -809,6 +809,7 @@ def trade_to_dict(
         "shipment_pack_id": trade.shipment_pack_id,
         "evidence_pack_id": trade.evidence_pack_id,
         "item_title": trade.item_title,
+        "agreement_version": _agreement_version_for_trade(trade),
         "terms_summary": trade.terms_summary,
         "amount": trade.amount,
         "currency": trade.currency,
@@ -1137,6 +1138,9 @@ def add_trade_event(
         raise ValueError("This Trade Record agreement is not awaiting the buyer's decision")
     if event_key == "terms.agreed":
         agreement_version = _agreement_version_for_trade(trade)
+        requested_agreement_version = _safe_str(getattr(payload, "agreement_version", None)) or _safe_str(event_meta.get("agreement_version"))
+        if requested_agreement_version and requested_agreement_version != agreement_version:
+            raise ValueError("Agreement has changed. Review the current agreement before accepting.")
         event_meta = _merge_meta(event_meta, {"agreement_version": agreement_version})
         trade.meta = _merge_meta(
             trade.meta if isinstance(trade.meta, dict) else {},
@@ -1400,6 +1404,7 @@ def create_or_get_seller_payment_reference(
     *,
     trade: ProtectedTradeRecord,
     current_user: User,
+    record_instruction: bool = True,
 ) -> Dict[str, Any]:
     seller_user_id = _positive_int(trade.seller_user_id)
     buyer_user_id = _positive_int(trade.buyer_user_id)
@@ -1443,6 +1448,36 @@ def create_or_get_seller_payment_reference(
             db.add(trade)
             db.commit()
             db.refresh(trade)
+        if record_instruction:
+            instruction_event_type = _trust_event_type("payment.instruction_added")
+            instruction_exists = (
+                db.query(ProtectedTradeEvent)
+                .filter(
+                    ProtectedTradeEvent.trade_id == int(trade.id),
+                    ProtectedTradeEvent.event_type == instruction_event_type,
+                )
+                .first()
+            )
+            if instruction_exists is None:
+                add_trade_event(
+                    db,
+                    trade=trade,
+                    payload=ProtectedTradeEventIn(
+                        event_type="payment.instruction_added",
+                        expected_payment_id=int(expected.id),
+                        note="Seller sent direct payment details with a Trade Record reference.",
+                        meta={
+                            "payment_reference": _safe_str(expected.reference_display),
+                            "payment_beneficiary_scope": "seller_direct",
+                            "automatic_bank_reconciliation": False,
+                            "boundary": PROTECTED_TRADE_PAYMENT_BOUNDARY_NOTE,
+                        },
+                    ),
+                    current_user=current_user,
+                    commit=False,
+                )
+                db.commit()
+                db.refresh(trade)
         return _protected_trade_payment_payload(trade=trade, expected=expected)
 
     destination = (
@@ -1488,6 +1523,7 @@ def create_or_get_seller_payment_reference(
         commit=False,
         refresh=False,
     )
+    trade.expected_payment_id = int(expected.id)
     trade.meta = _merge_meta(
         trade_meta,
         {
@@ -1498,6 +1534,11 @@ def create_or_get_seller_payment_reference(
         },
     )
     db.flush()
+    if not record_instruction:
+        db.commit()
+        db.refresh(expected)
+        db.refresh(trade)
+        return _protected_trade_payment_payload(trade=trade, expected=expected)
     add_trade_event(
         db,
         trade=trade,

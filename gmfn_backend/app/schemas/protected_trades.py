@@ -122,6 +122,7 @@ class ProtectedTradeCreateIn(BaseModel):
 class ProtectedTradeEventIn(BaseModel):
     event_type: str = Field(..., min_length=3, max_length=64)
     note: Optional[str] = Field(default=None, max_length=4000)
+    agreement_version: Optional[str] = Field(default=None, max_length=96)
     expected_payment_id: Optional[int] = None
     shipment_pack_id: Optional[str] = Field(default=None, max_length=96)
     evidence_pack_id: Optional[str] = Field(default=None, max_length=96)
@@ -136,6 +137,7 @@ class ProtectedTradeEventIn(BaseModel):
     @field_validator(
         "event_type",
         "note",
+        "agreement_version",
         "shipment_pack_id",
         "evidence_pack_id",
         "trust_slip_code",
@@ -198,6 +200,7 @@ class ProtectedTradeOut(BaseModel):
     shipment_pack_id: Optional[str] = None
     evidence_pack_id: Optional[str] = None
     item_title: Optional[str] = None
+    agreement_version: Optional[str] = None
     terms_summary: Optional[str] = None
     amount: Optional[Decimal] = None
     currency: str

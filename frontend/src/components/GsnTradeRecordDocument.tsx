@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { safeCopy, type ProtectedTradeRecord } from "../lib/api";
+import { buildProtectedTradeSnapshot } from "../lib/protectedTradeSnapshot";
 import GsnSnapshotPaperCard from "./GsnSnapshotPaperCard";
 import { SecondaryButton, SubtleButton } from "./StableButton";
 
@@ -111,7 +112,8 @@ function recordStage(trade: ProtectedTradeRecord): {
   if (paymentStatus === "seller_confirmed_received" || status === "payment_received") {
     title = "GSN Payment Acknowledgement";
   }
-  if (releaseStatus || ["released", "received", "not_received"].includes(status)) {
+  const dispatchRecorded = ["released", "recorded", "approved"].includes(releaseStatus);
+  if (dispatchRecorded) {
     title = "GSN Dispatch Record";
   }
   if (outcome.isFinal || receiptStatus === "confirmed") {
@@ -149,18 +151,15 @@ function buildRecordText(
   }
 ): string {
   const stage = recordStage(trade);
-  const meta = trade.meta || {};
-  const currency = clean(trade.currency, "Currency not recorded").toUpperCase();
-  const amount = clean(trade.amount, "Amount not recorded");
-  const quantity = clean(meta.quantity, "Quantity not recorded");
-  const fulfilment = titleCase(meta.fulfilment_method || details.fulfilmentMethod || "on request");
+  const snapshot = buildProtectedTradeSnapshot(trade, details);
   return [
     "GLOBAL SUPPORT NETWORK (GSN)",
     "Official GSN headed paper",
     `Title: ${stage.title}`,
     "Purpose: Private transaction record prepared from participant-confirmed actions.",
     `Generated (UTC): ${utcTimestamp(trade.updated_at || trade.created_at)}`,
-    `Reference: ${clean(trade.trade_code, "Pending reference")}`,
+    `Reference: ${snapshot.reference}`,
+    `Agreement version: ${snapshot.agreementVersion}`,
     "GSN record context",
     `Record status: ${stage.status}`,
     `Evidence outcome: ${stage.outcome.label}`,
@@ -170,11 +169,11 @@ function buildRecordText(
     `Seller: ${clean(details.sellerName, "Matched seller")}`,
     `Shop: ${clean(details.shopName, "Matched Shop")}`,
     "Record details",
-    `Item: ${clean(trade.item_title)}`,
-    `Quantity: ${quantity}`,
-    `Final total: ${currency} ${amount}`,
-    `Fulfilment: ${fulfilment}`,
-    `Terms: ${clean(trade.terms_summary)}`,
+    `Item: ${snapshot.item}`,
+    `Quantity: ${snapshot.quantity}`,
+    `Final total: ${snapshot.currency} ${snapshot.total}`,
+    `Fulfilment: ${snapshot.fulfilment}`,
+    `Terms: ${snapshot.terms}`,
     `Payment state: ${stage.payment}`,
     `Settlement state: ${clean(trade.derived_settlement_label, "Settlement not recorded")}`,
     "Privacy: This copy contains the transaction record only. The private conversation and seller bank details are not included.",
