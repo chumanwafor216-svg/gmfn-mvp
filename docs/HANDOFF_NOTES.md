@@ -8897,4 +8897,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Corrected the direct protected-trade service path so `terms.agreed` requires the buyer to provide the displayed agreement version, not merely a matching version when one happens to be supplied. Existing tests were updated to pass the canonical displayed version.
 - Added/strengthened focused regressions for all five findings: missing or stale agreement acceptance, no Dispatch Record before release evidence, canonical negotiated total in prepared/payment previews, actual full-record opening, and reversible payment-preview cancellation with stable references.
 - Validation: `18 passed, 22 deselected`; `node tools/audit-protected-trade-corrections.mjs` passed with all five findings covered; frontend `npm run build` passed; backend `compileall` and `git diff --check` passed.
-- This correction remains uncommitted and undeployed until the release step completes. Live two-browser, physical-phone, real invoice/agreement generation, and WhatsApp provider delivery remain separately unverified.
+- At the time of this note the correction was uncommitted; the release evidence below supersedes that status. Live two-browser, physical-phone, real invoice/agreement generation, and WhatsApp provider delivery remain separately unverified.
+
+## 2026-12-05 - Five protected-trade corrections release evidence
+
+- Commit `3cad8cc040475520098ad67dae12648e1f895b32` was pushed to `codex/payment-fulfilment-continuation-20261205` and promoted to `main`.
+- GitHub Actions `Trigger Render deploy` run `47580360176` completed successfully for that exact SHA: https://github.com/chumanwafor216-svg/gmfn-mvp/actions/runs/47580360176.
+- Render frontend verification passed for `https://gmfn-frontend.onrender.com`; the backend deploy `dep-dca9hpbrjlhs7397s76g` became `live`, and live API identity/public-contract verification passed at `https://gmfn-api.onrender.com`.
+- No migration was required. This release proves source corrections and automated/disposable backend behavior; it does not prove a live two-browser exchange, physical-phone behavior, real invoice/agreement generation, or WhatsApp provider delivery.
