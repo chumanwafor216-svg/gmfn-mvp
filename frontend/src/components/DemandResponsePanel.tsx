@@ -159,6 +159,12 @@ function fulfilmentLabel(value: unknown): string {
   return "To be agreed";
 }
 
+function fulfilmentNextAction(value: unknown): string {
+  if (value === "delivery") return "prepare and dispatch the order";
+  if (value === "collection") return "prepare the order for collection";
+  return "complete the agreed service or handover";
+}
+
 function preparedTerms(value: unknown): string {
   if (value === "delivery") {
     return "Delivery requested. Confirm the delivery time and any delivery charge in this conversation.";
@@ -465,6 +471,8 @@ export default function DemandResponsePanel({
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [presenceStatus, setPresenceStatus] = useState<"typing" | "in_chat" | "offline" | "unavailable">("unavailable");
   const [sendingPaymentDetails, setSendingPaymentDetails] = useState(false);
+  const [requestingPaymentDetails, setRequestingPaymentDetails] = useState(false);
+  const [conversationActionNotice, setConversationActionNotice] = useState("");
   const [sharingMerchantDesk, setSharingMerchantDesk] = useState(false);
   const [sharingCompletionReferral, setSharingCompletionReferral] = useState<"shop" | "product" | "">("");
   const [completionReferralDismissed, setCompletionReferralDismissed] = useState(false);
@@ -846,6 +854,14 @@ export default function DemandResponsePanel({
     return false;
   }
 
+  function openTradeRecordPanel() {
+    setAttachmentsOpen(false);
+    setTradeStepsOpen(true);
+    window.requestAnimationFrame(() => {
+      tradeStepsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  }
+
   async function createTradeConversationResponse(
     text: string,
     clientResponseId: string,
@@ -1030,6 +1046,40 @@ export default function DemandResponsePanel({
     && mutuallyConfirmed
     && !financiallySettled;
   const completionShareReady = mutuallyConfirmed && financiallySettled;
+  const canRequestPaymentDetails = Boolean(
+    isOwner &&
+    matchedProtectedTrade?.id &&
+    tradeAgreementAccepted &&
+    !matchedPaymentReference &&
+    !["claimed", "seller_confirmed_received"].includes(matchedPaymentStatus) &&
+    (matchedPaymentTiming === "pay_now" || deferredSettlementPending)
+  );
+  const canSendPaymentDetails = Boolean(
+    !isOwner &&
+    matchedProtectedTrade?.id &&
+    tradeAgreementAccepted &&
+    !["claimed", "seller_confirmed_received"].includes(matchedPaymentStatus) &&
+    ((matchedPaymentTiming === "pay_now" && !fulfilmentRecorded) || deferredSettlementPending)
+  );
+  const canClaimPayment = Boolean(
+    isOwner &&
+    matchedProtectedTrade?.id &&
+    tradeAgreementAccepted &&
+    matchedPaymentStatus === "instruction_added" &&
+    matchedPaymentReference
+  );
+  const canConfirmPayment = Boolean(
+    !isOwner && matchedProtectedTrade?.id && matchedPaymentStatus === "claimed"
+  );
+  const canConfirmReceipt = Boolean(
+    isOwner && matchedProtectedTrade?.id && matchedTradeStatus === "released"
+  );
+  const canRestoreAgreementCard = Boolean(
+    !isOwner &&
+    matchedProtectedTrade?.id &&
+    (matchedTradeStatus === "awaiting_buyer_acceptance" || matchedTradeStatus === "amendment_requested") &&
+    currentAgreementCardMissing
+  );
   const matchedPendingTradeConversationNotice = pendingTradeConversationNotices.find(
     (notice) => Number(notice.tradeId) === Number(matchedProtectedTrade?.id || 0)
   ) || null;
@@ -1248,6 +1298,7 @@ export default function DemandResponsePanel({
       );
       const items = await listProtectedTrades({ limit: 50 });
       setProtectedTrades(Array.isArray(items) ? items : []);
+      setConversationActionNotice("The payment request was sent in this private conversation.");
       stickToLatestRef.current = true;
       await load();
     } catch (err: any) {
@@ -1263,7 +1314,7 @@ export default function DemandResponsePanel({
       if (paymentReferenceCreated) {
         await refreshProtectedTradeState();
         setError(
-          "Bank details and the payment code were saved. The chat card was not confirmed, so retry Send bank details + payment code; GSN will reuse the same code and message."
+          "Bank details and the payment code were saved. The chat card was not confirmed, so retry Send payment request; GSN will reuse the same code and message."
         );
       } else {
         setError(message);
@@ -1274,6 +1325,33 @@ export default function DemandResponsePanel({
     }
   }
 
+  async function requestPaymentDetails() {
+    if (requestingPaymentDetails) return;
+    if (!requireFreshTradeState()) return;
+    const tradeId = Number(matchedProtectedTrade?.id || 0);
+    if (!isOwner || !tradeId || !tradeAgreementAccepted || matchedPaymentReference) {
+      setError("Accept the Trade Record first, then request payment details here.");
+      return;
+    }
+
+    setRequestingPaymentDetails(true);
+    setConversationActionNotice("");
+    setError("");
+    try {
+      await createTradeConversationResponse(
+        "I'm ready to proceed. Please send your payment details.",
+        stableTradeConversationKey("demand-buyer-payment-request", requestId, tradeId, "request")
+      );
+      setConversationActionNotice("Request sent. The seller can send payment details in this conversation.");
+
+      stickToLatestRef.current = true;
+      await load();
+    } catch (err: any) {
+      setError(String(err?.message || "The request for payment details could not be sent."));
+    } finally {
+      setRequestingPaymentDetails(false);
+    }
+  }
   async function openProtectedTradeForm() {
     if (!requireFreshTradeState()) return;
     setError("");
@@ -1634,6 +1712,20 @@ export default function DemandResponsePanel({
       );
       const items = await listProtectedTrades({ limit: 50 });
       setProtectedTrades(Array.isArray(items) ? items : []);
+      const actionNotice: Record<string, string> = {
+        "payment.claimed": "Your payment report was recorded. The seller still needs to confirm receipt.",
+        "payment.received": "The seller’s receipt confirmation was recorded. The next fulfilment step is now available.",
+        "credit.risk_accepted": "The seller’s credit decision was recorded. Continue with the agreed release or tracking step.",
+        "release.recorded": "The seller’s release or completion was recorded. The buyer can now confirm receipt.",
+        "release.declined": "Release was paused and the conversation remains open.",
+        "receipt.confirmed": "Receipt was confirmed. This Trade Record is complete.",
+        "receipt.not_received": "The buyer reported that the item or service was not received.",
+        "dispute.opened": "The issue was recorded. Keep the conversation and evidence together here.",
+        "dispute.resolution_proposed": "The proposed solution was sent for the other person to review.",
+        "dispute.resolution_rejected": "The proposed solution was not accepted. The issue remains open.",
+        "dispute.resolved": "The agreed solution was recorded.",
+      };
+      setConversationActionNotice(actionNotice[eventType] || "The Trade Record action was recorded in this private conversation.");
       stickToLatestRef.current = true;
       await load();
     } catch (err: any) {
@@ -2592,6 +2684,140 @@ export default function DemandResponsePanel({
               <div style={{ color: "#29445E", fontSize: 12, fontWeight: 900 }}>
                 Photo, video, document or link
               </div>
+              {tradeContextAvailable ? (
+                <div
+                  data-gsn-demand-commerce-actions="plus-tray"
+                  style={{
+                    display: "grid",
+                    gap: 7,
+                    padding: 9,
+                    borderRadius: 13,
+                    border: "1px solid rgba(214,170,69,0.32)",
+                    background: "linear-gradient(180deg, #FFFDF7 0%, #F7FAFD 100%)",
+                  }}
+                >
+                  <div style={{ color: "#17324A", fontSize: 12, fontWeight: 950 }}>
+                    Continue this sale
+                  </div>
+                  <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.4 }}>
+                    Use the saved Trade Record here. GSN will add the action to this private conversation without creating another sale.
+                  </div>
+                  {tradeStateAccess !== "available" ? (
+                    <div role="status" style={{ color: "#6E4D0A", fontSize: 11, lineHeight: 1.35 }}>
+                      {tradeStateAccess === "loading" ? "Checking the saved transaction status…" : "Check the saved transaction status before repeating an action."}
+                    </div>
+                  ) : null}
+                  {canRestoreAgreementCard ? (
+                    <PrimaryButton
+                      type="button"
+                      onClick={() => void restoreProtectedTradeAgreementCard()}
+                      busy={creatingProtectedTrade}
+                      busyLabel="Sending"
+                      debugId={`demand-box.response.${requestId}.plus.send-agreement`}
+                      data-gsn-demand-plus-action="send-agreement"
+                      stableHeight={40}
+                      style={{ borderRadius: 11, fontSize: 11.5 }}
+                    >
+                      Send agreement card
+                    </PrimaryButton>
+                  ) : null}
+                  {canRequestPaymentDetails ? (
+                    <PrimaryButton
+                      type="button"
+                      onClick={() => void requestPaymentDetails()}
+                      busy={requestingPaymentDetails}
+                      busyLabel="Sending"
+                      debugId={`demand-box.response.${requestId}.plus.request-payment-details`}
+                      data-gsn-demand-plus-action="request-payment-details"
+                      stableHeight={40}
+                      style={{ borderRadius: 11, fontSize: 11.5 }}
+                    >
+                      Request payment details
+                    </PrimaryButton>
+                  ) : null}
+                  {canSendPaymentDetails ? (
+                    <PrimaryButton
+                      type="button"
+                      onClick={() => void sendSellerPaymentDetails()}
+                      busy={sendingPaymentDetails}
+                      busyLabel="Sending"
+                      debugId={`demand-box.response.${requestId}.plus.send-payment-details`}
+                      data-gsn-demand-plus-action="send-payment-details"
+                      stableHeight={40}
+                      style={{ borderRadius: 11, fontSize: 11.5 }}
+                    >
+                      {matchedPaymentReference ? "Resend payment details" : "Send payment details"}
+                    </PrimaryButton>
+                  ) : null}
+                  {canClaimPayment ? (
+                    <PrimaryButton
+                      type="button"
+                      onClick={() => void recordProtectedTradeStage("payment.claimed", "Buyer recorded that payment was sent or handed to the seller using the shared payment code.", `Payment sent for ${matchedTradeCode} using code ${matchedPaymentReference}. Seller confirmation is still required.`)}
+                      busy={recordingAgreementTradeId === Number(matchedProtectedTrade?.id)}
+                      busyLabel="Saving"
+                      debugId={`demand-box.response.${requestId}.plus.payment-claimed`}
+                      data-gsn-demand-plus-action="payment-claimed"
+                      stableHeight={40}
+                      style={{ borderRadius: 11, fontSize: 11.5 }}
+                    >
+                      I have paid
+                    </PrimaryButton>
+                  ) : null}
+                  {canConfirmPayment ? (
+                    <PrimaryButton
+                      type="button"
+                      onClick={() => void recordProtectedTradeStage("payment.received", "Seller acknowledged receipt of the buyer's payment.", `Payment received and acknowledged for ${matchedTradeCode}.`)}
+                      busy={recordingAgreementTradeId === Number(matchedProtectedTrade?.id)}
+                      busyLabel="Saving"
+                      debugId={`demand-box.response.${requestId}.plus.payment-received`}
+                      data-gsn-demand-plus-action="payment-received"
+                      stableHeight={40}
+                      style={{ borderRadius: 11, fontSize: 11.5 }}
+                    >
+                      Confirm payment received
+                    </PrimaryButton>
+                  ) : null}
+                  {canConfirmReceipt ? (
+                    <PrimaryButton
+                      type="button"
+                      onClick={() => void recordProtectedTradeStage("receipt.confirmed", "Buyer confirmed that the item or service was received and acceptable.", `Received and confirmed for ${matchedTradeCode}. Both sides have now recorded completion.`)}
+                      busy={recordingAgreementTradeId === Number(matchedProtectedTrade?.id)}
+                      busyLabel="Saving"
+                      debugId={`demand-box.response.${requestId}.plus.receipt-confirmed`}
+                      data-gsn-demand-plus-action="receipt-confirmed"
+                      stableHeight={40}
+                      style={{ borderRadius: 11, fontSize: 11.5 }}
+                    >
+                      Received and OK
+                    </PrimaryButton>
+                  ) : null}
+                  {matchedProtectedTrade?.id && !canRestoreAgreementCard && !canRequestPaymentDetails && !canSendPaymentDetails && !canClaimPayment && !canConfirmPayment && !canConfirmReceipt ? (
+                    <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>
+                      Current step: {conversationStageLabel}.
+                    </div>
+                  ) : null}
+                  {!matchedProtectedTrade?.id ? (
+                    <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>
+                      Agree the item, quantity, price and terms before sending payment information.
+                    </div>
+                  ) : null}
+                  <SecondaryButton
+                    type="button"
+                    onClick={openTradeRecordPanel}
+                    debugId={`demand-box.response.${requestId}.plus.open-trade-record`}
+                    data-gsn-demand-plus-action="open-trade-record"
+                    stableHeight={38}
+                    style={{ borderRadius: 11, fontSize: 11 }}
+                  >
+                    Open Trade Record
+                  </SecondaryButton>
+                  {conversationActionNotice ? (
+                    <div role="status" style={{ color: "#17663D", fontSize: 11, fontWeight: 850, lineHeight: 1.35 }}>
+                      {conversationActionNotice}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
               <div style={{ display: "grid", gap: 7, marginTop: 8 }}>
               <input
                 type="file"
@@ -3058,7 +3284,7 @@ export default function DemandResponsePanel({
                         stableHeight={42}
                         style={{ borderRadius: 12, fontSize: 12 }}
                       >
-                        {matchedPaymentReference ? "Resend bank details + payment code" : "Send bank details + payment code"}
+                        {matchedPaymentReference ? "Resend payment request" : "Send payment request"}
                       </SecondaryButton>
                     ) : null}
                     {matchedPaymentStatus === "claimed" ? (
@@ -3120,6 +3346,10 @@ export default function DemandResponsePanel({
                       <TradeFinalOutcomeCard presentation={matchedFinalOutcome} />
                     ) : fulfilmentReady ? (
                       <div style={{ display: "grid", gap: 7 }}>
+                        <div data-gsn-demand-fulfilment-next-step="seller" style={{ display: "grid", gap: 3, padding: 9, borderRadius: 12, background: "#F7FAFD", border: "1px solid rgba(13,95,168,0.14)" }}>
+                          <strong style={{ color: "#17324A", fontSize: 12 }}>Next step: {fulfilmentNextAction(transactionContext?.fulfilmentMethod)}</strong>
+                          <span style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Use the Trade Record and any agreed evidence before recording the release.</span>
+                        </div>
                         {creditRiskAccepted ? (
                           <div data-gsn-demand-credit-tracking="shared-merchant-desk" style={{ color: "#665A43", fontSize: 11, lineHeight: 1.4 }}>
                             For goods that travel, open the buyer's shared Merchant Verification desk in this chat and record the goods, courier or waybill, expected delivery, and payment schedule. Then record the release here.
@@ -3174,7 +3404,7 @@ export default function DemandResponsePanel({
                         style={{ borderRadius: 12, fontSize: 12 }}
                       >I have paid</PrimaryButton>
                     ) : matchedPaymentTiming === "pay_now" && tradeAgreementAccepted && !["claimed", "seller_confirmed_received"].includes(matchedPaymentStatus) && !fulfilmentRecorded ? (
-                      <div style={{ color: "#587087", fontSize: 11.5, lineHeight: 1.4 }}>Waiting for the seller to send bank details with the shared payment code.</div>
+                      <div style={{ color: "#587087", fontSize: 11.5, lineHeight: 1.4 }}>Waiting for the seller to send a payment request with the saved account and GSN reference.</div>
                     ) : deferredSettlementPending && matchedPaymentStatus !== "claimed" && !matchedPaymentReference ? (
                       <div style={{ color: "#8A4B08", fontSize: 11.5, fontWeight: 900, lineHeight: 1.4 }}>Delivery or work is confirmed. Waiting for the seller to send payment details for the credit balance.</div>
                     ) : null}
@@ -3200,7 +3430,10 @@ export default function DemandResponsePanel({
                     ) : matchedPaymentStatus === "claimed" ? (
                       <div style={{ color: "#587087", fontSize: 11.5, lineHeight: 1.4 }}>Payment recorded as sent with the shared code. Waiting for seller acknowledgement.</div>
                     ) : matchedTradeStatus === "payment_received" ? (
-                      <div style={{ color: "#17663D", fontSize: 11.5, fontWeight: 900 }}>Seller acknowledged payment. Waiting for release or completion.</div>
+                      <div style={{ display: "grid", gap: 3, padding: 9, borderRadius: 12, background: "#F7FAFD", border: "1px solid rgba(13,95,168,0.14)" }}>
+                        <strong style={{ color: "#17663D", fontSize: 11.5 }}>Seller acknowledged payment.</strong>
+                        <span style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Waiting for the seller to {fulfilmentNextAction(transactionContext?.fulfilmentMethod)}.</span>
+                      </div>
                     ) : null}
                     {matchedFinalOutcome ? (
                       <TradeFinalOutcomeCard presentation={matchedFinalOutcome} />

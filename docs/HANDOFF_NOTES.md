@@ -8826,3 +8826,22 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The repository has no signed-in main-app Playwright suite. The available Route 3 script is a public buyer-discovery simulation, not the requested two-account chat acceptance test; it failed before exercising the flow because it requires a Vite/dev-server context. No physical phone test was performed.
 - WhatsApp diagnosis is exact: automatic fallback queue/worker/provider code exists, but this environment has no WhatsApp provider configuration (`GSN_WHATSAPP_ACCESS_TOKEN`, `GSN_WHATSAPP_PHONE_NUMBER_ID`, `GSN_WHATSAPP_TEMPLATE_NAME`, `GSN_WHATSAPP_TEMPLATE_LANGUAGE`, `GSN_WHATSAPP_GRAPH_VERSION`, and public app URL) and no authorised test recipient. Therefore provider acceptance and delivery remain unverified; the manual link is not the whole implementation, but automatic sending cannot run here.
 - Release scope is local until commit/push/deployment verification completes. The payment continuation (`Buy now -> complete payment request with generated reference -> buyer reports payment -> seller confirms receipt -> fulfilment and documents addendum`) remains a separate next correction and is not established by this release.
+
+## 2026-12-05 - Private conversation payment continuation (local only)
+
+- Added a hidden-by-default `Continue this sale` block to the existing `+` tray in `frontend/src/components/DemandResponsePanel.tsx`.
+- Buyers can request the seller's payment details from the exact private conversation. Sellers can send or resend the existing saved payment reference. The existing buyer-paid, seller-confirmed, receipt-confirmed, and agreement-card actions are available from the same tray when their current Trade Record state permits them.
+- All actions reuse the existing Protected Trade and conversation contracts. The backend remains the source of truth for role, ownership, agreement, payment stage, idempotency, and saved payout snapshot. No duplicate sale or parallel payment record is created.
+- The seller's payment details continue to use the existing immutable payout snapshot and payment reference. No bank account number is added to notifications or WhatsApp messages.
+- No standalone prepared-invoice record or delivery/service-agreement selector exists in this conversation route. I did not invent one; invoice/document continuation remains a separate gap to map against the existing Trade Record and fulfilment contracts.
+- Validation: frontend `npm run build` passed; focused backend tests passed (`18 passed`); backend `compileall` and `git diff --check` passed.
+- This work is local only. No commit, push, migration against production, or deployment was performed. No physical two-account phone test was performed.
+
+## 2026-12-05 - Payment continuation completion pass
+
+- Refined the existing private-conversation payment tray without adding a new route or backend contract. Buyer and seller copy now names the payment request, keeps buyer payment reporting separate from seller receipt confirmation, and shows the next fulfilment action from the agreement (`delivery`, `collection`, or service/handover).
+- Stage-specific confirmations now appear at the point of execution: buyer payment reports remain awaiting seller confirmation; seller receipt confirmation exposes the next fulfilment step; release and receipt actions describe their recorded outcome.
+- Reused the existing protected-trade payment reference, saved payout snapshot, Trade Record, idempotency key and attachment/document entry points. Repeated payment-request attempts do not create a second logical obligation.
+- The current payout model permits one saved destination per seller (`user_id` unique); no multi-account selector was invented. The conversation route also has no separate invoice, delivery-agreement, or service-agreement entity, so the existing Trade Record and generic attachment flow remain the supported document path.
+- Validation after this pass: frontend production build, focused protected-trade/Demand Box backend suite (`18 passed`), backend compileall and `git diff --check` passed. This does not substitute for a physical two-account phone test.
+- Release state: changes are ready to commit from the detached `92f7c75e` baseline. WhatsApp provider acceptance/delivery and physical-phone checks remain unverified because the runtime provider credentials and authorised test recipient are unavailable.
