@@ -8914,3 +8914,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Regression coverage now includes agreement creation, V1 amendment to V2, stale-card rejection, same-version retry idempotency, legacy-card parsing/review fallback, and the corrected migration-head assertion.
 - Validation: focused backend suite passed `19 passed`; `node tools/audit-protected-trade-corrections.mjs` passed; frontend `npm run build` passed (`tsc -b` and Vite, 359 modules); `git diff --check` passed. The first backend run hit Windows temp-directory permissions, then passed with an elevated disposable temp directory; this was an environment restriction, not a test failure.
 - Live two-browser acceptance, physical-phone acceptance, real invoice/agreement generation, and WhatsApp provider acceptance/delivery remain unperformed and are not claimed by this release.
+
+## 2026-12-05 - Agreement/payment integration regression coverage
+
+- Added an executable Playwright regression at `frontend/tools/test-protected-trade-integrations.mjs`. It exercises the actual frontend card conversion seam: canonical V2 Trade Record -> agreement message serialization -> parsing -> Buy now payload, plus legacy-card fallback parsing.
+- The same regression opens payment review from both entry points with the `+` tray initially closed where applicable. It verifies preview-before-Send, cancellation without a send, and stable payment reference reuse.
+- Extracted the shared `agreementFromProtectedTrade` mapping into `frontend/src/lib/protectedTradeAgreementMessage.ts` so the production component and the regression cover the same conversion logic rather than duplicating a manually supplied version.
+- Validation: frontend integration regression passed; focused backend agreement/payment/migration suite passed `19 passed`; correction audit passed; production frontend build passed; syntax and `git diff --check` passed. The migration head is already `20261209_marketplace_conversation_activity` and taxonomy checks remain separate.
+- This is local executable browser coverage with synthetic API fixtures, not a live two-account browser session or physical-phone test. Real WhatsApp provider acceptance/delivery and live Render verification remain unverified until the release is published and the required authorised recipient/runtime access is available.

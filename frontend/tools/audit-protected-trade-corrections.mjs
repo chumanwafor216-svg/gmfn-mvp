@@ -12,7 +12,7 @@ const parser = fs.readFileSync(path.join(root, "src/lib/protectedTradeAgreementM
 // 1. Agreement acceptance must carry the card version, and the backend regression
 // rejects both stale and absent versions in test_protected_trade_corrections.py.
 assert.match(panel, /agreement_version: accepted \? agreement\.agreementVersion \|\| null : null/);
-assert.match(panel, /agreementVersion: String\(trade\?\.agreement_version \|\| meta\.agreement_version/);
+assert.match(parser, /agreementVersion: String\(trade\?\.agreement_version \|\| meta\.agreement_version/);
 assert.match(parser, /agreementVersion: agreementVersion \|\| undefined/);
 assert.match(panel, /created = await getProtectedTrade\(Number\(matchedProtectedTrade\.id\)\)/);
 assert.match(panel, /currentAgreementVersion[\s\S]*acceptedAgreementVersion[\s\S]*sameAcceptedVersion/);

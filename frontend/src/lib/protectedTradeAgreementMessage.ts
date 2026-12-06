@@ -74,3 +74,32 @@ export function parseProtectedTradeAgreementMessage(
   return parsed.tradeId && parsed.tradeCode && parsed.itemTitle && parsed.quantity &&
     parsed.amount && parsed.currency && parsed.termsSummary ? parsed : null;
 }
+export type ProtectedTradeAgreementSource = {
+  id?: number | null;
+  trade_code?: string | null;
+  item_title?: string | null;
+  amount?: string | number | null;
+  currency?: string | null;
+  terms_summary?: string | null;
+  agreement_version?: string | null;
+  meta?: Record<string, unknown> | null;
+};
+
+export function agreementFromProtectedTrade(
+  trade: ProtectedTradeAgreementSource | null | undefined
+): ProtectedTradeAgreementMessage | null {
+  const meta = trade?.meta || {};
+  const agreement: ProtectedTradeAgreementMessage = {
+    tradeId: Number(trade?.id || 0),
+    tradeCode: String(trade?.trade_code || '').trim(),
+    itemTitle: String(trade?.item_title || '').trim(),
+    quantity: String(meta.quantity || '').trim(),
+    amount: String(trade?.amount || '').trim(),
+    currency: String(trade?.currency || '').trim().toUpperCase(),
+    termsSummary: String(trade?.terms_summary || '').trim(),
+    paymentTiming: meta.payment_timing === 'deferred_credit' ? 'deferred_credit' : 'pay_now',
+    agreementVersion: String(trade?.agreement_version || meta.agreement_version || '').trim() || undefined,
+  };
+  return agreement.tradeId && agreement.tradeCode && agreement.itemTitle && agreement.quantity &&
+    agreement.amount && agreement.currency && agreement.termsSummary ? agreement : null;
+}

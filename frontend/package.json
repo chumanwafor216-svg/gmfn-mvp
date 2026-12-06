@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "test:protected-trade-integrations": "node tools/test-protected-trade-integrations.mjs",
     "start": "node server.mjs",
     "preview": "vite preview",
     "verify:evidence-boundary-local-all": "node tools/verify-evidence-boundary-local-all.mjs",

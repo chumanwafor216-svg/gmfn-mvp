@@ -79,7 +79,7 @@ const requests = [
   },
 ];
 
-async function installApiMocks(page, apiCalls) {
+export async function installApiMocks(page, apiCalls) {
   await page.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -1188,7 +1188,9 @@ async function run() {
   }
 }
 
-run().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  run().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}

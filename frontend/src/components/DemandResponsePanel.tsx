@@ -24,6 +24,7 @@ import { getMerchantLink, merchantReleaseDeskPath } from "../lib/merchantChannel
 import { resolveProfileImageUrl } from "../lib/profileImage";
 import { publicShopBlockUrl, publicShopRootUrl } from "../lib/publicLinks";
 import {
+  agreementFromProtectedTrade,
   parseProtectedTradeAgreementMessage,
   serializeProtectedTradeAgreementMessage,
   type ProtectedTradeAgreementMessage,
@@ -208,25 +209,6 @@ function shortStableTextKey(value: string): string {
     hash = Math.imul(hash, 16777619);
   }
   return (hash >>> 0).toString(36);
-}
-
-function agreementFromTrade(
-  trade: ProtectedTradeRecord | null | undefined
-): ProtectedTradeAgreementMessage | null {
-  const meta = trade?.meta || {};
-  const agreement: ProtectedTradeAgreementMessage = {
-    tradeId: Number(trade?.id || 0),
-    tradeCode: String(trade?.trade_code || "").trim(),
-    itemTitle: String(trade?.item_title || "").trim(),
-    quantity: String(meta.quantity || "").trim(),
-    amount: String(trade?.amount || "").trim(),
-    currency: String(trade?.currency || "").trim().toUpperCase(),
-    termsSummary: String(trade?.terms_summary || "").trim(),
-    paymentTiming: meta.payment_timing === "deferred_credit" ? "deferred_credit" : "pay_now",
-    agreementVersion: String(trade?.agreement_version || meta.agreement_version || "").trim() || undefined,
-  };
-  return agreement.tradeId && agreement.tradeCode && agreement.itemTitle && agreement.quantity &&
-    agreement.amount && agreement.currency && agreement.termsSummary ? agreement : null;
 }
 
 function agreementSignature(agreement: ProtectedTradeAgreementMessage | null): string {
@@ -994,7 +976,7 @@ export default function DemandResponsePanel({
   const matchedTradeCode = String(matchedProtectedTrade?.trade_code || "Trade Record");
   const matchedTradeMeta = matchedProtectedTrade?.meta || {};
   const matchedPaymentReference = String(matchedTradeMeta.payment_reference || "").trim();
-  const matchedAgreement = agreementFromTrade(matchedProtectedTrade);
+  const matchedAgreement = agreementFromProtectedTrade(matchedProtectedTrade);
   const matchedTradeSnapshot = matchedProtectedTrade ? buildProtectedTradeSnapshot(matchedProtectedTrade, { buyerName: documentBuyerName, sellerName: documentSellerName, shopName: transactionContext?.shopName, fulfilmentMethod: transactionContext?.fulfilmentMethod }) : null;
   const currentAgreementCard = matchedProtectedTrade?.id
     ? latestAgreementByTrade.get(Number(matchedProtectedTrade.id))?.agreement || null
@@ -1596,7 +1578,7 @@ export default function DemandResponsePanel({
   async function sendProtectedTradeAgreementCard(
     trade: ProtectedTradeRecord | null | undefined
   ) {
-    const agreement = agreementFromTrade(trade);
+    const agreement = agreementFromProtectedTrade(trade);
     if (!agreement) {
       throw new Error("The saved Trade Record is missing agreement details.");
     }
