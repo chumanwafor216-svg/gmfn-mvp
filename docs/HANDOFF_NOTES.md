@@ -8922,3 +8922,9 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Extracted the shared `agreementFromProtectedTrade` mapping into `frontend/src/lib/protectedTradeAgreementMessage.ts` so the production component and the regression cover the same conversion logic rather than duplicating a manually supplied version.
 - Validation: frontend integration regression passed; focused backend agreement/payment/migration suite passed `19 passed`; correction audit passed; production frontend build passed; syntax and `git diff --check` passed. The migration head is already `20261209_marketplace_conversation_activity` and taxonomy checks remain separate.
 - This is local executable browser coverage with synthetic API fixtures, not a live two-account browser session or physical-phone test. Real WhatsApp provider acceptance/delivery and live Render verification remain unverified until the release is published and the required authorised recipient/runtime access is available.
+
+## 2026-12-05 - Agreement/payment integration release evidence
+
+- Commit `de31cc4ec9f929986d6814800f7e699bbd26cb26` was pushed to `codex/payment-fulfilment-continuation-20261205` and promoted to `main`.
+- GitHub Actions `Trigger Render Deploy` run `47587034457` completed successfully for that exact SHA. Render frontend deploy id: `dep-dcaajlojo6nc73and7u0`; the public shell and cache-policy checks passed. The workflow correctly skipped backend deployment because this correction changed no backend files or migrations.
+- Live two-browser, physical-phone, real invoice/agreement generation, and WhatsApp provider acceptance/delivery remain unverified. The local browser regression uses synthetic API fixtures and must not be represented as live-account evidence.
