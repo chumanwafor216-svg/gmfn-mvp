@@ -2728,6 +2728,7 @@ export default function CommunityHomePage() {
       loans: routeTarget("loans", selectedClanId, "community-home.route.loans"),
       trust: routeTarget("trust", selectedClanId, "community-home.route.trust"),
       profileSettings: APP_ROUTES.SETTINGS,
+      chat: selectedClanId ? `${APP_ROUTES.CHAT}?clan_id=${encodeURIComponent(String(selectedClanId))}` : APP_ROUTES.CHAT,
     }),
     [selectedClanId]
   );
@@ -5454,7 +5455,11 @@ export default function CommunityHomePage() {
                     <span style={{ minWidth: 0 }}><span style={{ ...brandClampLines(1), color: "#07172C", fontSize: 14.5, fontWeight: 950 }}>Trust</span></span>
                     <span aria-hidden="true" style={{ color: "#0B2D4A", fontSize: 24 }}>{">"}</span>
                   </StableButton>
-                </div>
+                  <StableButton type="button" debugId="community-home.goto.chat" onClick={(event) => openCommunityRoute(event, routes.chat)} style={communityToolRowStyle()}>
+                    <span style={communityActionIcon(false)}>{communityIconGlyph("user", 32)}</span>
+                    <span style={{ minWidth: 0 }}><span style={{ ...brandClampLines(1), color: "#07172C", fontSize: 14.5, fontWeight: 950 }}>Chat with a member</span></span>
+                    <span aria-hidden="true" style={{ color: "#0B2D4A", fontSize: 24 }}>{">"}</span>
+                  </StableButton>                </div>
               </details>
             </section>
           </>
@@ -5487,7 +5492,11 @@ export default function CommunityHomePage() {
                 <span style={{ minWidth: 0 }}><span style={{ ...brandClampLines(1), color: "#07172C", fontSize: 16, fontWeight: 950 }}>Trust</span><span style={{ ...brandClampLines(2), marginTop: 4, color: "#617085", fontSize: 13, fontWeight: 720 }}>See your trust information and recorded evidence.</span></span>
                 <span aria-hidden="true" style={{ color: "#0B2D4A", fontSize: 24 }}>{">"}</span>
               </StableButton>
-            </div>
+              <StableButton type="button" debugId="community-home.goto.chat" onClick={(event) => openCommunityRoute(event, routes.chat)} style={communityToolRowStyle()}>
+                <span style={communityActionIcon(false)}>{communityIconGlyph("user", 32)}</span>
+                <span style={{ minWidth: 0 }}><span style={{ ...brandClampLines(1), color: "#07172C", fontSize: 16, fontWeight: 950 }}>Chat with a member</span><span style={{ ...brandClampLines(2), marginTop: 4, color: "#617085", fontSize: 13, fontWeight: 720 }}>Start a private conversation without buying or selling.</span></span>
+                <span aria-hidden="true" style={{ color: "#0B2D4A", fontSize: 24 }}>{">"}</span>
+              </StableButton>            </div>
           </section>
         )}
         {communityCountFromSummary > 1 || requestedCommunityError ? (

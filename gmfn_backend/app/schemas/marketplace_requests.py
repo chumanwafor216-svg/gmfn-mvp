@@ -316,6 +316,45 @@ class MarketplaceRequestResponseReadOut(BaseModel):
     marked_read: int = 0
 
 
+class DirectChatCreate(BaseModel):
+    recipient_gmfn_id: str = Field(..., min_length=3, max_length=32)
+    clan_id: Optional[int] = Field(default=None, ge=1)
+    client_request_id: Optional[str] = Field(default=None, min_length=8, max_length=80)
+
+    @field_validator("recipient_gmfn_id", "client_request_id", mode="before")
+    @classmethod
+    def _reject_non_text_controls(cls, value: Any, info: Any) -> Any:
+        return _reject_non_text_value(value, info.field_name)
+
+    @field_validator("clan_id", mode="before")
+    @classmethod
+    def _reject_malformed_integer_controls(cls, value: Any, info: Any) -> Any:
+        return _reject_bool_integer(value, info.field_name)
+
+
+class DirectChatModerationCreate(BaseModel):
+    reason: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def _reject_non_text_reason(cls, value: Any, info: Any) -> Any:
+        return _reject_non_text_value(value, info.field_name)
+
+
+class DirectChatOut(BaseModel):
+    id: int
+    clan_id: Optional[int] = None
+    user_id: int
+    direct_recipient_user_id: int
+    status: str
+    role: str
+    peer_user_id: int
+    peer_display_name: str
+    peer_gmfn_id: Optional[str] = None
+    created_at: datetime
+    title: str
+
+
 class DemandResponseUnreadRequestOut(BaseModel):
     marketplace_request_id: int
     unread_count: int

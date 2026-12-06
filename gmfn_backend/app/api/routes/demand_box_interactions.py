@@ -96,6 +96,10 @@ def _require_request_access(
     row = db.get(MarketplaceRequest, int(request_id))
     if not row:
         raise HTTPException(status_code=404, detail="Request not found")
+    if str(getattr(row, "conversation_kind", "demand") or "demand") == "general_chat":
+        if int(row.user_id) != int(current_user.id) and int(getattr(row, "direct_recipient_user_id", 0) or 0) != int(current_user.id):
+            raise HTTPException(status_code=404, detail="Request not found")
+        return row
     if int(row.user_id) == int(current_user.id):
         return row
     if not _active_member(
@@ -547,9 +551,14 @@ def get_response_unread_summary(
 ):
     rows = (
         db.query(MarketplaceRequestResponse)
+        .join(
+            MarketplaceRequest,
+            MarketplaceRequest.id == MarketplaceRequestResponse.marketplace_request_id,
+        )
         .filter(
             MarketplaceRequestResponse.recipient_user_id == int(current_user.id),
             MarketplaceRequestResponse.read_at.is_(None),
+            MarketplaceRequest.conversation_kind != "general_chat",
         )
         .order_by(MarketplaceRequestResponse.marketplace_request_id.asc())
         .all()
@@ -601,10 +610,16 @@ def mark_request_responses_read(
         {MarketplaceRequestResponse.read_at: datetime.now(timezone.utc)},
         synchronize_session=False,
     )
-    notification_action_url = _request_action_url(demand, focus_conversation=True)
+    is_general_chat = str(getattr(demand, "conversation_kind", "demand") or "demand") == "general_chat"
+    notification_action_url = (
+        f"/app/chat?chat_id={int(demand.id)}"
+        if is_general_chat
+        else _request_action_url(demand, focus_conversation=True)
+    )
+    notification_kind = "direct_chat_message" if is_general_chat else "demand_response"
     db.query(Notification).filter(
         Notification.user_id == int(current_user.id),
-        Notification.kind == "demand_response",
+        Notification.kind == notification_kind,
         Notification.action_url == notification_action_url,
         Notification.is_read.is_(False),
     ).update(
@@ -653,7 +668,16 @@ async def create_request_response(
         return _response_out(db, existing, current_user_id=int(current_user.id))
 
     is_owner = int(demand.user_id) == int(current_user.id)
-    if is_owner:
+    is_general_chat = str(getattr(demand, "conversation_kind", "demand") or "demand") == "general_chat"
+    if is_general_chat:
+        if str(getattr(demand, "direct_status", "") or "") != "accepted":
+            raise HTTPException(status_code=409, detail="Accept this chat request before sending messages.")
+        recipient_user_id = (
+            int(demand.direct_recipient_user_id)
+            if is_owner
+            else int(demand.user_id)
+        )
+    elif is_owner:
         recipient_user_id = int(payload.recipient_user_id or 0)
         if recipient_user_id <= 0:
             raise HTTPException(status_code=400, detail="Choose the member to reply to.")
@@ -744,14 +768,23 @@ async def create_request_response(
     create_notification(
         db,
         user_id=recipient_user_id,
-        kind="demand_response",
-        title="New private DemandBox reply",
-        message=(
-            f"{_public_requester_display_name(current_user)} replied to "
-            f"'{demand.title}'."
+        kind="direct_chat_message" if is_general_chat else "demand_response",
+        title=(
+            "New private chat message"
+            if is_general_chat
+            else "New private DemandBox reply"
         ),
-        action_url=_request_action_url(demand, focus_conversation=True),
-        action_label="Open reply",
+        message=(
+            f"{_public_requester_display_name(current_user)} sent you a message."
+            if is_general_chat
+            else f"{_public_requester_display_name(current_user)} replied to '{demand.title}'."
+        ),
+        action_url=(
+            f"/app/chat?chat_id={int(demand.id)}"
+            if is_general_chat
+            else _request_action_url(demand, focus_conversation=True)
+        ),
+        action_label="Open chat" if is_general_chat else "Open reply",
     )
     return _response_out(db, row, current_user_id=int(current_user.id))
 

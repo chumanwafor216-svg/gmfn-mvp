@@ -1,0 +1,413 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, inspect, text
+
+from app.core.auth import get_current_user
+from app.db.database import engine
+from app.main import app
+
+
+class Obj:
+    def __init__(self, **kwargs):
+        self.__dict__.update(kwargs)
+
+
+def _seed_users() -> None:
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO users
+                    (id, email, hashed_password, display_name, role, gmfn_id)
+                VALUES
+                    (1, 'chat-one@example.com', 'hashed', 'Chat One', 'user', 'GMFN-U-CHATONE'),
+                    (2, 'chat-two@example.com', 'hashed', 'Chat Two', 'user', 'GMFN-U-CHATTWO'),
+                    (3, 'chat-three@example.com', 'hashed', 'Chat Three', 'user', 'GMFN-U-CHATTHREE')
+                """
+            )
+        )
+
+
+@pytest.fixture()
+def acting_user():
+    selected = {"user": Obj(id=1, email="chat-one@example.com", display_name="Chat One", role="user", gmfn_id="GMFN-U-CHATONE")}
+    users = {
+        1: Obj(id=1, email="chat-one@example.com", display_name="Chat One", role="user", gmfn_id="GMFN-U-CHATONE"),
+        2: Obj(id=2, email="chat-two@example.com", display_name="Chat Two", role="user", gmfn_id="GMFN-U-CHATTWO"),
+        3: Obj(id=3, email="chat-three@example.com", display_name="Chat Three", role="user", gmfn_id="GMFN-U-CHATTHREE"),
+    }
+
+    def current_user():
+        return selected["user"]
+
+    def select(user_id: int) -> None:
+        selected["user"] = users[user_id]
+
+    app.dependency_overrides[get_current_user] = current_user
+    yield select
+    app.dependency_overrides.pop(get_current_user, None)
+
+
+def _send(client, request_id: int, text_value: str, key: str):
+    return client.post(
+        f"/demand-box/requests/{request_id}/responses",
+        data={
+            "payload_json": json.dumps(
+                {"text": text_value, "client_response_id": key, "show_sender_photo": False}
+            )
+        },
+    )
+
+
+def test_general_chat_requires_consent_deduplicates_and_hides_private_thread(client, acting_user):
+    _seed_users()
+
+    created = client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GSN-U-CHATTWO", "client_request_id": "chat-request-0001"},
+    )
+    assert created.status_code == 200, created.text
+    chat = created.json()
+    assert chat["status"] == "pending"
+    assert chat["role"] == "sender"
+
+    duplicate = client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GMFN-U-CHATTWO", "client_request_id": "chat-request-0002"},
+    )
+    assert duplicate.status_code == 200, duplicate.text
+    assert duplicate.json()["id"] == chat["id"]
+
+    before_accept = _send(client, chat["id"], "Must not send yet", "chat-response-before-accept")
+    assert before_accept.status_code == 409, before_accept.text
+
+    acting_user(2)
+    pending = client.get("/direct-chats")
+    assert pending.status_code == 200, pending.text
+    assert pending.json()[0]["role"] == "recipient"
+    assert pending.json()[0]["status"] == "pending"
+
+    accepted = client.post(f"/direct-chats/{chat['id']}/accept")
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["status"] == "accepted"
+
+    sent_by_recipient = _send(client, chat["id"], "Hello from Chat Two", "chat-response-0001")
+    assert sent_by_recipient.status_code == 200, sent_by_recipient.text
+    assert sent_by_recipient.json()["recipient_user_id"] == 1
+
+    acting_user(1)
+    thread = client.get(f"/demand-box/requests/{chat['id']}/responses")
+    assert thread.status_code == 200, thread.text
+    assert [item["text"] for item in thread.json()] == ["Hello from Chat Two"]
+    assert thread.json()[0]["is_mine"] is False
+
+    marked = client.post(
+        f"/demand-box/requests/{chat['id']}/responses/read",
+        json={"peer_user_id": 2},
+    )
+    assert marked.status_code == 200, marked.text
+    assert marked.json()["marked_read"] == 1
+
+    acting_user(3)
+    private_thread = client.get(f"/demand-box/requests/{chat['id']}/responses")
+    assert private_thread.status_code == 404
+    assert client.get("/direct-chats").json() == []
+
+def test_general_chat_decline_is_terminal_and_deduplicated(client, acting_user):
+    _seed_users()
+
+    created = client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GSN-U-CHATTWO", "client_request_id": "chat-decline-0001"},
+    )
+    assert created.status_code == 200, created.text
+    chat = created.json()
+
+    duplicate = client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GMFN-U-CHATTWO", "client_request_id": "chat-decline-0002"},
+    )
+    assert duplicate.status_code == 200, duplicate.text
+    assert duplicate.json()["id"] == chat["id"]
+
+    with engine.begin() as conn:
+        assert conn.execute(
+            text(
+                """
+                SELECT COUNT(*)
+                FROM notifications
+                WHERE user_id = 2
+                  AND kind = 'direct_chat_request'
+                  AND action_url = :action_url
+                """
+            ),
+            {"action_url": f"/app/chat?chat_id={chat['id']}"},
+        ).scalar_one() == 1
+
+    acting_user(2)
+    declined = client.post(f"/direct-chats/{chat['id']}/decline")
+    assert declined.status_code == 200, declined.text
+    assert declined.json()["status"] == "declined"
+    assert _send(client, chat["id"], "Must not send after decline", "chat-decline-message-01").status_code == 409
+
+    acting_user(1)
+    assert _send(client, chat["id"], "Must not send from requester", "chat-decline-message-02").status_code == 409
+    repeated_after_decline = client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GMFN-U-CHATTWO", "client_request_id": "chat-decline-0003"},
+    )
+    assert repeated_after_decline.status_code == 200, repeated_after_decline.text
+    assert repeated_after_decline.json()["id"] == chat["id"]
+    assert repeated_after_decline.json()["status"] == "declined"
+
+    with engine.begin() as conn:
+        decision_notifications = conn.execute(
+            text(
+                """
+                SELECT COUNT(*)
+                FROM notifications
+                WHERE user_id = 1
+                  AND kind = 'direct_chat_decision'
+                  AND action_url = :action_url
+                """
+            ),
+            {"action_url": f"/app/chat?chat_id={chat['id']}"},
+        ).scalar_one()
+    assert decision_notifications == 1
+def test_general_chat_moderation_and_message_notifications_are_private_and_consistent(client, acting_user):
+    _seed_users()
+
+    created = client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GMFN-U-CHATTWO", "client_request_id": "chat-safety-0001"},
+    )
+    assert created.status_code == 200, created.text
+    chat_id = created.json()["id"]
+
+    acting_user(2)
+    assert client.post(f"/direct-chats/{chat_id}/accept").status_code == 200
+
+    first = _send(client, chat_id, "First message", "chat-safety-message-01")
+    second = _send(client, chat_id, "Second message", "chat-safety-message-02")
+    assert first.status_code == 200, first.text
+    assert second.status_code == 200, second.text
+
+    with engine.begin() as conn:
+        notification_rows = conn.execute(
+            text(
+                """
+                SELECT COUNT(*), MAX(message)
+                FROM notifications
+                WHERE user_id = 1
+                  AND kind = 'direct_chat_message'
+                  AND action_url = :action_url
+                  AND is_read = 0
+                """
+            ),
+            {"action_url": f"/app/chat?chat_id={chat_id}"},
+        ).one()
+    assert notification_rows[0] == 1
+    assert "sent you a message" in str(notification_rows[1] or "")
+
+    acting_user(1)
+    marked = client.post(
+        f"/demand-box/requests/{chat_id}/responses/read",
+        json={"peer_user_id": 2},
+    )
+    assert marked.status_code == 200, marked.text
+    with engine.begin() as conn:
+        assert conn.execute(
+            text(
+                """
+                SELECT COUNT(*)
+                FROM notifications
+                WHERE user_id = 1
+                  AND kind = 'direct_chat_message'
+                  AND action_url = :action_url
+                  AND is_read = 0
+                """
+            ),
+            {"action_url": f"/app/chat?chat_id={chat_id}"},
+        ).scalar_one() == 0
+
+    acting_user(1)
+    blocked = client.post(f"/direct-chats/{chat_id}/block")
+    assert blocked.status_code == 200, blocked.text
+    assert blocked.json()["status"] == "blocked"
+    assert _send(client, chat_id, "Must be blocked", "chat-safety-message-03").status_code == 409
+    assert client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GMFN-U-CHATTWO", "client_request_id": "chat-safety-0002"},
+    ).json()["status"] == "blocked"
+
+    report = client.post(
+        f"/direct-chats/{chat_id}/report",
+        json={"reason": "Test report"},
+    )
+    assert report.status_code == 200, report.text
+    with engine.begin() as conn:
+        assert conn.execute(
+            text(
+                "SELECT COUNT(*) FROM marketplace_request_activities "
+                "WHERE marketplace_request_id = :request_id AND event_type = 'direct_chat_reported'"
+            ),
+            {"request_id": chat_id},
+        ).scalar_one() == 1
+
+    acting_user(3)
+    other_chat = client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GMFN-U-CHATONE", "client_request_id": "chat-safety-0003"},
+    )
+    assert other_chat.status_code == 200, other_chat.text
+    other_chat_id = other_chat.json()["id"]
+    acting_user(1)
+    assert client.post(f"/direct-chats/{other_chat_id}/accept").status_code == 200
+    acting_user(3)
+    terminated = client.post(f"/direct-chats/{other_chat_id}/terminate")
+    assert terminated.status_code == 200, terminated.text
+    assert terminated.json()["status"] == "terminated"
+    assert client.post(f"/direct-chats/{other_chat_id}/terminate").json()["status"] == "terminated"
+    assert _send(client, other_chat_id, "Must be ended", "chat-safety-message-04").status_code == 409
+
+
+def test_general_chat_requires_both_members_for_community_bound_entry(client, acting_user):
+    _seed_users()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO clans (id, name, invite_code, community_code, status, invite_uses, created_at)
+                VALUES (1, 'Chat Safety Community', 'chat-safety', 'GMFN-C-000001', 'active', 0, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO clan_memberships (clan_id, user_id, role, personal_pool_balance) "
+                "VALUES (1, 1, 'admin', 0)"
+            )
+        )
+
+    denied = client.post(
+        "/direct-chats",
+        json={
+            "recipient_gmfn_id": "GMFN-U-CHATTWO",
+            "clan_id": 1,
+            "client_request_id": "chat-community-0001",
+        },
+    )
+    assert denied.status_code == 403, denied.text
+
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO clan_memberships (clan_id, user_id, role, personal_pool_balance) "
+                "VALUES (1, 2, 'member', 0)"
+            )
+        )
+    allowed = client.post(
+        "/direct-chats",
+        json={
+            "recipient_gmfn_id": "GMFN-U-CHATTWO",
+            "clan_id": 1,
+            "client_request_id": "chat-community-0002",
+        },
+    )
+    assert allowed.status_code == 200, allowed.text
+    assert allowed.json()["clan_id"] == 1
+
+
+def test_general_chat_does_not_change_demandbox_unread_behavior(client, acting_user):
+    _seed_users()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO clans (id, name, invite_code, community_code, status, invite_uses, created_at)
+                VALUES (1, 'Demand Safety Community', 'demand-safety', 'GMFN-C-000002', 'active', 0, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO clan_memberships (clan_id, user_id, role, personal_pool_balance) "
+                "VALUES (1, 1, 'admin', 0), (1, 2, 'member', 0)"
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_requests
+                    (id, clan_id, user_id, title, description, urgency, status, created_at)
+                VALUES (90, 1, 1, 'Demand regression', 'Existing DemandBox flow', 'medium', 'open', CURRENT_TIMESTAMP)
+                """
+            )
+        )
+
+    acting_user(2)
+    reply = _send(client, 90, "Demand reply remains available", "demand-regression-0001")
+    assert reply.status_code == 200, reply.text
+    acting_user(1)
+    unread = client.get("/demand-box/responses/unread-summary")
+    assert unread.status_code == 200, unread.text
+    assert {item["marketplace_request_id"] for item in unread.json()["requests"]} == {90}
+
+
+def test_direct_chat_requires_authentication(client):
+    response = client.get("/direct-chats")
+    assert response.status_code in {401, 403}
+
+
+def test_general_chat_migration_preserves_rows_and_rolls_back_safety_column():
+    backend_root = Path(__file__).resolve().parents[1]
+    database_path = backend_root / ".tmp-general-chat-safety.db"
+    if database_path.exists():
+        database_path.unlink()
+    isolated_engine = create_engine(f"sqlite:///{database_path.as_posix()}")
+    config = Config(str(backend_root / "alembic.ini"))
+    config.set_main_option("script_location", str(backend_root / "alembic"))
+
+    try:
+        with isolated_engine.begin() as conn:
+            config.attributes["connection"] = conn
+            command.upgrade(config, "20261209_marketplace_conversation_activity")
+            conn.execute(
+                text(
+                    "INSERT INTO users (id, email, hashed_password, role, gmfn_id) "
+                    "VALUES (1, 'migration-chat@example.invalid', 'hashed', 'user', 'GMFN-U-MIGRATION')"
+                )
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO marketplace_requests (id, user_id, title, description, urgency, status, created_at) "
+                    "VALUES (1, 1, 'Existing request', 'Must survive', 'medium', 'open', CURRENT_TIMESTAMP)"
+                )
+            )
+        with isolated_engine.begin() as conn:
+            config.attributes["connection"] = conn
+            command.upgrade(config, "20261211_general_chat_safety")
+        assert "direct_blocked_by_user_id" in {
+            column["name"] for column in inspect(isolated_engine).get_columns("marketplace_requests")
+        }
+        with isolated_engine.connect() as conn:
+            assert conn.execute(text("SELECT title FROM marketplace_requests WHERE id = 1")).scalar_one() == "Existing request"
+
+        with isolated_engine.begin() as conn:
+            config.attributes["connection"] = conn
+            command.downgrade(config, "20261210_general_chat")
+        assert "direct_blocked_by_user_id" not in {
+            column["name"] for column in inspect(isolated_engine).get_columns("marketplace_requests")
+        }
+        with isolated_engine.connect() as conn:
+            assert conn.execute(text("SELECT title FROM marketplace_requests WHERE id = 1")).scalar_one() == "Existing request"
+    finally:
+        isolated_engine.dispose()
+        if database_path.exists():
+            database_path.unlink()

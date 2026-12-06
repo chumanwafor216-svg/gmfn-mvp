@@ -184,6 +184,7 @@ const MemberActivationPage = React.lazy(
   () => import("./pages/MemberActivationPage")
 );
 const DemandBoxPage = React.lazy(() => import("./pages/DemandBoxPage"));
+const GeneralChatPage = React.lazy(() => import("./pages/GeneralChatPage"));
 const WhatsAppBridgePage = React.lazy(() => import("./pages/WhatsAppBridgePage"));
 const JoinRequestPendingPage = React.lazy(
   () => import("./pages/JoinRequestPendingPage")
@@ -1236,6 +1237,7 @@ export default function App() {
           element={<PreserveRedirect to={APP_ROUTES.DEMAND_BOX} />}
         />
         <Route path="demand-box" element={<DemandBoxPage />} />
+        <Route path="chat" element={<GeneralChatPage />} />
         <Route path="demands" element={<PreserveRedirect to={APP_ROUTES.DEMAND_BOX} />} />
         <Route path="whatsapp-bridge" element={<WhatsAppBridgePage />} />
         <Route path="gsn-whatsapp-bridge" element={<PreserveRedirect to={APP_ROUTES.WHATSAPP_BRIDGE} />} />

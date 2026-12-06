@@ -8958,3 +8958,21 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Validation: focused WhatsApp fallback suite passed `12 passed`; broader notification/public-discovery suite passed `32 passed`; Python `compileall` passed; `git diff --check` passed.
 - No deployment was performed. Runtime remains unconfigured: `access_token`, `graph_version`, `phone_number_id`, `public_app_url`, `template_language`, and `template_name` are missing; the fallback loop is disabled. No Meta request or real delivery was claimed.
 - Remaining reliability boundary: if a worker or network fails after Meta accepts a message but before the provider id is recorded, internal row claiming cannot prove whether Meta sent it. A provider-supported idempotency key or reconciliation endpoint is still required to guarantee no duplicate external send in that narrow crash window. Manual `wa.me` links remain separate from automatic reminders.
+
+## 2026-12-06 — General member chat
+
+- Added authenticated `/app/chat` for member-to-member private chat by GSN/GMFN ID, with recipient accept/decline consent and optional community membership binding from Community Home.
+- Reused the existing request/response conversation storage while marking these threads as `general_chat`; they are excluded from DemandBox summaries and use direct-chat notification routing.
+- Added SQLite-safe migration `20261210_general_chat` for conversation kind, recipient and consent state, plus focused backend coverage for ID aliasing, duplicate prevention, consent gating, messaging and private-thread access.
+- Added the Community Home entry point, authenticated route registration, API helpers and screen registry entry. The new first version is text-only; existing media/voice backend capabilities are not exposed in this page yet.
+- Validation: focused backend test passed (`1 passed`), frontend production build passed, Python compilation passed, and the remaining diff check is being rerun after EOF cleanup.
+- Not deployed and not committed in this task. Live phone, WhatsApp and cross-device acceptance remain unverified.
+
+## 2026-12-06 — General member chat safety gate
+
+- Hardened authenticated member-to-member chat with recipient consent, participant-only access, optional same-community membership checks, block/report/terminate controls, and status-aware send protection.
+- Deduplicated unread direct-message notifications by recipient, conversation and action URL; direct threads remain excluded from DemandBox unread counts. Fixed the unread-summary query to join the conversation table explicitly.
+- Added SQLite-safe general-chat migrations `20261210_general_chat` and `20261211_general_chat_safety`; rollback regression confirms existing rows survive while the safety column is removed.
+- Added focused regressions for consent, duplicate request prevention, private access, community isolation, moderation, termination, notification dedupe/read state, authentication, migration rollback, DemandBox unread behavior, and Protected Sales compatibility.
+- Validation: `test_general_chat.py` passed `6 passed`; migration/DemandBox/Protected Sales/correction suite passed `24 passed`; notification suite passed `13 passed`; Python compilation passed; `git diff --check` passed; frontend production build passed.
+- No commit, push, or deployment was performed. Live authenticated two-account acceptance, physical-phone checks, and real WhatsApp provider delivery remain unverified. Current exact WhatsApp blocker remains missing Meta credentials/template/public callback configuration, worker runtime verification, and an authorized recipient; manual WhatsApp links remain separate from automatic reminders.

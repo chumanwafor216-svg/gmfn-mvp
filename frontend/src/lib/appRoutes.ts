@@ -22,6 +22,7 @@ export const APP_ROUTES = {
   FINANCE: "/app/finance",
   COMMITMENTS: "/app/commitments",
   DEMAND_BOX: "/app/demand-box",
+  CHAT: "/app/chat",
   WHATSAPP_BRIDGE: "/app/whatsapp-bridge",
   TRUST: "/app/trust",
   OPEN_TRUST: "/app/open-trust-reading",

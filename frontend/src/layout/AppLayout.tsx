@@ -496,6 +496,18 @@ function getTaskModeMeta(pathname: string): TaskModeMeta | null {
     };
   }
 
+  if (pathname === "/app/chat") {
+    return {
+      title: "Private chat",
+      hint:
+        "Start or continue a private conversation with a GSN member without starting a sale.",
+      actions: [
+        makeCommunityItem(),
+        { label: "DemandBox", to: "/app/demand-box" },
+        makeDashboardItem(),
+      ],
+    };
+  }
   if (pathname === "/app/build-first-circle") {
     return {
       title: "First Circle",

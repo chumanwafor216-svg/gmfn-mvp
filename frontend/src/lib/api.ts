@@ -10857,6 +10857,71 @@ export async function createMarketplaceRequestResponse(
   );
 }
 
+export type DirectChatItem = {
+  id: number;
+  clan_id?: number | null;
+  user_id: number;
+  direct_recipient_user_id: number;
+  status: "pending" | "accepted" | "declined" | "blocked" | "terminated";
+  role: "sender" | "recipient";
+  peer_user_id: number;
+  peer_display_name: string;
+  peer_gmfn_id?: string | null;
+  created_at: string;
+  title: string;
+};
+
+export async function listDirectChats(): Promise<DirectChatItem[]> {
+  return httpJson("/direct-chats", "GET");
+}
+
+export async function createDirectChat(payload: {
+  recipient_gmfn_id: string;
+  clan_id?: number | null;
+  client_request_id?: string;
+}): Promise<DirectChatItem> {
+  return httpJson("/direct-chats", "POST", payload);
+}
+
+export async function acceptDirectChat(chatId: number): Promise<DirectChatItem> {
+  return httpJson(
+    "/direct-chats/" + encodeURIComponent(String(chatId)) + "/accept",
+    "POST",
+    {},
+  );
+}
+
+export async function declineDirectChat(chatId: number): Promise<DirectChatItem> {
+  return httpJson(
+    "/direct-chats/" + encodeURIComponent(String(chatId)) + "/decline",
+    "POST",
+    {},
+  );
+}
+
+export async function blockDirectChat(chatId: number): Promise<DirectChatItem> {
+  return httpJson(
+    "/direct-chats/" + encodeURIComponent(String(chatId)) + "/block",
+    "POST",
+    {},
+  );
+}
+
+export async function terminateDirectChat(chatId: number): Promise<DirectChatItem> {
+  return httpJson(
+    "/direct-chats/" + encodeURIComponent(String(chatId)) + "/terminate",
+    "POST",
+    {},
+  );
+}
+
+export async function reportDirectChat(chatId: number, reason?: string): Promise<{ reported: boolean; chat_id: number }> {
+  return httpJson(
+    "/direct-chats/" + encodeURIComponent(String(chatId)) + "/report",
+    "POST",
+    reason ? { reason } : {},
+  );
+}
 export async function createDemandMediaAttachment(
   parent: "request" | "response",
   parentId: number,

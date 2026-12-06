@@ -5618,6 +5618,28 @@ class MarketplaceRequest(Base):
         String(80),
         nullable=True,
     )
+    conversation_kind: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="demand",
+        server_default="demand",
+        index=True,
+    )
+    direct_recipient_user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    direct_blocked_by_user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    direct_status: Mapped[Optional[str]] = mapped_column(
+        String(20),
+        nullable=True,
+        index=True,
+    )
     show_sender_photo: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,
@@ -5667,7 +5689,7 @@ class MarketplaceRequest(Base):
     )
 
     clan = relationship("Clan")
-    user = relationship("User")
+    user = relationship("User", foreign_keys=[user_id])
 
 
 class MarketplaceRequestResponse(Base):

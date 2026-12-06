@@ -56,12 +56,12 @@ def create_notification(
         action_url=action_url,
         action_label=action_label,
     )
-    if str(kind) == "demand_response" and normalized_action_url:
+    if str(kind) in {"demand_response", "direct_chat_message"} and normalized_action_url:
         existing = (
             db.query(Notification)
             .filter(
                 Notification.user_id == int(user_id),
-                Notification.kind == "demand_response",
+                Notification.kind == str(kind),
                 Notification.action_url == normalized_action_url,
                 Notification.is_read.is_(False),
             )
