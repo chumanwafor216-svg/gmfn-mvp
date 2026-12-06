@@ -20,7 +20,7 @@ from app.db.models import (
     User,
     UserSettings,
 )
-from app.db.notification_models import Notification
+from app.db.notification_models import Notification, WhatsAppNotificationDelivery
 
 
 DISCOVERY_FLAG = "GSN_PUBLIC_MERCHANT_DISCOVERY_V1_ENABLED"
@@ -37,6 +37,8 @@ def _seed_discovery_case() -> None:
             display_name="Discovery Owner",
             role="user",
             gmfn_id="GMFN-U-DISCOVERY",
+            phone_e164="+447700900123",
+            phone_verified_at=now,
         )
         community = Clan(id=1, name="Private Community", invite_code="DISCOVERY-COMMUNITY")
         db.add_all([owner, community])
@@ -48,6 +50,7 @@ def _seed_discovery_case() -> None:
                 show_whatsapp_public=False,
                 show_phone_public=False,
                 show_telegram_public=False,
+                whatsapp_alerts_enabled=True,
             )
         )
         shop = MarketplaceShop(
@@ -319,6 +322,10 @@ def test_guest_enquiry_reaches_the_selected_seller_without_account(
         )
         assert notification.user_id == 1
         assert notification.action_url.endswith(enquiry.public_id)
+        delivery = db.query(WhatsAppNotificationDelivery).one()
+        assert delivery.notification_id == notification.id
+        assert delivery.user_id == 1
+        assert delivery.status == "queued"
 
     inbox = client.get("/marketplace/public-discovery/owner/enquiries")
     assert inbox.status_code == 200, inbox.text

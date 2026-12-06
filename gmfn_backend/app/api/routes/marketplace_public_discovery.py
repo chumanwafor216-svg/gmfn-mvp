@@ -38,6 +38,7 @@ from app.services.marketplace_shop_privacy_service import (
 )
 from app.services.notification_service import create_notification
 from app.services.web_push_service import dispatch_web_push_for_notification
+from app.services.whatsapp_notification_service import enqueue_whatsapp_fallback_for_notification
 from app.services.public_rate_limit_service import RateLimitRule, check_rate_limit
 
 
@@ -546,6 +547,12 @@ def create_public_discovery_enquiry(
         dispatch_web_push_for_notification(db, notification)
     except Exception:
         # The saved enquiry and in-app notification remain the source of truth.
+        pass
+
+    try:
+        enqueue_whatsapp_fallback_for_notification(db, notification)
+    except Exception:
+        # WhatsApp is only a delayed fallback; it must not block a saved enquiry.
         pass
 
     return _no_store(

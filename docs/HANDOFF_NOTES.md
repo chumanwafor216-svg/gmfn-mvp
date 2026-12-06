@@ -8928,3 +8928,33 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Commit `de31cc4ec9f929986d6814800f7e699bbd26cb26` was pushed to `codex/payment-fulfilment-continuation-20261205` and promoted to `main`.
 - GitHub Actions `Trigger Render Deploy` run `47587034457` completed successfully for that exact SHA. Render frontend deploy id: `dep-dcaajlojo6nc73and7u0`; the public shell and cache-policy checks passed. The workflow correctly skipped backend deployment because this correction changed no backend files or migrations.
 - Live two-browser, physical-phone, real invoice/agreement generation, and WhatsApp provider acceptance/delivery remain unverified. The local browser regression uses synthetic API fixtures and must not be represented as live-account evidence.
+
+## 2026-12-06 - WhatsApp fallback completion pass
+
+- Corrected the public discovery enquiry path: after the enquiry and in-app notification commit, the owner notification now enters the existing WhatsApp fallback queue. WhatsApp remains delayed and best-effort; a provider failure cannot undo the saved enquiry.
+- Added conversation-episode deduplication. Multiple unread Demand notifications for the same demand_id now share one active WhatsApp fallback delivery until the in-app conversation is read or the delivery is otherwise closed. Separate conversations remain separate.
+- Enabling WhatsApp Demand alerts now backfills eligible existing unread Demand notifications for a verified phone, so a user does not need to wait for a new notification after opting in.
+- Added regressions for one-reminder burst behavior and opt-in backfill. The existing tests still cover verification/opt-in gating, provider-not-configured retry, read cancellation, provider send recording, and webhook status ordering.
+- Validation: focused WhatsApp suite passed 6 passed; changed Python files compile; git diff --check passed.
+- Local runtime truth: whatsapp_runtime_status() reports configured: False, missing access_token, graph_version, phone_number_id, public_app_url, template_language, and template_name; the fallback loop is disabled. No provider request, WhatsApp acceptance, or confirmed delivery was performed.
+- Remaining exact blocker: configure the Meta Cloud API credentials/template/public URL and enable the worker, then use an authorized consenting verified recipient to test provider acceptance and webhook-confirmed delivery. Manual wa.me links are separate and are not automatic offline reminders.
+
+## 2026-12-06 - WhatsApp fallback acceptance checks
+- Preserved the existing delayed Meta WhatsApp fallback and separate manual `wa.me` links; no alternate notification mechanism was introduced.
+- Corrected dispatch-time eligibility: a queued reminder is cancelled if the recipient has opted out or is no longer phone-verified before dispatch.
+- Corrected worker recovery: a `sending` row older than the bounded `GSN_WHATSAPP_SENDING_RECOVERY_SECONDS` window (default 600 seconds) is eligible for recovery after a worker restart.
+- Added regression coverage for exact conversation grouping and separation, repeated enqueue dedupe, opt-out cancellation, provider failure ending in `failed` rather than delivered, and stale `sending` recovery.
+- Validation: focused WhatsApp fallback suite `9 passed`; broader notification/public-discovery suite `29 passed`; Python `compileall` passed; `git diff --check` passed.
+- Public guest enquiry coverage confirms the selected seller receives the in-app notification and queued fallback without exposing phone, WhatsApp handle, private community, or private inventory data. Manual links remain feature-specific and are not automatic reminders.
+- No deployment was performed. Runtime status remains unconfigured: Meta access token, phone number ID, approved template name/language, Graph version, and public app URL are missing locally; the fallback loop is disabled. A Meta-authorised test recipient and confirmed worker runtime are still required before release/provider acceptance.
+- Deterministic duplicate calls and same-conversation bursts are covered. Enqueue now serializes on the recipient row on transactional databases before checking the active episode, while the SQLite test harness cannot prove cross-process lock behavior; production concurrency still requires the normal PostgreSQL-backed worker check.
+
+## 2026-12-06 - WhatsApp fallback race and recovery checks
+
+- Replaced the dispatcher’s read-then-write claim with a conditional database update. A worker may send only after it atomically changes a due `queued` row, or an expired `sending` row, to `sending`; a competing worker therefore observes zero affected rows and does not call Meta for the same delivery.
+- Added a local SQLite transaction-lock fallback for the recipient-row enqueue critical section. Production PostgreSQL still uses the recipient row lock; the local disposable test now exercises concurrent same-conversation enqueue attempts rather than relying only on sequential calls.
+- Added a post-claim eligibility check and committed cancellation paths. A notification read or WhatsApp opt-out already committed before the provider call cancels the claimed row. Provider-not-configured state is also persisted rather than left only in the session.
+- Added executable regressions for two workers claiming one reminder, concurrent enqueue attempts for one recipient/conversation, a worker crash after claim followed by stale-row recovery, read/opt-out cancellation, provider failure/retry exhaustion, and no duplicate provider call.
+- Validation: focused WhatsApp fallback suite passed `12 passed`; broader notification/public-discovery suite passed `32 passed`; Python `compileall` passed; `git diff --check` passed.
+- No deployment was performed. Runtime remains unconfigured: `access_token`, `graph_version`, `phone_number_id`, `public_app_url`, `template_language`, and `template_name` are missing; the fallback loop is disabled. No Meta request or real delivery was claimed.
+- Remaining reliability boundary: if a worker or network fails after Meta accepts a message but before the provider id is recorded, internal row claiming cannot prove whether Meta sent it. A provider-supported idempotency key or reconciliation endpoint is still required to guarantee no duplicate external send in that narrow crash window. Manual `wa.me` links remain separate from automatic reminders.

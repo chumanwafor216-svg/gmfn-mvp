@@ -280,6 +280,20 @@ def update_my_settings(
     db.commit()
     db.refresh(row)
 
+    if data.get("whatsappAlertsEnabled") is True:
+        try:
+            from app.services.whatsapp_notification_service import (
+                enqueue_whatsapp_fallbacks_for_unread_notifications,
+            )
+
+            enqueue_whatsapp_fallbacks_for_unread_notifications(
+                db,
+                user_id=int(current_user.id),
+            )
+        except Exception:
+            # Enqueueing is best effort and must not undo the saved preference.
+            db.rollback()
+
     return _row_to_payload(row)
 
 
@@ -294,5 +308,6 @@ def reset_my_settings(
     db.add(row)
     db.commit()
     db.refresh(row)
+
 
     return _row_to_payload(row)

@@ -8,7 +8,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, Optional
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import parse_qs, urlparse
 
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.db.models import User, UserSettings
@@ -61,6 +63,15 @@ def whatsapp_fallback_delay_seconds() -> int:
     except ValueError:
         value = 300
     return max(0, min(value, 86400))
+
+
+def whatsapp_sending_recovery_seconds() -> int:
+    raw = _env("GSN_WHATSAPP_SENDING_RECOVERY_SECONDS") or "600"
+    try:
+        value = int(raw)
+    except ValueError:
+        value = 600
+    return max(60, min(value, 86400))
 
 
 def _normalise_phone(value: Any) -> str:
@@ -119,6 +130,47 @@ def user_can_receive_whatsapp_fallback(db: Session, user_id: int) -> bool:
     return bool(settings and getattr(settings, "whatsapp_alerts_enabled", False))
 
 
+def _conversation_key(notification: Notification) -> str:
+    action_url = str(notification.action_url or "").strip()
+    query = parse_qs(urlparse(action_url).query)
+    demand_id = (query.get("demand_id") or [""])[0].strip()
+    if demand_id:
+        return f"demand:{demand_id}"
+    enquiry_id = (query.get("enquiry_id") or [""])[0].strip()
+    if enquiry_id:
+        return f"public-enquiry:{enquiry_id}"
+    return f"url:{action_url}"
+
+
+def _active_unread_delivery_for_conversation(
+    db: Session,
+    notification: Notification,
+) -> Optional[WhatsAppNotificationDelivery]:
+    active_statuses = (
+        WHATSAPP_QUEUED,
+        WHATSAPP_SENDING,
+        WHATSAPP_SENT,
+        WHATSAPP_DELIVERED,
+        WHATSAPP_READ,
+    )
+    candidates = (
+        db.query(WhatsAppNotificationDelivery)
+        .join(Notification, Notification.id == WhatsAppNotificationDelivery.notification_id)
+        .filter(
+            WhatsAppNotificationDelivery.user_id == int(notification.user_id),
+            WhatsAppNotificationDelivery.status.in_(active_statuses),
+            Notification.is_read.is_(False),
+        )
+        .order_by(WhatsAppNotificationDelivery.created_at.asc())
+        .all()
+    )
+    for delivery in candidates:
+        candidate_notification = db.get(Notification, int(delivery.notification_id))
+        if candidate_notification and _conversation_key(candidate_notification) == _conversation_key(notification):
+            return delivery
+    return None
+
+
 def enqueue_whatsapp_fallback_for_notification(
     db: Session,
     notification: Notification,
@@ -128,9 +180,19 @@ def enqueue_whatsapp_fallback_for_notification(
     if not whatsapp_fallback_kind(notification.kind):
         return None
 
-    user = db.get(User, int(notification.user_id))
+    user = (
+        db.query(User)
+        .filter(User.id == int(notification.user_id))
+        .with_for_update()
+        .first()
+    )
     if not user or getattr(user, "phone_verified_at", None) is None:
         return None
+    if getattr(getattr(db, "bind", None), "dialect", None) is not None and db.bind.dialect.name == "sqlite":
+        db.query(User).filter(User.id == int(notification.user_id)).update(
+            {User.phone_e164: User.phone_e164},
+            synchronize_session=False,
+        )
     phone = _normalise_phone(getattr(user, "phone_e164", None))
     if not phone:
         return None
@@ -154,6 +216,10 @@ def enqueue_whatsapp_fallback_for_notification(
     if existing:
         return existing
 
+    existing_episode = _active_unread_delivery_for_conversation(db, notification)
+    if existing_episode:
+        return existing_episode
+
     now = _now_utc()
     row = WhatsAppNotificationDelivery(
         notification_id=int(notification.id),
@@ -168,6 +234,35 @@ def enqueue_whatsapp_fallback_for_notification(
     db.commit()
     db.refresh(row)
     return row
+
+
+def enqueue_whatsapp_fallbacks_for_unread_notifications(
+    db: Session,
+    *,
+    user_id: int,
+    limit: int = 50,
+) -> int:
+    notifications = (
+        db.query(Notification)
+        .filter(
+            Notification.user_id == int(user_id),
+            Notification.is_read.is_(False),
+            Notification.kind.in_(tuple(WHATSAPP_FALLBACK_NOTIFICATION_KINDS)),
+        )
+        .order_by(Notification.created_at.asc())
+        .limit(max(1, min(int(limit), 200)))
+        .all()
+    )
+    created = 0
+    for notification in notifications:
+        before = db.query(WhatsAppNotificationDelivery).filter(
+            WhatsAppNotificationDelivery.notification_id == int(notification.id),
+            WhatsAppNotificationDelivery.user_id == int(notification.user_id),
+        ).first()
+        delivery = enqueue_whatsapp_fallback_for_notification(db, notification)
+        if delivery is not None and before is None:
+            created += 1
+    return created
 
 
 def _template_payload(notification: Notification, phone: str) -> Dict[str, Any]:
@@ -243,8 +338,17 @@ def dispatch_due_whatsapp_fallbacks(db: Session, *, limit: int = 50) -> Dict[str
     rows = (
         db.query(WhatsAppNotificationDelivery)
         .filter(
-            WhatsAppNotificationDelivery.status == WHATSAPP_QUEUED,
-            WhatsAppNotificationDelivery.next_attempt_at <= now,
+            or_(
+                and_(
+                    WhatsAppNotificationDelivery.status == WHATSAPP_QUEUED,
+                    WhatsAppNotificationDelivery.next_attempt_at <= now,
+                ),
+                and_(
+                    WhatsAppNotificationDelivery.status == WHATSAPP_SENDING,
+                    WhatsAppNotificationDelivery.updated_at
+                    <= now - timedelta(seconds=whatsapp_sending_recovery_seconds()),
+                ),
+            )
         )
         .order_by(WhatsAppNotificationDelivery.next_attempt_at.asc(), WhatsAppNotificationDelivery.id.asc())
         .limit(max(1, min(int(limit), 200)))
@@ -258,20 +362,71 @@ def dispatch_due_whatsapp_fallbacks(db: Session, *, limit: int = 50) -> Dict[str
         if not notification or bool(notification.is_read):
             delivery.status = WHATSAPP_CANCELLED
             delivery.updated_at = now
+            db.commit()
+            result["cancelled"] += 1
+            continue
+        if not user_can_receive_whatsapp_fallback(db, int(delivery.user_id)):
+            delivery.status = WHATSAPP_CANCELLED
+            delivery.last_error = "recipient_not_opted_in_or_verified"
+            delivery.updated_at = now
+            db.commit()
             result["cancelled"] += 1
             continue
         if not status["configured"]:
             delivery.last_error = "provider_not_configured"
             delivery.next_attempt_at = _next_retry(now, int(delivery.attempt_count or 0) + 1)
             delivery.updated_at = now
+            db.commit()
             result["skipped"] += 1
             continue
 
-        delivery.status = WHATSAPP_SENDING
-        delivery.attempt_count = int(delivery.attempt_count or 0) + 1
-        delivery.updated_at = now
+        recovery_cutoff = now - timedelta(seconds=whatsapp_sending_recovery_seconds())
+        claimed = (
+            db.query(WhatsAppNotificationDelivery)
+            .filter(
+                WhatsAppNotificationDelivery.id == int(delivery.id),
+                or_(
+                    and_(
+                        WhatsAppNotificationDelivery.status == WHATSAPP_QUEUED,
+                        WhatsAppNotificationDelivery.next_attempt_at <= now,
+                    ),
+                    and_(
+                        WhatsAppNotificationDelivery.status == WHATSAPP_SENDING,
+                        WhatsAppNotificationDelivery.updated_at <= recovery_cutoff,
+                    ),
+                ),
+            )
+            .update(
+                {
+                    WhatsAppNotificationDelivery.status: WHATSAPP_SENDING,
+                    WhatsAppNotificationDelivery.attempt_count:
+                        WhatsAppNotificationDelivery.attempt_count + 1,
+                    WhatsAppNotificationDelivery.updated_at: now,
+                },
+                synchronize_session=False,
+            )
+        )
+        if claimed != 1:
+            continue
         db.commit()
         result["claimed"] += 1
+
+        # Re-check after the claim so a read or opt-out already committed by
+        # another request cannot turn into an external provider call.
+        notification = db.get(Notification, int(delivery.notification_id))
+        delivery = db.get(WhatsAppNotificationDelivery, int(delivery.id))
+        if not notification or bool(notification.is_read) or not user_can_receive_whatsapp_fallback(
+            db, int(delivery.user_id)
+        ):
+            delivery.status = WHATSAPP_CANCELLED
+            delivery.last_error = (
+                "notification_read" if notification and notification.is_read
+                else "recipient_not_opted_in_or_verified"
+            )
+            delivery.updated_at = _now_utc()
+            db.commit()
+            result["cancelled"] += 1
+            continue
 
         try:
             provider_id = _send_meta_template(notification, delivery.recipient_phone_e164)
