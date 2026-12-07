@@ -9008,3 +9008,10 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Added the existing GSN watermark component behind the conversation thread while preserving fixed-width left/right message alignment and the existing text, attachment, and voice-note composer.
 - Validation: frontend npm run build passed (tsc -b and Vite, 361 modules); git diff --check passed. Real-browser and physical-phone acceptance remain deferred by the founder. Automatic WhatsApp delivery remains disabled.
 - Release status: this change is ready for the established frontend-only release workflow after the final commit.
+
+## 2026-12-07 - Colorful General Chat visual pass
+
+- Applied the supplied GSN private-chat visual direction to `/app/chat`: richer navy/blue backdrop, gold community accent, blue glow, colorful tabs and member rows, gold avatar treatment, pending status panel, blue Chat Controls surface, and brighter GSN-watermarked message thread.
+- Preserved the shared community picker, consent-protected chat behavior, existing composer attachments and voice notes, member directory, privacy controls, and automatic WhatsApp disabled state.
+- Validation: frontend `npm run build` passed (`tsc -b` and Vite, 361 modules); `git diff --check` passed. Real-browser and physical-phone acceptance remain deferred by the founder.
+- Release status: ready for established frontend-only deployment.
