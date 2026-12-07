@@ -9836,6 +9836,25 @@ export default function MarketplacePage() {
           ) : null}
         </StableButton>
 
+        <StableButton
+          type="button"
+          debugId="marketplace.front.chat-member"
+          aria-label="Chat with a member"
+          onClick={(event) => openMarketplaceRoute(event, APP_ROUTES.CHAT)}
+          stableHeight={isCompact ? 52 : 58}
+          style={{
+            ...marketplaceInlineActionStyle("secondary", false, isCompact),
+            marginTop: 8,
+            width: "100%",
+            color: "#173750",
+            background: isCompact
+              ? "rgba(255,255,255,0.96)"
+              : undefined,
+          }}
+        >
+          Chat with a member
+        </StableButton>
+
         <div
           data-gmfn-debug-id="marketplace.live-market-front"
           style={marketplaceLiveMarketGridStyle(isCompact)}
