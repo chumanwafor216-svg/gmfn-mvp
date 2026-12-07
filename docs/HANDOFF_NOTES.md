@@ -9015,3 +9015,9 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Preserved the shared community picker, consent-protected chat behavior, existing composer attachments and voice notes, member directory, privacy controls, and automatic WhatsApp disabled state.
 - Validation: frontend `npm run build` passed (`tsc -b` and Vite, 361 modules); `git diff --check` passed. Real-browser and physical-phone acceptance remain deferred by the founder.
 - Release status: ready for established frontend-only deployment.
+
+## 2026-12-07 - Draggable General Chat launcher
+
+- Updated the globally mounted General Chat floating launcher to match the GSN Mentor launcher interaction: users can press and drag it to a clearer position, it clamps inside the visible viewport, avoids the mobile bottom rail safe area, snaps to the nearest side, and remembers the chosen position locally.
+- Preserved the existing shared community resolution and General Chat navigation; dragging suppresses the follow-up click so a move cannot accidentally open Chat.
+- Validation: frontend `npm run build` passed (`tsc -b` and Vite, 361 modules); `git diff --check` passed.
