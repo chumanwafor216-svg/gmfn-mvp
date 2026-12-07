@@ -9089,3 +9089,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Added 25-check focused General Chat source coverage and 390px Playwright assertions for composer width, viewport containment, embedded emoji, sticky positioning, disabled manual resize, and multiline growth.
 - Validation: frontend `npm run build` passed (`tsc -b` and Vite, 361 modules); focused audit passed 25 checks; narrow-mobile Protected Sales integration regression passed; `git diff --check` passed.
 - Scope is local only. No commit, push, main promotion, Render deployment, screenshots, or founder physical two-phone acceptance is claimed. Existing unrelated untracked artifacts were left untouched.
+
+## 2026-12-07 - Shared mobile composer release evidence
+
+- Commit `eb9a0771ae057b7ec357844e3c95103a988d203f` was pushed to `release/general-member-chat-20261206` and promoted to `main`.
+- GitHub Actions `Trigger Render Deploy` run `47939942569` completed successfully for that exact SHA with `deploy_api=true`.
+- Render frontend deploy `dep-dcbjl2on74is7395r9ag` reached `live`; the workflow verified the public frontend build and shell cache policy. The live lazy-loaded bundle `/assets/DemandResponsePanel-Dnl5uJJx.js` contains the shared composer and attachment-menu markers.
+- Render backend deploy `dep-dcbjm40n74is7395vck0` reached `live`; the workflow's live API identity/public verification passed after the normal startup retry.
+- This is deployment evidence, not full product acceptance. Physical two-phone founder testing remains outstanding.
