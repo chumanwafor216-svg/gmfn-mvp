@@ -243,6 +243,7 @@ type ClanMember = {
   photo_url?: string | null;
   membership_role?: string | null;
   member_role?: string | null;
+  membership_status?: string | null;
 };
 
 type ShopVisibilityMode = "community_visible" | "vault_private";
@@ -6953,6 +6954,25 @@ export default function MarketplacePage() {
 
   useEffect(() => {
     const hash = safeStr(location.hash).replace(/^#/, "");
+    if (hash !== "marketplace-members-shops" && routeFocus !== "members") return;
+    const landingToken = `${location.pathname}${location.search}#marketplace-members-shops:${activeCommunityId || ""}`;
+    if (routeHashLandingAppliedRef.current === landingToken) return;
+    routeHashLandingAppliedRef.current = landingToken;
+    setSectionsTouched((prev) => touchedMarketplaceSectionState(prev, "members"));
+    setSectionsOpen(focusedMarketplaceSectionState("members"));
+    scheduleMarketplaceSectionScroll("marketplace-members-shops", { force: true });
+    clearMarketplaceHash();
+  }, [
+    activeCommunityId,
+    location.hash,
+    location.pathname,
+    location.search,
+    routeFocus,
+    scheduleMarketplaceSectionScroll,
+  ]);
+
+  useEffect(() => {
+    const hash = safeStr(location.hash).replace(/^#/, "");
     if (hash !== "marketplace-listing-review-panel") return;
     const landingToken = `${location.pathname}${location.search}#${hash}:${
       activeCommunityId || ""
@@ -7469,7 +7489,8 @@ export default function MarketplacePage() {
         shop?.owner_name,
         getMemberName(member)
       );
-      const memberDisplayName = visibleShopName || getMemberName(member);
+      const memberDisplayName = getMemberName(member);
+      const membershipStatus = firstTruthy(member?.membership_status, "active").toLowerCase();
       const supportKey =
         userId > 0 ? `u-${userId}` : gmfn ? `g-${gmfn.toUpperCase()}` : "";
       const shopId = positiveNumber(shop?.id);
@@ -7562,7 +7583,13 @@ export default function MarketplacePage() {
           shop?.contact_ready ||
             firstTruthy(shop?.whatsapp_number, shop?.telegram_handle)
         ),
-        activeState: shop?.is_active === false ? "Inactive" : shop ? "Public shop" : "No shop yet",
+        membershipStatus,
+        activeState: membershipStatus === "active" ? "Active" : "Inactive",
+        chatAvailable: Boolean(
+          membershipStatus === "active" &&
+            gmfn &&
+            (!currentGmfnId || gmfn.toUpperCase() !== currentGmfnId.toUpperCase())
+        ),
         createdAt: firstTruthy(shop?.created_at),
         productCount: Math.max(shopProducts.length, positiveNumber(shop?.offer_count)),
         productTitles,
@@ -7592,6 +7619,7 @@ export default function MarketplacePage() {
   }, [
     activeCommunityId,
     activeCommunityName,
+    currentGmfnId,
     marketplaceDirectoryProducts,
     marketplaceMatchRows,
     members,

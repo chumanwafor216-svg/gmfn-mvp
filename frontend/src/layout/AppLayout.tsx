@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { getCurrentClan, getMe, getStoredGmfnId, logout } from "../lib/api";
+import { getCurrentClan, getMe, getSelectedClanId, getStoredGmfnId, logout } from "../lib/api";
 import {
   getDashboardAppUsageEntryFromLocation,
   recordDashboardAppUsage,
@@ -10,6 +10,7 @@ import { GsnRealisticIcon, type Gsn3DIconKey } from "../components/GsnRealisticI
 import WorkspaceSettingsBridge from "../components/WorkspaceSettingsBridge";
 import WorkspaceCompanionBridge from "../components/WorkspaceCompanionBridge";
 import GsnPersonalAssistant from "../components/GsnPersonalAssistant";
+import GeneralChatFloatingButton from "../components/GeneralChatFloatingButton";
 import { currentPath, isSafeInternalPath } from "../lib/nav";
 import { APP_ROUTES, routeWithCommunity } from "../lib/appRoutes";
 import { communityIdFromSearch } from "../lib/communityRouteContext";
@@ -1796,7 +1797,7 @@ export default function AppLayout({ initialAuthContext }: AppLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const activeCommunityId = useMemo(
-    () => communityIdFromSearch(location.search),
+    () => communityIdFromSearch(location.search) || Number(getSelectedClanId() || 0),
     [location.search]
   );
 
@@ -3120,6 +3121,11 @@ export default function AppLayout({ initialAuthContext }: AppLayoutProps) {
         isCompact={isMobile}
         memberKey={myGmfnId || String(initialAuthContext?.me?.id || "")}
         memberRole={myClanRole || myRole || "member"}
+      />
+
+      <GeneralChatFloatingButton
+        communityId={activeCommunityId || null}
+        isCompact={isMobile}
       />
 
       {showMobileBottomRail ? (

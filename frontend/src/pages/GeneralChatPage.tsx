@@ -38,6 +38,11 @@ function makeClientId(): string {
   }
 }
 
+function normalizeGsnId(value: unknown): string {
+  const raw = String(value || "").trim().toUpperCase();
+  if (!raw) return "";
+  return raw.startsWith("GSN-") ? `GMFN-${raw.slice(4)}` : raw;
+}
 export default function GeneralChatPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -51,6 +56,7 @@ export default function GeneralChatPage() {
     const parsed = Number(value);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
   }, [location.search]);
+  const requestedMemberGmfnId = useMemo(() => normalizeGsnId(new URLSearchParams(location.search).get("member_gmfn_id")), [location.search]);
   const [chats, setChats] = useState<DirectChatItem[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(requestedChatId);
   const [messages, setMessages] = useState<MarketplaceRequestResponseItem[]>([]);
@@ -60,6 +66,7 @@ export default function GeneralChatPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const memberLaunchRef = React.useRef("");
 
   const selected = chats.find((chat) => chat.id === selectedId) || null;
 
@@ -89,20 +96,42 @@ export default function GeneralChatPage() {
     let active = true;
     setLoading(true);
     setError("");
-    listDirectChats()
-      .then((next) => {
+    (async () => {
+      try {
+        let next = await listDirectChats();
         if (!active) return;
+        let target = requestedChatId && next.some((chat) => chat.id === requestedChatId) ? requestedChatId : null;
+        if (!target && requestedMemberGmfnId) {
+          const existing = next.find((chat) => normalizeGsnId(chat.peer_gmfn_id) === requestedMemberGmfnId);
+          if (existing) {
+            target = existing.id;
+          } else {
+            const launchKey = `${requestedClanId}:${requestedMemberGmfnId}`;
+            if (memberLaunchRef.current !== launchKey) {
+              memberLaunchRef.current = launchKey;
+              try {
+                const created = await createDirectChat({ recipient_gmfn_id: requestedMemberGmfnId, clan_id: requestedClanId, client_request_id: makeClientId() });
+                target = created.id;
+                next = await listDirectChats();
+                if (active) setNotice(created.status === "pending" ? "Chat request sent. The other member must accept it first." : "Chat opened.");
+              } catch (cause) {
+                memberLaunchRef.current = "";
+                throw cause;
+              }
+            }
+          }
+        }
+        if (!target) target = next[0]?.id ?? null;
         setChats(next);
-        const target = requestedChatId && next.some((chat) => chat.id === requestedChatId)
-          ? requestedChatId
-          : next[0]?.id ?? null;
         setSelectedId(target);
-      })
-      .catch((cause) => active && setError(String((cause as any)?.message || cause || "Could not load chats.")))
-      .finally(() => active && setLoading(false));
+      } catch (cause) {
+        if (active) setError(String((cause as any)?.message || cause || "Could not load chats."));
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
     return () => { active = false; };
-  }, [requestedChatId]);
-
+  }, [requestedChatId, requestedClanId, requestedMemberGmfnId]);
   useEffect(() => {
     if (!selected) {
       setMessages([]);
@@ -199,14 +228,13 @@ export default function GeneralChatPage() {
       <section style={{ ...card, marginTop: 16 }}>
         <h2 style={{ margin: 0, color: "#112b4a", fontSize: 22 }}>Start a private chat</h2>
         <p style={{ color: "#52677f", lineHeight: 1.55, margin: "8px 0 14px" }}>
-          Enter the other member's GSN ID. They must accept before either person can send messages.
-          Someone outside GSN must join first; there is no open directory.
+          Find an active member by name in the community directory, or use an exact GSN ID to contact someone outside the selected community. They must accept before either person can send messages.
         </p>
         <form onSubmit={startChat} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <input
             value={gmfnId}
             onChange={(event) => setGmfnId(event.target.value)}
-            placeholder="GMFN-U-123456"
+            placeholder="Enter an exact GSN ID"
             aria-label="GSN ID"
             style={{ flex: "1 1 220px", minHeight: 48, borderRadius: 14, border: "1px solid #b9d0e4", padding: "0 14px", fontSize: 16 }}
           />

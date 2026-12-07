@@ -8984,3 +8984,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The scripts create a persistent local PostgreSQL container, apply migrations, seed synthetic accounts, and start the API and Vite frontend. Runtime credentials and logs stay outside version control.
 - Automatic WhatsApp, external payments, production databases, and provider integrations are disabled by the harness.
 - No browser, physical-phone, commit, push, or deployment evidence is claimed by the local harness.
+
+## 2026-12-07 — Community-first floating General Chat
+
+- Added the authenticated-shell floating General Chat launcher as a separate control from the GSN Personal Assistant. It reuses the selected community from the existing URL/local-storage selection state; with no selected community it opens Community Home's existing selector.
+- The launcher deep-links to the existing Marketplace member directory for the selected community. The directory now focuses on member name/GSN ID search, active membership status, optional Shop Gallery action, and consent-protected chat action. No second directory, chat store, or community selector was introduced.
+- Member chat actions reuse `/app/chat` and the existing direct-chat API. Existing chats are selected directly; new requests remain pending until recipient consent. Existing block, report, terminate, community-isolation, and notification `chat_id` routing remain unchanged.
+- Validation: frontend `npm run build` passed (`tsc -b` and Vite, 361 modules); `git diff --check` passed. Real-browser and physical-phone acceptance remain intentionally deferred by the founder. Automatic WhatsApp delivery remains disabled.
+- Release status: feature is locally validated but not yet committed, pushed, promoted to `main`, or deployed in this handoff entry.
