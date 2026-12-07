@@ -25,6 +25,11 @@ const checks = [
   [layout.includes('{!isFocusedGeneralChat ? <GeneralChatFloatingButton'), "General Chat launcher is hidden in focused chat"],
   [panel.includes('presentationMode = "commercial"'), "DemandBox remains commercial by default"],
   [panel.includes('data-gsn-demand-trade-steps'), "Protected Sales trade controls remain in the shared commercial panel"],
+  [panel.includes('data-gsn-demand-attachment-menu="nine-options"') && ['Photos', 'Camera', 'Media', 'Documents', 'Links', 'Location', 'Bank details', 'Invoice'].every((label) => panel.includes(`${label}</button>`)) && panel.includes('TrustSlip'), "Attachment tray exposes the nine approved options"],
+  [panel.includes('Location sharing is not available in this release'), "Unsupported location sharing is explicit rather than silently failing"],
+  [panel.includes('data-gsn-demand-trustslip-preview="true"') && panel.includes('Share in conversation'), "TrustSlip preview and conversation share reuse authorised infrastructure"],
+  [read('src/components/GsnTradeRecordDocument.tsx').includes('Invoice & Transaction Agreement') && read('src/components/GsnTradeRecordDocument.tsx').includes('data-gsn-invoice-document="unified-agreement"'), "Protected trade document is presented as the unified invoice"],
+  [!panel.includes('>Agreement</button>'), "Attachment tray does not expose a separate Agreement option"],
 ];
 
 const failures = checks.filter(([passed]) => !passed).map(([, label]) => label);

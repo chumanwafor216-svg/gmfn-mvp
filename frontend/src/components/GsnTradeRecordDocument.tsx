@@ -150,36 +150,67 @@ function buildRecordText(
     fulfilmentMethod?: string;
   }
 ): string {
-  const stage = recordStage(trade);
   const snapshot = buildProtectedTradeSnapshot(trade, details);
+  const meta = trade.meta || {};
+  const events = Array.isArray(trade.events) ? trade.events : [];
+  const displayDate = (value: unknown): string => {
+    const parsed = new Date(String(value || ""));
+    return Number.isNaN(parsed.getTime())
+      ? "Not recorded"
+      : parsed.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+  };
+  const latestEventDate = (types: string[]): string => {
+    const matching = events
+      .filter((event) => types.includes(String(event?.event_type || "").trim().toLowerCase()))
+      .sort((left, right) => new Date(String(left?.created_at || "")).getTime() - new Date(String(right?.created_at || "")).getTime());
+    const event = matching[matching.length - 1];
+    return displayDate(event?.created_at);
+  };
+  const reference = String(meta.invoice_reference || "").trim()
+    || (trade.id ? `GSN-INV-${String(trade.id).padStart(6, "0")}` : snapshot.reference);
+  const paymentTerms = clean(meta.payment_terms, clean(meta.payment_timing, "Not recorded"));
+  const deliveryMethod = clean(meta.delivery_method, snapshot.fulfilment);
+  const deliveryLocation = clean(meta.delivery_location || meta.delivery_address || meta.location);
+  const deliveryDate = clean(meta.delivery_date || meta.expected_delivery_date);
+  const additionalConditions = clean(meta.additional_conditions, snapshot.terms);
   return [
-    "GLOBAL SUPPORT NETWORK (GSN)",
-    "Official GSN headed paper",
-    `Title: ${stage.title}`,
-    "Purpose: Private transaction record prepared from participant-confirmed actions.",
+    "GSN",
+    "Title: Invoice & Transaction Agreement",
+    "Purpose: Complete commercial agreement and sign-off document for this protected transaction.",
+    "Illustrative document - unified commercial sign-off paper",
     `Generated (UTC): ${utcTimestamp(trade.updated_at || trade.created_at)}`,
-    `Reference: ${snapshot.reference}`,
-    `Agreement version: ${snapshot.agreementVersion}`,
+    `Reference: ${reference}`,
     "GSN record context",
-    `Record status: ${stage.status}`,
-    `Evidence outcome: ${stage.outcome.label}`,
-    `Seller evidence: ${stage.outcome.sellerEvidence}`,
-    `Buyer evidence: ${stage.outcome.buyerEvidence}`,
-    `Buyer: ${clean(details.buyerName, "Requesting buyer")}`,
     `Seller: ${clean(details.sellerName, "Matched seller")}`,
-    `Shop: ${clean(details.shopName, "Matched Shop")}`,
+    `Buyer: ${clean(details.buyerName, "Requesting buyer")}`,
+    `Status: ${titleCase(trade.status || "pending")}`,
     "Record details",
+    "Product or service",
     `Item: ${snapshot.item}`,
     `Quantity: ${snapshot.quantity}`,
-    `Final total: ${snapshot.currency} ${snapshot.total}`,
-    `Fulfilment: ${snapshot.fulfilment}`,
-    `Terms: ${snapshot.terms}`,
-    `Payment state: ${stage.payment}`,
-    `Settlement state: ${clean(trade.derived_settlement_label, "Settlement not recorded")}`,
-    "Privacy: This copy contains the transaction record only. The private conversation and seller bank details are not included.",
-    `Trust boundary: ${stage.outcome.boundary}`,
-    "Limitation: Recorded by GSN from participant-confirmed actions. This is not escrow, independent bank verification, or automatic proof of delivery.",
-    "Footer: Global Support Network (GSN). A private record of what participants confirmed.",
+    `Agreed price: ${snapshot.currency} ${snapshot.total}`,
+    `Delivery charge: ${clean(meta.delivery_charge)}`,
+    `Total agreed price: ${snapshot.currency} ${snapshot.total}`,
+    "Agreed delivery terms",
+    `Method: ${deliveryMethod}`,
+    `Location: ${deliveryLocation}`,
+    `Delivery date: ${deliveryDate}`,
+    "Payment and other conditions",
+    `Payment terms: ${paymentTerms}`,
+    `Additional conditions: ${additionalConditions}`,
+    "Transaction sign-off",
+    `Seller confirmed: ${latestEventDate(["terms.issued", "terms.reissued"])}`,
+    `Buyer accepted: ${latestEventDate(["terms.agreed"])}`,
+    `Invoice acceptance: ${titleCase(trade.status || "pending")}`,
+    `Payment confirmation: ${clean(trade.payment_status, "Not recorded")}`,
+    `Delivery confirmation: ${clean(trade.receipt_status, "Not recorded")}`,
+    `Transaction completion: ${clean(trade.derived_outcome_state, "Not recorded")}`,
+    `Agreement version: ${snapshot.agreementVersion}`,
+    "Amendments require renewed acceptance. Previous versions remain preserved in the transaction history.",
+    "Payment, delivery and completion are separate recorded events linked to this transaction.",
+    "Protected by GSN - Verifiable transaction record",
+    "Privacy: This copy contains the transaction record only. Private conversation and seller bank details are not included.",
+    "Footer: One invoice, one agreement, one transaction record.",
   ].join("\n");
 }
 
@@ -191,7 +222,7 @@ export default function GsnTradeRecordDocument({
   fulfilmentMethod,
 }: GsnTradeRecordDocumentProps) {
   const [actionMessage, setActionMessage] = useState("");
-  const printKey = `gsn-trade-${Number(trade.id || 0)}`;
+  const printKey = `gsn-invoice-${Number(trade.id || 0)}`;
   const recordText = useMemo(
     () => buildRecordText(trade, { buyerName, sellerName, shopName, fulfilmentMethod }),
     [buyerName, fulfilmentMethod, sellerName, shopName, trade]
@@ -226,25 +257,25 @@ export default function GsnTradeRecordDocument({
     try {
       if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
         await navigator.share({
-          title: clean(trade.trade_code, "GSN Trade Record"),
+          title: clean(trade.trade_code, "GSN Invoice & Transaction Agreement"),
           text: recordText,
         });
-        setActionMessage("Record shared. The private conversation was not included.");
+        setActionMessage("Invoice shared. The private conversation was not included.");
         return;
       }
       const copied = await safeCopy(recordText);
       setActionMessage(
         copied
-          ? "Record copied. The private conversation was not included."
-          : "This browser could not share or copy the record. Use Print or save PDF instead."
+          ? "Invoice copied. The private conversation was not included."
+          : "This browser could not share or copy the invoice. Use Print or save PDF instead."
       );
     } catch (error: any) {
       if (String(error?.name || "") === "AbortError") return;
       const copied = await safeCopy(recordText);
       setActionMessage(
         copied
-          ? "Record copied. The private conversation was not included."
-          : "This browser could not share the record. Use Print or save PDF instead."
+          ? "Invoice copied. The private conversation was not included."
+          : "This browser could not share the invoice. Use Print or save PDF instead."
       );
     }
   }
@@ -252,6 +283,7 @@ export default function GsnTradeRecordDocument({
   return (
     <section
       data-gsn-trade-document="private-official-record"
+      data-gsn-invoice-document="unified-agreement"
       data-gsn-trade-document-print={printKey}
       style={{ display: "grid", gap: 9, minWidth: 0 }}
     >
@@ -281,7 +313,7 @@ export default function GsnTradeRecordDocument({
           stableHeight={42}
           style={{ borderRadius: 12, fontSize: 11.5 }}
         >
-          Share record copy
+          Share invoice copy
         </SubtleButton>
       </div>
       {actionMessage ? (

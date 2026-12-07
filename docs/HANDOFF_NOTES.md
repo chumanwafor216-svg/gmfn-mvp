@@ -9058,3 +9058,12 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Pending, declined, and blocked requests remain in the My Chats list and cannot enter the focused message surface; the backend consent gate covers text, media, and voice-note endpoints.
 - Validation: `python -m pytest tests/test_general_chat.py -q` passed 8 tests; `npm run build` passed; focused source audit passed 16 checks; `git diff --check` passed.
 - Not pushed, promoted, or deployed. Founder-owned physical two-phone acceptance remains outstanding; do not claim full acceptance or live release status until that test is completed.
+## 2026-12-07 - Unified invoice and nine-option conversation attachment release
+
+- General Chat and commercial chat continue to use the shared `DemandResponsePanel`; no second messaging engine, WebSocket layer, voice-call layer, or video-call layer was introduced.
+- The shared attachment tray now presents Photos, Camera, Media, Documents, Links, Location (explicitly unavailable in this release), Bank details, Invoice, and TrustSlip. No separate Agreement attachment option is exposed.
+- `GsnTradeRecordDocument` now presents each existing `ProtectedTradeRecord` as `Invoice & Transaction Agreement`, with a per-record invoice reference, version, product/quantity/price/currency, delivery, payment terms, conditions, sign-off state, and separate payment/delivery/completion event states. Existing agreement events and preserved versions remain authoritative.
+- TrustSlip sharing reuses the authorised current TrustSlip and public decision-pack share invitation. The conversation receives only the public verification link; private conversation, bank details, and protected transaction records are excluded.
+- Authorization remains enforced by the existing backend consent/participant gates. Pending, declined, blocked, and terminated General Chat contacts cannot use inherited text, media, or voice endpoints.
+- Validation: frontend build passed; focused General Chat source audit passed 21 checks; frontend Protected Trade integration regressions passed; backend General Chat, Protected Sales, correction, and DemandBox voice/response regressions passed 29 tests; no `git diff --check` errors.
+- Release status at handoff: implementation validated locally, not yet committed, pushed, promoted, or deployed in this entry. Location sharing remains unsupported. Screenshots and founder physical two-phone acceptance remain outstanding and are not claimed.

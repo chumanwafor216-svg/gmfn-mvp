@@ -9,6 +9,8 @@ import {
   getProtectedTrade,
   getDemandSupplyTradeHandoff,
   getMarketplaceConversationActivity,
+  createTrustSlipShareInvitation,
+  getMyTrustSlip,
   listMarketplaceRequestResponses,
   listProtectedTrades,
   markMarketplaceRequestResponsesRead,
@@ -487,6 +489,10 @@ export default function DemandResponsePanel({
   const [error, setError] = useState("");
   const [newMessageCount, setNewMessageCount] = useState(0);
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
+  const [attachmentTool, setAttachmentTool] = useState<"none" | "file" | "link">("none");
+  const [attachmentPickerMode, setAttachmentPickerMode] = useState<"photos" | "camera" | "media" | "documents">("media");
+  const [trustSlipPreview, setTrustSlipPreview] = useState<{ code: string; url: string } | null>(null);
+  const [trustSlipBusy, setTrustSlipBusy] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [presenceStatus, setPresenceStatus] = useState<"typing" | "in_chat" | "offline" | "unavailable">("unavailable");
@@ -528,6 +534,7 @@ export default function DemandResponsePanel({
   const tradeStepsRef = useRef<HTMLDetailsElement | null>(null);
   const tradeDocumentRef = useRef<HTMLDetailsElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const attachmentInputRef = useRef<HTMLInputElement | null>(null);
   const typingTimerRef = useRef<number | null>(null);
   const lastTypingSentAtRef = useRef(0);
   const rowsRef = useRef<MarketplaceRequestResponseItem[]>([]);
@@ -779,6 +786,82 @@ export default function DemandResponsePanel({
     });
   }
 
+  function openAttachmentPicker(mode: "photos" | "camera" | "media" | "documents") {
+    setAttachmentPickerMode(mode);
+    setAttachmentTool("file");
+    window.setTimeout(() => attachmentInputRef.current?.click(), 0);
+  }
+
+  function openAttachmentLink() {
+    setAttachmentTool("link");
+    setMediaFile(null);
+    window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[data-gsn-demand-link-input="${requestId}"]`)?.focus());
+  }
+
+  async function prepareTrustSlipShare() {
+    if (trustSlipBusy) return;
+    setTrustSlipBusy(true);
+    setError("");
+    try {
+      const trustSlip = await getMyTrustSlip({ fresh: true });
+      const status = String(trustSlip?.status || trustSlip?.merchant_view?.status || "").trim().toLowerCase();
+      const expiresAt = trustSlip?.expires_at || trustSlip?.merchant_view?.expires_at;
+      const current = trustSlip?.is_current !== false
+        && trustSlip?.merchant_view?.active !== false
+        && !["expired", "revoked", "frozen"].includes(status)
+        && (!expiresAt || new Date(String(expiresAt)).getTime() > Date.now());
+      const code = String(trustSlip?.merchant_view?.code || trustSlip?.verification_code || trustSlip?.code || trustSlip?.trust_slip_code || trustSlip?.verification_token || trustSlip?.token || "").trim();
+      if (!code || !current) {
+        throw new Error("Your authorised TrustSlip is not ready to share. Open TrustSlip to review its status.");
+      }
+      const result = await createTrustSlipShareInvitation({
+        decision_pack: "community_standing",
+        access_scope: "public_decision_pack",
+        verification_scope: "public_decision_pack",
+      });
+      const rawPath = String(result?.share_path || result?.share_url || result?.item?.path || "").trim();
+      if (!rawPath) throw new Error("GSN could not prepare the authorised TrustSlip share link.");
+      const url = typeof window === "undefined" ? rawPath : new URL(rawPath, window.location.origin).toString();
+      setTrustSlipPreview({ code, url });
+    } catch (err: any) {
+      setError(String(err?.message || "TrustSlip could not be prepared for sharing."));
+    } finally {
+      setTrustSlipBusy(false);
+    }
+  }
+
+  async function shareTrustSlipInConversation() {
+    if (!trustSlipPreview) return;
+    setSending(true);
+    setError("");
+    try {
+      await createTradeConversationResponse(
+        `GSN TrustSlip\nAuthorised public verification link: ${trustSlipPreview.url}\nThis share excludes private conversation, bank details, and protected transaction records.`,
+        stableTradeConversationKey("general-trustslip-share", requestId, 0, trustSlipPreview.code),
+      );
+      setConversationActionNotice("Authorised TrustSlip shared in this conversation.");
+      setAttachmentsOpen(false);
+      await load();
+    } catch (err: any) {
+      setError(String(err?.message || "TrustSlip could not be shared in this conversation."));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function openInvoiceAction() {
+    setAttachmentsOpen(false);
+    if (!matchedProtectedTrade?.id) {
+      if (!isOwner) {
+        void openProtectedTradeForm();
+      } else {
+        setConversationActionNotice("The seller prepares the invoice after the agreed item, quantity, price, and terms are clear.");
+      }
+      return;
+    }
+    setTradeDocumentOpen(true);
+    window.requestAnimationFrame(() => tradeDocumentRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+  }
   function handleComposerTextChange(value: string) {
     setText(value);
     if (!activePeerUserId || conversationAccess !== "available") return;
@@ -1505,7 +1588,7 @@ export default function DemandResponsePanel({
       if (matchedTradeStatus === "amendment_requested" && matchedProtectedTrade?.id) {
         await addProtectedTradeEvent(Number(matchedProtectedTrade.id), {
           event_type: "terms.reissued",
-          note: "Seller reissued the amended Trade Record agreement.",
+          note: "Seller reissued the amended invoice.",
           meta: {
             source: "demand_box_conversation",
             item_title: itemTitle,
@@ -1577,7 +1660,7 @@ export default function DemandResponsePanel({
       }
       setError(
         created?.id
-          ? "The Trade Record was saved, but its agreement card was not confirmed in this chat. Do not create another record. Use Send agreement card below."
+          ? "The Trade Record was saved, but its agreement card was not confirmed in this chat. Do not create another record. Use Send invoice below."
           : String(err?.message || "Trade Record could not be issued.")
       );
     } finally {
@@ -1677,8 +1760,8 @@ export default function DemandResponsePanel({
         await addProtectedTradeEvent(agreement.tradeId, {
           event_type: eventType,
           note: accepted
-            ? "Buyer accepted the seller's Trade Record agreement."
-            : "Buyer requested changes to the Trade Record agreement in the conversation.",
+            ? "Buyer accepted the seller's invoice."
+            : "Buyer requested changes to the invoice in the conversation.",
           agreement_version: accepted ? agreement.agreementVersion || null : null,
           meta: { source: "demand_box_conversation", request_id: requestId },
         });
@@ -2481,7 +2564,7 @@ export default function DemandResponsePanel({
                         }}
                       >
                         <div style={{ color: "#8A6416", fontSize: 10, fontWeight: 950, letterSpacing: 0.5, textTransform: "uppercase" }}>
-                          Trade Record agreement
+                          invoice
                         </div>
                         <div style={{ color: "#0B1F33", fontSize: 14, fontWeight: 950 }}>
                           {protectedTradeAgreement.itemTitle}
@@ -2544,7 +2627,7 @@ export default function DemandResponsePanel({
                           </div>
                         ) : !agreementIsLatest ? (
                           <div style={{ color: "#64748B", fontSize: 11, fontWeight: 900 }}>
-                            Superseded by the latest Trade Record agreement.
+                            Superseded by the latest invoice.
                           </div>
                         ) : agreementStatus === "amendment_requested" ? (
                           <div style={{ color: "#9A5B12", fontSize: 11, fontWeight: 900 }}>
@@ -2799,8 +2882,28 @@ export default function DemandResponsePanel({
               }}
             >
               <div style={{ color: "#29445E", fontSize: 12, fontWeight: 900 }}>
-                Photo, video, document or link
+                Share or attach
               </div>
+              <div data-gsn-demand-attachment-menu="nine-options" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
+                <button type="button" onClick={() => openAttachmentPicker("photos")} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #C7DCEC", background: "#F8FBFF", color: "#17324A", fontWeight: 850 }}>Photos</button>
+                <button type="button" onClick={() => openAttachmentPicker("camera")} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #C7DCEC", background: "#F8FBFF", color: "#17324A", fontWeight: 850 }}>Camera</button>
+                <button type="button" onClick={() => openAttachmentPicker("media")} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #C7DCEC", background: "#F8FBFF", color: "#17324A", fontWeight: 850 }}>Media</button>
+                <button type="button" onClick={() => openAttachmentPicker("documents")} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #C7DCEC", background: "#F8FBFF", color: "#17324A", fontWeight: 850 }}>Documents</button>
+                <button type="button" onClick={openAttachmentLink} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #C7DCEC", background: "#F8FBFF", color: "#17324A", fontWeight: 850 }}>Links</button>
+                <button type="button" disabled title="Location sharing is not available in this release" style={{ minHeight: 40, borderRadius: 10, border: "1px solid #D9E1E8", background: "#F3F5F7", color: "#8A98A6", fontWeight: 850 }}>Location</button>
+                <button type="button" onClick={() => { if (canSendPaymentDetails) void sendSellerPaymentDetails(); else if (canRequestPaymentDetails) void requestPaymentDetails(); else setConversationActionNotice("Bank details become available after the invoice is accepted."); }} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #D6AA45", background: "#FFFDF7", color: "#6E4D0A", fontWeight: 850 }}>Bank details</button>
+                <button type="button" onClick={openInvoiceAction} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #D6AA45", background: "#FFFDF7", color: "#6E4D0A", fontWeight: 850 }}>Invoice</button>
+                <button type="button" onClick={() => void prepareTrustSlipShare()} disabled={trustSlipBusy} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #B9D8C5", background: "#F4FBF6", color: "#17663D", fontWeight: 850 }}>{trustSlipBusy ? "Preparing..." : "TrustSlip"}</button>
+              </div>
+              {attachmentTool === "none" ? <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Choose one option. Location sharing is not available in this release.</div> : null}
+              {trustSlipPreview ? (
+                <div data-gsn-demand-trustslip-preview="true" style={{ display: "grid", gap: 7, padding: 9, borderRadius: 12, border: "1px solid #B9D8C5", background: "#F4FBF6", color: "#17324A", fontSize: 11, lineHeight: 1.4 }}>
+                  <strong>Authorised TrustSlip preview</strong>
+                  <span>Code: {trustSlipPreview.code}</span>
+                  <a href={trustSlipPreview.url} target="_blank" rel="noreferrer" style={{ color: "#0B4FA8", overflowWrap: "anywhere" }}>Open authorised public verification</a>
+                  <PrimaryButton type="button" onClick={() => void shareTrustSlipInConversation()} busy={sending} busyLabel="Sharing" stableHeight={38} style={{ borderRadius: 10, fontSize: 11 }}>Share in conversation</PrimaryButton>
+                </div>
+              ) : null}
               {tradeContextAvailable ? (
                 <div
                   data-gsn-demand-commerce-actions="plus-tray"
@@ -2835,7 +2938,7 @@ export default function DemandResponsePanel({
                       stableHeight={40}
                       style={{ borderRadius: 11, fontSize: 11.5 }}
                     >
-                      Send agreement card
+                      Send invoice
                     </PrimaryButton>
                   ) : null}
                   {canRequestPaymentDetails ? (
@@ -2975,39 +3078,45 @@ export default function DemandResponsePanel({
                 </div>
               ) : null}
               <div style={{ display: "grid", gap: 7, marginTop: 8 }}>
-              <input
-                type="file"
-                data-gmfn-action-root="true"
-                data-cta-id={`demand-box.response.${requestId}.attachment-file`}
-                aria-label="Choose attachment"
-                accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                onChange={(event) => {
-                  const selected = event.target.files?.[0] || null;
-                  setMediaFile(selected);
-                  setMediaLink("");
-                  setMediaKind(
-                    selected?.type.startsWith("video/")
-                      ? "video"
-                      : selected?.type.startsWith("image/")
-                        ? "image"
-                        : "document"
-                  );
-                }}
-              />
-              <input
-                type="url"
-                value={mediaLink}
-                onChange={(event) => {
-                  setMediaLink(event.target.value);
-                  if (event.target.value) setMediaFile(null);
-                }}
-                placeholder="https://example.com/item"
-                aria-label="Attached link"
-                style={{ minHeight: 42, borderRadius: 12, border: "1px solid rgba(13,95,168,0.18)", padding: "8px 10px", font: "inherit" }}
-              />
-              {mediaFile ? <span style={{ color: "#587087", fontSize: 11 }}>{mediaFile.name}</span> : null}
-            </div>
-            {canSharePhoto ? (
+              {attachmentTool === "file" ? (
+                <input
+                  ref={attachmentInputRef}
+                  type="file"
+                  data-gmfn-action-root="true"
+                  data-cta-id={`demand-box.response.${requestId}.attachment-file`}
+                  aria-label="Choose attachment"
+                  accept={attachmentPickerMode === "photos" || attachmentPickerMode === "camera" ? "image/*" : attachmentPickerMode === "documents" ? "application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "image/*,video/*"}
+                  capture={attachmentPickerMode === "camera" ? "environment" : undefined}
+                  onChange={(event) => {
+                    const selected = event.target.files?.[0] || null;
+                    setMediaFile(selected);
+                    setMediaLink("");
+                    setMediaKind(
+                      selected?.type.startsWith("video/")
+                        ? "video"
+                        : selected?.type.startsWith("image/")
+                          ? "image"
+                          : "document"
+                    );
+                  }}
+                  style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }}
+                />
+              ) : null}
+              {attachmentTool === "link" ? (
+                <input
+                  type="url"
+                  data-gsn-demand-link-input={requestId}
+                  value={mediaLink}
+                  onChange={(event) => {
+                    setMediaLink(event.target.value);
+                    if (event.target.value) setMediaFile(null);
+                  }}
+                  placeholder="https://example.com/item"
+                  aria-label="Attached link"
+                  style={{ minHeight: 42, borderRadius: 12, border: "1px solid rgba(13,95,168,0.18)", padding: "8px 10px", font: "inherit" }}
+                />
+              ) : null}
+              {mediaFile ? <span style={{ color: "#587087", fontSize: 11 }}>{mediaFile.name}</span> : null}            {canSharePhoto ? (
             <label style={{ display: "flex", alignItems: "flex-start", gap: 9, color: "#29445E", fontSize: 12 }}>
               <input
                 type="checkbox"
@@ -3033,6 +3142,7 @@ export default function DemandResponsePanel({
               </span>
             </label>
             ) : null}
+            </div>
             </div>
           ) : null}
           {voiceRecording ? (
@@ -3213,7 +3323,7 @@ export default function DemandResponsePanel({
                     >
                       {matchedTradeStatus === "amendment_requested"
                         ? "Review amended record"
-                        : "Make this agreement official"}
+                        : "Prepare invoice"}
                     </PrimaryButton>
                     {protectedTradeFormOpen ? (
                       <div
@@ -3222,7 +3332,7 @@ export default function DemandResponsePanel({
                       >
                         <div>
                           <div style={{ color: "#0B1F33", fontSize: 13, fontWeight: 950 }}>
-                            Check the agreement
+                            Review invoice
                           </div>
                           <div style={{ marginTop: 3, color: "#587087", fontSize: 11, lineHeight: 1.4 }}>
                             GSN prepared one short summary from this conversation. Change only what is missing or wrong.
@@ -3347,7 +3457,7 @@ export default function DemandResponsePanel({
                           stableHeight={44}
                           style={{ width: "100%", borderRadius: 12, fontSize: 12 }}
                         >
-                          Send agreement
+                          Send invoice
                         </PrimaryButton>
                         <SecondaryButton
                           type="button"
@@ -3375,7 +3485,7 @@ export default function DemandResponsePanel({
                     data-gsn-demand-trade-sequence="agreement-payment-dispatch"
                     style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 5 }}
                   >
-                    <span style={{ padding: "6px 5px", borderRadius: 9, background: "#E7F5EC", color: "#17663D", fontSize: 10, fontWeight: 950, textAlign: "center" }}>1 Agreement</span>
+                    <span style={{ padding: "6px 5px", borderRadius: 9, background: "#E7F5EC", color: "#17663D", fontSize: 10, fontWeight: 950, textAlign: "center" }}>1 Invoice</span>
                     <span style={{ padding: "6px 5px", borderRadius: 9, background: matchedPaymentReference || deferredCreditAccepted ? "#EAF3FF" : "#F3F5F7", color: matchedPaymentReference || deferredCreditAccepted ? "#0B4FA8" : "#64748B", fontSize: 10, fontWeight: 950, textAlign: "center" }}>
                       2 {deferredCreditAccepted ? "Credit" : "Payment"}
                     </span>
@@ -3418,14 +3528,14 @@ export default function DemandResponsePanel({
                         stableHeight={42}
                         style={{ borderRadius: 12, fontSize: 12 }}
                       >
-                        Send agreement card
+                        Send invoice
                       </PrimaryButton>
                     ) : null}
                     {matchedTradeStatus === "awaiting_buyer_acceptance" || matchedTradeStatus === "amendment_requested" ? (
                       <div style={{ color: "#587087", fontSize: 11.5, lineHeight: 1.4 }}>
                         {matchedTradeStatus === "amendment_requested"
                           ? "The buyer requested changes. Agree the correction here, then reissue the agreement."
-                          : "Waiting for the buyer to accept the agreement."}
+                          : "Waiting for the buyer to accept the invoice."}
                       </div>
                     ) : tradeAgreementAccepted && !["claimed", "seller_confirmed_received"].includes(matchedPaymentStatus) && (
                       (matchedPaymentTiming === "pay_now" && !fulfilmentRecorded) || deferredSettlementPending
