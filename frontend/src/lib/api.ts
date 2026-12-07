@@ -10867,6 +10867,8 @@ export type DirectChatItem = {
   peer_user_id: number;
   peer_display_name: string;
   peer_gmfn_id?: string | null;
+  peer_profile_image_url?: string | null;
+  unread_count?: number;
   created_at: string;
   title: string;
 };

@@ -36,6 +36,7 @@ import {
 } from "../lib/protectedTradePaymentMessage";
 import DemandPaymentDetailsCard from "./DemandPaymentDetailsCard";
 import EmojiPicker from "./EmojiPicker";
+import GsnFaintWatermarkField from "./GsnFaintWatermarkField";
 import GsnTradeRecordDocument from "./GsnTradeRecordDocument";
 import GsnMicrophoneIcon from "./GsnMicrophoneIcon";
 import { GsnLegacyIcon } from "./GsnLegacyIcon";
@@ -2306,6 +2307,8 @@ export default function DemandResponsePanel({
               : "Private conversation"
           }
           style={{
+            position: "relative",
+            isolation: "isolate",
             maxHeight: compact ? 420 : 520,
             overflowY: "auto",
             overscrollBehavior: "contain",
@@ -2321,6 +2324,7 @@ export default function DemandResponsePanel({
             scrollbarGutter: "stable",
           }}
         >
+          <GsnFaintWatermarkField variant="panel" />
           {visibleRows.map((row, index) => {
             const photoUrl = resolveProfileImageUrl(row.author_profile_image_url);
             const mine = Boolean(row.is_mine);
@@ -2578,6 +2582,11 @@ export default function DemandResponsePanel({
                       }}
                     >
                       {row.author_gmfn_id ? <span>{row.author_gmfn_id}</span> : null}
+                      {mine ? (
+                        <span data-gsn-message-state={row.read_at ? "read" : "sent"}>
+                          {row.read_at ? "Read" : "Sent"}
+                        </span>
+                      ) : null}
                       <time dateTime={row.created_at}>{messageTime(row.created_at)}</time>
                     </div>
                   </div>

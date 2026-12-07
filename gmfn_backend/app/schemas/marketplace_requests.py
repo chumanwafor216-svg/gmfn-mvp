@@ -351,6 +351,8 @@ class DirectChatOut(BaseModel):
     peer_user_id: int
     peer_display_name: str
     peer_gmfn_id: Optional[str] = None
+    peer_profile_image_url: Optional[str] = None
+    unread_count: int = 0
     created_at: datetime
     title: str
 

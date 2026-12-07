@@ -417,3 +417,57 @@ def test_general_chat_migration_preserves_rows_and_rolls_back_safety_column():
         isolated_engine.dispose()
         if database_path.exists():
             database_path.unlink()
+
+
+def test_general_chat_shared_message_endpoints_require_accepted_status(client, acting_user):
+    _seed_users()
+
+    def send_voice(chat_id: int, key: str):
+        return client.post(
+            f"/demand-box/requests/{chat_id}/responses",
+            data={
+                "payload_json": json.dumps(
+                    {"client_response_id": key, "show_sender_photo": False}
+                )
+            },
+            files={"audio": ("note.webm", b"not-stored-before-auth-check", "audio/webm")},
+        )
+
+    def add_request_media(chat_id: int):
+        return client.post(
+            f"/demand-box/requests/{chat_id}/media",
+            data={"kind": "link", "link": "https://example.com/private"},
+        )
+
+    pending = client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GMFN-U-CHATTWO", "client_request_id": "chat-endpoint-pending"},
+    ).json()
+    assert client.get(f"/demand-box/requests/{pending['id']}/responses").status_code == 409
+    assert send_voice(pending["id"], "chat-endpoint-pending-voice").status_code == 409
+    assert add_request_media(pending["id"]).status_code == 409
+
+    acting_user(2)
+    assert client.post(f"/direct-chats/{pending['id']}/decline").status_code == 200
+    acting_user(1)
+    assert client.get(f"/demand-box/requests/{pending['id']}/responses").status_code == 409
+    assert send_voice(pending["id"], "chat-endpoint-declined-voice").status_code == 409
+    assert add_request_media(pending["id"]).status_code == 409
+
+    blocked = client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GMFN-U-CHATTHREE", "client_request_id": "chat-endpoint-blocked"},
+    ).json()
+    acting_user(3)
+    assert client.post(f"/direct-chats/{blocked['id']}/accept").status_code == 200
+    acting_user(1)
+    existing_response = _send(client, blocked["id"], "Before block", "chat-endpoint-before-block")
+    assert existing_response.status_code == 200, existing_response.text
+    response_id = existing_response.json()["id"]
+    assert client.post(f"/direct-chats/{blocked['id']}/block").status_code == 200
+    assert client.get(f"/demand-box/requests/{blocked['id']}/responses").status_code == 409
+    assert send_voice(blocked["id"], "chat-endpoint-blocked-voice").status_code == 409
+    assert client.post(
+        f"/demand-box/responses/{response_id}/media",
+        data={"kind": "link", "link": "https://example.com/after-block"},
+    ).status_code == 409

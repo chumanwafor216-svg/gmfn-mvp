@@ -9021,3 +9021,18 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Updated the globally mounted General Chat floating launcher to match the GSN Mentor launcher interaction: users can press and drag it to a clearer position, it clamps inside the visible viewport, avoids the mobile bottom rail safe area, snaps to the nearest side, and remembers the chosen position locally.
 - Preserved the existing shared community resolution and General Chat navigation; dragging suppresses the follow-up click so a move cannot accidentally open Chat.
 - Validation: frontend `npm run build` passed (`tsc -b` and Vite, 361 modules); `git diff --check` passed.
+
+## 2026-12-07 - General Chat adopts shared messaging infrastructure
+
+- General Chat `/app/chat` now delegates accepted-conversation rendering and composition to `frontend/src/components/DemandResponsePanel.tsx`, the established DemandBox/Protected Sales messaging surface. The page retains only member discovery, direct-chat consent lifecycle, pending/active grouping, blocking, reporting, and termination.
+- Direct-chat list responses now include the peer profile image URL and the current user's unread response count. The shared panel adds the existing GSN watermark and truthful persisted-message states (`Sent`/`Read`) without introducing a second delivery engine.
+- Protected Sales transaction controls remain conditional on transaction context; General Chat does not receive payment, invoice, agreement, delivery, or evidence controls. Backend authorization remains participant- and `conversation_kind`-scoped.
+- Validation: `frontend/npm run build` passed; `gmfn_backend/python -m pytest -q tests/test_general_chat.py tests/test_protected_trades.py` passed (20 tests); `frontend/npm run test:protected-trade-integrations` passed after elevated retry because the sandbox blocked Vite/esbuild worker spawn.
+- Known limits: the existing implementation uses polling rather than WebSockets, has `Sent`/`Read` rather than a separate device-delivery receipt, and physical two-phone/browser acceptance was not performed in this environment. No commit, push, promotion, or deployment was made.
+
+## 2026-12-07 - General Chat release security gate
+
+- Closed the shared messaging authorization gap found during release audit: every DemandBox response, read, activity, media, and voice route now requires a General Chat conversation to have `direct_status=accepted` after participant authorization. Pending, declined, blocked, and terminated conversations cannot use the inherited messaging infrastructure or retrieve private attachments.
+- Added regression coverage for pending, declined, and blocked text, link attachment, and voice-note attempts in `gmfn_backend/tests/test_general_chat.py`.
+- Validation: `gmfn_backend/python -m pytest -q tests/test_general_chat.py tests/test_protected_trades.py tests/test_demand_box_media.py tests/test_demand_box_voice_and_responses.py` passed (29 tests); `frontend/npm run build` passed; `frontend/npm run test:protected-trade-integrations` passed; `git diff --check` passed.
+- Release approval received from the product owner. Physical two-phone acceptance remains a separate founder-owned acceptance item and is not claimed here.

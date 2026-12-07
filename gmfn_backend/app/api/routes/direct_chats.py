@@ -6,7 +6,14 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
 from app.db.database import get_db
-from app.db.models import ClanMembership, MarketplaceRequest, MarketplaceRequestActivity, User, utcnow
+from app.db.models import (
+    ClanMembership,
+    MarketplaceRequest,
+    MarketplaceRequestActivity,
+    MarketplaceRequestResponse,
+    User,
+    utcnow,
+)
 from app.schemas.marketplace_requests import DirectChatCreate, DirectChatModerationCreate, DirectChatOut
 from app.services.notification_service import create_notification
 
@@ -45,12 +52,19 @@ def _out(db: Session, row: MarketplaceRequest, current_user: User) -> DirectChat
     recipient = db.get(User, int(row.direct_recipient_user_id))
     is_owner = int(row.user_id) == int(current_user.id)
     peer = recipient if is_owner else owner
+    unread_count = db.query(func.count(MarketplaceRequestResponse.id)).filter(
+        MarketplaceRequestResponse.marketplace_request_id == int(row.id),
+        MarketplaceRequestResponse.recipient_user_id == int(current_user.id),
+        MarketplaceRequestResponse.read_at.is_(None),
+    ).scalar() or 0
     return DirectChatOut(
         id=int(row.id), clan_id=getattr(row, "clan_id", None), user_id=int(row.user_id),
         direct_recipient_user_id=int(row.direct_recipient_user_id),
         status=str(getattr(row, "direct_status", None) or "pending"),
         role="sender" if is_owner else "recipient", peer_user_id=int(peer.id),
         peer_display_name=_display_name(peer), peer_gmfn_id=getattr(peer, "gmfn_id", None),
+        peer_profile_image_url=getattr(peer, "profile_image_url", None),
+        unread_count=int(unread_count),
         created_at=row.created_at, title=str(row.title or "General chat"),
     )
 
