@@ -244,6 +244,7 @@ function innerCard(bg = "#FFFFFF"): React.CSSProperties {
     borderRadius: 18,
     padding: 15,
     border: "1px solid rgba(37,78,119,0.12)",
+    color: "#07172C",
   };
 }
 

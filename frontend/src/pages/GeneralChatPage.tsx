@@ -261,8 +261,10 @@ export default function GeneralChatPage() {
             <>
               <div style={{ display: "grid", gap: 8, margin: "14px 0", maxHeight: 360, overflowY: "auto" }}>
                 {messages.length === 0 ? <p style={{ color: "#52677f" }}>No messages yet. Say hello.</p> : messages.map((item) => (
-                  <div key={item.id} style={{ justifySelf: item.is_mine ? "end" : "start", maxWidth: "88%", padding: "10px 13px", borderRadius: 16, background: item.is_mine ? "#dceeff" : "#f1f5f9", color: "#18324c" }}>
-                    {item.text || "Voice or attachment"}
+                  <div key={item.id} style={{ display: "flex", width: "100%", minWidth: 0, justifyContent: item.is_mine ? "flex-end" : "flex-start" }}>
+                    <div style={{ minWidth: 0, maxWidth: "88%", padding: "10px 13px", borderRadius: 16, background: item.is_mine ? "#dceeff" : "#f1f5f9", color: "#18324c", overflowWrap: "anywhere" }}>
+                      {item.text || "Voice or attachment"}
+                    </div>
                   </div>
                 ))}
               </div>
