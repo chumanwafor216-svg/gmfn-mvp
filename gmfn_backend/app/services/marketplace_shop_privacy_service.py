@@ -92,7 +92,7 @@ def load_shop_public_preferences(
     )
     if settings is None:
         return ShopPublicPreferences(
-            show_shop_public=False,
+            show_shop_public=True,
             show_whatsapp_public=False,
             show_phone_public=False,
             show_telegram_public=False,
@@ -156,7 +156,7 @@ def decide_shop_privacy(
         )
 
     public_preferences = preferences or ShopPublicPreferences(
-        show_shop_public=False,
+        show_shop_public=True,
         show_whatsapp_public=False,
         show_phone_public=False,
         show_telegram_public=False,

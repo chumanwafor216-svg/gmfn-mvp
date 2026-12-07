@@ -5536,13 +5536,22 @@ def get_public_marketplace_shop_by_gmfn_id(
     if not shop or not bool(getattr(shop, "is_active", True)):
         raise HTTPException(status_code=404, detail="Shop not found")
 
+    current_user = _optional_user_from_token(db, token)
+    owner_is_current_user = bool(
+        current_user is not None and int(current_user.id) == int(owner.id)
+    )
+    privacy_scope = (
+        ShopPrivacyScope.OWNER_MANAGEMENT
+        if owner_is_current_user
+        else ShopPrivacyScope.UNAUTHENTICATED_PUBLIC
+    )
     privacy_decision = resolve_shop_privacy_decision(
         db,
         owner_user_id=int(owner.id),
-        scope=ShopPrivacyScope.UNAUTHENTICATED_PUBLIC,
+        scope=privacy_scope,
         shop_active=bool(shop.is_active),
     )
-    if not privacy_decision.shop_visible:
+    if not privacy_decision.shop_visible and not owner_is_current_user:
         raise HTTPException(status_code=404, detail="Shop not found")
 
     active_owner_shops = (
@@ -5673,7 +5682,7 @@ def get_public_marketplace_shop_by_gmfn_id(
     ):
         product_rows = [requested_product, *product_rows]
     product_rows = _dedupe_active_public_block_products(product_rows)[: int(product_limit)]
-    current_user = _optional_user_from_token(db, token)
+
     saved_product_ids = _saved_product_ids(
         db,
         user_id=int(current_user.id) if current_user is not None else None,
@@ -5700,7 +5709,7 @@ def get_public_marketplace_shop_by_gmfn_id(
         "item": _shop_out(
             db,
             shop,
-            privacy_scope=ShopPrivacyScope.UNAUTHENTICATED_PUBLIC,
+            privacy_scope=privacy_scope,
             privacy_decision=privacy_decision,
         ),
         "products": _products_out(

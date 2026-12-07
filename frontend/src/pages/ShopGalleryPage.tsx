@@ -13,7 +13,7 @@ import SpotlightMediaFrame, {
   type SpotlightMediaReadyDetails,
   type SpotlightPlaybackStateDetails,
 } from "../components/SpotlightMediaFrame";
-import { PrimaryButton, SecondaryButton, StableCtaLink, StableDisclosureSummary, SubtleButton } from "../components/StableButton";
+import { PrimaryButton, SecondaryButton, StableButton, StableCtaLink, StableDisclosureSummary, SubtleButton } from "../components/StableButton";
 import ExistingWorkflowPlusLink from '../components/ExistingWorkflowPlusLink';
 import {
   acknowledgeSpotlightPresentationSupply,
@@ -46,10 +46,12 @@ import {
   type ShopDiaryEntryRecord,
   getSelectedClanId,
   getStoredGmfnId,
+  getMySettings,
   recordMarketplaceAttentionEvent,
   qualifySpotlightPresentation,
   revalidateSpotlightPresentation,
   safeCopy,
+  updateMySettings,
   unfollowMarketplaceShop,
 } from "../lib/api";
 import {
@@ -2289,6 +2291,8 @@ export default function ShopGalleryPage() {
   const [shopVerificationOpen, setShopVerificationOpen] = useState(false);
   const [shopVerificationQrOpen, setShopVerificationQrOpen] = useState(false);
   const [shopOptionsOpen, setShopOptionsOpen] = useState(false);
+  const [shopVisibilityEnabled, setShopVisibilityEnabled] = useState(true);
+  const [shopVisibilitySaving, setShopVisibilitySaving] = useState(false);
   const [shopMoreOpen, setShopMoreOpen] = useState(true);
   const [spotlightInformationOpen, setSpotlightInformationOpen] =
     useState<boolean>(() => {
@@ -5668,6 +5672,47 @@ export default function ShopGalleryPage() {
     ownerSessionPresent && effectiveShop && !loading && !signedInOwnsShop
   );
   const shopOptionsOwner = signedInOwnsShop || shopFollowState.isOwner;
+  useEffect(() => {
+    if (!shopOptionsOwner) return;
+    let alive = true;
+
+    void getMySettings()
+      .then((settings) => {
+        if (alive) setShopVisibilityEnabled(settings.showShopPublic !== false);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      alive = false;
+    };
+  }, [shopOptionsOwner]);
+
+  const toggleShopVisibility = useCallback(async () => {
+    if (!shopOptionsOwner || shopVisibilitySaving) return;
+
+    const nextValue = !shopVisibilityEnabled;
+    setShopVisibilitySaving(true);
+    setShopVisibilityEnabled(nextValue);
+
+    try {
+      const saved = await updateMySettings({ showShopPublic: nextValue });
+      setShopVisibilityEnabled(saved.showShopPublic !== false);
+      setNotice({
+        tone: "success",
+        text: saved.showShopPublic !== false
+          ? "Your public shop is now visible."
+          : "Your public shop is now hidden from visitors.",
+      });
+    } catch (err: any) {
+      setShopVisibilityEnabled(!nextValue);
+      setNotice({
+        tone: "error",
+        text: safeStr(err?.message) || "Shop visibility could not be changed right now.",
+      });
+    } finally {
+      setShopVisibilitySaving(false);
+    }
+  }, [shopOptionsOwner, shopVisibilityEnabled, shopVisibilitySaving]);
   const nextEmptyProductSlot = useMemo(() => {
     if (focusedBlockLinkActive) return 0;
     const occupiedSlots = new Set(
@@ -8106,6 +8151,64 @@ export default function ShopGalleryPage() {
                   {inlineShopIcon("shop", "#8C6829", isCompact ? 11 : 15)}
                   <span>{shopFollowerText}</span>
                 </div>
+                {shopOptionsOwner ? (
+                  <StableButton
+                    type="button"
+                    onClick={() => void toggleShopVisibility()}
+                    disabled={shopVisibilitySaving}
+                    aria-pressed={shopVisibilityEnabled}
+                    aria-label={shopVisibilityEnabled ? "Turn public shop off" : "Turn public shop on"}
+                    stableHeight={isCompact ? 44 : 46}
+                    debugId="shop-gallery.owner.shop-visibility"
+                    style={{
+                      gridColumn: isCompact ? "auto" : undefined,
+                      borderRadius: isCompact ? 14 : 16,
+                      background: shopVisibilityEnabled
+                        ? "linear-gradient(180deg, #276E4A 0%, #174F37 100%)"
+                        : "linear-gradient(180deg, #566575 0%, #354452 100%)",
+                      color: "#FFFFFF",
+                      border: "1px solid rgba(214,170,69,0.28)",
+                      fontSize: isCompact ? 10.8 : 13,
+                      fontWeight: 900,
+                      gap: isCompact ? 6 : 8,
+                      minWidth: 0,
+                      minHeight: isCompact ? 44 : 46,
+                      padding: isCompact ? "5px 8px" : undefined,
+                      justifyContent: isCompact ? "center" : "flex-start",
+                      whiteSpace: "normal",
+                      textOverflow: "clip",
+                      boxShadow:
+                        "0 7px 0 rgba(1,13,27,0.68), 0 14px 25px rgba(38,123,255,0.24), inset 0 2px 0 rgba(255,255,255,0.18), inset 0 -2px 5px rgba(0,0,0,0.28)",
+                    }}
+                  >
+                    {inlineShopIcon(shopVisibilityEnabled ? "eye" : "vault", "#FFFFFF", isCompact ? 9 : 15)}
+                    <span
+                      style={{
+                        display: isCompact ? "block" : "grid",
+                        gap: 1,
+                        minWidth: 0,
+                        lineHeight: 1.05,
+                        textAlign: isCompact ? "center" : "left",
+                        overflow: "visible",
+                        textOverflow: "clip",
+                        whiteSpace: isCompact ? "normal" : "nowrap",
+                      }}
+                    >
+                      <span>{isCompact ? (shopVisibilityEnabled ? "Shop: On" : "Shop: Off") : (shopVisibilityEnabled ? "Shop visible" : "Shop hidden")}</span>
+                      {!isCompact ? (
+                        <span
+                          style={{
+                            color: "rgba(255,255,255,0.72)",
+                            fontSize: 11,
+                            fontWeight: 750,
+                          }}
+                        >
+                          {shopVisibilitySaving ? "Saving..." : "Tap to change"}
+                        </span>
+                      ) : null}
+                    </span>
+                  </StableButton>
+                ) : null}
                 {!shopOptionsOwner ? (
                   <div
                     className="public-shop-follow-actions"

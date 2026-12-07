@@ -9036,3 +9036,10 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Added regression coverage for pending, declined, and blocked text, link attachment, and voice-note attempts in `gmfn_backend/tests/test_general_chat.py`.
 - Validation: `gmfn_backend/python -m pytest -q tests/test_general_chat.py tests/test_protected_trades.py tests/test_demand_box_media.py tests/test_demand_box_voice_and_responses.py` passed (29 tests); `frontend/npm run build` passed; `frontend/npm run test:protected-trade-integrations` passed; `git diff --check` passed.
 - Release approval received from the product owner. Physical two-phone acceptance remains a separate founder-owned acceptance item and is not claimed here.
+
+## 2026-12-07 — Owner shop visibility control
+
+- Added an owner-only `Shop visible` / `Shop hidden` control to the existing Public Shop `Shop options` grid beside Followers and Shop analytics. It uses the existing `/settings/me` `showShopPublic` contract; visitors and non-owners do not receive the control.
+- Preserved default-on behavior in the backend privacy authority when a user has no settings row yet. Existing explicit opt-outs remain off, and the authenticated owner can reopen a hidden shop to turn visibility back on without exposing it to other viewers.
+- Validation: frontend `npm run build` passed; focused privacy suite passed `8`; combined shop privacy/public-shop regression suite passed `82`; `git diff --check` passed.
+- This batch is locally validated only. No push, promotion, Render deployment, or physical-device acceptance is claimed.

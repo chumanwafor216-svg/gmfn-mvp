@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 from sqlalchemy import text
 
@@ -144,7 +145,7 @@ def test_public_contact_projection_redacts_all_supported_aliases() -> None:
         decision=decision,
     )
 
-    assert decision.shop_visible is False
+    assert decision.shop_visible is True
     assert projected == {
         "whatsapp_number": None,
         "whatsapp_contact": None,
@@ -224,14 +225,30 @@ def test_public_shop_contact_preferences_and_legacy_offer_aliases(
     assert alias_response.json()["item"]["gmfn_id"] == "GMFN-U-PRIVATE"
 
 
-def test_missing_settings_fail_closed_for_public_access(client, monkeypatch) -> None:
+def test_missing_settings_use_default_on_public_access(client, monkeypatch) -> None:
     monkeypatch.setenv(PRIVACY_FLAG, "yes")
     _seed_shop_privacy_case(settings=None)
 
     response = client.get("/marketplace/public/shop/GMFN-U-PRIVATE")
 
-    assert response.status_code == 404
+    assert response.status_code == 200, response.text
+    assert response.json()["item"]["whatsapp_number"] is None
+    assert response.json()["item"]["telegram_handle"] is None
 
+
+def test_owner_can_reopen_hidden_public_shop(client, monkeypatch) -> None:
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    _seed_shop_privacy_case(settings=(False, False, False, False))
+    monkeypatch.setattr(
+        "app.api.routes.marketplace._optional_user_from_token",
+        lambda db, token: SimpleNamespace(id=2),
+    )
+
+    response = client.get("/marketplace/public/shop/GMFN-U-PRIVATE")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["item"]["whatsapp_number"] == "+2348000000001"
+    assert response.json()["item"]["telegram_handle"] == "private-shop-handle"
 
 def test_owner_management_keeps_saved_contacts_for_inactive_shop(
     client,
