@@ -9067,3 +9067,10 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Authorization remains enforced by the existing backend consent/participant gates. Pending, declined, blocked, and terminated General Chat contacts cannot use inherited text, media, or voice endpoints.
 - Validation: frontend build passed; focused General Chat source audit passed 21 checks; frontend Protected Trade integration regressions passed; backend General Chat, Protected Sales, correction, and DemandBox voice/response regressions passed 29 tests; no `git diff --check` errors.
 - Release status at handoff: implementation validated locally, not yet committed, pushed, promoted, or deployed in this entry. Location sharing remains unsupported. Screenshots and founder physical two-phone acceptance remain outstanding and are not claimed.
+
+## 2026-12-07 - Unified invoice release evidence
+
+- Commit `f63a9f12e04ee7ab0943ef1a6019735953ac04ff` was pushed to `release/general-member-chat-20261206` and promoted to `main`.
+- GitHub Actions `Trigger Render Deploy` run `47935604949` completed successfully for that exact SHA. Render frontend deploy id `dep-dcbj9956e07s73b71lng` reached `live` for `https://gmfn-frontend.onrender.com`; the workflow's frontend shell/cache verification passed.
+- Backend deployment was skipped because this batch changed no backend files. The live API identity/public verification contract audit passed against `https://gmfn-api.onrender.com`; the backend remains on its previously deployed release and was not changed by this batch.
+- This is deployment evidence, not full product acceptance. No screenshots were captured in this environment, and founder physical two-phone acceptance remains outstanding. Location sharing is explicitly unsupported in this release.
