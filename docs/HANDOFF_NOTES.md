@@ -8951,7 +8951,7 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 
 ## 2026-12-06 - WhatsApp fallback race and recovery checks
 
-- Replaced the dispatcher’s read-then-write claim with a conditional database update. A worker may send only after it atomically changes a due `queued` row, or an expired `sending` row, to `sending`; a competing worker therefore observes zero affected rows and does not call Meta for the same delivery.
+- Replaced the dispatcherï¿½s read-then-write claim with a conditional database update. A worker may send only after it atomically changes a due `queued` row, or an expired `sending` row, to `sending`; a competing worker therefore observes zero affected rows and does not call Meta for the same delivery.
 - Added a local SQLite transaction-lock fallback for the recipient-row enqueue critical section. Production PostgreSQL still uses the recipient row lock; the local disposable test now exercises concurrent same-conversation enqueue attempts rather than relying only on sequential calls.
 - Added a post-claim eligibility check and committed cancellation paths. A notification read or WhatsApp opt-out already committed before the provider call cancels the claimed row. Provider-not-configured state is also persisted rather than left only in the session.
 - Added executable regressions for two workers claiming one reminder, concurrent enqueue attempts for one recipient/conversation, a worker crash after claim followed by stale-row recovery, read/opt-out cancellation, provider failure/retry exhaustion, and no duplicate provider call.
@@ -8959,7 +8959,7 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - No deployment was performed. Runtime remains unconfigured: `access_token`, `graph_version`, `phone_number_id`, `public_app_url`, `template_language`, and `template_name` are missing; the fallback loop is disabled. No Meta request or real delivery was claimed.
 - Remaining reliability boundary: if a worker or network fails after Meta accepts a message but before the provider id is recorded, internal row claiming cannot prove whether Meta sent it. A provider-supported idempotency key or reconciliation endpoint is still required to guarantee no duplicate external send in that narrow crash window. Manual `wa.me` links remain separate from automatic reminders.
 
-## 2026-12-06 — General member chat
+## 2026-12-06 ï¿½ General member chat
 
 - Added authenticated `/app/chat` for member-to-member private chat by GSN/GMFN ID, with recipient accept/decline consent and optional community membership binding from Community Home.
 - Reused the existing request/response conversation storage while marking these threads as `general_chat`; they are excluded from DemandBox summaries and use direct-chat notification routing.
@@ -8968,7 +8968,7 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Validation: focused backend test passed (`1 passed`), frontend production build passed, Python compilation passed, and the remaining diff check is being rerun after EOF cleanup.
 - Not deployed and not committed in this task. Live phone, WhatsApp and cross-device acceptance remain unverified.
 
-## 2026-12-06 — General member chat safety gate
+## 2026-12-06 ï¿½ General member chat safety gate
 
 - Hardened authenticated member-to-member chat with recipient consent, participant-only access, optional same-community membership checks, block/report/terminate controls, and status-aware send protection.
 - Deduplicated unread direct-message notifications by recipient, conversation and action URL; direct threads remain excluded from DemandBox unread counts. Fixed the unread-summary query to join the conversation table explicitly.
@@ -8985,7 +8985,7 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Automatic WhatsApp, external payments, production databases, and provider integrations are disabled by the harness.
 - No browser, physical-phone, commit, push, or deployment evidence is claimed by the local harness.
 
-## 2026-12-07 — Community-first floating General Chat
+## 2026-12-07 ï¿½ Community-first floating General Chat
 
 - Added the authenticated-shell floating General Chat launcher as a separate control from the GSN Personal Assistant. It reuses the selected community from the existing URL/local-storage selection state; with no selected community it opens Community Home's existing selector.
 - The launcher deep-links to the existing Marketplace member directory for the selected community. The directory now focuses on member name/GSN ID search, active membership status, optional Shop Gallery action, and consent-protected chat action. No second directory, chat store, or community selector was introduced.
@@ -9037,9 +9037,18 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Validation: `gmfn_backend/python -m pytest -q tests/test_general_chat.py tests/test_protected_trades.py tests/test_demand_box_media.py tests/test_demand_box_voice_and_responses.py` passed (29 tests); `frontend/npm run build` passed; `frontend/npm run test:protected-trade-integrations` passed; `git diff --check` passed.
 - Release approval received from the product owner. Physical two-phone acceptance remains a separate founder-owned acceptance item and is not claimed here.
 
-## 2026-12-07 — Owner shop visibility control
+## 2026-12-07 ï¿½ Owner shop visibility control
 
 - Added an owner-only `Shop visible` / `Shop hidden` control to the existing Public Shop `Shop options` grid beside Followers and Shop analytics. It uses the existing `/settings/me` `showShopPublic` contract; visitors and non-owners do not receive the control.
 - Preserved default-on behavior in the backend privacy authority when a user has no settings row yet. Existing explicit opt-outs remain off, and the authenticated owner can reopen a hidden shop to turn visibility back on without exposing it to other viewers.
 - Validation: frontend `npm run build` passed; focused privacy suite passed `8`; combined shop privacy/public-shop regression suite passed `82`; `git diff --check` passed.
 - This batch is locally validated only. No push, promotion, Render deployment, or physical-device acceptance is claimed.
+
+## 2026-12-07 â€” Legacy daily lesson rotation correction (local, not deployed)
+
+- Founder reported that Legacy remained on `The Door You Cannot Open` for three days.
+- Root cause: `get_daily_market_wisdom()` always selected the first approved entry with a non-empty `case_status`, so the first decision case permanently overrode the daily rotation.
+- Corrected the backend selector to preserve the reviewed-context schedule while rotating all approved entries by the UTC day seed. Decision cases remain available as lessons but no longer pin the dashboard indefinitely.
+- Added `test_daily_rotation_does_not_pin_the_first_decision_case` to protect the regression.
+- Validation passed: `31` focused Market Wisdom backend tests, Python syntax compilation, and `git diff --check`.
+- Scope is local only. No database migration, push, main promotion, Render deployment, or live acceptance was performed.

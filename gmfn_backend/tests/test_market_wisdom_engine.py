@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from sqlalchemy import text
 
 from app.db.database import engine
+from app.services import daily_insight_service
 from app.services.daily_insight_service import (
     LEGACY_MENTOR_LANGUAGE_MARKERS,
     LEGACY_MENTOR_VISIBLE_FIELDS,
@@ -15,6 +16,7 @@ from app.services.daily_insight_service import (
     _build_market_wisdom_mentorship_context,
     _legacy_think_apply,
     _reviewed_context_wisdom_is_due,
+    _select_daily_market_wisdom_entry,
     _select_reviewed_context_wisdom_entry,
     public_market_wisdom_entry,
 )
@@ -104,6 +106,26 @@ def test_reviewed_context_rotation_is_bounded_and_deterministic():
     assert first.public_id in REVIEWED_CONTEXT_WISDOM_PUBLIC_IDS
     assert second is not None
     assert second.public_id == first.public_id
+
+
+def test_daily_rotation_does_not_pin_the_first_decision_case(monkeypatch):
+    entries = [
+        SimpleNamespace(public_id="MW-CASE-SELLER-ONE-TAP-AWAY", case_status="pilot"),
+        SimpleNamespace(public_id="MW-SEED-TRUST-001", case_status=None),
+    ]
+    monday = datetime(2026, 11, 30, 12, tzinfo=timezone.utc)
+
+    monkeypatch.setattr(daily_insight_service, "_today_seed", lambda day=None: 1)
+    monkeypatch.setattr(
+        daily_insight_service,
+        "_reviewed_context_wisdom_is_due",
+        lambda day=None: False,
+    )
+
+    selected = _select_daily_market_wisdom_entry(entries, day=monday)
+
+    assert selected is not None
+    assert selected.public_id == "MW-SEED-TRUST-001"
 
 
 def test_every_governed_legacy_lesson_uses_beginner_copy_and_one_real_life_question():

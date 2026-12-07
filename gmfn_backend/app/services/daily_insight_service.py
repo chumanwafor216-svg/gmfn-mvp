@@ -1420,6 +1420,27 @@ def _select_reviewed_context_wisdom_entry(
     return reviewed_entries[target.date().toordinal() % len(reviewed_entries)]
 
 
+def _select_daily_market_wisdom_entry(
+    entries: Iterable[MarketWisdomEntry],
+    *,
+    day: Optional[datetime] = None,
+) -> Optional[MarketWisdomEntry]:
+    ordered_entries = sorted(
+        list(entries),
+        key=lambda entry: _safe_str(getattr(entry, "public_id", "")),
+    )
+    if not ordered_entries:
+        return None
+
+    if _reviewed_context_wisdom_is_due(day):
+        reviewed_entry = _select_reviewed_context_wisdom_entry(ordered_entries, day=day)
+        if reviewed_entry is not None:
+            return reviewed_entry
+
+    target_index = _today_seed(day) % len(ordered_entries)
+    return ordered_entries[target_index]
+
+
 def _legacy_daily_market_wisdom() -> Dict[str, str]:
     idx = _today_seed() % len(LEGACY_INSIGHTS)
     return {
@@ -2008,12 +2029,9 @@ def get_daily_market_wisdom(db: Optional[Session] = None) -> Dict[str, Any]:
     if not entries:
         return _legacy_daily_market_wisdom()
 
-    decision_case = next((item for item in entries if _safe_str(getattr(item, "case_status", None))), None)
-    entry = decision_case or (
-        _select_reviewed_context_wisdom_entry(entries)
-        if _reviewed_context_wisdom_is_due()
-        else None
-    ) or entries[_today_seed() % len(entries)]
+    entry = _select_daily_market_wisdom_entry(entries)
+    if entry is None:
+        return _legacy_daily_market_wisdom()
     public = public_market_wisdom_entry(entry)
     return {
         "date": _now().strftime("%Y-%m-%d"),
