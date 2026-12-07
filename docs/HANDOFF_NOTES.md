@@ -8999,3 +8999,12 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The floating launcher now uses the separate overlapping chat-bubble icon and opens the canonical `/app/chat` directory for the authoritative selected community. The AI Mentor and five-button navigation remain unchanged.
 - Reused the existing direct-chat consent/privacy controls and existing demand response media contracts for text, image/video/document/link attachments, and voice notes. Incoming `chat_id` notification links still select the exact conversation.
 - Validation: frontend `npm run build` passed (`tsc -b` and Vite, 361 modules); real-browser and physical-phone acceptance remain deferred as explicitly requested. Automatic WhatsApp delivery remains disabled.
+
+## 2026-12-07 - General Chat community picker and conversation polish
+
+- Replaced the Chat community header redirect with an inline picker populated only from listMyClans(). Selecting a community writes the existing global selected-clan state, updates the URL, and reloads the same authoritative member directory; no chat-specific community state was added.
+- Made request and accepted states explicit in the UI, including Sending, Request pending, and Active conversation labels. Existing accepted direct chats continue to open without sending a new consent request.
+- Elevated the existing Chat Controls actions (end, block, report) with truthful guidance. No unsupported mood, mute, or fake conversation controls were introduced because the repository has no corresponding API contract.
+- Added the existing GSN watermark component behind the conversation thread while preserving fixed-width left/right message alignment and the existing text, attachment, and voice-note composer.
+- Validation: frontend npm run build passed (tsc -b and Vite, 361 modules); git diff --check passed. Real-browser and physical-phone acceptance remain deferred by the founder. Automatic WhatsApp delivery remains disabled.
+- Release status: this change is ready for the established frontend-only release workflow after the final commit.
