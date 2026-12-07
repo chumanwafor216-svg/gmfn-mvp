@@ -65,6 +65,25 @@ def _send(client, request_id: int, text_value: str, key: str):
     )
 
 
+def _send_voice(client, request_id: int, key: str):
+    return client.post(
+        f"/demand-box/requests/{request_id}/responses",
+        data={
+            "payload_json": json.dumps(
+                {"text": "", "client_response_id": key, "show_sender_photo": False}
+            )
+        },
+        files={"audio": ("note.webm", b"voice-note", "audio/webm")},
+    )
+
+
+def _send_media(client, request_id: int):
+    return client.post(
+        f"/demand-box/requests/{request_id}/media",
+        data={"kind": "link", "link": "https://example.com/private-chat-media"},
+    )
+
+
 def test_general_chat_requires_consent_deduplicates_and_hides_private_thread(client, acting_user):
     _seed_users()
 
@@ -86,6 +105,8 @@ def test_general_chat_requires_consent_deduplicates_and_hides_private_thread(cli
 
     before_accept = _send(client, chat["id"], "Must not send yet", "chat-response-before-accept")
     assert before_accept.status_code == 409, before_accept.text
+    assert _send_voice(client, chat["id"], "chat-voice-before-accept").status_code == 409
+    assert _send_media(client, chat["id"]).status_code == 409
 
     acting_user(2)
     pending = client.get("/direct-chats")
@@ -155,6 +176,8 @@ def test_general_chat_decline_is_terminal_and_deduplicated(client, acting_user):
     assert declined.status_code == 200, declined.text
     assert declined.json()["status"] == "declined"
     assert _send(client, chat["id"], "Must not send after decline", "chat-decline-message-01").status_code == 409
+    assert _send_voice(client, chat["id"], "chat-decline-voice-01").status_code == 409
+    assert _send_media(client, chat["id"]).status_code == 409
 
     acting_user(1)
     assert _send(client, chat["id"], "Must not send from requester", "chat-decline-message-02").status_code == 409
@@ -241,6 +264,8 @@ def test_general_chat_moderation_and_message_notifications_are_private_and_consi
     assert blocked.status_code == 200, blocked.text
     assert blocked.json()["status"] == "blocked"
     assert _send(client, chat_id, "Must be blocked", "chat-safety-message-03").status_code == 409
+    assert _send_voice(client, chat_id, "chat-safety-voice-03").status_code == 409
+    assert _send_media(client, chat_id).status_code == 409
     assert client.post(
         "/direct-chats",
         json={"recipient_gmfn_id": "GMFN-U-CHATTWO", "client_request_id": "chat-safety-0002"},

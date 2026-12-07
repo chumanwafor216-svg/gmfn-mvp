@@ -65,6 +65,8 @@ type DemandResponsePanelProps = {
   isOwner: boolean;
   compact?: boolean;
   embedded?: boolean;
+  presentationMode?: "commercial" | "focused";
+  onPresenceChange?: (status: "typing" | "in_chat" | "offline" | "unavailable") => void;
   communityId?: number;
   preferredRecipientUserId?: number;
   preferredRecipientName?: string;
@@ -456,6 +458,8 @@ export default function DemandResponsePanel({
   isOwner,
   compact = false,
   embedded = false,
+  presentationMode = "commercial",
+  onPresenceChange,
   communityId = 0,
   preferredRecipientUserId = 0,
   preferredRecipientName = "Seller",
@@ -466,6 +470,7 @@ export default function DemandResponsePanel({
   openTradeRecords = false,
   onUnreadChanged,
 }: DemandResponsePanelProps) {
+  const focusedPresentation = presentationMode === "focused";
   const [rows, setRows] = useState<MarketplaceRequestResponseItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -821,6 +826,11 @@ export default function DemandResponsePanel({
       void publishActivity("offline");
     };
   }, [activePeerUserId, conversationAccess, requestId]);
+
+  useEffect(() => {
+    onPresenceChange?.(presenceStatus);
+  }, [onPresenceChange, presenceStatus]);
+
   const privateSellerUserId = isOwner ? recipientUserId : currentUserId;
   const sourceDemandResponse = visibleRows.find((row) => (
     Number(row.author_user_id || 0) === privateSellerUserId &&
@@ -841,7 +851,7 @@ export default function DemandResponsePanel({
     hasBuyerReply
   );
   const tradeContextAvailable =
-    listedTradeContextAvailable || unlistedTradeContextAvailable;
+    !focusedPresentation && (listedTradeContextAvailable || unlistedTradeContextAvailable);
 
   async function refreshProtectedTradeState(options: { interactive?: boolean } = {}) {
     const interactive = options.interactive === true;
@@ -1990,9 +2000,10 @@ export default function DemandResponsePanel({
     <div
       data-gsn-demand-private-replies="true"
       data-gsn-demand-conversation-access={conversationAccess}
+      data-gsn-demand-presentation={presentationMode}
       style={{
-        padding: embedded ? 0 : compact ? 12 : 14,
-        borderRadius: embedded ? 0 : compact ? 22 : 18,
+        padding: focusedPresentation ? 0 : embedded ? 0 : compact ? 12 : 14,
+        borderRadius: focusedPresentation ? 0 : embedded ? 0 : compact ? 22 : 18,
         border: embedded
           ? "none"
           : compact
@@ -2004,11 +2015,14 @@ export default function DemandResponsePanel({
             ? "linear-gradient(180deg, #F6FBFF 0%, #FFFFFF 100%)"
             : "#FFFFFF",
         boxShadow: embedded ? "none" : compact ? "0 10px 24px rgba(15,55,95,0.10)" : undefined,
-        display: "grid",
-        gap: embedded ? 9 : 12,
+        display: focusedPresentation ? "flex" : "grid",
+        flexDirection: focusedPresentation ? "column" : undefined,
+        minHeight: focusedPresentation ? 0 : undefined,
+        height: focusedPresentation ? "100%" : undefined,
+        gap: focusedPresentation ? 0 : embedded ? 9 : 12,
       }}
     >
-      {conversationAccess === "available" && compact ? (
+      {conversationAccess === "available" && compact && !focusedPresentation ? (
         <div
           data-gsn-demand-privacy-notice="compact"
           style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#587087", fontSize: 11, fontWeight: 850 }}
@@ -2017,7 +2031,7 @@ export default function DemandResponsePanel({
           Private conversation. Only the requester and this member can read or play it.
         </div>
       ) : null}
-      {conversationAccess === "available" && !compact ? <div>
+      {conversationAccess === "available" && !compact && !focusedPresentation ? <div>
         <div style={{ color: "#0B1F33", fontSize: 16, fontWeight: 950 }}>
           Listen & reply
         </div>
@@ -2026,7 +2040,7 @@ export default function DemandResponsePanel({
         </div>
       </div> : null}
 
-      {conversationAccess === "available" && isOwner && participantThreads.length > 0 ? (
+      {conversationAccess === "available" && !focusedPresentation && isOwner && participantThreads.length > 0 ? (
         <div data-gsn-demand-thread-list="true" style={{ display: "grid", gap: 7 }}>
           <div
             style={{
@@ -2174,7 +2188,7 @@ export default function DemandResponsePanel({
           </div>
         </div>
       ) : null}
-      {conversationAccess === "available" && isOwner && selectedParticipant ? (
+      {conversationAccess === "available" && !focusedPresentation && isOwner && selectedParticipant ? (
         <div
           data-gsn-demand-selected-thread="true"
           style={{ color: "#587087", fontSize: 11, fontWeight: 850 }}
@@ -2182,7 +2196,7 @@ export default function DemandResponsePanel({
           Conversation with {selectedParticipant.name}
         </div>
       ) : null}
-      {conversationAccess === "available" && activePeerUserId ? (
+      {conversationAccess === "available" && activePeerUserId && !focusedPresentation ? (
         <div
           data-gsn-demand-presence={presenceStatus}
           aria-live="polite"
@@ -2275,7 +2289,7 @@ export default function DemandResponsePanel({
         >
           Private replies are not available here. Request actions remain below.
         </div>
-      ) : isOwner && participantThreads.length > 0 && !selectedParticipant ? (
+      ) : !focusedPresentation && isOwner && participantThreads.length > 0 && !selectedParticipant ? (
         <div
           data-gsn-demand-conversation-picker="true"
           style={{
@@ -2309,12 +2323,15 @@ export default function DemandResponsePanel({
           style={{
             position: "relative",
             isolation: "isolate",
-            maxHeight: compact ? 420 : 520,
+            maxHeight: focusedPresentation ? "none" : compact ? 420 : 520,
+            height: focusedPresentation ? "100%" : undefined,
+            minHeight: focusedPresentation ? 0 : undefined,
+            flex: focusedPresentation ? "1 1 auto" : undefined,
             overflowY: "auto",
             overscrollBehavior: "contain",
             padding: compact ? "14px 10px" : 14,
-            borderRadius: 18,
-            border: "1px solid rgba(42,91,68,0.15)",
+            borderRadius: focusedPresentation ? 0 : 18,
+            border: focusedPresentation ? "none" : "1px solid rgba(42,91,68,0.15)",
             backgroundColor: "#EAF2EB",
             backgroundImage:
               "radial-gradient(circle at 18px 18px, rgba(11,79,168,0.035) 0 2px, transparent 2.5px), radial-gradient(circle at 38px 40px, rgba(172,125,29,0.045) 0 2px, transparent 2.5px)",
@@ -2627,8 +2644,8 @@ export default function DemandResponsePanel({
           data-gsn-demand-conversation="whatsapp-like"
           style={{
             padding: "18px 14px",
-            borderRadius: 18,
-            border: "1px solid rgba(42,91,68,0.15)",
+            borderRadius: focusedPresentation ? 0 : 18,
+            border: focusedPresentation ? "none" : "1px solid rgba(42,91,68,0.15)",
             background: "#EAF2EB",
             color: "#536A81",
             fontSize: 12,
@@ -2647,13 +2664,13 @@ export default function DemandResponsePanel({
         <div
           data-gsn-demand-reply-composer="true"
           style={{
-            padding: compact ? 9 : 12,
-            borderRadius: 18,
-            border: "1px solid rgba(13,95,168,0.12)",
+            padding: focusedPresentation ? "10px 12px calc(10px + env(safe-area-inset-bottom, 0px))" : compact ? 9 : 12,
+            borderRadius: focusedPresentation ? 0 : 18,
+            border: focusedPresentation ? "none" : "1px solid rgba(13,95,168,0.12)",
             background: "#F8FBFF",
             display: "grid",
             gap: 8,
-            position: "sticky",
+            position: focusedPresentation ? "relative" : "sticky",
             bottom: 0,
             zIndex: 2,
           }}
@@ -3023,7 +3040,7 @@ export default function DemandResponsePanel({
               Recording continues here. Tap Stop before sending.
             </div>
           ) : null}
-          {!isOwner ? (
+          {!isOwner && !focusedPresentation ? (
             <details data-gsn-demand-preset-messages="collapsed" style={{ minWidth: 0 }}>
               <StableDisclosureSummary
                 debugId={`demand-box.response.${requestId}.preset-messages`}

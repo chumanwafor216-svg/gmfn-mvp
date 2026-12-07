@@ -9052,3 +9052,9 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Added `test_daily_rotation_does_not_pin_the_first_decision_case` to protect the regression.
 - Validation passed: `31` focused Market Wisdom backend tests, Python syntax compilation, and `git diff --check`.
 - Scope is local only. No database migration, push, main promotion, Render deployment, or live acceptance was performed.
+## 2026-12-07 - General Chat focused conversation correction (local, not deployed)
+- Reused `DemandResponsePanel` as the shared messaging surface and added a presentation-only `focused` mode; commercial DemandBox/Protected Sales mode remains the default.
+- General Chat now opens an accepted chat by exact `chat_id` in a full-height one-person conversation shell with back-to-My-Chats, Chat Controls, profile/status header, fixed shared composer, attachments, voice notes, emoji, read state, watermark, and no global floating controls over the conversation.
+- Pending, declined, and blocked requests remain in the My Chats list and cannot enter the focused message surface; the backend consent gate covers text, media, and voice-note endpoints.
+- Validation: `python -m pytest tests/test_general_chat.py -q` passed 8 tests; `npm run build` passed; focused source audit passed 16 checks; `git diff --check` passed.
+- Not pushed, promoted, or deployed. Founder-owned physical two-phone acceptance remains outstanding; do not claim full acceptance or live release status until that test is completed.

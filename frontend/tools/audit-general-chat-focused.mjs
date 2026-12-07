@@ -1,0 +1,35 @@
+/* global console, process */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const root = process.cwd();
+const read = (relative) => readFileSync(join(root, relative), "utf8");
+const page = read("src/pages/GeneralChatPage.tsx");
+const panel = read("src/components/DemandResponsePanel.tsx");
+const layout = read("src/layout/AppLayout.tsx");
+
+const checks = [
+  [page.includes('data-gsn-general-chat-focused="true"'), "General Chat has a dedicated focused-conversation shell"],
+  [page.includes('presentationMode="focused"'), "General Chat consumes the shared panel in focused mode"],
+  [page.includes('Back to My Chats'), "Focused chat has an explicit return to My Chats"],
+  [page.includes('data-gsn-general-chat-controls="true"'), "Chat controls are behind the focused three-dot menu"],
+  [page.includes('onPresenceChange={setPresenceStatus}'), "Presence is rendered in the focused header"],
+  [panel.includes('presentationMode?: "commercial" | "focused"'), "Shared panel exposes a presentation-only mode"],
+  [panel.includes('!focusedPresentation && (listedTradeContextAvailable || unlistedTradeContextAvailable)'), "Focused General Chat cannot infer commercial context from ordinary messages"],
+  [panel.includes('!focusedPresentation && isOwner && participantThreads.length > 0'), "Focused General Chat hides commercial thread selection"],
+  [panel.includes('{!isOwner && !focusedPresentation ? ('), "Focused General Chat hides DemandBox preset responses"],
+  [panel.includes('data-gsn-demand-presentation={presentationMode}'), "Shared panel exposes its presentation mode for route audits"],
+  [panel.includes('<GsnFaintWatermarkField variant="panel" />'), "Shared conversation retains the GSN watermark"],
+  [panel.includes('aria-label="Add attachment"') && panel.includes('<VoiceNoteRecorder'), "Shared composer keeps attachments and voice recording"],
+  [layout.includes('const isFocusedGeneralChat') && layout.includes('{!isFocusedGeneralChat ? <GsnPersonalAssistant'), "Global floating controls are hidden in focused chat"],
+  [layout.includes('{!isFocusedGeneralChat ? <GeneralChatFloatingButton'), "General Chat launcher is hidden in focused chat"],
+  [panel.includes('presentationMode = "commercial"'), "DemandBox remains commercial by default"],
+  [panel.includes('data-gsn-demand-trade-steps'), "Protected Sales trade controls remain in the shared commercial panel"],
+];
+
+const failures = checks.filter(([passed]) => !passed).map(([, label]) => label);
+if (failures.length) {
+  console.error(`General Chat focused audit failed: ${failures.join("; ")}`);
+  process.exit(1);
+}
+console.log(`General Chat focused audit passed (${checks.length} checks).`);
