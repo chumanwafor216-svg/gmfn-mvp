@@ -361,7 +361,12 @@ def test_general_chat_does_not_change_demandbox_unread_behavior(client, acting_u
 
 
 def test_direct_chat_requires_authentication(client):
-    response = client.get("/direct-chats")
+    existing_overrides = app.dependency_overrides.copy()
+    app.dependency_overrides.clear()
+    try:
+        response = client.get("/direct-chats")
+    finally:
+        app.dependency_overrides.update(existing_overrides)
     assert response.status_code in {401, 403}
 
 
