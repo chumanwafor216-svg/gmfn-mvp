@@ -1,309 +1,86 @@
-import React, { useEffect, useMemo, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import AudioWavePlayer from "../components/AudioWavePlayer";
 import PageTopNav from "../components/PageTopNav";
+import ProtectedDemandMedia from "../components/ProtectedDemandMedia";
+import UnifiedVoiceTextComposer from "../components/UnifiedVoiceTextComposer";
+import { GsnLegacyIcon } from "../components/GsnLegacyIcon";
 import {
-  acceptDirectChat,
-  blockDirectChat,
-  createDirectChat,
-  createMarketplaceRequestResponse,
-  declineDirectChat,
-  listDirectChats,
-  listMarketplaceRequestResponses,
-  markMarketplaceRequestResponsesRead,
-  reportDirectChat,
-  terminateDirectChat,
-  type DirectChatItem,
-  type MarketplaceRequestResponseItem,
+  acceptDirectChat, blockDirectChat, createDirectChat, createDemandMediaAttachment,
+  createMarketplaceRequestResponse, declineDirectChat, fetchDemandAudioBlob,
+  getCurrentClan, getMarketplaceShopDirectory, getSelectedClanId, getStoredGmfnId, listClanMembers,
+  listDirectChats, listMarketplaceRequestResponses, listMyClans,
+  markMarketplaceRequestResponsesRead, reportDirectChat, terminateDirectChat,
+  type DirectChatItem, type MarketplaceRequestAttachmentItem, type MarketplaceRequestResponseItem,
 } from "../lib/api";
+import { APP_ROUTES } from "../lib/appRoutes";
+import { publicShopSharePath } from "../lib/publicLinks";
 
-const page: React.CSSProperties = {
-  minHeight: "100%",
-  padding: "18px 16px 100px",
-  background: "linear-gradient(180deg, #061525 0%, #0b2740 52%, #eef5fb 52%, #f8fbff 100%)",
-};
-
-const card: React.CSSProperties = {
-  borderRadius: 24,
-  padding: 18,
-  background: "#ffffff",
-  border: "1px solid rgba(107, 174, 222, 0.38)",
-  boxShadow: "0 16px 34px rgba(2, 24, 45, 0.16)",
-};
-
-function makeClientId(): string {
-  try {
-    return crypto.randomUUID();
-  } catch {
-    return `chat-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  }
+const page: React.CSSProperties = { minHeight: "100%", padding: "18px 16px 100px", background: "linear-gradient(180deg,#061525 0%,#0b2740 17%,#eef5fb 17%,#f8fbff 100%)" };
+const card: React.CSSProperties = { borderRadius: 24, padding: 16, background: "#fff", border: "1px solid rgba(107,174,222,.38)", boxShadow: "0 16px 34px rgba(2,24,45,.12)" };
+type DirectoryMember = { name: string; gmfnId: string; userId: number; active: boolean; shopTo: string; profileImageUrl: string };
+function makeClientId() { try { return crypto.randomUUID(); } catch { return `chat-${Date.now()}-${Math.random().toString(36).slice(2)}`; } }
+function normalizeGsnId(value: unknown) { const raw = String(value || "").trim().toUpperCase(); return raw.startsWith("GSN-") ? `GMFN-${raw.slice(4)}` : raw; }
+function rowsOf(input: any): any[] { return Array.isArray(input) ? input : Array.isArray(input?.items) ? input.items : []; }
+function memberName(row: any) { return String(row?.display_name || row?.nickname || [row?.first_name, row?.surname].filter(Boolean).join(" ") || "GSN member").trim(); }
+function initials(name: string) { const parts = name.trim().split(/\s+/).filter(Boolean); return `${parts[0]?.[0] || "G"}${parts.length > 1 ? parts[parts.length - 1]?.[0] || "S" : ""}`.toUpperCase().slice(0, 2); }
+function ChatBubbleIcon({ size = 28 }: { size?: number }) { return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 32 32" fill="none"><path d="M5.5 7.5h14a5 5 0 0 1 5 5v5a5 5 0 0 1-5 5h-7.8l-4.9 3v-3.8a5 5 0 0 1-6.3-4.8v-4.4a5 5 0 0 1 5-5Z" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round"/><path d="M14.5 8.5v-1a4 4 0 0 1 4-4h7a4 4 0 0 1 4 4v3.4a4 4 0 0 1-2.3 3.6v3.2l-3.1-2.2" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/><circle cx="13" cy="15" r="1.2" fill="currentColor"/><circle cx="17" cy="15" r="1.2" fill="currentColor"/></svg>; }
+function SearchIcon() { return <svg aria-hidden="true" width="27" height="27" viewBox="0 0 32 32" fill="none"><circle cx="13.5" cy="13.5" r="8.5" stroke="currentColor" strokeWidth="2.5"/><path d="m20 20 7 7" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/></svg>; }
+function ChatAudio({ item }: { item: MarketplaceRequestResponseItem }) {
+  const [source, setSource] = useState(""); const [loading, setLoading] = useState(false); const [error, setError] = useState("");
+  useEffect(() => () => { if (source) URL.revokeObjectURL(source); }, [source]);
+  async function loadAudio() { if (!item.audio_attachment_id) return; setLoading(true); setError(""); try { const blob = await fetchDemandAudioBlob(item.audio_attachment_id); setSource(URL.createObjectURL(blob)); } catch (cause) { setError(String((cause as any)?.message || "Voice note unavailable.")); } finally { setLoading(false); } }
+  if (item.audio_deleted_at) return <span style={{ color: "#64748b", fontSize: 12 }}>Voice note removed</span>;
+  return <div style={{ minWidth: 220 }}><AudioWavePlayer src={source} durationSeconds={item.audio_duration_seconds} loading={loading} onRequestSource={loadAudio} onPlaybackError={setError} debugId={`general-chat.message.${item.id}.audio`} compact />{error ? <span style={{ color: "#9a2d2d", fontSize: 11 }}>{error}</span> : null}</div>;
 }
 
-function normalizeGsnId(value: unknown): string {
-  const raw = String(value || "").trim().toUpperCase();
-  if (!raw) return "";
-  return raw.startsWith("GSN-") ? `GMFN-${raw.slice(4)}` : raw;
-}
 export default function GeneralChatPage() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const requestedClanId = useMemo(() => {
-    const value = new URLSearchParams(location.search).get("clan_id");
-    const parsed = Number(value);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-  }, [location.search]);
-  const requestedChatId = useMemo(() => {
-    const value = new URLSearchParams(location.search).get("chat_id");
-    const parsed = Number(value);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-  }, [location.search]);
+  const location = useLocation(); const navigate = useNavigate();
+  const requestedClanId = useMemo(() => { const value = Number(new URLSearchParams(location.search).get("clan_id")); return Number.isFinite(value) && value > 0 ? value : null; }, [location.search]);
+  const requestedChatId = useMemo(() => { const value = Number(new URLSearchParams(location.search).get("chat_id")); return Number.isFinite(value) && value > 0 ? value : null; }, [location.search]);
   const requestedMemberGmfnId = useMemo(() => normalizeGsnId(new URLSearchParams(location.search).get("member_gmfn_id")), [location.search]);
-  const [chats, setChats] = useState<DirectChatItem[]>([]);
-  const [selectedId, setSelectedId] = useState<number | null>(requestedChatId);
-  const [messages, setMessages] = useState<MarketplaceRequestResponseItem[]>([]);
-  const [gmfnId, setGmfnId] = useState("");
-  const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const memberLaunchRef = React.useRef("");
+  const selectedCommunityId = requestedClanId || getSelectedClanId() || 0;
+  const currentGmfnId = normalizeGsnId(getStoredGmfnId());
+  const [communityName, setCommunityName] = useState(""); const [members, setMembers] = useState<DirectoryMember[]>([]); const [search, setSearch] = useState(""); const [selectedMemberKey, setSelectedMemberKey] = useState("");
+  const [tab, setTab] = useState<"members" | "chats">(requestedChatId || requestedMemberGmfnId ? "chats" : "members"); const [globalIdOpen, setGlobalIdOpen] = useState(false);
+  const [chats, setChats] = useState<DirectChatItem[]>([]); const [selectedId, setSelectedId] = useState<number | null>(requestedChatId); const [messages, setMessages] = useState<MarketplaceRequestResponseItem[]>([]);
+  const [gmfnId, setGmfnId] = useState(""); const [message, setMessage] = useState(""); const [voiceFile, setVoiceFile] = useState<File | null>(null); const [mediaFile, setMediaFile] = useState<File | null>(null); const [mediaLink, setMediaLink] = useState(""); const [mediaKind, setMediaKind] = useState<"image" | "video" | "document">("image"); const [voiceRecording, setVoiceRecording] = useState(false); const [attachmentsOpen, setAttachmentsOpen] = useState(false);
+  const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [notice, setNotice] = useState(""); const memberLaunchRef = React.useRef("");
+  const selected = chats.find((chat) => chat.id === selectedId) || null; const selectedMember = members.find((member) => `${member.userId}-${member.gmfnId}` === selectedMemberKey) || null; const filteredMembers = useMemo(() => members.filter((member) => member.name.toLowerCase().includes(search.trim().toLowerCase())), [members, search]); const unreadChats = chats.filter((chat) => chat.status === "pending" && chat.role === "recipient").length;
 
-  const selected = chats.find((chat) => chat.id === selectedId) || null;
-
-  async function refreshChats(preferredId?: number | null) {
-    const next = await listDirectChats();
-    setChats(next);
-    const target = preferredId ?? selectedId ?? requestedChatId;
-    if (target && next.some((chat) => chat.id === target)) {
-      setSelectedId(target);
-    } else if (!selectedId && next[0]) {
-      setSelectedId(next[0].id);
-    }
-    return next;
-  }
-
-  async function refreshMessages(chat: DirectChatItem) {
-    if (chat.status !== "accepted") {
-      setMessages([]);
-      return;
-    }
-    const next = await listMarketplaceRequestResponses(chat.id);
-    setMessages(next);
-    await markMarketplaceRequestResponsesRead(chat.id, chat.peer_user_id);
-  }
-
+  async function refreshChats(preferredId?: number | null) { const next = await listDirectChats(); setChats(next); const target = preferredId ?? selectedId ?? requestedChatId; if (target && next.some((chat) => chat.id === target)) setSelectedId(target); else if (!selectedId && next[0]) setSelectedId(next[0].id); return next; }
+  async function refreshMessages(chat: DirectChatItem) { if (chat.status !== "accepted") { setMessages([]); return; } const next = await listMarketplaceRequestResponses(chat.id); setMessages(next); await markMarketplaceRequestResponsesRead(chat.id, chat.peer_user_id); }
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError("");
-    (async () => {
-      try {
-        let next = await listDirectChats();
-        if (!active) return;
-        let target = requestedChatId && next.some((chat) => chat.id === requestedChatId) ? requestedChatId : null;
-        if (!target && requestedMemberGmfnId) {
-          const existing = next.find((chat) => normalizeGsnId(chat.peer_gmfn_id) === requestedMemberGmfnId);
-          if (existing) {
-            target = existing.id;
-          } else {
-            const launchKey = `${requestedClanId}:${requestedMemberGmfnId}`;
-            if (memberLaunchRef.current !== launchKey) {
-              memberLaunchRef.current = launchKey;
-              try {
-                const created = await createDirectChat({ recipient_gmfn_id: requestedMemberGmfnId, clan_id: requestedClanId, client_request_id: makeClientId() });
-                target = created.id;
-                next = await listDirectChats();
-                if (active) setNotice(created.status === "pending" ? "Chat request sent. The other member must accept it first." : "Chat opened.");
-              } catch (cause) {
-                memberLaunchRef.current = "";
-                throw cause;
-              }
-            }
-          }
-        }
-        if (!target) target = next[0]?.id ?? null;
-        setChats(next);
-        setSelectedId(target);
-      } catch (cause) {
-        if (active) setError(String((cause as any)?.message || cause || "Could not load chats."));
-      } finally {
-        if (active) setLoading(false);
+    let active = true; setLoading(true); setError("");
+    (async () => { try {
+      if (!selectedCommunityId) { setCommunityName(""); setMembers([]); }
+      else {
+        const [clansResult, currentClanResult, memberResult, shopResult] = await Promise.all([listMyClans().catch(() => ({ items: [] })), getCurrentClan().catch(() => null), listClanMembers(selectedCommunityId, { limit: 50 }).catch(() => ({ items: [] })), getMarketplaceShopDirectory({ clan_id: selectedCommunityId, limit: 50 }).catch(() => ({ items: [] }))]);
+        const clanRows = rowsOf(clansResult); const clan = clanRows.find((row) => Number(row?.id || row?.clan_id || 0) === selectedCommunityId) || (Number(currentClanResult?.id || currentClanResult?.clan_id || 0) === selectedCommunityId ? currentClanResult : null); setCommunityName(String(clan?.name || clan?.community_name || clan?.clan_name || "Selected community"));
+        const shopRows = rowsOf(shopResult); const nextMembers = rowsOf(memberResult).map((row) => { const name = memberName(row); const gmfn = normalizeGsnId(row?.gmfn_id || row?.gmfnId); const userId = Number(row?.user_id || row?.id || 0); const shop = shopRows.find((item) => (userId > 0 && Number(item?.owner_user_id || item?.user_id || 0) === userId) || (gmfn && normalizeGsnId(item?.gmfn_id) === gmfn)); return { name, gmfnId: gmfn, userId, active: String(row?.membership_status || "active").toLowerCase() === "active", shopTo: shop && gmfn ? publicShopSharePath({ gmfnId: gmfn, clanId: selectedCommunityId }) : "", profileImageUrl: String(row?.profile_image_url || row?.profile_photo_url || row?.avatar_url || "") }; }).sort((a, b) => a.name.localeCompare(b.name)); if (active) setMembers(nextMembers);
       }
-    })();
+      let next = await listDirectChats(); if (!active) return; let target = requestedChatId && next.some((chat) => chat.id === requestedChatId) ? requestedChatId : null;
+      if (!target && requestedMemberGmfnId) { const existing = next.find((chat) => normalizeGsnId(chat.peer_gmfn_id) === requestedMemberGmfnId); if (existing) target = existing.id; else { const launchKey = `${selectedCommunityId}:${requestedMemberGmfnId}`; if (memberLaunchRef.current !== launchKey) { memberLaunchRef.current = launchKey; try { const created = await createDirectChat({ recipient_gmfn_id: requestedMemberGmfnId, clan_id: selectedCommunityId || null, client_request_id: makeClientId() }); target = created.id; next = await listDirectChats(); if (active) setNotice(created.status === "pending" ? "Chat request sent. The other member must accept it first." : "Chat opened."); } catch (cause) { memberLaunchRef.current = ""; throw cause; } } } }
+      if (!target) target = next[0]?.id ?? null; setChats(next); setSelectedId(target);
+    } catch (cause) { if (active) setError(String((cause as any)?.message || cause || "Could not load General Chat.")); } finally { if (active) setLoading(false); } })();
     return () => { active = false; };
-  }, [requestedChatId, requestedClanId, requestedMemberGmfnId]);
-  useEffect(() => {
-    if (!selected) {
-      setMessages([]);
-      return;
-    }
-    refreshMessages(selected).catch((cause) => setError(String((cause as any)?.message || cause || "Could not load messages.")));
-  }, [selected?.id, selected?.status]);
+  }, [selectedCommunityId, requestedChatId, requestedMemberGmfnId]);
+  useEffect(() => { if (!selected) { setMessages([]); return; } refreshMessages(selected).catch((cause) => setError(String((cause as any)?.message || cause || "Could not load messages."))); }, [selected?.id, selected?.status]);
 
-  async function startChat(event: React.FormEvent) {
-    event.preventDefault();
-    const target = gmfnId.trim();
-    if (!target) return;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const chat = await createDirectChat({ recipient_gmfn_id: target, clan_id: requestedClanId, client_request_id: makeClientId() });
-      setGmfnId("");
-      await refreshChats(chat.id);
-      setNotice(chat.status === "pending" ? "Chat request sent. The other member must accept it first." : "Chat opened.");
-    } catch (cause) {
-      setError(String((cause as any)?.message || cause || "Could not start the chat."));
-    } finally {
-      setBusy(false);
-    }
-  }
+  async function startChat(event: React.FormEvent) { event.preventDefault(); if (!gmfnId.trim()) return; setBusy(true); setError(""); setNotice(""); try { const chat = await createDirectChat({ recipient_gmfn_id: gmfnId.trim(), clan_id: selectedCommunityId || null, client_request_id: makeClientId() }); setGmfnId(""); setTab("chats"); await refreshChats(chat.id); setNotice(chat.status === "pending" ? "Chat request sent. The other member must accept it first." : "Chat opened."); } catch (cause) { setError(String((cause as any)?.message || cause || "Could not start the chat.")); } finally { setBusy(false); } }
+  async function decideChat(chat: DirectChatItem, decision: "accept" | "decline") { setBusy(true); setError(""); try { const next = decision === "accept" ? await acceptDirectChat(chat.id) : await declineDirectChat(chat.id); await refreshChats(next.id); setNotice(decision === "accept" ? "Chat accepted. You can now message each other." : "Chat request declined."); } catch (cause) { setError(String((cause as any)?.message || cause || "Could not update the chat request.")); } finally { setBusy(false); } }
+  async function moderateChat(chat: DirectChatItem, action: "block" | "report" | "terminate") { if (action !== "report" && !window.confirm(action === "block" ? "Block this member? They will not be able to continue this chat." : "End this conversation?")) return; setBusy(true); setError(""); try { if (action === "report") { await reportDirectChat(chat.id, window.prompt("What should GSN review?", "Unwanted or unsafe contact") || "No reason supplied"); setNotice("Report sent to GSN for review."); } else { const next = action === "block" ? await blockDirectChat(chat.id) : await terminateDirectChat(chat.id); await refreshChats(next.id); setNotice(action === "block" ? "This chat is blocked." : "This conversation has ended."); } } catch (cause) { setError(String((cause as any)?.message || cause || "Could not update this chat.")); } finally { setBusy(false); } }
+  async function sendMessage() { if (!selected || selected.status !== "accepted" || voiceRecording || (!message.trim() && !voiceFile && !mediaFile && !mediaLink.trim())) return; setBusy(true); setError(""); try { const created = await createMarketplaceRequestResponse(selected.id, { text: message.trim() || (mediaFile || mediaLink.trim() ? "Attachment" : undefined), client_response_id: makeClientId() }, voiceFile); if (mediaFile || mediaLink.trim()) await createDemandMediaAttachment("response", created.id, { kind: mediaLink.trim() ? "link" : mediaKind, file: mediaFile, link: mediaLink.trim() || undefined }); setMessage(""); setVoiceFile(null); setMediaFile(null); setMediaLink(""); setAttachmentsOpen(false); await refreshMessages(selected); } catch (cause) { setError(String((cause as any)?.message || cause || "Could not send the message.")); } finally { setBusy(false); } }
 
-  async function decideChat(chat: DirectChatItem, decision: "accept" | "decline") {
-    setBusy(true);
-    setError("");
-    try {
-      const next = decision === "accept" ? await acceptDirectChat(chat.id) : await declineDirectChat(chat.id);
-      await refreshChats(next.id);
-      setNotice(decision === "accept" ? "Chat accepted. You can now message each other." : "Chat request declined.");
-    } catch (cause) {
-      setError(String((cause as any)?.message || cause || "Could not update the chat request."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function moderateChat(chat: DirectChatItem, action: "block" | "report" | "terminate") {
-    if (action !== "report" && !window.confirm(action === "block" ? "Block this member? They will not be able to continue this chat." : "End this conversation?")) return;
-    setBusy(true);
-    setError("");
-    try {
-      if (action === "report") {
-        const reason = window.prompt("What should GSN review?", "Unwanted or unsafe contact") || "No reason supplied";
-        await reportDirectChat(chat.id, reason);
-        setNotice("Report sent to GSN for review.");
-      } else {
-        const next = action === "block" ? await blockDirectChat(chat.id) : await terminateDirectChat(chat.id);
-        await refreshChats(next.id);
-        setNotice(action === "block" ? "This chat is blocked." : "This conversation has ended.");
-      }
-    } catch (cause) {
-      setError(String((cause as any)?.message || cause || "Could not update this chat."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function sendMessage(event: React.FormEvent) {
-    event.preventDefault();
-    if (!selected || selected.status !== "accepted" || !message.trim()) return;
-    setBusy(true);
-    setError("");
-    try {
-      await createMarketplaceRequestResponse(selected.id, {
-        text: message.trim(),
-        client_response_id: makeClientId(),
-      });
-      setMessage("");
-      await refreshMessages(selected);
-    } catch (cause) {
-      setError(String((cause as any)?.message || cause || "Could not send the message."));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <main style={page}>
-      <PageTopNav
-        sectionLabel="GSN chat"
-        title="Private chat"
-        subtitle="Talk to a GSN member without starting a sale."
-        homeTo="/app/dashboard"
-        homeLabel="Dashboard"
-        backTo="/app/community"
-        backLabel="Community"
-      />
-
-      <section style={{ ...card, marginTop: 16 }}>
-        <h2 style={{ margin: 0, color: "#112b4a", fontSize: 22 }}>Start a private chat</h2>
-        <p style={{ color: "#52677f", lineHeight: 1.55, margin: "8px 0 14px" }}>
-          Find an active member by name in the community directory, or use an exact GSN ID to contact someone outside the selected community. They must accept before either person can send messages.
-        </p>
-        <form onSubmit={startChat} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <input
-            value={gmfnId}
-            onChange={(event) => setGmfnId(event.target.value)}
-            placeholder="Enter an exact GSN ID"
-            aria-label="GSN ID"
-            style={{ flex: "1 1 220px", minHeight: 48, borderRadius: 14, border: "1px solid #b9d0e4", padding: "0 14px", fontSize: 16 }}
-          />
-          <button type="submit" disabled={busy || !gmfnId.trim()} style={{ minHeight: 48, border: 0, borderRadius: 14, padding: "0 18px", background: "#135fc5", color: "white", fontWeight: 800 }}>
-            Send request
-          </button>
-        </form>
-      </section>
-
-      {(error || notice) && (
-        <div role={error ? "alert" : "status"} style={{ ...card, marginTop: 12, color: error ? "#9a2d2d" : "#145b43", background: error ? "#fff1f1" : "#effbf5" }}>
-          {error || notice}
-        </div>
-      )}
-
-      <section style={{ ...card, marginTop: 16 }}>
-        <h2 style={{ margin: 0, color: "#112b4a", fontSize: 22 }}>Your chats</h2>
-        {loading ? <p>Loading chats...</p> : chats.length === 0 ? <p style={{ color: "#52677f" }}>No private chats yet.</p> : (
-          <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
-            {chats.map((chat) => (
-              <button key={chat.id} type="button" onClick={() => { setSelectedId(chat.id); navigate(`/app/chat?chat_id=${chat.id}`); }} style={{ textAlign: "left", borderRadius: 16, border: chat.id === selectedId ? "2px solid #135fc5" : "1px solid #c9dbea", background: "#f7fbff", padding: 14 }}>
-                <strong style={{ color: "#112b4a" }}>{chat.peer_display_name}</strong>
-                <span style={{ display: "block", color: "#61758b", marginTop: 4 }}>{chat.peer_gmfn_id || "GSN member"} - {chat.status}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {selected && (
-        <section style={{ ...card, marginTop: 16 }}>
-          <h2 style={{ margin: 0, color: "#112b4a", fontSize: 22 }}>{selected.peer_display_name}</h2>
-          {selected.status === "pending" && selected.role === "recipient" && (
-            <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-              <button type="button" disabled={busy} onClick={() => decideChat(selected, "accept")} style={{ border: 0, borderRadius: 12, padding: "12px 16px", background: "#16804f", color: "white", fontWeight: 800 }}>Accept</button>
-              <button type="button" disabled={busy} onClick={() => decideChat(selected, "decline")} style={{ border: "1px solid #c4d2df", borderRadius: 12, padding: "12px 16px", background: "white", color: "#314b64", fontWeight: 800 }}>Decline</button>
-            </div>
-          )}
-          {selected.status === "pending" && selected.role === "sender" && <p style={{ color: "#52677f" }}>Waiting for this member to accept your request.</p>}
-          {selected.status === "declined" && <p style={{ color: "#9a2d2d" }}>This chat request was declined.</p>}
-          {selected.status === "blocked" && <p style={{ color: "#9a2d2d" }}>This chat is blocked. No more messages can be sent.</p>}
-          {selected.status === "terminated" && <p style={{ color: "#52677f" }}>This conversation has ended.</p>}
-          <details style={{ marginTop: 14 }}>
-            <summary style={{ cursor: "pointer", color: "#52677f", fontWeight: 750 }}>Chat controls</summary>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-              {selected.status !== "terminated" && <button type="button" disabled={busy} onClick={() => moderateChat(selected, "terminate")} style={{ border: "1px solid #c4d2df", borderRadius: 12, padding: "10px 12px", background: "white", color: "#314b64", fontWeight: 750 }}>End chat</button>}
-              {selected.status !== "blocked" && selected.status !== "terminated" && <button type="button" disabled={busy} onClick={() => moderateChat(selected, "block")} style={{ border: "1px solid #e7b6b6", borderRadius: 12, padding: "10px 12px", background: "#fff7f7", color: "#9a2d2d", fontWeight: 750 }}>Block</button>}
-              <button type="button" disabled={busy} onClick={() => moderateChat(selected, "report")} style={{ border: "1px solid #e7b6b6", borderRadius: 12, padding: "10px 12px", background: "#fff7f7", color: "#9a2d2d", fontWeight: 750 }}>Report</button>
-            </div>
-          </details>
-          {selected.status === "accepted" && (
-            <>
-              <div style={{ display: "grid", gap: 8, margin: "14px 0", maxHeight: 360, overflowY: "auto" }}>
-                {messages.length === 0 ? <p style={{ color: "#52677f" }}>No messages yet. Say hello.</p> : messages.map((item) => (
-                  <div key={item.id} style={{ display: "flex", width: "100%", minWidth: 0, justifyContent: item.is_mine ? "flex-end" : "flex-start" }}>
-                    <div style={{ minWidth: 0, maxWidth: "88%", padding: "10px 13px", borderRadius: 16, background: item.is_mine ? "#dceeff" : "#f1f5f9", color: "#18324c", overflowWrap: "anywhere" }}>
-                      {item.text || "Voice or attachment"}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <form onSubmit={sendMessage} style={{ display: "flex", gap: 8 }}>
-                <input value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Write a message" aria-label="Message" style={{ flex: 1, minHeight: 48, borderRadius: 14, border: "1px solid #b9d0e4", padding: "0 14px", fontSize: 16 }} />
-                <button type="submit" disabled={busy || !message.trim()} style={{ minHeight: 48, border: 0, borderRadius: 14, padding: "0 18px", background: "#135fc5", color: "white", fontWeight: 800 }}>Send</button>
-              </form>
-            </>
-          )}
-        </section>
-      )}
-    </main>
-  );
+  return <main style={page}>
+    <PageTopNav sectionLabel="GSN" title="Chat" subtitle="Private community conversations, kept safe and consent-protected." homeTo="/app/dashboard" homeLabel="Dashboard" backTo="/app/community" backLabel="Community" />
+    <section style={{ ...card, marginTop: 16, padding: 10 }}><button type="button" onClick={() => navigate(APP_ROUTES.COMMUNITY)} aria-label="Choose a community" style={{ width: "100%", minHeight: 60, display: "grid", gridTemplateColumns: "42px minmax(0,1fr) 28px", alignItems: "center", gap: 10, border: 0, borderRadius: 18, background: "linear-gradient(180deg,#f9fcff,#eef6ff)", color: "#112b4a", textAlign: "left", padding: "8px 12px", cursor: "pointer" }}><span style={{ fontSize: 30, lineHeight: 1, color: "#0b4fa8" }}>‹</span><span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}><GsnLegacyIcon name="community" size={30} decorative /><strong style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 19 }}>{communityName || "Choose a community"}</strong></span><span aria-hidden="true" style={{ fontSize: 28, lineHeight: 1 }}>⌄</span></button></section>
+    {!selectedCommunityId ? <section style={{ ...card, marginTop: 12 }}><strong style={{ color: "#112b4a", fontSize: 19 }}>Choose your community first</strong><p style={{ color: "#52677f", lineHeight: 1.5, margin: "7px 0 12px" }}>General Chat uses the community already selected in GSN. Choose one through Community Home to see its members.</p><button type="button" onClick={() => navigate(APP_ROUTES.COMMUNITY)} style={{ border: 0, borderRadius: 13, padding: "12px 16px", background: "#135fc5", color: "#fff", fontWeight: 850 }}>Choose a community</button></section> : null}
+    {selectedCommunityId ? <section style={{ ...card, marginTop: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, padding: 4, borderRadius: 16, background: "#eff5fb" }}><button type="button" onClick={() => setTab("members")} aria-pressed={tab === "members"} style={{ minHeight: 52, border: 0, borderRadius: 13, background: tab === "members" ? "#1466d0" : "transparent", color: tab === "members" ? "#fff" : "#112b4a", fontWeight: 900, fontSize: 16 }}>♟ Members</button><button type="button" onClick={() => setTab("chats")} aria-pressed={tab === "chats"} style={{ minHeight: 52, border: tab === "chats" ? 0 : "1px solid #b8d0e7", borderRadius: 13, background: tab === "chats" ? "#fff" : "transparent", color: "#112b4a", fontWeight: 900, fontSize: 16, position: "relative" }}><ChatBubbleIcon size={22} /><span style={{ verticalAlign: "middle", marginLeft: 6 }}>My Chats</span>{unreadChats > 0 ? <span style={{ position: "absolute", top: -5, right: -3, minWidth: 23, height: 23, borderRadius: 99, background: "#e52532", color: "#fff", display: "grid", placeItems: "center", fontSize: 12 }}>{unreadChats}</span> : null}</button></div>
+      {tab === "members" ? <><label style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 14, minHeight: 54, border: "1px solid #b8d0e7", borderRadius: 16, padding: "0 14px", color: "#112b4a", background: "#fff" }}><SearchIcon /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search member by name" aria-label="Search member by name" style={{ border: 0, outline: 0, minWidth: 0, flex: 1, font: "inherit", fontSize: 16, color: "#112b4a" }} /></label><div style={{ marginTop: 14, border: "1px solid #d3e1ed", borderRadius: 22, overflow: "hidden" }}>{loading ? <p style={{ padding: 16, color: "#52677f" }}>Loading members...</p> : filteredMembers.length ? filteredMembers.map((member) => { const key = `${member.userId}-${member.gmfnId}`; const focused = key === selectedMemberKey; return <div key={key} style={{ display: "grid", gridTemplateColumns: "50px minmax(0,1fr) auto auto", alignItems: "center", gap: 9, minHeight: 76, padding: "8px 12px", borderBottom: "1px solid #e1eaf2", background: focused ? "#f3f8ff" : "#fff" }}><button type="button" onClick={() => setSelectedMemberKey(focused ? "" : key)} aria-label={`View details for ${member.name}`} style={{ width: 44, height: 44, borderRadius: 99, border: "1px solid #e9c76b", background: "linear-gradient(180deg,#fff8dc,#f6e5ad)", color: "#17263a", fontWeight: 950 }}>{member.profileImageUrl ? <img src={member.profileImageUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "inherit" }} /> : initials(member.name)}</button><button type="button" onClick={() => setSelectedMemberKey(focused ? "" : key)} aria-expanded={focused} style={{ minWidth: 0, border: 0, background: "transparent", padding: 0, textAlign: "left", color: "#0e2036" }}><strong style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 16 }}>{member.name}</strong><span style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 5, color: member.active ? "#101820" : "#64748b", fontSize: 13 }}><span style={{ width: 10, height: 10, borderRadius: 99, background: member.active ? "#10b941" : "#aab4be" }} />{member.active ? "Active" : "Inactive"}</span></button>{member.shopTo ? <a href={member.shopTo} aria-label={`Open ${member.name}'s Shop Gallery`} title="Open Shop Gallery" style={{ width: 42, height: 42, display: "grid", placeItems: "center", borderRadius: 13, color: "#a97000", background: "#fffaf0", border: "1px solid #f0dfb1" }}><GsnLegacyIcon name="shop" size={26} decorative /></a> : <span aria-hidden="true" style={{ width: 42 }} />}{member.active && member.gmfnId && member.gmfnId !== currentGmfnId ? <button type="button" onClick={() => navigate(`${APP_ROUTES.CHAT}?clan_id=${selectedCommunityId}&member_gmfn_id=${encodeURIComponent(member.gmfnId)}`)} aria-label={`Message ${member.name}`} title="Message" style={{ width: 42, height: 42, display: "grid", placeItems: "center", borderRadius: 13, color: "#0758c7", background: "#f4faff", border: "1px solid #cfe5f8" }}><ChatBubbleIcon size={27} /></button> : <span aria-hidden="true" style={{ width: 42 }} />}</div>; }) : <p style={{ padding: 16, color: "#52677f" }}>No member matches that name.</p>}</div>{selectedMember ? <div role="region" aria-label={`${selectedMember.name} details`} style={{ marginTop: 12, borderRadius: 17, padding: 14, background: "#f8fbff", border: "1px solid #c8ddec" }}><strong style={{ color: "#112b4a", fontSize: 18 }}>{selectedMember.name}</strong><div style={{ marginTop: 6, color: "#52677f", fontSize: 13 }}>GSN ID: {selectedMember.gmfnId || "Not available"}</div><button type="button" onClick={() => setSelectedMemberKey("")} style={{ marginTop: 10, border: 0, background: "transparent", color: "#135fc5", fontWeight: 800 }}>Close details</button></div> : null}<button type="button" onClick={() => setGlobalIdOpen((open) => !open)} style={{ width: "100%", minHeight: 62, marginTop: 14, display: "grid", gridTemplateColumns: "34px 1fr 24px", alignItems: "center", gap: 10, border: "1px solid #b8d0e7", borderRadius: 17, background: "#fff", color: "#112b4a", padding: "0 14px", textAlign: "left", fontWeight: 900, fontSize: 16 }}><span style={{ fontSize: 25 }}>◎</span><span>Chat with a GSN ID</span><span style={{ fontSize: 25 }}>›</span></button>{globalIdOpen ? <form onSubmit={startChat} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 9 }}><input value={gmfnId} onChange={(event) => setGmfnId(event.target.value)} placeholder="Enter an exact GSN ID" aria-label="GSN ID" style={{ flex: "1 1 220px", minHeight: 48, borderRadius: 13, border: "1px solid #b9d0e4", padding: "0 14px", fontSize: 16 }} /><button type="submit" disabled={busy || !gmfnId.trim()} style={{ minHeight: 48, border: 0, borderRadius: 13, padding: "0 16px", background: "#135fc5", color: "white", fontWeight: 850 }}>Message</button></form> : null}</> : <><div style={{ display: "grid", gap: 8, marginTop: 14 }}>{chats.length ? chats.map((chat) => <button key={chat.id} type="button" onClick={() => { setSelectedId(chat.id); navigate(`${APP_ROUTES.CHAT}?chat_id=${chat.id}`); }} style={{ textAlign: "left", borderRadius: 15, border: chat.id === selectedId ? "2px solid #135fc5" : "1px solid #c9dbea", background: "#f7fbff", padding: 13 }}><strong style={{ color: "#112b4a" }}>{chat.peer_display_name}</strong><span style={{ display: "block", color: "#61758b", marginTop: 4 }}>{chat.status === "accepted" ? "Conversation" : chat.status === "pending" ? "Chat request" : `Chat ${chat.status}`}</span></button>) : <p style={{ color: "#52677f" }}>No chats yet. Choose a member to send a request.</p>}</div></>}
+    </section> : null}
+    {(error || notice) ? <div role={error ? "alert" : "status"} style={{ ...card, marginTop: 12, color: error ? "#9a2d2d" : "#145b43", background: error ? "#fff1f1" : "#effbf5" }}>{error || notice}</div> : null}
+    {selected ? <section style={{ ...card, marginTop: 12 }}><div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start" }}><div><h2 style={{ margin: 0, color: "#112b4a", fontSize: 21 }}>{selected.peer_display_name}</h2><div style={{ color: "#52677f", fontSize: 12, marginTop: 4 }}>Private General Chat</div></div><button type="button" onClick={() => setTab("chats")} style={{ border: 0, background: "transparent", color: "#135fc5", fontWeight: 800 }}>My Chats</button></div>{selected.status === "pending" && selected.role === "recipient" ? <div style={{ display: "flex", gap: 8, marginTop: 14 }}><button type="button" disabled={busy} onClick={() => decideChat(selected, "accept")} style={{ border: 0, borderRadius: 12, padding: "12px 16px", background: "#16804f", color: "white", fontWeight: 800 }}>Accept</button><button type="button" disabled={busy} onClick={() => decideChat(selected, "decline")} style={{ border: "1px solid #c4d2df", borderRadius: 12, padding: "12px 16px", background: "white", color: "#314b64", fontWeight: 800 }}>Decline</button></div> : null}{selected.status === "pending" && selected.role === "sender" ? <p style={{ color: "#52677f" }}>Waiting for this member to accept your request.</p> : null}{selected.status === "declined" ? <p style={{ color: "#9a2d2d" }}>This chat request was declined.</p> : null}{selected.status === "blocked" ? <p style={{ color: "#9a2d2d" }}>This chat is blocked. No more messages can be sent.</p> : null}{selected.status === "terminated" ? <p style={{ color: "#52677f" }}>This conversation has ended.</p> : null}<details style={{ marginTop: 12 }}><summary style={{ cursor: "pointer", color: "#52677f", fontWeight: 750 }}>Chat controls</summary><div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>{selected.status !== "terminated" ? <button type="button" disabled={busy} onClick={() => moderateChat(selected, "terminate")} style={{ border: "1px solid #c4d2df", borderRadius: 12, padding: "10px 12px", background: "white", color: "#314b64", fontWeight: 750 }}>End chat</button> : null}{selected.status !== "blocked" && selected.status !== "terminated" ? <button type="button" disabled={busy} onClick={() => moderateChat(selected, "block")} style={{ border: "1px solid #e7b6b6", borderRadius: 12, padding: "10px 12px", background: "#fff7f7", color: "#9a2d2d", fontWeight: 750 }}>Block</button> : null}<button type="button" disabled={busy} onClick={() => moderateChat(selected, "report")} style={{ border: "1px solid #e7b6b6", borderRadius: 12, padding: "10px 12px", background: "#fff7f7", color: "#9a2d2d", fontWeight: 750 }}>Report</button></div></details>{selected.status === "accepted" ? <><div style={{ display: "grid", gap: 8, margin: "14px 0", maxHeight: 380, overflowY: "auto", overflowX: "hidden" }}>{messages.length ? messages.map((item) => <div key={item.id} style={{ display: "flex", width: "100%", justifyContent: item.is_mine ? "flex-end" : "flex-start", boxSizing: "border-box" }}><div style={{ width: "min(88%, 520px)", minWidth: 0, boxSizing: "border-box", padding: "10px 13px", borderRadius: 16, background: item.is_mine ? "#dceeff" : "#f1f5f9", color: "#18324c", overflowWrap: "anywhere" }}>{item.text ? <div>{item.text}</div> : null}{item.audio_attachment_id ? <ChatAudio item={item} /> : null}{(item.media_attachments || []).map((attachment: MarketplaceRequestAttachmentItem) => <div key={attachment.id} style={{ marginTop: 7 }}><ProtectedDemandMedia attachment={attachment} compact /></div>)}</div></div>) : <p style={{ color: "#52677f" }}>No messages yet. Say hello.</p>}</div><UnifiedVoiceTextComposer text={message} onTextChange={setMessage} voiceFile={voiceFile} onVoiceChange={setVoiceFile} onVoiceRecordingChange={setVoiceRecording} voiceRecording={voiceRecording} debugPrefix="general-chat" placeholder="Write a message" textareaLabel="Message" startLabel="Record voice note" disabled={busy} attachmentOpen={attachmentsOpen} onAttachmentToggle={() => setAttachmentsOpen((open) => !open)} attachmentLabel="Add attachment" onContinue={() => void sendMessage()} continueDisabled={busy || voiceRecording || (!message.trim() && !voiceFile && !mediaFile && !mediaLink.trim())} continueLabel="Send message" maxLength={1500} />{attachmentsOpen ? <div style={{ marginTop: 8, padding: 10, borderRadius: 14, border: "1px solid #c9dbea", background: "#f8fbff", display: "grid", gap: 8 }}><strong style={{ color: "#29445e", fontSize: 12 }}>Photo, video, document or link</strong><input type="file" accept="image/*,video/*,application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-label="Choose attachment" onChange={(event) => { const file = event.target.files?.[0] || null; setMediaFile(file); setMediaLink(""); setMediaKind(file?.type.startsWith("video/") ? "video" : file?.type.startsWith("image/") ? "image" : "document"); }} /><input type="url" value={mediaLink} onChange={(event) => { setMediaLink(event.target.value); if (event.target.value) setMediaFile(null); }} placeholder="https://example.com" aria-label="Attached link" style={{ minHeight: 42, borderRadius: 11, border: "1px solid #b9d0e4", padding: "0 10px", font: "inherit" }} />{mediaFile ? <span style={{ color: "#587087", fontSize: 11 }}>{mediaFile.name}</span> : null}</div> : null}</> : null}</section> : null}
+  </main>;
 }

@@ -8992,3 +8992,10 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Member chat actions reuse `/app/chat` and the existing direct-chat API. Existing chats are selected directly; new requests remain pending until recipient consent. Existing block, report, terminate, community-isolation, and notification `chat_id` routing remain unchanged.
 - Validation: frontend `npm run build` passed (`tsc -b` and Vite, 361 modules); `git diff --check` passed. Real-browser and physical-phone acceptance remain intentionally deferred by the founder. Automatic WhatsApp delivery remains disabled.
 - Release status: feature is locally validated but not yet committed, pushed, promoted to `main`, or deployed in this handoff entry.
+
+## 2026-12-07 — General Chat reference layout and full composer
+
+- Reworked `/app/chat` into the approved community-first directory layout: selected-community header, Members/My Chats tabs, name-only member search, compact active/inactive rows, Shop Gallery action only when available, chat bubble action, member-detail GSN ID disclosure, and global GSN ID entry.
+- The floating launcher now uses the separate overlapping chat-bubble icon and opens the canonical `/app/chat` directory for the authoritative selected community. The AI Mentor and five-button navigation remain unchanged.
+- Reused the existing direct-chat consent/privacy controls and existing demand response media contracts for text, image/video/document/link attachments, and voice notes. Incoming `chat_id` notification links still select the exact conversation.
+- Validation: frontend `npm run build` passed (`tsc -b` and Vite, 361 modules); real-browser and physical-phone acceptance remain deferred as explicitly requested. Automatic WhatsApp delivery remains disabled.

@@ -1,4 +1,4 @@
-import React from "react";
+ï»¿import React from "react";
 import { StableButton, StableCtaLink } from "../../components/StableButton";
 import { GsnLegacyIcon } from "../../components/GsnLegacyIcon";
 import { APP_ROUTES } from "../../lib/appRoutes";
@@ -34,6 +34,15 @@ function initials(name: string): string {
     .slice(0, 2);
 }
 
+function ChatBubbleIcon({ size = 23 }: { size?: number }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 32 32" fill="none">
+      <path d="M5.5 7.5h14a5 5 0 0 1 5 5v5a5 5 0 0 1-5 5h-7.8l-4.9 3v-3.8a5 5 0 0 1-6.3-4.8v-4.4a5 5 0 0 1 5-5Z" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M14.5 8.5v-1a4 4 0 0 1 4-4h7a4 4 0 0 1 4 4v3.4a4 4 0 0 1-2.3 3.6v3.2l-3.1-2.2" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="9" cy="15" r="1.2" fill="currentColor" /><circle cx="13" cy="15" r="1.2" fill="currentColor" /><circle cx="17" cy="15" r="1.2" fill="currentColor" />
+    </svg>
+  );
+}
 function displayGsnId(value: unknown): string {
   const text = String(value || "").trim();
   if (!text) return "GSN ID pending";
@@ -135,7 +144,7 @@ export default function MarketplaceCommunityMembers({
     () => memberRows.filter((row) => {
       if (shopsOnly && !row.shopTo) return false;
       if (!normalizedSearch) return true;
-      return [row.name, row.gmfnId, row.membershipRole, row.shopName]
+      return [row.name, row.membershipRole, row.shopName]
         .filter(Boolean)
         .join(" ")
         .toLowerCase()
@@ -171,7 +180,7 @@ export default function MarketplaceCommunityMembers({
         <div style={{ minWidth: 0 }}>
           <div style={{ color: "#173750", fontSize: 12, fontWeight: 1000, textTransform: "uppercase" }}>Community members</div>
           <div style={{ marginTop: 4, color: "#4A6178", fontSize: isCompact ? 12.5 : 13.5, fontWeight: 760, lineHeight: 1.45 }}>
-            Find members of {activeCommunityName || "this community"} by name or GSN ID.
+            Find members of {activeCommunityName || "this community"} by name. Select a member to view their GSN ID.
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
@@ -194,8 +203,8 @@ export default function MarketplaceCommunityMembers({
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by member name or GSN ID"
-              aria-label="Search community members by name or GSN ID"
+              placeholder="Search by member name"
+              aria-label="Search community members by name"
               enterKeyHint="search"
               autoComplete="off"
               style={{ width: "100%", minWidth: 0, height: 46, borderRadius: 14, border: "1px solid rgba(16,37,59,0.18)", background: "#FFFFFF", color: "#0B1F33", fontSize: 16, fontWeight: 760, padding: "0 13px", boxSizing: "border-box" }}
@@ -213,19 +222,19 @@ export default function MarketplaceCommunityMembers({
                 <div
                   key={key}
                   data-gsn-marketplace-member-row={key}
-                  style={{ width: "100%", minWidth: 0, minHeight: 56, padding: "8px 6px", borderBottom: "1px solid rgba(16,37,59,0.10)", background: selected ? "linear-gradient(90deg, rgba(35,218,255,0.13), rgba(199,54,255,0.09))" : "transparent", display: "grid", gridTemplateColumns: "40px minmax(0, 1fr) auto auto", gap: 9, alignItems: "center" }}
+                  style={{ width: "100%", minWidth: 0, minHeight: 56, padding: "8px 6px", borderBottom: "1px solid rgba(16,37,59,0.10)", background: selected ? "linear-gradient(90deg, rgba(35,218,255,0.13), rgba(199,54,255,0.09))" : "transparent", display: "grid", gridTemplateColumns: "40px minmax(0, 1fr) auto", gap: 9, alignItems: "center" }}
                 >
                   <button type="button" aria-label={`Open details for ${row.name}`} aria-expanded={selected} onClick={() => setSelectedKey((current) => current === key ? "" : key)} style={{ border: 0, background: "transparent", padding: 0, cursor: "pointer" }}>
                     <MemberAvatar row={row} />
                   </button>
                   <button type="button" aria-expanded={selected} onClick={() => setSelectedKey((current) => current === key ? "" : key)} style={{ minWidth: 0, display: "grid", gap: 2, border: 0, background: "transparent", padding: 0, textAlign: "left", cursor: "pointer", color: "#07172C" }}>
                     <span style={{ fontWeight: 1000, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.name}</span>
-                    <span style={{ color: "#586D82", fontSize: 11.5, fontWeight: 800 }}>{displayGsnId(row.gmfnId)}</span>
+                    <span style={{ color: isActiveMember(row) ? "#18704A" : "#8A5A05", fontSize: 11.5, fontWeight: 850 }}>{statusLabel(row)}</span>
                   </button>
                   <span style={{ color: isActiveMember(row) ? "#18704A" : "#8A5A05", fontSize: isCompact ? 11 : 12, fontWeight: 950, textAlign: "right", whiteSpace: "nowrap" }}>{statusLabel(row)}</span>
                   <span style={{ display: "inline-flex", gap: 6 }}>
                     {row.shopTo ? <StableCtaLink to={row.shopTo} debugId={`marketplace.members.member.${key}.shop`} aria-label={`Open ${row.name}'s Shop Gallery`} title="Open Shop Gallery" kind="secondary" style={actionIcon}><GsnLegacyIcon name="shop" size={23} decorative /></StableCtaLink> : null}
-                    {row.chatAvailable ? <StableCtaLink to={chatTarget(activeCommunityId, row)} debugId={`marketplace.members.member.${key}.chat`} aria-label={`Chat with ${row.name}`} title="Open General Chat" kind="secondary" style={actionIcon}><GsnLegacyIcon name="user" size={23} decorative /></StableCtaLink> : null}
+                    {row.chatAvailable ? <StableCtaLink to={chatTarget(activeCommunityId, row)} debugId={`marketplace.members.member.${key}.chat`} aria-label={`Chat with ${row.name}`} title="Open General Chat" kind="secondary" style={actionIcon}><ChatBubbleIcon size={23} /></StableCtaLink> : null}
                   </span>
                 </div>
               );
@@ -248,17 +257,17 @@ export default function MarketplaceCommunityMembers({
             <div style={{ marginTop: 4, color: isActiveMember(selectedMember) ? "#18704A" : "#7A5A18", fontWeight: 950 }}>{statusLabel(selectedMember)}</div>
             <div style={{ marginTop: 3, color: "#5A6F84", fontSize: 12, fontWeight: 800 }}>{displayGsnId(selectedMember.gmfnId)}</div>
           </div>
-          <StableButton debugId="marketplace.members.member.close" type="button" aria-label="Close member details" stableHeight={42} onClick={() => setSelectedKey("")} style={{ ...softAction, width: 42, minWidth: 42, padding: 0, fontSize: 22 }}>×</StableButton>
+          <StableButton debugId="marketplace.members.member.close" type="button" aria-label="Close member details" stableHeight={42} onClick={() => setSelectedKey("")} style={{ ...softAction, width: 42, minWidth: 42, padding: 0, fontSize: 22 }}>Ã—</StableButton>
         </div>
 
         <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {selectedMember.shopTo ? <StableCtaLink to={selectedMember.shopTo} debugId="marketplace.members.member.open-shop" aria-label={`Open ${selectedMember.name}'s Shop Gallery`} title="Open Shop Gallery" kind="secondary" style={actionIcon}><GsnLegacyIcon name="shop" size={23} decorative /></StableCtaLink> : null}
-            {selectedMember.chatAvailable ? <StableCtaLink to={chatTarget(activeCommunityId, selectedMember)} debugId="marketplace.members.member.open-chat" aria-label={`Chat with ${selectedMember.name}`} title="Open General Chat" kind="secondary" style={actionIcon}><GsnLegacyIcon name="user" size={23} decorative /></StableCtaLink> : null}
+            {selectedMember.chatAvailable ? <StableCtaLink to={chatTarget(activeCommunityId, selectedMember)} debugId="marketplace.members.member.open-chat" aria-label={`Chat with ${selectedMember.name}`} title="Open General Chat" kind="secondary" style={actionIcon}><ChatBubbleIcon size={23} /></StableCtaLink> : null}
           </div>
-          <StableCtaLink to={confirmationTarget(activeCommunityId, selectedMember, "record")} debugId="marketplace.members.member.confirm-known" preserveOrigin={false} kind="primary" fullWidth stableHeight={52}>Confirm I know this member ›</StableCtaLink>
-          <StableCtaLink to={confirmationTarget(activeCommunityId, selectedMember, "request")} debugId="marketplace.members.member.ask-confirmation" preserveOrigin={false} kind="secondary" fullWidth stableHeight={50}>Ask this member to confirm me ›</StableCtaLink>
-          {canManageCommunityConfirmation ? <StableCtaLink to={`${APP_ROUTES.COMMUNITY_CONFIRMATION_POLICY}?community_id=${encodeURIComponent(String(activeCommunityId))}`} debugId="marketplace.members.member.confirmation-settings" kind="secondary" fullWidth stableHeight={50}>Request preferences and settings ›</StableCtaLink> : null}
+          <StableCtaLink to={confirmationTarget(activeCommunityId, selectedMember, "record")} debugId="marketplace.members.member.confirm-known" preserveOrigin={false} kind="primary" fullWidth stableHeight={52}>Confirm I know this member â€º</StableCtaLink>
+          <StableCtaLink to={confirmationTarget(activeCommunityId, selectedMember, "request")} debugId="marketplace.members.member.ask-confirmation" preserveOrigin={false} kind="secondary" fullWidth stableHeight={50}>Ask this member to confirm me â€º</StableCtaLink>
+          {canManageCommunityConfirmation ? <StableCtaLink to={`${APP_ROUTES.COMMUNITY_CONFIRMATION_POLICY}?community_id=${encodeURIComponent(String(activeCommunityId))}`} debugId="marketplace.members.member.confirmation-settings" kind="secondary" fullWidth stableHeight={50}>Request preferences and settings â€º</StableCtaLink> : null}
           <StableCtaLink to={`${APP_ROUTES.COMMUNITY_CONFIRMATION_POLICY}?community_id=${encodeURIComponent(String(activeCommunityId))}`} debugId="marketplace.members.member.how-confirmation-works" kind="secondary" fullWidth stableHeight={48}>How confirmation works</StableCtaLink>
         </div>
       </div> : null}
