@@ -7,6 +7,10 @@ const read = (relative) => readFileSync(join(root, relative), "utf8");
 const page = read("src/pages/GeneralChatPage.tsx");
 const panel = read("src/components/DemandResponsePanel.tsx");
 const layout = read("src/layout/AppLayout.tsx");
+const composerStart = panel.indexOf('data-gsn-demand-reply-composer="true"');
+const attachmentStart = panel.indexOf('data-gsn-demand-attachment-options="expanded"');
+const tradeStepsStart = panel.indexOf('data-gsn-demand-trade-steps=');
+const composer = composerStart >= 0 ? panel.slice(composerStart, attachmentStart >= 0 ? attachmentStart : undefined) : "";
 
 const checks = [
   [page.includes('data-gsn-general-chat-focused="true"'), "General Chat has a dedicated focused-conversation shell"],
@@ -21,10 +25,14 @@ const checks = [
   [panel.includes('data-gsn-demand-presentation={presentationMode}'), "Shared panel exposes its presentation mode for route audits"],
   [panel.includes('<GsnFaintWatermarkField variant="panel" />'), "Shared conversation retains the GSN watermark"],
   [panel.includes('aria-label="Add attachment"') && panel.includes('<VoiceNoteRecorder'), "Shared composer keeps attachments and voice recording"],
+  [composer.includes('display: "flex"') && composer.includes('flex: "1 1 0"') && composer.includes('data-gsn-demand-message-input="true"'), "Shared composer gives the message input the available mobile width"],
+  [composer.includes('position: "sticky"') && composer.includes('resize: "none"') && composer.includes('overflowY: "hidden"'), "Shared composer is keyboard-safe and auto-grows without a manual resize handle"],
+  [composer.includes('aria-label="Add emoji"') && composer.indexOf('data-gsn-demand-message-input="true"') < composer.indexOf('aria-label="Add emoji"'), "Emoji control is inside the shared message input container"],
   [layout.includes('const isFocusedGeneralChat') && layout.includes('{!isFocusedGeneralChat ? <GsnPersonalAssistant'), "Global floating controls are hidden in focused chat"],
   [layout.includes('{!isFocusedGeneralChat ? <GeneralChatFloatingButton'), "General Chat launcher is hidden in focused chat"],
   [panel.includes('presentationMode = "commercial"'), "DemandBox remains commercial by default"],
   [panel.includes('data-gsn-demand-trade-steps'), "Protected Sales trade controls remain in the shared commercial panel"],
+  [attachmentStart >= 0 && tradeStepsStart > attachmentStart, "Trade Records actions remain inside the expanded attachment menu"],
   [panel.includes('data-gsn-demand-attachment-menu="nine-options"') && ['Photos', 'Camera', 'Media', 'Documents', 'Links', 'Location', 'Bank details', 'Invoice'].every((label) => panel.includes(`${label}</button>`)) && panel.includes('TrustSlip'), "Attachment tray exposes the nine approved options"],
   [panel.includes('Location sharing is not available in this release'), "Unsupported location sharing is explicit rather than silently failing"],
   [panel.includes('data-gsn-demand-trustslip-preview="true"') && panel.includes('Share in conversation'), "TrustSlip preview and conversation share reuse authorised infrastructure"],

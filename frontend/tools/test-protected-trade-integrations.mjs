@@ -214,6 +214,42 @@ async function installTradeScenario(page, mode, state) {
   return fixture;
 }
 
+async function assertMobileComposer(page, conversation) {
+  const row = conversation.locator('[data-gsn-demand-composer-row="compact"]').first();
+  const inputShell = row.locator('[data-gsn-demand-message-input="true"]');
+  const textarea = inputShell.locator('textarea[aria-label="Private message"]');
+  await row.waitFor();
+  const metrics = await row.evaluate((element) => {
+    const input = element.querySelector('[data-gsn-demand-message-input="true"]');
+    const textarea = element.querySelector('textarea[aria-label="Private message"]');
+    const attachment = element.querySelector('[aria-label="Add attachment"]');
+    const sendOrVoice = element.querySelector('[aria-label="Send message"], [aria-label="Record voice note"]');
+    const emoji = input?.querySelector('[aria-label="Add emoji"]');
+    const rowRect = element.getBoundingClientRect();
+    const inputRect = input?.getBoundingClientRect();
+    return {
+      rowRight: rowRect.right,
+      viewportWidth: window.innerWidth,
+      inputWidth: inputRect?.width || 0,
+      attachmentWidth: attachment?.getBoundingClientRect().width || 0,
+      sendWidth: sendOrVoice?.getBoundingClientRect().width || 0,
+      emojiInsideInput: Boolean(emoji),
+      composerPosition: getComputedStyle(element.parentElement).position,
+      resize: textarea ? getComputedStyle(textarea).resize : "",
+    };
+  });
+  if (metrics.rowRight > metrics.viewportWidth + 1) throw new Error("Mobile composer overflows the viewport.");
+  if (metrics.inputWidth <= metrics.attachmentWidth || metrics.inputWidth <= metrics.sendWidth) throw new Error("Mobile message input did not receive the available horizontal space.");
+  if (!metrics.emojiInsideInput) throw new Error("Emoji control is not inside the mobile message input.");
+  if (metrics.composerPosition !== "sticky") throw new Error("Mobile composer is not sticky above the conversation viewport.");
+  if (metrics.resize !== "none") throw new Error("Mobile message textarea still exposes a manual resize handle.");
+  await textarea.fill("First line\nSecond line");
+  await page.waitForTimeout(100);
+  const multilineHeight = await textarea.evaluate((element) => element.getBoundingClientRect().height);
+  if (multilineHeight <= 42) throw new Error("Mobile message textarea did not expand for multiline input.");
+  await textarea.fill("");
+}
+
 async function run() {
   let server;
   let browser;
@@ -238,6 +274,7 @@ async function run() {
     if (await buyerChat.count()) await buyerChat.click();
     const buyerConversation = buyerCard.locator('[data-gsn-demand-conversations="integrated"]');
     await buyerConversation.waitFor();
+    await assertMobileComposer(buyerPage, buyerConversation);
     const buyerTradeSteps = buyerConversation.locator('[data-gsn-demand-trade-steps]').first();
     if ((await buyerTradeSteps.getAttribute("data-gsn-demand-trade-steps")) === "collapsed") await buyerTradeSteps.locator("summary").first().click();
     const agreementCard = buyerConversation.locator('[data-gsn-demand-protected-trade-card="GSN-TRADE-BUYER-V2"]');
@@ -286,6 +323,7 @@ async function run() {
     await sellerPage.goto(`${baseURL}/app/demand-box?demand_id=${sellerFixture.requestId}&focus=conversation`, { waitUntil: "domcontentloaded", timeout: 180000 });
     const sellerConversation = sellerPage.locator('[data-gsn-demand-conversations="integrated"]');
     await sellerConversation.waitFor();
+    await assertMobileComposer(sellerPage, sellerConversation);
     const sellerTradeSteps = sellerConversation.locator('[data-gsn-demand-trade-steps]').first();
     if ((await sellerTradeSteps.getAttribute("data-gsn-demand-trade-steps")) === "collapsed") await sellerTradeSteps.locator("summary").first().click();
     const plusButton = sellerConversation.getByRole("button", { name: "Add attachment", exact: true });

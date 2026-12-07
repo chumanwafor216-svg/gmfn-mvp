@@ -878,6 +878,19 @@ export default function DemandResponsePanel({
     }
   }
 
+  function resizeComposerTextarea(element: HTMLTextAreaElement | null) {
+    if (!element) return;
+    element.style.height = "auto";
+    const maxHeight = 110;
+    const nextHeight = Math.min(Math.max(element.scrollHeight, 42), maxHeight);
+    element.style.height = `${nextHeight}px`;
+    element.style.overflowY = element.scrollHeight > maxHeight ? "auto" : "hidden";
+  }
+
+  useEffect(() => {
+    resizeComposerTextarea(textareaRef.current);
+  }, [text]);
+
   useEffect(() => {
     if (conversationAccess !== "available" || !activePeerUserId) {
       setPresenceStatus("unavailable");
@@ -2407,8 +2420,8 @@ export default function DemandResponsePanel({
             position: "relative",
             isolation: "isolate",
             maxHeight: focusedPresentation ? "none" : compact ? 420 : 520,
-            height: focusedPresentation ? "100%" : undefined,
             minHeight: focusedPresentation ? 0 : undefined,
+            minWidth: 0,
             flex: focusedPresentation ? "1 1 auto" : undefined,
             overflowY: "auto",
             overscrollBehavior: "contain",
@@ -2747,25 +2760,29 @@ export default function DemandResponsePanel({
         <div
           data-gsn-demand-reply-composer="true"
           style={{
-            padding: focusedPresentation ? "10px 12px calc(10px + env(safe-area-inset-bottom, 0px))" : compact ? 9 : 12,
+            padding: focusedPresentation ? "6px 8px calc(6px + env(safe-area-inset-bottom, 0px))" : compact ? 6 : 8,
             borderRadius: focusedPresentation ? 0 : 18,
             border: focusedPresentation ? "none" : "1px solid rgba(13,95,168,0.12)",
             background: "#F8FBFF",
             display: "grid",
             gap: 8,
-            position: focusedPresentation ? "relative" : "sticky",
+            position: "sticky",
             bottom: 0,
             zIndex: 2,
+            minWidth: 0,
+            boxSizing: "border-box",
+            flex: focusedPresentation ? "0 0 auto" : undefined,
           }}
         >
           <div
             data-gsn-demand-composer-row="compact"
             style={{
-              display: "grid",
-              gridTemplateColumns: "42px 42px minmax(0, 1fr) 46px",
-              gap: 7,
-              alignItems: "end",
+              display: "flex",
+              alignItems: "flex-end",
+              gap: 6,
+              width: "100%",
               minWidth: 0,
+              padding: 0,
             }}
           >
             <SubtleButton
@@ -2775,19 +2792,56 @@ export default function DemandResponsePanel({
               onClick={() => setAttachmentsOpen((current) => !current)}
               debugId={`demand-box.response.${requestId}.attachments`}
               stableHeight={42}
-              style={{ minWidth: 42, width: 42, padding: 0, borderRadius: 999, fontSize: 22 }}
+              style={{ flex: "0 0 42px", minWidth: 42, width: 42, padding: 0, borderRadius: 999, fontSize: 22 }}
             >
               +
             </SubtleButton>
-            <div style={{ position: "relative" }}>
+            <div
+              data-gsn-demand-message-input="true"
+              style={{ position: "relative", flex: "1 1 0", minWidth: 0 }}
+            >
+              <textarea
+                ref={textareaRef}
+                value={text}
+                onChange={(event) => handleComposerTextChange(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    if (!sending && !voiceRecording && (text.trim() || voice || mediaFile || mediaLink.trim())) {
+                      void send();
+                    }
+                  }
+                }}
+                placeholder="Message..."
+                aria-label="Private message"
+                maxLength={1500}
+                rows={1}
+                style={{
+                  display: "block",
+                  width: "100%",
+                  minWidth: 0,
+                  minHeight: 42,
+                  maxHeight: 110,
+                  boxSizing: "border-box",
+                  resize: "none",
+                  overflowY: "hidden",
+                  borderRadius: 18,
+                  border: "1px solid rgba(13,95,168,0.18)",
+                  padding: "10px 44px 10px 12px",
+                  color: "#0B1F33",
+                  background: "#FFFFFF",
+                  font: "inherit",
+                  lineHeight: 1.35,
+                }}
+              />
               <SubtleButton
                 type="button"
                 aria-label="Add emoji"
                 aria-expanded={emojiOpen}
                 onClick={() => setEmojiOpen((current) => !current)}
                 debugId={`demand-box.response.${requestId}.emoji`}
-                stableHeight={42}
-                style={{ minWidth: 42, width: 42, padding: 0, borderRadius: 999, fontSize: 20 }}
+                stableHeight={32}
+                style={{ position: "absolute", right: 6, bottom: 5, minWidth: 32, width: 32, height: 32, padding: 0, borderRadius: 999, fontSize: 18 }}
               >
                 🙂
               </SubtleButton>
@@ -2798,37 +2852,6 @@ export default function DemandResponsePanel({
                 debugId={`demand-box.response.${requestId}.emoji-picker`}
               />
             </div>
-            <textarea
-              ref={textareaRef}
-              value={text}
-              onChange={(event) => handleComposerTextChange(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  if (!sending && !voiceRecording && (text.trim() || voice || mediaFile || mediaLink.trim())) {
-                    void send();
-                  }
-                }
-              }}
-              placeholder="Message..."
-              aria-label="Private message"
-              maxLength={1500}
-              rows={1}
-              style={{
-                width: "100%",
-                minWidth: 0,
-                minHeight: 42,
-                maxHeight: 110,
-                resize: "vertical",
-                borderRadius: 18,
-                border: "1px solid rgba(13,95,168,0.18)",
-                padding: "10px 12px",
-                color: "#0B1F33",
-                background: "#FFFFFF",
-                font: "inherit",
-                lineHeight: 1.35,
-              }}
-            />
             {text.trim() || voice || mediaFile || mediaLink.trim() ? (
               <PrimaryButton
                 type="button"
@@ -2839,7 +2862,7 @@ export default function DemandResponsePanel({
                 busyLabel="..."
                 debugId={`demand-box.response.${requestId}.send`}
                 stableHeight={46}
-                style={{ minWidth: 46, width: 46, padding: 0, borderRadius: 999, fontSize: 19 }}
+                style={{ flex: "0 0 46px", minWidth: 46, width: 46, padding: 0, borderRadius: 999, fontSize: 19 }}
               >
                 Send
               </PrimaryButton>
@@ -2851,7 +2874,7 @@ export default function DemandResponsePanel({
                 onClick={() => setVoiceOpen((current) => !current)}
                 debugId={`demand-box.response.${requestId}.voice-toggle`}
                 stableHeight={46}
-                style={{ minWidth: 46, width: 46, padding: 0, borderRadius: 999 }}
+                style={{ flex: "0 0 46px", minWidth: 46, width: 46, padding: 0, borderRadius: 999 }}
               >
                 <GsnMicrophoneIcon size={22} />
               </PrimaryButton>

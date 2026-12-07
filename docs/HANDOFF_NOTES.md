@@ -9080,3 +9080,12 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The first deploy run used `deploy_api=false`, but the cumulative promoted commit also contained earlier backend changes. I did not leave that mismatch unresolved.
 - A second API-enabled `Trigger Render Deploy` run `47936755112` targeted the same exact `f63a9f12e04ee7ab0943ef1a6019735953ac04ff`, reused frontend deploy `dep-dcbj9956e07s73b71lng`, and deployed backend Render id `dep-dcbjcm8n74is7394slgg` to `live`.
 - The API-enabled run completed successfully; live API identity/public verification contracts passed. The earlier frontend-only run `47935604949` remains part of the deployment history, while the final frontend/backend live state is evidenced by run `47936755112`.
+
+## 2026-12-07 - Shared mobile message composer correction (local, not deployed)
+
+- Refactored the shared `DemandResponsePanel` composer used by General Chat, DemandBox, and Protected Sales into one mobile-safe flex row: attachment `+` remains left, the message input takes the remaining width, emoji is embedded inside the input, and send/microphone remains right.
+- Removed the message textarea resize handle, added controlled auto-height growth up to the existing 110px limit, removed the focused conversation thread's fixed `100%` height conflict, and made the composer sticky with safe-area keyboard spacing.
+- Confirmed the existing Trade Records actions remain inside the expanded attachment menu; no new messaging or transaction infrastructure was added.
+- Added 25-check focused General Chat source coverage and 390px Playwright assertions for composer width, viewport containment, embedded emoji, sticky positioning, disabled manual resize, and multiline growth.
+- Validation: frontend `npm run build` passed (`tsc -b` and Vite, 361 modules); focused audit passed 25 checks; narrow-mobile Protected Sales integration regression passed; `git diff --check` passed.
+- Scope is local only. No commit, push, main promotion, Render deployment, screenshots, or founder physical two-phone acceptance is claimed. Existing unrelated untracked artifacts were left untouched.
