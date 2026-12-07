@@ -360,9 +360,10 @@ def test_general_chat_does_not_change_demandbox_unread_behavior(client, acting_u
     assert {item["marketplace_request_id"] for item in unread.json()["requests"]} == {90}
 
 
-def test_direct_chat_requires_authentication(client):
+def test_direct_chat_requires_authentication(client, monkeypatch):
     existing_overrides = app.dependency_overrides.copy()
     app.dependency_overrides.clear()
+    monkeypatch.delenv("GMFN_DEV_MODE", raising=False)
     try:
         response = client.get("/direct-chats")
     finally:
