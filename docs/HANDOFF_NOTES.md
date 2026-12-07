@@ -9074,3 +9074,9 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - GitHub Actions `Trigger Render Deploy` run `47935604949` completed successfully for that exact SHA. Render frontend deploy id `dep-dcbj9956e07s73b71lng` reached `live` for `https://gmfn-frontend.onrender.com`; the workflow's frontend shell/cache verification passed.
 - Backend deployment was skipped because this batch changed no backend files. The live API identity/public verification contract audit passed against `https://gmfn-api.onrender.com`; the backend remains on its previously deployed release and was not changed by this batch.
 - This is deployment evidence, not full product acceptance. No screenshots were captured in this environment, and founder physical two-phone acceptance remains outstanding. Location sharing is explicitly unsupported in this release.
+
+## 2026-12-07 - Release evidence correction
+
+- The first deploy run used `deploy_api=false`, but the cumulative promoted commit also contained earlier backend changes. I did not leave that mismatch unresolved.
+- A second API-enabled `Trigger Render Deploy` run `47936755112` targeted the same exact `f63a9f12e04ee7ab0943ef1a6019735953ac04ff`, reused frontend deploy `dep-dcbj9956e07s73b71lng`, and deployed backend Render id `dep-dcbjcm8n74is7394slgg` to `live`.
+- The API-enabled run completed successfully; live API identity/public verification contracts passed. The earlier frontend-only run `47935604949` remains part of the deployment history, while the final frontend/backend live state is evidenced by run `47936755112`.
