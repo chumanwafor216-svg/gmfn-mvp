@@ -10063,11 +10063,6 @@ export default function MarketplacePage() {
                   const visibilityText = marketplaceRequestVisibilityLabel(
                     need.visibility_scope
                   );
-                  const needImageUrl = safeStr(
-                    need.media_attachments?.find(
-                      (attachment) => safeStr(attachment?.kind).toLowerCase() === "image"
-                    )?.url
-                  );
                   const providerShopName = firstTruthy(
                     primaryProvider?.match?.shop_name,
                     need.product_context?.shop_name
@@ -10100,38 +10095,11 @@ export default function MarketplacePage() {
                       <div
                         style={{
                           display: "grid",
-                          gridTemplateColumns: isCompact
-                            ? "64px minmax(0, 1fr) auto"
-                            : "minmax(0, 1fr) auto",
+                          gridTemplateColumns: "minmax(0, 1fr) auto",
                           gap: isCompact ? 10 : 8,
                           alignItems: "start",
                         }}
                       >
-                        {isCompact ? (
-                          <span
-                            aria-hidden="true"
-                            style={{
-                              width: 64,
-                              height: 64,
-                              borderRadius: 14,
-                              display: "grid",
-                              placeItems: "center",
-                              overflow: "hidden",
-                              color: "#0B63D1",
-                              background: "linear-gradient(180deg, #EFF6FF 0%, #E2EEFC 100%)",
-                            }}
-                          >
-                            {needImageUrl ? (
-                              <img
-                                src={needImageUrl}
-                                alt=""
-                                style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                              />
-                            ) : (
-                              <MarketplaceGlyph name="demand" size={28} />
-                            )}
-                          </span>
-                        ) : null}
                         <div style={{ minWidth: 0, display: "grid", gap: 4 }}>
                           {!isCompact ? (
                             <div style={{ ...sectionLabel(), color: "#0B4EA2" }}>
