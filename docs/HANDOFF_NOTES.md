@@ -8976,3 +8976,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Added focused regressions for consent, duplicate request prevention, private access, community isolation, moderation, termination, notification dedupe/read state, authentication, migration rollback, DemandBox unread behavior, and Protected Sales compatibility.
 - Validation: `test_general_chat.py` passed `6 passed`; migration/DemandBox/Protected Sales/correction suite passed `24 passed`; notification suite passed `13 passed`; Python compilation passed; `git diff --check` passed; frontend production build passed.
 - No commit, push, or deployment was performed. Live authenticated two-account acceptance, physical-phone checks, and real WhatsApp provider delivery remain unverified. Current exact WhatsApp blocker remains missing Meta credentials/template/public callback configuration, worker runtime verification, and an authorized recipient; manual WhatsApp links remain separate from automatic reminders.
+
+
+## 2026-12-07 - Reusable local acceptance environment
+
+- Added local-only reusable acceptance infrastructure under tools/local-acceptance/. It is separate from General Member Chat product functionality and pins startup to baseline 5f378de96012cba4f12bd6598d4cdc50840945dd.
+- The scripts create a persistent local PostgreSQL container, apply migrations, seed synthetic accounts, and start the API and Vite frontend. Runtime credentials and logs stay outside version control.
+- Automatic WhatsApp, external payments, production databases, and provider integrations are disabled by the harness.
+- No browser, physical-phone, commit, push, or deployment evidence is claimed by the local harness.
