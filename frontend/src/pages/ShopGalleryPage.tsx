@@ -8069,7 +8069,7 @@ export default function ShopGalleryPage() {
                   display: "grid",
                   gridTemplateColumns: isCompact
                     ? shopOptionsOwner
-                      ? "repeat(2, minmax(0, 1fr))"
+                      ? "repeat(3, minmax(0, 1fr))"
                       : "minmax(0, 1fr)"
                     : shopOptionsOwner
                     ? "repeat(3, minmax(0, 1fr))"
@@ -8194,7 +8194,19 @@ export default function ShopGalleryPage() {
                         whiteSpace: isCompact ? "normal" : "nowrap",
                       }}
                     >
-                      <span>{isCompact ? (shopVisibilityEnabled ? "Shop: On" : "Shop: Off") : (shopVisibilityEnabled ? "Shop visible" : "Shop hidden")}</span>
+                      <span>{isCompact ? "Shop visibility" : (shopVisibilityEnabled ? "Shop visible" : "Shop hidden")}</span>
+                      {isCompact ? (
+                        <span
+                          style={{
+                            color: "rgba(255,255,255,0.72)",
+                            display: "block",
+                            fontSize: 9.5,
+                            fontWeight: 800,
+                          }}
+                        >
+                          {shopVisibilityEnabled ? "On" : "Off"}
+                        </span>
+                      ) : null}
                       {!isCompact ? (
                         <span
                           style={{
@@ -9781,7 +9793,7 @@ export default function ShopGalleryPage() {
                       : signedInOwnsShop
                         ? (spotlightSourceShopId ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)") + " 48px"
                         : spotlightSourceShopId
-                      ? "repeat(2, minmax(0, 1fr))"
+                      ? "repeat(3, minmax(0, 1fr))"
                       : "minmax(0, 1fr)",
                     justifyContent: "stretch",
                     alignItems: "center",
