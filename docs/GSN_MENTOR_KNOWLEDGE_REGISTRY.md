@@ -3,7 +3,7 @@
 Document status: Canonical governance draft  
 Audience: GSN product team, Mentor maintainers, approved reviewers  
 Public Mentor access: Approved extracts only  
-Last reviewed: 2026-12-01
+Last reviewed: 2026-12-08
 
 ## 1. Purpose
 
@@ -430,25 +430,37 @@ This is a relationship map, not a promise that every action automatically create
 - **Done means:** The member understands the feature or confirms navigation to the verified page.
 - **Boundary:** It cannot currently answer general questions, reason over the full document library or complete a transaction for the member.
 
-### 8.23 Written conversations in GSN
+### 8.23 General Chat
 
 - **Layer:** Direct capability.
 - **Status:** Live but bounded.
-- **Definition:** GSN supports written messages inside specific tasks, including Demand Box protected conversations and Help Desk.
-- **Start:** Open the relevant Demand Box request or Help Desk case.
-- **Done means:** The message appears inside the intended request or support case.
-- **Boundary:** GSN is not currently a universal private messenger between any two members.
+- **Definition:** General Chat lets an eligible member request or accept one private conversation with another eligible member. Accepted contacts open directly; new contacts remain pending until consent is given.
+- **Why:** Members need a simple person-to-person conversation without turning ordinary chat into a commercial transaction record.
+- **Connects to:** community membership, consent, the shared GSN message composer, profile pictures, presence, typing, voice notes, attachments, emoji and read states.
+- **Example:** Open a member row, tap Chat and enter that exact conversation. Pending requests remain separate from active chats.
+- **Start:** Open General Chat, choose an eligible member and tap Chat, or open the exact `/app/chat?chat_id=...` destination from a supported notification.
+- **Done means:** The accepted conversation opens with the intended member and the message or request shows its current state.
+- **Boundary:** Only authorised participants can read or send messages, attachments or voice notes. Pending, declined, blocked and ended contacts cannot bypass consent. Invoices, payment, delivery and commercial evidence belong in Protected Sales.
 
-### 8.24 Voice notes
+### 8.24 Written conversations in GSN
 
 - **Layer:** Direct capability.
 - **Status:** Live but bounded.
-- **Definition:** Supported Shop, Demand Box and composer workflows can record, store, send and replay voice notes.
-- **Start:** Open a supported composer and use its microphone.
+- **Definition:** GSN supports written messages inside authorised General Chat conversations, Demand Box protected conversations and Help Desk.
+- **Start:** Open the relevant accepted General Chat, Demand Box request or Help Desk case.
+- **Done means:** The message appears inside the intended conversation or support case.
+- **Boundary:** Messages remain limited to the permitted participants and workflow; GSN does not make a pending, declined, blocked or ended contact writable.
+
+### 8.25 Voice notes
+
+- **Layer:** Direct capability.
+- **Status:** Live but bounded.
+- **Definition:** Authorised General Chat, Shop, Demand Box and other supported composer workflows can record, store, send and replay voice notes.
+- **Start:** Open an accepted General Chat or another supported composer and use its microphone.
 - **Done means:** The saved note appears in the intended workflow and can be replayed.
 - **Boundary:** Device permission, upload success and workflow support still apply.
 
-### 8.25 Native video calls
+### 8.26 Native video calls
 
 - **Layer:** Direct capability.
 - **Status:** Planned; not verified live.

@@ -3,7 +3,7 @@ import {
   type GsnFeatureGuideEntry,
 } from "./GsnFeatureGuide";
 
-export const GSN_MENTOR_REGISTRY_VERSION = "2026-12-03.1";
+export const GSN_MENTOR_REGISTRY_VERSION = "2026-12-08.1";
 
 export type GsnMentorFeatureStatus =
   | "live"
@@ -408,15 +408,49 @@ const ADDITIONAL_PUBLIC_FEATURES: Array<
     ],
   },
   {
+    id: "general-chat",
+    name: "General Chat",
+    status: "live",
+    capabilityLayer: "direct",
+    availableTo: "community-member",
+    answer:
+      "General Chat lets an eligible GSN member start or accept one private conversation with another eligible member. An accepted contact opens directly; a new contact stays pending until the other member accepts.",
+    whyItMatters:
+      "Members can contact one another without mixing an ordinary personal conversation with a commercial transaction record.",
+    example:
+      "Open the member profile row, tap Chat and enter that exact conversation. If the member has not accepted yet, GSN shows the request separately from active chats.",
+    nextStep:
+      "Next step: open General Chat, choose an eligible member and tap Chat. For a new contact, wait for consent before sending anything.",
+    connectsTo:
+      "community membership, consent, the shared GSN message composer, voice notes, attachments, presence, typing and read states",
+    completionSignal:
+      "the exact accepted conversation opens and a sent message appears there with its current read state",
+    boundary:
+      "only authorised participants can read or send messages, attachments or voice notes; pending, declined, blocked and ended contacts cannot bypass consent, and commercial invoice or payment decisions belong in Protected Sales",
+    sourceAuthority: ["live-product"],
+    componentFeatureIds: ["in-app-chat", "voice-notes", "notifications"],
+    keywords: [
+      "general chat",
+      "chat with a member",
+      "message a member",
+      "talk to a member",
+      "send chat request",
+      "chat request",
+      "my chats",
+      "member chat",
+    ],
+    navigationId: "general-chat",
+  },
+  {
     id: "in-app-chat",
     name: "Written conversations in GSN",
     status: "live",
     capabilityLayer: "direct",
     availableTo: "authenticated-member",
     answer:
-      "GSN supports written conversations inside specific tasks, including a protected Demand Box conversation and Help Desk support.",
+      "GSN supports consent-protected written conversations in General Chat, protected Demand Box conversations and Help Desk support.",
     whyItMatters:
-      "The messages stay beside the request or support case they belong to instead of becoming a separate conversation with no context.",
+      "The messages stay inside the permitted conversation or support case they belong to, with the correct access boundary.",
     example:
       "A buyer can continue one Demand Box request privately with a seller after the seller responds.",
     nextStep:
@@ -449,8 +483,8 @@ const ADDITIONAL_PUBLIC_FEATURES: Array<
     example:
       "A buyer can add a voice note to a Demand Box conversation, while a Shop owner can attach a voice message where that Shop workflow allows it.",
     nextStep:
-      "Next step: open the supported Shop or Demand Box composer and tap its microphone.",
-    connectsTo: "Demand Box protected conversations, Shop updates and device microphone permission",
+      "Next step: open an authorised General Chat, Shop or Demand Box composer and tap its microphone.",
+    connectsTo: "General Chat, Demand Box protected conversations, Shop updates and device microphone permission",
     completionSignal: "the saved voice note appears in the intended workflow and can be replayed",
     boundary:
       "voice-note availability depends on the specific workflow, device permission and successful upload; it is not a general audio broadcast",

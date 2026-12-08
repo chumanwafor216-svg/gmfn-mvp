@@ -47,6 +47,30 @@ def _create_demand_notification(db, user_id: int = 1) -> Notification:
     )
 
 
+def _create_general_chat_notification(db, user_id: int = 1, chat_id: int = 84) -> Notification:
+    return create_notification(
+        db,
+        user_id=user_id,
+        kind="direct_chat_message",
+        title="New private chat message",
+        message="Member One sent you a message.",
+        action_url=f"/app/chat?chat_id={chat_id}",
+        action_label="Open chat",
+    )
+
+def test_accepted_general_chat_message_queues_whatsapp_fallback():
+    db = SessionLocal()
+    try:
+        _seed_opted_in_user(db)
+        notification = _create_general_chat_notification(db)
+        delivery = db.query(WhatsAppNotificationDelivery).filter(
+            WhatsAppNotificationDelivery.notification_id == notification.id,
+        ).one()
+        assert delivery.status == "queued"
+        assert delivery.recipient_phone_e164 == "+447700900123"
+    finally:
+        db.close()
+
 def test_demand_notification_queues_only_for_verified_opt_in_user(monkeypatch):
     monkeypatch.setenv("GSN_WHATSAPP_FALLBACK_DELAY_SECONDS", "0")
     for name in (

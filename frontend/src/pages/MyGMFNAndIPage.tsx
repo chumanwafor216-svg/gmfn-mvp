@@ -5238,8 +5238,8 @@ export default function MyGMFNAndIPage() {
                       />
                       <span data-my-gsn-whatsapp-alerts-label={isCompact ? "compact" : "full"}>
                         {isCompact
-                          ? "WhatsApp Demand alerts"
-                          : "Send a WhatsApp alert if an important DemandBox notification is still unread after a short delay. Requires a verified phone number."}
+                          ? "WhatsApp GSN alerts"
+                          : "Send a WhatsApp alert if an important DemandBox or accepted General Chat notification is still unread after a short delay. Requires a verified phone number."}
                       </span>
                     </label>
                   </div>

@@ -124,8 +124,8 @@ TrustSlip or Bulletin before receiving help.
 
 | Capability | Layer | Current status | Approved truth |
 | --- | --- | --- | --- |
-| Written in-app conversation | Direct capability | Live but bounded | GSN supports written messages inside specific workflows, including Demand Box protected conversations and Help Desk. It is not currently a universal person-to-person messenger. |
-| Voice notes | Direct capability | Live but bounded | Supported workflows can record, store, send and replay voice notes. Availability depends on the particular Shop, Demand Box or composer workflow and device permission. |
+| General Chat and written in-app conversation | Direct capability | Live but bounded | Eligible members can request or accept one private General Chat conversation. Accepted chats reuse the shared messaging composer; Demand Box protected conversations and Help Desk remain separate workflows. Consent, participant and community boundaries still apply. |
+| Voice notes | Direct capability | Live but bounded | Authorised General Chat, Shop and Demand Box composer workflows can record, store, send and replay voice notes. Availability depends on the workflow, consent, upload success and device permission. |
 | Native in-app video calls | Direct capability | Planned / not verified live | No verified native video-call engine or ordinary-member route is present in the reviewed product. The Mentor must not say GSN currently hosts video calls. |
 | Community video-meeting organisation | Governed workflow | Partial | GSN can support notice publication, responses, attendance records and follow-up in relevant community workflows. A complete native call, consented recording, transcript, decision record and CRM-style follow-up journey is not yet verified as one live ordinary-member workflow. |
 
@@ -153,11 +153,13 @@ supports; it does not prove attention, agreement or participation quality.
 > complete native GSN video-call and recording service is not verified live yet.
 > Start from Community Bulletin. Are you organising this for a community?
 
-### In-app chat question
+### General Chat question
 
-> GSN supports written conversations inside specific tasks. For example, a
-> buyer and seller can continue a Demand Box request privately. GSN is not a
-> general private messenger for any two members.
+> General Chat lets eligible members request or accept one private conversation.
+> An accepted contact opens directly, while a new request waits for consent.
+> Pending, declined, blocked and ended contacts cannot send messages,
+> attachments or voice notes. Use Protected Sales for invoices, payment,
+> delivery and transaction records.
 
 ## 8. Acceptance rules
 

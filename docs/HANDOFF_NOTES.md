@@ -9097,3 +9097,23 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Render frontend deploy `dep-dcbjl2on74is7395r9ag` reached `live`; the workflow verified the public frontend build and shell cache policy. The live lazy-loaded bundle `/assets/DemandResponsePanel-Dnl5uJJx.js` contains the shared composer and attachment-menu markers.
 - Render backend deploy `dep-dcbjm40n74is7395vck0` reached `live`; the workflow's live API identity/public verification passed after the normal startup retry.
 - This is deployment evidence, not full product acceptance. Physical two-phone founder testing remains outstanding.
+
+## 2026-12-08 - Mentor General Chat knowledge correction (local, not deployed)
+
+- Updated the reviewed Mentor capability layer so General Chat is a distinct live-but-bounded member conversation capability, rather than describing all chat as Demand Box-only.
+- Mentor guidance now explains exact member-to-member navigation, accepted versus pending requests, separate active-chat grouping, shared composer capabilities, and the consent boundary for text, attachments and voice notes.
+- Added deterministic `general-chat` intent signals, `/app/chat` context recognition, and a confirmed `Open General Chat` navigation action. Native video calling remains explicitly planned and unsupported.
+- Updated `docs/GSN_CAPABILITY_LAYER_AND_MENTOR_DISCLOSURE_PROTOCOL_2026-12-01.md` and `docs/GSN_MENTOR_KNOWLEDGE_REGISTRY.md`; runtime registry version is `2026-12-08.1`.
+- Validation passed: frontend production build, `node tools/smoke-gsn-mentor-intent-knowledge.mjs` on the 390px phone viewport, `node tools/audit-general-chat-focused.mjs` with 25 checks, and `git diff --check`.
+- The broad `audit-global-personal-assistant.mjs` remains a pre-existing baseline failure because it expects the missing `data-gsn-assistant-primary-paths="true"` marker; it was not changed as part of this focused update.
+- Scope is local only. No commit, push, promotion, deployment, or founder two-phone acceptance is claimed.
+
+
+## 2026-12-08 - WhatsApp fallback extended to accepted General Chat (local, not deployed)
+
+- Reused the existing fail-closed Meta WhatsApp notification fallback; no new transport, WebSocket, voice call, video call, or parallel notification engine was introduced.
+- Added `direct_chat_message` to the existing opted-in delayed fallback allowlist. This is emitted only after the shared General Chat authorisation path accepts the conversation and a message is successfully recorded.
+- Pending chat requests, declined chats, blocked contacts, and unauthorised attachment/voice-note paths remain outside the fallback allowlist and cannot use WhatsApp delivery to bypass consent.
+- Updated the settings label and `docs/WHATSAPP_DEMAND_FALLBACK_RUNBOOK.md` to describe DemandBox plus accepted General Chat alerts.
+- Validation: `python -m pytest tests/test_whatsapp_notification_fallback.py tests/test_general_chat.py -q` -> 21 passed; `git diff --check` passed.
+- Live truth: no provider credentials, approved Meta template, worker enablement, or real phone delivery was verified in this session. No commit, push, promote, or deploy has been performed for this batch.

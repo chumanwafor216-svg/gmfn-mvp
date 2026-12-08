@@ -1,20 +1,20 @@
-﻿# GSN WhatsApp Demand fallback
+# GSN WhatsApp notification fallback
 
 **Status:** implemented locally, provider disabled by default
 **Date:** 4 December 2026
 
 ## What this does
 
-GSN keeps the existing in-app `Notification` row as the source of truth. For an important DemandBox notification, an authenticated member can opt in to a delayed WhatsApp reminder. The reminder is queued only when all of these are true:
+GSN keeps the existing in-app `Notification` row as the source of truth. For an important DemandBox notification or an accepted General Chat message, an authenticated member can opt in to a delayed WhatsApp reminder. The reminder is queued only when all of these are true:
 
-- the notification is an actionable Demand kind (`demand_response`, `demand_tagged`, or `public_discovery_guest_enquiry`);
+- the notification is an actionable Demand kind (`demand_response`, `demand_tagged`, or `public_discovery_guest_enquiry`) or an authorised General Chat message (`direct_chat_message`);
 - the member has a verified `phone_e164` number;
 - the member turns on **WhatsApp Demand alerts** in the existing settings page;
 - the notification is still unread when the fallback worker is ready to send it.
 
 The default delay is five minutes. Reading the notification cancels the queued fallback. A read notification is never sent again by this path.
 
-This is deliberately not a second Demand system and it does not send WhatsApp messages from the request that creates the notification.
+This is deliberately not a second messaging system and it does not send WhatsApp messages from the request that creates the notification. General Chat request, declined, and blocked states are not eligible fallback messages; only a message that the shared chat authorisation path has already accepted is eligible.
 
 ## Provider boundary
 
@@ -47,7 +47,7 @@ The fallback loop is disabled unless `GSN_ENABLE_WHATSAPP_FALLBACK_LOOP=true`. I
 
 1. Apply migrations with `python -m alembic upgrade head` from `gmfn_backend`.
 2. Use a test user with a verified phone number and turn on **WhatsApp Demand alerts** in `/app/me?tab=settings`.
-3. Create a Demand reply and confirm a row appears in `whatsapp_notification_deliveries`.
+3. Create a Demand reply or send a message in an already accepted General Chat conversation and confirm a row appears in `whatsapp_notification_deliveries`.
 4. With provider variables absent, run the dispatcher. It must record `provider_not_configured` and must not make a network call.
 5. Mark the in-app notification read before the delay expires. The dispatcher must mark the delivery `cancelled`.
 6. For a provider contract test only, replace the sender in a test with a stub and confirm the delivery records the provider message id.

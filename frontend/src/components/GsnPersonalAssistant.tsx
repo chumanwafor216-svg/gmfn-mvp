@@ -240,6 +240,22 @@ const NAVIGATION_ITEMS: NextActionGuideItem[] = [
     keywords: ["demand", "need", "buy", "request to buy", "purchase request"],
   },
   {
+    id: "general-chat",
+    label: "Open General Chat",
+    detail:
+      "Open member-to-member conversations and pending chat requests. Accepted chats use the shared GSN messaging tools.",
+    technical: "General Chat",
+    to: APP_ROUTES.CHAT,
+    keywords: [
+      "general chat",
+      "chat with a member",
+      "message a member",
+      "talk to a member",
+      "my chats",
+      "chat request",
+    ],
+  },
+  {
     id: "community",
     label: "Open Community Home",
     detail: "Return to your selected community and its approved member actions.",
@@ -320,7 +336,7 @@ const ACTION_GROUPS = [
   {
     id: "find-connect",
     label: "Find and connect",
-    itemIds: ["demand-box", "marketplace", "invite-friend", "community"],
+    itemIds: ["demand-box", "general-chat", "marketplace", "invite-friend", "community"],
   },
   {
     id: "identity-trust",

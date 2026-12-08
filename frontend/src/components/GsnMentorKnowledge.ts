@@ -147,6 +147,16 @@ const INTENT_SIGNALS: Record<string, string[]> = {
   ],
   rosca: ["start a rosca", "join a rosca", "ajo contribution", "susu contribution", "money pool"],
   "community-bulletin": ["post an announcement", "official community notice", "community bulletin"],
+  "general-chat": [
+    "general chat",
+    "chat with a member",
+    "message a member",
+    "talk to a member",
+    "send chat request",
+    "chat request",
+    "my chats",
+    "member chat",
+  ],
   "in-app-chat": ["chat inside gsn", "send a written message", "private conversation"],
   "voice-notes": ["send a voice note", "record my voice", "voice message", "audio message"],
   "video-calls": ["start a video call", "join a video call", "call face to face"],
@@ -181,6 +191,7 @@ const CONTEXT_FEATURES: Array<{ prefix: string; featureId: string }> = [
   { prefix: "/app/dashboard", featureId: "market-wisdom" },
   { prefix: "/app/commitments", featureId: "focus-commitments" },
   { prefix: "/app/notifications", featureId: "notifications" },
+  { prefix: "/app/chat", featureId: "general-chat" },
 ];
 
 export function normaliseGsnMentorText(value: string): string {

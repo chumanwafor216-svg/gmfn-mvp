@@ -259,9 +259,15 @@ async function run() {
     await expectNoText(panel, "TrustGraph", "broad capability register disclosure");
     await clear(page);
 
+    panel = await ask(page, "Can I chat with a member in GSN?");
+    await expectText(panel, "General Chat lets an eligible GSN member", "General Chat capability");
+    await expectText(panel, "pending, declined, blocked and ended contacts", "General Chat consent boundary");
+    await expectText(panel, "Open General Chat", "General Chat verified route");
+    await clear(page);
+
     panel = await ask(page, "Can I chat inside GSN?");
-    await expectText(panel, "written conversations inside specific tasks", "bounded written conversation");
-    await expectText(panel, "not currently provide a universal private messenger", "written conversation boundary");
+    await expectText(panel, "consent-protected written conversations", "bounded written conversation");
+    await expectText(panel, "correct access boundary", "written conversation boundary");
     await clear(page);
 
     panel = await ask(page, "Can I send a voice note?");

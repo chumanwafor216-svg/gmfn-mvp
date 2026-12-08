@@ -21,6 +21,7 @@ WHATSAPP_FALLBACK_NOTIFICATION_KINDS = frozenset(
         "demand_response",
         "demand_tagged",
         "public_discovery_guest_enquiry",
+        "direct_chat_message",
     }
 )
 WHATSAPP_QUEUED = "queued"
