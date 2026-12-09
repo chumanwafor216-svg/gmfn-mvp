@@ -22,6 +22,7 @@ import {
 } from "../lib/api";
 import { APP_ROUTES } from "../lib/appRoutes";
 import { withCommunityQuery } from "../lib/communityRouteContext";
+import { revealElementWithoutJump } from "../lib/mobileRevealStability";
 import { getMerchantLink, merchantReleaseDeskPath } from "../lib/merchantChannel";
 import { resolveProfileImageUrl } from "../lib/profileImage";
 import { publicShopBlockUrl, publicShopRootUrl } from "../lib/publicLinks";
@@ -83,18 +84,18 @@ function attachmentTileStyle(
 ): React.CSSProperties {
   return {
     minWidth: 0,
-    minHeight: 88,
+    minHeight: 66,
     display: "grid",
     placeItems: "center",
-    gap: 5,
-    padding: "10px 6px 8px",
-    borderRadius: 17,
+    gap: 3,
+    padding: "7px 5px 6px",
+    borderRadius: 13,
     border: `1px solid ${border}`,
     background,
     color,
     boxShadow: "0 4px 10px rgba(17,43,74,0.06)",
     font: "inherit",
-    fontSize: 12,
+    fontSize: 10.5,
     fontWeight: 950,
     lineHeight: 1.05,
     textAlign: "center",
@@ -959,7 +960,7 @@ export default function DemandResponsePanel({
     if (!tradeAgreementAccepted) {
       setConversationActionNotice("The invoice must be accepted before bank details can be requested or sent.");
       setTradeStepsOpen(true);
-      window.requestAnimationFrame(() => tradeStepsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+      revealTradeSteps("payment-details-required");
       return;
     }
     setAttachmentsOpen(false);
@@ -1136,13 +1137,24 @@ export default function DemandResponsePanel({
     return false;
   }
 
+  function revealTradeSteps(reason: string) {
+    if (typeof window === "undefined") return;
+    window.requestAnimationFrame(() => {
+      const target = tradeStepsRef.current;
+      if (!target) return;
+      revealElementWithoutJump(target, {
+        surface: "demand-response",
+        targetId: `trade-steps-${requestId}`,
+        reason,
+      });
+    });
+  }
+
   function openTradeRecordPanel() {
     setAttachmentsOpen(false);
     setTradeStepsOpen(true);
     setTradeDocumentOpen(true);
-    window.requestAnimationFrame(() => {
-      tradeStepsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    });
+    revealTradeSteps("trade-record-open");
   }
 
   async function createTradeConversationResponse(
@@ -1182,9 +1194,7 @@ export default function DemandResponsePanel({
     setTradeStepsOpen(true);
     setTradeDocumentOpen(true);
     if (typeof window !== "undefined") {
-      window.requestAnimationFrame(() => {
-        tradeStepsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      });
+      revealTradeSteps("trade-record-open");
     }
   }, [openTradeRecords, tradeContextAvailable]);
 
@@ -2307,11 +2317,11 @@ export default function DemandResponsePanel({
               : "#FFFFFF",
         boxShadow: embedded ? "none" : compact ? "0 10px 24px rgba(15,55,95,0.10)" : undefined,
         position: focusedPresentation ? "relative" : undefined,
-        overflow: focusedPresentation ? "hidden" : undefined,
+        overflow: focusedPresentation ? "visible" : undefined,
         display: focusedPresentation ? "flex" : "grid",
         flexDirection: focusedPresentation ? "column" : undefined,
         minHeight: focusedPresentation ? 0 : undefined,
-        height: focusedPresentation ? "100%" : undefined,
+        height: focusedPresentation ? "auto" : undefined,
         gap: focusedPresentation ? 0 : embedded ? 9 : 12,
       }}
     >
@@ -2612,7 +2622,7 @@ export default function DemandResponsePanel({
             minHeight: focusedPresentation ? 0 : undefined,
             minWidth: 0,
             flex: focusedPresentation ? "1 1 auto" : undefined,
-            overflowY: focusedPresentation ? "auto" : embedded && compact ? "visible" : "auto",
+            overflowY: focusedPresentation ? "visible" : embedded && compact ? "visible" : "auto",
             WebkitOverflowScrolling: "touch",
             touchAction: "pan-y",
             overscrollBehavior: "contain",
@@ -2994,8 +3004,8 @@ export default function DemandResponsePanel({
               aria-expanded={attachmentsOpen}
               onClick={() => setAttachmentsOpen((current) => !current)}
               debugId={`demand-box.response.${requestId}.attachments`}
-              stableHeight={42}
-              style={{ flex: "0 0 42px", minWidth: 42, width: 42, padding: 0, borderRadius: 999, fontSize: 22 }}
+              stableHeight={38}
+              style={{ flex: "0 0 38px", minWidth: 38, width: 38, padding: 0, borderRadius: 999, fontSize: 20 }}
             >
               +
             </SubtleButton>
@@ -3023,14 +3033,14 @@ export default function DemandResponsePanel({
                   display: "block",
                   width: "100%",
                   minWidth: 0,
-                  minHeight: 42,
+                  minHeight: 38,
                   maxHeight: 110,
                   boxSizing: "border-box",
                   resize: "none",
                   overflowY: "hidden",
-                  borderRadius: 18,
+                  borderRadius: 16,
                   border: "1px solid rgba(13,95,168,0.18)",
-                  padding: "10px 44px 10px 12px",
+                  padding: "8px 40px 8px 11px",
                   color: "#0B1F33",
                   background: "#FFFFFF",
                   font: "inherit",
@@ -3043,8 +3053,8 @@ export default function DemandResponsePanel({
                 aria-expanded={emojiOpen}
                 onClick={() => setEmojiOpen((current) => !current)}
                 debugId={`demand-box.response.${requestId}.emoji`}
-                stableHeight={32}
-                style={{ position: "absolute", right: 6, bottom: 5, minWidth: 32, width: 32, height: 32, padding: 0, borderRadius: 999, fontSize: 18 }}
+                stableHeight={28}
+                style={{ position: "absolute", right: 5, bottom: 5, minWidth: 28, width: 28, height: 28, padding: 0, borderRadius: 999, fontSize: 16 }}
               >
                 🙂
               </SubtleButton>
@@ -3064,8 +3074,8 @@ export default function DemandResponsePanel({
                 busy={sending}
                 busyLabel="..."
                 debugId={`demand-box.response.${requestId}.send`}
-                stableHeight={46}
-                style={{ flex: "0 0 46px", minWidth: 46, width: 46, padding: 0, borderRadius: 999, fontSize: 19 }}
+                stableHeight={40}
+                style={{ flex: "0 0 40px", minWidth: 40, width: 40, padding: 0, borderRadius: 999, fontSize: 19 }}
               >
                 Send
               </PrimaryButton>
@@ -3076,8 +3086,8 @@ export default function DemandResponsePanel({
                 aria-expanded={voiceOpen}
                 onClick={() => setVoiceOpen((current) => !current)}
                 debugId={`demand-box.response.${requestId}.voice-toggle`}
-                stableHeight={46}
-                style={{ flex: "0 0 46px", minWidth: 46, width: 46, padding: 0, borderRadius: 999 }}
+                stableHeight={40}
+                style={{ flex: "0 0 40px", minWidth: 40, width: 40, padding: 0, borderRadius: 999 }}
               >
                 <GsnMicrophoneIcon size={22} />
               </PrimaryButton>
@@ -3101,13 +3111,17 @@ export default function DemandResponsePanel({
               style={{
                 display: "grid",
                 gap: 7,
+                maxHeight: "min(58dvh, 500px)",
+                overflowY: "auto",
+                overscrollBehavior: "contain",
+                WebkitOverflowScrolling: "touch",
                 padding: 9,
                 borderRadius: 14,
                 border: "1px solid rgba(13,95,168,0.12)",
                 background: "#FFFFFF",
               }}
             >
-              <div style={{ color: "#17263D", fontSize: 20, fontWeight: 950, letterSpacing: "-0.02em" }}>
+              <div style={{ color: "#17263D", fontSize: 16, fontWeight: 950, letterSpacing: "-0.02em" }}>
                 Share or attach
               </div>
               <div
@@ -3115,19 +3129,19 @@ export default function DemandResponsePanel({
                 style={{
                   display: "grid",
                   gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-                  gap: 8,
+                  gap: 6,
                 }}
               >
-                <button type="button" onClick={() => openAttachmentPicker("photos")} aria-label="Photos" style={attachmentTileStyle("#EEF7FF", "#0B73D1", "#0B73D1")}><GsnLegacyIcon name="image" size={32} decorative />Photos</button>
-                <button type="button" onClick={() => openAttachmentPicker("camera")} aria-label="Camera" style={attachmentTileStyle("#F3F6FA", "#28384D", "#17263D")}><GsnLegacyIcon name="image" size={32} decorative />Camera</button>
-                <button type="button" onClick={() => openAttachmentPicker("media")} aria-label="Media" style={attachmentTileStyle("#F4EEFF", "#7042C9", "#4B238C")}><GsnLegacyIcon name="video" size={32} decorative />Media</button>
-                <button type="button" onClick={() => openAttachmentPicker("documents")} aria-label="Documents" style={attachmentTileStyle("#F4F8FE", "#0B73D1", "#17263D")}><GsnLegacyIcon name="document" size={32} decorative />Documents</button>
-                <button type="button" onClick={openAttachmentLink} aria-label="Links" style={attachmentTileStyle("#EEF7FF", "#0B73D1", "#07558D")}><GsnLegacyIcon name="globe" size={32} decorative />Links</button>
-                <button type="button" onClick={() => void openIdentityCardAction()} aria-label="GSN ID card" style={attachmentTileStyle("#F2F0FF", "#6650C8", "#432E9A")}><GsnLegacyIcon name="identity-card" size={32} decorative />GSN ID card</button>
-                <button type="button" onClick={() => void shareLocationInConversation()} disabled={locationBusy} aria-label="Location" style={attachmentTileStyle("#EEF7FF", "#2A9BD6", "#07558D", locationBusy)}><GsnLegacyIcon name="navigation" size={32} decorative />{locationBusy ? "Preparing..." : "Location"}</button>
-                <button type="button" onClick={openBankDetailsAction} aria-label="Bank details" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="bank" size={32} decorative />Bank details</button>
-                <button type="button" onClick={openAgreementAction} aria-label="Invoice & Agreement" style={attachmentTileStyle("#F6EEFF", "#7F53C2", "#4B238C")}><GsnLegacyIcon name="certificate" size={32} decorative />Invoice &amp; Agreement</button>
-                <button type="button" onClick={() => void prepareTrustSlipShare()} disabled={trustSlipBusy} aria-label="TrustSlip" style={{ ...attachmentTileStyle("#F1FFF4", "#4DA467", "#17663D"), gridColumn: "span 2" }}>{trustSlipBusy ? <span>Preparing...</span> : <><GsnLegacyIcon name="shield" size={32} decorative /><span>TrustSlip</span></>}</button>
+                <button type="button" onClick={() => openAttachmentPicker("photos")} aria-label="Photos" style={attachmentTileStyle("#EEF7FF", "#0B73D1", "#0B73D1")}><GsnLegacyIcon name="image" size={24} decorative />Photos</button>
+                <button type="button" onClick={() => openAttachmentPicker("camera")} aria-label="Camera" style={attachmentTileStyle("#F3F6FA", "#28384D", "#17263D")}><GsnLegacyIcon name="image" size={24} decorative />Camera</button>
+                <button type="button" onClick={() => openAttachmentPicker("media")} aria-label="Media" style={attachmentTileStyle("#F4EEFF", "#7042C9", "#4B238C")}><GsnLegacyIcon name="video" size={24} decorative />Media</button>
+                <button type="button" onClick={() => openAttachmentPicker("documents")} aria-label="Documents" style={attachmentTileStyle("#F4F8FE", "#0B73D1", "#17263D")}><GsnLegacyIcon name="document" size={24} decorative />Documents</button>
+                <button type="button" onClick={openAttachmentLink} aria-label="Links" style={attachmentTileStyle("#EEF7FF", "#0B73D1", "#07558D")}><GsnLegacyIcon name="globe" size={24} decorative />Links</button>
+                <button type="button" onClick={() => void openIdentityCardAction()} aria-label="GSN ID card" style={attachmentTileStyle("#F2F0FF", "#6650C8", "#432E9A")}><GsnLegacyIcon name="identity-card" size={24} decorative />GSN ID card</button>
+                <button type="button" onClick={() => void shareLocationInConversation()} disabled={locationBusy} aria-label="Location" style={attachmentTileStyle("#EEF7FF", "#2A9BD6", "#07558D", locationBusy)}><GsnLegacyIcon name="navigation" size={24} decorative />{locationBusy ? "Preparing..." : "Location"}</button>
+                <button type="button" onClick={openBankDetailsAction} aria-label="Bank details" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="bank" size={24} decorative />Bank details</button>
+                <button type="button" onClick={openAgreementAction} aria-label="Invoice & Agreement" style={attachmentTileStyle("#F6EEFF", "#7F53C2", "#4B238C")}><GsnLegacyIcon name="certificate" size={24} decorative />Invoice &amp; Agreement</button>
+                <button type="button" onClick={() => void prepareTrustSlipShare()} disabled={trustSlipBusy} aria-label="TrustSlip" style={{ ...attachmentTileStyle("#F1FFF4", "#4DA467", "#17663D"), gridColumn: "span 2" }}>{trustSlipBusy ? <span>Preparing...</span> : <><GsnLegacyIcon name="shield" size={24} decorative /><span>TrustSlip</span></>}</button>
               </div>
               {attachmentTool === "none" ? <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Choose an option. Invoice & Agreement and bank details stay inside the protected business record. GSN does not hold money or mark payment as complete.</div> : null}
               {trustSlipPreview ? (

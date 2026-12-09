@@ -14,6 +14,7 @@ import {
 } from "../lib/institutionalSurface";
 import { entryFieldStyle } from "../components/CommunityEntryShell";
 import { gmfnBrand } from "../styles/gmfnBrand";
+import { revealElementWithoutJump } from "../lib/mobileRevealStability";
 
 type PublicationState = "published" | "hidden" | "paused" | "withdrawn";
 
@@ -52,10 +53,14 @@ export default function PublicDiscoveryControlPage() {
 
   useEffect(() => {
     if (!highlightedEnquiryId) return;
-    document.getElementById(`public-discovery-enquiry-${highlightedEnquiryId}`)?.scrollIntoView({
-      block: "center",
-      behavior: "smooth",
-    });
+    const target = document.getElementById(`public-discovery-enquiry-${highlightedEnquiryId}`);
+    if (target) {
+      revealElementWithoutJump(target, {
+        surface: "public-discovery",
+        targetId: `enquiry-${highlightedEnquiryId}`,
+        reason: "highlighted-enquiry",
+      });
+    }
   }, [highlightedEnquiryId, enquiries.length]);
 
   async function changeState(item: any, state: PublicationState) {

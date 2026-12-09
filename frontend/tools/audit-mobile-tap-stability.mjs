@@ -929,7 +929,10 @@ for (const check of marketplaceActionSystemChecks) {
   }
 }
 
-if (/function joinShareMessageCardStyle[\s\S]*?overscrollBehavior/.test(marketplaceSource)) {
+const joinShareMessageCardMatch = marketplaceSource.match(
+  /function joinShareMessageCardStyle\(isCompact: boolean\): React\.CSSProperties \{([\s\S]*?)\n\}\n\nfunction linkReserveTextStyle/
+);
+if (joinShareMessageCardMatch?.[1].includes("overscrollBehavior")) {
   findings.push({
     file: relative(frontendRoot, marketplacePagePath),
     line: 1,

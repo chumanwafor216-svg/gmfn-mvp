@@ -9266,3 +9266,25 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - ProtectedTradeRecord creation, role selection, acceptance, payment and fulfilment rules are unchanged.
 - Validation passed: `node tools/audit-general-chat-focused.mjs` (29 checks), frontend `npm.cmd run build` (368 modules), and `git diff --check`.
 - Deployment is pending the exact-SHA release procedure; unrelated Admin/audit/temp work remains local-only.
+## 2026-12-09 - Focused conversation scrolling and compact controls (local, pending deployment)
+- Reduced focused composer controls and attachment tiles so the attachment sheet no longer dominates the mobile conversation surface.
+- Made the focused conversation zone the scroll owner and kept the attachment sheet bounded and touch-scrollable; message, agreement, payment and attachment business rules are unchanged.
+- Validation passed: node tools/audit-general-chat-focused.mjs (29 checks), npm.cmd run build (368 modules), and git diff --check.
+- This is a new local correction after deployment 6e81eb91; it is not committed, pushed, promoted or deployed. Unrelated worktree changes remain local-only.
+## 2026-12-09 - Route-wide mobile interaction defect audit (local, not deployed)
+
+- Reviewed shared layout, General Chat, DemandBox, Marketplace, Dashboard, Clans, Shop Gallery, Public Discovery and Spotlight surfaces for the same scroll/tap/oversized-control pattern.
+- Confirmed audit findings: smooth post-action `scrollIntoView` remains in `DemandResponsePanel.tsx` (962, 1144, 1186), `DemandBoxPage.tsx` (2391, 3355), `PublicDiscoveryControlPage.tsx` (55-58), and `shopControl/SpotlightGuidedAssistant.tsx` (198); these can move the tapped control under the finger. `DemandBoxPage.tsx:3355` also remains outside the shared no-jump reveal helper.
+- Confirmed a Marketplace audit finding: `MarketplacePage.tsx:3310-3318` gives fixed-height share-message cards an `overscrollBehavior` through the shared style, although the cards are not scroll surfaces. The saved-items list at `MarketplacePage.tsx:10502-10504` is an intentional bounded list and is not classified as the same defect.
+- Confirmed route-wide audit coverage gap: `/app/chat` is missing from the mobile visual route registry. Playwright visual audits could not launch in this environment (`spawn EPERM`), so no claim of full rendered-page verification is made.
+- Raw-action audit findings in `DemandResponsePanel.tsx`, `GeneralChatPage.tsx`, `EmojiPicker.tsx`, `VoiceNoteRecorder.tsx`, and marketplace member controls indicate shared stable-button contract drift. They are consistency/audit issues, not individually proven visual defects in this pass.
+- Intentional bounded overlays were not classified as page-scroll defects: `AppLayout.tsx` drawer/actions panels, `CommunityNoticeModal.tsx`, `GsnPersonalAssistant.tsx`, Clans QR/invite modals, Dashboard attention panels, and Shop Gallery purchase dialogs.
+- No fixes, commit, push, promotion, deployment or database change were performed for this audit. The focused conversation correction remains local and separate.
+## 2026-12-09 - Cross-page mobile reveal correction (local, not deployed)
+
+- Replaced confirmed smooth post-action `scrollIntoView` calls with the existing `revealElementWithoutJump` helper in `DemandResponsePanel.tsx`, `DemandBoxPage.tsx`, `PublicDiscoveryControlPage.tsx`, and `shopControl/SpotlightGuidedAssistant.tsx`.
+- Added `/app/chat` to the existing mobile visual sweep route list; no new route or product behavior was introduced.
+- Corrected the Marketplace tap-stability audit’s scope so it checks only `joinShareMessageCardStyle`; the saved-items list’s intentional bounded overscroll remains unchanged.
+- Validation passed: mobile tap stability, mobile visual route coverage (62 route keys), focused General Chat, phone surface simplicity, authenticated mobile tab rail, TypeScript project check, audit script syntax, and `git diff --check`.
+- Full Vite build was attempted but could not start esbuild in this environment (`spawn EPERM`). No browser visual sweep, commit, push, promotion or deployment occurred. Existing focused conversation polish and unrelated worktree changes remain local and unstaged.
+- Correction to the earlier audit note: `MarketplacePage.tsx:3310-3318` did not contain `overscrollBehavior`; the original audit regex incorrectly matched the later saved-items list. No Marketplace runtime code was changed.

@@ -17,6 +17,7 @@ const routes = [
   "/app/dashboard",
   "/app/commitments",
   "/app/community",
+  "/app/chat",
   "/app/community/1",
   "/app/community/1/join-requests",
   "/app/community-domain/1",

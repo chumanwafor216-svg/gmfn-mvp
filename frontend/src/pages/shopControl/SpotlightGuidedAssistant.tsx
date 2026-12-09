@@ -11,6 +11,7 @@ import {
   spotlightCoachingContext,
   type SpotlightCoachingMediaKind,
 } from "../../lib/spotlightValueCoaching";
+import { revealElementWithoutJump } from "../../lib/mobileRevealStability";
 
 type Props = {
   shopId: number;
@@ -193,9 +194,14 @@ export default function SpotlightGuidedAssistant({
     setMessage(nextDraft);
     onDraftWordsChanged();
     window.requestAnimationFrame(() => {
-      document
-        .querySelector<HTMLElement>('[data-spotlight-publish-actions="persistent"]')
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      const target = document.querySelector<HTMLElement>(`[data-spotlight-publish-actions="persistent"]`);
+      if (target) {
+        revealElementWithoutJump(target, {
+          surface: "spotlight-guided-assistant",
+          targetId: "spotlight-publish-actions",
+          reason: "draft-approved",
+        });
+      }
     });
   }
 

@@ -2386,9 +2386,14 @@ export default function DemandBoxPage() {
     setFocusedConversationRequestId(demandId);
     if (typeof window !== "undefined") {
       window.requestAnimationFrame(() => {
-        document
-          .querySelector(`[data-gsn-demand-conversation-request-id="${demandId}"]`)
-          ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        const target = document.querySelector<HTMLElement>(`[data-gsn-demand-conversation-request-id="${demandId}"]`);
+        if (target) {
+          revealElementWithoutJump(target, {
+            surface: "demand-box",
+            targetId: `conversation-${demandId}`,
+            reason: "seller-conversation-open",
+          });
+        }
       });
     }
   }
@@ -3350,9 +3355,14 @@ export default function DemandBoxPage() {
                           setFocusedMatchRequestId(rowId);
                           if (typeof window !== "undefined") {
                             window.requestAnimationFrame(() => {
-                              document
-                                .querySelector(`[data-gsn-demand-supply-request-id="${rowId}"]`)
-                                ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                              const target = document.querySelector<HTMLElement>(`[data-gsn-demand-supply-request-id="${rowId}"]`);
+                              if (target) {
+                                revealElementWithoutJump(target, {
+                                  surface: "demand-box",
+                                  targetId: `supply-request-${rowId}`,
+                                  reason: "possible-match-open",
+                                });
+                              }
                             });
                           }
                         }}
@@ -3798,6 +3808,12 @@ export default function DemandBoxPage() {
                         flexDirection: "column",
                         minHeight: 0,
                         height: "min(68dvh, 760px)",
+                        overflowY: "auto",
+                        WebkitOverflowScrolling: "touch",
+                        touchAction: "pan-y",
+                        overscrollBehavior: "contain",
+                        scrollbarGutter: "stable",
+                        paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))",
                       }
                     : {}),
                 }}
