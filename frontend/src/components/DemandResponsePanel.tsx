@@ -60,6 +60,34 @@ const SELLER_QUICK_REPLIES = [
   "I need more details.",
 ] as const;
 
+function attachmentTileStyle(
+  background: string,
+  border: string,
+  color: string,
+  disabled = false
+): React.CSSProperties {
+  return {
+    minWidth: 0,
+    minHeight: 88,
+    display: "grid",
+    placeItems: "center",
+    gap: 5,
+    padding: "10px 6px 8px",
+    borderRadius: 17,
+    border: `1px solid ${border}`,
+    background,
+    color,
+    boxShadow: "0 4px 10px rgba(17,43,74,0.06)",
+    font: "inherit",
+    fontSize: 12,
+    fontWeight: 950,
+    lineHeight: 1.05,
+    textAlign: "center",
+    cursor: disabled ? "not-allowed" : "pointer",
+    opacity: disabled ? 0.55 : 1,
+  };
+}
+
 type DemandResponsePanelProps = {
   requestId: number;
   ownerUserId: number;
@@ -872,6 +900,17 @@ export default function DemandResponsePanel({
     setTradeDocumentOpen(true);
     window.requestAnimationFrame(() => tradeDocumentRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
   }
+  function openTradeRecordsAction() {
+    setAttachmentsOpen(false);
+    setTradeStepsOpen(true);
+    window.requestAnimationFrame(() => tradeStepsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+  }
+
+  function openAgreementAction() {
+    setAttachmentsOpen(false);
+    void openProtectedTradeForm();
+  }
+
   function handleComposerTextChange(value: string) {
     setText(value);
     if (!activePeerUserId || conversationAccess !== "available") return;
@@ -2429,7 +2468,7 @@ export default function DemandResponsePanel({
             minHeight: focusedPresentation ? 0 : undefined,
             minWidth: 0,
             flex: focusedPresentation ? "1 1 auto" : undefined,
-            overflowY: embedded && compact ? "visible" : "auto",
+            overflowY: focusedPresentation ? "auto" : embedded && compact ? "visible" : "auto",
             overscrollBehavior: "contain",
             padding: embedded && compact ? "10px 0" : compact ? "14px 10px" : 14,
             borderRadius: focusedPresentation || (embedded && compact) ? 0 : 18,
@@ -2912,19 +2951,28 @@ export default function DemandResponsePanel({
                 background: "#FFFFFF",
               }}
             >
-              <div style={{ color: "#29445E", fontSize: 12, fontWeight: 900 }}>
+              <div style={{ color: "#17263D", fontSize: 20, fontWeight: 950, letterSpacing: "-0.02em" }}>
                 Share or attach
               </div>
-              <div data-gsn-demand-attachment-menu="nine-options" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
-                <button type="button" onClick={() => openAttachmentPicker("photos")} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #C7DCEC", background: "#F8FBFF", color: "#17324A", fontWeight: 850 }}>Photos</button>
-                <button type="button" onClick={() => openAttachmentPicker("camera")} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #C7DCEC", background: "#F8FBFF", color: "#17324A", fontWeight: 850 }}>Camera</button>
-                <button type="button" onClick={() => openAttachmentPicker("media")} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #C7DCEC", background: "#F8FBFF", color: "#17324A", fontWeight: 850 }}>Media</button>
-                <button type="button" onClick={() => openAttachmentPicker("documents")} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #C7DCEC", background: "#F8FBFF", color: "#17324A", fontWeight: 850 }}>Documents</button>
-                <button type="button" onClick={openAttachmentLink} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #C7DCEC", background: "#F8FBFF", color: "#17324A", fontWeight: 850 }}>Links</button>
-                <button type="button" disabled title="Location sharing is not available in this release" style={{ minHeight: 40, borderRadius: 10, border: "1px solid #D9E1E8", background: "#F3F5F7", color: "#8A98A6", fontWeight: 850 }}>Location</button>
-                <button type="button" onClick={() => { if (canSendPaymentDetails) void sendSellerPaymentDetails(); else if (canRequestPaymentDetails) void requestPaymentDetails(); else setConversationActionNotice("Bank details become available after the invoice is accepted."); }} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #D6AA45", background: "#FFFDF7", color: "#6E4D0A", fontWeight: 850 }}>Bank details</button>
-                <button type="button" onClick={openInvoiceAction} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #D6AA45", background: "#FFFDF7", color: "#6E4D0A", fontWeight: 850 }}>Invoice</button>
-                <button type="button" onClick={() => void prepareTrustSlipShare()} disabled={trustSlipBusy} style={{ minHeight: 40, borderRadius: 10, border: "1px solid #B9D8C5", background: "#F4FBF6", color: "#17663D", fontWeight: 850 }}>{trustSlipBusy ? "Preparing..." : "TrustSlip"}</button>
+              <div
+                data-gsn-demand-attachment-menu="nine-options"
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                  gap: 8,
+                }}
+              >
+                <button type="button" onClick={() => openAttachmentPicker("photos")} aria-label="Photos" style={attachmentTileStyle("#EEF7FF", "#0B73D1", "#0B73D1")}><GsnLegacyIcon name="image" size={32} decorative />Photos</button>
+                <button type="button" onClick={() => openAttachmentPicker("camera")} aria-label="Camera" style={attachmentTileStyle("#F3F6FA", "#28384D", "#17263D")}><GsnLegacyIcon name="image" size={32} decorative />Camera</button>
+                <button type="button" onClick={() => openAttachmentPicker("media")} aria-label="Media" style={attachmentTileStyle("#F4EEFF", "#7042C9", "#4B238C")}><GsnLegacyIcon name="video" size={32} decorative />Media</button>
+                <button type="button" onClick={() => openAttachmentPicker("documents")} aria-label="Documents" style={attachmentTileStyle("#F4F8FE", "#0B73D1", "#17263D")}><GsnLegacyIcon name="document" size={32} decorative />Documents</button>
+                <button type="button" onClick={openAttachmentLink} aria-label="Links" style={attachmentTileStyle("#EEF7FF", "#0B73D1", "#07558D")}><GsnLegacyIcon name="globe" size={32} decorative />Links</button>
+                <button type="button" disabled title="Location sharing is not available in this release" aria-label="Location unavailable" style={attachmentTileStyle("#FFF2F2", "#C94D51", "#A62C35", true)}><GsnLegacyIcon name="navigation" size={32} decorative />Location</button>
+                <button type="button" onClick={() => { if (canSendPaymentDetails) void sendSellerPaymentDetails(); else if (canRequestPaymentDetails) void requestPaymentDetails(); else setConversationActionNotice("Bank details become available after the invoice is accepted."); }} aria-label="Bank details" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="bank" size={32} decorative />Bank details</button>
+                <button type="button" onClick={openInvoiceAction} aria-label="Invoice" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="document" size={32} decorative />Invoice</button>
+                <button type="button" onClick={openTradeRecordsAction} aria-label="Trade Records" style={attachmentTileStyle("#EEF9FF", "#2AA0CF", "#07558D")}><GsnLegacyIcon name="briefcase" size={32} decorative />Trade Records</button>
+                <button type="button" onClick={openAgreementAction} aria-label="Start Agreement" style={attachmentTileStyle("#F6EEFF", "#7F53C2", "#4B238C")}><GsnLegacyIcon name="certificate" size={32} decorative />Start Agreement</button>
+                <button type="button" onClick={() => void prepareTrustSlipShare()} disabled={trustSlipBusy} aria-label="TrustSlip" style={{ ...attachmentTileStyle("#F1FFF4", "#4DA467", "#17663D"), gridColumn: "span 2" }}>{trustSlipBusy ? <span>Preparing...</span> : <><GsnLegacyIcon name="shield" size={32} decorative /><span>TrustSlip</span></>}</button>
               </div>
               {attachmentTool === "none" ? <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Choose one option. Location sharing is not available in this release.</div> : null}
               {trustSlipPreview ? (

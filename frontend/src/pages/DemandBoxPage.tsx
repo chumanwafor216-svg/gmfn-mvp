@@ -1261,6 +1261,7 @@ export default function DemandBoxPage() {
   const [focusedProductContact, setFocusedProductContact] = useState<DemandSupplySellerContactResponse | null>(null);
   const [openDemandRecordKey, setOpenDemandRecordKey] = useState("");
   const [focusedConversationRequestId, setFocusedConversationRequestId] = useState(0);
+  const [focusedConversationTab, setFocusedConversationTab] = useState<"conversation" | "details">("conversation");
   const [focusedTradeRequestId, setFocusedTradeRequestId] = useState(0);
   const [focusedMatchRequestId, setFocusedMatchRequestId] = useState(0);
   const [showMoreQueueRows, setShowMoreQueueRows] = useState(false);
@@ -1269,6 +1270,7 @@ export default function DemandBoxPage() {
 
   useEffect(() => {
     setFocusedConversationRequestId(0);
+    setFocusedConversationTab("conversation");
     setFocusedTradeRequestId(0);
     setFocusedMatchRequestId(0);
     setMatchedPurchaseDraft(null);
@@ -2951,6 +2953,7 @@ export default function DemandBoxPage() {
       positiveNumber(sellerContactHandoff?.demand_id) === rowId;
     const conversationFocused =
       isCompact && focusedConversationRequestId === rowId;
+    const focusedRequestDetailsOpen = conversationFocused && focusedConversationTab === "details";
     const focusedContact =
       positiveNumber(focusedProductContact?.demand_id) === rowId
         ? focusedProductContact
@@ -3148,14 +3151,22 @@ export default function DemandBoxPage() {
                     boxShadow: "0 8px 18px rgba(15,23,42,0.08)",
                   }}
                 >
-                  <GsnLegacyIcon
-                    name={
-                      fromAskCommunity
-                        ? "community"
-                        : demandCategoryChoice(row?.category).icon
-                    }
-                    size={27}
-                  />
+                  {conversationFocused ? (
+                    <img
+                      src="/gsn-app-icon-192.png"
+                      alt="GSN"
+                      style={{ width: 34, height: 34, objectFit: "contain", borderRadius: 999 }}
+                    />
+                  ) : (
+                    <GsnLegacyIcon
+                      name={
+                        fromAskCommunity
+                          ? "community"
+                          : demandCategoryChoice(row?.category).icon
+                      }
+                      size={27}
+                    />
+                  )}
                 </span>
               </div>
 
@@ -3202,7 +3213,90 @@ export default function DemandBoxPage() {
                   </span>
                 ) : null}
               </div>
-              {compactProductEnquiry && row.product_context ? (
+              {conversationFocused && row.product_context?.shop_path ? (
+                <StableCtaLink
+                  to={row.product_context.shop_path}
+                  debugId={`${debugBase}.focused.view-shop`}
+                  stableHeight={52}
+                  style={{
+                    width: "100%",
+                    minHeight: 52,
+                    borderRadius: 18,
+                    border: "2px solid #2B68C9",
+                    background: "linear-gradient(180deg, #F8FBFF 0%, #EAF2FF 100%)",
+                    color: "#0B1F33",
+                    boxShadow: "0 8px 18px rgba(13,95,168,0.10)",
+                    fontSize: 16,
+                    fontWeight: 950,
+                  }}
+                >
+                  <GsnLegacyIcon name="shop" size={24} decorative />
+                  View Shop
+                </StableCtaLink>
+              ) : null}
+              {conversationFocused ? (
+                <>
+                  <div
+                    data-gsn-demand-focused-tabs="true"
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "1fr 1fr",
+                      gap: 5,
+                      marginTop: 4,
+                      padding: 4,
+                      borderRadius: 18,
+                      background: "#EEF2F8",
+                    }}
+                  >
+                    <PrimaryButton
+                      type="button"
+                      aria-pressed={focusedConversationTab === "conversation"}
+                      onClick={() => setFocusedConversationTab("conversation")}
+                      debugId={`${debugBase}.focused.conversation`}
+                      stableHeight={48}
+                      style={{ borderRadius: 14, fontSize: 14 }}
+                    >
+                      Conversation
+                    </PrimaryButton>
+                    <SecondaryButton
+                      type="button"
+                      aria-pressed={focusedConversationTab === "details"}
+                      onClick={() => setFocusedConversationTab("details")}
+                      debugId={`${debugBase}.focused.details`}
+                      stableHeight={48}
+                      style={{ borderRadius: 14, fontSize: 14 }}
+                    >
+                      Details
+                    </SecondaryButton>
+                  </div>
+                  {focusedRequestDetailsOpen ? (
+                    <div
+                      data-gsn-demand-focused-details="true"
+                      style={{
+                        display: "grid",
+                        gap: 9,
+                        padding: 13,
+                        borderRadius: 16,
+                        border: "1px solid rgba(13,95,168,0.14)",
+                        background: "#F7FAFD",
+                        color: "#29445E",
+                        fontSize: 12,
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      <strong style={{ color: "#0B1F33", fontSize: 14 }}>Request details</strong>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
+                        <span style={badge(false)}>Status: {demandStatusLabel(row)}</span>
+                        {row.commercial_intent?.quantity ? <span style={badge(false)}>Qty: {row.commercial_intent.quantity}</span> : null}
+                        {row.commercial_intent?.fulfilment_method ? <span style={badge(false)}>{row.commercial_intent.fulfilment_method === "delivery" ? "Delivery" : row.commercial_intent.fulfilment_method === "collection" ? "Collection" : "To be agreed"}</span> : null}
+                        {compactProductPrice ? <span style={badge(false)}>Budget: {compactProductPrice}</span> : null}
+                        {safeStr(row.area) ? <span style={badge(false)}>Area: {safeStr(row.area)}</span> : null}
+                      </div>
+                      <span>Purchase availability, final price and fulfilment terms remain for the private conversation to confirm.</span>
+                    </div>
+                  ) : null}
+                </>
+              ) : null}              {compactProductEnquiry && row.product_context ? (
                 <div
                   data-gsn-demand-product-enquiry-summary="merged"
                   style={{
@@ -3369,7 +3463,7 @@ export default function DemandBoxPage() {
                     {unreadCount} unread
                   </span>
                 ) : null}
-                <span aria-hidden="true" style={{ color: "#9AAABD" }}>·</span>
+                <span aria-hidden="true" style={{ color: "#9AAABD" }}>Â·</span>
                 <span>{scope === "community" ? requesterName(row) : "Your request"}</span>
               </div>
             ) : null}
@@ -3403,13 +3497,13 @@ export default function DemandBoxPage() {
               {!isCompact ? <span>{scope === "community" ? requesterName(row) : "Your request"}</span> : null}
               {safeStr(row?.area) ? (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                  {isCompact ? <GsnLegacyIcon name="navigation" size={15} /> : <span>·</span>}
+                  {isCompact ? <GsnLegacyIcon name="navigation" size={15} /> : <span>Â·</span>}
                   {safeStr(row?.area)}
                 </span>
               ) : null}
               {safeStr(row?.created_at) ? (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                  {isCompact ? <GsnLegacyIcon name="calendar" size={15} /> : <span>·</span>}
+                  {isCompact ? <GsnLegacyIcon name="calendar" size={15} /> : <span>Â·</span>}
                   {safeDate(row?.created_at)}
                 </span>
               ) : null}
@@ -3463,7 +3557,7 @@ export default function DemandBoxPage() {
         <>
           {!sellerConversationExpanded ? (
           <>
-          {(!compactProductEnquiry ||
+          {!focusedRequestDetailsOpen && (!compactProductEnquiry ||
             positiveNumber(row?.audio_attachment_id) ||
             row?.audio_deleted_at ||
             row?.media_attachments?.length) ? (
@@ -3649,7 +3743,7 @@ export default function DemandBoxPage() {
           {!conversationFocused ? renderDemandMatchPanel(row, matchState, debugBase) : null}
           {!conversationFocused && !sellerConversationExpanded ? renderExpandedSearchPanel(row, matchState, debugBase) : null}
 
-          {rowId && !sellerConversationExpanded && (!isCompact || conversationFocused) ? (
+          {rowId && !sellerConversationExpanded && !focusedRequestDetailsOpen && (!isCompact || conversationFocused) ? (
             <details
               data-gsn-demand-conversations="integrated"
               open={!isCompact || conversationFocused ? true : undefined}
@@ -3695,7 +3789,17 @@ export default function DemandBoxPage() {
                 data-gsn-demand-respond-in-place="true"
                 data-gsn-demand-conversation-zone="primary"
                 data-gsn-demand-conversation-request-id={rowId}
-                style={{ padding: isCompact ? "0 12px 12px" : "0 12px 12px" }}
+                style={{
+                  padding: isCompact ? "0 12px 12px" : "0 12px 12px",
+                  ...(conversationFocused
+                    ? {
+                        display: "flex",
+                        flexDirection: "column",
+                        minHeight: 0,
+                        height: "min(68dvh, 760px)",
+                      }
+                    : {}),
+                }}
               >
                 <DemandResponsePanel
                   requestId={rowId}
@@ -3726,10 +3830,11 @@ export default function DemandBoxPage() {
                     currency: row?.commercial_intent?.currency || row?.product_context?.currency,
                     shopPath: row?.product_context?.shop_path || focusedContact?.public_shop_path,
                   }}
+                  presentationMode={conversationFocused ? "focused" : undefined}
                   openTradeRecords={focusedTradeRequestId === rowId}
                   onUnreadChanged={refreshUnreadSummary}
                 />
-                {conversationFocused && isMineRow(row, me) && row?.product_context ? (
+                {!conversationFocused && isMineRow(row, me) && row?.product_context ? (
                   <div
                     data-gsn-demand-conversation-commerce="after-conversation"
                     style={{ display: "grid", gap: 7, marginTop: 8 }}
@@ -4598,7 +4703,7 @@ export default function DemandBoxPage() {
                 </span>
                 <span aria-hidden="true" style={{ color: "#587087", fontSize: 18, lineHeight: 1 }}>?</span>
               </span>
-              <span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>⌄</span>
+              <span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>âŒ„</span>
             </StableCtaLink>
 
             <div
@@ -4780,7 +4885,7 @@ export default function DemandBoxPage() {
                   border: "1px solid rgba(255,255,255,0.18)",
                 }}
               >
-                All {allOpenRows.length} · Mine {myOpenRows.length}
+                All {allOpenRows.length} Â· Mine {myOpenRows.length}
               </span>
             </div>
           </div>
@@ -4938,7 +5043,7 @@ export default function DemandBoxPage() {
                 fontWeight: 700,
               }}
             >
-              <span aria-hidden="true">×</span>
+              <span aria-hidden="true">Ã—</span>
             </SecondaryButton>
             <details
               data-gsn-demand-community-context="selected"
@@ -5549,6 +5654,43 @@ export default function DemandBoxPage() {
               : { ...pageCard("#FFFFFF"), padding: 20, display: "grid", gap: 14 }
           }
         >
+          {isCompact ? (
+            <header
+              data-gsn-demand-focused-header="true"
+              style={{
+                display: "grid",
+                gridTemplateColumns: "auto minmax(0, 1fr) auto",
+                alignItems: "center",
+                gap: 10,
+                margin: "-2px -2px 0",
+                padding: "8px 0 2px",
+                color: "#F8FBFF",
+              }}
+            >
+              <StableCtaLink
+                to={routes.dashboard}
+                kind="soft"
+                debugId="demand-box.focused.menu"
+                stableHeight={42}
+                style={{ minWidth: 84, borderRadius: 16, fontSize: 12.5, fontWeight: 900 }}
+              >
+                â˜° Menu
+              </StableCtaLink>
+              <div style={{ minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 22, fontWeight: 950, letterSpacing: "-0.03em" }}>
+                <GsnLegacyIcon name="briefcase" size={30} decorative />
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Demand Box</span>
+              </div>
+              <StableCtaLink
+                to={routes.marketplace}
+                kind="soft"
+                debugId="demand-box.focused.tools"
+                stableHeight={42}
+                style={{ minWidth: 84, borderRadius: 16, fontSize: 12.5, fontWeight: 900 }}
+              >
+                âš’ Tools
+              </StableCtaLink>
+            </header>
+          ) : null}
           <div style={{ display: "grid", gap: 5 }}>
             <div style={sectionLabel()}>Private purchase conversation</div>
             <div

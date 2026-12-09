@@ -9133,3 +9133,19 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - JPG, PNG, and WebP are offered for photo uploads because the backend validates those formats; unsupported gallery formats are no longer presented as valid photo choices.
 - Validation: `npm.cmd run build` passed with the elevated local build path; `node tools/audit-general-chat-focused.mjs` passed 25 checks; `git diff --check` passed.
 - No commit, push, promotion, or deployment was performed.
+## 2026-12-09 - Demand Box reference conversation presentation
+
+- Updated the existing authenticated Demand Box conversation surface only; no route, backend API, permission, Trade Record, payment, TrustSlip, or location-sharing contract changed.
+- `frontend/src/components/DemandResponsePanel.tsx` now presents the expanded `Share or attach` tray as the supplied mobile tile grid: Photos, Camera, Media, Documents, Links, Location, Bank details, Invoice, Trade Records, Start Agreement, and TrustSlip. Existing upload/link/payment/invoice/TrustSlip handlers remain authoritative. Location remains visibly disabled because the product does not support location sharing in this release.
+- The new `Trade Records` tile opens the existing collapsed Trade Records lane. `Start Agreement` opens the existing protected Trade Record preparation path; it does not create an agreement on tap.
+- `frontend/src/pages/DemandBoxPage.tsx` now gives direct compact conversation links (`/app/demand-box?demand_id={id}&focus=conversation`) a Demand Box header with Menu/Tools handoffs, one prominent `View Shop` action when a real product Shop path exists, and an honest Conversation/Details switch. Details shows only saved request facts and does not claim availability, price confirmation, delivery, or payment completion.
+- Validation passed: `npm run build` (361 modules), `node tools/audit-general-chat-focused.mjs` (25 checks), and `git diff --check`. The first two sandboxed Vite runs hit Windows `esbuild` `EPERM`; the same build passed with the required process-spawn escalation.
+- Unabated truth: `node tools/audit-demand-box-front-package.mjs` still reports nine failures in existing protected-trade/document contract patterns, including deferred-credit copy, transaction-document evidence wording, and the old attachment-support regex. The visual change did not remove those live handlers, but that broad audit is not clean and no claim of full Demand Box audit completion is made.
+- Work remains local and uncommitted. Existing unrelated worktree changes were not staged or altered.
+## 2026-12-09 - Focused conversation scroll boundary repair (local, not deployed)
+
+- Fixed the focused `DemandResponsePanel` scroll ownership. When the panel is both focused and embedded/compact, the message thread now uses its own vertical scroll region instead of visible overflow, so the composer no longer moves through or overlays messages.
+- Direct compact Demand Box conversations now render the existing shared panel in focused presentation mode inside a bounded flex host (`min(68dvh, 760px)`). The request hero, `View Shop`, Conversation/Details switch, thread, and composer remain part of one route without changing backend contracts or permissions.
+- Affected routes: `/app/chat?chat_id={id}` for the shared focused-chat fix and `/app/demand-box?demand_id={id}&focus=conversation` for the bounded Demand Box presentation. The supplied recording was on the generic `/app/chat` route; it is not proof that the Demand Box route was opened.
+- Validation passed: `node tools/audit-general-chat-focused.mjs` (25 checks), frontend `npm run build` (361 modules), and `git diff --check`. The first sandboxed build hit the known Windows `esbuild` `EPERM`; the same build passed through the approved elevated process-spawn path.
+- Work remains local and uncommitted. No commit, push, promotion, deployment, or physical-phone acceptance is claimed.
