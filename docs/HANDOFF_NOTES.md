@@ -9184,3 +9184,31 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Added explicit non-custodial bank-detail guidance to the attachment surface without adding a new user step.
 - Integration validation passed: `npm.cmd run test:protected-trade-integrations`, `node tools/audit-general-chat-focused.mjs` (29 checks), `npm.cmd run build` (TypeScript plus Vite, 367 modules), and `git diff --check`.
 - Deployment readiness: code is locally validated and ready for the normal approved deployment batch. No commit, push, promotion, Render deployment, or physical two-account acceptance was performed in this check.
+
+## 2026-12-09 - Admin Tools mobile simplification (local, not deployed)
+
+- Reviewed `WhatsApp Video 2026-12-09 at 15.32.39.mp4` against `AdminGsnHouseCampaignPage` at `/app/command-center/gsn-campaigns`.
+- Removed the page-level duplicate phone back control; the authenticated shell remains the single return path while desktop still retains the Command Centre link.
+- Added a mobile-only review layout class so official message and publication facts stack into one readable column instead of competing side by side on narrow phones.
+- No campaign fields, API calls, publication rules, permissions, records, or delivery controls changed.
+- Validation passed: `node tools/audit-admin-gsn-house-campaign.mjs`, `npm.cmd run audit:phone-surface-simplicity`, `npm.cmd run build`, and `git diff --check` for the scoped files.
+- This is local work only; no commit, push, promotion, or deployment was performed. Physical acceptance testing remains outstanding.
+
+## 2026-12-09 - Attachment availability and card polish follow-up (local, not deployed)
+
+- Confirmed the shared attachment tray already supports Photos, Camera, Media, Documents, Links, GSN ID card, Location, Bank details, Invoice, Start Agreement, and TrustSlip in the reused chat surface.
+- Gated Invoice, Start Agreement, and bank-detail actions now keep the tray open when the action cannot proceed, leaving the reason visible instead of silently closing the tray. Existing protected-record and accepted-agreement gates remain unchanged.
+- Polished the structured GSN ID Card and approximate Location conversation cards without changing their message payloads, privacy boundaries, or navigation behavior.
+- No translation feature was added because the repository has no approved translation contract/API; the referenced word appeared to be voice-transcription noise rather than an implemented attachment requirement.
+- Validation passed: General Chat focused audit (29 checks), protected-trade integration regressions, frontend TypeScript/Vite build, and scoped `git diff --check`.
+- Unabated truth: bank details are still not shareable from an ordinary general chat; they require saved receiving-account details and an accepted protected record. No commit, push, promotion, deployment, production smoke test, or physical two-phone acceptance was performed.
+
+## 2026-12-09 - General Chat commercial role correction (local, not deployed)
+
+- Accepted General Chat participants can now start a new protected transaction from the shared `Invoice & Agreement` attachment. A transaction-specific selector records `I am buying` or `I am selling`; conversation ownership no longer assigns the commercial role.
+- Buyer-led General Chat records use the existing `ProtectedTradeRecord` with `terms.proposed` / `awaiting_seller_review`. Only the verified seller participant can review, amend, and reissue the final agreement; the normal buyer acceptance, payment, fulfilment, and evidence sequence then continues.
+- Seller-led General Chat records retain seller authority for issuing the agreement and sharing receiving-account details. Backend checks the accepted/open conversation, exact two participants, selected role, role metadata, community, and absence of Shop/DemandBox handoff fields. Unauthorized role changes and impersonation are rejected.
+- Completed or cancelled General Chat records remain stored and are excluded only from the active conversation match, allowing a later transaction in the same conversation with reversed roles. DemandBox/Protected Sales continue through their existing seller-issued path.
+- Consolidated the attachment tray to one `Invoice & Agreement` option and removed stale split-flow copy. The generated document retains `Invoice & Transaction Agreement` as its full title. Translation remains outside scope.
+- Validation passed: `python -m pytest tests/test_protected_trades.py -q` (14 passed), `python -m pytest tests/test_general_chat.py -q` (8 passed), `node tools/audit-general-chat-focused.mjs` (29 checks), `npm.cmd run test:protected-trade-integrations`, `npm.cmd run build`, and `git diff --check`.
+- Unabated truth: the role matrix is code/test validated, but no physical two-account/two-phone acceptance, production smoke test, commit, push, promotion, or deployment was performed. Existing records were not migrated or modified by this batch; unrelated worktree changes remain un-staged.

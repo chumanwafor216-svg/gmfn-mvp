@@ -557,6 +557,7 @@ export default function DemandResponsePanel({
   const [tradeStepsOpen, setTradeStepsOpen] = useState(Boolean(openTradeRecords));
   const [tradeDocumentOpen, setTradeDocumentOpen] = useState(false);
   const [protectedTradeFormOpen, setProtectedTradeFormOpen] = useState(false);
+  const [generalTransactionRole, setGeneralTransactionRole] = useState<"buyer" | "seller">("seller");
   const [creatingProtectedTrade, setCreatingProtectedTrade] = useState(false);
   const [recordingAgreementTradeId, setRecordingAgreementTradeId] = useState(0);
   const [resolutionSummary, setResolutionSummary] = useState("");
@@ -941,32 +942,18 @@ export default function DemandResponsePanel({
       setLocationBusy(false);
     }
   }
-  function openInvoiceAction() {
-    setAttachmentsOpen(false);
-    if (!tradeContextAvailable) {
-      setConversationActionNotice("Invoice needs an accepted private conversation first. Start Agreement here; nothing is created until the seller sends the reviewed invoice.");
-      return;
-    }
-    if (!matchedProtectedTrade?.id) {
-      if (!isOwner) {
-        void openProtectedTradeForm();
-      } else {
-        setConversationActionNotice("The seller prepares the invoice after the agreed item, quantity, price, and terms are clear.");
-      }
-      return;
-    }
-    setTradeDocumentOpen(true);
-    window.requestAnimationFrame(() => tradeDocumentRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
-  }
+
   function openBankDetailsAction() {
-    setAttachmentsOpen(false);
     if (!tradeContextAvailable) {
-      setConversationActionNotice("Start Agreement first. Bank details are your own receiving account details for direct payment and are only available inside the accepted Invoice & Transaction Agreement.");
+      setConversationActionNotice("Invoice & Agreement first. Bank details are your own receiving account details for direct payment and are only available inside the accepted Invoice & Transaction Agreement.");
       return;
     }
     if (!matchedProtectedTrade?.id) {
-      setConversationActionNotice("Press Invoice to prepare the one protected agreement first. Bank details are not shared before acceptance and sharing them never marks payment as complete.");
-      void openInvoiceAction();
+      setConversationActionNotice("Press Invoice & Agreement to prepare the one protected agreement first. Bank details are not shared before acceptance and sharing them never marks payment as complete.");
+      if (isGeneralChatTrade || !isOwner) {
+        setAttachmentsOpen(false);
+        void openAgreementAction();
+      }
       return;
     }
     if (!tradeAgreementAccepted) {
@@ -975,6 +962,7 @@ export default function DemandResponsePanel({
       window.requestAnimationFrame(() => tradeStepsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
       return;
     }
+    setAttachmentsOpen(false);
     if (canSendPaymentDetails) void sendSellerPaymentDetails();
     else if (canRequestPaymentDetails) void requestPaymentDetails();
     else {
@@ -982,16 +970,23 @@ export default function DemandResponsePanel({
       setTradeStepsOpen(true);
     }
   }
-
   function openAgreementAction() {
-    setAttachmentsOpen(false);
     if (!tradeContextAvailable) {
-      setConversationActionNotice("Start Agreement needs a Demand Box request or Shop item with agreed terms. No agreement was created in this general chat.");
+      setConversationActionNotice("Invoice & Agreement needs a Demand Box request, Shop item, or focused private chat with agreed business terms. No agreement was created in this general chat.");
       return;
     }
+    if (isGeneralChatTrade && matchedProtectedTrade?.id) {
+      if (isSellerForTrade && ["awaiting_seller_review", "amendment_requested"].includes(matchedTradeStatus)) {
+        setAttachmentsOpen(false);
+        void openProtectedTradeForm();
+      } else {
+        openTradeRecordPanel();
+      }
+      return;
+    }
+    setAttachmentsOpen(false);
     void openProtectedTradeForm();
   }
-
   async function openIdentityCardAction() {
     if (sending || conversationAccess !== "available") return;
     setSending(true);
@@ -1108,6 +1103,7 @@ export default function DemandResponsePanel({
   );
   const tradeContextAvailable =
     listedTradeContextAvailable || unlistedTradeContextAvailable || generalConversationTradeContextAvailable;
+  const isGeneralChatTrade = Boolean(focusedPresentation && generalConversationTradeContextAvailable);
 
   async function refreshProtectedTradeState(options: { interactive?: boolean } = {}) {
     const interactive = options.interactive === true;
@@ -1221,7 +1217,7 @@ export default function DemandResponsePanel({
           );
         }
         if (generalConversationTradeContextAvailable && !unlistedTradeContextAvailable) {
-          return Number(meta?.conversation_request_id || 0) === requestId;
+          return Number(meta?.conversation_request_id || 0) === requestId && !["received", "closed", "cancelled"].includes(String(trade?.status || "").toLowerCase());
         }
         return (
           sourceDemandId === requestId &&
@@ -1246,6 +1242,20 @@ export default function DemandResponsePanel({
   const matchedPaymentStatus = String(matchedProtectedTrade?.payment_status || "").toLowerCase();
   const matchedTradeCode = String(matchedProtectedTrade?.trade_code || "Trade Record");
   const matchedTradeMeta = matchedProtectedTrade?.meta || {};
+  const currentTradeRole = matchedProtectedTrade?.id && isGeneralChatTrade
+    ? Number(matchedProtectedTrade.seller_user_id || 0) === currentUserId
+      ? "seller"
+      : Number(matchedProtectedTrade.buyer_user_id || 0) === currentUserId
+        ? "buyer"
+        : null
+    : isGeneralChatTrade
+      ? generalTransactionRole
+      : null;
+  const isBuyerForTrade = isGeneralChatTrade ? currentTradeRole === "buyer" : isOwner;
+  const isSellerForTrade = isGeneralChatTrade ? currentTradeRole === "seller" : !isOwner;
+  const canPrepareTrade = isGeneralChatTrade
+    ? !matchedProtectedTrade?.id || isSellerForTrade
+    : !isOwner;
   const matchedPaymentReference = String(matchedTradeMeta.payment_reference || "").trim();
   const matchedAgreement = agreementFromProtectedTrade(matchedProtectedTrade);
   const matchedTradeSnapshot = matchedProtectedTrade ? buildProtectedTradeSnapshot(matchedProtectedTrade, { buyerName: documentBuyerName, sellerName: documentSellerName, shopName: transactionContext?.shopName, fulfilmentMethod: transactionContext?.fulfilmentMethod }) : null;
@@ -1340,7 +1350,7 @@ export default function DemandResponsePanel({
     && !financiallySettled;
   const completionShareReady = mutuallyConfirmed && financiallySettled;
   const canRequestPaymentDetails = Boolean(
-    isOwner &&
+    isBuyerForTrade &&
     matchedProtectedTrade?.id &&
     tradeAgreementAccepted &&
     !matchedPaymentReference &&
@@ -1348,27 +1358,27 @@ export default function DemandResponsePanel({
     (matchedPaymentTiming === "pay_now" || deferredSettlementPending)
   );
   const canSendPaymentDetails = Boolean(
-    !isOwner &&
+    isSellerForTrade &&
     matchedProtectedTrade?.id &&
     tradeAgreementAccepted &&
     !["claimed", "seller_confirmed_received"].includes(matchedPaymentStatus) &&
     ((matchedPaymentTiming === "pay_now" && !fulfilmentRecorded) || deferredSettlementPending)
   );
   const canClaimPayment = Boolean(
-    isOwner &&
+    isBuyerForTrade &&
     matchedProtectedTrade?.id &&
     tradeAgreementAccepted &&
     matchedPaymentStatus === "instruction_added" &&
     matchedPaymentReference
   );
   const canConfirmPayment = Boolean(
-    !isOwner && matchedProtectedTrade?.id && matchedPaymentStatus === "claimed"
+    isSellerForTrade && matchedProtectedTrade?.id && matchedPaymentStatus === "claimed"
   );
   const canConfirmReceipt = Boolean(
-    isOwner && matchedProtectedTrade?.id && matchedTradeStatus === "released"
+    isBuyerForTrade && matchedProtectedTrade?.id && matchedTradeStatus === "released"
   );
   const canRestoreAgreementCard = Boolean(
-    !isOwner &&
+    isSellerForTrade &&
     matchedProtectedTrade?.id &&
     (matchedTradeStatus === "awaiting_buyer_acceptance" || matchedTradeStatus === "amendment_requested") &&
     currentAgreementCardMissing
@@ -1684,7 +1694,7 @@ export default function DemandResponsePanel({
   async function openProtectedTradeForm() {
     if (!requireFreshTradeState()) return;
     setError("");
-    if (matchedTradeStatus === "amendment_requested" && matchedProtectedTrade?.id) {
+    if ((matchedTradeStatus === "amendment_requested" || (isGeneralChatTrade && matchedTradeStatus === "awaiting_seller_review")) && matchedProtectedTrade?.id) {
       setProtectedTradeFormOpen(true);
       const meta = matchedProtectedTrade.meta || {};
       setProtectedTradeDraft({
@@ -1762,12 +1772,15 @@ export default function DemandResponsePanel({
     setError("");
     let created: ProtectedTradeRecord | null = null;
     try {
-      if (matchedTradeStatus === "amendment_requested" && matchedProtectedTrade?.id) {
+      if ((matchedTradeStatus === "amendment_requested" || (isGeneralChatTrade && matchedTradeStatus === "awaiting_seller_review")) && matchedProtectedTrade?.id) {
         await addProtectedTradeEvent(Number(matchedProtectedTrade.id), {
           event_type: "terms.reissued",
-          note: "Seller reissued the amended invoice.",
+          note: matchedTradeStatus === "awaiting_seller_review"
+            ? "Seller reviewed and approved the buyer's proposed Trade Record terms."
+            : "Seller reissued the amended invoice.",
           meta: {
-            source: "demand_box_conversation",
+            source: isGeneralChatTrade ? "general_chat_conversation" : "demand_box_conversation",
+            conversation_request_id: isGeneralChatTrade ? requestId : null,
             item_title: itemTitle,
             quantity,
             amount,
@@ -1789,10 +1802,15 @@ export default function DemandResponsePanel({
             }
           : unlistedTradeContextAvailable
             ? { source_demand_response_id: sourceDemandResponseId }
-            : { seller_user_id: currentUserId, buyer_user_id: ownerUserId };
+            : isGeneralChatTrade
+              ? {
+                  seller_user_id: generalTransactionRole === "seller" ? currentUserId : activePeerUserId,
+                  buyer_user_id: generalTransactionRole === "buyer" ? currentUserId : activePeerUserId,
+                }
+              : { seller_user_id: currentUserId, buyer_user_id: ownerUserId };
         created = await createProtectedTrade({
           clan_id: communityId || undefined,
-          participant_role: "seller",
+          participant_role: isGeneralChatTrade ? generalTransactionRole : "seller",
           ...sourcePayload,
           item_title: itemTitle,
           terms_summary: termsSummary,
@@ -1805,7 +1823,8 @@ export default function DemandResponsePanel({
                 ? "demand_box_private_conversation"
                 : "general_chat_conversation",
             origin_source: transactionContext?.originSource || null,
-            conversation_request_id: generalConversationTradeContextAvailable ? requestId : null,
+            conversation_request_id: isGeneralChatTrade ? requestId : null,
+            transaction_role: isGeneralChatTrade ? generalTransactionRole : null,
             quantity,
             payment_timing: protectedTradeDraft.paymentTiming,
             deferred_credit: protectedTradeDraft.paymentTiming === "deferred_credit",
@@ -1945,7 +1964,7 @@ export default function DemandResponsePanel({
             ? "Buyer accepted the seller's invoice."
             : "Buyer requested changes to the invoice in the conversation.",
           agreement_version: accepted ? agreement.agreementVersion || null : null,
-          meta: { source: "demand_box_conversation", request_id: requestId },
+          meta: { source: isGeneralChatTrade ? "general_chat_conversation" : "demand_box_conversation", conversation_request_id: isGeneralChatTrade ? requestId : null, request_id: requestId },
         });
       } catch (eventError) {
         const items = await listProtectedTrades({ limit: 50 });
@@ -2081,9 +2100,9 @@ export default function DemandResponsePanel({
       setProtectedTrades(Array.isArray(items) ? items : []);
       const actionNotice: Record<string, string> = {
         "payment.claimed": "Your payment report was recorded. The seller still needs to confirm receipt.",
-        "payment.received": "The seller’s receipt confirmation was recorded. The next fulfilment step is now available.",
-        "credit.risk_accepted": "The seller’s credit decision was recorded. Continue with the agreed release or tracking step.",
-        "release.recorded": "The seller’s release or completion was recorded. The buyer can now confirm receipt.",
+        "payment.received": "The sellerâ€™s receipt confirmation was recorded. The next fulfilment step is now available.",
+        "credit.risk_accepted": "The sellerâ€™s credit decision was recorded. Continue with the agreed release or tracking step.",
+        "release.recorded": "The sellerâ€™s release or completion was recorded. The buyer can now confirm receipt.",
         "release.declined": "Release was paused and the conversation remains open.",
         "receipt.confirmed": "Receipt was confirmed. This Trade Record is complete.",
         "receipt.not_received": "The buyer reported that the item or service was not received.",
@@ -2416,7 +2435,7 @@ export default function DemandResponsePanel({
                         textOverflow: "ellipsis",
                       }}
                     >
-                      {thread.count} {thread.count === 1 ? "reply" : "replies"} · {thread.preview}
+                      {thread.count} {thread.count === 1 ? "reply" : "replies"} Â· {thread.preview}
                     </span>
                   </span>
                   {thread.unreadCount > 0 ? (
@@ -2440,7 +2459,7 @@ export default function DemandResponsePanel({
                     </span>
                   ) : (
                     <span aria-hidden="true" style={{ color: "#0B4FA8", fontSize: 22, lineHeight: 1 }}>
-                      ›
+                      â€º
                     </span>
                   )}
                 </StableButton>
@@ -2463,9 +2482,9 @@ export default function DemandResponsePanel({
           aria-live="polite"
           style={{ color: presenceStatus === "typing" ? "#17663D" : "#587087", fontSize: 11, fontWeight: 850 }}
         >
-          <span aria-hidden="true" style={{ color: presenceStatus === "typing" || presenceStatus === "in_chat" ? "#2F9E62" : "#9AA8B5" }}>●</span>{" "}
+          <span aria-hidden="true" style={{ color: presenceStatus === "typing" || presenceStatus === "in_chat" ? "#2F9E62" : "#9AA8B5" }}>â—</span>{" "}
           {presenceStatus === "typing"
-            ? "Typing…"
+            ? "Typingâ€¦"
             : presenceStatus === "in_chat"
               ? "In this chat"
               : presenceStatus === "offline"
@@ -2766,7 +2785,7 @@ export default function DemandResponsePanel({
                         <div style={{ color: "#64748B", fontSize: 10.5, fontWeight: 850 }}>
                           {protectedTradeAgreement.paymentTiming === "deferred_credit"
                             ? "Deferred payment / credit terms"
-                            : "Payment due now"} · {protectedTradeAgreement.tradeCode}
+                            : "Payment due now"} Â· {protectedTradeAgreement.tradeCode}
                         </div>
                         {agreementPaymentReference ? (
                           <div
@@ -2784,7 +2803,7 @@ export default function DemandResponsePanel({
                             Payment code: {agreementPaymentReference}
                           </div>
                         ) : null}
-                        {isOwner && !mine && agreementAwaitingBuyer ? (
+                        {isBuyerForTrade && !mine && agreementAwaitingBuyer ? (
                           <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 7 }}>
                             <PrimaryButton
                               type="button"
@@ -2907,7 +2926,7 @@ export default function DemandResponsePanel({
                 cursor: "pointer",
               }}
             >
-              {newMessageCount} new {newMessageCount === 1 ? "message" : "messages"} ↓
+              {newMessageCount} new {newMessageCount === 1 ? "message" : "messages"} â†“
             </SubtleButton>
           ) : null}
         </div>
@@ -3019,7 +3038,7 @@ export default function DemandResponsePanel({
                 stableHeight={32}
                 style={{ position: "absolute", right: 6, bottom: 5, minWidth: 32, width: 32, height: 32, padding: 0, borderRadius: 999, fontSize: 18 }}
               >
-                🙂
+                ðŸ™‚
               </SubtleButton>
               <EmojiPicker
                 open={emojiOpen}
@@ -3099,11 +3118,10 @@ export default function DemandResponsePanel({
                 <button type="button" onClick={() => void openIdentityCardAction()} aria-label="GSN ID card" style={attachmentTileStyle("#F2F0FF", "#6650C8", "#432E9A")}><GsnLegacyIcon name="identity-card" size={32} decorative />GSN ID card</button>
                 <button type="button" onClick={() => void shareLocationInConversation()} disabled={locationBusy} aria-label="Location" style={attachmentTileStyle("#EEF7FF", "#2A9BD6", "#07558D", locationBusy)}><GsnLegacyIcon name="navigation" size={32} decorative />{locationBusy ? "Preparing..." : "Location"}</button>
                 <button type="button" onClick={openBankDetailsAction} aria-label="Bank details" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="bank" size={32} decorative />Bank details</button>
-                <button type="button" onClick={openInvoiceAction} aria-label="Invoice" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="document" size={32} decorative />Invoice</button>
-                <button type="button" onClick={openAgreementAction} aria-label="Start Agreement" style={attachmentTileStyle("#F6EEFF", "#7F53C2", "#4B238C")}><GsnLegacyIcon name="certificate" size={32} decorative />Start Agreement</button>
+                <button type="button" onClick={openAgreementAction} aria-label="Invoice & Agreement" style={attachmentTileStyle("#F6EEFF", "#7F53C2", "#4B238C")}><GsnLegacyIcon name="certificate" size={32} decorative />Invoice &amp; Agreement</button>
                 <button type="button" onClick={() => void prepareTrustSlipShare()} disabled={trustSlipBusy} aria-label="TrustSlip" style={{ ...attachmentTileStyle("#F1FFF4", "#4DA467", "#17663D"), gridColumn: "span 2" }}>{trustSlipBusy ? <span>Preparing...</span> : <><GsnLegacyIcon name="shield" size={32} decorative /><span>TrustSlip</span></>}</button>
               </div>
-              {attachmentTool === "none" ? <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Choose an option. Invoice and bank details remain protected until the commercial terms are accepted. GSN does not hold money or mark payment as complete.</div> : null}
+              {attachmentTool === "none" ? <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Choose an option. Invoice & Agreement and bank details stay inside the protected business record. GSN does not hold money or mark payment as complete.</div> : null}
               {trustSlipPreview ? (
                 <div data-gsn-demand-trustslip-preview="true" style={{ display: "grid", gap: 7, padding: 9, borderRadius: 12, border: "1px solid #B9D8C5", background: "#F4FBF6", color: "#17324A", fontSize: 11, lineHeight: 1.4 }}>
                   <strong>Authorised TrustSlip preview</strong>
@@ -3132,7 +3150,7 @@ export default function DemandResponsePanel({
                   </div>
                   {tradeStateAccess !== "available" ? (
                     <div role="status" style={{ color: "#6E4D0A", fontSize: 11, lineHeight: 1.35 }}>
-                      {tradeStateAccess === "loading" ? "Checking the saved transaction status…" : "Check the saved transaction status before repeating an action."}
+                      {tradeStateAccess === "loading" ? "Checking the saved transaction statusâ€¦" : "Check the saved transaction status before repeating an action."}
                     </div>
                   ) : null}
                   {canRestoreAgreementCard ? (
@@ -3171,8 +3189,8 @@ export default function DemandResponsePanel({
                       style={{ display: "grid", gap: 5, padding: 9, borderRadius: 12, border: "1px solid rgba(13,95,168,0.2)", background: "#F7FAFD", color: "#17324A", fontSize: 11, lineHeight: 1.35 }}
                     >
                       <strong>Review payment request</strong>
-                      <span>{paymentRequestPreview.item_title} · {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
-                      <span>Pay to: {paymentRequestPreview.account_name} · {paymentRequestPreview.bank_name} · {paymentRequestPreview.account_number}</span>
+                      <span>{paymentRequestPreview.item_title} Â· {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
+                      <span>Pay to: {paymentRequestPreview.account_name} Â· {paymentRequestPreview.bank_name} Â· {paymentRequestPreview.account_number}</span>
                       <span>Purpose: payment for {paymentRequestPreview.item_title}. Reference: {paymentRequestPreview.payment_reference}</span>
                       <SecondaryButton type="button" onClick={() => setPaymentRequestPreview(null)} stableHeight={34} style={{ borderRadius: 10, fontSize: 11 }}>
                         Cancel review
@@ -3250,7 +3268,7 @@ export default function DemandResponsePanel({
                     <div data-gsn-demand-prepared-record="trade" style={{ display: "grid", gap: 7, padding: 9, borderRadius: 12, border: "1px solid rgba(13,95,168,0.16)", background: "#F7FAFD" }}>
                       <div style={{ color: "#17324A", fontSize: 12, fontWeight: 900 }}>Trade record</div>
                       <div style={{ color: "#587087", fontSize: 10.5, lineHeight: 1.4 }}>
-                        {matchedTradeSnapshot.reference} · {matchedTradeSnapshot.item} · {matchedTradeSnapshot.currency} {matchedTradeSnapshot.total}
+                        {matchedTradeSnapshot.reference} Â· {matchedTradeSnapshot.item} Â· {matchedTradeSnapshot.currency} {matchedTradeSnapshot.total}
                       </div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
                         <SecondaryButton
@@ -3438,7 +3456,7 @@ export default function DemandResponsePanel({
                   justifyContent: "space-between",
                 }}
               >
-                <span>Invoice &amp; Trade Record</span>
+                <span>Invoice &amp; Transaction Agreement</span>
                 <span style={{ color: "#64748B", fontSize: 11, fontWeight: 850 }}>
                   {tradeStateAccess === "loading"
                     ? "Checking saved status"
@@ -3519,7 +3537,7 @@ export default function DemandResponsePanel({
                     {tradeConversationRepairNotice}
                   </div>
                 ) : null}
-                {(!matchedProtectedTrade?.id || matchedTradeStatus === "amendment_requested") && !isOwner ? (
+                {(!matchedProtectedTrade?.id || matchedTradeStatus === "amendment_requested" || (isGeneralChatTrade && matchedTradeStatus === "awaiting_seller_review")) && canPrepareTrade ? (
                   <div style={{ display: "grid", gap: 7 }}>
                     <PrimaryButton
                       type="button"
@@ -3537,10 +3555,19 @@ export default function DemandResponsePanel({
                       <div
                         data-gsn-demand-protected-trade-form="prepared-confirmation"
                         style={{ display: "grid", gap: 9, padding: 10, borderRadius: 14, border: "1px solid rgba(214,170,69,0.28)", background: "#FFFDF7" }}
-                      >
+                      >                        {isGeneralChatTrade && !matchedProtectedTrade?.id ? (
+                          <div data-gsn-general-chat-transaction-role="true" style={{ display: "grid", gap: 7, padding: 9, borderRadius: 12, background: "#F4F8FF", border: "1px solid rgba(13,95,168,0.16)" }}>
+                            <strong style={{ color: "#17324A", fontSize: 12 }}>Set the role for this transaction</strong>
+                            <span style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Conversation ownership does not decide the commercial role. Choose your role for this agreement only.</span>
+                            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 7 }}>
+                              <SecondaryButton type="button" aria-pressed={generalTransactionRole === "buyer"} onClick={() => setGeneralTransactionRole("buyer")} stableHeight={40} style={{ borderRadius: 11, fontSize: 11.5, background: generalTransactionRole === "buyer" ? "#EAF3FF" : "#FFFFFF", borderColor: generalTransactionRole === "buyer" ? "#0B73D1" : undefined }}>I am buying</SecondaryButton>
+                              <SecondaryButton type="button" aria-pressed={generalTransactionRole === "seller"} onClick={() => setGeneralTransactionRole("seller")} stableHeight={40} style={{ borderRadius: 11, fontSize: 11.5, background: generalTransactionRole === "seller" ? "#EAF3FF" : "#FFFFFF", borderColor: generalTransactionRole === "seller" ? "#0B73D1" : undefined }}>I am selling</SecondaryButton>
+                            </div>
+                          </div>
+                        ) : null}
                         <div>
                           <div style={{ color: "#0B1F33", fontSize: 13, fontWeight: 950 }}>
-                            Review invoice
+                            {isGeneralChatTrade && matchedTradeStatus === "awaiting_seller_review" ? "Review buyer proposal" : "Review invoice"}
                           </div>
                           <div style={{ marginTop: 3, color: "#587087", fontSize: 11, lineHeight: 1.4 }}>
                             GSN prepared one short summary from this conversation. Change only what is missing or wrong.
@@ -3665,7 +3692,7 @@ export default function DemandResponsePanel({
                           stableHeight={44}
                           style={{ width: "100%", borderRadius: 12, fontSize: 12 }}
                         >
-                          Send invoice
+                          {isGeneralChatTrade && generalTransactionRole === "buyer" && !matchedProtectedTrade?.id ? "Propose terms" : matchedTradeStatus === "awaiting_seller_review" ? "Approve & send agreement" : "Send invoice"}
                         </PrimaryButton>
                         <SecondaryButton
                           type="button"
@@ -3678,12 +3705,12 @@ export default function DemandResponsePanel({
                           Not now
                         </SecondaryButton>
                         <div style={{ color: "#64748B", fontSize: 10.5, lineHeight: 1.4 }}>
-                          Nothing is created until you send this agreement. The buyer must still accept it before payment or fulfilment continues.
+                          {isGeneralChatTrade && generalTransactionRole === "buyer" && !matchedProtectedTrade?.id ? "Nothing is created until you propose these terms. The seller must review and approve them before you can accept the final agreement." : "Nothing is created until you send this agreement. The buyer must still accept it before payment or fulfilment continues."}
                         </div>
                       </div>
                     ) : null}
                   </div>
-                ) : !matchedProtectedTrade?.id && isOwner ? (
+                ) : !matchedProtectedTrade?.id && !canPrepareTrade ? (
                   <div data-gsn-demand-protected-trade="waiting-for-seller" style={{ color: "#587087", fontSize: 11.5, lineHeight: 1.4 }}>
                     Agree the item, quantity, price, and terms here. The seller reviews the GSN-prepared facts and sends them for your confirmation.
                   </div>
@@ -3709,7 +3736,7 @@ export default function DemandResponsePanel({
                       style={{ width: "100%", minHeight: 42, padding: "8px 10px", borderRadius: 12, border: "1px solid rgba(214,170,69,0.28)", background: "#FFFDF7", color: "#17324A", fontSize: 11.5, fontWeight: 950, justifyContent: "space-between" }}
                     >
                       <span>GSN transaction document</span>
-                      <span style={{ color: "#64748B", fontSize: 10.5 }}>Private · {matchedTradeCode}</span>
+                      <span style={{ color: "#64748B", fontSize: 10.5 }}>Private Â· {matchedTradeCode}</span>
                     </StableDisclosureSummary>
                     <div style={{ paddingTop: 8 }}>
                       <GsnTradeRecordDocument
@@ -3723,7 +3750,7 @@ export default function DemandResponsePanel({
                   </details>
                 ) : null}
 
-                {matchedProtectedTrade?.id && !isOwner ? (
+                {matchedProtectedTrade?.id && isSellerForTrade ? (
                   <div data-gsn-demand-commerce-next-action="seller" style={{ display: "grid", gap: 7 }}>
                     {matchedTradeStatus === "awaiting_buyer_acceptance" && currentAgreementCardMissing ? (
                       <PrimaryButton
@@ -3757,8 +3784,8 @@ export default function DemandResponsePanel({
                             style={{ display: "grid", gap: 5, marginBottom: 7, padding: 9, borderRadius: 12, border: "1px solid rgba(13,95,168,0.2)", background: "#F7FAFD", color: "#17324A", fontSize: 11, lineHeight: 1.35 }}
                           >
                             <strong>Review payment request</strong>
-                            <span>{paymentRequestPreview.item_title} · {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
-                            <span>Pay to: {paymentRequestPreview.account_name} · {paymentRequestPreview.bank_name} · {paymentRequestPreview.account_number}</span>
+                            <span>{paymentRequestPreview.item_title} Â· {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
+                            <span>Pay to: {paymentRequestPreview.account_name} Â· {paymentRequestPreview.bank_name} Â· {paymentRequestPreview.account_number}</span>
                             <span>Purpose: payment for {paymentRequestPreview.item_title}. Reference: {paymentRequestPreview.payment_reference}</span>
                             <SecondaryButton type="button" onClick={() => setPaymentRequestPreview(null)} stableHeight={34} style={{ borderRadius: 10, fontSize: 11 }}>
                               Cancel review

@@ -10,6 +10,7 @@ export type ProtectedTradeAgreementMessage = {
   termsSummary: string;
   paymentTiming: "pay_now" | "deferred_credit";
   agreementVersion?: string;
+  initiatorRole?: "buyer" | "seller";
 };
 
 function singleLine(value: unknown): string {
@@ -28,6 +29,7 @@ export function serializeProtectedTradeAgreementMessage(
   const termsSummary = singleLine(details.termsSummary);
   const paymentTiming = details.paymentTiming === "deferred_credit" ? "deferred_credit" : "pay_now";
   const agreementVersion = singleLine(details.agreementVersion);
+  const initiatorRole = details.initiatorRole === "buyer" ? "buyer" : "seller";
   if (!tradeId || !tradeCode || !itemTitle || !quantity || !amount || !currency || !termsSummary) {
     throw new Error("Complete Trade Record agreement details are required.");
   }
@@ -41,7 +43,9 @@ export function serializeProtectedTradeAgreementMessage(
     `Payment timing: ${paymentTiming}`,
     `Terms: ${termsSummary}`,
     agreementVersion ? `Agreement version: ${agreementVersion}` : "",
-    "Buyer: accept or request changes before the trade continues.",
+    initiatorRole === "buyer"
+      ? "Buyer proposed these terms. Seller: review, amend, or approve before buyer acceptance."
+      : "Buyer: accept or request changes before the trade continues.",
     "GSN records evidence but does not hold money or guarantee delivery.",
   ].filter(Boolean).join("\n");
 }
@@ -60,6 +64,7 @@ export function parseProtectedTradeAgreementMessage(
   const amountMatch = amountLine.match(/^([A-Za-z]{3,8})\s+(.+)$/);
   const paymentTiming = field("Payment timing") === "deferred_credit" ? "deferred_credit" : "pay_now";
   const agreementVersion = field("Agreement version");
+  const initiatorRole = lines.some((line) => line.startsWith("Buyer proposed these terms.")) ? "buyer" : "seller";
   const parsed: ProtectedTradeAgreementMessage = {
     tradeId: Number(field("Trade ID") || 0),
     tradeCode: field("Trade code"),
@@ -70,6 +75,7 @@ export function parseProtectedTradeAgreementMessage(
     termsSummary: field("Terms"),
     paymentTiming,
     agreementVersion: agreementVersion || undefined,
+    initiatorRole,
   };
   return parsed.tradeId && parsed.tradeCode && parsed.itemTitle && parsed.quantity &&
     parsed.amount && parsed.currency && parsed.termsSummary ? parsed : null;
@@ -99,6 +105,7 @@ export function agreementFromProtectedTrade(
     termsSummary: String(trade?.terms_summary || '').trim(),
     paymentTiming: meta.payment_timing === 'deferred_credit' ? 'deferred_credit' : 'pay_now',
     agreementVersion: String(trade?.agreement_version || meta.agreement_version || '').trim() || undefined,
+    initiatorRole: meta.transaction_role === 'buyer' ? 'buyer' : 'seller',
   };
   return agreement.tradeId && agreement.tradeCode && agreement.itemTitle && agreement.quantity &&
     agreement.amount && agreement.currency && agreement.termsSummary ? agreement : null;

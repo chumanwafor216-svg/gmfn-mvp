@@ -51,6 +51,7 @@ TRADE_ACTION_FINGERPRINT_META_KEY = "protected_trade_action_fingerprint"
 REPEATABLE_EVENT_KEYS = {"community.note_added", "dispute.note_added", "evidence.attached"}
 
 EVENT_EFFECTS: Dict[str, Dict[str, str]] = {
+    "terms.proposed": {"status": "awaiting_seller_review"},
     "terms.issued": {"status": "awaiting_buyer_acceptance"},
     "terms.reissued": {"status": "awaiting_buyer_acceptance"},
     "terms.amendment_requested": {"status": "amendment_requested"},
@@ -130,6 +131,7 @@ SELLER_EVENT_KEYS = {
     "release.declined",
 }
 BUYER_EVENT_KEYS = {
+    "terms.proposed",
     "terms.agreed",
     "terms.amendment_requested",
     "payment.claimed",
@@ -230,6 +232,67 @@ def _source_trade_identity(source_handoff: Optional[Dict[str, Any]]) -> str:
 def _source_trade_code(source_identity: str) -> str:
     digest = hashlib.sha256(source_identity.encode("utf-8")).hexdigest()[:24].upper()
     return f"GSN-TRADE-{digest}"
+
+
+def _resolve_general_chat_context(
+    db: Session,
+    *,
+    payload: ProtectedTradeCreateIn,
+    actor_id: int,
+) -> Optional[Dict[str, Any]]:
+    payload_meta = payload.meta if isinstance(payload.meta, dict) else {}
+    if _safe_str(payload_meta.get("source")).lower() != "general_chat_conversation":
+        return None
+    conversation_request_id = _positive_int(payload_meta.get("conversation_request_id"))
+    if not conversation_request_id:
+        raise ValueError("General Chat Trade Record needs its conversation reference.")
+    if _source_handoff_requested(payload):
+        raise ValueError("General Chat Trade Records cannot use a DemandBox or Shop handoff.")
+    request = db.get(MarketplaceRequest, conversation_request_id)
+    if request is None or _safe_str(request.conversation_kind).lower() != "general_chat":
+        raise LookupError("General Chat conversation not found.")
+    if _safe_str(request.direct_status).lower() != "accepted" or _safe_str(request.status).lower() != "open":
+        raise PermissionError("The General Chat must be accepted and open before a transaction can start.")
+    owner_user_id = _positive_int(request.user_id)
+    recipient_user_id = _positive_int(request.direct_recipient_user_id)
+    participants = {owner_user_id, recipient_user_id}
+    if not owner_user_id or not recipient_user_id or actor_id not in participants:
+        raise PermissionError("Only a participant in this General Chat can start its Trade Record.")
+    peer_user_id = recipient_user_id if actor_id == owner_user_id else owner_user_id
+    role = _safe_str(payload.participant_role, "seller").lower()
+    if role not in {"buyer", "seller"}:
+        raise ValueError("Choose whether you are buying or selling for this transaction.")
+    declared_role = _safe_str(payload_meta.get("transaction_role")).lower()
+    if declared_role and declared_role != role:
+        raise PermissionError("The selected transaction role does not match the submitted role.")
+    seller_user_id = actor_id if role == "seller" else peer_user_id
+    buyer_user_id = actor_id if role == "buyer" else peer_user_id
+    if payload.seller_user_id and _positive_int(payload.seller_user_id) != seller_user_id:
+        raise PermissionError("The selected seller is not a participant in this General Chat.")
+    if payload.buyer_user_id and _positive_int(payload.buyer_user_id) != buyer_user_id:
+        raise PermissionError("The selected buyer is not a participant in this General Chat.")
+    if payload.clan_id and _positive_int(payload.clan_id) != _positive_int(request.clan_id):
+        raise PermissionError("The Trade Record community does not match this General Chat.")
+    if any(
+        _positive_int(value)
+        for value in (
+            payload.shop_id,
+            payload.product_id,
+            payload.source_demand_id,
+            payload.source_demand_response_id,
+            payload.source_match_product_id,
+            payload.source_match_shop_id,
+        )
+    ):
+        raise ValueError("General Chat Trade Records must remain conversation-based.")
+    return {
+        "conversation_request_id": conversation_request_id,
+        "clan_id": _positive_int(request.clan_id),
+        "seller_user_id": seller_user_id,
+        "buyer_user_id": buyer_user_id,
+        "initiator_role": role,
+        "peer_user_id": peer_user_id,
+    }
 
 
 def _trade_matches_source_identity(
@@ -856,15 +919,18 @@ def create_trade(
     if not actor_id:
         raise PermissionError("Not authenticated")
 
+    general_chat_context = _resolve_general_chat_context(db, payload=payload, actor_id=actor_id)
     source_handoff = _resolve_source_handoff(db, payload=payload, actor_id=actor_id)
+    if general_chat_context and source_handoff:
+        raise ValueError("General Chat Trade Records cannot use a DemandBox or Shop handoff.")
     if source_handoff and source_handoff.get("existing_trade") is not None:
         existing_trade = source_handoff["existing_trade"]
         assert_trade_access(existing_trade, current_user)
         return existing_trade
     source_identity = _source_trade_identity(source_handoff)
     role = "seller" if source_handoff else _safe_str(payload.participant_role, "seller").lower()
-    if role != "seller":
-        raise PermissionError("A Trade Record is issued by the seller to the buyer.")
+    if role != "seller" and not general_chat_context:
+        raise PermissionError("A Trade Record is issued by the seller to the buyer unless it is a verified General Chat proposal.")
     seller_user_id = _positive_int(payload.seller_user_id)
     buyer_user_id = _positive_int(payload.buyer_user_id)
     clan_id = _positive_int(payload.clan_id)
@@ -873,7 +939,21 @@ def create_trade(
     source_demand_response_id: Optional[int] = None
     source_meta: Dict[str, Any] = {}
 
-    if source_handoff:
+    if general_chat_context:
+        seller_user_id = general_chat_context["seller_user_id"]
+        buyer_user_id = general_chat_context["buyer_user_id"]
+        clan_id = general_chat_context["clan_id"]
+        shop_id = None
+        product_id = None
+        source_meta = {
+            "source": "general_chat_conversation",
+            "conversation_request_id": general_chat_context["conversation_request_id"],
+            "transaction_role": general_chat_context["initiator_role"],
+            "general_chat_participants_verified": True,
+            "not_escrow": True,
+            "not_money_custody": True,
+        }
+    elif source_handoff:
         seller_user_id = _positive_int(source_handoff.get("seller_user_id"))
         buyer_user_id = _positive_int(source_handoff.get("requester_user_id"))
         clan_id = _positive_int(source_handoff.get("clan_id"))
@@ -969,12 +1049,18 @@ def create_trade(
             current_user=current_user,
             commit=False,
         )
+        initial_event_type = "terms.proposed" if general_chat_context and role == "buyer" else "terms.issued"
+        initial_event_note = (
+            "Buyer proposed the Trade Record terms for the seller to review."
+            if initial_event_type == "terms.proposed"
+            else "Seller issued the Trade Record agreement to the buyer."
+        )
         add_trade_event(
             db,
             trade=trade,
             payload=ProtectedTradeEventIn(
-                event_type="terms.issued",
-                note="Seller issued the Trade Record agreement to the buyer.",
+                event_type=initial_event_type,
+                note=initial_event_note,
                 meta=_merge_meta({"source": "protected_trade_create"}, source_meta),
             ),
             current_user=current_user,
@@ -1064,6 +1150,16 @@ def add_trade_event(
     old_status = str(trade.status or "draft")
     event_meta = dict(payload.meta) if isinstance(payload.meta, dict) else {}
     event_meta.pop(TRADE_ACTION_FINGERPRINT_META_KEY, None)
+    trade_meta = trade.meta if isinstance(trade.meta, dict) else {}
+    trade_source = _safe_str(trade_meta.get("source")).lower()
+    if event_key == "terms.proposed":
+        if trade_source != "general_chat_conversation" or old_status != "draft":
+            raise PermissionError("Buyer proposals are only permitted for a new verified General Chat Trade Record.")
+        if actor_id != _positive_int(trade.buyer_user_id):
+            raise PermissionError("Only the selected buyer can propose this General Chat Trade Record.")
+    if event_key == "terms.issued" and old_status == "awaiting_seller_review":
+        if trade_source != "general_chat_conversation" or actor_id != _positive_int(trade.seller_user_id):
+            raise PermissionError("Only the selected seller can approve a General Chat proposal.")
     resolution_proposal = _resolution_proposal_from_trade(trade)
     seller_user_id = _positive_int(trade.seller_user_id)
     buyer_user_id = _positive_int(trade.buyer_user_id)
@@ -1135,6 +1231,8 @@ def add_trade_event(
     if old_status in TERMINAL_STATUSES and event_key not in {"community.note_added", "evidence.attached"}:
         raise ValueError("This Trade Record is already closed or cancelled")
 
+    if event_key == "terms.proposed" and old_status != "draft":
+        raise ValueError("A buyer proposal can only start from a new Trade Record.")
     if event_key in {"terms.agreed", "terms.amendment_requested"} and old_status != "awaiting_buyer_acceptance":
         raise ValueError("This Trade Record agreement is not awaiting the buyer's decision")
     if event_key == "terms.agreed":
@@ -1149,8 +1247,8 @@ def add_trade_event(
             trade.meta if isinstance(trade.meta, dict) else {},
             {"agreement_version": agreement_version},
         )
-    if event_key == "terms.reissued" and old_status != "amendment_requested":
-        raise ValueError("The seller can reissue terms only after the buyer requests changes")
+    if event_key == "terms.reissued" and old_status not in {"amendment_requested", "awaiting_seller_review"}:
+        raise ValueError("The seller can reissue terms only after a buyer request or a buyer proposal")
     trade_meta = trade.meta if isinstance(trade.meta, dict) else {}
     deferred_credit = bool(trade_meta.get("deferred_credit"))
     if event_key == "payment.claimed":
@@ -1208,7 +1306,9 @@ def add_trade_event(
         raise ValueError("Buyer receipt confirmation follows seller release")
 
     if event_key == "terms.reissued":
-        revision = event_meta
+        if old_status not in {"amendment_requested", "awaiting_seller_review"}:
+            raise ValueError("The seller can reissue terms only after a buyer request or a buyer proposal.")
+        revision = event_meta.get("terms_update") if isinstance(event_meta.get("terms_update"), dict) else event_meta
         item_title = _safe_str(revision.get("item_title"))[:160]
         quantity = _safe_str(revision.get("quantity"))[:120]
         terms_summary = _safe_str(revision.get("terms_summary"))

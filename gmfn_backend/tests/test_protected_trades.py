@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from app.db.bank_models import ExpectedPayment
 from app.db.database import SessionLocal
 from app.db.models import (
+    MarketplaceRequest,
     ProtectedTradeEvent,
     ProtectedTradeRecord,
     TrustEvent,
@@ -1363,3 +1364,129 @@ def test_seller_payment_reference_uses_direct_account_and_is_idempotent(
             .all()
         )
         assert len(events) == 1
+
+
+def test_general_chat_trade_roles_are_transaction_specific_and_authorized(
+    client: TestClient,
+    override_current_user_user,
+    seed_clan_admin_membership,
+    seed_user2_non_member,
+):
+    with SessionLocal() as db:
+        db.add(
+            MarketplaceRequest(
+                id=77,
+                clan_id=1,
+                user_id=1,
+                direct_recipient_user_id=2,
+                conversation_kind="general_chat",
+                direct_status="accepted",
+                status="open",
+                title="Chat with Chat Two",
+                description="Accepted General Chat",
+                category="general_chat",
+                urgency="low",
+                created_at=datetime.now(timezone.utc),
+            )
+        )
+        db.commit()
+
+    buyer_proposal = client.post(
+        "/protected-trades",
+        json={
+            "clan_id": 1,
+            "participant_role": "buyer",
+            "seller_user_id": 2,
+            "buyer_user_id": 1,
+            "item_title": "Plumbing service",
+            "terms_summary": "Repair the leaking pipe and test the work on completion.",
+            "amount": "250.00",
+            "currency": "GBP",
+            "meta": {
+                "source": "general_chat_conversation",
+                "conversation_request_id": 77,
+                "transaction_role": "buyer",
+                "quantity": "1 service",
+                "payment_timing": "pay_now",
+            },
+        },
+    )
+    assert buyer_proposal.status_code == 201, buyer_proposal.text
+    proposal = buyer_proposal.json()
+    assert proposal["seller_user_id"] == 2
+    assert proposal["buyer_user_id"] == 1
+    assert proposal["status"] == "awaiting_seller_review"
+    assert proposal["events"][-1]["event_type"] == "protected_trade.terms.proposed"
+
+    impersonation = client.post(
+        "/protected-trades",
+        json={
+            "clan_id": 1,
+            "participant_role": "buyer",
+            "seller_user_id": 3,
+            "buyer_user_id": 1,
+            "item_title": "Impersonated service",
+            "terms_summary": "This must be rejected.",
+            "amount": "1.00",
+            "currency": "GBP",
+            "meta": {
+                "source": "general_chat_conversation",
+                "conversation_request_id": 77,
+                "transaction_role": "buyer",
+                "quantity": "1",
+                "payment_timing": "pay_now",
+            },
+        },
+    )
+    assert impersonation.status_code == 403, impersonation.text
+
+    with SessionLocal() as db:
+        trade = db.get(ProtectedTradeRecord, proposal["id"])
+        seller = db.get(User, 2)
+        buyer = db.get(User, 1)
+        assert trade is not None and seller is not None and buyer is not None
+        seller_approval = add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="terms.reissued",
+                note="Seller approved the buyer proposal.",
+                meta={
+                    "source": "general_chat_conversation",
+                    "conversation_request_id": 77,
+                    "item_title": "Plumbing service",
+                    "quantity": "1 service",
+                    "amount": "250.00",
+                    "currency": "GBP",
+                    "terms_summary": "Repair the leaking pipe and test the work on completion.",
+                    "payment_timing": "pay_now",
+                },
+            ),
+            current_user=seller,
+        )
+        assert seller_approval.event_type == "protected_trade.terms.reissued"
+        accepted = add_trade_event(
+            db,
+            trade=trade,
+            payload=ProtectedTradeEventIn(
+                event_type="terms.agreed",
+                agreement_version=_agreement_version_for_trade(trade),
+                note="Buyer accepted the seller-approved agreement.",
+            ),
+            current_user=buyer,
+        )
+        assert accepted.event_type == "protected_trade.terms.agreed"
+        with pytest.raises(PermissionError, match="Only the buyer"):
+            add_trade_event(
+                db,
+                trade=trade,
+                payload=ProtectedTradeEventIn(
+                    event_type="terms.agreed",
+                    agreement_version=_agreement_version_for_trade(trade),
+                ),
+                current_user=seller,
+            )
+
+    accepted_detail = client.get(f"/protected-trades/{proposal['id']}")
+    assert accepted_detail.status_code == 200, accepted_detail.text
+    assert accepted_detail.json()["status"] == "agreed"
