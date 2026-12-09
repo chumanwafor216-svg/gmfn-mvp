@@ -2991,7 +2991,27 @@ export default function DemandBoxPage() {
           : visibleFallbackCopyDebugId;
     const matchState = demandMatchStateForRow(demandMatchesById, row);
     const recordOpen = !isCompact || openDemandRecordKey === rowKey;
-
+    const toggleDemandRecord = () => {
+      if (recordOpen) {
+        setOpenDemandRecordKey(recordOpen ? "" : rowKey);
+        if (rowId) {
+          setFocusedConversationRequestId((current) => (current === rowId ? 0 : current));
+          setFocusedTradeRequestId((current) => (current === rowId ? 0 : current));
+        }
+        return;
+      }
+      setSellerContactHandoff(null);
+      setFocusedProductContact(null);
+      setFocusedMatchRequestId(0);
+      setFocusedTradeRequestId(0);
+      setFocusedConversationRequestId(rowId);
+      setOpenDemandRecordKey(recordOpen ? "" : rowKey);
+    };
+    const handleClosedRecordKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (!isCompact || recordOpen || (event.key !== "Enter" && event.key !== " ")) return;
+      event.preventDefault();
+      toggleDemandRecord();
+    };
     return (
       <div
         key={rowKey}
@@ -3036,7 +3056,7 @@ export default function DemandBoxPage() {
             <SecondaryButton
               type="button"
               aria-label="Close request"
-              onClick={() => setOpenDemandRecordKey("")}
+              onClick={toggleDemandRecord}
               debugId={debugBase + ".open"}
               stableHeight={36}
               style={{
@@ -3306,6 +3326,10 @@ export default function DemandBoxPage() {
             style={{
               minWidth: 0,
             }}
+            role={isCompact && !recordOpen ? "button" : undefined}
+            tabIndex={isCompact && !recordOpen ? 0 : undefined}
+            onClick={isCompact && !recordOpen ? toggleDemandRecord : undefined}
+            onKeyDown={isCompact && !recordOpen ? handleClosedRecordKeyDown : undefined}
           >
             {scope === "community" ? (
               <div style={{ marginBottom: 9 }}>
@@ -3412,7 +3436,10 @@ export default function DemandBoxPage() {
             {isCompact ? (
               <PrimaryButton
                 type="button"
-                onClick={() => setOpenDemandRecordKey(recordOpen ? "" : rowKey)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  toggleDemandRecord();
+                }}
                 debugId={debugBase + ".open"}
                 stableHeight={44}
                 style={{
@@ -3434,7 +3461,7 @@ export default function DemandBoxPage() {
 
         {recordOpen ? (
         <>
-          {!conversationFocused && !sellerConversationExpanded ? (
+          {!sellerConversationExpanded ? (
           <>
           {(!compactProductEnquiry ||
             positiveNumber(row?.audio_attachment_id) ||
@@ -3638,7 +3665,19 @@ export default function DemandBoxPage() {
                   setFocusedTradeRequestId(0);
                 }
               }}
-              style={{ ...detailsShell(), marginTop: isCompact && compactProductEnquiry ? 0 : 12 }}
+              data-gsn-demand-conversation-flow="single-page"
+              style={{
+                ...(isCompact
+                  ? {
+                      marginTop: 0,
+                      borderRadius: 0,
+                      border: "none",
+                      background: "transparent",
+                      boxShadow: "none",
+                      overflow: "visible",
+                    }
+                  : { ...detailsShell(), marginTop: 12 }),
+              }}
             >
               {!isCompact ? (
                 <StableDisclosureSummary
@@ -3656,7 +3695,7 @@ export default function DemandBoxPage() {
                 data-gsn-demand-respond-in-place="true"
                 data-gsn-demand-conversation-zone="primary"
                 data-gsn-demand-conversation-request-id={rowId}
-                style={{ padding: isCompact ? "0 8px 8px" : "0 12px 12px" }}
+                style={{ padding: isCompact ? "0 12px 12px" : "0 12px 12px" }}
               >
                 <DemandResponsePanel
                   requestId={rowId}

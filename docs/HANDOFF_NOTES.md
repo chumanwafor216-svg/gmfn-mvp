@@ -9117,3 +9117,19 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Updated the settings label and `docs/WHATSAPP_DEMAND_FALLBACK_RUNBOOK.md` to describe DemandBox plus accepted General Chat alerts.
 - Validation: `python -m pytest tests/test_whatsapp_notification_fallback.py tests/test_general_chat.py -q` -> 21 passed; `git diff --check` passed.
 - Live truth: no provider credentials, approved Meta template, worker enablement, or real phone delivery was verified in this session. No commit, push, promote, or deploy has been performed for this batch.
+## 2026-12-09 - DemandBox one-click offer conversation simplification (local, not deployed)
+
+- Compact DemandBox request previews now open from the request message/title as well as the existing `Open request` action. The shared mobile open key remains authoritative, and keyboard activation is supported.
+- Opening a compact request immediately focuses its private conversation while keeping the offer/request content visible above the reply composer. Possible matches, expanded search, and Request options stay out of this focused one-page path until the user leaves it.
+- Removed the repeated visible compact privacy notice; the same privacy boundary remains available to assistive technology through the conversation label. Embedded compact conversations now use a plain white, page-scrollable presentation without the extra wallpaper/watermark or nested capped scroll surface.
+- Files changed: `frontend/src/pages/DemandBoxPage.tsx`, `frontend/src/components/DemandResponsePanel.tsx`.
+- Validation: frontend `npm.cmd run build` passed; `node tools/audit-general-chat-focused.mjs` passed 25 checks; `git diff --check` passed. The broader DemandBox package audit still reports existing protected-trade/document pattern failures outside this UX change.
+- Scope is local only. No commit, push, main promotion, Render deployment, or screenshot/physical acceptance is claimed.
+
+## 2026-12-09 - DemandBox conversation photo picker repair (local, not deployed)
+- User reported that pictures selected from the DemandBox conversation were not being added.
+- Root cause addressed: the hidden file input was opened through `setTimeout`, which can lose the mobile tap gesture and prevent the photo picker from opening reliably.
+- `frontend/src/components/DemandResponsePanel.tsx` now keeps the file input mounted while the attachment tray is open, clears stale selections before each pick, configures the accepted file types, applies camera capture directly, and opens the picker synchronously from the tap.
+- JPG, PNG, and WebP are offered for photo uploads because the backend validates those formats; unsupported gallery formats are no longer presented as valid photo choices.
+- Validation: `npm.cmd run build` passed with the elevated local build path; `node tools/audit-general-chat-focused.mjs` passed 25 checks; `git diff --check` passed.
+- No commit, push, promotion, or deployment was performed.

@@ -789,7 +789,17 @@ export default function DemandResponsePanel({
   function openAttachmentPicker(mode: "photos" | "camera" | "media" | "documents") {
     setAttachmentPickerMode(mode);
     setAttachmentTool("file");
-    window.setTimeout(() => attachmentInputRef.current?.click(), 0);
+    const input = attachmentInputRef.current;
+    if (!input) return;
+    input.value = "";
+    input.accept = mode === "photos" || mode === "camera"
+      ? "image/jpeg,image/png,image/webp"
+      : mode === "documents"
+        ? "application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        : "image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime";
+    if (mode === "camera") input.setAttribute("capture", "environment");
+    else input.removeAttribute("capture");
+    input.click();
   }
 
   function openAttachmentLink() {
@@ -2097,6 +2107,11 @@ export default function DemandResponsePanel({
       data-gsn-demand-private-replies="true"
       data-gsn-demand-conversation-access={conversationAccess}
       data-gsn-demand-presentation={presentationMode}
+      aria-label={
+        conversationAccess === "available"
+          ? "Private conversation. Only the requester and this member can read or play it."
+          : undefined
+      }
       style={{
         padding: focusedPresentation ? 0 : embedded ? 0 : compact ? 12 : 14,
         borderRadius: focusedPresentation ? 0 : embedded ? 0 : compact ? 22 : 18,
@@ -2118,15 +2133,6 @@ export default function DemandResponsePanel({
         gap: focusedPresentation ? 0 : embedded ? 9 : 12,
       }}
     >
-      {conversationAccess === "available" && compact && !focusedPresentation ? (
-        <div
-          data-gsn-demand-privacy-notice="compact"
-          style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#587087", fontSize: 11, fontWeight: 850 }}
-        >
-          <GsnLegacyIcon name="shield" size={14} />
-          Private conversation. Only the requester and this member can read or play it.
-        </div>
-      ) : null}
       {conversationAccess === "available" && !compact && !focusedPresentation ? <div>
         <div style={{ color: "#0B1F33", fontSize: 16, fontWeight: 950 }}>
           Listen & reply
@@ -2419,25 +2425,27 @@ export default function DemandResponsePanel({
           style={{
             position: "relative",
             isolation: "isolate",
-            maxHeight: focusedPresentation ? "none" : compact ? 420 : 520,
+            maxHeight: focusedPresentation || (embedded && compact) ? "none" : compact ? 420 : 520,
             minHeight: focusedPresentation ? 0 : undefined,
             minWidth: 0,
             flex: focusedPresentation ? "1 1 auto" : undefined,
-            overflowY: "auto",
+            overflowY: embedded && compact ? "visible" : "auto",
             overscrollBehavior: "contain",
-            padding: compact ? "14px 10px" : 14,
-            borderRadius: focusedPresentation ? 0 : 18,
-            border: focusedPresentation ? "none" : "1px solid rgba(42,91,68,0.15)",
-            backgroundColor: "#EAF2EB",
+            padding: embedded && compact ? "10px 0" : compact ? "14px 10px" : 14,
+            borderRadius: focusedPresentation || (embedded && compact) ? 0 : 18,
+            border: focusedPresentation || (embedded && compact) ? "none" : "1px solid rgba(42,91,68,0.15)",
+            backgroundColor: embedded && compact ? "#FFFFFF" : "#EAF2EB",
             backgroundImage:
-              "radial-gradient(circle at 18px 18px, rgba(11,79,168,0.035) 0 2px, transparent 2.5px), radial-gradient(circle at 38px 40px, rgba(172,125,29,0.045) 0 2px, transparent 2.5px)",
+              embedded && compact
+                ? "none"
+                : "radial-gradient(circle at 18px 18px, rgba(11,79,168,0.035) 0 2px, transparent 2.5px), radial-gradient(circle at 38px 40px, rgba(172,125,29,0.045) 0 2px, transparent 2.5px)",
             backgroundSize: "56px 56px",
             display: "grid",
             gap: 7,
             scrollbarGutter: "stable",
           }}
         >
-          <GsnFaintWatermarkField variant="panel" />
+          {embedded && compact ? null : <GsnFaintWatermarkField variant="panel" />}
           {visibleRows.map((row, index) => {
             const photoUrl = resolveProfileImageUrl(row.author_profile_image_url);
             const mine = Boolean(row.is_mine);
@@ -3101,7 +3109,7 @@ export default function DemandResponsePanel({
                 </div>
               ) : null}
               <div style={{ display: "grid", gap: 7, marginTop: 8 }}>
-              {attachmentTool === "file" ? (
+              {attachmentsOpen ? (
                 <input
                   ref={attachmentInputRef}
                   type="file"
