@@ -1718,7 +1718,7 @@ export default function DemandResponsePanel({
         return;
       }
       setProtectedTradeDraft({
-        itemTitle: String(requestTitle || transactionContext?.productTitle || "").trim(),
+        itemTitle: isGeneralChatTrade ? "" : String(requestTitle || transactionContext?.productTitle || "").trim(),
         quantity: "",
         amount: "",
         currency: String(transactionContext?.currency || "NGN").trim().toUpperCase(),
@@ -3499,6 +3499,7 @@ export default function DemandResponsePanel({
                 }}
               >
                 {focusedPresentation ? <GsnFaintWatermarkField variant="single" /> : null}
+                <div style={{ position: "relative", zIndex: 1, display: "grid", gap: 7 }}>
                 {tradeStateAccess !== "available" ? (
                   <div
                     data-gsn-demand-trade-recovery={tradeStateAccess}
@@ -3559,25 +3560,27 @@ export default function DemandResponsePanel({
                 ) : null}
                 {(!matchedProtectedTrade?.id || matchedTradeStatus === "amendment_requested" || (isGeneralChatTrade && matchedTradeStatus === "awaiting_seller_review")) && canPrepareTrade ? (
                   <div style={{ display: "grid", gap: 7 }}>
-                    <PrimaryButton
-                      type="button"
-                      onClick={() => void openProtectedTradeForm()}
-                      debugId={`demand-box.response.${requestId}.protected-trade.issue`}
-                      data-gsn-demand-protected-trade="seller-issue"
-                      stableHeight={focusedPresentation ? 40 : 44}
-                      style={{ borderRadius: focusedPresentation ? 11 : 12, fontSize: focusedPresentation ? 11.5 : 12 }}
-                    >
-                      {matchedTradeStatus === "amendment_requested"
-                        ? "Review amended record"
-                        : "Prepare invoice"}
-                    </PrimaryButton>
+                    {!protectedTradeFormOpen ? (
+                      <PrimaryButton
+                        type="button"
+                        onClick={() => void openProtectedTradeForm()}
+                        debugId={`demand-box.response.${requestId}.protected-trade.issue`}
+                        data-gsn-demand-protected-trade="seller-issue"
+                        stableHeight={focusedPresentation ? 40 : 44}
+                        style={{ borderRadius: focusedPresentation ? 11 : 12, fontSize: focusedPresentation ? 11.5 : 12 }}
+                      >
+                        {matchedTradeStatus === "amendment_requested"
+                          ? "Review amended record"
+                          : "Prepare invoice"}
+                      </PrimaryButton>
+                    ) : null}
                     {protectedTradeFormOpen ? (
                       <div
                         data-gsn-demand-protected-trade-form="prepared-confirmation"
                         style={{ display: "grid", gap: focusedPresentation ? 7 : 9, padding: focusedPresentation ? 8 : 10, borderRadius: 14, border: "1px solid rgba(214,170,69,0.28)", background: "#FFFDF7" }}
                       >                        {isGeneralChatTrade && !matchedProtectedTrade?.id ? (
                           <div data-gsn-general-chat-transaction-role="true" style={{ display: "grid", gridTemplateColumns: focusedPresentation ? "minmax(0, 1fr) auto" : undefined, alignItems: focusedPresentation ? "center" : undefined, gap: focusedPresentation ? 6 : 7, padding: focusedPresentation ? 7 : 9, borderRadius: 12, background: "#F4F8FF", border: "1px solid rgba(13,95,168,0.16)" }}>
-                            <strong style={{ color: "#17324A", fontSize: 12 }}>Set the role for this transaction</strong>
+                            <strong style={{ color: "#17324A", fontSize: focusedPresentation ? 11.5 : 12, whiteSpace: focusedPresentation ? "nowrap" : undefined }}>{focusedPresentation ? "Set your role" : "Set the role for this transaction"}</strong>
                             <span style={{ display: focusedPresentation ? "none" : undefined, color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Conversation ownership does not decide the commercial role. Choose your role for this agreement only.</span>
                             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: focusedPresentation ? 5 : 7 }}>
                               <SecondaryButton type="button" aria-pressed={generalTransactionRole === "buyer"} onClick={() => setGeneralTransactionRole("buyer")} stableHeight={focusedPresentation ? 36 : 40} style={{ borderRadius: focusedPresentation ? 10 : 11, fontSize: focusedPresentation ? 10.5 : 11.5, background: generalTransactionRole === "buyer" ? "#EAF3FF" : "#FFFFFF", borderColor: generalTransactionRole === "buyer" ? "#0B73D1" : undefined }}>I am buying</SecondaryButton>
@@ -4138,6 +4141,7 @@ export default function DemandResponsePanel({
                 )}
                 <div style={{ color: "#64748B", fontSize: 10.5, lineHeight: 1.35 }}>
                   Only the compact bank-details card and shared payment code are sent in chat. The Finance page is never attached. Payment goes directly to the seller's saved account; GSN does not hold or automatically verify the money.
+                </div>
                 </div>
               </div>
             </details>

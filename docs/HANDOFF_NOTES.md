@@ -9260,3 +9260,9 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Added a softer navy/white/gold focused surface and reused the existing `GsnFaintWatermarkField` behind the agreement panel. Non-focused transaction behavior and the unified ProtectedTradeRecord flow remain unchanged.
 - Validation passed: frontend `npm.cmd run build` (`tsc -b` plus Vite, 368 modules) and `git diff --check`.
 - Unabated truth: no browser/device screenshot was captured in this pass, and no commit, push, promotion, or deployment occurred. Existing unrelated worktree changes remain untouched and unstaged.
+## 2026-12-09 - Focused agreement form correction (local, pending deployment)
+
+- Corrected the focused General Chat invoice editor in `frontend/src/components/DemandResponsePanel.tsx`: the existing GSN watermark now sits behind a raised content layer, the duplicate `Prepare invoice` action hides while the editor is open, the focused role label is compact, and General Chat no longer derives a commercial item title from the private conversation title.
+- ProtectedTradeRecord creation, role selection, acceptance, payment and fulfilment rules are unchanged.
+- Validation passed: `node tools/audit-general-chat-focused.mjs` (29 checks), frontend `npm.cmd run build` (368 modules), and `git diff --check`.
+- Deployment is pending the exact-SHA release procedure; unrelated Admin/audit/temp work remains local-only.
