@@ -36,6 +36,10 @@ import {
   parseSellerPaymentMessage,
   serializeSellerPaymentMessage,
 } from "../lib/protectedTradePaymentMessage";
+import {
+  parseTrustSlipConversationMessage,
+  serializeTrustSlipConversationMessage,
+} from "../lib/trustSlipConversationMessage";
 import DemandPaymentDetailsCard from "./DemandPaymentDetailsCard";
 import EmojiPicker from "./EmojiPicker";
 import GsnFaintWatermarkField from "./GsnFaintWatermarkField";
@@ -44,6 +48,7 @@ import GsnMicrophoneIcon from "./GsnMicrophoneIcon";
 import { GsnLegacyIcon } from "./GsnLegacyIcon";
 import ProtectedVoiceNotePlayer from "./ProtectedVoiceNotePlayer";
 import ProtectedDemandMedia from "./ProtectedDemandMedia";
+import TrustSlipConversationCard from "./TrustSlipConversationCard";
 import {
   PrimaryButton,
   SecondaryButton,
@@ -113,6 +118,7 @@ type DemandResponsePanelProps = {
     unitPrice?: string | null;
     currency?: string | null;
     shopPath?: string | null;
+    originSource?: "shop" | "spotlight" | "vault" | "demand_box" | "business_demand";
   };
   openTradeRecords?: boolean;
   onUnreadChanged?: () => void;
@@ -464,6 +470,7 @@ function messageDay(value: string): string {
 
 function responsePreview(row: MarketplaceRequestResponseItem): string {
   const text = String(row.text || "").trim();
+  if (parseTrustSlipConversationMessage(text)) return "GSN TrustSlip";
   if (text) return text;
   if (Number(row.audio_attachment_id || 0) > 0 || row.audio_deleted_at) return "Voice note";
   return "Private reply";
@@ -874,7 +881,7 @@ export default function DemandResponsePanel({
     setError("");
     try {
       await createTradeConversationResponse(
-        `GSN TrustSlip\nAuthorised public verification link: ${trustSlipPreview.url}\nThis share excludes private conversation, bank details, and protected transaction records.`,
+        serializeTrustSlipConversationMessage(trustSlipPreview),
         stableTradeConversationKey("general-trustslip-share", requestId, 0, trustSlipPreview.code),
       );
       setConversationActionNotice("Authorised TrustSlip shared in this conversation.");
@@ -889,6 +896,10 @@ export default function DemandResponsePanel({
 
   function openInvoiceAction() {
     setAttachmentsOpen(false);
+    if (!tradeContextAvailable) {
+      setConversationActionNotice("Invoice needs a Demand Box request or Shop item first. Nothing was created in this general chat.");
+      return;
+    }
     if (!matchedProtectedTrade?.id) {
       if (!isOwner) {
         void openProtectedTradeForm();
@@ -902,13 +913,30 @@ export default function DemandResponsePanel({
   }
   function openTradeRecordsAction() {
     setAttachmentsOpen(false);
+    if (!tradeContextAvailable) {
+      setConversationActionNotice("Trade Records belong to a Demand Box sale or service. Start that request first; no record was created here.");
+      return;
+    }
     setTradeStepsOpen(true);
     window.requestAnimationFrame(() => tradeStepsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
   }
 
   function openAgreementAction() {
     setAttachmentsOpen(false);
+    if (!tradeContextAvailable) {
+      setConversationActionNotice("Start Agreement needs a Demand Box request or Shop item with agreed terms. No agreement was created in this general chat.");
+      return;
+    }
     void openProtectedTradeForm();
+  }
+
+  function openIdentityCardAction() {
+    setAttachmentsOpen(false);
+    const path = withCommunityQuery(
+      `${APP_ROUTES.CCI}?view=card&display=card-only`,
+      communityId
+    );
+    if (typeof window !== "undefined") window.location.assign(path);
   }
 
   function handleComposerTextChange(value: string) {
@@ -1685,6 +1713,7 @@ export default function DemandResponsePanel({
             source: listedTradeContextAvailable
               ? "demand_supply_match_conversation"
               : "demand_box_private_conversation",
+            origin_source: transactionContext?.originSource || null,
             quantity,
             payment_timing: protectedTradeDraft.paymentTiming,
             deferred_credit: protectedTradeDraft.paymentTiming === "deferred_credit",
@@ -2498,6 +2527,7 @@ export default function DemandResponsePanel({
             );
             const sellerPaymentMessage = parseSellerPaymentMessage(row.text);
             const protectedTradeAgreement = parseProtectedTradeAgreementMessage(row.text);
+            const trustSlipMessage = parseTrustSlipConversationMessage(row.text);
             const agreementTrade = protectedTradeAgreement
               ? protectedTrades.find(
                   (trade) => Number(trade.id || 0) === protectedTradeAgreement.tradeId
@@ -2699,6 +2729,8 @@ export default function DemandResponsePanel({
                           </div>
                         ) : null}
                       </div>
+                    ) : trustSlipMessage ? (
+                      <TrustSlipConversationCard share={trustSlipMessage} />
                     ) : row.text ? (
                       <div
                         style={{
@@ -2955,7 +2987,7 @@ export default function DemandResponsePanel({
                 Share or attach
               </div>
               <div
-                data-gsn-demand-attachment-menu="nine-options"
+                data-gsn-demand-attachment-menu="attachment-options"
                 style={{
                   display: "grid",
                   gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
@@ -2967,8 +2999,9 @@ export default function DemandResponsePanel({
                 <button type="button" onClick={() => openAttachmentPicker("media")} aria-label="Media" style={attachmentTileStyle("#F4EEFF", "#7042C9", "#4B238C")}><GsnLegacyIcon name="video" size={32} decorative />Media</button>
                 <button type="button" onClick={() => openAttachmentPicker("documents")} aria-label="Documents" style={attachmentTileStyle("#F4F8FE", "#0B73D1", "#17263D")}><GsnLegacyIcon name="document" size={32} decorative />Documents</button>
                 <button type="button" onClick={openAttachmentLink} aria-label="Links" style={attachmentTileStyle("#EEF7FF", "#0B73D1", "#07558D")}><GsnLegacyIcon name="globe" size={32} decorative />Links</button>
+                <button type="button" onClick={openIdentityCardAction} aria-label="GSN ID card" style={attachmentTileStyle("#F2F0FF", "#6650C8", "#432E9A")}><GsnLegacyIcon name="identity-card" size={32} decorative />GSN ID card</button>
                 <button type="button" disabled title="Location sharing is not available in this release" aria-label="Location unavailable" style={attachmentTileStyle("#FFF2F2", "#C94D51", "#A62C35", true)}><GsnLegacyIcon name="navigation" size={32} decorative />Location</button>
-                <button type="button" onClick={() => { if (canSendPaymentDetails) void sendSellerPaymentDetails(); else if (canRequestPaymentDetails) void requestPaymentDetails(); else setConversationActionNotice("Bank details become available after the invoice is accepted."); }} aria-label="Bank details" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="bank" size={32} decorative />Bank details</button>
+                <button type="button" onClick={() => { if (canSendPaymentDetails) void sendSellerPaymentDetails(); else if (canRequestPaymentDetails) void requestPaymentDetails(); else setConversationActionNotice(tradeContextAvailable ? "Bank details become available after the invoice is accepted." : "Bank details are protected and can only be shared inside an accepted Trade Record."); }} aria-label="Bank details" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="bank" size={32} decorative />Bank details</button>
                 <button type="button" onClick={openInvoiceAction} aria-label="Invoice" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="document" size={32} decorative />Invoice</button>
                 <button type="button" onClick={openTradeRecordsAction} aria-label="Trade Records" style={attachmentTileStyle("#EEF9FF", "#2AA0CF", "#07558D")}><GsnLegacyIcon name="briefcase" size={32} decorative />Trade Records</button>
                 <button type="button" onClick={openAgreementAction} aria-label="Start Agreement" style={attachmentTileStyle("#F6EEFF", "#7F53C2", "#4B238C")}><GsnLegacyIcon name="certificate" size={32} decorative />Start Agreement</button>
@@ -3149,11 +3182,11 @@ export default function DemandResponsePanel({
                       </div>
                     </div>
                   ) : null}
-                  {conversationActionNotice ? (
-                    <div role="status" style={{ color: "#17663D", fontSize: 11, fontWeight: 850, lineHeight: 1.35 }}>
-                      {conversationActionNotice}
-                    </div>
-                  ) : null}
+                </div>
+              ) : null}
+              {conversationActionNotice ? (
+                <div role="status" style={{ color: "#17663D", fontSize: 11, fontWeight: 850, lineHeight: 1.35 }}>
+                  {conversationActionNotice}
                 </div>
               ) : null}
               <div style={{ display: "grid", gap: 7, marginTop: 8 }}>

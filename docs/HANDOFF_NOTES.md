@@ -9149,3 +9149,19 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Affected routes: `/app/chat?chat_id={id}` for the shared focused-chat fix and `/app/demand-box?demand_id={id}&focus=conversation` for the bounded Demand Box presentation. The supplied recording was on the generic `/app/chat` route; it is not proof that the Demand Box route was opened.
 - Validation passed: `node tools/audit-general-chat-focused.mjs` (25 checks), frontend `npm run build` (361 modules), and `git diff --check`. The first sandboxed build hit the known Windows `esbuild` `EPERM`; the same build passed through the approved elevated process-spawn path.
 - Work remains local and uncommitted. No commit, push, promotion, deployment, or physical-phone acceptance is claimed.
+## 2026-12-09 - Conversation attachment package correction (local, not deployed)
+
+- Fixed the reported TrustSlip behavior in the shared `/app/chat` and Demand Box conversation panel. Sharing a TrustSlip now stores a typed conversation envelope marker and renders a green `GSN TrustSlip` card with its code, authorised public link, and explicit privacy boundary instead of exposing the raw preparation transcript as the visible message.
+- Added `GSN ID card` to the attachment tray. It opens the existing card-only identity route `/app/identity?view=card&display=card-only`; it does not invent or copy an identity attachment into chat.
+- Fixed silent no-op feedback for general private chats. Bank details now clearly explain that they are protected and require an accepted Trade Record. Invoice, Trade Records, and Start Agreement explain that they require a Demand Box request or Shop item and do not create unsupported business records from a general chat.
+- Existing accepted-Trade-Record payment details and protected agreement handlers remain unchanged. Location sharing remains visibly unsupported in this release; Photos, Camera, and Media continue using the existing attachment API.
+- Validation passed: `node tools/audit-general-chat-focused.mjs` (26 checks), frontend `npm run build` (`tsc -b` and Vite, 363 modules), and `git diff --check`.
+- Unabated truth: this batch is local and uncommitted. It has not been pushed, promoted, deployed, or physically tested on two phones. Existing unrelated worktree changes remain untouched.
+## 2026-12-09 - Four-origin protected sales provenance (local, not deployed)
+
+- Confirmed that Demand Box, Shop product/service, Spotlight, and Vault purchase actions all use the same `createMarketplacePurchaseIntention` contract and reopen the same focused Demand Box conversation. Spotlight and Vault are not separate protected-trade engines; their validated source and product context converge into the shared path.
+- Passed the persisted `commercial_intent.origin_source` through `DemandBoxPage` into `DemandResponsePanel`, then into new protected Trade Record metadata as `origin_source`. The resulting record can remain one unified protected sale while retaining whether it began in Shop, Spotlight, Vault, Demand Box, or business demand.
+- The agreement/invoice boundary remains one record: `Start Agreement` prepares the protected Trade Record and, after explicit confirmation, sends the structured invoice/agreement card into the conversation. The `Invoice` attachment action opens the existing saved document; it does not create a second invoice.
+- Deliberate boundary: GSN does not infer mutual agreement from arbitrary free-text chat. Parties must review and explicitly confirm the structured terms before the protected record, payment details, or fulfilment stages become active.
+- Validation passed: focused General Chat audit (26 checks), TypeScript project build, direct Vite production bundle, and `git diff --check`.
+- This batch remains local and uncommitted. No push, promotion, Render deployment, or two-phone acceptance is claimed.

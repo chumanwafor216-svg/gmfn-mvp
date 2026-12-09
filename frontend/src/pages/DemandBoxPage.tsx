@@ -2797,6 +2797,7 @@ export default function DemandBoxPage() {
                         unitPrice: row?.commercial_intent?.unit_price || row?.product_context?.listed_price,
                         currency: row?.commercial_intent?.currency || row?.product_context?.currency,
                         shopPath: selectedContact.public_shop_path || selectedContact.shopPath,
+                        originSource: row?.commercial_intent?.origin_source,
                       }}
                       onUnreadChanged={refreshUnreadSummary}
                     />
@@ -3829,6 +3830,7 @@ export default function DemandBoxPage() {
                     unitPrice: row?.commercial_intent?.unit_price || row?.product_context?.listed_price,
                     currency: row?.commercial_intent?.currency || row?.product_context?.currency,
                     shopPath: row?.product_context?.shop_path || focusedContact?.public_shop_path,
+                    originSource: row?.commercial_intent?.origin_source,
                   }}
                   presentationMode={conversationFocused ? "focused" : undefined}
                   openTradeRecords={focusedTradeRequestId === rowId}

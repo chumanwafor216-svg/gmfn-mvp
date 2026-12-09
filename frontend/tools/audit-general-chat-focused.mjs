@@ -33,9 +33,10 @@ const checks = [
   [panel.includes('presentationMode = "commercial"'), "DemandBox remains commercial by default"],
   [panel.includes('data-gsn-demand-trade-steps'), "Protected Sales trade controls remain in the shared commercial panel"],
   [attachmentStart >= 0 && tradeStepsStart > attachmentStart, "Trade Records actions remain inside the expanded attachment menu"],
-  [panel.includes('data-gsn-demand-attachment-menu="nine-options"') && panel.includes('gridTemplateColumns: "repeat(3, minmax(0, 1fr))') && ['Photos', 'Camera', 'Media', 'Documents', 'Links', 'Location', 'Bank details', 'Invoice', 'Trade Records', 'Start Agreement', 'TrustSlip'].every((label) => panel.includes(label)), "Attachment tray exposes the reference media, commerce, and TrustSlip options"],
+  [panel.includes('data-gsn-demand-attachment-menu="attachment-options"') && panel.includes('gridTemplateColumns: "repeat(3, minmax(0, 1fr))') && ['Photos', 'Camera', 'Media', 'Documents', 'Links', 'GSN ID card', 'Location', 'Bank details', 'Invoice', 'Trade Records', 'Start Agreement', 'TrustSlip'].every((label) => panel.includes(label)), "Attachment tray exposes the reference media, identity, commerce, and TrustSlip options"],
   [panel.includes('Location sharing is not available in this release'), "Unsupported location sharing is explicit rather than silently failing"],
-  [panel.includes('data-gsn-demand-trustslip-preview="true"') && panel.includes('Share in conversation'), "TrustSlip preview and conversation share reuse authorised infrastructure"],
+  [panel.includes('data-gsn-demand-trustslip-preview="true"') && panel.includes('Share in conversation') && panel.includes('serializeTrustSlipConversationMessage'), "TrustSlip preview and conversation share reuse authorised infrastructure"],
+  [panel.includes('parseTrustSlipConversationMessage') && panel.includes('<TrustSlipConversationCard'), "TrustSlip shares render as a conversation card instead of raw transcript text"],
   [read('src/components/GsnTradeRecordDocument.tsx').includes('Invoice & Transaction Agreement') && read('src/components/GsnTradeRecordDocument.tsx').includes('data-gsn-invoice-document="unified-agreement"'), "Protected trade document is presented as the unified invoice"],
   [!panel.includes('>Agreement</button>'), "Attachment tray does not expose a separate Agreement option"],
 ];
