@@ -9165,3 +9165,22 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Deliberate boundary: GSN does not infer mutual agreement from arbitrary free-text chat. Parties must review and explicitly confirm the structured terms before the protected record, payment details, or fulfilment stages become active.
 - Validation passed: focused General Chat audit (26 checks), TypeScript project build, direct Vite production bundle, and `git diff --check`.
 - This batch remains local and uncommitted. No push, promotion, Render deployment, or two-phone acceptance is claimed.
+## 2026-12-09 - Conversation attachment completion and unified record correction (local, not deployed)
+
+- `GSN ID card` is now a touch-to-share attachment: tapping it posts a structured identity-card package into the current conversation and does not navigate away. The card can still open the existing card-only identity view from inside the message.
+- `Location` now requests browser location permission and posts a conversation card with rounded approximate coordinates and an Open approximate map link. Exact addresses and live location are deliberately not shared; delivery addresses remain a separate fulfilment concern.
+- Removed the duplicate `Trade Records` attachment tile. `Invoice & Trade Record` is the single protected commercial record; `Invoice` remains an explicit user action that opens/prepares the reviewed record rather than silently generating one.
+- Bank details now reuse the saved account/payment-detail handlers only after an accepted unified record. Before acceptance, the user is directed back to the invoice/agreement steps and no bank details are exposed.
+- Focused private chats can now enter the protected agreement flow with explicit item/service, quantity, final amount, currency, and terms. General-chat records carry the conversation request id and explicit participants so they can be matched without a Demand Box or Shop source.
+- Refreshed the TrustSlip conversation card as a clearer green verification envelope with a reference, public-link action, and privacy boundary. The public card still excludes private conversation, bank details, and protected transaction records.
+- Validation passed: `node tools/audit-general-chat-focused.mjs` (29 checks), frontend `tsc -b`, direct Vite production build, and `git diff --check`.
+- Unabated truth: no two-account live practice or physical-device acceptance was performed in this batch. Location still depends on browser permission, bank details still require a saved account and accepted record, and the batch remains local/uncommitted/not deployed. Existing unrelated worktree changes remain untouched.
+
+## 2026-12-09 - Clarified attachment contract integration check (local, not deployed)
+
+- Confirmed the existing structured GSN ID Card is reused and shared directly into the conversation with no confirmation screen, navigation requirement, or private identity-record payload.
+- Confirmed bank details remain the member's own receiving-account details for direct participant payment. Existing accepted-Trade-Record gating, saved-account infrastructure, payment reference reuse, and separate payment-status actions remain intact; sharing details does not mark payment as paid and GSN does not hold money.
+- Confirmed TrustSlip remains a separate structured public-verification attachment, while the Invoice & Transaction Agreement remains the single protected commercial document/record.
+- Added explicit non-custodial bank-detail guidance to the attachment surface without adding a new user step.
+- Integration validation passed: `npm.cmd run test:protected-trade-integrations`, `node tools/audit-general-chat-focused.mjs` (29 checks), `npm.cmd run build` (TypeScript plus Vite, 367 modules), and `git diff --check`.
+- Deployment readiness: code is locally validated and ready for the normal approved deployment batch. No commit, push, promotion, Render deployment, or physical two-account acceptance was performed in this check.

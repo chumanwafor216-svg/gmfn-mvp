@@ -1,0 +1,31 @@
+export type IdentityCardConversationMessage = {
+  url: string;
+  memberId: string;
+};
+
+const IDENTITY_CARD_CONVERSATION_PREFIX = "GSN_ID_CARD_SHARE_V1:";
+
+export function serializeIdentityCardConversationMessage(
+  message: IdentityCardConversationMessage
+): string {
+  return `${IDENTITY_CARD_CONVERSATION_PREFIX}${JSON.stringify({
+    url: String(message.url || "").trim(),
+    memberId: String(message.memberId || "").trim(),
+  })}`;
+}
+
+export function parseIdentityCardConversationMessage(
+  value: unknown
+): IdentityCardConversationMessage | null {
+  const text = String(value || "").trim();
+  if (!text.startsWith(IDENTITY_CARD_CONVERSATION_PREFIX)) return null;
+  try {
+    const parsed = JSON.parse(text.slice(IDENTITY_CARD_CONVERSATION_PREFIX.length));
+    const url = String(parsed?.url || "").trim();
+    const memberId = String(parsed?.memberId || "").trim();
+    if (!url || !/^https?:\/\//i.test(url) || url.length > 2048) return null;
+    return { url, memberId };
+  } catch {
+    return null;
+  }
+}

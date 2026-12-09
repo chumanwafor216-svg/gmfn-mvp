@@ -37,6 +37,14 @@ import {
   serializeSellerPaymentMessage,
 } from "../lib/protectedTradePaymentMessage";
 import {
+  parseIdentityCardConversationMessage,
+  serializeIdentityCardConversationMessage,
+} from "../lib/identityCardConversationMessage";
+import {
+  parseLocationConversationMessage,
+  serializeLocationConversationMessage,
+} from "../lib/locationConversationMessage";
+import {
   parseTrustSlipConversationMessage,
   serializeTrustSlipConversationMessage,
 } from "../lib/trustSlipConversationMessage";
@@ -48,6 +56,8 @@ import GsnMicrophoneIcon from "./GsnMicrophoneIcon";
 import { GsnLegacyIcon } from "./GsnLegacyIcon";
 import ProtectedVoiceNotePlayer from "./ProtectedVoiceNotePlayer";
 import ProtectedDemandMedia from "./ProtectedDemandMedia";
+import IdentityCardConversationCard from "./IdentityCardConversationCard";
+import LocationConversationCard from "./LocationConversationCard";
 import TrustSlipConversationCard from "./TrustSlipConversationCard";
 import {
   PrimaryButton,
@@ -470,6 +480,8 @@ function messageDay(value: string): string {
 
 function responsePreview(row: MarketplaceRequestResponseItem): string {
   const text = String(row.text || "").trim();
+  if (parseIdentityCardConversationMessage(text)) return "GSN ID card";
+  if (parseLocationConversationMessage(text)) return "Approximate location";
   if (parseTrustSlipConversationMessage(text)) return "GSN TrustSlip";
   if (text) return text;
   if (Number(row.audio_attachment_id || 0) > 0 || row.audio_deleted_at) return "Voice note";
@@ -528,6 +540,7 @@ export default function DemandResponsePanel({
   const [attachmentPickerMode, setAttachmentPickerMode] = useState<"photos" | "camera" | "media" | "documents">("media");
   const [trustSlipPreview, setTrustSlipPreview] = useState<{ code: string; url: string } | null>(null);
   const [trustSlipBusy, setTrustSlipBusy] = useState(false);
+  const [locationBusy, setLocationBusy] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [presenceStatus, setPresenceStatus] = useState<"typing" | "in_chat" | "offline" | "unavailable">("unavailable");
@@ -894,10 +907,44 @@ export default function DemandResponsePanel({
     }
   }
 
+  async function shareLocationInConversation() {
+    if (locationBusy || conversationAccess !== "available") return;
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setConversationActionNotice("This device cannot provide a location. You can share a delivery address separately when needed.");
+      return;
+    }
+    setLocationBusy(true);
+    setError("");
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: false,
+          maximumAge: 300000,
+          timeout: 12000,
+        });
+      });
+      await createTradeConversationResponse(
+        serializeLocationConversationMessage({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          label: "Approximate area",
+        }),
+        stableTradeConversationKey("general-location-share", requestId, 0, "approximate-area"),
+      );
+      setConversationActionNotice("Approximate location shared. GSN did not send an exact address or live location.");
+      setAttachmentsOpen(false);
+      await load();
+    } catch (err: any) {
+      const code = String(err?.code || "");
+      setError(code === "1" ? "Location permission was declined. Allow location access or share a delivery address separately." : String(err?.message || "Location could not be shared. Check permission and try again."));
+    } finally {
+      setLocationBusy(false);
+    }
+  }
   function openInvoiceAction() {
     setAttachmentsOpen(false);
     if (!tradeContextAvailable) {
-      setConversationActionNotice("Invoice needs a Demand Box request or Shop item first. Nothing was created in this general chat.");
+      setConversationActionNotice("Invoice needs an accepted private conversation first. Start Agreement here; nothing is created until the seller sends the reviewed invoice.");
       return;
     }
     if (!matchedProtectedTrade?.id) {
@@ -911,14 +958,29 @@ export default function DemandResponsePanel({
     setTradeDocumentOpen(true);
     window.requestAnimationFrame(() => tradeDocumentRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
   }
-  function openTradeRecordsAction() {
+  function openBankDetailsAction() {
     setAttachmentsOpen(false);
     if (!tradeContextAvailable) {
-      setConversationActionNotice("Trade Records belong to a Demand Box sale or service. Start that request first; no record was created here.");
+      setConversationActionNotice("Start Agreement first. Bank details are your own receiving account details for direct payment and are only available inside the accepted Invoice & Transaction Agreement.");
       return;
     }
-    setTradeStepsOpen(true);
-    window.requestAnimationFrame(() => tradeStepsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+    if (!matchedProtectedTrade?.id) {
+      setConversationActionNotice("Press Invoice to prepare the one protected agreement first. Bank details are not shared before acceptance and sharing them never marks payment as complete.");
+      void openInvoiceAction();
+      return;
+    }
+    if (!tradeAgreementAccepted) {
+      setConversationActionNotice("The invoice must be accepted before bank details can be requested or sent.");
+      setTradeStepsOpen(true);
+      window.requestAnimationFrame(() => tradeStepsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+      return;
+    }
+    if (canSendPaymentDetails) void sendSellerPaymentDetails();
+    else if (canRequestPaymentDetails) void requestPaymentDetails();
+    else {
+      setConversationActionNotice("Bank details are already recorded or this Trade Record is waiting for its next participant action.");
+      setTradeStepsOpen(true);
+    }
   }
 
   function openAgreementAction() {
@@ -930,13 +992,28 @@ export default function DemandResponsePanel({
     void openProtectedTradeForm();
   }
 
-  function openIdentityCardAction() {
-    setAttachmentsOpen(false);
-    const path = withCommunityQuery(
-      `${APP_ROUTES.CCI}?view=card&display=card-only`,
-      communityId
-    );
-    if (typeof window !== "undefined") window.location.assign(path);
+  async function openIdentityCardAction() {
+    if (sending || conversationAccess !== "available") return;
+    setSending(true);
+    setError("");
+    try {
+      const path = withCommunityQuery(`${APP_ROUTES.CCI}?view=card&display=card-only`, communityId);
+      const memberId = String(currentUser?.gmfn_id || currentUser?.gmfnId || currentUser?.member_id || "").trim();
+      await createTradeConversationResponse(
+        serializeIdentityCardConversationMessage({
+          url: typeof window === "undefined" ? path : new URL(path, window.location.origin).toString(),
+          memberId,
+        }),
+        stableTradeConversationKey("general-id-card-share", requestId, 0, memberId || "identity-card"),
+      );
+      setConversationActionNotice("Your GSN ID card was shared in this conversation.");
+      setAttachmentsOpen(false);
+      await load();
+    } catch (err: any) {
+      setError(String(err?.message || "The GSN ID card could not be shared in this conversation."));
+    } finally {
+      setSending(false);
+    }
   }
 
   function handleComposerTextChange(value: string) {
@@ -1023,8 +1100,14 @@ export default function DemandResponsePanel({
     sourceDemandResponseId &&
     hasBuyerReply
   );
+  const generalConversationTradeContextAvailable = Boolean(
+    focusedPresentation &&
+    requestId &&
+    activePeerUserId &&
+    conversationAccess === "available"
+  );
   const tradeContextAvailable =
-    !focusedPresentation && (listedTradeContextAvailable || unlistedTradeContextAvailable);
+    listedTradeContextAvailable || unlistedTradeContextAvailable || generalConversationTradeContextAvailable;
 
   async function refreshProtectedTradeState(options: { interactive?: boolean } = {}) {
     const interactive = options.interactive === true;
@@ -1137,6 +1220,9 @@ export default function DemandResponsePanel({
             sourceShopId === supplyShopId
           );
         }
+        if (generalConversationTradeContextAvailable && !unlistedTradeContextAvailable) {
+          return Number(meta?.conversation_request_id || 0) === requestId;
+        }
         return (
           sourceDemandId === requestId &&
           sourceDemandResponseId > 0 &&
@@ -1148,6 +1234,7 @@ export default function DemandResponsePanel({
     activePeerUserId,
     currentUserId,
     listedTradeContextAvailable,
+    generalConversationTradeContextAvailable,
     protectedTrades,
     requestId,
     sourceDemandResponseId,
@@ -1615,9 +1702,9 @@ export default function DemandResponsePanel({
       return;
     }
     if (!listedTradeContextAvailable) {
-      if (!unlistedTradeContextAvailable || !sourceDemandResponseId) {
+      if (!unlistedTradeContextAvailable && !generalConversationTradeContextAvailable) {
         setProtectedTradeFormOpen(false);
-        setError("The buyer must reply in this private conversation before GSN can prepare a Trade Record.");
+        setError("Start with the agreed item or service, quantity, final price, and terms before preparing the invoice.");
         return;
       }
       setProtectedTradeDraft({
@@ -1700,7 +1787,9 @@ export default function DemandResponsePanel({
               source_match_product_id: supplyProductId,
               source_match_shop_id: supplyShopId,
             }
-          : { source_demand_response_id: sourceDemandResponseId };
+          : unlistedTradeContextAvailable
+            ? { source_demand_response_id: sourceDemandResponseId }
+            : { seller_user_id: currentUserId, buyer_user_id: ownerUserId };
         created = await createProtectedTrade({
           clan_id: communityId || undefined,
           participant_role: "seller",
@@ -1712,8 +1801,11 @@ export default function DemandResponsePanel({
           meta: {
             source: listedTradeContextAvailable
               ? "demand_supply_match_conversation"
-              : "demand_box_private_conversation",
+              : unlistedTradeContextAvailable
+                ? "demand_box_private_conversation"
+                : "general_chat_conversation",
             origin_source: transactionContext?.originSource || null,
+            conversation_request_id: generalConversationTradeContextAvailable ? requestId : null,
             quantity,
             payment_timing: protectedTradeDraft.paymentTiming,
             deferred_credit: protectedTradeDraft.paymentTiming === "deferred_credit",
@@ -1721,7 +1813,6 @@ export default function DemandResponsePanel({
             fulfilment_method: transactionContext?.fulfilmentMethod || "on_request",
             listed_unit_price: transactionContext?.unitPrice || null,
             prepared_from_request: true,
-            conversation_request_id: requestId,
             not_escrow: true,
             not_money_custody: true,
           },
@@ -2527,6 +2618,8 @@ export default function DemandResponsePanel({
             );
             const sellerPaymentMessage = parseSellerPaymentMessage(row.text);
             const protectedTradeAgreement = parseProtectedTradeAgreementMessage(row.text);
+            const identityCardMessage = parseIdentityCardConversationMessage(row.text);
+            const locationMessage = parseLocationConversationMessage(row.text);
             const trustSlipMessage = parseTrustSlipConversationMessage(row.text);
             const agreementTrade = protectedTradeAgreement
               ? protectedTrades.find(
@@ -2729,6 +2822,10 @@ export default function DemandResponsePanel({
                           </div>
                         ) : null}
                       </div>
+                    ) : identityCardMessage ? (
+                      <IdentityCardConversationCard card={identityCardMessage} />
+                    ) : locationMessage ? (
+                      <LocationConversationCard location={locationMessage} />
                     ) : trustSlipMessage ? (
                       <TrustSlipConversationCard share={trustSlipMessage} />
                     ) : row.text ? (
@@ -2999,15 +3096,14 @@ export default function DemandResponsePanel({
                 <button type="button" onClick={() => openAttachmentPicker("media")} aria-label="Media" style={attachmentTileStyle("#F4EEFF", "#7042C9", "#4B238C")}><GsnLegacyIcon name="video" size={32} decorative />Media</button>
                 <button type="button" onClick={() => openAttachmentPicker("documents")} aria-label="Documents" style={attachmentTileStyle("#F4F8FE", "#0B73D1", "#17263D")}><GsnLegacyIcon name="document" size={32} decorative />Documents</button>
                 <button type="button" onClick={openAttachmentLink} aria-label="Links" style={attachmentTileStyle("#EEF7FF", "#0B73D1", "#07558D")}><GsnLegacyIcon name="globe" size={32} decorative />Links</button>
-                <button type="button" onClick={openIdentityCardAction} aria-label="GSN ID card" style={attachmentTileStyle("#F2F0FF", "#6650C8", "#432E9A")}><GsnLegacyIcon name="identity-card" size={32} decorative />GSN ID card</button>
-                <button type="button" disabled title="Location sharing is not available in this release" aria-label="Location unavailable" style={attachmentTileStyle("#FFF2F2", "#C94D51", "#A62C35", true)}><GsnLegacyIcon name="navigation" size={32} decorative />Location</button>
-                <button type="button" onClick={() => { if (canSendPaymentDetails) void sendSellerPaymentDetails(); else if (canRequestPaymentDetails) void requestPaymentDetails(); else setConversationActionNotice(tradeContextAvailable ? "Bank details become available after the invoice is accepted." : "Bank details are protected and can only be shared inside an accepted Trade Record."); }} aria-label="Bank details" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="bank" size={32} decorative />Bank details</button>
+                <button type="button" onClick={() => void openIdentityCardAction()} aria-label="GSN ID card" style={attachmentTileStyle("#F2F0FF", "#6650C8", "#432E9A")}><GsnLegacyIcon name="identity-card" size={32} decorative />GSN ID card</button>
+                <button type="button" onClick={() => void shareLocationInConversation()} disabled={locationBusy} aria-label="Location" style={attachmentTileStyle("#EEF7FF", "#2A9BD6", "#07558D", locationBusy)}><GsnLegacyIcon name="navigation" size={32} decorative />{locationBusy ? "Preparing..." : "Location"}</button>
+                <button type="button" onClick={openBankDetailsAction} aria-label="Bank details" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="bank" size={32} decorative />Bank details</button>
                 <button type="button" onClick={openInvoiceAction} aria-label="Invoice" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="document" size={32} decorative />Invoice</button>
-                <button type="button" onClick={openTradeRecordsAction} aria-label="Trade Records" style={attachmentTileStyle("#EEF9FF", "#2AA0CF", "#07558D")}><GsnLegacyIcon name="briefcase" size={32} decorative />Trade Records</button>
                 <button type="button" onClick={openAgreementAction} aria-label="Start Agreement" style={attachmentTileStyle("#F6EEFF", "#7F53C2", "#4B238C")}><GsnLegacyIcon name="certificate" size={32} decorative />Start Agreement</button>
                 <button type="button" onClick={() => void prepareTrustSlipShare()} disabled={trustSlipBusy} aria-label="TrustSlip" style={{ ...attachmentTileStyle("#F1FFF4", "#4DA467", "#17663D"), gridColumn: "span 2" }}>{trustSlipBusy ? <span>Preparing...</span> : <><GsnLegacyIcon name="shield" size={32} decorative /><span>TrustSlip</span></>}</button>
               </div>
-              {attachmentTool === "none" ? <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Choose one option. Location sharing is not available in this release.</div> : null}
+              {attachmentTool === "none" ? <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Choose an option. Invoice and bank details remain protected until the commercial terms are accepted. GSN does not hold money or mark payment as complete.</div> : null}
               {trustSlipPreview ? (
                 <div data-gsn-demand-trustslip-preview="true" style={{ display: "grid", gap: 7, padding: 9, borderRadius: 12, border: "1px solid #B9D8C5", background: "#F4FBF6", color: "#17324A", fontSize: 11, lineHeight: 1.4 }}>
                   <strong>Authorised TrustSlip preview</strong>
@@ -3342,7 +3438,7 @@ export default function DemandResponsePanel({
                   justifyContent: "space-between",
                 }}
               >
-                <span>Trade Records</span>
+                <span>Invoice &amp; Trade Record</span>
                 <span style={{ color: "#64748B", fontSize: 11, fontWeight: 850 }}>
                   {tradeStateAccess === "loading"
                     ? "Checking saved status"
