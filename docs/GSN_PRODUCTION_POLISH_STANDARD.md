@@ -1,6 +1,6 @@
 # GSN Production Polish Standard
 
-Last updated: 2026-06-11
+Last updated: 2026-12-09
 
 ## Purpose
 
@@ -185,6 +185,49 @@ Required document treatment:
 - restrained official border/frame;
 - consistent footer.
 
+#### Institutional Credential and Document Presentation Standard
+
+Before deploying any new or amended credential or official document, the
+implementation must pass this presentation gate. This is an extension of the
+existing GSN Trust Document Language, not a second document system.
+
+It applies to the established GSN ID Card, TrustSlip, Trust Passport,
+Invoice & Transaction Agreement, and transaction evidence, including their
+conversation attachments, opened views, downloads, print views, and external
+shares where those surfaces exist.
+
+Required checks:
+
+- reuse the authoritative GSN credential/document design, shared components,
+  information boundary, verification route, and sharing permission;
+- present one recognisable institutional shell: GSN authority mark, restrained
+  watermark/seal, clear title, reference/status, accurate timestamp or
+  currentness wording where available, and a concise limitation boundary;
+- keep conversation attachments compact and readable without turning them into
+  a second credential or exposing private identity, chat, bank, or transaction
+  records beyond the authorised view;
+- verify visual consistency across conversation, opened credential, download,
+  print, desktop, and mobile surfaces before release;
+- preserve any functional verification capability supported by the authoritative
+  credential when it is downloaded, printed, or externally shared; a static
+  representation must not silently replace a public verification QR with a
+  decorative placeholder;
+- encode only the official public verification destination in that QR, keep
+  private and restricted data out of it, and distinguish the static document
+  from the live status returned after verification;
+- verify that every confidence, status, verification, payment, delivery, or
+  identity claim is backed by route state or returned data;
+- remove redundant buttons, duplicated wording, unsupported claims, and
+  duplicate document functionality;
+- attach visual evidence showing the original authoritative credential beside
+  the improved presentation, with the exact viewport/surface identified;
+- record the relevant build, route audit, privacy-boundary check, and remaining
+  limitations in the handoff before approval.
+
+No credential or official-document presentation change is deployable until the
+founder approves that visual evidence. A polished screenshot is not proof that
+the underlying record, permissions, verification route, or privacy boundary is
+correct.
 ### 10. Readiness Truth
 
 Protocol-status and pilot-readiness labels must tell the truth.

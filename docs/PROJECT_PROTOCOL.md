@@ -1175,6 +1175,13 @@ The assistant should normally:
 8. Separate confirmed deployment facts from assumptions. A Git push is not the
    same as a Render deploy unless the workflow, Render auto-deploy, or Render
    API/hook response proves it.
+9. For any new or amended GSN credential or official document, apply the
+   Institutional Credential and Document Presentation Standard in
+   `docs/GSN_PRODUCTION_POLISH_STANDARD.md` before staging. The release record
+   must include side-by-side visual evidence of the authoritative original and
+   the changed conversation/opened/download/print presentation where supported,
+   plus the relevant privacy and accuracy checks. Founder visual approval is a
+   release gate; do not deploy while it is pending.
 
 ---
 
@@ -1210,4 +1217,4 @@ The assistant must understand:
 - why desktop must not drift away from the original phone behavior
 
 The assistant should optimize for:
-clarity, parity, safety, and minimal-risk progress.
+clarity, parity, safety, and minimal-risk progress.`r`n

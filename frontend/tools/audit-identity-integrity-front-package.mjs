@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 
 const frontendRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const pageFile = "src/pages/IdentityIntegrityPage.tsx";
-const source = readFileSync(join(frontendRoot, pageFile), "utf8");
+const rendererFile = "src/components/GsnLandscapeIdentityCard.tsx";
+const source = [readFileSync(join(frontendRoot, pageFile), "utf8"), readFileSync(join(frontendRoot, rendererFile), "utf8")].join("\\n");
 const findings = [];
 
 function lineAt(index) {
@@ -292,7 +293,7 @@ assertNotContains(
 );
 
 assertContains(
-  /const landscapeIdentityCard = \([\s\S]*?data-gsn-identity-card="true"[\s\S]*?\{!cardOnlyMode \? \([\s\S]*?data-identity-integrity-front-package="true"[\s\S]*?\{cardOnlyMode \? landscapeIdentityCard : null\}/,
+  /const landscapeIdentityCard = \([\s\S]*?GsnLandscapeIdentityCard[\s\S]*?\{!cardOnlyMode \? \([\s\S]*?data-identity-integrity-front-package="true"[\s\S]*?\{cardOnlyMode \? landscapeIdentityCard : null\}/,
   "Normal Identity Integrity must render the Anchor while the dedicated card-only presentation renders the GSN Identity Card."
 );
 
@@ -306,7 +307,7 @@ assertContains(
   "The landscape card must separate active membership from the holder's retained GSN identity."
 );
 assertNotContains(
-  /Active Network Membership|VERIFIED\s*(?:â€¢|•)\s*CONNECTED\s*(?:â€¢|•)\s*EMPOWERED|Live verified/,
+  /Active Network Membership|VERIFIED\s*(?:ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢|Ã¢â‚¬Â¢)\s*CONNECTED\s*(?:ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢|Ã¢â‚¬Â¢)\s*EMPOWERED|Live verified/,
   "Identity and public TrustSlip surfaces must not use one broad verified claim for distinct evidence states."
 );
 assertContains(
@@ -340,12 +341,12 @@ assertContains(
 );
 
 assertContains(
-  /data-gsn-identity-card-title-control="true"[\s\S]*?debugId="identity-integrity\.gsn-card\.actions-toggle"[\s\S]*?GSN ID Card[\s\S]*?Tap to use[\s\S]*?data-gsn-identity-card-qr="true"[\s\S]*?value=\{identityCardLiveUrl\}[\s\S]*?imageSettings=\{\{[\s\S]*?src: GSN_GLOBE_QR_MARK[\s\S]*?data-gsn-identity-card-actions="covered"[\s\S]*?identityCardActionsOpen \? \([\s\S]*?debugId="identity-integrity\.gsn-card\.copy-verify-link"/,
+  /data-gsn-identity-card-title-control="true"[\s\S]*?debugId="identity-integrity\.gsn-card\.actions-toggle"[\s\S]*?GSN ID Card[\s\S]*?Tap to use[\s\S]*?data-gsn-identity-card-qr="true"[\s\S]*?value=\{identityCardVerificationUrl\}[\s\S]*?imageSettings=\{\{[\s\S]*?src: GSN_GLOBE_QR_MARK[\s\S]*?data-gsn-identity-card-actions="covered"[\s\S]*?identityCardActionsOpen \? \([\s\S]*?debugId="identity-integrity\.gsn-card\.copy-verify-link"/,
   "The live card title must be the one obvious actions gateway while the QR and all share/copy controls retain their existing behavior."
 );
 
 assertContains(
-  /<StableCtaLink[\s\S]*?to=\{identityCardLiveUrl\}[\s\S]*?data-gsn-identity-card-qr-link="true"[\s\S]*?data-gsn-identity-card-qr-value=\{identityCardLiveUrl\}[\s\S]*?debugId="identity-integrity\.gsn-card\.qr-open"[\s\S]*?<LazyQRCodeSVG[\s\S]*?value=\{identityCardLiveUrl\}/,
+  /<StableCtaLink[\s\S]*?to=\{identityCardVerificationUrl\}[\s\S]*?data-gsn-identity-card-qr-link="true"[\s\S]*?data-gsn-identity-card-qr-value=\{identityCardVerificationUrl\}[\s\S]*?debugId="identity-integrity\.gsn-card\.qr-open"[\s\S]*?<LazyQRCodeSVG[\s\S]*?value=\{identityCardVerificationUrl\}/,
   "The visible QR tile must be tappable and must open the exact same live public card URL encoded by the QR."
 );
 
@@ -355,13 +356,13 @@ assertContains(
 );
 
 assertContains(
-  /type GsnIdentityCardShareImageParams = \{[\s\S]*?websiteDisplay: string;[\s\S]*?socialHandle: string;[\s\S]*?memberHandle: string;[\s\S]*?privacySafe: boolean;[\s\S]*?const height = 1320;[\s\S]*?params\.privacySafe \? "GSN" : "QR"[\s\S]*?Open GSN yourself[\s\S]*?const contactBandTop = 964;[\s\S]*?GSN WEBSITE[\s\S]*?GSN SOCIAL[\s\S]*?MY GSN HANDLE[\s\S]*?For current status, type globalsupportnetwork\.org yourself\./,
-  "The shared PNG must preserve the public contact band while removing the QR payload and directing recipients to type the official GSN website themselves."
+  /type GsnIdentityCardShareImageParams = \{[\s\S]*?privacySafe: boolean;[\s\S]*?const height = 1320;[\s\S]*?const qr = await loadIdentityCardImage\(params\.qrDataUrl\);[\s\S]*?Scan to check current GSN status[\s\S]*?const contactBandTop = 964;[\s\S]*?For current status, type globalsupportnetwork\.org yourself\./,
+  "The downloaded PNG must preserve the public contact band and functional public verification QR while keeping private metadata out of the image."
 );
 
 assertContains(
-  /async function shareGsnIdentityCard\(\)[\s\S]*?title: "Open my GSN card"[\s\S]*?url: identityCardShareUrl[\s\S]*?Share sheet opened with the live GSN Identity Card[\s\S]*?async function saveGsnIdentityCardPicture\(\)[\s\S]*?cardStatus: "GSN Identity Reference"[\s\S]*?qrDataUrl: ""[\s\S]*?privacySafe: true[\s\S]*?downloadGsnIdentityCardFile\(cardImage\)/,
-  "GSN Identity Card sharing must use the personalized read-only preview while keeping the privacy-safe standalone PNG as an explicit save action."
+  /async function shareGsnIdentityCard\(\)[\s\S]*?url: identityCardShareUrl[\s\S]*?async function saveGsnIdentityCardPicture\(\)[\s\S]*?identityCardVerificationUrl[\s\S]*?data-gsn-identity-card-qr="true"[\s\S]*?XMLSerializer[\s\S]*?qrDataUrl[\s\S]*?privacySafe: true[\s\S]*?downloadGsnIdentityCardFile\(cardImage\)/,
+  "The downloaded GSN Identity Card must capture the existing public verification QR while keeping the standalone image privacy-safe."
 );
 
 assertNotContains(

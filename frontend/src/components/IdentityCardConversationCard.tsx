@@ -1,5 +1,6 @@
 import type { IdentityCardConversationMessage } from "../lib/identityCardConversationMessage";
-import { GsnLegacyIcon } from "./GsnLegacyIcon";
+import GSNBrandMark from "./GSNBrandMark";
+import { TrustPaperIcon, TrustPaperWatermark } from "./TrustPaperMarks";
 
 export default function IdentityCardConversationCard({
   card,
@@ -11,41 +12,45 @@ export default function IdentityCardConversationCard({
       data-gsn-demand-identity-card="true"
       aria-label="GSN ID card share"
       style={{
+        position: "relative",
         minWidth: 0,
         display: "grid",
-        gap: 10,
-        padding: 14,
-        borderRadius: 18,
-        border: "1px solid rgba(102,80,200,0.24)",
-        borderLeft: "4px solid #6650C8",
-        background: "linear-gradient(145deg, #F8F5FF 0%, #FFFFFF 62%, #F1EEFF 100%)",
-        boxShadow: "0 10px 24px rgba(67,46,154,0.12)",
+        gap: 9,
+        padding: 13,
+        borderRadius: 17,
+        border: "1px solid rgba(20,52,83,0.20)",
+        borderTop: "3px solid #D6AA45",
+        background: "linear-gradient(145deg, #FFFFFF 0%, #F8FBFF 70%, #F4F0E5 100%)",
+        boxShadow: "0 12px 26px rgba(7,20,36,0.10), inset 0 1px 0 rgba(255,255,255,0.92)",
+        overflow: "hidden",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#432E9A" }}>
-        <span style={{ width: 38, height: 38, display: "grid", placeItems: "center", flex: "0 0 auto", borderRadius: 12, background: "linear-gradient(145deg, #6650C8, #432E9A)", color: "#FFFFFF", boxShadow: "0 6px 12px rgba(67,46,154,0.2)" }}>
-          <GsnLegacyIcon name="identity-card" size={24} decorative />
+      <TrustPaperWatermark name="id" color="#0B63D1" size={128} opacity={0.055} />
+      <div style={{ position: "relative", zIndex: 1, display: "flex", alignItems: "center", gap: 9 }}>
+        <span style={{ width: 34, height: 38, display: "grid", placeItems: "center", flex: "0 0 auto", borderRadius: 10, background: "#07172C", border: "1px solid rgba(214,170,69,0.60)", boxShadow: "0 6px 12px rgba(7,20,36,0.16)" }}>
+          <GSNBrandMark width={22} height={28} />
         </span>
         <div style={{ minWidth: 0 }}>
-          <div style={{ color: "#6650C8", fontSize: 9.5, fontWeight: 950, letterSpacing: "0.08em", textTransform: "uppercase" }}>Identity share</div>
-          <div style={{ marginTop: 2, color: "#2E236F", fontSize: 14, fontWeight: 950 }}>GSN ID card</div>
-          <div style={{ marginTop: 2, color: "#5B5A83", fontSize: 10.5, fontWeight: 800 }}>Shared directly in this conversation</div>
+          <div style={{ color: "#0B63D1", fontSize: 9, fontWeight: 1000, letterSpacing: "0.08em", textTransform: "uppercase" }}>Global Support Network</div>
+          <div style={{ marginTop: 2, color: "#07172C", fontSize: 14, fontWeight: 1000 }}>GSN ID Card</div>
+          <div style={{ marginTop: 2, color: "#526579", fontSize: 10.5, fontWeight: 850 }}>Member credential · shared in conversation</div>
         </div>
-        <span style={{ marginLeft: "auto", flex: "0 0 auto", padding: "5px 7px", borderRadius: 999, background: "#E8E1FF", color: "#432E9A", fontSize: 9.5, fontWeight: 950 }}>Shared</span>
+        <span style={{ marginLeft: "auto", flex: "0 0 auto", padding: "5px 7px", borderRadius: 999, background: "#FFF7DC", border: "1px solid rgba(214,170,69,0.28)", color: "#7A5A10", fontSize: 9, fontWeight: 1000 }}>Shared</span>
       </div>
-      <div style={{ color: "#39456B", fontSize: 11.5, lineHeight: 1.45 }}>
-        {card.memberId ? `Member ID: ${card.memberId}` : "The sender shared their GSN identity card."}
+      <div style={{ position: "relative", zIndex: 1, display: "flex", alignItems: "center", gap: 8, padding: "8px 9px", borderRadius: 11, background: "rgba(255,255,255,0.78)", border: "1px solid rgba(20,52,83,0.13)", color: "#24415C", fontSize: 11, lineHeight: 1.35 }}>
+        <TrustPaperIcon name="id" size={20} color="#0B63D1" />
+        <span>{card.memberId ? `GSN ID: ${card.memberId}` : "The sender shared their GSN identity card."}</span>
       </div>
       <a
         href={card.url}
         target="_blank"
         rel="noreferrer"
-        style={{ display: "inline-flex", justifyContent: "center", alignItems: "center", minHeight: 40, padding: "8px 12px", borderRadius: 11, background: "linear-gradient(135deg, #6650C8, #432E9A)", color: "#FFFFFF", fontSize: 11.5, fontWeight: 950, textDecoration: "none", boxShadow: "0 6px 12px rgba(67,46,154,0.18)" }}
+        style={{ position: "relative", zIndex: 1, display: "inline-flex", justifyContent: "center", alignItems: "center", minHeight: 38, padding: "8px 12px", borderRadius: 10, background: "linear-gradient(135deg, #0B63D1, #073E83)", color: "#FFFFFF", fontSize: 11.5, fontWeight: 1000, textDecoration: "none", boxShadow: "0 7px 14px rgba(11,99,209,0.18)" }}
       >
-        Open shareable ID card
+        Open GSN ID Card
       </a>
-      <div style={{ color: "#64748B", fontSize: 9.5, lineHeight: 1.4 }}>
-        Identity evidence only. Private conversation, bank details, and protected transaction records are not included.
+      <div style={{ position: "relative", zIndex: 1, color: "#526579", fontSize: 9.5, lineHeight: 1.4 }}>
+        This share contains the authorised identity card only. Private identity records, bank details, and protected transaction records are not included.
       </div>
     </section>
   );

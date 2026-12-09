@@ -1,65 +1,128 @@
-[
-  {
-    "id": "ISS-001",
-    "severity": "High",
-    "status": "Open",
-    "area": "TrustSlip Decision Pack QR",
-    "finding": "`audit:trust-passport-trustslip-boundary` failed because the holder browser smoke expects the QR and public Decision Pack link to carry the same selected Decision Pack URL.",
-    "impact": "Base public TrustSlip verify boundary passes, but purpose-specific Decision Pack QR/link parity needs repair before claiming every TrustSlip Decision Pack path is fully verified.",
-    "recovery": "Fix or update the smoke and product code so selected Decision Pack URL, QR value, and public link agree; rerun Trust Passport/TrustSlip boundary audit."
-  },
-  {
-    "id": "ISS-002",
-    "severity": "Medium",
-    "status": "Open",
-    "area": "NPM audit aliases",
-    "finding": "`npm --prefix frontend run audit:whatsapp-bridge-contract` is missing, although `node tools/audit-whatsapp-bridge-contract.mjs` passes from the frontend directory.",
-    "impact": "Contract is protected but not exposed through the standard npm audit script list.",
-    "recovery": "Add package.json script alias or document node-direct invocation in internal QA runbook."
-  },
-  {
-    "id": "ISS-003",
-    "severity": "Medium",
-    "status": "Open",
-    "area": "Screenshot coverage",
-    "finding": "This pass captured representative current route screenshots, not every modal, setup success state, edit control, failed recovery state, and advanced detail panel.",
-    "impact": "Guide screenshots are valid examples but not complete proof for every feature state.",
-    "recovery": "Run deeper Playwright walkthrough with seeded success/edit/error states before publishing screenshot-heavy training."
-  },
-  {
-    "id": "ISS-004",
-    "severity": "Low",
-    "status": "Explained",
-    "area": "Backend local pytest temp permissions",
-    "finding": "`test_marketplace_public_shop.py` produced sandbox temp-directory errors locally but passed when rerun outside sandbox: 59 passed.",
-    "impact": "No product failure confirmed; local sandbox temp permissions can mislead future test runs.",
-    "recovery": "Use approved external pytest run or repair inaccessible `.pytest_*`/Temp permissions."
-  },
-  {
-    "id": "ISS-005",
-    "severity": "Low",
-    "status": "Open",
-    "area": "Visual QA tooling",
-    "finding": "`view_image` could not inspect the screenshot contact sheet because the Windows sandbox wrapper refused split writable roots.",
-    "impact": "Automated screenshot existence/text checks passed, but visual QA via image viewer was not completed inside this session.",
-    "recovery": "Open screenshots manually or use approved visual QA run where image viewer can access the workspace."
-  },
-  {
-    "id": "ISS-006",
-    "severity": "Low",
-    "status": "Open",
-    "area": "Dirty worktree",
-    "finding": "The repository already contains unrelated modified/untracked docs and deliverables outside this guide package.",
-    "impact": "Staging/pushing must be selective; do not assume all dirty files belong to this audit.",
-    "recovery": "Stage only the guide package and raw inventory if owner asks to push this batch."
-  },
-  {
-    "id": "ISS-007",
-    "severity": "Low",
-    "status": "Open",
-    "area": "DOCX render QA",
-    "finding": "The formal DOCX-to-PNG render workflow could not run locally because `pdf2image` is not installed and `soffice`/LibreOffice is not available on PATH.",
-    "impact": "Markdown, DOCX, and PDF files were generated and structurally validated, but page-image visual QA for the Word layout was not completed in this environment.",
-    "recovery": "Install the document render dependencies or run the render workflow on a machine with `pdf2image`, Poppler, and LibreOffice available; then inspect rendered pages."
-  }
+﻿[
+    {
+        "id":  "ISS-001",
+        "severity":  "High",
+        "status":  "Open",
+        "area":  "TrustSlip Decision Pack QR",
+        "finding":  "`audit:trust-passport-trustslip-boundary` failed because the holder browser smoke expects the QR and public Decision Pack link to carry the same selected Decision Pack URL.",
+        "impact":  "Base public TrustSlip verify boundary passes, but purpose-specific Decision Pack QR/link parity needs repair before claiming every TrustSlip Decision Pack path is fully verified.",
+        "recovery":  "Fix or update the smoke and product code so selected Decision Pack URL, QR value, and public link agree; rerun Trust Passport/TrustSlip boundary audit."
+    },
+    {
+        "id":  "ISS-002",
+        "severity":  "Medium",
+        "status":  "Open",
+        "area":  "NPM audit aliases",
+        "finding":  "`npm --prefix frontend run audit:whatsapp-bridge-contract` is missing, although `node tools/audit-whatsapp-bridge-contract.mjs` passes from the frontend directory.",
+        "impact":  "Contract is protected but not exposed through the standard npm audit script list.",
+        "recovery":  "Add package.json script alias or document node-direct invocation in internal QA runbook."
+    },
+    {
+        "id":  "ISS-003",
+        "severity":  "Medium",
+        "status":  "Open",
+        "area":  "Screenshot coverage",
+        "finding":  "This pass captured representative current route screenshots, not every modal, setup success state, edit control, failed recovery state, and advanced detail panel.",
+        "impact":  "Guide screenshots are valid examples but not complete proof for every feature state.",
+        "recovery":  "Run deeper Playwright walkthrough with seeded success/edit/error states before publishing screenshot-heavy training."
+    },
+    {
+        "id":  "ISS-004",
+        "severity":  "Low",
+        "status":  "Explained",
+        "area":  "Backend local pytest temp permissions",
+        "finding":  "`test_marketplace_public_shop.py` produced sandbox temp-directory errors locally but passed when rerun outside sandbox: 59 passed.",
+        "impact":  "No product failure confirmed; local sandbox temp permissions can mislead future test runs.",
+        "recovery":  "Use approved external pytest run or repair inaccessible `.pytest_*`/Temp permissions."
+    },
+    {
+        "id":  "ISS-005",
+        "severity":  "Low",
+        "status":  "Open",
+        "area":  "Visual QA tooling",
+        "finding":  "`view_image` could not inspect the screenshot contact sheet because the Windows sandbox wrapper refused split writable roots.",
+        "impact":  "Automated screenshot existence/text checks passed, but visual QA via image viewer was not completed inside this session.",
+        "recovery":  "Open screenshots manually or use approved visual QA run where image viewer can access the workspace."
+    },
+    {
+        "id":  "ISS-006",
+        "severity":  "Low",
+        "status":  "Open",
+        "area":  "Dirty worktree",
+        "finding":  "The repository already contains unrelated modified/untracked docs and deliverables outside this guide package.",
+        "impact":  "Staging/pushing must be selective; do not assume all dirty files belong to this audit.",
+        "recovery":  "Stage only the guide package and raw inventory if owner asks to push this batch."
+    },
+    {
+        "id":  "ISS-007",
+        "severity":  "Low",
+        "status":  "Open",
+        "area":  "DOCX render QA",
+        "finding":  "The formal DOCX-to-PNG render workflow could not run locally because `pdf2image` is not installed and `soffice`/LibreOffice is not available on PATH.",
+        "impact":  "Markdown, DOCX, and PDF files were generated and structurally validated, but page-image visual QA for the Word layout was not completed in this environment.",
+        "recovery":  "Install the document render dependencies or run the render workflow on a machine with `pdf2image`, Poppler, and LibreOffice available; then inspect rendered pages."
+    },
+    {
+        "id":  "ISS-008",
+        "severity":  "High",
+        "status":  "Open",
+        "area":  "DemandBox public contact path",
+        "finding":  "Root cause: public request exposes a raw WhatsApp number instead of the governed GSN contact path. Classification: genuine production privacy/institutional defect, not outdated expectation. Reusable: governed GSN contact-link helpers and support-contact components.",
+        "impact":  "User: wrong channel risk. Privacy/security: personal or uncontrolled number may be disclosed. Institutional: weakens controlled public-contact presentation.",
+        "recovery":  "Correction: use the governed GSN path and remove raw-number exposure. Acceptance: proof-surface audit passes; no raw number remains; CTA reaches approved GSN destination."
+    },
+    {
+        "id":  "ISS-009",
+        "severity":  "Medium",
+        "status":  "Open",
+        "area":  "Public Shop copy action",
+        "finding":  "Root cause: Shop copy action does not copy compact canonical GSN public-shop link text. Classification: genuine UX/institutional clarity defect. Reusable: canonical public-shop URL and copy helpers.",
+        "impact":  "User: ambiguous/incomplete shared text. Privacy/security: no direct breach confirmed, but wrong-context sharing is possible. Institutional: public shop sharing is less reliable.",
+        "recovery":  "Correction: copy canonical GSN public-shop link text. Acceptance: copied value is canonical, feedback is clear, and proof-surface audit passes."
+    },
+    {
+        "id":  "ISS-010",
+        "severity":  "High",
+        "status":  "Open",
+        "area":  "Private Vault authority marks",
+        "finding":  "Root cause: visitor-facing Private Vault omits shared GSN paper authority marks. Classification: genuine institutional/privacy presentation defect, not outdated expectation. Reusable: shared paper marks, watermark and institutional-surface components.",
+        "impact":  "User: document boundary may be unclear. Privacy/security: missing provenance cues increase screenshot/misattribution risk. Institutional: private record can look generic and ungoverned.",
+        "recovery":  "Correction: reuse established GSN marks without exposing private evidence. Acceptance: marks render on mobile/desktop, private fields remain hidden, and proof-surface audit passes."
+    },
+    {
+        "id":  "ISS-011",
+        "severity":  "High",
+        "status":  "Open",
+        "area":  "Private Vault security context",
+        "finding":  "Root cause: visitor-facing Private Vault lacks combined GSN authority, watermark, screenshot-security note and institutional footer. Classification: genuine institutional/privacy context defect. Reusable: shared paper shell and security-note components.",
+        "impact":  "User: page meaning may be misunderstood. Privacy/security: absent boundary wording increases unsafe screenshot/onward-sharing interpretation. Institutional: official-record standard is not met.",
+        "recovery":  "Correction: apply existing authority shell and boundary wording without new access steps. Acceptance: marks and note appear consistently, no private content leaks, and audit passes."
+    },
+    {
+        "id":  "ISS-012",
+        "severity":  "High",
+        "status":  "Open",
+        "area":  "Marketplace trade evidence title and limits",
+        "finding":  "Root cause: Marketplace trade-evidence paper can lose evidence-first title and explicit non-custodial limits. Classification: genuine trust-boundary/institutional wording defect. Reusable: evidence-paper components and non-custodial boundary copy.",
+        "impact":  "User: evidence may be read as guarantee/payment approval. Privacy/security: overclaiming can cause unsafe reliance or premature release. Institutional: evidence-only posture becomes unclear.",
+        "recovery":  "Correction: restore evidence-first title and non-custodial limits. Acceptance: rendered paper states scope/limits and never implies custody, guarantee or approval; audit passes."
+    },
+    {
+        "id":  "ISS-013",
+        "severity":  "Medium",
+        "status":  "Open",
+        "area":  "Marketplace evidence labels",
+        "finding":  "Root cause: Marketplace trade lane uses generic rather than evidence-first labels. Classification: genuine semantic clarity defect, not outdated expectation. Reusable: evidence-first vocabulary and transaction-boundary helpers.",
+        "impact":  "User: record may be confused with completed/guaranteed trade. Privacy/security: ambiguity can prompt unsafe action without a data leak. Institutional: inconsistent terminology weakens trust/auditability.",
+        "recovery":  "Correction: use evidence-first labels throughout. Acceptance: labels identify evidence, scope and limits consistently and imply no guarantee/payment; audit passes."
+    },
+    {
+        "id":  "ISS-014",
+        "severity":  "High",
+        "status":  "Open",
+        "area":  "Public TrustSlip Decision Pack reading",
+        "finding":  "Root cause: public TrustSlip Verify paper does not consistently use purpose-specific Decision Pack reading with visible because rows. Classification: genuine presentation/expectation defect; documented Decision Pack model supports the audit expectation. Reusable: Decision Pack context normalisation and purpose-specific evidence rows.",
+        "impact":  "User: reader may not understand why evidence matters for selected purpose. Privacy/security: clearer purpose boundaries reduce inappropriate inference; no private leak established. Institutional: paper falls short of explainable decision reading.",
+        "recovery":  "Correction: render selected purpose reading and because rows without expanding private evidence. Acceptance: public TrustSlip shows purpose, because rows, boundary and receiver authority; audit-trust-actions passes."
+    }
 ]

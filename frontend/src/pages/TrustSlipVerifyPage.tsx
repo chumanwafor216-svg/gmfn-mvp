@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+﻿import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import PageTopNav from "../components/PageTopNav";
 import {
@@ -22,6 +22,7 @@ import { buildTrustSlipVerifyShareText } from "../lib/trustDocumentSnapshots";
 import TrustSlipVerifyBoundary from "./trustSlipVerify/TrustSlipVerifyBoundary";
 import TrustSlipRecipientEnvelope from "./trustSlipVerify/TrustSlipRecipientEnvelope";
 import TrustSlipVerifyResultCard from "./trustSlipVerify/TrustSlipVerifyResultCard";
+import GsnLandscapeIdentityCard from "../components/GsnLandscapeIdentityCard";
 import type { CommunityConfirmationCallbackDraft } from "./trustSlipVerify/TrustSlipVerifyPublicPaper";
 import {
   callFirstAvailable,
@@ -1731,8 +1732,39 @@ export default function TrustSlipVerifyPage() {
             </section>
           }
         >
-          <TrustSlipVerifyPublicPaper
-            compact={isCompact}
+          {isCardRoute && requestedGsnId ? (
+            <GsnLandscapeIdentityCard
+              isCompact={isCompact}
+              identityCardGeneratedLabel={issuedAtLabel || "Public GSN credential"}
+              identityCardActionsOpen={false}
+              identityCardShareOptionsOpen={false}
+              avatarSrc={profileImageUrl}
+              profileInitials={
+                holderName
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((part) => part[0])
+                  .join("")
+                  .toUpperCase() || "GSN"
+              }
+              displayName={holderName}
+              gmfnId={gmfnId}
+              identityCardValid={validNow}
+              membershipCardStatus={validNow ? "Active GSN Community Member" : publicValidityLabel}
+              membershipCardSignalLine={
+                validNow ? "MEMBERSHIP ACTIVE  •  TRUSTSLIP CURRENT" : `GSN RECORD  •  ${publicValidityLabel.toUpperCase()}`
+              }
+              identityCardLiveUrl={publicIdentityUrl}
+              identityCardLiveDisplay={publicIdentityUrl.replace(/^https?:\/\//i, "")}
+              identityCardVerificationUrl={publicProfilePath ? canonicalPublicFrontendUrl(publicProfilePath) : publicIdentityUrl}
+              identityCardVerificationDisplay={(publicProfilePath ? canonicalPublicFrontendUrl(publicProfilePath) : publicIdentityUrl).replace(/^https?:\/\//i, "")}
+              gsnMemberHandle={firstTruthy((record as any)?.member_handle) || "Not shown"}
+              trustSlipVerifyUrl={verifyUrl}
+              routes={{ publicProfileSettings: publicProfilePath }}
+            />
+          ) : (
+          <TrustSlipVerifyPublicPaper            compact={isCompact}
             validNow={validNow}
             publicValidityLabel={publicValidityLabel}
             bannerDetail={banner.detail}
@@ -1812,6 +1844,7 @@ export default function TrustSlipVerifyPage() {
               isCardRoute ? "card" : isProfileRoute ? "profile" : isLiteRoute ? "lite" : "full"
             }
           />
+          )}
         </React.Suspense>
       )}
       {noPublicCodeSupplied || publicVerifyEndpointErrorCopy || showRecipientEnvelope || isLiteRoute || isCardRoute || isProfileRoute || isCompact ? null : <TrustSlipVerifyBoundary compact={isCompact} />}

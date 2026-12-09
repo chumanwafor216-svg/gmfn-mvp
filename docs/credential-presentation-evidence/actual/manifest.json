@@ -1,0 +1,26 @@
+﻿{
+    "capturedFrom":  "local Vite React application with read-only browser API fixtures",
+    "baseUrl":  "http://127.0.0.1:5173",
+    "viewport":  {
+                     "mobile":  "390x844",
+                     "desktop":  "1440x1000"
+                 },
+    "files":  [
+                  "01-original-gsn-id-card.png",
+                  "02-conversation-gsn-id-card.png",
+                  "03-original-trustslip.png",
+                  "04-conversation-trustslip.png",
+                  "05-opened-gsn-credential.png",
+                  "05-opened-trustslip.png",
+                  "06-gsn-id-card-downloaded.png",
+                  "07-trustslip-print.png",
+                  "08-trustslip-desktop.png",
+                  "09-opened-gsn-id-card-after-correction.png",
+                  "10-gsn-id-status-summary-preserved.png",
+                  "11-opened-trustslip-after-correction.png",
+                  "12-downloaded-gsn-id-card.png",
+                  "13-downloaded-gsn-id-card-actions-open.png"
+              ],
+    "capturedAt":  "2026-12-09",
+    "captureNote":  "Post-correction actual local React renders: the downloaded GSN ID Card is generated from the authoritative landscape renderer with the public verification QR preserved; the QR payload is only the public /id/:gmfnId/profile URL. Physical-device scanning remains founder acceptance work."
+}

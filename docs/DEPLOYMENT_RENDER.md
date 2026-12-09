@@ -11,6 +11,18 @@ The root [render.yaml](/abs/path/C:/Users/chukwuma%20pc/gmfn_mvp/render.yaml:1) 
 
 ## 1. Before provisioning
 
+### Institutional document release gate
+
+Before deploying a new or amended GSN ID Card, TrustSlip, Trust Passport,
+Invoice & Transaction Agreement, or transaction evidence surface, apply the
+existing Institutional Credential and Document Presentation Standard in
+`docs/GSN_PRODUCTION_POLISH_STANDARD.md`. Do not create a competing document
+protocol. The release evidence must show the authoritative original beside the
+changed conversation/opened/download/print presentation where supported and
+must record accuracy, privacy, mobile/desktop, sharing, and verification-boundary
+checks. Founder approval of that visual evidence is required before the deploy
+workflow is triggered.
+
 Prepare these values:
 
 - frontend public URL
@@ -311,4 +323,4 @@ Change [render.yaml](/abs/path/C:/Users/chukwuma%20pc/gmfn_mvp/render.yaml:1) if
 - backend needs more than `starter` compute
 - Postgres needs to move beyond `basic-1gb`
 - you separate reconciliation into a worker or cron
-- you move frontend hosting away from Render Static
+- you move frontend hosting away from Render Static`r`n
