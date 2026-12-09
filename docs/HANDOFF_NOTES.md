@@ -9253,3 +9253,10 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Actual browser capture: docs/credential-presentation-evidence/actual/12-downloaded-gsn-id-card.png at 1600x1320; browser DOM reported QR value https://gmfn-frontend.onrender.com/id/DEMO-MEMBER-A/profile. A rendered preview was displayed for founder review.
 - Physical second-device scanning was not performed because no physical device is connected to this environment. Programmatic QR decoding dependencies are also unavailable; this remains an explicit acceptance gate, not a passed test.
 - Focused identity audit passed. Production build and git diff --check remain to be rerun after this correction. No commit, push, promotion, deployment or founder approval occurred.
+
+## 2026-12-09 - Focused Demand Box agreement presentation polish (local, not deployed)
+
+- Tightened the focused DemandBox/General Chat agreement presentation in `frontend/src/components/DemandResponsePanel.tsx` to match the supplied mobile reference: compact two-line `Invoice & Transaction Agreement` disclosure, smaller role/action controls, reduced helper copy, and a concise prepared-summary card.
+- Added a softer navy/white/gold focused surface and reused the existing `GsnFaintWatermarkField` behind the agreement panel. Non-focused transaction behavior and the unified ProtectedTradeRecord flow remain unchanged.
+- Validation passed: frontend `npm.cmd run build` (`tsc -b` plus Vite, 368 modules) and `git diff --check`.
+- Unabated truth: no browser/device screenshot was captured in this pass, and no commit, push, promotion, or deployment occurred. Existing unrelated worktree changes remain untouched and unstaged.

@@ -1566,7 +1566,7 @@ export default function DemandResponsePanel({
     if (sendingPaymentDetailsRef.current) return;
     if (!requireFreshTradeState()) return;
     const tradeId = Number(matchedProtectedTrade?.id || 0);
-    if (isOwner || !tradeId) {
+    if (!isSellerForTrade || !tradeId) {
       setError("A matched Trade Record is required before the seller can send payment details.");
       return;
     }
@@ -1633,7 +1633,7 @@ export default function DemandResponsePanel({
     if (sendingPaymentDetailsRef.current) return;
     if (!requireFreshTradeState()) return;
     const tradeId = Number(matchedProtectedTrade?.id || 0);
-    if (isOwner || !tradeId) {
+    if (!isSellerForTrade || !tradeId) {
       setError("A matched Trade Record is required before the seller can send payment details.");
       return;
     }
@@ -1668,7 +1668,7 @@ export default function DemandResponsePanel({
     if (requestingPaymentDetails) return;
     if (!requireFreshTradeState()) return;
     const tradeId = Number(matchedProtectedTrade?.id || 0);
-    if (!isOwner || !tradeId || !tradeAgreementAccepted || matchedPaymentReference) {
+    if (!isBuyerForTrade || !tradeId || !tradeAgreementAccepted || matchedPaymentReference) {
       setError("Accept the Trade Record first, then request payment details here.");
       return;
     }
@@ -2298,12 +2298,16 @@ export default function DemandResponsePanel({
           : compact
             ? "1px solid rgba(13,95,168,0.18)"
             : "1px solid rgba(13,95,168,0.16)",
-        background: embedded
-          ? "transparent"
-          : compact
-            ? "linear-gradient(180deg, #F6FBFF 0%, #FFFFFF 100%)"
-            : "#FFFFFF",
+        background: focusedPresentation
+          ? "linear-gradient(180deg, rgba(255,255,255,0.99) 0%, rgba(246,250,255,0.98) 68%, rgba(255,251,238,0.94) 100%)"
+          : embedded
+            ? "transparent"
+            : compact
+              ? "linear-gradient(180deg, #F6FBFF 0%, #FFFFFF 100%)"
+              : "#FFFFFF",
         boxShadow: embedded ? "none" : compact ? "0 10px 24px rgba(15,55,95,0.10)" : undefined,
+        position: focusedPresentation ? "relative" : undefined,
+        overflow: focusedPresentation ? "hidden" : undefined,
         display: focusedPresentation ? "flex" : "grid",
         flexDirection: focusedPresentation ? "column" : undefined,
         minHeight: focusedPresentation ? 0 : undefined,
@@ -2496,18 +2500,19 @@ export default function DemandResponsePanel({
         <div
           data-gsn-demand-transaction-identity="reopened-sale"
           style={{
-            display: "grid",
-            gap: 7,
-            padding: compact ? "10px 11px" : "12px 13px",
-            borderRadius: 15,
+            display: focusedPresentation ? "flex" : "grid",
+            alignItems: "center",
+            gap: focusedPresentation ? 6 : 7,
+            padding: focusedPresentation ? "4px 8px" : compact ? "10px 11px" : "12px 13px",
+            borderRadius: focusedPresentation ? 10 : 15,
             border: "1px solid rgba(13,95,168,0.20)",
             background: "linear-gradient(135deg, #F7FBFF 0%, #FFFFFF 58%, #FFF9E8 100%)",
-            boxShadow: "0 8px 20px rgba(15,55,95,0.08)",
+            boxShadow: focusedPresentation ? "none" : "0 8px 20px rgba(15,55,95,0.08)",
           }}
         >
           <div
             style={{
-              display: "flex",
+              display: focusedPresentation ? "none" : "flex",
               alignItems: "flex-start",
               justifyContent: "space-between",
               gap: 9,
@@ -2527,9 +2532,9 @@ export default function DemandResponsePanel({
             <span
               data-gsn-demand-transaction-stage={tradeStateAccess}
               style={{
-                flex: "0 1 auto",
-                maxWidth: "48%",
-                padding: "5px 8px",
+                flex: focusedPresentation ? "0 0 auto" : "0 1 auto",
+                maxWidth: focusedPresentation ? "none" : "48%",
+                padding: focusedPresentation ? "3px 7px" : "5px 8px",
                 borderRadius: 999,
                 background: tradeStateAccess === "uncertain" ? "#FFF3D5" : "#EAF3FF",
                 color: tradeStateAccess === "uncertain" ? "#805A0F" : "#0B4FA8",
@@ -2544,7 +2549,7 @@ export default function DemandResponsePanel({
           </div>
           <div
             data-gsn-demand-transaction-counterparty="true"
-            style={{ color: "#536A81", fontSize: 11, fontWeight: 850, lineHeight: 1.35 }}
+            style={{ display: focusedPresentation ? "none" : undefined, color: "#536A81", fontSize: 11, fontWeight: 850, lineHeight: 1.35 }}
           >
             With {conversationCounterpartyName}
             {matchedProtectedTrade?.trade_code ? ` - ${matchedProtectedTrade.trade_code}` : ""}
@@ -2608,6 +2613,8 @@ export default function DemandResponsePanel({
             minWidth: 0,
             flex: focusedPresentation ? "1 1 auto" : undefined,
             overflowY: focusedPresentation ? "auto" : embedded && compact ? "visible" : "auto",
+            WebkitOverflowScrolling: "touch",
+            touchAction: "pan-y",
             overscrollBehavior: "contain",
             padding: embedded && compact ? "10px 0" : compact ? "14px 10px" : 14,
             borderRadius: focusedPresentation || (embedded && compact) ? 0 : 18,
@@ -2867,6 +2874,7 @@ export default function DemandResponsePanel({
                         deletedAt={row.audio_deleted_at}
                         canDelete={mine}
                         onDeleted={load}
+                        compact={focusedPresentation}
                         label="Reply voice note"
                         debugId={`demand-box.response.${row.id}.listen`}
                       />
@@ -3038,7 +3046,7 @@ export default function DemandResponsePanel({
                 stableHeight={32}
                 style={{ position: "absolute", right: 6, bottom: 5, minWidth: 32, width: 32, height: 32, padding: 0, borderRadius: 999, fontSize: 18 }}
               >
-                ðŸ™‚
+                🙂
               </SubtleButton>
               <EmojiPicker
                 open={emojiOpen}
@@ -3438,33 +3446,42 @@ export default function DemandResponsePanel({
               data-gsn-demand-trade-steps={tradeStepsOpen ? "open" : "collapsed"}
               open={tradeStepsOpen ? true : undefined}
               onToggle={(event) => setTradeStepsOpen(event.currentTarget.open)}
-              style={{ minWidth: 0 }}
+              style={{ minWidth: 0, order: focusedPresentation ? -1 : undefined, marginBottom: focusedPresentation ? 2 : undefined }}
             >
               <StableDisclosureSummary
                 debugId={`demand-box.response.${requestId}.trade-steps`}
                 stableHeight={40}
                 style={{
                   width: "100%",
-                  minHeight: 40,
-                  padding: "8px 10px",
-                  borderRadius: 12,
+                  minHeight: focusedPresentation ? 52 : 40,
+                  padding: focusedPresentation ? "8px 10px" : "8px 10px",
+                  borderRadius: focusedPresentation ? 10 : 12,
                   border: "1px solid rgba(214,170,69,0.32)",
                   background: "linear-gradient(180deg, #FFFDF7 0%, #F7FAFD 100%)",
                   color: "#17324A",
-                  fontSize: 12,
+                  display: focusedPresentation ? "grid" : undefined,
+                  gridTemplateColumns: focusedPresentation ? "minmax(0, 1fr)" : undefined,
+                  gridTemplateRows: focusedPresentation ? "auto auto" : undefined,
+                  alignItems: focusedPresentation ? "start" : undefined,
+                  gap: focusedPresentation ? 2 : undefined,
+                  fontSize: focusedPresentation ? 11.5 : 12,
                   fontWeight: 950,
                   justifyContent: "space-between",
                 }}
               >
-                <span>Invoice &amp; Transaction Agreement</span>
-                <span style={{ color: "#64748B", fontSize: 11, fontWeight: 850 }}>
+                <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: focusedPresentation ? "normal" : "nowrap", lineHeight: 1.2 }}>
+                  Invoice & Transaction Agreement
+                </span>
+                <span style={{ color: "#64748B", fontSize: focusedPresentation ? 10.5 : 11, fontWeight: 850, whiteSpace: focusedPresentation ? "normal" : "nowrap", lineHeight: 1.2 }}>
                   {tradeStateAccess === "loading"
                     ? "Checking saved status"
                     : tradeStateAccess === "uncertain"
                       ? "Check saved status"
-                      : matchedProtectedTrade
-                        ? "Continue record"
-                        : "Agree, pay, finish"}
+                      : focusedPresentation
+                        ? conversationStageLabel
+                        : matchedProtectedTrade
+                          ? "Continue record"
+                          : "Agree, pay, finish"}
                 </span>
               </StableDisclosureSummary>
               <div
@@ -3476,9 +3493,12 @@ export default function DemandResponsePanel({
                   padding: 9,
                   borderRadius: 14,
                   border: "1px solid rgba(13,95,168,0.12)",
-                  background: "#FFFFFF",
+                  position: "relative",
+                  overflow: "hidden",
+                  background: "rgba(255,255,255,0.92)",
                 }}
               >
+                {focusedPresentation ? <GsnFaintWatermarkField variant="single" /> : null}
                 {tradeStateAccess !== "available" ? (
                   <div
                     data-gsn-demand-trade-recovery={tradeStateAccess}
@@ -3544,8 +3564,8 @@ export default function DemandResponsePanel({
                       onClick={() => void openProtectedTradeForm()}
                       debugId={`demand-box.response.${requestId}.protected-trade.issue`}
                       data-gsn-demand-protected-trade="seller-issue"
-                      stableHeight={44}
-                      style={{ borderRadius: 12, fontSize: 12 }}
+                      stableHeight={focusedPresentation ? 40 : 44}
+                      style={{ borderRadius: focusedPresentation ? 11 : 12, fontSize: focusedPresentation ? 11.5 : 12 }}
                     >
                       {matchedTradeStatus === "amendment_requested"
                         ? "Review amended record"
@@ -3554,14 +3574,14 @@ export default function DemandResponsePanel({
                     {protectedTradeFormOpen ? (
                       <div
                         data-gsn-demand-protected-trade-form="prepared-confirmation"
-                        style={{ display: "grid", gap: 9, padding: 10, borderRadius: 14, border: "1px solid rgba(214,170,69,0.28)", background: "#FFFDF7" }}
+                        style={{ display: "grid", gap: focusedPresentation ? 7 : 9, padding: focusedPresentation ? 8 : 10, borderRadius: 14, border: "1px solid rgba(214,170,69,0.28)", background: "#FFFDF7" }}
                       >                        {isGeneralChatTrade && !matchedProtectedTrade?.id ? (
-                          <div data-gsn-general-chat-transaction-role="true" style={{ display: "grid", gap: 7, padding: 9, borderRadius: 12, background: "#F4F8FF", border: "1px solid rgba(13,95,168,0.16)" }}>
+                          <div data-gsn-general-chat-transaction-role="true" style={{ display: "grid", gridTemplateColumns: focusedPresentation ? "minmax(0, 1fr) auto" : undefined, alignItems: focusedPresentation ? "center" : undefined, gap: focusedPresentation ? 6 : 7, padding: focusedPresentation ? 7 : 9, borderRadius: 12, background: "#F4F8FF", border: "1px solid rgba(13,95,168,0.16)" }}>
                             <strong style={{ color: "#17324A", fontSize: 12 }}>Set the role for this transaction</strong>
-                            <span style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Conversation ownership does not decide the commercial role. Choose your role for this agreement only.</span>
-                            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 7 }}>
-                              <SecondaryButton type="button" aria-pressed={generalTransactionRole === "buyer"} onClick={() => setGeneralTransactionRole("buyer")} stableHeight={40} style={{ borderRadius: 11, fontSize: 11.5, background: generalTransactionRole === "buyer" ? "#EAF3FF" : "#FFFFFF", borderColor: generalTransactionRole === "buyer" ? "#0B73D1" : undefined }}>I am buying</SecondaryButton>
-                              <SecondaryButton type="button" aria-pressed={generalTransactionRole === "seller"} onClick={() => setGeneralTransactionRole("seller")} stableHeight={40} style={{ borderRadius: 11, fontSize: 11.5, background: generalTransactionRole === "seller" ? "#EAF3FF" : "#FFFFFF", borderColor: generalTransactionRole === "seller" ? "#0B73D1" : undefined }}>I am selling</SecondaryButton>
+                            <span style={{ display: focusedPresentation ? "none" : undefined, color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Conversation ownership does not decide the commercial role. Choose your role for this agreement only.</span>
+                            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: focusedPresentation ? 5 : 7 }}>
+                              <SecondaryButton type="button" aria-pressed={generalTransactionRole === "buyer"} onClick={() => setGeneralTransactionRole("buyer")} stableHeight={focusedPresentation ? 36 : 40} style={{ borderRadius: focusedPresentation ? 10 : 11, fontSize: focusedPresentation ? 10.5 : 11.5, background: generalTransactionRole === "buyer" ? "#EAF3FF" : "#FFFFFF", borderColor: generalTransactionRole === "buyer" ? "#0B73D1" : undefined }}>I am buying</SecondaryButton>
+                              <SecondaryButton type="button" aria-pressed={generalTransactionRole === "seller"} onClick={() => setGeneralTransactionRole("seller")} stableHeight={focusedPresentation ? 36 : 40} style={{ borderRadius: focusedPresentation ? 10 : 11, fontSize: focusedPresentation ? 10.5 : 11.5, background: generalTransactionRole === "seller" ? "#EAF3FF" : "#FFFFFF", borderColor: generalTransactionRole === "seller" ? "#0B73D1" : undefined }}>I am selling</SecondaryButton>
                             </div>
                           </div>
                         ) : null}
@@ -3569,14 +3589,14 @@ export default function DemandResponsePanel({
                           <div style={{ color: "#0B1F33", fontSize: 13, fontWeight: 950 }}>
                             {isGeneralChatTrade && matchedTradeStatus === "awaiting_seller_review" ? "Review buyer proposal" : "Review invoice"}
                           </div>
-                          <div style={{ marginTop: 3, color: "#587087", fontSize: 11, lineHeight: 1.4 }}>
+                          <div style={{ display: focusedPresentation ? "none" : undefined, marginTop: 3, color: "#587087", fontSize: 11, lineHeight: 1.4 }}>
                             GSN prepared one short summary from this conversation. Change only what is missing or wrong.
                           </div>
                         </div>
                         <div
                           data-gsn-demand-agreement-summary="concise"
                           data-gsn-demand-prepared-trade-facts="request-source"
-                          style={{ display: "grid", gap: 8, padding: 10, borderRadius: 13, background: "#FFFFFF", border: "1px solid rgba(13,95,168,0.14)", boxShadow: "0 7px 16px rgba(15,55,95,0.06)" }}
+                          style={{ display: "grid", gap: focusedPresentation ? 6 : 8, padding: focusedPresentation ? 8 : 10, borderRadius: 13, background: "rgba(255,255,255,0.94)", border: "1px solid rgba(13,95,168,0.14)", boxShadow: focusedPresentation ? "0 4px 12px rgba(15,55,95,0.05)" : "0 7px 16px rgba(15,55,95,0.06)" }}
                         >
                           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
                             <div style={{ minWidth: 0, color: "#0B1F33", fontSize: 13.5, fontWeight: 950, lineHeight: 1.3, overflowWrap: "anywhere" }}>
@@ -3689,8 +3709,8 @@ export default function DemandResponsePanel({
                           disabled={!protectedTradeDraftComplete || creatingProtectedTrade}
                           debugId={`demand-box.response.${requestId}.protected-trade.submit`}
                           data-gsn-demand-agreement-primary="send"
-                          stableHeight={44}
-                          style={{ width: "100%", borderRadius: 12, fontSize: 12 }}
+                          stableHeight={focusedPresentation ? 40 : 44}
+                          style={{ width: "100%", borderRadius: focusedPresentation ? 11 : 12, fontSize: focusedPresentation ? 11.5 : 12 }}
                         >
                           {isGeneralChatTrade && generalTransactionRole === "buyer" && !matchedProtectedTrade?.id ? "Propose terms" : matchedTradeStatus === "awaiting_seller_review" ? "Approve & send agreement" : "Send invoice"}
                         </PrimaryButton>
@@ -3699,8 +3719,8 @@ export default function DemandResponsePanel({
                           onClick={() => setProtectedTradeFormOpen(false)}
                           disabled={creatingProtectedTrade}
                           debugId={`demand-box.response.${requestId}.protected-trade.cancel`}
-                          stableHeight={38}
-                          style={{ justifySelf: "center", minWidth: 116, borderRadius: 11, fontSize: 11 }}
+                          stableHeight={focusedPresentation ? 34 : 38}
+                          style={{ justifySelf: "center", minWidth: 108, borderRadius: 10, fontSize: 10.5 }}
                         >
                           Not now
                         </SecondaryButton>

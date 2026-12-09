@@ -157,15 +157,15 @@ export default function AudioWavePlayer({
       data-gsn-audio-wave-player="true"
       data-gsn-audio-playing={playing ? "true" : "false"}
       style={{
-        minHeight: compact ? 58 : 66,
-        borderRadius: compact ? 16 : 18,
+        minHeight: compact ? 48 : 66,
+        borderRadius: compact ? 12 : 18,
         border: "1px solid rgba(24,92,148,0.18)",
         background: "linear-gradient(135deg, #F4F9FF 0%, #FFFFFF 55%, #FFF8E7 100%)",
         display: "grid",
-        gridTemplateColumns: compact ? "44px minmax(0, 1fr)" : "50px minmax(0, 1fr)",
+        gridTemplateColumns: compact ? "36px minmax(0, 1fr)" : "50px minmax(0, 1fr)",
         alignItems: "center",
-        gap: compact ? 9 : 12,
-        padding: compact ? "7px 9px" : "8px 11px",
+        gap: compact ? 6 : 12,
+        padding: compact ? "4px 7px" : "8px 11px",
         boxShadow: "inset 0 1px 0 rgba(255,255,255,0.96)",
       }}
     >
@@ -194,11 +194,11 @@ export default function AudioWavePlayer({
         disabled={loading}
         aria-label={loading ? "Opening recording" : playing ? "Pause recording" : "Play recording"}
         debugId={debugId}
-        stableHeight={compact ? 44 : 50}
-        minWidth={compact ? 44 : 50}
+        stableHeight={compact ? 36 : 50}
+        minWidth={compact ? 36 : 50}
         style={{
-          width: compact ? 44 : 50,
-          minWidth: compact ? 44 : 50,
+          width: compact ? 36 : 50,
+          minWidth: compact ? 36 : 50,
           padding: 0,
           borderRadius: 999,
           color: "#FFFFFF",
@@ -221,19 +221,19 @@ export default function AudioWavePlayer({
               width: 0,
               height: 0,
               marginLeft: 3,
-              borderTop: "9px solid transparent",
-              borderBottom: "9px solid transparent",
-              borderLeft: "14px solid #FFFFFF",
+              borderTop: compact ? "7px solid transparent" : "9px solid transparent",
+              borderBottom: compact ? "7px solid transparent" : "9px solid transparent",
+              borderLeft: compact ? "11px solid #FFFFFF" : "14px solid #FFFFFF",
             }}
           />
         )}
       </StableButton>
-      <div style={{ minWidth: 0, display: "grid", gap: 5 }}>
+      <div style={{ minWidth: 0, display: "grid", gap: compact ? 3 : 5 }}>
         <div
           data-gsn-audio-wave-graph="true"
           aria-hidden="true"
           style={{
-            height: compact ? 42 : 38,
+            height: compact ? 24 : 38,
             display: "flex",
             alignItems: "center",
             gap: 2,
@@ -261,7 +261,7 @@ export default function AudioWavePlayer({
             );
           })}
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, color: "#526C84", fontSize: compact ? 10 : 11, fontWeight: 850 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, color: "#526C84", fontSize: compact ? 9 : 11, fontWeight: 850 }}>
           <span>{loading ? "Opening…" : playing ? "Playing" : src ? "Ready" : "Tap to listen"}</span>
           <span>{formatAudioTime(currentTime)} / {formatAudioTime(effectiveDuration)}</span>
         </div>

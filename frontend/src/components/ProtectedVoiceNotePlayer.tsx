@@ -13,6 +13,7 @@ type ProtectedVoiceNotePlayerProps = {
   durationSeconds?: number | null;
   deletedAt?: string | null;
   canDelete?: boolean;
+  compact?: boolean;
   onDeleted?: () => void | Promise<void>;
   debugId: string;
   label?: string;
@@ -23,6 +24,7 @@ export default function ProtectedVoiceNotePlayer({
   durationSeconds,
   deletedAt,
   canDelete = false,
+  compact = false,
   onDeleted,
   debugId,
   label = "Voice note",
@@ -80,18 +82,18 @@ export default function ProtectedVoiceNotePlayer({
         data-gsn-demand-voice-presentation="hero-removed"
         aria-label="Voice recording removed"
         style={{
-          padding: "12px 14px",
-          borderRadius: 18,
+          padding: compact ? "5px 8px" : "12px 14px",
+          borderRadius: compact ? 12 : 18,
           border: "2px solid rgba(15,114,200,0.22)",
           background: "linear-gradient(180deg, #F2F9FF 0%, #FFFFFF 64%, #FFF8E7 100%)",
           color: "#475569",
-          fontSize: 10.5,
-          lineHeight: 1.3,
+          fontSize: compact ? 9.5 : 10.5,
+          lineHeight: 1.25,
           display: "grid",
           justifyItems: "center",
           textAlign: "center",
-          gap: 7,
-          boxShadow: "0 10px 24px rgba(7,59,114,0.10), inset 0 1px 0 rgba(255,255,255,0.96)",
+          gap: compact ? 3 : 7,
+          boxShadow: compact ? "none" : "0 10px 24px rgba(7,59,114,0.10), inset 0 1px 0 rgba(255,255,255,0.96)",
         }}
       >
         <span
@@ -99,12 +101,12 @@ export default function ProtectedVoiceNotePlayer({
           style={{
             position: "relative",
             display: "block",
-            width: "min(100%, 220px)",
+            width: compact ? "min(100%, 150px)" : "min(100%, 220px)",
             opacity: 0.92,
             overflow: "hidden",
           }}
         >
-          <AudioWaveSignal mode="hero" />
+          <AudioWaveSignal mode={compact ? "inline" : "hero"} />
           <span
             style={{
               position: "absolute",
@@ -120,7 +122,7 @@ export default function ProtectedVoiceNotePlayer({
           />
         </span>
         <span>
-          <strong style={{ display: "block", color: "#173A59", fontSize: 13 }}>Recording removed</strong>
+          <strong style={{ display: "block", color: "#173A59", fontSize: compact ? 11 : 13 }}>Recording removed</strong>
           The sender deleted the audio. The request or reply and its history remain.
         </span>
       </div>
@@ -134,16 +136,16 @@ export default function ProtectedVoiceNotePlayer({
       data-gsn-protected-voice-player="true"
       data-gsn-demand-voice-presentation="hero-live"
       style={{
-        padding: 4,
-        borderRadius: 12,
+        padding: compact ? 2 : 4,
+        borderRadius: compact ? 10 : 12,
         border: "1px solid rgba(13,95,168,0.10)",
         background: "#F8FBFF",
         display: "grid",
-        gap: 4,
+        gap: compact ? 2 : 4,
       }}
     >
-      <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr) auto", alignItems: "center", gap: 6, color: "#0B1F33", fontWeight: 900, fontSize: 11 }}>
-        <GsnLegacyIcon name="speaker" size={18} />
+      <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr) auto", alignItems: "center", gap: compact ? 4 : 6, color: "#0B1F33", fontWeight: 900, fontSize: compact ? 10 : 11 }}>
+        <GsnLegacyIcon name="speaker" size={compact ? 14 : 18} />
         <span>{label}</span>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
           {Number(durationSeconds || 0) > 0 ? (
@@ -155,10 +157,10 @@ export default function ProtectedVoiceNotePlayer({
             <SubtleButton
               type="button"
               onClick={() => setConfirmingDelete(true)}
-              stableHeight={30}
+              stableHeight={compact ? 26 : 30}
               minWidth={0}
               debugId={debugId + ".delete.open"}
-              style={{ minHeight: 30, height: 30, padding: "4px 8px", borderRadius: 999, color: "#9F2424", fontSize: 10.5, boxShadow: "none" }}
+              style={{ minHeight: compact ? 26 : 30, height: compact ? 26 : 30, padding: "3px 7px", borderRadius: 999, color: "#9F2424", fontSize: compact ? 9.5 : 10.5, boxShadow: "none" }}
             >
               Delete
             </SubtleButton>
