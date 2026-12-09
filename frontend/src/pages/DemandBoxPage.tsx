@@ -2966,6 +2966,9 @@ export default function DemandBoxPage() {
         row?.product_context &&
         !row?.commercial_intent
     );
+    const mergeCommercialIntentCard = Boolean(
+      isCompact && row?.commercial_intent && row?.product_context
+    );
     const compactProductPrice = row?.product_context?.listed_price
       ? [safeStr(row.product_context.currency), safeStr(row.product_context.listed_price)]
           .filter(Boolean)
@@ -3027,7 +3030,7 @@ export default function DemandBoxPage() {
               backgroundPosition: "center",
               backgroundSize: "cover",
               backgroundRepeat: "no-repeat",
-              borderBottom: "1px solid rgba(13,95,168,0.10)",
+              borderBottom: mergeCommercialIntentCard ? "none" : "1px solid rgba(13,95,168,0.10)",
             }}
           >
             <SecondaryButton
@@ -3440,11 +3443,11 @@ export default function DemandBoxPage() {
           <div
             data-gsn-demand-primary-message="true"
             style={{
-              margin: isCompact ? "12px 12px 0" : "10px 0 0",
-              padding: isCompact ? 14 : 0,
-              borderRadius: isCompact ? 18 : undefined,
-              background: isCompact ? "#F8FBFF" : undefined,
-              border: isCompact ? "1px solid rgba(13,95,168,0.12)" : undefined,
+              margin: mergeCommercialIntentCard ? 0 : isCompact ? "12px 12px 0" : "10px 0 0",
+              padding: mergeCommercialIntentCard ? "0 12px 14px" : isCompact ? 14 : 0,
+              borderRadius: mergeCommercialIntentCard ? 0 : isCompact ? 18 : undefined,
+              background: mergeCommercialIntentCard ? "linear-gradient(180deg, #F8FBFF 0%, #FFFFFF 100%)" : isCompact ? "#F8FBFF" : undefined,
+              border: mergeCommercialIntentCard ? "none" : isCompact ? "1px solid rgba(13,95,168,0.12)" : undefined,
               color: "#17324A",
               fontSize: isCompact ? 15 : 14,
               lineHeight: 1.55,
@@ -3458,10 +3461,10 @@ export default function DemandBoxPage() {
                 style={{
                   display: "grid",
                   gap: 8,
-                  padding: isCompact ? 12 : 14,
-                  borderRadius: 16,
-                  border: "1px solid rgba(13,95,168,0.20)",
-                  background: "#FFFFFF",
+                  padding: mergeCommercialIntentCard ? 0 : isCompact ? 12 : 14,
+                  borderRadius: mergeCommercialIntentCard ? 0 : 16,
+                  border: mergeCommercialIntentCard ? "none" : "1px solid rgba(13,95,168,0.20)",
+                  background: mergeCommercialIntentCard ? "transparent" : "#FFFFFF",
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
@@ -3619,7 +3622,7 @@ export default function DemandBoxPage() {
           {!conversationFocused ? renderDemandMatchPanel(row, matchState, debugBase) : null}
           {!conversationFocused && !sellerConversationExpanded ? renderExpandedSearchPanel(row, matchState, debugBase) : null}
 
-          {rowId && !sellerConversationExpanded && (!isCompact || !compactProductEnquiry || conversationFocused) ? (
+          {rowId && !sellerConversationExpanded && (!isCompact || conversationFocused) ? (
             <details
               data-gsn-demand-conversations="integrated"
               open={!isCompact || conversationFocused ? true : undefined}
@@ -3637,7 +3640,7 @@ export default function DemandBoxPage() {
               }}
               style={{ ...detailsShell(), marginTop: isCompact && compactProductEnquiry ? 0 : 12 }}
             >
-              {!isCompact || !compactProductEnquiry ? (
+              {!isCompact ? (
                 <StableDisclosureSummary
                   style={{ ...detailsSummary(), padding: "12px 14px", fontSize: 14 }}
                   stableHeight={48}

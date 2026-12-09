@@ -777,71 +777,10 @@ async function verifyViewport(browser, baseURL, viewport) {
   assert((await freezerCard.locator('[data-gsn-demand-detail-tabs="compact"]').count()) === 0, "The standalone compact Privacy or Details card returned.");
   assert((await freezerCard.getByRole("button", { name: /^(Privacy|Details)$/ }).count()) === 0, "The standalone Privacy or Details button returned.");
   assert(await freezerCard.getByText("The freezer stopped cooling yesterday.", { exact: true }).isVisible(), "The complete compact request message is missing.");
-  const ownerConversations = freezerCard.locator('[data-gsn-demand-conversations="integrated"]');
-  await ownerConversations.locator("summary").click();
-  const ownerConversationZone = ownerConversations.locator('[data-gsn-demand-conversation-zone="primary"]');
-  assert(await ownerConversationZone.isVisible(), "The owner conversation zone is not in place.");
-  const ownerPrivateReplies = ownerConversationZone.locator('[data-gsn-demand-private-replies="true"]');
-  assert((await ownerPrivateReplies.getAttribute("data-gsn-demand-conversation-access")) === "available", "Existing private conversation access was not established.");
-  assert(await ownerPrivateReplies.locator('[data-gsn-demand-privacy-notice="compact"]').isVisible(), "The compact private-conversation boundary is missing.");
-  assert(await ownerPrivateReplies.isVisible(), "Existing private replies are not visible immediately.");
-  assert((await freezerCard.getByRole("button", { name: "Listen & reply", exact: true }).count()) === 0, "The obsolete second listen-and-reply action returned.");
-  const threadList = ownerConversationZone.locator('[data-gsn-demand-thread-list="true"]');
-  await threadList.waitFor();
-  const threadRows = threadList.locator('[data-gsn-demand-thread-row="true"]');
-  assert((await threadRows.count()) === 2, "Separate private responder threads are not grouped into compact rows.");
-  const conversation = ownerConversationZone.locator('[data-gsn-demand-conversation="whatsapp-like"]');
-  assert(await ownerConversationZone.locator('[data-gsn-demand-conversation-picker="true"]').isVisible(), "The owner must choose a private thread before its conversation opens.");
-  assert(!(await conversation.isVisible().catch(() => false)), "A responder conversation opened before its row was selected.");
-  assert(await threadRows.first().locator('[data-gsn-demand-thread-avatar]').isVisible(), "The responder portrait or privacy-safe initials avatar is missing from the thread row.");
-  await threadList.getByRole("button", { name: /Conversation with Ngozi Member/ }).click();
-  await conversation.getByText("I can also inspect it tomorrow morning.", { exact: true }).waitFor();
-  assert(await conversation.locator('[data-gsn-demand-message-avatar="initials"]').isVisible(), "The privacy-safe initials avatar is missing when no portrait was shared.");
-  assert((await conversation.getByText("I can inspect the freezer after 4pm.", { exact: true }).count()) === 0, "The first responder's exchange remained visible after switching conversations.");
-  await threadList.getByRole("button", { name: /Conversation with Chidi Member/ }).click();
-  await conversation.getByText("I can inspect the freezer after 4pm.", { exact: true }).waitFor();
-  assert((await conversation.locator('[data-gsn-demand-conversation-context="request"]').count()) === 0, "Repeated request context returned inside the conversation.");
-  assert(await conversation.locator('[data-gsn-demand-message-direction="incoming"]').isVisible(), "The incoming reply bubble is missing.");
-  assert(await conversation.locator('[data-gsn-demand-message-direction="outgoing"]').isVisible(), "The outgoing reply bubble is missing.");
-  assert((await conversation.locator('[data-gsn-demand-message-avatar="portrait"]').count()) === 2, "Consented sender portraits are missing from the conversation trail.");
-  const conversationGeometry = await conversation.evaluate((node) => {
-    const incoming = node.querySelector('[data-gsn-demand-message-direction="incoming"]');
-    const outgoing = node.querySelector('[data-gsn-demand-message-direction="outgoing"]');
-    const incomingAvatar = incoming?.firstElementChild?.getBoundingClientRect();
-    const incomingBubble = incoming?.lastElementChild?.getBoundingClientRect();
-    const outgoingAvatar = outgoing?.firstElementChild?.getBoundingClientRect();
-    const outgoingBubble = outgoing?.lastElementChild?.getBoundingClientRect();
-    return {
-      alternating: Boolean(
-        incomingAvatar &&
-        incomingBubble &&
-        outgoingAvatar &&
-        outgoingBubble &&
-        incomingAvatar.right < incomingBubble.left &&
-        outgoingAvatar.left > outgoingBubble.right
-      ),
-      noOverflow: node.scrollWidth <= node.clientWidth + 1,
-    };
-  });
-  assert(conversationGeometry.alternating, "The reply trail does not alternate like a familiar chat conversation.");
-  assert(conversationGeometry.noOverflow, "The reply trail overflows horizontally.");
-  const voiceNoteButton = ownerConversationZone.getByRole("button", { name: "Record voice note", exact: true });
-  assert(await voiceNoteButton.isVisible(), "The private reply composer lacks the optional voice-note continuation action.");
-  await page.waitForTimeout(400);
-  await threadList.getByRole("button", { name: /Conversation with Chidi Member/ }).click();
-  const closedConversationPicker = ownerConversationZone.locator('[data-gsn-demand-conversation-picker="true"]');
-  await closedConversationPicker.waitFor();
-  await page.waitForTimeout(100);
-  assert(await closedConversationPicker.isVisible(), "The selected responder thread did not remain closed when selected again.");
-  assert(!(await conversation.isVisible().catch(() => false)), "The responder conversation remained open after toggling its row closed.");
-  await page.waitForTimeout(400);
-  await threadList.getByRole("button", { name: /Conversation with Chidi Member/ }).click();
-  await conversation.getByText("I can inspect the freezer after 4pm.", { exact: true }).waitFor();
   assert(
-    await ownerConversationZone.getByText("Only the requester and this member can read or play it.", { exact: false }).isVisible(),
-    "The private conversation boundary is missing."
+    (await freezerCard.locator('[data-gsn-demand-conversations="integrated"]').count()) === 0,
+    "The redundant compact Conversations panel returned to the ordinary request card."
   );
-  await ownerConversations.locator("summary").click();
 
   const deleteVoiceButton = freezerCard.getByRole("button", {
     name: "Delete",
