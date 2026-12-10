@@ -3808,7 +3808,7 @@ export default function DemandBoxPage() {
                         flexDirection: "column",
                         minHeight: 0,
                         height: "min(68dvh, 760px)",
-                        overflowY: "auto",
+                        overflow: "hidden",
                         WebkitOverflowScrolling: "touch",
                         touchAction: "pan-y",
                         overscrollBehavior: "contain",

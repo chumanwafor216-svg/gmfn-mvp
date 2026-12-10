@@ -1037,6 +1037,36 @@ async function verifyViewport(browser, baseURL, viewport) {
     "A direct link to the member's request did not select My requests."
   );
   assert(await directCard.locator('[data-gsn-demand-respond-in-place="true"]').isVisible(), "The direct request did not open ready to respond.");
+  const focusedConversationGeometry = await page.evaluate(() => {
+    const zone = document.querySelector('[data-gsn-demand-conversation-zone="primary"]');
+    const thread = document.querySelector('[data-gsn-demand-conversation="whatsapp-like"]');
+    const composer = document.querySelector('[data-gsn-demand-reply-composer="true"]');
+    if (!zone || !thread || !composer) return null;
+    const zoneRect = zone.getBoundingClientRect();
+    const threadRect = thread.getBoundingClientRect();
+    const composerRect = composer.getBoundingClientRect();
+    return {
+      zoneBottom: zoneRect.bottom,
+      threadBottom: threadRect.bottom,
+      composerTop: composerRect.top,
+      composerBottom: composerRect.bottom,
+      zoneScrollHeight: zone.scrollHeight,
+      zoneClientHeight: zone.clientHeight,
+    };
+  });
+  assert(focusedConversationGeometry, "The focused conversation layout is missing its message list or composer.");
+  assert(
+    focusedConversationGeometry.composerTop >= focusedConversationGeometry.threadBottom - 2,
+    `The focused composer overlaps the message list: ${JSON.stringify(focusedConversationGeometry)}`
+  );
+  assert(
+    focusedConversationGeometry.composerBottom <= focusedConversationGeometry.zoneBottom + 2,
+    `The focused composer escapes the conversation pane: ${JSON.stringify(focusedConversationGeometry)}`
+  );
+  assert(
+    focusedConversationGeometry.zoneScrollHeight <= focusedConversationGeometry.zoneClientHeight + 2,
+    `The outer focused conversation pane is scrolling instead of the message list: ${JSON.stringify(focusedConversationGeometry)}`
+  );
 
   await page.goto(baseURL + "/app/demand-box", { waitUntil: "domcontentloaded", timeout: 180000 });
   const defaultQueue = page.locator('[data-gsn-demand-queue="simple"]');

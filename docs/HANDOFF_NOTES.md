@@ -1,3 +1,26 @@
+## 2026-12-10 - WhatsApp activation blocker removed
+
+- Found and fixed the existing WhatsApp background-loop defect in gmfn_backend/app/main.py: the one-shot dispatcher was incorrectly decorated as an async context manager, which would prevent asyncio.to_thread from calling it correctly when the loop was enabled.
+- Syntax validation and AST decorator validation pass.
+- Local and process environment inspection found no Meta credentials, template name, webhook secret, or app secret. No secrets were printed or written.
+- Production activation still requires Meta Business setup and Render secret entry. The safe public values are already declared in render.yaml; the loop remains disabled until the controlled-number test is approved.
+## 2026-12-10 - Serious GSN WhatsApp notification policy
+
+- Approved behavior: serious unread GSN notifications can queue one delayed WhatsApp reminder for a verified, opted-in recipient.
+- Updated gmfn_backend/app/services/whatsapp_notification_service.py with the centralized WHATSAPP_SERIOUS_NOTIFICATION_KINDS policy, including approvals, verification, support, financial/ROSCA, community confirmation, serious demand, accepted direct-chat, and participant ROSCA invitation events.
+- WhatsApp template body parameters now produce the generic message “You have a message on GSN.” and “Open GSN to read it.”, followed by the absolute in-app action URL.
+- The worker backfills eligible unread serious notifications so notification creation paths that commit later are not missed. Existing five-minute delay, unread cancellation, verified-phone, explicit opt-in, and conversation deduplication remain.
+- Tests: python -m pytest tests/test_whatsapp_notification_fallback.py -q -> 16 passed.
+- No real WhatsApp message was sent. Meta credentials, approved template, webhook registration, and loop enablement remain deployment-owner actions.
+## 2026-12-10 - Meta WhatsApp notification activation scaffolding
+
+- Confirmed that the existing Meta WhatsApp Cloud API sender, delayed opt-in queue, webhook verification, delivery status handling, and Render worker loop already exist.
+- Added the missing Meta/WhatsApp variables to `gmfn_backend/.env.production.example` and `render.yaml`, keeping outbound delivery disabled with `GSN_ENABLE_WHATSAPP_FALLBACK_LOOP=0` until the business account, approved template, callback, and controlled-number test are complete.
+- Added the Meta activation checklist and callback/template contract to `docs/WHATSAPP_DEMAND_FALLBACK_RUNBOOK.md`; no access token, app secret, phone number ID, or verify token was added to the repository.
+- Fixed backend lifespan shutdown to cancel `whatsapp_fallback_task` cleanly.
+- Validation passed: `python -m pytest tests/test_whatsapp_notification_fallback.py -q` (13 passed), Python compilation for the touched backend modules, and `git diff --check`.
+- Unabated truth: no Meta account was configured and no real WhatsApp message or delivery was claimed. Activation still requires Meta credentials/template approval, Render secret configuration, webhook verification, and a consenting live test recipient.
+
 ## 2026-12-04 - Legacy decision-case simplification
 
 - Updated `frontend/src/pages/DashboardPage.tsx` so the existing `DashboardLegacyThinkApply` exercise stays available for ordinary Legacy lessons but is not rendered beneath a decision case that already has its own choices and reveal flow.
@@ -9284,7 +9307,15 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 
 - Replaced confirmed smooth post-action `scrollIntoView` calls with the existing `revealElementWithoutJump` helper in `DemandResponsePanel.tsx`, `DemandBoxPage.tsx`, `PublicDiscoveryControlPage.tsx`, and `shopControl/SpotlightGuidedAssistant.tsx`.
 - Added `/app/chat` to the existing mobile visual sweep route list; no new route or product behavior was introduced.
-- Corrected the Marketplace tap-stability audit�s scope so it checks only `joinShareMessageCardStyle`; the saved-items list�s intentional bounded overscroll remains unchanged.
+- Corrected the Marketplace tap-stability audit�s scope so it checks only `joinShareMessageCardStyle`; the saved-items list�s intentional bounded overscroll remains unchanged.
 - Validation passed: mobile tap stability, mobile visual route coverage (62 route keys), focused General Chat, phone surface simplicity, authenticated mobile tab rail, TypeScript project check, audit script syntax, and `git diff --check`.
 - Full Vite build was attempted but could not start esbuild in this environment (`spawn EPERM`). No browser visual sweep, commit, push, promotion or deployment occurred. Existing focused conversation polish and unrelated worktree changes remain local and unstaged.
 - Correction to the earlier audit note: `MarketplacePage.tsx:3310-3318` did not contain `overscrollBehavior`; the original audit regex incorrectly matched the later saved-items list. No Marketplace runtime code was changed.
+
+## 2026-12-10 - Focused DemandBox composer overlap correction (local, not deployed)
+
+- Fixed the focused DemandBox/General Chat layout so the message thread is the only scrollable region; the composer now remains a normal bottom flex child instead of a sticky overlay that could cover messages and block taps.
+- Fixed the focused DemandBox conversation zone to clip its own overflow and preserve the fixed chat-pane boundary. No message, agreement, payment, or attachment business rules changed.
+- Added phone-smoke geometry assertions covering composer overlap, composer escape, and outer-pane scrolling.
+- Validation: frontend `npm run build` passed; `git diff --check` passed. The focused phone smoke runner is blocked in this environment by `esbuild` `spawn EPERM`; the existing DemandBox front-package audit reports unrelated pre-existing contract failures.
+- No commit, push, promotion, deployment, or database change occurred. A real phone check remains required before release.
