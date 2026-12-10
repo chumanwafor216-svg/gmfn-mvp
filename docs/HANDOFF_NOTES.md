@@ -1,3 +1,10 @@
+## 2026-12-10 - Prefer covered link previews over raw invite attachments
+
+- The phone retest confirmed that the GSN Shop artwork was correct, but file-first native sharing showed it as a separate image and exposed the full invite URL in the caption.
+- `frontend/src/lib/joinInviteShare.ts` now shares the versioned invite URL first, strips the URL from caption text, and leaves the branded poster file as a fallback only when link sharing is unavailable.
+- This preserves the clickable invite destination while allowing WhatsApp to render the GSN Shop Open Graph card around the link.
+- Focused invite audit and frontend production build are required before the next deployment.
+
 ## 2026-12-10 - Route every Marketplace invite share through branded preview URL
 
 - The phone evidence showed that the Marketplace `Copy Join Link` and social-share dialog could still send the old unversioned `/start/join/{code}` URL, bypassing the new GSN Shop preview cache-buster.

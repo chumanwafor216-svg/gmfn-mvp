@@ -50,7 +50,16 @@ export async function shareJoinInviteWithBillboard(
     : args.text.includes(args.link)
       ? args.text.replace(args.link, previewLink)
       : `${args.text}\n${previewLink}`.trim();
+  const shareCaption = shareText
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
   try {
+    if (typeof nav.share === "function") {
+      await nav.share({ title: args.title, text: shareCaption, url: previewLink });
+      return "link";
+    }
+
     if (
       billboard &&
       typeof nav.canShare === "function" &&
@@ -58,11 +67,6 @@ export async function shareJoinInviteWithBillboard(
     ) {
       await nav.share({ title: args.title, text: shareText, files: [billboard] });
       return "billboard";
-    }
-
-    if (typeof nav.share === "function") {
-      await nav.share({ title: args.title, text: shareText, url: previewLink });
-      return "link";
     }
   } catch (error: any) {
     if (String(error?.name || "") === "AbortError") return "cancelled";
