@@ -190,6 +190,7 @@ export type MarketplaceToolsSectionData = {
     missingText: string
   ) => void;
   openMarketplaceExternalLink: (url: string, missingText: string) => void;
+  shareJoinInviteToWhatsApp: () => Promise<void>;
   openMarketplaceRoute: (
     event: SyntheticEvent<HTMLElement> | undefined,
     to: MarketplaceRoute
@@ -372,6 +373,7 @@ export default function MarketplaceToolsSection({ data }: MarketplaceToolsSectio
     missingMarketplaceRepostCredits,
     openMarketplaceEmail,
     openMarketplaceExternalLink,
+    shareJoinInviteToWhatsApp,
     openMarketplaceRoute,
     openMarketplaceSection,
     pageCard,
@@ -1092,11 +1094,7 @@ export default function MarketplaceToolsSection({ data }: MarketplaceToolsSectio
                       type="button"
                       onClick={(event) => {
                         runMarketplaceAction(event, () => {
-                          if (!requireJoinInviteTrustEvidence()) return;
-                          openMarketplaceExternalLink(
-                            `https://wa.me/?text=${encodeURIComponent(joinInviteDoorwayMessage)}`,
-                            marketplaceJoinLinkMissingMessage
-                          );
+                          void shareJoinInviteToWhatsApp();
                         });
                       }}
                       style={marketplaceInlineActionStyle(

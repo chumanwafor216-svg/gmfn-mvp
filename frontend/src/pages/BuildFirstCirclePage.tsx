@@ -31,6 +31,7 @@ import {
 } from "../lib/gsnSnapshotPaper";
 import { normalizedJoinInviteUrl } from "../lib/joinLinks";
 
+import { shareJoinInviteWithBillboard } from "../lib/joinInviteShare";
 type FirstCircleContact = {
   id: string;
   name: string;
@@ -2138,20 +2139,21 @@ export default function BuildFirstCirclePage() {
 
     const trustedMessage = buildCompactInviteMessageForLink(trustedLink);
 
-    const navAny = navigator as any;
-    if (navAny?.share) {
-      try {
-        await navAny.share({
-          title: `Join ${communityName} on GSN`,
-          text: trustedMessage,
-          url: trustedLink,
-        });
-        setFocusedAction(null);
-        showNotice("success", "Invite share opened.");
-        return;
-      } catch (err: any) {
-        if (safeStr(err?.name) === "AbortError") return;
-      }
+    const result = await shareJoinInviteWithBillboard({
+      link: trustedLink,
+      text: trustedMessage,
+      title: `Join ${communityName} on GSN`,
+    });
+    if (result === "cancelled") return;
+    if (result === "billboard") {
+      setFocusedAction(null);
+      showNotice("success", "Invite billboard attached. Choose WhatsApp to send it.");
+      return;
+    }
+    if (result === "link") {
+      setFocusedAction(null);
+      showNotice("success", "Invite share opened.");
+      return;
     }
 
     const copied = await safeCopy(trustedMessage);

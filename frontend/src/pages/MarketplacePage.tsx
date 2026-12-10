@@ -9,6 +9,7 @@ import {
   normalizedJoinInviteUrl,
   personalizedJoinInviteUrl,
 } from "../lib/joinLinks";
+import { shareJoinInviteWithBillboard } from "../lib/joinInviteShare";
 import { navigateWithOrigin } from "../lib/nav";
 import ExistingWorkflowPlusLink from "../components/ExistingWorkflowPlusLink";
 import {
@@ -8872,6 +8873,36 @@ export default function MarketplacePage() {
     );
   }
 
+  async function shareJoinInviteToWhatsApp() {
+    if (!requireJoinInviteTrustEvidence()) return;
+
+    const message = safeStr(joinInviteDoorwayMessage);
+    if (!message || !personalizedInviteLink) {
+      showNotice("error", marketplaceJoinLinkMissingMessage);
+      return;
+    }
+
+    const result = await shareJoinInviteWithBillboard({
+      link: personalizedInviteLink,
+      text: message,
+      title: joinEmailSubject,
+    });
+
+    if (result === "cancelled") return;
+    if (result === "billboard") {
+      showNotice("success", "Invite billboard attached. Choose WhatsApp to send it.");
+      return;
+    }
+    if (result === "link") {
+      showNotice("success", "Invite share opened. Choose WhatsApp to send it.");
+      return;
+    }
+
+    openMarketplaceExternalLink(
+      `https://wa.me/?text=${encodeURIComponent(message)}`,
+      marketplaceJoinLinkMissingMessage
+    );
+  }
   async function copyMarketplaceLink(
     url: string,
     successText: string,
@@ -11536,6 +11567,7 @@ export default function MarketplacePage() {
               missingMarketplaceRepostCredits,
               openMarketplaceEmail,
               openMarketplaceExternalLink,
+              shareJoinInviteToWhatsApp,
               openMarketplaceRoute,
               openMarketplaceSection,
               pageCard,

@@ -1,3 +1,10 @@
+## 2026-12-10 - Invite WhatsApp sharing attaches the approved billboard
+
+- The marketplace WhatsApp action no longer relies only on `wa.me` text, which cannot attach the GSN billboard and leaves WhatsApp to decide whether to render a preview.
+- `frontend/src/lib/joinInviteShare.ts` fetches the authoritative invite card and uses the native phone share sheet to attach it with the invite caption when the device supports file sharing.
+- `frontend/src/pages/MarketplacePage.tsx` and `frontend/src/pages/marketplace/MarketplaceToolsSection.tsx` use that path for marketplace invites; `frontend/src/pages/BuildFirstCirclePage.tsx` uses the same shared helper.
+- Devices without file-share support fall back honestly to the text-only WhatsApp link; existing WhatsApp messages cannot be retroactively changed.
+- Frontend build passed with 369 modules. This correction is validated and ready for the approved deployment batch.
 ## 2026-12-10 - Invite previews reuse the approved public Shop-front card
 
 - The invite preview card route now reuses the existing public Shop-front renderer when the inviter has an active public Shop for that community.
