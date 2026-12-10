@@ -720,6 +720,7 @@ def _join_invite_preview_payload(
             "marketplace_name": "",
             "invite_code": _safe_str(code),
             "hero_image_url": "",
+            "shopfront_card": "",
             "card_label": "Invitation",
             "cta_label": "CHECK INVITATION",
         }
@@ -777,6 +778,7 @@ def _join_invite_preview_payload(
         "marketplace_name": marketplace_name,
         "invite_code": _safe_str(code),
         "hero_image_url": hero_image_url,
+        "shopfront_card": "1" if shop is not None else "",
         "card_label": card_label,
         "cta_label": "OPEN INVITATION",
     }
@@ -1973,14 +1975,17 @@ def public_join_invite_share_card_png(
         code=code,
         community_code=_safe_str(community_code),
     )
-    png = _draw_share_card_png(
-        payload,
-        target_url=payload["target_url"],
-        block=None,
-        eyebrow="GSN INVITE",
-        block_label_override=payload["card_label"],
-        cta_label=payload["cta_label"],
-    )
+    if payload.get("shopfront_card") == "1":
+        png = _draw_public_shop_share_card_png(payload)
+    else:
+        png = _draw_share_card_png(
+            payload,
+            target_url=payload["target_url"],
+            block=None,
+            eyebrow="GSN INVITE",
+            block_label_override=payload["card_label"],
+            cta_label=payload["cta_label"],
+        )
     return Response(
         content=png,
         media_type="image/png",

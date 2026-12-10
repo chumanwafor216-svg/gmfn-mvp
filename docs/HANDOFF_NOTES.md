@@ -1,3 +1,11 @@
+## 2026-12-10 - Invite previews reuse the approved public Shop-front card
+
+- The invite preview card route now reuses the existing public Shop-front renderer when the inviter has an active public Shop for that community.
+- This replaces the generic `GSN INVITE` artwork for valid shop-backed invites while keeping the invite link, title, and approval/instant-join description in the surrounding share metadata.
+- The owner-only `Edit shop` control from the supplied authenticated screenshot is not copied into a public invite preview because recipients cannot use it.
+- Invites without an active inviter-owned public Shop retain the truthful generic invitation fallback.
+- Focused validation passed: `python -m pytest -q tests/test_share_preview.py -k "join"` -> 5 passed, 29 deselected.
+- This correction is local only and has not been deployed.
 ## 2026-12-10 - Invite share now uses the Shop-style branded preview gateway
 
 - Join invite sharing now follows the existing public Shop sharing pattern: the phone share sheet receives the API-backed `/share/join/{code}` preview URL so WhatsApp/social crawlers can render the invitation card from the authoritative inviter/community record.
