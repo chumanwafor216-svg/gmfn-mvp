@@ -1,6 +1,6 @@
 /* global caches, fetch, Response, self, URL */
 
-const CACHE_VERSION = "gsn-pwa-shell-v22";
+const CACHE_VERSION = "gsn-pwa-shell-v23";
 const SHELL_ASSETS = [
   "/phone-shortcut.html",
   "/",

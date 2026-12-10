@@ -16,6 +16,21 @@ function firstTruthy(...values: unknown[]): string {
   return "";
 }
 
+const GSN_INVITE_PREVIEW_VERSION = "gsn-shop-v3";
+
+function versionedInvitePreviewUrl(rawLink: string): string {
+  const direct = safeText(rawLink);
+  if (!direct) return "";
+
+  try {
+    const url = new URL(direct, publicFrontendOrigin());
+    url.searchParams.set("gsn_preview", GSN_INVITE_PREVIEW_VERSION);
+    return url.toString();
+  } catch {
+    return direct;
+  }
+}
+
 export function inviteCodeFromLink(rawLink: string): string {
   const direct = safeText(rawLink);
   if (!direct) return "";
@@ -62,7 +77,7 @@ export function joinInviteSocialPreviewUrl(rawLink: string): string {
   const direct = safeText(rawLink);
   if (!direct) return "";
 
-  return compactJoinInviteUrl(direct) || direct;
+  return versionedInvitePreviewUrl(compactJoinInviteUrl(direct) || direct);
 }
 
 export function compactJoinInviteUrl(rawLink: string): string {

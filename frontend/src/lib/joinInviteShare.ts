@@ -45,19 +45,23 @@ export async function shareJoinInviteWithBillboard(
   };
   const billboard = await inviteBillboardFile();
   const previewLink = joinInviteSocialPreviewUrl(args.link) || args.link;
-
+  const shareText = args.text.includes(previewLink)
+    ? args.text
+    : args.text.includes(args.link)
+      ? args.text.replace(args.link, previewLink)
+      : `${args.text}\n${previewLink}`.trim();
   try {
     if (
       billboard &&
       typeof nav.canShare === "function" &&
       nav.canShare({ files: [billboard] })
     ) {
-      await nav.share({ title: args.title, text: args.text, files: [billboard] });
+      await nav.share({ title: args.title, text: shareText, files: [billboard] });
       return "billboard";
     }
 
     if (typeof nav.share === "function") {
-      await nav.share({ title: args.title, text: args.text, url: previewLink });
+      await nav.share({ title: args.title, text: shareText, url: previewLink });
       return "link";
     }
   } catch (error: any) {

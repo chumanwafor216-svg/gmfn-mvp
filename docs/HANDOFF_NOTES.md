@@ -1,3 +1,11 @@
+## 2026-12-10 - Bust stale WhatsApp invite previews
+
+- The 16:18 and 16:19 phone screenshots still showed the old generic `GSN / A GSN page has been shared with you` preview, so the prior static metadata deployment was not sufficient on the actual phone share path.
+- `frontend/src/lib/joinLinks.ts` now adds `gsn_preview=gsn-shop-v3` to canonical invite URLs used for social sharing, forcing WhatsApp and other crawlers to request the updated GSN Shop metadata instead of reusing the old URL preview.
+- `frontend/src/lib/joinInviteShare.ts` now uses that versioned URL in the shared caption whether the phone sends the approved billboard file or falls back to link sharing, without duplicating a link already present in the caption.
+- `frontend/index.html` now names the static page `GSN Shop`, and `frontend/public/sw.js` advances the PWA shell cache to `v23` so installed phones can receive the new share logic.
+- Old WhatsApp messages cannot change retroactively. After deployment, close/reopen or refresh the installed GSN app, prepare a new invite, and send that new message. Validation passed: focused invite audit and frontend production build.
+- This batch is validated locally and awaits the product owner's deployment approval.
 ## 2026-12-10 - Invite billboard is now consistent across invite codes
 
 - The live screenshots showed that the native attachment worked, but some invite codes returned the old generic `Welcome to GSN` card from the backend or static frontend preview.
