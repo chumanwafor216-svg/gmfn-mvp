@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import PageTopNav from "../components/PageTopNav";
 import DemandResponsePanel from "../components/DemandResponsePanel";
 import DemandHistoryCard from "../components/DemandHistoryCard";
+import SimpleCommunityInviteCard from "../components/SimpleCommunityInviteCard";
 import ProtectedVoiceNotePlayer from "../components/ProtectedVoiceNotePlayer";
 import ProtectedDemandMedia from "../components/ProtectedDemandMedia";
 import UnifiedVoiceTextComposer from "../components/UnifiedVoiceTextComposer";
@@ -2781,7 +2782,7 @@ export default function DemandBoxPage() {
                       isOwner
                       compact
                       embedded
-                      communityId={positiveNumber(match.clan_id || selectedClanId)}
+                      communityId={positiveNumber(selectedClanId)}
                       preferredRecipientUserId={positiveNumber(selectedContact.seller_user_id)}
                       preferredRecipientName={selectedContact.shop_name}
                       supplyProductId={positiveNumber(match.product_id)}
@@ -2808,14 +2809,16 @@ export default function DemandBoxPage() {
                     />
 
                     {selectedContact.seller_is_gsn_member === false ? (
-                      <StableCtaLink
-                        to={routeTarget("buildFirstCircle", selectedClanId, `${debugBase}.seller-contact.invite`)}
-                        debugId={`${debugBase}.seller-contact.invite`}
-                        stableHeight={42}
-                        style={{ borderRadius: 12, fontSize: 12 }}
-                      >
-                        Invite seller to GSN
-                      </StableCtaLink>
+                      <SimpleCommunityInviteCard
+                        communityId={positiveNumber(selectedClanId)}
+                        communityName={currentCommunityName}
+                        inviterName={safeStr(me?.display_name || me?.full_name || me?.name)}
+                        recipientName={selectedContact.shop_name}
+                        compact
+                        embedded
+                        hero
+                        heroPresentation="identity"
+                      />
                     ) : null}
                   </div>
                 ) : null}

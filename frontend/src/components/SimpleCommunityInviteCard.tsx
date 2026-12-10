@@ -27,6 +27,7 @@ type SimpleCommunityInviteCardProps = {
   heroActionStyle?: React.CSSProperties;
   inviterName?: string;
   communityCode?: string;
+  recipientName?: string;
 };
 
 type InviteFeedback = {
@@ -55,6 +56,7 @@ export default function SimpleCommunityInviteCard({
   heroActionStyle,
   inviterName = "",
   communityCode = "",
+  recipientName = "",
 }: SimpleCommunityInviteCardProps) {
   const normalizedInitialLink = useMemo(
     () => normalizedJoinInviteUrl({ invite_link: initialLink }),
@@ -66,7 +68,7 @@ export default function SimpleCommunityInviteCard({
   );
   const [preparedInviterName, setPreparedInviterName] = useState("");
   const admissionModeRef = useRef("community_vote");
-  const [recipientName, setRecipientName] = useState("");
+  const [recipientNameValue, setRecipientNameValue] = useState(recipientName);
   const [feedback, setFeedback] = useState<InviteFeedback>(null);
   const [communityQrLink, setCommunityQrLink] = useState("");
   const [communityQrAdmissionMode, setCommunityQrAdmissionMode] = useState("");
@@ -113,7 +115,7 @@ export default function SimpleCommunityInviteCard({
     setInviteLink(normalizedInitialLink);
     setPreparedInviterName("");
     admissionModeRef.current = "community_vote";
-    setRecipientName("");
+    setRecipientNameValue(recipientName);
 
     if (!communityId || normalizedInitialLink || hero || embedded) {
       setLoading(false);
@@ -152,7 +154,7 @@ export default function SimpleCommunityInviteCard({
     return () => {
       alive = false;
     };
-  }, [communityId, embedded, hero, normalizedInitialLink]);
+  }, [communityId, embedded, hero, normalizedInitialLink, recipientName]);
 
   useEffect(() => {
     setCommunityQrLink("");
@@ -259,7 +261,7 @@ export default function SimpleCommunityInviteCard({
 
   async function shareInviteLink() {
     setFeedback(null);
-    const safeRecipientName = recipientName.trim();
+    const safeRecipientName = recipientNameValue.trim();
     if (hero && !safeRecipientName) {
       setFeedback({ tone: "error", text: "Enter their name." });
       return;
@@ -406,9 +408,9 @@ export default function SimpleCommunityInviteCard({
               <input
                 data-debug-id="simple-community-invite.recipient-name"
                 type="text"
-                value={recipientName}
+                value={recipientNameValue}
                 onChange={(event) => {
-                  setRecipientName(event.target.value);
+                  setRecipientNameValue(event.target.value);
                   if (feedback?.tone === "error") setFeedback(null);
                 }}
                 placeholder="Name"

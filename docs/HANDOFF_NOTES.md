@@ -1,3 +1,11 @@
+## 2026-12-10 - Direct supplier invite from DemandBox
+
+- Corrected the DemandBox supplier invitation path: an unrecognised seller no longer gets sent to the large `BuildFirstCircle` detour.
+- `frontend/src/pages/DemandBoxPage.tsx` now renders the existing compact `SimpleCommunityInviteCard` inside the seller-contact panel, using the matched seller shop name and the selected community ID.
+- `frontend/src/components/SimpleCommunityInviteCard.tsx` now accepts an optional `recipientName` so the matched supplier name is prefilled while still editable.
+- The invite still uses the existing canonical join-link API and the community's configured admission policy. It does not silently convert reviewed communities into Instant Join or remove required secure account activation.
+- Validation passed: `frontend` `npm run build`.
+- No deployment was performed.
 ## 2026-12-10 - WhatsApp activation blocker removed
 
 - Found and fixed the existing WhatsApp background-loop defect in gmfn_backend/app/main.py: the one-shot dispatcher was incorrectly decorated as an async context manager, which would prevent asyncio.to_thread from calling it correctly when the loop was enabled.
