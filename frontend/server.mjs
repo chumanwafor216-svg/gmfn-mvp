@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distRoot = path.join(__dirname, "dist");
 const indexPath = path.join(distRoot, "index.html");
-const marketplaceWelcomeImagePath = path.join(
+const approvedShopfrontPosterPath = path.join(
   __dirname,
   "public",
   "branding",
@@ -330,34 +330,17 @@ async function serveJoinInviteHtml(res, url) {
   }
 }
 
-async function serveJoinShareCardProxy(res, code) {
-  try {
-    const response = await fetch(
-      apiUrl("/share/join/" + encodeURIComponent(code) + "/card.png"),
-      {
-        headers: { accept: "image/png" },
-        signal: AbortSignal.timeout(8000),
-      }
+async function serveJoinShareCardProxy(res, _code) {
+  if (existsSync(approvedShopfrontPosterPath)) {
+    createReadStream(approvedShopfrontPosterPath).pipe(
+      writeHead(res, 200, "image/jpeg", {
+        "Cache-Control": "public, max-age=300",
+      })
     );
-    if (!response.ok) {
-      throw new Error("Invite preview card failed: " + response.status);
-    }
-
-    const bytes = Buffer.from(await response.arrayBuffer());
-    send(res, 200, bytes, "image/png", {
-      "Cache-Control": "public, max-age=300",
-    });
-  } catch {
-    if (existsSync(marketplaceWelcomeImagePath)) {
-      createReadStream(marketplaceWelcomeImagePath).pipe(
-        writeHead(res, 200, "image/jpeg", {
-          "Cache-Control": "public, max-age=300",
-        })
-      );
-      return;
-    }
-    send(res, 404, "Invite preview unavailable", "text/plain; charset=utf-8");
+    return;
   }
+
+  send(res, 404, "Invite preview unavailable", "text/plain; charset=utf-8");
 }
 
 async function serveShareCardProxy(res, gmfnId, searchParams) {
@@ -469,8 +452,8 @@ createServer(async (req, res) => {
     }
 
     if (url.pathname === "/gsn-marketplace-welcome.jpg") {
-      if (existsSync(marketplaceWelcomeImagePath)) {
-        createReadStream(marketplaceWelcomeImagePath).pipe(
+      if (existsSync(approvedShopfrontPosterPath)) {
+        createReadStream(approvedShopfrontPosterPath).pipe(
           writeHead(res, 200, "image/jpeg", {
             "Cache-Control": "public, max-age=86400",
           })
