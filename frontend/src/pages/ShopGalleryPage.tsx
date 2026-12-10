@@ -10290,34 +10290,32 @@ export default function ShopGalleryPage() {
                     aria-live="polite"
                     style={{
                       position: "absolute",
-                      inset: 0,
+                      top: isCompact ? 8 : 12,
+                      left: isCompact ? 8 : 12,
+                      right: isCompact ? 8 : 12,
                       zIndex: 4,
-                      display: "grid",
-                      placeItems: "center",
-                      padding: isCompact ? "70px 18px 18px" : 24,
+                      display: "flex",
+                      justifyContent: "center",
+                      padding: isCompact ? "7px 10px" : "9px 12px",
                       color: "#E8F2FF",
-                      background:
-                        "rgba(2,12,27,0.96)",
+                      background: "rgba(2,12,27,0.78)",
+                      border: "1px solid rgba(232,242,255,0.28)",
+                      borderRadius: 12,
                       textAlign: "center",
-                      pointerEvents: "auto",
+                      pointerEvents: "none",
                     }}
                   >
                     <span
                       style={{
-                        display: "grid",
-                        gap: 6,
-                        maxWidth: 280,
-                        fontSize: isCompact ? 12 : 14,
+                        display: "block",
+                        maxWidth: 420,
+                        fontSize: isCompact ? 11 : 12,
                         fontWeight: 850,
-                        lineHeight: 1.35,
+                        lineHeight: 1.3,
                       }}
                     >
-                      <strong style={{ color: "#FFFFFF", fontSize: "1.15em" }}>
-                        No other Spotlight is ready
-                      </strong>
-                      <span>
-                        Browse this shop while GSN checks again. No blank showing is counted.
-                      </span>
+                      <strong style={{ color: "#FFFFFF" }}>No other Spotlight is ready</strong>
+                      {" - GSN is checking for the next one."}
                     </span>
                   </div>
                 ) : null}

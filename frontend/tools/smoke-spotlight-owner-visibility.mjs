@@ -1854,10 +1854,29 @@ async function testCanonicalRefreshFailureClearsConsumedSpotlight(browser, baseU
     undefined,
     { timeout: 20_000 }
   );
-  await page.getByText('No other Spotlight is ready', { exact: true }).waitFor({
+  const neutralBridge = page.locator('[data-spotlight-transition-bridge="neutral"]');
+  await neutralBridge.getByText('No other Spotlight is ready', { exact: false }).waitFor({
     state: 'visible',
     timeout: 5_000,
   });
+  const bridgeLayout = await neutralBridge.evaluate((element) => {
+    const style = window.getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    const parent = element.parentElement?.getBoundingClientRect();
+    return {
+      height: rect.height,
+      parentHeight: parent?.height || 0,
+      pointerEvents: style.pointerEvents,
+      top: rect.top - (parent?.top || 0),
+    };
+  });
+  if (
+    bridgeLayout.pointerEvents !== 'none' ||
+    bridgeLayout.height >= bridgeLayout.parentHeight * 0.5 ||
+    bridgeLayout.top > bridgeLayout.parentHeight * 0.25
+  ) {
+    throw new Error('The unavailable Spotlight status must remain a small non-blocking strip, not cover the media stage.');
+  }
   if (scenario.canonicalCalls !== 6 || scenario.canonicalFailuresRemaining !== 0) {
     throw new Error(
       `Canonical refresh retry was not bounded: calls=${scenario.canonicalCalls}, remaining=${scenario.canonicalFailuresRemaining}`

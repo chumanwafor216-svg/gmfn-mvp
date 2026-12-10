@@ -9348,3 +9348,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The frontend invite metadata and image fallback now use `frontend/public/branding/gsn-shop-entrance-approved-poster.jpg` instead of the dashboard marketplace image.
 - Focused verification passed: `python -m pytest -q tests/test_share_preview.py -k "join"` (`6 passed`), `node --check frontend/server.mjs`, and `git diff --check`.
 - Unabated truth: this changes the invite artwork only. It does not create or link a real Shop record, and this new batch has not been committed, pushed, promoted to `main`, or deployed.
+
+## 2026-12-10 - Spotlight expiry bridge no longer covers media
+
+- Root cause confirmed: when the current Spotlight expired and no replacement was ready, `ShopGalleryPage` rendered a full-screen neutral bridge over the media stage. This was a safety state, not proof that phone media had been deleted.
+- The neutral bridge is now a small, non-blocking status strip with `pointerEvents: none`; the last media frame remains visible while GSN checks for a successor. The existing expiry, no-impression, and disabled-engagement safeguards remain unchanged.
+- Updated `frontend/tools/smoke-spotlight-owner-visibility.mjs` to verify the bridge is small and non-blocking rather than full-screen.
+- Verification passed: `npm run audit:spotlight-presentation-contract`, `npm run build`, `node --check frontend/tools/smoke-spotlight-owner-visibility.mjs`, and `git diff --check`. The full browser smoke timed out after 184 seconds and is not represented as passing.
+- This correction is local only. It has not been committed, pushed, promoted to `main`, or deployed.
