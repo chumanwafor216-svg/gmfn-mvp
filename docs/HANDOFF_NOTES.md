@@ -1,3 +1,9 @@
+## 2026-12-10 - Route every Marketplace invite share through branded preview URL
+
+- The phone evidence showed that the Marketplace `Copy Join Link` and social-share dialog could still send the old unversioned `/start/join/{code}` URL, bypassing the new GSN Shop preview cache-buster.
+- `frontend/src/pages/MarketplacePage.tsx` now stores the versioned invite URL for Marketplace copy, email, WhatsApp, and social actions; `frontend/src/components/SimpleCommunityInviteCard.tsx` applies the same rule to QR and personal invite copies.
+- The actual join path and admission behavior remain unchanged; `gsn_preview=gsn-shop-v3` only refreshes social metadata and does not expire the invite.
+- Focused invite audit and frontend production build passed. This correction is validated and ready for the next approved frontend deployment.
 ## 2026-12-10 - Bust stale WhatsApp invite previews
 
 - The 16:18 and 16:19 phone screenshots still showed the old generic `GSN / A GSN page has been shared with you` preview, so the prior static metadata deployment was not sufficient on the actual phone share path.

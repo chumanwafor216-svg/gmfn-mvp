@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { QRCodeSVG } from "qrcode.react";
 import { createClanInvite, getClanInviteLink } from "../lib/api";
 import {
+  joinInviteSocialPreviewUrl,
   normalizedJoinInviteUrl,
   personalizedJoinInviteUrl,
 } from "../lib/joinLinks";
@@ -221,7 +222,7 @@ export default function SimpleCommunityInviteCard({
   async function copyCommunityQrLink() {
     const link = await prepareCommunityQrLink();
     if (!link) return;
-    const copied = await copyToClipboard(link);
+    const copied = await copyToClipboard(joinInviteSocialPreviewUrl(link) || link);
     setCommunityQrFeedback({
       tone: copied ? "success" : "error",
       text: copied ? "Community link copied." : "Copy failed. Try Share instead.",
@@ -281,7 +282,7 @@ export default function SimpleCommunityInviteCard({
     const link = await readyLink();
     if (!link) return;
 
-    const copied = await copyToClipboard(link);
+    const copied = await copyToClipboard(joinInviteSocialPreviewUrl(link) || link);
     setFeedback({
       tone: copied ? "success" : "error",
       text: copied ? "Invite link copied." : "Copy failed. Try Share instead.",

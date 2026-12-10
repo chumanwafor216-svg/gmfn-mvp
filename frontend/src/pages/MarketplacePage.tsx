@@ -7350,16 +7350,15 @@ export default function MarketplacePage() {
   ]);
 
   const personalizedInviteLink = useMemo(() => {
-    return (
-      personalizedJoinInviteUrl(inviteLink, {
-        inviterName: joinSenderDisplayName,
-        recipientName: joinRecipientName,
-        communityCode: activeJoinCommunityCode,
-        communityName: activeJoinCommunityName,
-        marketplaceName: activeCommunityName,
-        message: joinInviteNote,
-      }) || inviteLink
-    );
+    const canonicalLink = personalizedJoinInviteUrl(inviteLink, {
+      inviterName: joinSenderDisplayName,
+      recipientName: joinRecipientName,
+      communityCode: activeJoinCommunityCode,
+      communityName: activeJoinCommunityName,
+      marketplaceName: activeCommunityName,
+      message: joinInviteNote,
+    }) || inviteLink;
+    return joinInviteSocialPreviewUrl(canonicalLink) || canonicalLink;
   }, [
     inviteLink,
     joinSenderDisplayName,
