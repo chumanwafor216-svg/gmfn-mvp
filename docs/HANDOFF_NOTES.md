@@ -9342,3 +9342,9 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Added phone-smoke geometry assertions covering composer overlap, composer escape, and outer-pane scrolling.
 - Validation: frontend `npm run build` passed; `git diff --check` passed. The focused phone smoke runner is blocked in this environment by `esbuild` `spawn EPERM`; the existing DemandBox front-package audit reports unrelated pre-existing contract failures.
 - No commit, push, promotion, deployment, or database change occurred. A real phone check remains required before release.
+## 2026-12-10 - Invite preview billboard default
+
+- Valid GSN community invite cards now always use the approved Shop billboard artwork, even when the inviter has no active Shop record. This matches the product-owner decision that GSN invites are marketplace-facing and prevents the generic caricature card from appearing.
+- The frontend invite metadata and image fallback now use `frontend/public/branding/gsn-shop-entrance-approved-poster.jpg` instead of the dashboard marketplace image.
+- Focused verification passed: `python -m pytest -q tests/test_share_preview.py -k "join"` (`6 passed`), `node --check frontend/server.mjs`, and `git diff --check`.
+- Unabated truth: this changes the invite artwork only. It does not create or link a real Shop record, and this new batch has not been committed, pushed, promoted to `main`, or deployed.

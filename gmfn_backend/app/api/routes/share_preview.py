@@ -778,7 +778,7 @@ def _join_invite_preview_payload(
         "marketplace_name": marketplace_name,
         "invite_code": _safe_str(code),
         "hero_image_url": hero_image_url,
-        "shopfront_card": "1" if shop is not None else "",
+        "shopfront_card": "1",
         "card_label": card_label,
         "cta_label": "OPEN INVITATION",
     }

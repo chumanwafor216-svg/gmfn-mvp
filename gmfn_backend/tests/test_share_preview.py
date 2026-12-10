@@ -601,6 +601,35 @@ def test_share_join_card_png_uses_approved_shopfront_when_inviter_has_public_sho
     assert calls == ["Share Clan"]
 
 
+def test_share_join_card_png_uses_approved_shopfront_without_public_shop(
+    client,
+    monkeypatch,
+):
+    monkeypatch.setenv("PUBLIC_FRONTEND_URL", "https://pilot.gsn.example")
+    _seed_public_shop()
+    with engine.begin() as conn:
+        conn.execute(
+            text("UPDATE marketplace_shops SET is_active = 0 WHERE id = 1")
+        )
+    calls = []
+
+    def approved_shopfront(payload):
+        calls.append(payload["shop_name"])
+        return b"approved-shopfront-card"
+
+    monkeypatch.setattr(
+        share_preview_route,
+        "_draw_public_shop_share_card_png",
+        approved_shopfront,
+    )
+
+    res = client.get("/share/join/share-invite/card.png?community_code=GMFN-C-SHARE")
+
+    assert res.status_code == 200
+    assert res.headers["content-type"].startswith("image/png")
+    assert res.content == b"approved-shopfront-card"
+    assert calls == ["Share Clan"]
+
 def test_share_join_preview_uses_saved_instant_policy_without_consuming_invite(
     client,
     monkeypatch,

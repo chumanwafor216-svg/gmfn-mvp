@@ -10,10 +10,9 @@ const distRoot = path.join(__dirname, "dist");
 const indexPath = path.join(distRoot, "index.html");
 const marketplaceWelcomeImagePath = path.join(
   __dirname,
-  "src",
-  "assets",
-  "dashboard",
-  "dashboard-demand-market.jpg"
+  "public",
+  "branding",
+  "gsn-shop-entrance-approved-poster.jpg"
 );
 const publicFrontendOrigin = firstOrigin(
   [
@@ -209,7 +208,7 @@ function fallbackJoinInviteMeta(pathname) {
   return {
     title: "Come and join me on GSN",
     description: "Open to request access. Approval is required.",
-    imageUrl: frontendUrl("/gsn-marketplace-welcome.jpg"),
+    imageUrl: frontendUrl("/branding/gsn-shop-entrance-approved-poster.jpg"),
     targetUrl: frontendUrl(pathname),
   };
 }
