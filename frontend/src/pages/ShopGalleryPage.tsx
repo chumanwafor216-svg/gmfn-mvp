@@ -4400,6 +4400,9 @@ export default function ShopGalleryPage() {
     spotlightProductLinked,
     spotlightSourceShopId,
   ]);
+  const spotlightPrimaryActionLabel = spotlightOwnershipPending
+    ? "Checking advertiser..."
+    : spotlightCommercialAction.label;
   const spotlightPurchaseUnitAmount = useMemo(() => {
     const normalized = safeStr(miniSpotlight?.sourceProductPrice)
       .replace(/,/g, "")
@@ -7379,6 +7382,13 @@ export default function ShopGalleryPage() {
 
   function openSpotlightCommercialAction() {
     pauseSpotlightPresentationRotation();
+    if (spotlightOwnershipPending) {
+      setNotice({
+        tone: "success",
+        text: "GSN is checking whether this Spotlight belongs to you. Try the action again in a moment.",
+      });
+      return;
+    }
     if (spotlightCommercialAction.kind === "contact_advertiser") {
       if (spotlightAdvertiserCallUrl && typeof window !== "undefined") {
         window.location.assign(spotlightAdvertiserCallUrl);
@@ -9899,6 +9909,7 @@ export default function ShopGalleryPage() {
                     <PrimaryButton
                       onClick={openSpotlightCommercialAction}
                       disabled={
+                        spotlightOwnershipPending ||
                         spotlightCommercialAction.kind === "unavailable" ||
                         (spotlightOwnershipPending &&
                           spotlightCommercialAction.kind === "intent")
@@ -9909,7 +9920,9 @@ export default function ShopGalleryPage() {
                       debugId="shop-gallery.spotlight.primary-commercial-action"
                       data-public-shop-neon-action="true"
                       data-spotlight-primary-action={
-                        spotlightCommercialAction.kind === "intent"
+                        spotlightOwnershipPending
+                          ? "checking-ownership"
+                          : spotlightCommercialAction.kind === "intent"
                           ? spotlightCommercialAction.intentType
                           : spotlightCommercialAction.kind
                       }
@@ -9944,7 +9957,7 @@ export default function ShopGalleryPage() {
                           "#FFFFFF",
                           isCompact ? 11 : 15
                         )}
-                        {spotlightCommercialAction.label}
+                        {spotlightPrimaryActionLabel}
                       </span>
                     </PrimaryButton>
                     </>
@@ -10334,8 +10347,11 @@ export default function ShopGalleryPage() {
                     ...spotlightProductRailButtonStyle(isCompact, "linear-gradient(180deg, #07172C 0%, #0B4E8A 100%)"),
                     position: "absolute",
                     right: isCompact ? 9 : 12,
-                    bottom: isCompact ? 12 : 14,
-                    zIndex: 7,
+                    top: spotlightImmersiveOpen
+                      ? "max(12px, env(safe-area-inset-top))"
+                      : undefined,
+                    bottom: spotlightImmersiveOpen ? undefined : isCompact ? 12 : 14,
+                    zIndex: spotlightImmersiveOpen ? 40 : 7,
                     color: "#FFFFFF",
                   }}
                 >

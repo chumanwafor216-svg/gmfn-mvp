@@ -1,3 +1,20 @@
+## 2026-12-10 - Spotlight share modal buttons remain readable
+
+- `frontend/src/styles/public-shop.css` now limits the Spotlight product-rail overlay treatment to direct rail controls instead of every nested `data-gmfn-action-root` button.
+- This prevents the share chooser rendered inside the rail from inheriting the dark translucent/blur pseudo-layer, which was obscuring `Close`, `WhatsApp`, and the other share-channel labels as grey pills.
+- Share/tag, public Spotlight product-action, and Spotlight presentation audits passed; the frontend production build passed with 369 modules. This correction is local only and has not been deployed.
+## 2026-12-10 - Spotlight immersive close control remains visible
+
+- `frontend/src/pages/ShopGalleryPage.tsx` now moves the full-screen Spotlight toggle to the top-right safe area while immersive mode is open.
+- The control receives a higher stacking layer than the bottom immersive action bar, so the `X` close action remains visible and returns the user to the normal Spotlight layout.
+- Normal Spotlight mode keeps the existing bottom-right expand control; Escape remains supported on keyboards.
+- Spotlight presentation audit and frontend production build passed with 369 modules. This correction is local only and has not been deployed.
+## 2026-12-10 - Spotlight advertiser CTA no longer flickers during ownership check
+
+- `frontend/src/pages/ShopGalleryPage.tsx` no longer presents an actionable `Contact advertiser` button while the signed-in owner check is pending.
+- During that short async window the primary CTA is disabled and reads `Checking advertiser...`; it then settles to `Contact advertiser` for a visitor or the owner-safe `Share` action for the advertiser/shop owner.
+- The click handler also guards the pending state, so a slow ownership response cannot open the advertiser call destination prematurely.
+- Focused Spotlight audits passed and the frontend production build passed with 369 modules. This correction is local only and has not been deployed.
 ## 2026-12-10 - Invite WhatsApp sharing attaches the approved billboard
 
 - The marketplace WhatsApp action no longer relies only on `wa.me` text, which cannot attach the GSN billboard and leaves WhatsApp to decide whether to render a preview.
