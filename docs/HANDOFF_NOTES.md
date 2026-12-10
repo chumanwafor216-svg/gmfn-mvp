@@ -1,10 +1,11 @@
 ## 2026-12-10 - Invite billboard is now consistent across invite codes
 
-- The live screenshots showed that the native attachment worked, but some invite codes returned the old generic `Welcome to GSN` card from the backend preview renderer.
-- `frontend/server.mjs` now serves the approved `gsn-shop-entrance-approved-poster.jpg` for every frontend invite `share-card.png` request instead of forwarding code-dependent backend card artwork.
-- This keeps the Marketplace invite attachment and the frontend social-preview image consistent with the approved GSN Shop brand. Invite URLs, admission rules, and join behavior are unchanged.
+- The live screenshots showed that the native attachment worked, but some invite codes returned the old generic `Welcome to GSN` card from the backend or static frontend preview.
+- Because the live Render service is currently a static site, `frontend/src/lib/joinInviteShare.ts` now downloads the static approved `gsn-shop-entrance-approved-poster.jpg` directly from `public/branding` for every invite share.
+- `frontend/index.html` now uses the same Shop poster and GSN Shop copy for static Open Graph/Twitter previews; `frontend/src/lib/joinLinks.ts` keeps link-only sharing on the canonical frontend invite URL.
+- `frontend/server.mjs` also keeps the same approved poster for the future web-service runtime path. Invite URLs, admission rules, and join behavior are unchanged.
 - Existing WhatsApp messages remain unchanged; users must create/share a fresh invite to see the corrected billboard.
-- Frontend production build passed. Deployment is pending the approved batch.
+- Frontend production build passed. This follow-up is ready for the approved frontend deployment.
 ## 2026-12-10 - Invite billboard download uses the same-origin branded proxy
 
 - The phone screenshot showed the deployed Marketplace flow falling back to text-only sharing; the native share helper was fetching the invite image directly from the API origin, so the file attachment could be skipped on the phone.
