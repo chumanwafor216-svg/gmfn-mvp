@@ -1,3 +1,10 @@
+## 2026-12-10 - Invite billboard download uses the same-origin branded proxy
+
+- The phone screenshot showed the deployed Marketplace flow falling back to text-only sharing; the native share helper was fetching the invite image directly from the API origin, so the file attachment could be skipped on the phone.
+- `frontend/src/lib/joinInviteShare.ts` now converts the invite to the canonical frontend route and fetches `/start/join/{code}/share-card.png?preview=gsn-shop-v2`, which is served by the frontend's same-origin proxy and falls back to the approved GSN Shop artwork.
+- `frontend/src/components/SimpleCommunityInviteCard.tsx` now uses the same billboard share helper for both community QR sharing and one-person invites, instead of bypassing the billboard path with direct `navigator.share`.
+- Devices that do not support file sharing still fall back honestly to the preview URL; WhatsApp cannot attach an image from a browser when its share sheet rejects files.
+- Focused invite audit and frontend production build passed. This correction is committed and ready for the approved deployment.
 ## 2026-12-10 - Marketplace invite requests the branded Shop-front link
 
 - `frontend/src/pages/MarketplacePage.tsx` now requests the reusable `open_marketplace` invite policy for the Marketplace invite loader instead of silently obtaining the generic invite.

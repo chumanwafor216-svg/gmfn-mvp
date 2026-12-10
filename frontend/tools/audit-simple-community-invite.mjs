@@ -47,7 +47,7 @@ assertContains(
 );
 assertContains(
   "component",
-  /const message = buildSimpleJoinInviteMessage\([\s\S]*?inviteLink: linkToShare[\s\S]*?const shareText = buildSimpleJoinInviteMessage\([\s\S]*?text: shareText,[\s\S]*?url: socialPreviewLink/,
+  /const message = buildSimpleJoinInviteMessage\([\s\S]*?inviteLink: linkToShare[\s\S]*?const shareText = buildSimpleJoinInviteMessage\([\s\S]*?shareJoinInviteWithBillboard\([\s\S]*?text: shareText,/,
   "Community Home native and clipboard sharing must both use the shared short invite copy."
 );
 assertContains(

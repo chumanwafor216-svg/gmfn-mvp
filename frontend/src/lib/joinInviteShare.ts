@@ -1,4 +1,4 @@
-import { joinInviteSocialPreviewUrl } from "./joinLinks";
+import { compactJoinInviteUrl, joinInviteSocialPreviewUrl } from "./joinLinks";
 
 export type JoinInviteShareResult =
   | "billboard"
@@ -13,12 +13,13 @@ type JoinInviteShareArgs = {
 };
 
 function inviteCardUrl(rawLink: string): string {
-  const previewUrl = joinInviteSocialPreviewUrl(rawLink);
-  if (!previewUrl) return "";
+  const canonicalLink = compactJoinInviteUrl(rawLink) || rawLink;
+  if (!canonicalLink) return "";
 
   try {
-    const url = new URL(previewUrl);
-    url.pathname = `${url.pathname.replace(/\/$/, "")}/card.png`;
+    const url = new URL(canonicalLink);
+    url.pathname = `${url.pathname.replace(/\/$/, "")}/share-card.png`;
+    url.searchParams.set("preview", "gsn-shop-v2");
     return url.toString();
   } catch {
     return "";
@@ -53,6 +54,7 @@ export async function shareJoinInviteWithBillboard(
     canShare?: (data?: ShareData) => boolean;
   };
   const billboard = await inviteBillboardFile(args.link);
+  const previewLink = joinInviteSocialPreviewUrl(args.link) || args.link;
 
   try {
     if (
@@ -65,7 +67,7 @@ export async function shareJoinInviteWithBillboard(
     }
 
     if (typeof nav.share === "function") {
-      await nav.share({ title: args.title, text: args.text, url: args.link });
+      await nav.share({ title: args.title, text: args.text, url: previewLink });
       return "link";
     }
   } catch (error: any) {

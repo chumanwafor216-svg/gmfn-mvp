@@ -2,10 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { QRCodeSVG } from "qrcode.react";
 import { createClanInvite, getClanInviteLink } from "../lib/api";
 import {
-  joinInviteSocialPreviewUrl,
   normalizedJoinInviteUrl,
   personalizedJoinInviteUrl,
 } from "../lib/joinLinks";
+import { shareJoinInviteWithBillboard } from "../lib/joinInviteShare";
 import { copyToClipboard } from "../lib/share";
 import { buildSimpleJoinInviteMessage } from "../lib/joinInviteMessaging";
 import {
@@ -231,7 +231,8 @@ export default function SimpleCommunityInviteCard({
   async function shareCommunityQrLink() {
     const link = await prepareCommunityQrLink();
     if (!link) return;
-    const socialPreviewLink = joinInviteSocialPreviewUrl(link) || link;
+
+
     const safeCommunityName = communityName.trim() || "this GSN community";
     const admissionMode = communityQrAdmissionModeRef.current || "community_vote";
     const message = buildSimpleJoinInviteMessage({
@@ -244,18 +245,22 @@ export default function SimpleCommunityInviteCard({
       admissionMode,
     });
 
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      try {
-        await navigator.share({
-          title: `Join ${safeCommunityName}`,
-          text: shareText,
-          url: socialPreviewLink,
-        });
-        setCommunityQrFeedback({ tone: "success", text: "Community QR opened for sharing." });
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return;
-      }
+    const shareResult = await shareJoinInviteWithBillboard({
+      link,
+      text: shareText,
+      title: `Join ${safeCommunityName}`,
+    });
+    if (shareResult === "cancelled") return;
+    if (shareResult === "billboard") {
+      setCommunityQrFeedback({
+        tone: "success",
+        text: "GSN Shop invite artwork attached for sharing.",
+      });
+      return;
+    }
+    if (shareResult === "link") {
+      setCommunityQrFeedback({ tone: "success", text: "Community QR opened for sharing." });
+      return;
     }
 
     const copied = await copyToClipboard(message);
@@ -302,7 +307,6 @@ export default function SimpleCommunityInviteCard({
       communityName,
     });
     const linkToShare = personalizedLink || link;
-    const socialPreviewLink = joinInviteSocialPreviewUrl(linkToShare) || linkToShare;
     const message = buildSimpleJoinInviteMessage({
       communityName,
       inviteLink: linkToShare,
@@ -317,18 +321,19 @@ export default function SimpleCommunityInviteCard({
       admissionMode: admissionModeRef.current,
     });
 
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      try {
-        await navigator.share({
-          title: communityName ? `Join ${communityName}` : "Join this GSN community",
-          text: shareText,
-          url: socialPreviewLink,
-        });
-        setFeedback({ tone: "success", text: "Invite opened for sharing." });
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return;
-      }
+    const shareResult = await shareJoinInviteWithBillboard({
+      link: linkToShare,
+      text: shareText,
+      title: communityName ? `Join ${communityName}` : "Join this GSN community",
+    });
+    if (shareResult === "cancelled") return;
+    if (shareResult === "billboard") {
+      setFeedback({ tone: "success", text: "GSN Shop invite artwork attached for sharing." });
+      return;
+    }
+    if (shareResult === "link") {
+      setFeedback({ tone: "success", text: "Invite opened for sharing." });
+      return;
     }
 
     const copied = await copyToClipboard(message);
