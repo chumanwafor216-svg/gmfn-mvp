@@ -1,3 +1,10 @@
+## 2026-12-10 - Invite share now uses the Shop-style branded preview gateway
+
+- Join invite sharing now follows the existing public Shop sharing pattern: the phone share sheet receives the API-backed `/share/join/{code}` preview URL so WhatsApp/social crawlers can render the invitation card from the authoritative inviter/community record.
+- The copied and non-share fallback message still contains the canonical frontend `/start/join/{code}` destination; the preview gateway redirects humans there after rendering metadata.
+- Both ordinary personal invites and community QR sharing use the preview URL only for native social sharing. WhatsApp Cloud API approval is not required for this path.
+- No deployment, DNS change, Meta configuration, or WhatsApp message was performed in this change.
+- Validation: frontend production build passed with 368 modules. The broad link audit still reports ten unrelated existing failures in other shop files; no invite-preview failure was reported.
 ## 2026-12-10 - Direct supplier invite from DemandBox
 
 - Corrected the DemandBox supplier invitation path: an unrecognised seller no longer gets sent to the large `BuildFirstCircle` detour.

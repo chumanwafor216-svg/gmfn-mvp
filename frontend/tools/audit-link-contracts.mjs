@@ -722,8 +722,8 @@ assertContains(
 
 assertContains(
   "src/lib/joinLinks.ts",
-  /export function joinInviteSocialPreviewUrl\(rawLink: string\): string \{[\s\S]*?return compactJoinInviteUrl\(rawLink\);/,
-  "Ordinary social sharing must expose the same canonical join URL instead of an API preview redirect or metadata-heavy link."
+  /export function joinInviteSocialPreviewUrl\(rawLink: string\): string \{[\s\S]*?return publicApiUrl\(\`\/share\/join\//,
+  "Join social sharing must use the existing API-backed preview gateway so WhatsApp receives the branded invitation card."
 );
 
 assertContains(

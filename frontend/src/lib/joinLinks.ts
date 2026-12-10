@@ -1,5 +1,6 @@
 import {
   canonicalPublicFrontendUrl,
+  publicApiUrl,
   publicFrontendOrigin,
   shareablePublicFrontendUrl,
 } from "./publicLinks";
@@ -58,8 +59,30 @@ export function canonicalJoinInviteUrl(code: string): string {
   return shareablePublicFrontendUrl(`/start/join/${encodeURIComponent(cleanCode)}`);
 }
 
+function compactJoinInviteContextQuery(rawLink: string): string {
+  try {
+    const url = new URL(rawLink, publicFrontendOrigin());
+    const params = new URLSearchParams();
+    ["community_code", "qr_policy", "entry_policy"].forEach((key) => {
+      const value = safeText(url.searchParams.get(key));
+      if (value) params.set(key, value);
+    });
+    const query = params.toString();
+    return query ? `?${query}` : "";
+  } catch {
+    return "";
+  }
+}
+
 export function joinInviteSocialPreviewUrl(rawLink: string): string {
-  return compactJoinInviteUrl(rawLink);
+  const direct = safeText(rawLink);
+  if (!direct) return "";
+
+  const code = inviteCodeFromLink(direct);
+  if (!code) return "";
+
+  const query = compactJoinInviteContextQuery(direct);
+  return publicApiUrl(`/share/join/${encodeURIComponent(code)}${query}`);
 }
 
 export function compactJoinInviteUrl(rawLink: string): string {

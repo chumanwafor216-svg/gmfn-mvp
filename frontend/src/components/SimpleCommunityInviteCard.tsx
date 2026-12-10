@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { QRCodeSVG } from "qrcode.react";
 import { createClanInvite, getClanInviteLink } from "../lib/api";
 import {
+  joinInviteSocialPreviewUrl,
   normalizedJoinInviteUrl,
   personalizedJoinInviteUrl,
 } from "../lib/joinLinks";
@@ -208,6 +209,7 @@ export default function SimpleCommunityInviteCard({
   async function shareCommunityQrLink() {
     const link = await prepareCommunityQrLink();
     if (!link) return;
+    const socialPreviewLink = joinInviteSocialPreviewUrl(link) || link;
     const safeCommunityName = communityName.trim() || "this GSN community";
     const admissionMode = communityQrAdmissionModeRef.current || "community_vote";
     const message = buildSimpleJoinInviteMessage({
@@ -225,7 +227,7 @@ export default function SimpleCommunityInviteCard({
         await navigator.share({
           title: `Join ${safeCommunityName}`,
           text: shareText,
-          url: link,
+          url: socialPreviewLink,
         });
         setCommunityQrFeedback({ tone: "success", text: "Community QR opened for sharing." });
         return;
@@ -278,6 +280,7 @@ export default function SimpleCommunityInviteCard({
       communityName,
     });
     const linkToShare = personalizedLink || link;
+    const socialPreviewLink = joinInviteSocialPreviewUrl(linkToShare) || linkToShare;
     const message = buildSimpleJoinInviteMessage({
       communityName,
       inviteLink: linkToShare,
@@ -297,7 +300,7 @@ export default function SimpleCommunityInviteCard({
         await navigator.share({
           title: communityName ? `Join ${communityName}` : "Join this GSN community",
           text: shareText,
-          url: linkToShare,
+          url: socialPreviewLink,
         });
         setFeedback({ tone: "success", text: "Invite opened for sharing." });
         return;
