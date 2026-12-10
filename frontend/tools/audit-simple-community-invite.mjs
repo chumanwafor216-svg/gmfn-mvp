@@ -32,7 +32,7 @@ function assertNotContains(key, pattern, message) {
 
 assertContains(
   "component",
-  /hero[\s\S]*?createClanInvite\(communityId\)[\s\S]*?getClanInviteLink\(communityId\)[\s\S]*?normalizedJoinInviteUrl\(response\)/,
+  /hero[\s\S]*?createClanInvite\(communityId\)[\s\S]*?getClanInviteLink\(communityId(?:,[\s\S]*?)?\)[\s\S]*?normalizedJoinInviteUrl\(response\)/,
   "The hero invite must create a sender-owned invite while other surfaces may load the reusable community invite."
 );
 assertContains(
@@ -47,12 +47,12 @@ assertContains(
 );
 assertContains(
   "component",
-  /const message = buildSimpleJoinInviteMessage\([\s\S]*?inviteLink: linkToShare[\s\S]*?const shareText = buildSimpleJoinInviteMessage\([\s\S]*?text: shareText,[\s\S]*?url: linkToShare/,
+  /const message = buildSimpleJoinInviteMessage\([\s\S]*?inviteLink: linkToShare[\s\S]*?const shareText = buildSimpleJoinInviteMessage\([\s\S]*?text: shareText,[\s\S]*?url: socialPreviewLink/,
   "Community Home native and clipboard sharing must both use the shared short invite copy."
 );
 assertContains(
   "component",
-  /qr_policy_key: "reviewed_access"/,
+  /communityQrPolicyKey = "reviewed_access"[\s\S]*?qr_policy_key: communityQrPolicyKey/,
   "The shared Marketplace invite card must use the existing reviewed community QR policy."
 );
 assertContains(

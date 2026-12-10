@@ -6359,7 +6359,9 @@ export default function MarketplacePage() {
             : Promise.resolve(null),
 
           currentCommunityId
-            ? getClanInviteLink(currentCommunityId).catch(() => null)
+            ? getClanInviteLink(currentCommunityId, {
+                qr_policy_key: "open_marketplace",
+              }).catch(() => null)
             : Promise.resolve(null),
           currentCommunityId
             ? listMyLoans({ clan_id: currentCommunityId }).catch(() => [])

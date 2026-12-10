@@ -2316,10 +2316,15 @@ def _qr_policy_required_approval_floor(
 
 def _qr_policy_review_guardrail(qr_policy_key: Optional[str]) -> dict[str, Any]:
     key = _safe_str(qr_policy_key)
-    if key == "open_growth":
+    if key in {"open_growth", "open_marketplace"}:
         return {
-            "approval_posture": "open_growth",
-            "summary": "Broad approval is acceptable, but verification remains separate.",
+            "approval_posture": key,
+            "summary": (
+                "Open marketplace entry can welcome people immediately when Instant Join is enabled; "
+                "verification and sensitive benefits remain separate."
+                if key == "open_marketplace"
+                else "Broad approval is acceptable, but verification remains separate."
+            ),
             "requires_manual_review": True,
             "requires_later_verification": True,
             "requires_payment_or_permit_check": False,
@@ -2486,6 +2491,7 @@ def _active_reviewer_memberships(
 
 _QR_POLICY_NOTIFICATION_LABELS = {
     "open_growth": "Open NGO / church growth",
+    "open_marketplace": "Open marketplace entry",
     "reviewed_access": "Reviewed community access",
     "strict_entry": "Strict school / professional body",
     "market_access": "Marketplace dues / permit access",

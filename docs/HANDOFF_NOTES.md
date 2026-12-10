@@ -1,3 +1,10 @@
+## 2026-12-10 - Marketplace invite requests the branded Shop-front link
+
+- `frontend/src/pages/MarketplacePage.tsx` now requests the reusable `open_marketplace` invite policy for the Marketplace invite loader instead of silently obtaining the generic invite.
+- `frontend/src/components/SimpleCommunityInviteCard.tsx` applies the same policy when its Marketplace variant prepares or refreshes a link.
+- The existing backend `/share/join/{code}/card.png` route already uses the approved GSN Shop-front artwork for valid invite previews, and the WhatsApp native-share helper downloads that card before opening the phone share sheet.
+- This makes newly prepared Marketplace links carry the GSN Shop branding and reusable-link policy. Previously shared WhatsApp messages cannot be retroactively changed and may remain cached outside GSN.
+- Validation and deployment status are still pending for this local change.
 ## 2026-12-10 - Spotlight share modal buttons remain readable
 
 - `frontend/src/styles/public-shop.css` now limits the Spotlight product-rail overlay treatment to direct rail controls instead of every nested `data-gmfn-action-root` button.
@@ -9380,3 +9387,12 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Updated `frontend/tools/smoke-spotlight-owner-visibility.mjs` to verify the bridge is small and non-blocking rather than full-screen.
 - Verification passed: `npm run audit:spotlight-presentation-contract`, `npm run build`, `node --check frontend/tools/smoke-spotlight-owner-visibility.mjs`, and `git diff --check`. The full browser smoke timed out after 184 seconds and is not represented as passing.
 - This correction is local only. It has not been committed, pushed, promoted to `main`, or deployed.
+
+## 2026-12-10 - Reusable open marketplace invite policy (local, not deployed)
+
+- Added the `open_marketplace` QR policy for Marketplace invite tools. Its `ClanInvite` records are non-expiring and unlimited-use through the existing reusable QR contract; the existing `market_access` dues/permit review policy is unchanged.
+- Marketplace `SimpleCommunityInviteCard` now requests the open marketplace policy and labels the result as reusable/no expiry. It reports the real community admission mode instead of promising instant entry when the community still requires approval.
+- Instant welcome remains an explicit community setting: the community must use `instant_invite`. Account setup and later verification are still required; this is not anonymous access. Revocation and domain invite controls remain active.
+- Updated the related invite audit contract and added a backend regression test for `open_marketplace` expiry, unlimited uses, and instant mode.
+- Validation passed: focused backend pytest (`2 passed`), `npm run build`, `npm run audit:simple-community-invite`, `npm run audit:existing-community-invite-line`, `npm run audit:membership-admission-policy`, and `git diff --check`.
+- No database mutation, commit, push, promotion, or deployment was performed. The unrelated WhatsApp/admin/temp worktree changes remain untouched.

@@ -26,6 +26,7 @@ PUBLIC_FRONTEND_ORIGIN = "https://gmfn-frontend.onrender.com"
 SUSPENDED_PUBLIC_FRONTEND_HOSTS = {"frontend.onrender.com"}
 COMMUNITY_QR_POLICY_KEYS = {
     "open_growth",
+    "open_marketplace",
     "reviewed_access",
     "strict_entry",
     "market_access",

@@ -715,6 +715,7 @@ export default function MarketplaceToolsSection({ data }: MarketplaceToolsSectio
                   initialLink={inviteLink}
                   compact={isCompact}
                   embedded
+                  communityQrPolicyKey="open_marketplace"
                 />
                 {!isCompact ? (
                 <details

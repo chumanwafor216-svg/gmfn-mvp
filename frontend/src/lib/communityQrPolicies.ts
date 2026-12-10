@@ -1,5 +1,6 @@
 export type CommunityQrPolicyKey =
   | "open_growth"
+  | "open_marketplace"
   | "reviewed_access"
   | "strict_entry"
   | "market_access";
@@ -30,6 +31,21 @@ export const COMMUNITY_QR_POLICIES: CommunityQrPolicy[] = [
       "This QR is for open access requests. Approval helps you enter GSN, while verified membership can still require later evidence.",
     boundary:
       "Open approval is not verified membership. It only lets the person enter the GSN path for this community.",
+  },
+  {
+    key: "open_marketplace",
+    label: "Open marketplace entry",
+    badge: "Instant when enabled",
+    summary:
+      "Best for a general marketplace link that can be reused without an expiry date. Set this community to Instant Join so people are welcomed immediately after account setup.",
+    scanCopy:
+      "Open this reusable marketplace link. Instant Join welcomes you immediately when the community setting is enabled.",
+    sheetIntro:
+      "This is the reusable public marketplace entry for the community. It does not expire, but Instant Join must be enabled before people can enter without approval.",
+    announcement:
+      "This is the reusable GSN marketplace link. Open it to join the marketplace; account setup still applies.",
+    boundary:
+      "The link does not expire and can be reused, but it is not anonymous access. GSN still requires account setup, and verification remains separate.",
   },
   {
     key: "reviewed_access",

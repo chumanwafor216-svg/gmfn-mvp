@@ -13,6 +13,7 @@ import {
   brandPageCard,
   gmfnBrand,
 } from "../styles/gmfnBrand";
+import type { CommunityQrPolicyKey } from "../lib/communityQrPolicies";
 import { GsnLegacyIcon } from "./GsnLegacyIcon";
 import { StableButton, StableDisclosureSummary } from "./StableButton";
 
@@ -29,6 +30,7 @@ type SimpleCommunityInviteCardProps = {
   inviterName?: string;
   communityCode?: string;
   recipientName?: string;
+  communityQrPolicyKey?: CommunityQrPolicyKey;
 };
 
 type InviteFeedback = {
@@ -58,6 +60,7 @@ export default function SimpleCommunityInviteCard({
   inviterName = "",
   communityCode = "",
   recipientName = "",
+  communityQrPolicyKey = "reviewed_access",
 }: SimpleCommunityInviteCardProps) {
   const normalizedInitialLink = useMemo(
     () => normalizedJoinInviteUrl({ invite_link: initialLink }),
@@ -84,7 +87,12 @@ export default function SimpleCommunityInviteCard({
     try {
       const response = hero
         ? await createClanInvite(communityId)
-        : await getClanInviteLink(communityId);
+        : await getClanInviteLink(communityId, {
+            qr_policy_key:
+              communityQrPolicyKey === "open_marketplace"
+                ? communityQrPolicyKey
+                : undefined,
+          });
       const nextLink = normalizedJoinInviteUrl(response);
       if (!nextLink) throw new Error("Invite link unavailable");
       setInviteLink(nextLink);
@@ -108,7 +116,7 @@ export default function SimpleCommunityInviteCard({
     } finally {
       setLoading(false);
     }
-  }, [communityId, hero]);
+  }, [communityId, communityQrPolicyKey, hero]);
 
   useEffect(() => {
     let alive = true;
@@ -126,7 +134,12 @@ export default function SimpleCommunityInviteCard({
     }
 
     setLoading(true);
-    getClanInviteLink(communityId)
+    getClanInviteLink(communityId, {
+      qr_policy_key:
+        communityQrPolicyKey === "open_marketplace"
+          ? communityQrPolicyKey
+          : undefined,
+    })
       .then((response) => {
         if (!alive) return;
         setInviteLink(normalizedJoinInviteUrl(response));
@@ -155,7 +168,14 @@ export default function SimpleCommunityInviteCard({
     return () => {
       alive = false;
     };
-  }, [communityId, embedded, hero, normalizedInitialLink, recipientName]);
+  }, [
+    communityId,
+    communityQrPolicyKey,
+    embedded,
+    hero,
+    normalizedInitialLink,
+    recipientName,
+  ]);
 
   useEffect(() => {
     setCommunityQrLink("");
@@ -172,7 +192,7 @@ export default function SimpleCommunityInviteCard({
     setCommunityQrFeedback(null);
     try {
       const response = await getClanInviteLink(communityId, {
-        qr_policy_key: "reviewed_access",
+        qr_policy_key: communityQrPolicyKey,
       });
       const nextLink = normalizedJoinInviteUrl(response);
       if (!nextLink) throw new Error("Community QR unavailable");
@@ -182,7 +202,9 @@ export default function SimpleCommunityInviteCard({
       communityQrAdmissionModeRef.current = nextAdmissionMode;
       setCommunityQrFeedback({
         tone: "success",
-        text: "Community QR ready.",
+        text: communityQrIsMarketplace
+          ? "Reusable marketplace link ready."
+          : "Community QR ready.",
       });
       return nextLink;
     } catch {
@@ -322,6 +344,7 @@ export default function SimpleCommunityInviteCard({
     ? brandInnerCard("linear-gradient(180deg, #FFFFFF 0%, #F3F8FF 100%)")
     : brandPageCard("linear-gradient(180deg, #FFFFFF 0%, #F3F8FF 100%)");
   const communityQrIsInstant = communityQrAdmissionMode === "instant_invite";
+  const communityQrIsMarketplace = communityQrPolicyKey === "open_marketplace";
 
   if (hero) {
     const visibleInviterName = inviterName.trim() || preparedInviterName || "Your GSN name";
@@ -517,14 +540,14 @@ export default function SimpleCommunityInviteCard({
               lineHeight: 1.15,
             }}
           >
-            Community QR
+            {communityQrIsMarketplace ? "Marketplace link" : "Community QR"}
           </div>
           <div style={{ marginTop: 4, color: "#24734B", fontSize: 12, fontWeight: 950 }}>
             {communityQrAdmissionMode
-              ? communityQrIsInstant
-                ? "Instant admission"
-                : "Community approval"
-              : "Follows your joining rule"}
+              ? `${communityQrIsInstant ? "Instant admission" : "Community approval"} - ${
+                  communityQrIsMarketplace ? "Reusable, no expiry" : "Reusable QR"
+                }`
+              : "Reusable link - follows your joining rule"}
           </div>
         </div>
       </div>
@@ -540,9 +563,15 @@ export default function SimpleCommunityInviteCard({
       >
         {communityQrAdmissionMode
           ? communityQrIsInstant
-            ? "One QR for many people. Each person joins immediately, receives a GSN ID, then creates their password."
-            : "One QR for many people. Each person requests access, then your community approves them."
-          : "One QR for many people. Instant Join admits them immediately; reviewed modes wait for community approval."}
+            ? communityQrIsMarketplace
+              ? "One reusable marketplace link for many people. Each person joins immediately after account setup."
+              : "One QR for many people. Each person joins immediately, receives a GSN ID, then creates their password."
+            : communityQrIsMarketplace
+              ? "This marketplace link does not expire. People can use it at any time, but community approval is still required until Instant Join is enabled."
+              : "One QR for many people. Each person requests access, then your community approves them."
+          : communityQrIsMarketplace
+            ? "This marketplace link does not expire. Enable Instant Join if people should be welcomed without approval."
+            : "One QR for many people. Instant Join admits them immediately; reviewed modes wait for community approval."}
       </div>
 
       <div
@@ -581,7 +610,11 @@ export default function SimpleCommunityInviteCard({
             aria-label={`Community QR for ${communityName || "this GSN community"}`}
           />
           <div style={{ color: gmfnBrand.colors.muted, fontSize: 12, fontWeight: 800 }}>
-            {communityQrIsInstant ? "Scan to join immediately" : "Scan to request access"}
+            {communityQrIsInstant
+              ? "Scan to join immediately"
+              : communityQrIsMarketplace
+                ? "Scan to request access"
+                : "Scan to request access"}
           </div>
         </div>
       ) : null}
@@ -606,7 +639,13 @@ export default function SimpleCommunityInviteCard({
           stableHeight={52}
         >
           <GsnLegacyIcon name={communityQrLink ? "copy" : "qr"} size={19} />
-          {communityQrLink ? "Copy community link" : "Create community QR"}
+          {communityQrLink
+            ? communityQrIsMarketplace
+              ? "Copy marketplace link"
+              : "Copy community link"
+            : communityQrIsMarketplace
+              ? "Create marketplace link"
+              : "Create community QR"}
         </StableButton>
         <StableButton
           type="button"
@@ -617,7 +656,7 @@ export default function SimpleCommunityInviteCard({
           fullWidth
           stableHeight={52}
         >
-          Share community link
+          {communityQrIsMarketplace ? "Share marketplace link" : "Share community link"}
         </StableButton>
       </div>
 

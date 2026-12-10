@@ -4687,6 +4687,33 @@ def test_instant_invite_accepts_one_part_name_and_returns_activation_handoff(
         assert applicant.display_name == "Naomi"
 
 
+def test_open_marketplace_qr_is_non_expiring_and_unlimited(client, override_clan_ctx_admin):
+    _seed_join_context()
+    with SessionLocal() as db:
+        clan = db.get(Clan, 1)
+        clan.admission_mode = "instant_invite"
+        clan.voting_admin_override = False
+        db.commit()
+
+    response = client.get(
+        "/clans/1/invite-link?qr_policy_key=open_marketplace",
+        headers={"X-Clan-Id": "1"},
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["qr_policy_key"] == "open_marketplace"
+    assert data["reusable_community_qr"] is True
+    assert data["instant_join"] is True
+    assert data["invite_expires_at"] is None
+    assert data["invite_max_uses"] is None
+    assert "joins immediately" in data["message"]
+
+    with SessionLocal() as db:
+        invite = db.query(ClanInvite).filter_by(clan_id=1).one()
+        assert invite.qr_policy_key == "open_marketplace"
+        assert invite.expires_at is None
+        assert invite.max_uses == 0
+
 def test_instant_community_qr_is_reusable_and_routes_each_member_to_activation(
     client,
     override_clan_ctx_admin,
