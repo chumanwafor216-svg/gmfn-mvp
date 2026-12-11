@@ -59,6 +59,7 @@ import {
   communityDomainFeatureOffMessage,
 } from "../lib/communityDomainFeaturePolicy";
 import {
+  publicShopShareCardUrl,
   publicShopShareUrl,
   publicShopUpdateSocialPreviewUrl,
   publicShopUpdateUrl,
@@ -72,6 +73,7 @@ import {
   forgetShopProductMedia,
   rememberShopProductMedia,
 } from "../lib/shopProductMediaCache";
+import { preparePublicShopSharePosterFile } from "../lib/publicShopShare";
 import { marketplaceGovernanceErrorMessage } from "../lib/structuredErrors";
 import { resolveProfileImageUrl } from "../lib/profileImage";
 import {
@@ -1585,6 +1587,37 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
     };
   }
 
+  const shopShareName = useMemo(
+    () => firstTruthy(shop?.name, shop?.owner_name, "GSN public shop"),
+    [shop]
+  );
+  const shopSharePosterUrl = useMemo(
+    () => publicShopShareCardUrl(gmfnIdValue),
+    [gmfnIdValue]
+  );
+  const prepareShopSharePoster = useCallback(
+    (signal: AbortSignal) =>
+      preparePublicShopSharePosterFile(shopSharePosterUrl, shopShareName, signal),
+    [shopShareName, shopSharePosterUrl]
+  );
+  function buildShopDiaryNativeFileShare(entry: ShopDiaryEntryRecord) {
+    if (!shopSharePosterUrl || !shopLink) return undefined;
+    const target = buildShopDiaryShareTarget(entry);
+    return {
+      sourceKey: shopSharePosterUrl,
+      caption: [
+        shopShareName,
+        "Open Shop: " + shopLink,
+        target.url ? "Open this live Shop Update: " + target.url : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      statusLink: shopLink,
+      prepareFile: prepareShopSharePoster,
+      mediaKind: "image" as const,
+      label: "Share shop picture",
+    };
+  }
   function recordShopDiaryShare(
     entry: ShopDiaryEntryRecord,
     channel?: ShareResultChannel
@@ -3666,6 +3699,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
             </div>
             <SocialTagShareButton
               target={buildShopDiaryShareTarget(recentlyPublishedDiaryEntry)}
+              nativeFileShare={buildShopDiaryNativeFileShare(recentlyPublishedDiaryEntry)}
               buttonLabel="Share update"
               buttonKind="primary"
               minWidth={isCompact ? "100%" : 170}
@@ -3872,6 +3906,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                     {isLivePublicDiaryEntry(entry) ? (
                       <SocialTagShareButton
                         target={buildShopDiaryShareTarget(entry)}
+                        nativeFileShare={buildShopDiaryNativeFileShare(entry)}
                         buttonLabel="Share update"
                         buttonKind="secondary"
                         fullWidth
