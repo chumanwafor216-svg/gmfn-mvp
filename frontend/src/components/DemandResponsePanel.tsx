@@ -524,6 +524,40 @@ export default function DemandResponsePanel({
   onUnreadChanged,
 }: DemandResponsePanelProps) {
   const focusedPresentation = presentationMode === "focused";
+  const focusedConversationVariant = focusedPresentation && conversationScrollMode === "page"
+    ? "demand"
+    : "general";
+  const focusedConversationTheme = focusedConversationVariant === "general"
+    ? {
+        panelBackground: "linear-gradient(180deg, #F2F8FF 0%, #E9F4FF 54%, #FFFDF4 100%)",
+        threadBackground: "#EAF5FF",
+        threadPattern: "radial-gradient(circle at 18px 18px, rgba(11,108,227,0.08) 0 2px, transparent 2.5px), radial-gradient(circle at 38px 40px, rgba(214,170,69,0.09) 0 2px, transparent 2.5px)",
+        composerBackground: "#F6FBFF",
+        composerBorder: "rgba(11,108,227,0.22)",
+        mineBubble: "#DCEEFF",
+        mineBorder: "rgba(11,108,227,0.18)",
+        mineAuthor: "#0B4FA8",
+        avatarBackground: "#0B4FA8",
+        avatarColor: "#FFFFFF",
+        emptyBackground: "#EAF5FF",
+        emptyColor: "#24577A",
+        watermarkTone: "blue" as const,
+      }
+    : {
+        panelBackground: "linear-gradient(180deg, #F6FFF8 0%, #ECFAF0 54%, #FFFDF3 100%)",
+        threadBackground: "#EAF8EF",
+        threadPattern: "radial-gradient(circle at 18px 18px, rgba(42,133,85,0.08) 0 2px, transparent 2.5px), radial-gradient(circle at 38px 40px, rgba(214,170,69,0.09) 0 2px, transparent 2.5px)",
+        composerBackground: "#F7FFF9",
+        composerBorder: "rgba(42,133,85,0.22)",
+        mineBubble: "#DDF5E5",
+        mineBorder: "rgba(45,133,85,0.18)",
+        mineAuthor: "#17663D",
+        avatarBackground: "#2A8555",
+        avatarColor: "#FFFFFF",
+        emptyBackground: "#EAF8EF",
+        emptyColor: "#2A6C47",
+        watermarkTone: "blue" as const,
+      };
   const [rows, setRows] = useState<MarketplaceRequestResponseItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -2116,9 +2150,9 @@ export default function DemandResponsePanel({
       setProtectedTrades(Array.isArray(items) ? items : []);
       const actionNotice: Record<string, string> = {
         "payment.claimed": "Your payment report was recorded. The seller still needs to confirm receipt.",
-        "payment.received": "The sellerâ€™s receipt confirmation was recorded. The next fulfilment step is now available.",
-        "credit.risk_accepted": "The sellerâ€™s credit decision was recorded. Continue with the agreed release or tracking step.",
-        "release.recorded": "The sellerâ€™s release or completion was recorded. The buyer can now confirm receipt.",
+        "payment.received": "The sellerÃ¢â‚¬â„¢s receipt confirmation was recorded. The next fulfilment step is now available.",
+        "credit.risk_accepted": "The sellerÃ¢â‚¬â„¢s credit decision was recorded. Continue with the agreed release or tracking step.",
+        "release.recorded": "The sellerÃ¢â‚¬â„¢s release or completion was recorded. The buyer can now confirm receipt.",
         "release.declined": "Release was paused and the conversation remains open.",
         "receipt.confirmed": "Receipt was confirmed. This Trade Record is complete.",
         "receipt.not_received": "The buyer reported that the item or service was not received.",
@@ -2368,6 +2402,7 @@ export default function DemandResponsePanel({
       data-gsn-demand-private-replies="true"
       data-gsn-demand-conversation-access={conversationAccess}
       data-gsn-demand-presentation={presentationMode}
+      data-gsn-conversation-variant={focusedPresentation ? focusedConversationVariant : undefined}
       aria-label={
         conversationAccess === "available"
           ? "Private conversation. Only the requester and this member can read or play it."
@@ -2382,7 +2417,7 @@ export default function DemandResponsePanel({
             ? "1px solid rgba(13,95,168,0.18)"
             : "1px solid rgba(13,95,168,0.16)",
         background: focusedPresentation
-          ? "linear-gradient(180deg, rgba(255,255,255,0.99) 0%, rgba(246,250,255,0.98) 68%, rgba(255,251,238,0.94) 100%)"
+          ? focusedConversationTheme.panelBackground
           : embedded
             ? "transparent"
             : compact
@@ -2522,7 +2557,7 @@ export default function DemandResponsePanel({
                         textOverflow: "ellipsis",
                       }}
                     >
-                      {thread.count} {thread.count === 1 ? "reply" : "replies"} Â· {thread.preview}
+                      {thread.count} {thread.count === 1 ? "reply" : "replies"} Ã‚Â· {thread.preview}
                     </span>
                   </span>
                   {thread.unreadCount > 0 ? (
@@ -2546,7 +2581,7 @@ export default function DemandResponsePanel({
                     </span>
                   ) : (
                     <span aria-hidden="true" style={{ color: "#0B4FA8", fontSize: 22, lineHeight: 1 }}>
-                      â€º
+                      Ã¢â‚¬Âº
                     </span>
                   )}
                 </StableButton>
@@ -2569,9 +2604,9 @@ export default function DemandResponsePanel({
           aria-live="polite"
           style={{ color: presenceStatus === "typing" ? "#17663D" : "#587087", fontSize: 11, fontWeight: 850 }}
         >
-          <span aria-hidden="true" style={{ color: presenceStatus === "typing" || presenceStatus === "in_chat" ? "#2F9E62" : "#9AA8B5" }}>â—</span>{" "}
+          <span aria-hidden="true" style={{ color: presenceStatus === "typing" || presenceStatus === "in_chat" ? "#2F9E62" : "#9AA8B5" }}>Ã¢â€”Â</span>{" "}
           {presenceStatus === "typing"
-            ? "Typingâ€¦"
+            ? "TypingÃ¢â‚¬Â¦"
             : presenceStatus === "in_chat"
               ? "In this chat"
               : presenceStatus === "offline"
@@ -2696,9 +2731,15 @@ export default function DemandResponsePanel({
             padding: embedded && compact ? "10px 0" : compact ? "14px 10px" : 14,
             borderRadius: focusedPresentation || (embedded && compact) ? 0 : 18,
             border: focusedPresentation || (embedded && compact) ? "none" : "1px solid rgba(42,91,68,0.15)",
-            backgroundColor: embedded && compact ? "#FFFFFF" : "#EAF2EB",
+            backgroundColor: focusedPresentation
+              ? focusedConversationTheme.threadBackground
+              : embedded && compact
+                ? "#FFFFFF"
+                : "#EAF2EB",
             backgroundImage:
-              embedded && compact
+              focusedPresentation
+                ? focusedConversationTheme.threadPattern
+                : embedded && compact
                 ? "none"
                 : "radial-gradient(circle at 18px 18px, rgba(11,79,168,0.035) 0 2px, transparent 2.5px), radial-gradient(circle at 38px 40px, rgba(172,125,29,0.045) 0 2px, transparent 2.5px)",
             backgroundSize: "56px 56px",
@@ -2707,7 +2748,11 @@ export default function DemandResponsePanel({
             scrollbarGutter: pageScrollMode ? undefined : "stable",
           }}
         >
-          {embedded && compact ? null : <GsnFaintWatermarkField variant="panel" />}
+          {focusedPresentation ? (
+            <GsnFaintWatermarkField variant="panel" tone={focusedConversationTheme.watermarkTone} />
+          ) : embedded && compact ? null : (
+            <GsnFaintWatermarkField variant="panel" />
+          )}
           {visibleRows.map((row, index) => {
             const photoUrl = resolveProfileImageUrl(row.author_profile_image_url);
             const mine = Boolean(row.is_mine);
@@ -2797,8 +2842,16 @@ export default function DemandResponsePanel({
                         borderRadius: 999,
                         display: "grid",
                         placeItems: "center",
-                        background: mine ? "#0B4FA8" : "#FFFFFF",
-                        color: mine ? "#FFFFFF" : "#0B4FA8",
+                        background: mine
+                          ? focusedPresentation
+                            ? focusedConversationTheme.avatarBackground
+                            : "#0B4FA8"
+                          : "#FFFFFF",
+                        color: mine
+                          ? focusedPresentation
+                            ? focusedConversationTheme.avatarColor
+                            : "#FFFFFF"
+                          : "#0B4FA8",
                         border: "2px solid rgba(255,255,255,0.96)",
                         boxShadow: "0 2px 7px rgba(15,23,42,0.14)",
                         fontSize: 11,
@@ -2814,9 +2867,15 @@ export default function DemandResponsePanel({
                       maxWidth: compact ? "calc(98% - 35px)" : "calc(90% - 41px)",
                       padding: "9px 10px 7px",
                       borderRadius: mine ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
-                      background: mine ? "#DDF5E5" : "#FFFFFF",
+                      background: mine
+                        ? focusedPresentation
+                          ? focusedConversationTheme.mineBubble
+                          : "#DDF5E5"
+                        : "#FFFFFF",
                       border: mine
-                        ? "1px solid rgba(45,133,85,0.14)"
+                        ? focusedPresentation
+                          ? `1px solid ${focusedConversationTheme.mineBorder}`
+                          : "1px solid rgba(45,133,85,0.14)"
                         : "1px solid rgba(148,163,184,0.16)",
                       boxShadow: "0 1px 3px rgba(15,23,42,0.10)",
                       display: "grid",
@@ -2826,7 +2885,11 @@ export default function DemandResponsePanel({
                     {!repeatAuthor ? (
                     <div
                       style={{
-                        color: mine ? "#17663D" : "#0B4FA8",
+                        color: mine
+                          ? focusedPresentation
+                            ? focusedConversationTheme.mineAuthor
+                            : "#17663D"
+                          : "#0B4FA8",
                         fontSize: 11,
                         fontWeight: 950,
                         lineHeight: 1.2,
@@ -2869,7 +2932,7 @@ export default function DemandResponsePanel({
                         <div style={{ color: "#64748B", fontSize: 10.5, fontWeight: 850 }}>
                           {protectedTradeAgreement.paymentTiming === "deferred_credit"
                             ? "Deferred payment / credit terms"
-                            : "Payment due now"} Â· {protectedTradeAgreement.tradeCode}
+                            : "Payment due now"} Ã‚Â· {protectedTradeAgreement.tradeCode}
                         </div>
                         {agreementPaymentReference ? (
                           <div
@@ -3028,7 +3091,7 @@ export default function DemandResponsePanel({
                 cursor: "pointer",
               }}
             >
-              {newMessageCount} new {newMessageCount === 1 ? "message" : "messages"} â†“
+              {newMessageCount} new {newMessageCount === 1 ? "message" : "messages"} Ã¢â€ â€œ
             </SubtleButton>
           ) : null}
         </div>
@@ -3036,17 +3099,24 @@ export default function DemandResponsePanel({
         <div
           data-gsn-demand-conversation="whatsapp-like"
           style={{
+            position: "relative",
+            overflow: "hidden",
             padding: "18px 14px",
             borderRadius: focusedPresentation ? 0 : 18,
             border: focusedPresentation ? "none" : "1px solid rgba(42,91,68,0.15)",
-            background: "#EAF2EB",
-            color: "#536A81",
+            background: focusedPresentation ? focusedConversationTheme.emptyBackground : "#EAF2EB",
+            color: focusedPresentation ? focusedConversationTheme.emptyColor : "#536A81",
             fontSize: 12,
             lineHeight: 1.45,
             textAlign: "center",
           }}
         >
-          No replies yet. Send the first message.
+          {focusedPresentation ? (
+            <GsnFaintWatermarkField variant="panel" tone={focusedConversationTheme.watermarkTone} />
+          ) : null}
+          <span style={{ position: "relative", zIndex: 1 }}>
+            No replies yet. Send the first message.
+          </span>
         </div>
       )}
       {conversationAccess === "available" && isOwner && participants.length === 0 ? (
@@ -3060,8 +3130,10 @@ export default function DemandResponsePanel({
           style={{
             padding: focusedPresentation ? "6px 8px calc(6px + env(safe-area-inset-bottom, 0px))" : compact ? 6 : 8,
             borderRadius: focusedPresentation ? 0 : 18,
-            border: focusedPresentation ? "none" : "1px solid rgba(13,95,168,0.12)",
-            background: "#F8FBFF",
+            border: focusedPresentation
+              ? `1px solid ${focusedConversationTheme.composerBorder}`
+              : "1px solid rgba(13,95,168,0.12)",
+            background: focusedPresentation ? focusedConversationTheme.composerBackground : "#F8FBFF",
             display: "grid",
             gap: 8,
             position: focusedPresentation ? "relative" : "sticky",
@@ -3141,7 +3213,7 @@ export default function DemandResponsePanel({
                 stableHeight={28}
                 style={{ position: "absolute", right: 5, bottom: 5, minWidth: 28, width: 28, height: 28, padding: 0, borderRadius: 999, fontSize: 16 }}
               >
-                🙂
+                ðŸ™‚
               </SubtleButton>
               <EmojiPicker
                 open={emojiOpen}
@@ -3257,7 +3329,7 @@ export default function DemandResponsePanel({
                   </div>
                   {tradeStateAccess !== "available" ? (
                     <div role="status" style={{ color: "#6E4D0A", fontSize: 11, lineHeight: 1.35 }}>
-                      {tradeStateAccess === "loading" ? "Checking the saved transaction statusâ€¦" : "Check the saved transaction status before repeating an action."}
+                      {tradeStateAccess === "loading" ? "Checking the saved transaction statusÃ¢â‚¬Â¦" : "Check the saved transaction status before repeating an action."}
                     </div>
                   ) : null}
                   {canRestoreAgreementCard ? (
@@ -3296,8 +3368,8 @@ export default function DemandResponsePanel({
                       style={{ display: "grid", gap: 5, padding: 9, borderRadius: 12, border: "1px solid rgba(13,95,168,0.2)", background: "#F7FAFD", color: "#17324A", fontSize: 11, lineHeight: 1.35 }}
                     >
                       <strong>Review payment request</strong>
-                      <span>{paymentRequestPreview.item_title} Â· {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
-                      <span>Pay to: {paymentRequestPreview.account_name} Â· {paymentRequestPreview.bank_name} Â· {paymentRequestPreview.account_number}</span>
+                      <span>{paymentRequestPreview.item_title} Ã‚Â· {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
+                      <span>Pay to: {paymentRequestPreview.account_name} Ã‚Â· {paymentRequestPreview.bank_name} Ã‚Â· {paymentRequestPreview.account_number}</span>
                       <span>Purpose: payment for {paymentRequestPreview.item_title}. Reference: {paymentRequestPreview.payment_reference}</span>
                       <SecondaryButton type="button" onClick={() => setPaymentRequestPreview(null)} stableHeight={34} style={{ borderRadius: 10, fontSize: 11 }}>
                         Cancel review
@@ -3375,7 +3447,7 @@ export default function DemandResponsePanel({
                     <div data-gsn-demand-prepared-record="trade" style={{ display: "grid", gap: 7, padding: 9, borderRadius: 12, border: "1px solid rgba(13,95,168,0.16)", background: "#F7FAFD" }}>
                       <div style={{ color: "#17324A", fontSize: 12, fontWeight: 900 }}>Trade record</div>
                       <div style={{ color: "#587087", fontSize: 10.5, lineHeight: 1.4 }}>
-                        {matchedTradeSnapshot.reference} Â· {matchedTradeSnapshot.item} Â· {matchedTradeSnapshot.currency} {matchedTradeSnapshot.total}
+                        {matchedTradeSnapshot.reference} Ã‚Â· {matchedTradeSnapshot.item} Ã‚Â· {matchedTradeSnapshot.currency} {matchedTradeSnapshot.total}
                       </div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
                         <SecondaryButton
@@ -3858,7 +3930,7 @@ export default function DemandResponsePanel({
                       style={{ width: "100%", minHeight: 42, padding: "8px 10px", borderRadius: 12, border: "1px solid rgba(214,170,69,0.28)", background: "#FFFDF7", color: "#17324A", fontSize: 11.5, fontWeight: 950, justifyContent: "space-between" }}
                     >
                       <span>GSN transaction document</span>
-                      <span style={{ color: "#64748B", fontSize: 10.5 }}>Private Â· {matchedTradeCode}</span>
+                      <span style={{ color: "#64748B", fontSize: 10.5 }}>Private Ã‚Â· {matchedTradeCode}</span>
                     </StableDisclosureSummary>
                     <div style={{ paddingTop: 8 }}>
                       <GsnTradeRecordDocument
@@ -3906,8 +3978,8 @@ export default function DemandResponsePanel({
                             style={{ display: "grid", gap: 5, marginBottom: 7, padding: 9, borderRadius: 12, border: "1px solid rgba(13,95,168,0.2)", background: "#F7FAFD", color: "#17324A", fontSize: 11, lineHeight: 1.35 }}
                           >
                             <strong>Review payment request</strong>
-                            <span>{paymentRequestPreview.item_title} Â· {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
-                            <span>Pay to: {paymentRequestPreview.account_name} Â· {paymentRequestPreview.bank_name} Â· {paymentRequestPreview.account_number}</span>
+                            <span>{paymentRequestPreview.item_title} Ã‚Â· {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
+                            <span>Pay to: {paymentRequestPreview.account_name} Ã‚Â· {paymentRequestPreview.bank_name} Ã‚Â· {paymentRequestPreview.account_number}</span>
                             <span>Purpose: payment for {paymentRequestPreview.item_title}. Reference: {paymentRequestPreview.payment_reference}</span>
                             <SecondaryButton type="button" onClick={() => setPaymentRequestPreview(null)} stableHeight={34} style={{ borderRadius: 10, fontSize: 11 }}>
                               Cancel review
