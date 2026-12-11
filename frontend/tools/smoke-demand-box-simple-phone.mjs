@@ -1114,8 +1114,11 @@ async function verifyViewport(browser, baseURL, viewport) {
     const buyerConversation = buyerProductCard.locator('[data-gsn-demand-conversations="integrated"]');
     await buyerConversation.waitFor();
     assert(await buyerConversation.locator('[data-gsn-demand-private-replies="true"]').isVisible(), "Buyer Product Chat did not open the complete GSN conversation engine.");
-    const buyerTradeSteps = buyerConversation.locator('[data-gsn-demand-trade-steps="collapsed"]');
-    assert(await buyerTradeSteps.isVisible(), "Buyer Product Chat should keep Trade Records available but collapsed.");
+    assert((await buyerConversation.locator('[data-gsn-demand-trade-steps]').count()) === 0, "An inactive Invoice & Transaction Agreement banner remained in the focused conversation.");
+    const buyerAttachmentButton = buyerConversation.getByRole("button", { name: "Add attachment", exact: true });
+    await buyerAttachmentButton.click();
+    assert(await buyerConversation.getByRole("button", { name: "Invoice & Agreement", exact: true }).isVisible(), "The attachment menu no longer provides Invoice & Agreement access.");
+    await buyerAttachmentButton.click();
     await buyerProductSummary.getByRole("button", { name: "Buy now", exact: true }).click();
     assert(apiCalls.sellerContactGets === 2, "Buy now repeated seller resolution instead of reusing the validated buyer conversation.");
     await buyerConversation.locator('[data-gsn-demand-trade-steps="open"]').waitFor();

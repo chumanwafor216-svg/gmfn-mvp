@@ -1026,6 +1026,7 @@ export default function DemandResponsePanel({
       return;
     }
     setAttachmentsOpen(false);
+    setTradeStepsOpen(true);
     void openProtectedTradeForm();
   }
   async function openIdentityCardAction() {
@@ -1436,6 +1437,15 @@ export default function DemandResponsePanel({
   const matchedPendingTradeConversationNotice = pendingTradeConversationNotices.find(
     (notice) => Number(notice.tradeId) === Number(matchedProtectedTrade?.id || 0)
   ) || null;
+  const showTradeSteps = Boolean(
+    (!focusedPresentation && tradeContextAvailable) ||
+    matchedProtectedTrade?.id ||
+    tradeStepsOpen ||
+    protectedTradeFormOpen ||
+    tradeStateAccess === "uncertain" ||
+    matchedPendingTradeConversationNotice ||
+    tradeConversationRepairNotice
+  );
   const payoutReturnParams = new URLSearchParams({
     return: "demand-trade",
     demand_id: String(requestId),
@@ -3611,7 +3621,7 @@ export default function DemandResponsePanel({
               </div>
             </details>
           ) : null}
-          {tradeContextAvailable ? (
+          {showTradeSteps ? (
             <details
               ref={tradeStepsRef}
               data-gsn-demand-trade-steps={tradeStepsOpen ? "open" : "collapsed"}
