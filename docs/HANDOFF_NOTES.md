@@ -1,6 +1,8 @@
 ## 2026-12-11 - Continuing production recovery after PR #18 and PR #19
 
-### Scoped candidate (isolated clean clone; not deployed)
+### Scoped candidate (PR #20 deployed; physical acceptance outstanding)
+- PR #20 was merged through the protected process as merge commit `76d89f10567fb439d658b29ca43a9410976949b5`. GitHub Actions `Trigger Render Deploy` run `48895820571` deployed the exact frontend commit through Render deploy `dep-dce86oss728c7391ao50`; the workflow verified the public build marker and shell cache policy. The candidate is frontend-only; backend deployment was explicitly skipped (`Backend deploy needed: false`).
+- Production evidence is limited to the protected deployment workflow, static build-marker verification and live shell/cache checks. Authenticated conversation behaviour, physical WhatsApp recipient acceptance and physical phone acceptance remain separate outstanding requirements.
 - Baseline is protected `origin/main` at `6498fca3c19da0e24a0cc9ff7767e0490d895975`. The primary dirty worktree remains untouched. This candidate contains only targeted frontend recovery edits plus this register update; no backend, schema, notification, payment or PWA infrastructure changes are included.
 - Conversation integrity: deployed PR #18 reduced fixed focused chrome from `168px` to `98px`, a measured `70px` budget increase. The prior short fixture still measured a `126px` message thread before and after, so that fixture does not prove more long-thread messages are visible; physical and long-thread acceptance remain required. Compact header, composer, watermark, distinct presentation, attachments, voice and Protected Sales paths are preserved.
 - Corrected visible encoding defects in the shared conversation and DemandBox surfaces, including the emoji trigger, separators, arrows, presence marker, menu labels and payment/Trade Record text. Targeted UTF-8 scanning now reports no known mojibake markers in these two surfaces.
