@@ -1,3 +1,10 @@
+## 2026-12-11 - GSN Shop invite preview keeps the quiet WhatsApp finish
+
+- Corrected the invite-share regression identified from the founder's phone evidence: the current GSN Shop artwork remains the preview image, while static preview metadata now says `Join the GSN marketplace community. Tap the card to open.`
+- Personal/Marketplace WhatsApp fallbacks now send the versioned preview destination only instead of repeating the inviter sentence and raw URL in the message body. Native Web Share also sends the preview URL without a second text caption. Community QR announcement sharing remains unchanged and keeps its policy/code/expiry message.
+- Preview version advanced from `gsn-shop-v3` to `gsn-shop-v4` so WhatsApp requests the updated metadata. This does not revoke or change invite validity and cannot rewrite older WhatsApp messages.
+- Validation passed: `audit:simple-community-invite`, `audit:existing-community-invite-line`, TypeScript/Vite production build, and `git diff --check`. The broader `audit:link-contracts` remains red on its existing unrelated shell, PWA, Shop, and preview-gateway expectations.
+- This batch is frontend-only. No backend, invite route, admission rule, QR policy, production data, or deployment has changed yet.
 ## 2026-12-10 - Prefer covered link previews over raw invite attachments
 
 - The phone retest confirmed that the GSN Shop artwork was correct, but file-first native sharing showed it as a separate image and exposed the full invite URL in the caption.

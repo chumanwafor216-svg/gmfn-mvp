@@ -16,7 +16,7 @@ function firstTruthy(...values: unknown[]): string {
   return "";
 }
 
-const GSN_INVITE_PREVIEW_VERSION = "gsn-shop-v3";
+const GSN_INVITE_PREVIEW_VERSION = "gsn-shop-v4";
 
 function versionedInvitePreviewUrl(rawLink: string): string {
   const direct = safeText(rawLink);
@@ -78,6 +78,13 @@ export function joinInviteSocialPreviewUrl(rawLink: string): string {
   if (!direct) return "";
 
   return versionedInvitePreviewUrl(compactJoinInviteUrl(direct) || direct);
+}
+
+export function joinInvitePreviewOnlyMessage(rawLink: string): string {
+  const direct = safeText(rawLink);
+  if (!direct) return "";
+
+  return joinInviteSocialPreviewUrl(direct) || compactJoinInviteUrl(direct) || direct;
 }
 
 export function compactJoinInviteUrl(rawLink: string): string {

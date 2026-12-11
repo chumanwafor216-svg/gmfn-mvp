@@ -50,13 +50,9 @@ export async function shareJoinInviteWithBillboard(
     : args.text.includes(args.link)
       ? args.text.replace(args.link, previewLink)
       : `${args.text}\n${previewLink}`.trim();
-  const shareCaption = shareText
-    .replace(/https?:\/\/\S+/gi, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
   try {
     if (typeof nav.share === "function") {
-      await nav.share({ title: args.title, text: shareCaption, url: previewLink });
+      await nav.share({ title: args.title, url: previewLink });
       return "link";
     }
 

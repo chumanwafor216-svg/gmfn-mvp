@@ -5,6 +5,7 @@ import { RealLifeMeaningGuide } from "../components/RealLifeMeaningGuide";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import {
   compactJoinInviteUrl,
+  joinInvitePreviewOnlyMessage,
   joinInviteSocialPreviewUrl,
   normalizedJoinInviteUrl,
   personalizedJoinInviteUrl,
@@ -8900,7 +8901,9 @@ export default function MarketplacePage() {
     }
 
     openMarketplaceExternalLink(
-      `https://wa.me/?text=${encodeURIComponent(message)}`,
+      `https://wa.me/?text=${encodeURIComponent(
+        joinInvitePreviewOnlyMessage(personalizedInviteLink)
+      )}`,
       marketplaceJoinLinkMissingMessage
     );
   }

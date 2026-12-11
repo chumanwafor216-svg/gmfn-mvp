@@ -207,7 +207,7 @@ function humanInviteName(value, fallback = "A known GSN member") {
 function fallbackJoinInviteMeta(pathname) {
   return {
     title: "Come and join me on GSN",
-    description: "Open to request access. Approval is required.",
+    description: "Join the GSN marketplace community. Tap the card to open.",
     imageUrl: frontendUrl("/branding/gsn-shop-entrance-approved-poster.jpg"),
     targetUrl: frontendUrl(pathname),
   };
@@ -238,7 +238,7 @@ async function fetchJoinInviteMeta(code, pathname) {
 
   return {
     title,
-    description: "Open to request access. Approval is required.",
+    description: "Join the GSN marketplace community. Tap the card to open.",
     imageUrl: frontendUrl(pathname.replace(/\/$/, "") + "/share-card.png"),
     targetUrl: frontendUrl(pathname),
   };

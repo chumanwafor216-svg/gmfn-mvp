@@ -29,7 +29,10 @@ import {
   buildGsnInviteLinkMessage,
   buildGsnInviteLinkPackage,
 } from "../lib/gsnSnapshotPaper";
-import { normalizedJoinInviteUrl } from "../lib/joinLinks";
+import {
+  joinInvitePreviewOnlyMessage,
+  normalizedJoinInviteUrl,
+} from "../lib/joinLinks";
 
 import { shareJoinInviteWithBillboard } from "../lib/joinInviteShare";
 type FirstCircleContact = {
@@ -2178,7 +2181,7 @@ export default function BuildFirstCirclePage() {
 
     const opened = window.open(
       `https://wa.me/?text=${encodeURIComponent(
-        buildCompactInviteMessageForLink(trustedLink)
+        joinInvitePreviewOnlyMessage(trustedLink)
       )}`,
       "_blank",
       "noopener,noreferrer"
