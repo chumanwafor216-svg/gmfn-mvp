@@ -107,14 +107,14 @@ assertContains(
 
 assertContains(
   "src/pages/LoginPage.tsx",
-  /const LOGIN_SESSION_NOTICE_MS = 12_000;[\s\S]*?setSessionNotice\(null\)[\s\S]*?debugId="login\.session-expired\.dismiss"[\s\S]*?<GsnInstallPrompt[\s\S]*?surface="login"[\s\S]*?autoDismissMs=\{LOGIN_SHORTCUT_REMINDER_MS\}[\s\S]*?dismissible/,
-  "Expired-session guidance and the Login shortcut reminder must be transient and explicitly dismissible without changing sign-in recovery."
+  /(?=[\s\S]*const LOGIN_SESSION_NOTICE_MS = 12_000;)(?=[\s\S]*setSessionNotice\(null\))(?=[\s\S]*debugId="login\.session-expired\.dismiss")(?=[\s\S]*<GsnInstallPrompt[\s\S]*?surface="login"[\s\S]*?collapsedLauncher)/,
+  "Expired-session guidance stays transient while the Login install launcher remains compact and available."
 );
 
 assertContains(
   "src/components/GsnInstallPrompt.tsx",
-  /autoDismissMs\?: number;[\s\S]*?dismissible\?: boolean;[\s\S]*?manualOpen \|\|[\s\S]*?window\.setTimeout\(\(\) => \{[\s\S]*?setVisible\(false\)[\s\S]*?debugId=\{`gsn-install\.\$\{surface\}\.dismiss`\}/,
-  "A transient install reminder must pause while its manual steps are open and provide a stable close action."
+  /(?=[\s\S]*createPortal)(?=[\s\S]*role="dialog")(?=[\s\S]*Add GSN to my phone)(?=[\s\S]*"android")(?=[\s\S]*"iphone")(?=[\s\S]*Maybe later)(?=[\s\S]*data-gsn-install-launcher)/,
+  "The install helper must open a central device-aware dialog while leaving a persistent launcher on the entry page."
 );
 
 assertContains(

@@ -37,12 +37,12 @@ async function runCoverShortcutAndReturningEntry(browser, baseUrl) {
     waitUntil: "domcontentloaded",
   });
   const shortcutLauncher = page.locator(
-    '[data-cta-id="gsn-install.cover.setup"]'
+    '[data-gsn-install-launcher="cover"]'
   );
-  await expect(shortcutLauncher).toContainText("Save GSN on your phone");
+  await expect(shortcutLauncher).toContainText("Keep GSN nearby");
   await shortcutLauncher.click();
-  await expect(page.getByRole("button", { name: "Hide steps" })).toBeVisible();
-  await expect(page.getByText("Open the browser menu.", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-gsn-install-dialog="cover"]')).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add GSN to my phone" })).toBeVisible();
   await page.screenshot({
     path: resolve(screenshotDir, "00-cover-phone-shortcut-steps.png"),
     fullPage: true,
@@ -270,7 +270,7 @@ async function runCreateJourney(browser, baseUrl) {
   );
   await expect(intentGateway).toBeVisible();
   await expect(page.getByText("No invitation needed.", { exact: false })).toHaveCount(0);
-  await expect(page.getByText("Keep GSN nearby", { exact: true })).toHaveCount(0);
+  await expect(page.locator('[data-gsn-install-launcher="welcome"]')).toBeVisible();
   const createButton = intentGateway.locator(
     '[data-cta-id="welcome.gateway.create-community"]'
   );

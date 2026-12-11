@@ -89,10 +89,10 @@ assertContains(
   "Welcome must keep Create Community dominant while exposing only compact Start, Find a community, and Sign In choices."
 );
 
-assertNotContains(
+assertContains(
   "src/pages/WelcomePage.tsx",
-  /GsnInstallPrompt|No invitation needed|surface="welcome"/,
-  "Welcome must not mix phone installation or repeated join explanation into the intent decision."
+  /<GsnInstallPrompt[\s\S]*?surface="welcome"[\s\S]*?collapsedLauncher[\s\S]*?data-welcome-intent-gateway="true"/,
+  "Welcome must keep one compact install launcher above the unchanged intent decision."
 );
 
 assertNotContains(
@@ -127,8 +127,20 @@ assertContains(
 
 assertContains(
   "src/pages/CoverPage.tsx",
-  /<GsnInstallPrompt[\s\S]*?surface=['"]cover['"][\s\S]*?title=['"]Put GSN nearby in 3 steps['"][\s\S]*?collapsedLauncher/,
-  "Cover must keep one persistent, compact phone-shortcut launcher that opens the existing manual steps."
+  /<GsnInstallPrompt[\s\S]*?surface=['"]cover['"][\s\S]*?collapsedLauncher/,
+  "Cover must keep one persistent compact launcher for the shared central install dialog."
+);
+
+assertContains(
+  "src/components/CommunityEntryShell.tsx",
+  /installSurface\?: string[\s\S]*?<GsnInstallPrompt[\s\S]*?surface=\{installSurface\}[\s\S]*?collapsedLauncher/,
+  "Create and Find/Join entry shells must support the same compact top install launcher."
+);
+
+assertContains(
+  "src/pages/JoinEntryPage.tsx",
+  /<GsnInstallPrompt[\s\S]*?surface="invite-join"[\s\S]*?collapsedLauncher/,
+  "Direct invitation entry must keep the shared install launcher without changing the invite route."
 );
 
 assertContains(

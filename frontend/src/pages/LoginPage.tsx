@@ -37,7 +37,6 @@ import { safeAuthenticatedReturnTarget } from "../lib/nav";
 const LOGIN_SESSION_NOTICE_MS = 12_000;
 const BACKGROUND_SESSION_NOTICE =
   "GSN secured your member session when the app left the screen. Sign in again to continue.";
-const LOGIN_SHORTCUT_REMINDER_MS = 10_000;
 
 function pageShell(compact = false): React.CSSProperties {
   return {
@@ -969,6 +968,14 @@ export default function LoginPage() {
             zIndex: 1,
           }}
         >
+          <div style={{ width: innerRailWidth, margin: "0 auto 12px" }}>
+            <GsnInstallPrompt
+              tone="dark"
+              compact={isCompact}
+              surface="login"
+              collapsedLauncher
+            />
+          </div>
           <div
             style={{
               width: innerRailWidth,
@@ -1893,13 +1900,6 @@ export default function LoginPage() {
             </div>
           </form>
 
-          <GsnInstallPrompt
-            tone="dark"
-            compact={isCompact}
-            surface="login"
-            autoDismissMs={LOGIN_SHORTCUT_REMINDER_MS}
-            dismissible
-          />
           </div>
         </div>
       </div>
