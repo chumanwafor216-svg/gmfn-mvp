@@ -11,7 +11,7 @@ from app.db.database import engine
 
 
 PREVIOUS_REVISION = "20261030_market_dir_scale"
-HEAD_REVISION = "20261211_general_chat_safety"
+HEAD_REVISION = "20261211_message_receipts"
 
 
 EXPECTED_TABLES = {
