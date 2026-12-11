@@ -3103,6 +3103,41 @@ export default function BuildFirstCirclePage() {
         </div>
       </section>
 
+      <section style={pageCard()}>
+        <div style={sectionLabel()}>Optional voice introduction</div>
+        <div style={{ marginTop: 8, ...helperText() }}>
+          Record a short introduction to send with the invite. GSN keeps it
+          on this device until you choose to share it; it is not uploaded to
+          GSN or treated as proof of identity.
+        </div>
+        <div style={{ marginTop: 12 }}>
+          <VoiceNoteRecorder
+            value={voiceIntroduction}
+            onChange={setVoiceIntroduction}
+            onRecordingChange={setVoiceIntroductionRecording}
+            maxSeconds={30}
+            disabled={communityDomainInviteActionsDisabled}
+            debugPrefix="build-first-circle.voice-introduction"
+            compact
+            startLabel="Record voice introduction"
+          />
+        </div>
+        <SecondaryButton
+          onClick={() => {
+            void shareVoiceIntroduction();
+          }}
+          disabled={
+            communityDomainInviteActionsDisabled ||
+            !voiceIntroduction ||
+            voiceIntroductionRecording
+          }
+          stableHeight={48}
+          debugId="build-first-circle.share-voice-introduction"
+          style={{ ...compactButtonStyle(false), marginTop: 10 }}
+        >
+          {firstCircleIconText("navigation", "Share invite + voice", 18)}
+        </SecondaryButton>
+      </section>
       {showLegacyFirstCirclePanels ? (
       <>
       <section
@@ -3457,41 +3492,6 @@ export default function BuildFirstCirclePage() {
             {firstCircleIconText("copy", "Copy", 18)}
           </SecondaryButton>
         </div>
-          <div style={{ ...innerCard("#FCFEFF"), marginTop: 14 }}>
-            <div style={sectionLabel()}>Optional voice introduction</div>
-            <div style={{ marginTop: 8, ...helperText() }}>
-              Record a short introduction to send with the invite. GSN keeps it
-              on this device until you choose to share it; it is not uploaded to
-              GSN or treated as proof of identity.
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <VoiceNoteRecorder
-                value={voiceIntroduction}
-                onChange={setVoiceIntroduction}
-                onRecordingChange={setVoiceIntroductionRecording}
-                maxSeconds={30}
-                disabled={communityDomainInviteActionsDisabled}
-                debugPrefix="build-first-circle.voice-introduction"
-                compact
-                startLabel="Record voice introduction"
-              />
-            </div>
-            <SecondaryButton
-              onClick={() => {
-                void shareVoiceIntroduction();
-              }}
-              disabled={
-                communityDomainInviteActionsDisabled ||
-                !voiceIntroduction ||
-                voiceIntroductionRecording
-              }
-              stableHeight={48}
-              debugId="build-first-circle.share-voice-introduction"
-              style={{ ...compactButtonStyle(false), marginTop: 10 }}
-            >
-              {firstCircleIconText("navigation", "Share invite + voice", 18)}
-            </SecondaryButton>
-          </div>
       </section>
       ) : null}
 
