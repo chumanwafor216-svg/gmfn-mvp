@@ -45,6 +45,7 @@ from app.schemas.marketplace_requests import (
     MarketplaceRequestResponseOut,
     MarketplaceRequestResponseReadCreate,
     MarketplaceRequestResponseReadOut,
+    MarketplaceRequestResponsePlaybackOut,
     DemandResponseUnreadRequestOut,
     DemandResponseUnreadSummaryOut,
 )
@@ -273,6 +274,12 @@ async def _add_media(
             delete_demand_media(stored.storage_key)
         raise
 
+def _utc_response_timestamp(value):
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
 def _response_out(
     db: Session,
     row: MarketplaceRequestResponse,
@@ -305,7 +312,13 @@ def _response_out(
         audio_deleted_at=audio.deleted_at if audio else None,
         media_attachments=[_media_out(item) for item in _response_media(db, response_id=int(row.id))],
         created_at=row.created_at,
-        read_at=row.read_at,
+        delivered_at=_utc_response_timestamp(row.delivered_at),
+        read_at=_utc_response_timestamp(row.read_at),
+        recipient_voice_played_at=(
+            _utc_response_timestamp(row.voice_played_at)
+            if int(row.author_user_id) == int(current_user_id)
+            else None
+        ),
         is_unread=(
             int(row.recipient_user_id) == int(current_user_id)
             and row.read_at is None
@@ -587,6 +600,39 @@ def get_response_unread_summary(
 
 
 @router.post(
+    "/responses/{response_id}/voice-played",
+    response_model=MarketplaceRequestResponsePlaybackOut,
+)
+def mark_response_voice_played(
+    response_id: int = ApiPath(..., ge=1),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    response = db.get(MarketplaceRequestResponse, int(response_id))
+    if not response or int(response.recipient_user_id) != int(current_user.id):
+        raise HTTPException(status_code=404, detail="Voice note not found.")
+    _require_request_access(
+        db,
+        request_id=int(response.marketplace_request_id),
+        current_user=current_user,
+    )
+    audio = _response_audio(db, response_id=int(response.id))
+    if not audio or audio.deleted_at is not None:
+        raise HTTPException(status_code=409, detail="This voice note is no longer available.")
+    played_at = response.voice_played_at
+    if played_at is None:
+        played_at = datetime.now(timezone.utc)
+        response.voice_played_at = played_at
+        db.commit()
+    elif played_at.tzinfo is None:
+        played_at = played_at.replace(tzinfo=timezone.utc)
+    return MarketplaceRequestResponsePlaybackOut(
+        response_id=int(response.id),
+        played_at=played_at,
+    )
+
+
+@router.post(
     "/requests/{request_id}/responses/read",
     response_model=MarketplaceRequestResponseReadOut,
 )
@@ -764,6 +810,7 @@ async def create_request_response(
             client_response_id=payload.client_response_id,
             text=response_text,
             show_sender_photo=bool(payload.show_sender_photo),
+            delivered_at=datetime.now(timezone.utc),
         )
         db.add(row)
         db.flush()

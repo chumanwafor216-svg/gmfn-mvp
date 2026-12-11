@@ -860,6 +860,7 @@ def _ensure_product_transaction_private_thread(
         client_response_id=response_key,
         text=initial_text[:1500],
         show_sender_photo=False,
+        delivered_at=datetime.now(timezone.utc),
     )
     db.add(row)
     db.add(

@@ -1,3 +1,11 @@
+## 2026-12-11 - Communication receipts candidate and delivery-channel status
+
+- The isolated current-main candidate adds truthful in-app delivered_at and sender-visible recipient voice playback receipts to the shared Marketplace response contract used by DemandBox and General Chat. Playback is recorded only when the recipient starts the protected audio player; the recipient cannot see the sender-only playback receipt.
+- Added migration gmfn_backend/alembic/versions/20261211_message_receipts.py; the Alembic head is 20261211_message_receipts.
+- Validation passed in the isolated worktree: DemandBox voice/response suite 6/6, General Chat suite 13/13, Web Push and WhatsApp fallback suites 25/25, frontend TypeScript/Vite build (369 modules), repository preflight, Python compilation, and git diff --check.
+- Live public diagnostics remain healthy (/health 200, /system-status 200/database ok). Authenticated live Web Push proof was not performed because the audit requires a founder-provided session token; no token was recorded. A real two-account phone test remains outstanding.
+- WhatsApp queue/provider configuration remains fail-closed and disabled in production until Meta credentials, approved utility template, webhook, consented number and controlled test are completed. Email delivery is not wired.
+- This candidate is local/isolated only. No push, backend migration, frontend deployment, or physical-phone acceptance has been performed for these receipt changes.
 ## 2026-12-11 - GSN Shop invite preview keeps the quiet WhatsApp finish
 
 - Corrected the invite-share regression identified from the founder's phone evidence: the current GSN Shop artwork remains the preview image, while static preview metadata now says `Join the GSN marketplace community. Tap the card to open.`

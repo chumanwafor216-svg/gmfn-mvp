@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { deleteDemandAudio, fetchDemandAudioBlob } from "../lib/api";
 import AudioWavePlayer, { AudioWaveSignal } from "./AudioWavePlayer";
 import { GsnLegacyIcon } from "./GsnLegacyIcon";
@@ -15,6 +15,7 @@ type ProtectedVoiceNotePlayerProps = {
   canDelete?: boolean;
   compact?: boolean;
   onDeleted?: () => void | Promise<void>;
+  onPlaybackStart?: () => void | Promise<void>;
   debugId: string;
   label?: string;
 };
@@ -26,6 +27,7 @@ export default function ProtectedVoiceNotePlayer({
   canDelete = false,
   compact = false,
   onDeleted,
+  onPlaybackStart,
   debugId,
   label = "Voice note",
 }: ProtectedVoiceNotePlayerProps) {
@@ -35,7 +37,12 @@ export default function ProtectedVoiceNotePlayer({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [localDeletedAt, setLocalDeletedAt] = useState("");
   const [error, setError] = useState("");
+  const playbackReceiptSentRef = useRef(false);
   const effectiveDeletedAt = localDeletedAt || String(deletedAt || "");
+
+  useEffect(() => {
+    playbackReceiptSentRef.current = false;
+  }, [attachmentId]);
 
   useEffect(() => {
     return () => {
@@ -172,6 +179,15 @@ export default function ProtectedVoiceNotePlayer({
         durationSeconds={durationSeconds}
         loading={loading}
         onRequestSource={loadAudio}
+        onPlaybackStart={async () => {
+          if (playbackReceiptSentRef.current) return;
+          playbackReceiptSentRef.current = true;
+          try {
+            await onPlaybackStart?.();
+          } catch {
+            playbackReceiptSentRef.current = false;
+          }
+        }}
         onPlaybackError={setError}
         debugId={debugId}
         compact

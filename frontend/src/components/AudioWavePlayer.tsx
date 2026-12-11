@@ -6,6 +6,7 @@ type AudioWavePlayerProps = {
   durationSeconds?: number | null;
   loading?: boolean;
   onRequestSource?: () => void | Promise<void>;
+  onPlaybackStart?: () => void | Promise<void>;
   onPlaybackError?: (message: string) => void;
   debugId: string;
   compact?: boolean;
@@ -78,6 +79,7 @@ export default function AudioWavePlayer({
   durationSeconds,
   loading = false,
   onRequestSource,
+  onPlaybackStart,
   onPlaybackError,
   debugId,
   compact = false,
@@ -176,7 +178,10 @@ export default function AudioWavePlayer({
         onLoadedMetadata={(event) => setMediaDuration(event.currentTarget.duration || 0)}
         onDurationChange={(event) => setMediaDuration(event.currentTarget.duration || 0)}
         onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime || 0)}
-        onPlay={() => setPlaying(true)}
+        onPlay={() => {
+          setPlaying(true);
+          void onPlaybackStart?.();
+        }}
         onPause={() => setPlaying(false)}
         onEnded={() => {
           setPlaying(false);

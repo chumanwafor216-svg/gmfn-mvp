@@ -5749,6 +5749,14 @@ class MarketplaceRequestResponse(Base):
         DateTime(timezone=True),
         nullable=True,
     )
+    delivered_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    voice_played_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
 
 
 class MarketplaceConversationActivity(Base):

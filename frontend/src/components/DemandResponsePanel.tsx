@@ -14,6 +14,7 @@ import {
   listMarketplaceRequestResponses,
   listProtectedTrades,
   markMarketplaceRequestResponsesRead,
+  markMarketplaceRequestResponseVoicePlayed,
   publishMarketplaceConversationActivity,
   safeCopy,
   type MarketplaceRequestResponseItem,
@@ -2949,6 +2950,18 @@ export default function DemandResponsePanel({
                         durationSeconds={row.audio_duration_seconds}
                         deletedAt={row.audio_deleted_at}
                         canDelete={mine}
+                        onPlaybackStart={!mine ? async () => {
+                          const receipt = await markMarketplaceRequestResponseVoicePlayed(Number(row.id));
+                          setRows((current) => {
+                            const next = current.map((item) =>
+                              Number(item.id) === Number(row.id)
+                                ? { ...item, recipient_voice_played_at: receipt.played_at }
+                                : item
+                            );
+                            rowsRef.current = next;
+                            return next;
+                          });
+                        } : undefined}
                         onDeleted={load}
                         compact={focusedPresentation}
                         label="Reply voice note"
@@ -2975,8 +2988,13 @@ export default function DemandResponsePanel({
                     >
                       {row.author_gmfn_id ? <span>{row.author_gmfn_id}</span> : null}
                       {mine ? (
-                        <span data-gsn-message-state={row.read_at ? "read" : "sent"}>
-                          {row.read_at ? "Read" : "Sent"}
+                        <span data-gsn-message-state={row.read_at ? "read" : row.delivered_at ? "delivered" : "sent"}>
+                          {row.read_at ? "Read" : row.delivered_at ? "Delivered" : "Sent"}
+                        </span>
+                      ) : null}
+                      {mine && row.recipient_voice_played_at ? (
+                        <span data-gsn-voice-playback-receipt="true" title="The recipient started playing this voice note in GSN.">
+                          Voice played
                         </span>
                       ) : null}
                       <time dateTime={row.created_at}>{messageTime(row.created_at)}</time>

@@ -10765,7 +10765,9 @@ export type MarketplaceRequestResponseItem = {
   audio_deleted_at?: string | null;
   media_attachments?: MarketplaceRequestAttachmentItem[];
   created_at: string;
+  delivered_at?: string | null;
   read_at?: string | null;
+  recipient_voice_played_at?: string | null;
   is_unread?: boolean;
   is_mine?: boolean;
 };
@@ -10799,6 +10801,15 @@ export async function markMarketplaceRequestResponsesRead(
     `/demand-box/requests/${encodeURIComponent(String(requestId))}/responses/read`,
     "POST",
     peerUserId ? { peer_user_id: peerUserId } : {},
+  );
+}
+
+export async function markMarketplaceRequestResponseVoicePlayed(
+  responseId: number,
+): Promise<{ response_id: number; played_at: string }> {
+  return httpJson(
+    "/demand-box/responses/" + encodeURIComponent(String(responseId)) + "/voice-played",
+    "POST",
   );
 }
 
