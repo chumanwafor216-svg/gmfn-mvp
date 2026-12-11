@@ -2,6 +2,7 @@ import { joinInviteSocialPreviewUrl } from "./joinLinks";
 
 export type JoinInviteShareResult =
   | "billboard"
+  | "voice"
   | "link"
   | "unsupported"
   | "cancelled";
@@ -10,6 +11,7 @@ type JoinInviteShareArgs = {
   link: string;
   text: string;
   title: string;
+  voiceFile?: File | null;
 };
 
 const GSN_SHOP_INVITE_POSTER_URL =
@@ -51,6 +53,18 @@ export async function shareJoinInviteWithBillboard(
       ? args.text.replace(args.link, previewLink)
       : `${args.text}\n${previewLink}`.trim();
   try {
+    if (
+      args.voiceFile &&
+      typeof nav.share === "function" &&
+      typeof nav.canShare === "function"
+    ) {
+      const files = billboard ? [billboard, args.voiceFile] : [args.voiceFile];
+      if (nav.canShare({ files })) {
+        await nav.share({ title: args.title, text: shareText, files });
+        return "voice";
+      }
+    }
+
     if (typeof nav.share === "function") {
       await nav.share({ title: args.title, url: previewLink });
       return "link";
