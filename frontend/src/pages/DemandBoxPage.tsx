@@ -3160,22 +3160,14 @@ export default function DemandBoxPage() {
                     boxShadow: "0 8px 18px rgba(15,23,42,0.08)",
                   }}
                 >
-                  {conversationFocused ? (
-                    <img
-                      src="/gsn-app-icon-192.png"
-                      alt="GSN"
-                      style={{ width: 34, height: 34, objectFit: "contain", borderRadius: 999 }}
-                    />
-                  ) : (
-                    <GsnLegacyIcon
-                      name={
-                        fromAskCommunity
-                          ? "community"
-                          : demandCategoryChoice(row?.category).icon
-                      }
-                      size={27}
-                    />
-                  )}
+                  <GsnLegacyIcon
+                    name={
+                      fromAskCommunity
+                        ? "community"
+                        : demandCategoryChoice(row?.category).icon
+                    }
+                    size={27}
+                  />
                 </span>
               </div>
 
