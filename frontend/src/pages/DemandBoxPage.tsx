@@ -3805,20 +3805,6 @@ export default function DemandBoxPage() {
                 data-gsn-demand-conversation-request-id={rowId}
                 style={{
                   padding: isCompact ? "0 12px 12px" : "0 12px 12px",
-                  ...(conversationFocused
-                    ? {
-                        display: "flex",
-                        flexDirection: "column",
-                        minHeight: 0,
-                        height: "min(68dvh, 760px)",
-                        overflow: "hidden",
-                        WebkitOverflowScrolling: "touch",
-                        touchAction: "pan-y",
-                        overscrollBehavior: "contain",
-                        scrollbarGutter: "stable",
-                        paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))",
-                      }
-                    : {}),
                 }}
               >
                 <DemandResponsePanel
@@ -3852,6 +3838,7 @@ export default function DemandBoxPage() {
                     originSource: row?.commercial_intent?.origin_source,
                   }}
                   presentationMode={conversationFocused ? "focused" : undefined}
+                  conversationScrollMode="page"
                   openTradeRecords={focusedTradeRequestId === rowId}
                   onUnreadChanged={refreshUnreadSummary}
                 />

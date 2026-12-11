@@ -112,6 +112,7 @@ type DemandResponsePanelProps = {
   compact?: boolean;
   embedded?: boolean;
   presentationMode?: "commercial" | "focused";
+  conversationScrollMode?: "bounded" | "page";
   onPresenceChange?: (status: "typing" | "in_chat" | "offline" | "unavailable") => void;
   communityId?: number;
   preferredRecipientUserId?: number;
@@ -509,6 +510,7 @@ export default function DemandResponsePanel({
   compact = false,
   embedded = false,
   presentationMode = "commercial",
+  conversationScrollMode = "bounded",
   onPresenceChange,
   communityId = 0,
   preferredRecipientUserId = 0,
@@ -581,6 +583,8 @@ export default function DemandResponsePanel({
     "loading" | "available" | "unavailable"
   >("loading");
   const threadRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLDivElement | null>(null);
+  const scrollOwnerRef = useRef<HTMLElement | null>(null);
   const tradeStepsRef = useRef<HTMLDetailsElement | null>(null);
   const tradeDocumentRef = useRef<HTMLDetailsElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -597,6 +601,7 @@ export default function DemandResponsePanel({
   const sendingPaymentDetailsRef = useRef(false);
   const sharingTradeRecordRef = useRef(false);
   const currentUserId = Number(currentUser?.id || currentUser?.user_id || 0);
+  const pageScrollMode = conversationScrollMode === "page";
   const canSharePhoto = Boolean(String(currentUser?.profile_image_url || "").trim());
 
   function normalizedRows(result: any): MarketplaceRequestResponseItem[] {
@@ -2184,25 +2189,92 @@ export default function DemandResponsePanel({
       setRepairingTradeConversationNotice("");
     }
   }
+  function resolveConversationScrollOwner(thread: HTMLElement): HTMLElement | null {
+    if (!pageScrollMode || typeof window === "undefined") return thread;
+
+    let node = thread.parentElement;
+    while (node && node !== document.body && node !== document.documentElement) {
+      const style = window.getComputedStyle(node);
+      const overflowY = `${style.overflowY || ""} ${style.overflow || ""}`;
+      if (/(auto|scroll|overlay)/.test(overflowY) && node.scrollHeight > node.clientHeight + 8) {
+        return node;
+      }
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  function updateConversationScrollPosition() {
+    const thread = threadRef.current;
+    if (!thread) return;
+
+    const owner = scrollOwnerRef.current || resolveConversationScrollOwner(thread);
+    if (!pageScrollMode || owner === thread) {
+      stickToLatestRef.current = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 48;
+    } else if (owner) {
+      const ownerRect = owner.getBoundingClientRect();
+      const endElement = composerRef.current || thread;
+      const endRect = endElement.getBoundingClientRect();
+      const endOffset = endRect.bottom - ownerRect.top + owner.scrollTop;
+      stickToLatestRef.current = endOffset - owner.scrollTop - owner.clientHeight < 48;
+    } else {
+      const endElement = composerRef.current || thread;
+      const endRect = endElement.getBoundingClientRect();
+      stickToLatestRef.current = endRect.bottom - window.scrollY - window.innerHeight < 48;
+    }
+
+    if (stickToLatestRef.current && newMessageCount) setNewMessageCount(0);
+  }
+
   function scrollToLatest() {
     const thread = threadRef.current;
     if (!thread) return;
-    thread.scrollTop = thread.scrollHeight;
+
+    const owner = scrollOwnerRef.current || resolveConversationScrollOwner(thread);
+    if (!pageScrollMode || owner === thread) {
+      thread.scrollTop = thread.scrollHeight;
+    } else {
+      const endElement = composerRef.current || thread;
+      const endRect = endElement.getBoundingClientRect();
+      if (owner) {
+        const ownerRect = owner.getBoundingClientRect();
+        const targetTop = endRect.bottom - ownerRect.top + owner.scrollTop - owner.clientHeight;
+        owner.scrollTo({ top: Math.max(0, Math.round(targetTop)), behavior: "auto" });
+      } else {
+        window.scrollTo({ top: Math.max(0, Math.round(endRect.bottom + window.scrollY - window.innerHeight)), behavior: "auto" });
+      }
+    }
     stickToLatestRef.current = true;
     setNewMessageCount(0);
   }
 
   useEffect(() => {
-    if (loading || !threadRef.current) return;
+    if (!threadRef.current) return;
+    const thread = threadRef.current;
+    const owner = resolveConversationScrollOwner(thread);
+    scrollOwnerRef.current = owner;
+    const scrollTarget: HTMLElement | Window = owner || window;
+    const handleScroll = () => updateConversationScrollPosition();
+    scrollTarget.addEventListener("scroll", handleScroll, { passive: true });
+    handleScroll();
+
+    if (loading) {
+      return () => scrollTarget.removeEventListener("scroll", handleScroll);
+    }
     const threadKey = `${requestId}:${activePeerUserId}`;
     const openingThread = openedThreadRef.current !== threadKey;
     openedThreadRef.current = threadKey;
-    if (!openingThread && !stickToLatestRef.current) return;
+    if (!openingThread && !stickToLatestRef.current) {
+      return () => scrollTarget.removeEventListener("scroll", handleScroll);
+    }
     const frame = window.requestAnimationFrame(() => {
       scrollToLatest();
     });
-    return () => window.cancelAnimationFrame(frame);
-  }, [activePeerUserId, loading, requestId, visibleRows.length]);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      scrollTarget.removeEventListener("scroll", handleScroll);
+    };
+  }, [activePeerUserId, conversationScrollMode, loading, requestId, visibleRows.length]);
 
   useEffect(() => {
     if (!activePeerUserId || !visibleRows.some((row) => row.is_unread)) return;
@@ -2317,11 +2389,11 @@ export default function DemandResponsePanel({
               : "#FFFFFF",
         boxShadow: embedded ? "none" : compact ? "0 10px 24px rgba(15,55,95,0.10)" : undefined,
         position: focusedPresentation ? "relative" : undefined,
-        overflow: focusedPresentation ? "hidden" : undefined,
-        display: focusedPresentation ? "flex" : "grid",
-        flexDirection: focusedPresentation ? "column" : undefined,
-        minHeight: focusedPresentation ? 0 : undefined,
-        height: focusedPresentation ? "100%" : undefined,
+        overflow: focusedPresentation && !pageScrollMode ? "hidden" : undefined,
+        display: focusedPresentation && !pageScrollMode ? "flex" : "grid",
+        flexDirection: focusedPresentation && !pageScrollMode ? "column" : undefined,
+        minHeight: focusedPresentation && !pageScrollMode ? 0 : undefined,
+        height: focusedPresentation && !pageScrollMode ? "100%" : undefined,
         gap: focusedPresentation ? 0 : embedded ? 9 : 12,
       }}
     >
@@ -2604,12 +2676,6 @@ export default function DemandResponsePanel({
         <div
           ref={threadRef}
           data-gsn-demand-conversation="whatsapp-like"
-          onScroll={(event) => {
-            const element = event.currentTarget;
-            stickToLatestRef.current =
-              element.scrollHeight - element.scrollTop - element.clientHeight < 48;
-            if (stickToLatestRef.current && newMessageCount) setNewMessageCount(0);
-          }}
           aria-label={
             selectedParticipant
               ? `Private conversation with ${selectedParticipant.name}`
@@ -2619,13 +2685,13 @@ export default function DemandResponsePanel({
             position: "relative",
             isolation: "isolate",
             maxHeight: focusedPresentation || (embedded && compact) ? "none" : compact ? 420 : 520,
-            minHeight: focusedPresentation ? 0 : undefined,
+            minHeight: focusedPresentation && !pageScrollMode ? 0 : undefined,
             minWidth: 0,
-            flex: focusedPresentation ? "1 1 auto" : undefined,
-            overflowY: focusedPresentation ? "auto" : embedded && compact ? "visible" : "auto",
+            flex: focusedPresentation && !pageScrollMode ? "1 1 auto" : undefined,
+            overflowY: pageScrollMode ? "visible" : focusedPresentation ? "auto" : embedded && compact ? "visible" : "auto",
             WebkitOverflowScrolling: "touch",
             touchAction: "pan-y",
-            overscrollBehavior: "contain",
+            overscrollBehavior: pageScrollMode ? "auto" : "contain",
             padding: embedded && compact ? "10px 0" : compact ? "14px 10px" : 14,
             borderRadius: focusedPresentation || (embedded && compact) ? 0 : 18,
             border: focusedPresentation || (embedded && compact) ? "none" : "1px solid rgba(42,91,68,0.15)",
@@ -2637,7 +2703,7 @@ export default function DemandResponsePanel({
             backgroundSize: "56px 56px",
             display: "grid",
             gap: 7,
-            scrollbarGutter: "stable",
+            scrollbarGutter: pageScrollMode ? undefined : "stable",
           }}
         >
           {embedded && compact ? null : <GsnFaintWatermarkField variant="panel" />}
@@ -2972,6 +3038,7 @@ export default function DemandResponsePanel({
       ) : conversationAccess === "available" && (!isOwner || participantThreads.length === 0 || selectedParticipant) ? (
         <div
           data-gsn-demand-reply-composer="true"
+          ref={composerRef}
           style={{
             padding: focusedPresentation ? "6px 8px calc(6px + env(safe-area-inset-bottom, 0px))" : compact ? 6 : 8,
             borderRadius: focusedPresentation ? 0 : 18,
