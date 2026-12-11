@@ -128,7 +128,7 @@ requireMarker(
 
 requireMarker(
   rootInstructions,
-  "## CRDAP 2.0 decision assurance boundary",
+  "## CRDAP 2.0-R1 decision assurance boundary",
   "root CRDAP decision-assurance boundary"
 );
 requireMarker(
@@ -143,7 +143,7 @@ requireMarker(
 );
 requireMarker(
   engineeringStandard,
-  "## 2.2 CRDAP 2.0 decision assurance extension",
+  "## 2.2 CRDAP 2.0-R1 decision assurance extension",
   "Protocol 16 CRDAP extension"
 );
 for (const marker of [
@@ -162,7 +162,7 @@ for (const marker of [
 }
 requireMarker(
   productionPolishStandard,
-  "CRDAP 2.0 extends Protocol 16",
+  "CRDAP 2.0-R1, as implemented for GSN by Protocol 16",
   "Production Polish Standard CRDAP cross-reference"
 );
 const instructionFiles = findInstructionFiles(repositoryRoot);

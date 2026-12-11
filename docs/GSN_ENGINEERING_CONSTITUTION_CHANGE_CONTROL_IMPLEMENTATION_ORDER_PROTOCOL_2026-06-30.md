@@ -127,10 +127,14 @@ Every implementation report must identify:
 - regression tests and checks performed;
 - production behaviour verified; and
 - outstanding limitations.
-## 2.2 CRDAP 2.0 decision assurance extension
+## 2.2 CRDAP 2.0-R1 decision assurance extension
 
-Protocol 16 is the existing GSN-specific implementation of the universal
-Critical Reasoning, Decision Assurance and Anticipation Protocol (CRDAP 2.0).
+The authoritative CRDAP 2.0-R1 constitution is maintained in the global Codex
+instructions and is dated 11 December 2026. Protocol 16 is the existing
+GSN-specific implementation of that constitution. It preserves the existing
+Critical Reasoning, Decision Assurance and Anticipation Protocol (CRDAP 2.0)
+controls rather than creating a parallel engineering constitution or preflight
+engine.
 It preserves the existing constitutional, architectural, security, privacy,
 commercial, production, and operational safeguards. It does not create a
 parallel engineering constitution or preflight engine.
@@ -218,6 +222,26 @@ Evidence must come from actual activities, experiments, transactions, user
 scenarios, failure cases, or verified live outcomes appropriate to the claim.
 Blockers, uncertainty, limitations, and unapproved decisions must remain
 visible until resolved or explicitly accepted.
+### Outcome and institutional accountability
+
+For consequential decisions, apply the R1 emphasis on sustainable institutional
+outcomes without creating a separate reporting system. Where relevant, the
+existing assurance declaration and handoff record must also identify:
+
+- material resource, time, attention, affordability, and opportunity-cost
+  constraints;
+- independent validation signals, including usage, retention, rejection,
+  abandonment, dissatisfaction, willingness to pay, revenue, or profitability;
+- founder-dependency, delegation, continuity, accessibility, and operational
+  resilience risks; and
+- expected outcomes, review conditions, and the comparison between expected and
+  actual results.
+
+These observations must be evidence-based and proportionate. They must not be
+used to infer sensitive personal traits, collect private personal information in
+repository governance, or treat encouragement, authority, registration, or
+social approval as proof of commercial or operational success.
+
 ## 2.3 Fresh-session behavioral validation programme
 
 A fresh Codex session or isolated delegated agent must be tested without
