@@ -219,6 +219,7 @@ export default function FindCommunityJoinPage() {
       backLabel="Back to welcome"
       exitLabel={null}
       compactHeader
+      installSurface="find-community"
     >
       <div style={{ display: "grid", gap: 16 }} data-gsn-search-join="true">
         {notice ? <EntryNotice tone={notice.tone}>{notice.text}</EntryNotice> : null}

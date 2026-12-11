@@ -4,6 +4,7 @@ import {
   EntryActionButton,
   EntryBackLink,
 } from "../components/EntryControls";
+import GsnInstallPrompt from "../components/GsnInstallPrompt";
 import { GsnRealisticIcon, type Gsn3DIconKey } from "../components/GsnRealisticIcon";
 import { getAccessToken } from "../lib/api";
 import { APP_ROUTES } from "../lib/appRoutes";
@@ -263,6 +264,12 @@ export default function WelcomePage() {
           }}
         />
         <div style={{ display: "grid", gap: 14, position: "relative", zIndex: 1 }}>
+          <GsnInstallPrompt
+            tone="dark"
+            compact={isCompact}
+            surface="welcome"
+            collapsedLauncher
+          />
           <div
             style={{
               display: "grid",

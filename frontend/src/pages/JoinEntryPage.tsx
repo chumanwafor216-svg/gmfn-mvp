@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { QRCodeSVG } from "qrcode.react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { EntryBackLink } from "../components/EntryControls";
+import GsnInstallPrompt from "../components/GsnInstallPrompt";
 import GSNBrandMark from "../components/GSNBrandMark";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import { GsnRealisticIcon } from "../components/GsnRealisticIcon";
@@ -2783,6 +2784,14 @@ export default function JoinEntryPage() {
       }}
     >
       <div style={{ width: "100%", maxWidth: 1120, margin: "0 auto", boxSizing: "border-box" }}>
+        <div style={{ width: "min(100%, 620px)", margin: "0 auto 12px" }}>
+          <GsnInstallPrompt
+            tone="dark"
+            compact={isCompact}
+            surface="invite-join"
+            collapsedLauncher
+          />
+        </div>
         <div
           style={{
             borderRadius: 26,

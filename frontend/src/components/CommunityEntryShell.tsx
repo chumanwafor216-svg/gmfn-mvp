@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import GsnInstallPrompt from "./GsnInstallPrompt";
 import OriginLink from "./OriginLink";
 import { EntryBackLink } from "./EntryControls";
 import {
@@ -50,6 +51,7 @@ export function CommunityEntryShell({
   exitLabel = "Back to GSN entry",
   exitTo = "/cover",
   compactHeader = false,
+  installSurface,
   children,
 }: {
   eyebrow: string;
@@ -60,6 +62,7 @@ export function CommunityEntryShell({
   exitLabel?: string | null;
   exitTo?: string;
   compactHeader?: boolean;
+  installSurface?: string;
   children: ReactNode;
 }) {
   return (
@@ -73,6 +76,16 @@ export function CommunityEntryShell({
       }}
     >
       <div style={{ width: "min(100%, 620px)", margin: "0 auto" }}>
+        {installSurface ? (
+          <div style={{ marginBottom: 12 }}>
+            <GsnInstallPrompt
+              tone="light"
+              compact
+              surface={installSurface}
+              collapsedLauncher
+            />
+          </div>
+        ) : null}
         {backTo ? (
           <div style={{ display: "flex", marginBottom: 12 }}>
             <EntryBackLink to={backTo} label={backLabel} />
