@@ -33,8 +33,9 @@ infrastructure to be reused; changes genuinely required; existing functionality
 at risk; and verification and regression plan. Visual polish, a successful build,
 or a focused route audit cannot by itself prove functional or production
 readiness.
-CRDAP 2.0 extends Protocol 16 for consequential polish and route-readiness
-decisions. Where a change is material or difficult to reverse, the declaration
+CRDAP 2.0-R1, as implemented for GSN by Protocol 16, extends the existing
+assurance boundary for consequential polish and route-readiness decisions.
+Where a change is material or difficult to reverse, the declaration
 must include the actual outcome, strongest objection, alternatives, commercial
 and affordability effects, accessibility, security and privacy, compatibility,
 dependencies, future requirements, technical debt, preventive measures,
