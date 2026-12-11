@@ -622,8 +622,9 @@ def test_public_join_invite_preview_reports_ready_invite(client):
     assert data["valid"] is True
     assert data["status"] == "ready"
     assert data["community_name"] == "Aberdeen City ICA"
-    assert data["invite_id"] == 1
-    assert data["invited_by_user_id"] == 1
+    assert "invite_id" not in data
+    assert "community_id" not in data
+    assert "invited_by_user_id" not in data
     assert data["invited_by_display"] == "A GSN member"
     assert "invited_by_email" not in data
 
@@ -654,7 +655,9 @@ def test_public_join_invite_preview_uses_safe_inviter_display_without_contact(cl
 
     assert res.status_code == 200, res.text
     data = res.json()
-    assert data["invited_by_user_id"] == 1
+    assert "invite_id" not in data
+    assert "community_id" not in data
+    assert "invited_by_user_id" not in data
     assert data["invited_by_display"] == "Pastor Ada"
     assert "admin@example.com" not in json.dumps(data)
 

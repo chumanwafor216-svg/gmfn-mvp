@@ -4,6 +4,7 @@ import json
 import os
 import secrets
 import hashlib
+from functools import wraps
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, List, Optional
@@ -834,6 +835,29 @@ def _invite_preview_payload(
         **visual_payload,
     }
 
+
+
+def _public_join_invite_preview_response(handler):
+    @wraps(handler)
+    def wrapped(*args, **kwargs):
+        payload = handler(*args, **kwargs)
+        if not isinstance(payload, dict):
+            return payload
+        return {
+            key: value
+            for key, value in payload.items()
+            if key
+            not in {
+                "invite_id",
+                "community_id",
+                "invited_by_user_id",
+                "community_domain_id",
+                "shop_id",
+                "product_id",
+            }
+        }
+
+    return wrapped
 
 def _require_clan_admin(clan_ctx: tuple) -> tuple:
     clan, membership, current_user = clan_ctx
@@ -4852,6 +4876,7 @@ def get_invite_link(
 
 
 @router.get("/join-invite/preview", response_model=dict[str, Any])
+@_public_join_invite_preview_response
 def preview_join_invite(
     code: str,
     community_code: Optional[str] = None,

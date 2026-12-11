@@ -1,5 +1,6 @@
 import {
   canonicalPublicFrontendUrl,
+  publicApiUrl,
   publicFrontendOrigin,
   shareablePublicFrontendUrl,
 } from "./publicLinks";
@@ -16,20 +17,7 @@ function firstTruthy(...values: unknown[]): string {
   return "";
 }
 
-const GSN_INVITE_PREVIEW_VERSION = "gsn-shop-v4";
 
-function versionedInvitePreviewUrl(rawLink: string): string {
-  const direct = safeText(rawLink);
-  if (!direct) return "";
-
-  try {
-    const url = new URL(direct, publicFrontendOrigin());
-    url.searchParams.set("gsn_preview", GSN_INVITE_PREVIEW_VERSION);
-    return url.toString();
-  } catch {
-    return direct;
-  }
-}
 
 export function inviteCodeFromLink(rawLink: string): string {
   const direct = safeText(rawLink);
@@ -77,7 +65,8 @@ export function joinInviteSocialPreviewUrl(rawLink: string): string {
   const direct = safeText(rawLink);
   if (!direct) return "";
 
-  return versionedInvitePreviewUrl(compactJoinInviteUrl(direct) || direct);
+  const code = inviteCodeFromLink(direct);
+  return publicApiUrl(`/share/join/${encodeURIComponent(code)}`);
 }
 
 export function joinInvitePreviewOnlyMessage(rawLink: string): string {
