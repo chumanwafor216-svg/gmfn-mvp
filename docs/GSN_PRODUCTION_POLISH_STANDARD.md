@@ -33,6 +33,14 @@ infrastructure to be reused; changes genuinely required; existing functionality
 at risk; and verification and regression plan. Visual polish, a successful build,
 or a focused route audit cannot by itself prove functional or production
 readiness.
+CRDAP 2.0 extends Protocol 16 for consequential polish and route-readiness
+decisions. Where a change is material or difficult to reverse, the declaration
+must include the actual outcome, strongest objection, alternatives, commercial
+and affordability effects, accessibility, security and privacy, compatibility,
+dependencies, future requirements, technical debt, preventive measures,
+evidence-generation plan, approval boundary, failure scenarios, and remaining
+uncertainty. Routine reversible polish may remain proportionate, but it must
+still preserve the existing investigation and evidence boundary.
 ## External Design Signals
 
 Use these references as direction, not as a mandate to copy another product:
