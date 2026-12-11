@@ -309,7 +309,6 @@ async def _spotlight_commercial_reconciliation_loop() -> None:
         await asyncio.sleep(60)
 
 
-@asynccontextmanager
 def _dispatch_due_whatsapp_fallbacks_once() -> None:
     db: Session = SessionLocal()
     try:
@@ -402,6 +401,7 @@ async def lifespan(app: FastAPI):
         "reconciliation_task",
         "spotlight_retention_task",
         "spotlight_commercial_reconciliation_task",
+        "whatsapp_fallback_task",
     ):
         task = getattr(app.state, task_name, None)
         if task is not None:

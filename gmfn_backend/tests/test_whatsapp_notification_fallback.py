@@ -571,3 +571,88 @@ def test_worker_crash_after_claim_is_recovered(monkeypatch):
         assert delivery.attempt_count == 2
     finally:
         restarted_db.close()
+
+def test_serious_policy_excludes_routine_and_chat_request_notifications():
+    db = SessionLocal()
+    try:
+        _seed_opted_in_user(db)
+        serious = create_notification(
+            db,
+            user_id=1,
+            kind="approval_request",
+            title="Membership approval needed",
+            message="A membership request needs your review.",
+            action_url="/app/community/approvals",
+            action_label="Review request",
+        )
+        create_notification(
+            db,
+            user_id=1,
+            kind="demand_posted",
+            title="New demand",
+            message="A new demand was posted.",
+            action_url="/app/marketplace/demand-box",
+            action_label="Open DemandBox",
+        )
+        create_notification(
+            db,
+            user_id=1,
+            kind="direct_chat_request",
+            title="Chat request",
+            message="A member wants to chat.",
+            action_url="/app/chat",
+            action_label="Review request",
+        )
+        deliveries = db.query(WhatsAppNotificationDelivery).all()
+        assert len(deliveries) == 1
+        assert deliveries[0].notification_id == serious.id
+    finally:
+        db.close()
+
+
+def test_template_uses_generic_gsn_message(monkeypatch):
+    monkeypatch.setenv("GSN_PUBLIC_APP_URL", "https://gsn.example")
+    from app.services.whatsapp_notification_service import _template_payload
+
+    db = SessionLocal()
+    try:
+        _seed_opted_in_user(db)
+        notification = _create_demand_notification(db)
+        payload = _template_payload(notification, "+447700900123")
+        parameters = payload["template"]["components"][0]["parameters"]
+        assert [item["text"] for item in parameters] == [
+            "You have a message on GSN.",
+            "Open GSN to read it.",
+            "https://gsn.example/app/marketplace/demand-box?demand_id=42",
+        ]
+    finally:
+        db.close()
+
+
+def test_worker_backfills_serious_unread_notification(monkeypatch):
+    monkeypatch.setenv("GSN_WHATSAPP_FALLBACK_DELAY_SECONDS", "0")
+    db = SessionLocal()
+    try:
+        _seed_opted_in_user(db)
+        settings = db.query(UserSettings).filter(UserSettings.user_id == 1).one()
+        settings.whatsapp_alerts_enabled = False
+        db.commit()
+        notification = create_notification(
+            db,
+            user_id=1,
+            kind="approval_request",
+            title="Membership approval needed",
+            message="A membership request needs your review.",
+            action_url="/app/community/approvals",
+            action_label="Review request",
+        )
+        settings.whatsapp_alerts_enabled = True
+        db.commit()
+        assert db.query(WhatsAppNotificationDelivery).count() == 0
+        result = dispatch_due_whatsapp_fallbacks(db)
+        assert result["skipped"] == 1
+        assert db.query(WhatsAppNotificationDelivery).filter(
+            WhatsAppNotificationDelivery.notification_id == notification.id,
+        ).count() == 1
+    finally:
+        db.close()

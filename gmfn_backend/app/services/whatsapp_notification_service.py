@@ -16,14 +16,45 @@ from sqlalchemy.orm import Session
 from app.db.models import User, UserSettings
 from app.db.notification_models import Notification, WhatsAppNotificationDelivery
 
-WHATSAPP_FALLBACK_NOTIFICATION_KINDS = frozenset(
+WHATSAPP_SERIOUS_NOTIFICATION_KINDS = frozenset(
     {
+        "activation",
+        "approval_rejected",
+        "approval_request",
+        "approval_success",
+        "community.meeting_reminder",
+        "community_confirmation.outcome_updated",
+        "community_confirmation.request_expired",
+        "community_confirmation.request_to_respond",
+        "community_member_witness.outcome_updated",
+        "community_member_witness.request_to_respond",
+        "community_verification.request_confirmation",
         "demand_response",
         "demand_tagged",
-        "public_discovery_guest_enquiry",
         "direct_chat_message",
+        "guarantor.request",
+        "loan.repaid",
+        "loan_repayment",
+        "member_credit_internal",
+        "opportunity_relay.offer",
+        "pipeline_credit_topup",
+        "pool.deposit_confirmed",
+        "pool_contribution",
+        "participant_rosca.invitation",
+        "public_discovery_guest_enquiry",
+        "rosca.contribution_confirmed",
+        "rosca.cycle_started",
+        "rosca.payout_recorded",
+        "rosca.round_ready",
+        "support_case.admin_attachment",
+        "support_case.admin_reply",
+        "support_case.opened",
+        "support_case.status_updated",
+        "trust.region-review",
+        "trust.verification-results",
     }
 )
+WHATSAPP_FALLBACK_NOTIFICATION_KINDS = WHATSAPP_SERIOUS_NOTIFICATION_KINDS
 WHATSAPP_QUEUED = "queued"
 WHATSAPP_SENDING = "sending"
 WHATSAPP_SENT = "sent"
@@ -54,7 +85,7 @@ def _env(name: str) -> str:
 
 
 def whatsapp_fallback_kind(kind: Any) -> bool:
-    return str(kind or "").strip().lower() in WHATSAPP_FALLBACK_NOTIFICATION_KINDS
+    return str(kind or "").strip().lower() in WHATSAPP_SERIOUS_NOTIFICATION_KINDS
 
 
 def whatsapp_fallback_delay_seconds() -> int:
@@ -240,20 +271,24 @@ def enqueue_whatsapp_fallback_for_notification(
 def enqueue_whatsapp_fallbacks_for_unread_notifications(
     db: Session,
     *,
-    user_id: int,
+    user_id: Optional[int] = None,
     limit: int = 50,
 ) -> int:
-    notifications = (
+    query = (
         db.query(Notification)
+        .join(User, User.id == Notification.user_id)
+        .join(UserSettings, UserSettings.user_id == Notification.user_id)
         .filter(
-            Notification.user_id == int(user_id),
             Notification.is_read.is_(False),
-            Notification.kind.in_(tuple(WHATSAPP_FALLBACK_NOTIFICATION_KINDS)),
+            Notification.kind.in_(tuple(WHATSAPP_SERIOUS_NOTIFICATION_KINDS)),
+            User.phone_verified_at.isnot(None),
+            User.phone_e164.isnot(None),
+            UserSettings.whatsapp_alerts_enabled.is_(True),
         )
-        .order_by(Notification.created_at.asc())
-        .limit(max(1, min(int(limit), 200)))
-        .all()
     )
+    if user_id is not None:
+        query = query.filter(Notification.user_id == int(user_id))
+    notifications = query.order_by(Notification.created_at.asc()).limit(max(1, min(int(limit), 200))).all()
     created = 0
     for notification in notifications:
         before = db.query(WhatsAppNotificationDelivery).filter(
@@ -278,8 +313,8 @@ def _template_payload(notification: Notification, phone: str) -> Dict[str, Any]:
                 {
                     "type": "body",
                     "parameters": [
-                        {"type": "text", "text": str(notification.title)[:120]},
-                        {"type": "text", "text": str(notification.message)[:600]},
+                        {"type": "text", "text": "You have a message on GSN."},
+                        {"type": "text", "text": "Open GSN to read it."},
                         {"type": "text", "text": _absolute_action_url(notification)[:800]},
                     ],
                 }
@@ -335,6 +370,7 @@ def _next_retry(now: datetime, attempt_count: int) -> datetime:
 def dispatch_due_whatsapp_fallbacks(db: Session, *, limit: int = 50) -> Dict[str, int]:
     """Send due fallbacks without delaying the request that created the notification."""
 
+    enqueue_whatsapp_fallbacks_for_unread_notifications(db, limit=limit)
     now = _now_utc()
     rows = (
         db.query(WhatsAppNotificationDelivery)
