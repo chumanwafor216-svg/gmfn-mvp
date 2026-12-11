@@ -37,6 +37,7 @@ const ignoredDirectoryNames = new Set([
   "venv",
 ]);
 
+const instructionFileNames = new Set(["AGENTS.md", "AGENTS.override.md"]);
 function readRepositoryFile(relativePath) {
   const absolutePath = join(repositoryRoot, relativePath);
   if (!existsSync(absolutePath)) {
@@ -58,7 +59,7 @@ function findInstructionFiles(directoryPath, results = []) {
     if (entry.isDirectory() && ignoredDirectoryNames.has(entry.name)) continue;
 
     const entryPath = join(directoryPath, entry.name);
-    if (entry.isFile() && entry.name === "AGENTS.md") {
+    if (entry.isFile() && instructionFileNames.has(entry.name)) {
       results.push(entryPath);
       continue;
     }
@@ -73,6 +74,12 @@ function requireMarker(source, marker, description) {
   }
 }
 
+function requireNormalizedMarker(source, marker, description) {
+  const normalizedSource = source.replace(/\s+/g, " ");
+  if (!normalizedSource.includes(marker)) {
+    failures.push("Missing " + description + ": " + marker);
+  }
+}
 const rootInstructions = readRepositoryFile("AGENTS.md");
 const engineeringStandard = readRepositoryFile(
   "docs/GSN_ENGINEERING_CONSTITUTION_CHANGE_CONTROL_IMPLEMENTATION_ORDER_PROTOCOL_2026-06-30.md"
@@ -119,6 +126,45 @@ requireMarker(
   "Production Polish Standard Protocol 16 cross-reference"
 );
 
+requireMarker(
+  rootInstructions,
+  "## CRDAP 2.0 decision assurance boundary",
+  "root CRDAP decision-assurance boundary"
+);
+requireMarker(
+  rootInstructions,
+  "Protocol 16 section 2.2",
+  "root Protocol 16 CRDAP cross-reference"
+);
+requireMarker(
+  engineeringStandard,
+  "## 2.3 Fresh-session behavioral validation programme",
+  "fresh-session behavioral validation programme"
+);
+requireMarker(
+  engineeringStandard,
+  "## 2.2 CRDAP 2.0 decision assurance extension",
+  "Protocol 16 CRDAP extension"
+);
+for (const marker of [
+  "The strongest credible objection",
+  "Technical debt and recurring failure causes",
+  "Preventive measures addressing foreseeable problems at their systemic root",
+  "Remaining uncertainty, blockers, and limitations",
+  "Live verified",
+  "Physically accepted",
+]) {
+  requireNormalizedMarker(
+    engineeringStandard,
+    marker,
+    "CRDAP assurance marker: " + marker
+  );
+}
+requireMarker(
+  productionPolishStandard,
+  "CRDAP 2.0 extends Protocol 16",
+  "Production Polish Standard CRDAP cross-reference"
+);
 const instructionFiles = findInstructionFiles(repositoryRoot);
 for (const instructionFile of instructionFiles) {
   const relativePath = relative(repositoryRoot, instructionFile).replaceAll("\\", "/");
