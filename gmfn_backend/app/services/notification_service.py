@@ -32,6 +32,15 @@ ATTENTION_INFORMATIONAL_NOTIFICATION_KINDS = frozenset(
     }
 )
 
+CONVERSATION_NOTIFICATION_KINDS = frozenset(
+    {
+        "demand_response",
+        "direct_chat_message",
+        "direct_chat_request",
+        "direct_chat_decision",
+    }
+)
+
 
 def _now_utc() -> datetime:
     return datetime.now(timezone.utc)
@@ -56,7 +65,7 @@ def create_notification(
         action_url=action_url,
         action_label=action_label,
     )
-    if str(kind) in {"demand_response", "direct_chat_message"} and normalized_action_url:
+    if str(kind) in CONVERSATION_NOTIFICATION_KINDS and normalized_action_url:
         existing = (
             db.query(Notification)
             .filter(
@@ -97,18 +106,71 @@ def create_notification(
         db.commit()
         if refresh:
             db.refresh(row)
-        try:
-            dispatch_web_push_for_notification(db, row)
-        except Exception:
-            # Push delivery is best-effort; the GSN notification row is the truth.
-            pass
-        try:
-            enqueue_whatsapp_fallback_for_notification(db, row)
-        except Exception:
-            # WhatsApp fallback is opt-in and best-effort; never break the in-app alert.
-            pass
+        dispatch_notification_channels(db, row)
 
     return row
+
+
+def dispatch_notification_channels(db: Session, notification: Notification) -> None:
+    """Deliver an already-committed notification through optional channels."""
+
+    try:
+        dispatch_web_push_for_notification(db, notification)
+    except Exception:
+        # Push delivery is best-effort; the GSN notification row is the truth.
+        pass
+    try:
+        enqueue_whatsapp_fallback_for_notification(db, notification)
+    except Exception:
+        # WhatsApp fallback is opt-in and best-effort; never break the in-app alert.
+        pass
+
+
+def ensure_notification(
+    db: Session,
+    *,
+    user_id: int,
+    kind: str,
+    title: str,
+    message: str,
+    action_url: str | None = None,
+    action_label: str | None = None,
+    commit: bool = True,
+    refresh: bool = True,
+) -> Notification:
+    """Create a notification only when no historical notification exists."""
+
+    normalized_action_url, _ = normalize_notification_action(
+        kind=kind,
+        title=title,
+        message=message,
+        action_url=action_url,
+        action_label=action_label,
+    )
+    if normalized_action_url:
+        existing = (
+            db.query(Notification)
+            .filter(
+                Notification.user_id == int(user_id),
+                Notification.kind == str(kind),
+                Notification.action_url == normalized_action_url,
+            )
+            .order_by(Notification.created_at.desc(), Notification.id.desc())
+            .first()
+        )
+        if existing:
+            return existing
+    return create_notification(
+        db,
+        user_id=user_id,
+        kind=kind,
+        title=title,
+        message=message,
+        action_url=action_url,
+        action_label=action_label,
+        commit=commit,
+        refresh=refresh,
+    )
 
 
 def _community_code(clan_id: int) -> str:

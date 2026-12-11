@@ -15,7 +15,11 @@ from app.db.models import (
     utcnow,
 )
 from app.schemas.marketplace_requests import DirectChatCreate, DirectChatModerationCreate, DirectChatOut
-from app.services.notification_service import create_notification
+from app.services.notification_service import (
+    create_notification,
+    dispatch_notification_channels,
+    ensure_notification,
+)
 
 router = APIRouter(prefix="/direct-chats", tags=["direct-chats"])
 
@@ -94,6 +98,22 @@ def create_direct_chat(payload: DirectChatCreate, db: Session = Depends(get_db),
         ),
     ).order_by(MarketplaceRequest.id.desc()).first()
     if existing:
+        if str(getattr(existing, "direct_status", None) or "") == "pending":
+            sender = db.get(User, int(existing.user_id))
+            notification = ensure_notification(
+                db,
+                user_id=int(existing.direct_recipient_user_id),
+                kind="direct_chat_request",
+                title="New chat request",
+                message=f"{_display_name(sender)} wants to chat with you on GSN.",
+                action_url=f"/app/chat?chat_id={int(existing.id)}",
+                action_label="Review chat",
+                commit=False,
+            )
+            if notification.id is None:
+                db.commit()
+                db.refresh(notification)
+                dispatch_notification_channels(db, notification)
         return _out(db, existing, current_user)
     row = MarketplaceRequest(
         clan_id=payload.clan_id, user_id=int(current_user.id), client_request_id=payload.client_request_id,
@@ -107,12 +127,16 @@ def create_direct_chat(payload: DirectChatCreate, db: Session = Depends(get_db),
         marketplace_request_id=int(row.id), actor_user_id=int(current_user.id),
         event_type="direct_chat_requested", detail="Private member chat requested.",
     ))
-    db.commit(); db.refresh(row)
-    create_notification(
+    notification = create_notification(
         db, user_id=int(recipient.id), kind="direct_chat_request", title="New chat request",
         message=f"{_display_name(current_user)} wants to chat with you on GSN.",
         action_url=f"/app/chat?chat_id={int(row.id)}", action_label="Review chat",
+        commit=False,
     )
+    db.commit()
+    db.refresh(row)
+    db.refresh(notification)
+    dispatch_notification_channels(db, notification)
     return _out(db, row, current_user)
 
 
@@ -132,6 +156,20 @@ def _decide_chat(db: Session, chat_id: int, current_user: User, decision: str) -
         raise HTTPException(status_code=403, detail="Only the recipient can decide this chat request.")
     current = str(getattr(row, "direct_status", None) or "pending")
     if current == decision:
+        notification = ensure_notification(
+            db,
+            user_id=int(row.user_id),
+            kind="direct_chat_decision",
+            title="Chat request updated",
+            message=f"{_display_name(current_user)} {decision} your GSN chat request.",
+            action_url=f"/app/chat?chat_id={int(row.id)}",
+            action_label="Open chat",
+            commit=False,
+        )
+        if notification.id is None:
+            db.commit()
+            db.refresh(notification)
+            dispatch_notification_channels(db, notification)
         return _out(db, row, current_user)
     if current != "pending":
         raise HTTPException(status_code=409, detail="This chat request has already been decided.")
@@ -140,12 +178,16 @@ def _decide_chat(db: Session, chat_id: int, current_user: User, decision: str) -
         marketplace_request_id=int(row.id), actor_user_id=int(current_user.id),
         event_type=f"direct_chat_{decision}", detail=f"Private chat request {decision}.",
     ))
-    db.commit(); db.refresh(row)
-    create_notification(
+    notification = create_notification(
         db, user_id=int(row.user_id), kind="direct_chat_decision", title="Chat request updated",
-        message=f"{_display_name(current_user)} {decision}d your GSN chat request.",
+        message=f"{_display_name(current_user)} {decision} your GSN chat request.",
         action_url=f"/app/chat?chat_id={int(row.id)}", action_label="Open chat",
+        commit=False,
     )
+    db.commit()
+    db.refresh(row)
+    db.refresh(notification)
+    dispatch_notification_channels(db, notification)
     return _out(db, row, current_user)
 
 

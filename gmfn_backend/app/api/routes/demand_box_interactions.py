@@ -66,7 +66,11 @@ from app.services.demand_supply_intelligence_service import resolve_demand_suppl
 from app.services.marketplace_media_cleanup_service import (
     queue_marketplace_media_deletions,
 )
-from app.services.notification_service import create_notification
+from app.services.notification_service import (
+    create_notification,
+    dispatch_notification_channels,
+    ensure_notification,
+)
 
 
 router = APIRouter(prefix="/demand-box", tags=["demand-box-interactions"])
@@ -667,6 +671,29 @@ async def create_request_response(
     if existing:
         if int(existing.marketplace_request_id) != int(demand.id):
             raise HTTPException(status_code=409, detail="Reply key already used.")
+        is_general_chat = str(getattr(demand, "conversation_kind", "demand") or "demand") == "general_chat"
+        notification = ensure_notification(
+            db,
+            user_id=int(existing.recipient_user_id),
+            kind="direct_chat_message" if is_general_chat else "demand_response",
+            title="New private chat message" if is_general_chat else "New private DemandBox reply",
+            message=(
+                f"{_public_requester_display_name(current_user)} sent you a message."
+                if is_general_chat
+                else f"{_public_requester_display_name(current_user)} replied to '{demand.title}'."
+            ),
+            action_url=(
+                f"/app/chat?chat_id={int(demand.id)}"
+                if is_general_chat
+                else _request_action_url(demand, focus_conversation=True)
+            ),
+            action_label="Open chat" if is_general_chat else "Open reply",
+            commit=False,
+        )
+        if notification.id is None:
+            db.commit()
+            db.refresh(notification)
+            dispatch_notification_channels(db, notification)
         return _response_out(db, existing, current_user_id=int(current_user.id))
 
     is_owner = int(demand.user_id) == int(current_user.id)
@@ -759,35 +786,38 @@ async def create_request_response(
                 detail="Private reply added.",
             )
         )
+        notification = create_notification(
+            db,
+            user_id=recipient_user_id,
+            kind="direct_chat_message" if is_general_chat else "demand_response",
+            title=(
+                "New private chat message"
+                if is_general_chat
+                else "New private DemandBox reply"
+            ),
+            message=(
+                f"{_public_requester_display_name(current_user)} sent you a message."
+                if is_general_chat
+                else f"{_public_requester_display_name(current_user)} replied to '{demand.title}'."
+            ),
+            action_url=(
+                f"/app/chat?chat_id={int(demand.id)}"
+                if is_general_chat
+                else _request_action_url(demand, focus_conversation=True)
+            ),
+            action_label="Open chat" if is_general_chat else "Open reply",
+            commit=False,
+        )
         db.commit()
         db.refresh(row)
+        db.refresh(notification)
     except Exception:
         db.rollback()
         if stored:
             delete_demand_audio(stored.storage_key)
         raise
 
-    create_notification(
-        db,
-        user_id=recipient_user_id,
-        kind="direct_chat_message" if is_general_chat else "demand_response",
-        title=(
-            "New private chat message"
-            if is_general_chat
-            else "New private DemandBox reply"
-        ),
-        message=(
-            f"{_public_requester_display_name(current_user)} sent you a message."
-            if is_general_chat
-            else f"{_public_requester_display_name(current_user)} replied to '{demand.title}'."
-        ),
-        action_url=(
-            f"/app/chat?chat_id={int(demand.id)}"
-            if is_general_chat
-            else _request_action_url(demand, focus_conversation=True)
-        ),
-        action_label="Open chat" if is_general_chat else "Open reply",
-    )
+    dispatch_notification_channels(db, notification)
     return _response_out(db, row, current_user_id=int(current_user.id))
 
 
