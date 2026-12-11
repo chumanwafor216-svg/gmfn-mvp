@@ -113,6 +113,7 @@ type DemandResponsePanelProps = {
   compact?: boolean;
   embedded?: boolean;
   presentationMode?: "commercial" | "focused";
+  allowFocusedParticipantSelection?: boolean;
   conversationScrollMode?: "bounded" | "page";
   onPresenceChange?: (status: "typing" | "in_chat" | "offline" | "unavailable") => void;
   communityId?: number;
@@ -511,6 +512,7 @@ export default function DemandResponsePanel({
   compact = false,
   embedded = false,
   presentationMode = "commercial",
+  allowFocusedParticipantSelection = false,
   conversationScrollMode = "bounded",
   onPresenceChange,
   communityId = 0,
@@ -807,6 +809,9 @@ export default function DemandResponsePanel({
       })
       .filter((thread) => thread.count > 0 || thread.id === preferredRecipientUserId);
   }, [isOwner, ownerUserId, participants, preferredRecipientUserId, rows]);
+  const showFocusedParticipantSelection = Boolean(
+    allowFocusedParticipantSelection && focusedPresentation && isOwner && participantThreads.length > 0 && !selectedParticipant
+  );
 
   const visibleRows = useMemo(() => {
     if (!isOwner) return rows;
@@ -2160,9 +2165,9 @@ export default function DemandResponsePanel({
       setProtectedTrades(Array.isArray(items) ? items : []);
       const actionNotice: Record<string, string> = {
         "payment.claimed": "Your payment report was recorded. The seller still needs to confirm receipt.",
-        "payment.received": "The sellerÃ¢â‚¬â„¢s receipt confirmation was recorded. The next fulfilment step is now available.",
-        "credit.risk_accepted": "The sellerÃ¢â‚¬â„¢s credit decision was recorded. Continue with the agreed release or tracking step.",
-        "release.recorded": "The sellerÃ¢â‚¬â„¢s release or completion was recorded. The buyer can now confirm receipt.",
+        "payment.received": "The seller's receipt confirmation was recorded. The next fulfilment step is now available.",
+        "credit.risk_accepted": "The seller's credit decision was recorded. Continue with the agreed release or tracking step.",
+        "release.recorded": "The seller's release or completion was recorded. The buyer can now confirm receipt.",
         "release.declined": "Release was paused and the conversation remains open.",
         "receipt.confirmed": "Receipt was confirmed. This Trade Record is complete.",
         "receipt.not_received": "The buyer reported that the item or service was not received.",
@@ -2452,7 +2457,7 @@ export default function DemandResponsePanel({
         </div>
       </div> : null}
 
-      {conversationAccess === "available" && !focusedPresentation && isOwner && participantThreads.length > 0 ? (
+      {conversationAccess === "available" && ((!focusedPresentation && isOwner && participantThreads.length > 0) || showFocusedParticipantSelection) ? (
         <div data-gsn-demand-thread-list="true" style={{ display: "grid", gap: 7 }}>
           <div
             style={{
@@ -2567,7 +2572,7 @@ export default function DemandResponsePanel({
                         textOverflow: "ellipsis",
                       }}
                     >
-                      {thread.count} {thread.count === 1 ? "reply" : "replies"} Ã‚Â· {thread.preview}
+                      {thread.count} {thread.count === 1 ? "reply" : "replies"} {"\u00B7"} {thread.preview}
                     </span>
                   </span>
                   {thread.unreadCount > 0 ? (
@@ -2591,7 +2596,7 @@ export default function DemandResponsePanel({
                     </span>
                   ) : (
                     <span aria-hidden="true" style={{ color: "#0B4FA8", fontSize: 22, lineHeight: 1 }}>
-                      Ã¢â‚¬Âº
+                      {"\u203A"}
                     </span>
                   )}
                 </StableButton>
@@ -2614,9 +2619,9 @@ export default function DemandResponsePanel({
           aria-live="polite"
           style={{ color: presenceStatus === "typing" ? "#17663D" : "#587087", fontSize: 11, fontWeight: 850 }}
         >
-          <span aria-hidden="true" style={{ color: presenceStatus === "typing" || presenceStatus === "in_chat" ? "#2F9E62" : "#9AA8B5" }}>Ã¢â€”Â</span>{" "}
+          <span aria-hidden="true" style={{ color: presenceStatus === "typing" || presenceStatus === "in_chat" ? "#2F9E62" : "#9AA8B5" }}>{"\u25CF"}</span>{" "}
           {presenceStatus === "typing"
-            ? "TypingÃ¢â‚¬Â¦"
+            ? "Typing\u2026"
             : presenceStatus === "in_chat"
               ? "In this chat"
               : presenceStatus === "offline"
@@ -2702,7 +2707,7 @@ export default function DemandResponsePanel({
         >
           Private replies are not available here. Request actions remain below.
         </div>
-      ) : !focusedPresentation && isOwner && participantThreads.length > 0 && !selectedParticipant ? (
+      ) : isOwner && participantThreads.length > 0 && !selectedParticipant && (!focusedPresentation || allowFocusedParticipantSelection) ? (
         <div
           data-gsn-demand-conversation-picker="true"
           style={{
@@ -2942,7 +2947,7 @@ export default function DemandResponsePanel({
                         <div style={{ color: "#64748B", fontSize: 10.5, fontWeight: 850 }}>
                           {protectedTradeAgreement.paymentTiming === "deferred_credit"
                             ? "Deferred payment / credit terms"
-                            : "Payment due now"} Ã‚Â· {protectedTradeAgreement.tradeCode}
+                            : "Payment due now"} {"\u00B7"} {protectedTradeAgreement.tradeCode}
                         </div>
                         {agreementPaymentReference ? (
                           <div
@@ -3101,7 +3106,7 @@ export default function DemandResponsePanel({
                 cursor: "pointer",
               }}
             >
-              {newMessageCount} new {newMessageCount === 1 ? "message" : "messages"} Ã¢â€ â€œ
+              {newMessageCount} new {newMessageCount === 1 ? "message" : "messages"} {"\u2193"}
             </SubtleButton>
           ) : null}
         </div>
@@ -3223,7 +3228,7 @@ export default function DemandResponsePanel({
                 stableHeight={28}
                 style={{ position: "absolute", right: 5, bottom: 5, minWidth: 28, width: 28, height: 28, padding: 0, borderRadius: 999, fontSize: 16 }}
               >
-                ðŸ™‚
+                {"\u{1F642}"}
               </SubtleButton>
               <EmojiPicker
                 open={emojiOpen}
@@ -3339,7 +3344,7 @@ export default function DemandResponsePanel({
                   </div>
                   {tradeStateAccess !== "available" ? (
                     <div role="status" style={{ color: "#6E4D0A", fontSize: 11, lineHeight: 1.35 }}>
-                      {tradeStateAccess === "loading" ? "Checking the saved transaction statusÃ¢â‚¬Â¦" : "Check the saved transaction status before repeating an action."}
+                      {tradeStateAccess === "loading" ? "Checking the saved transaction status\u2026" : "Check the saved transaction status before repeating an action."}
                     </div>
                   ) : null}
                   {canRestoreAgreementCard ? (
@@ -3378,8 +3383,8 @@ export default function DemandResponsePanel({
                       style={{ display: "grid", gap: 5, padding: 9, borderRadius: 12, border: "1px solid rgba(13,95,168,0.2)", background: "#F7FAFD", color: "#17324A", fontSize: 11, lineHeight: 1.35 }}
                     >
                       <strong>Review payment request</strong>
-                      <span>{paymentRequestPreview.item_title} Ã‚Â· {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
-                      <span>Pay to: {paymentRequestPreview.account_name} Ã‚Â· {paymentRequestPreview.bank_name} Ã‚Â· {paymentRequestPreview.account_number}</span>
+                      <span>{paymentRequestPreview.item_title} {"\u00B7"} {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
+                      <span>Pay to: {paymentRequestPreview.account_name} {"\u00B7"} {paymentRequestPreview.bank_name} {"\u00B7"} {paymentRequestPreview.account_number}</span>
                       <span>Purpose: payment for {paymentRequestPreview.item_title}. Reference: {paymentRequestPreview.payment_reference}</span>
                       <SecondaryButton type="button" onClick={() => setPaymentRequestPreview(null)} stableHeight={34} style={{ borderRadius: 10, fontSize: 11 }}>
                         Cancel review
@@ -3457,7 +3462,7 @@ export default function DemandResponsePanel({
                     <div data-gsn-demand-prepared-record="trade" style={{ display: "grid", gap: 7, padding: 9, borderRadius: 12, border: "1px solid rgba(13,95,168,0.16)", background: "#F7FAFD" }}>
                       <div style={{ color: "#17324A", fontSize: 12, fontWeight: 900 }}>Trade record</div>
                       <div style={{ color: "#587087", fontSize: 10.5, lineHeight: 1.4 }}>
-                        {matchedTradeSnapshot.reference} Ã‚Â· {matchedTradeSnapshot.item} Ã‚Â· {matchedTradeSnapshot.currency} {matchedTradeSnapshot.total}
+                        {matchedTradeSnapshot.reference} {"\u00B7"} {matchedTradeSnapshot.item} {"\u00B7"} {matchedTradeSnapshot.currency} {matchedTradeSnapshot.total}
                       </div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
                         <SecondaryButton
@@ -3940,7 +3945,7 @@ export default function DemandResponsePanel({
                       style={{ width: "100%", minHeight: 42, padding: "8px 10px", borderRadius: 12, border: "1px solid rgba(214,170,69,0.28)", background: "#FFFDF7", color: "#17324A", fontSize: 11.5, fontWeight: 950, justifyContent: "space-between" }}
                     >
                       <span>GSN transaction document</span>
-                      <span style={{ color: "#64748B", fontSize: 10.5 }}>Private Ã‚Â· {matchedTradeCode}</span>
+                      <span style={{ color: "#64748B", fontSize: 10.5 }}>Private {"\u00B7"} {matchedTradeCode}</span>
                     </StableDisclosureSummary>
                     <div style={{ paddingTop: 8 }}>
                       <GsnTradeRecordDocument
@@ -3988,8 +3993,8 @@ export default function DemandResponsePanel({
                             style={{ display: "grid", gap: 5, marginBottom: 7, padding: 9, borderRadius: 12, border: "1px solid rgba(13,95,168,0.2)", background: "#F7FAFD", color: "#17324A", fontSize: 11, lineHeight: 1.35 }}
                           >
                             <strong>Review payment request</strong>
-                            <span>{paymentRequestPreview.item_title} Ã‚Â· {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
-                            <span>Pay to: {paymentRequestPreview.account_name} Ã‚Â· {paymentRequestPreview.bank_name} Ã‚Â· {paymentRequestPreview.account_number}</span>
+                            <span>{paymentRequestPreview.item_title} {"\u00B7"} {paymentRequestPreview.currency} {paymentRequestPreview.amount}</span>
+                            <span>Pay to: {paymentRequestPreview.account_name} {"\u00B7"} {paymentRequestPreview.bank_name} {"\u00B7"} {paymentRequestPreview.account_number}</span>
                             <span>Purpose: payment for {paymentRequestPreview.item_title}. Reference: {paymentRequestPreview.payment_reference}</span>
                             <SecondaryButton type="button" onClick={() => setPaymentRequestPreview(null)} stableHeight={34} style={{ borderRadius: 10, fontSize: 11 }}>
                               Cancel review

@@ -3469,7 +3469,7 @@ export default function DemandBoxPage() {
                     {unreadCount} unread
                   </span>
                 ) : null}
-                <span aria-hidden="true" style={{ color: "#9AAABD" }}>Â·</span>
+                <span aria-hidden="true" style={{ color: "#9AAABD" }}>{"\u00B7"}</span>
                 <span>{scope === "community" ? requesterName(row) : "Your request"}</span>
               </div>
             ) : null}
@@ -3503,13 +3503,13 @@ export default function DemandBoxPage() {
               {!isCompact ? <span>{scope === "community" ? requesterName(row) : "Your request"}</span> : null}
               {safeStr(row?.area) ? (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                  {isCompact ? <GsnLegacyIcon name="navigation" size={15} /> : <span>Â·</span>}
+                  {isCompact ? <GsnLegacyIcon name="navigation" size={15} /> : <span>{"\u00B7"}</span>}
                   {safeStr(row?.area)}
                 </span>
               ) : null}
               {safeStr(row?.created_at) ? (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                  {isCompact ? <GsnLegacyIcon name="calendar" size={15} /> : <span>Â·</span>}
+                  {isCompact ? <GsnLegacyIcon name="calendar" size={15} /> : <span>{"\u00B7"}</span>}
                   {safeDate(row?.created_at)}
                 </span>
               ) : null}
@@ -3834,6 +3834,7 @@ export default function DemandBoxPage() {
                     originSource: row?.commercial_intent?.origin_source,
                   }}
                   presentationMode={conversationFocused ? "focused" : undefined}
+                  allowFocusedParticipantSelection={Boolean(conversationFocused && directConversationMode)}
                   conversationScrollMode="page"
                   openTradeRecords={focusedTradeRequestId === rowId}
                   onUnreadChanged={refreshUnreadSummary}
@@ -4707,7 +4708,7 @@ export default function DemandBoxPage() {
                 </span>
                 <span aria-hidden="true" style={{ color: "#587087", fontSize: 18, lineHeight: 1 }}>?</span>
               </span>
-              <span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>âŒ„</span>
+              <span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>{"\u203A"}</span>
             </StableCtaLink>
 
             <div
@@ -4889,7 +4890,7 @@ export default function DemandBoxPage() {
                   border: "1px solid rgba(255,255,255,0.18)",
                 }}
               >
-                All {allOpenRows.length} Â· Mine {myOpenRows.length}
+                All {allOpenRows.length} {"\u00B7"} Mine {myOpenRows.length}
               </span>
             </div>
           </div>
@@ -5047,7 +5048,7 @@ export default function DemandBoxPage() {
                 fontWeight: 700,
               }}
             >
-              <span aria-hidden="true">Ã—</span>
+              <span aria-hidden="true">{"\u00D7"}</span>
             </SecondaryButton>
             <details
               data-gsn-demand-community-context="selected"
@@ -5678,7 +5679,7 @@ export default function DemandBoxPage() {
                 stableHeight={42}
                 style={{ minWidth: 72, borderRadius: 12, fontSize: 11.5, fontWeight: 900 }}
               >
-                â˜° Menu
+                {"\u2630"} Menu
               </StableCtaLink>
               <div style={{ minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, fontSize: 17, fontWeight: 950, letterSpacing: "-0.03em" }}>
                 <GsnLegacyIcon name="briefcase" size={22} decorative />
@@ -5691,7 +5692,7 @@ export default function DemandBoxPage() {
                 stableHeight={42}
                 style={{ minWidth: 72, borderRadius: 12, fontSize: 11.5, fontWeight: 900 }}
               >
-                âš’ Tools
+                {"\u2692"} Tools
               </StableCtaLink>
             </header>
           ) : null}

@@ -2333,8 +2333,11 @@ export default function AppLayout({ initialAuthContext }: AppLayoutProps) {
 
   const showMobileBottomRail =
     isMobile && (!taskMode || shouldKeepBottomRailInTaskMode(location.pathname));
-  const isDemandBoxRoute = isMobile && location.pathname === "/app/demand-box";
+  const isDemandBoxSurface = location.pathname === "/app/demand-box";
+  const isDemandBoxRoute = isMobile && isDemandBoxSurface;
+  const isCommunityHomeSurface = location.pathname === "/app/community";
   const isFocusedGeneralChat = location.pathname === APP_ROUTES.CHAT && Boolean(new URLSearchParams(location.search).get("chat_id"));
+  const suppressFloatingLaunchers = isFocusedGeneralChat || isDemandBoxSurface || isCommunityHomeSurface;
 
   async function shareSelectedTrustSlipPurpose() {
     setTrustSlipShareNotice(
@@ -3116,7 +3119,7 @@ export default function AppLayout({ initialAuthContext }: AppLayoutProps) {
         <Outlet context={{ myShopGalleryTo, myShopGalleryDisabled }} />
       </main>
 
-      {!isFocusedGeneralChat ? <GsnPersonalAssistant
+      {!suppressFloatingLaunchers ? <GsnPersonalAssistant
         key={myGmfnId || String(initialAuthContext?.me?.id || "authenticated-member")}
         communityId={activeCommunityId || null}
         isCompact={isMobile}
@@ -3124,7 +3127,7 @@ export default function AppLayout({ initialAuthContext }: AppLayoutProps) {
         memberRole={myClanRole || myRole || "member"}
       /> : null}
 
-      {!isFocusedGeneralChat ? <GeneralChatFloatingButton
+      {!suppressFloatingLaunchers ? <GeneralChatFloatingButton
         communityId={activeCommunityId || null}
         isCompact={isMobile}
       /> : null}
