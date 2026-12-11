@@ -204,6 +204,28 @@ def test_general_chat_decline_is_terminal_and_deduplicated(client, acting_user):
             {"action_url": f"/app/chat?chat_id={chat['id']}"},
         ).scalar_one()
     assert decision_notifications == 1
+def test_general_chat_creation_throttles_new_recipients_but_preserves_duplicate_retry(client, acting_user, monkeypatch):
+    _seed_users()
+
+    created = client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GSN-U-CHATTWO", "client_request_id": "chat-limit-0001"},
+    )
+    assert created.status_code == 200, created.text
+
+    monkeypatch.setattr(direct_chats.rate_limiter, "check", lambda **kwargs: Obj(ok=False))
+    blocked_new_recipient = client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GSN-U-CHATTHREE", "client_request_id": "chat-limit-0002"},
+    )
+    assert blocked_new_recipient.status_code == 429, blocked_new_recipient.text
+
+    duplicate_retry = client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GSN-U-CHATTWO", "client_request_id": "chat-limit-0003"},
+    )
+    assert duplicate_retry.status_code == 200, duplicate_retry.text
+    assert duplicate_retry.json()["id"] == created.json()["id"]
 def test_general_chat_moderation_and_message_notifications_are_private_and_consistent(client, acting_user):
     _seed_users()
 

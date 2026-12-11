@@ -5,6 +5,7 @@ from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
+from app.core.rate_limit import rate_limiter
 from app.db.database import get_db
 from app.db.models import (
     ClanMembership,
@@ -118,6 +119,13 @@ def create_direct_chat(payload: DirectChatCreate, db: Session = Depends(get_db),
                 db.refresh(notification)
                 dispatch_notification_channels(db, notification)
         return _out(db, existing, current_user)
+    rate = rate_limiter.check(
+        key=f"direct-chat-create:{int(current_user.id)}",
+        max_requests=10,
+        window_seconds=600,
+    )
+    if not rate.ok:
+        raise HTTPException(status_code=429, detail="Too many chat introductions. Please wait before starting another chat.")
     row = MarketplaceRequest(
         clan_id=payload.clan_id, user_id=int(current_user.id), client_request_id=payload.client_request_id,
         conversation_kind="general_chat", direct_recipient_user_id=int(recipient.id), direct_status="pending",
