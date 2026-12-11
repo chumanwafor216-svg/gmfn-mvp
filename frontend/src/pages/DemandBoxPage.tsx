@@ -3016,7 +3016,7 @@ export default function DemandBoxPage() {
       setFocusedProductContact(null);
       setFocusedMatchRequestId(0);
       setFocusedTradeRequestId(0);
-      setFocusedConversationRequestId(rowId);
+      setFocusedConversationRequestId(0);
       setOpenDemandRecordKey(recordOpen ? "" : rowKey);
     };
     const handleClosedRecordKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -3796,7 +3796,11 @@ export default function DemandBoxPage() {
                 data-gsn-demand-conversation-zone="primary"
                 data-gsn-demand-conversation-request-id={rowId}
                 style={{
-                  padding: isCompact ? "0 12px 12px" : "0 12px 12px",
+                  padding: conversationFocused
+                    ? "0 6px 6px"
+                    : isCompact
+                      ? "0 12px 12px"
+                      : "0 12px 12px",
                 }}
               >
                 <DemandResponsePanel
@@ -5661,9 +5665,9 @@ export default function DemandBoxPage() {
                 display: "grid",
                 gridTemplateColumns: "auto minmax(0, 1fr) auto",
                 alignItems: "center",
-                gap: 10,
+                gap: 6,
                 margin: "-2px -2px 0",
-                padding: "8px 0 2px",
+                padding: "2px 0 0",
                 color: "#F8FBFF",
               }}
             >
@@ -5672,12 +5676,12 @@ export default function DemandBoxPage() {
                 kind="soft"
                 debugId="demand-box.focused.menu"
                 stableHeight={42}
-                style={{ minWidth: 84, borderRadius: 16, fontSize: 12.5, fontWeight: 900 }}
+                style={{ minWidth: 72, borderRadius: 12, fontSize: 11.5, fontWeight: 900 }}
               >
                 â˜° Menu
               </StableCtaLink>
-              <div style={{ minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 22, fontWeight: 950, letterSpacing: "-0.03em" }}>
-                <GsnLegacyIcon name="briefcase" size={30} decorative />
+              <div style={{ minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, fontSize: 17, fontWeight: 950, letterSpacing: "-0.03em" }}>
+                <GsnLegacyIcon name="briefcase" size={22} decorative />
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Demand Box</span>
               </div>
               <StableCtaLink
@@ -5685,7 +5689,7 @@ export default function DemandBoxPage() {
                 kind="soft"
                 debugId="demand-box.focused.tools"
                 stableHeight={42}
-                style={{ minWidth: 84, borderRadius: 16, fontSize: 12.5, fontWeight: 900 }}
+                style={{ minWidth: 72, borderRadius: 12, fontSize: 11.5, fontWeight: 900 }}
               >
                 âš’ Tools
               </StableCtaLink>

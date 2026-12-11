@@ -1,3 +1,23 @@
+## 2026-12-11 - Conversation density recovery after deployed PR #17
+
+### Deployed corrections
+- PR #17 is deployed at frontend merge commit `a183e9e5d0c18196baa2312007227f943500e109`, release head `b0e6f3dfcdc2e5bd2a70dd556d880d20853eecae`, through Render deploy `dep-dce6jtq9lscs73enerr0` for the existing `gmfn-frontend` static site. No backend deployment was required for PR #17.
+- The deployed batch restored the existing focused General Chat and DemandBox presentation variants and `GsnFaintWatermarkField`; physical phone acceptance remains separate and outstanding.
+- The founder-circled shield-and-star image was traced to the focused request-card `gsn-app-icon-192.png` branch in the pre-PR17 `DemandBoxPage` implementation. PR #17 removed that noninteractive image and restored the existing category icon path. The `gsn-app-icon-192.png` asset and PWA branding remain preserved; the live PR17 chunks contain no request-card app-icon reference.
+
+### Bounded conversation-density candidate
+- Isolated clean-worktree baseline: `a183e9e5d0c18196baa2312007227f943500e109`. Candidate files are `frontend/src/components/DemandResponsePanel.tsx`, `frontend/src/components/ProtectedVoiceNotePlayer.tsx`, `frontend/src/pages/DemandBoxPage.tsx`, `frontend/src/pages/GeneralChatPage.tsx`, and `frontend/tools/smoke-demand-box-simple-phone.mjs`.
+- Reused the existing shared `DemandResponsePanel`, `GsnFaintWatermarkField`, `ProtectedVoiceNotePlayer`, attachment menu, protected Trade Record controls, and current page-scroll mode. No messaging engine, API, schema, notification or payment contract was added.
+- The candidate reduces focused header/composer chrome, removes only the inactive focused Trade Record banner while preserving `Invoice & Agreement` in the attachment menu and active/open records, compacts focused voice playback horizontally, and fixes the inherited compact-request auto-focus that caused the redundant Conversations row.
+
+### Evidence and measured layout
+- `npm run build`, repository preflight, `node --check frontend/tools/smoke-demand-box-simple-phone.mjs`, and `git diff --check` pass in the isolated candidate.
+- Focused Playwright render at `390x844` produced `C:\tmp\gsn-conversation-after-390x844.png`: header `44px` (baseline `52px`), composer `54px` (baseline `116px`), focused panel width `294px` (baseline `282px`), and message thread `126px` in both measurements. Fixed conversation chrome falls from `168px` to `98px`, increasing the measured post-header/composer viewport budget by `70px`. Watermark count remains present and inactive Trade Record elements are `0` in the focused state.
+- The focused DemandBox smoke no longer fails at the inherited redundant Conversations-row assertion; the preserved attachment-menu Invoice & Agreement check and Buy now Trade Record opening check also pass. The same legacy run later blocks at the pre-existing direct-link expectation for `My requests 1` (`frontend/tools/smoke-demand-box-simple-phone.mjs:1036`); that assertion was not weakened.
+
+### Historical reconciliation and outstanding requirements
+- Read-only inventory currently measures `122` local branches, `40` without upstream, `8` ahead of upstream, `104` origin remote refs (`11` non-main tips ahead of `origin/main`), `75` worktree records, and `1` stash. Quantification is recorded; semantic deduplication and disposition of every historical candidate remain outstanding and no historical candidate is included in this batch.
+- Community Home repeated tapping, floating-layer obstruction, private-conversation routing, stale PWA/device freshness, and physical acceptance remain outstanding requirements. No claim of production completion is made for them.
 ## 2026-12-11 - Communication receipts protected release and production verification
 
 - PR #15 merged through the protected process as merge commit `154150dd057e7ebeef667dde9aa2206b429a6d69`, with release head `928c083ac2057cf5319919437ac1ffb488a83224`. The scoped batch contains only the shared communication receipt implementation, its migration, focused tests, and this handoff evidence; unrelated worktree changes remain outside the release.

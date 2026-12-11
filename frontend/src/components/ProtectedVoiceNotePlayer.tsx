@@ -147,11 +147,14 @@ export default function ProtectedVoiceNotePlayer({
         borderRadius: compact ? 10 : 12,
         border: "1px solid rgba(13,95,168,0.10)",
         background: "#F8FBFF",
-        display: "grid",
-        gap: compact ? 2 : 4,
+        display: compact ? "flex" : "grid",
+        alignItems: compact ? "center" : undefined,
+        flexWrap: compact ? "wrap" : undefined,
+        justifyContent: compact ? "space-between" : undefined,
+        gap: compact ? 6 : 4,
       }}
     >
-      <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr) auto", alignItems: "center", gap: compact ? 4 : 6, color: "#0B1F33", fontWeight: 900, fontSize: compact ? 10 : 11 }}>
+      <div style={{ display: compact ? "flex" : "grid", alignItems: "center", gap: compact ? 5 : 6, flex: compact ? "0 0 auto" : undefined, color: "#0B1F33", fontWeight: 900, fontSize: compact ? 10 : 11 }}>
         <GsnLegacyIcon name="speaker" size={compact ? 14 : 18} />
         <span>{label}</span>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
@@ -174,24 +177,26 @@ export default function ProtectedVoiceNotePlayer({
           ) : null}
         </div>
       </div>
-      <AudioWavePlayer
-        src={audioUrl}
-        durationSeconds={durationSeconds}
-        loading={loading}
-        onRequestSource={loadAudio}
-        onPlaybackStart={async () => {
-          if (playbackReceiptSentRef.current) return;
-          playbackReceiptSentRef.current = true;
-          try {
-            await onPlaybackStart?.();
-          } catch {
-            playbackReceiptSentRef.current = false;
-          }
-        }}
-        onPlaybackError={setError}
-        debugId={debugId}
-        compact
-      />
+      <div style={{ flex: compact ? "1 1 180px" : undefined, minWidth: compact ? 150 : undefined }}>
+        <AudioWavePlayer
+          src={audioUrl}
+          durationSeconds={durationSeconds}
+          loading={loading}
+          onRequestSource={loadAudio}
+          onPlaybackStart={async () => {
+            if (playbackReceiptSentRef.current) return;
+            playbackReceiptSentRef.current = true;
+            try {
+              await onPlaybackStart?.();
+            } catch {
+              playbackReceiptSentRef.current = false;
+            }
+          }}
+          onPlaybackError={setError}
+          debugId={debugId}
+          compact
+        />
+      </div>
       {canDelete && confirmingDelete ? (
           <div
             data-gsn-demand-voice-delete-confirmation="true"
