@@ -18,6 +18,8 @@ from app.main import app
 from app.services.marketplace_media_cleanup_service import (
     process_marketplace_media_deletion_tasks,
 )
+import app.api.routes.demand_box_interactions as demand_box_interactions
+import app.services.notification_service as notification_service
 
 
 class Obj:
@@ -701,3 +703,122 @@ def test_request_expiry_does_not_delete_or_queue_voice_audio(
         ).scalar_one()
     assert attachment.deleted_at is None
     assert queued == 0
+
+def test_response_notification_persistence_is_atomic_and_duplicate_retry_repairs(
+    client,
+    acting_user,
+    monkeypatch,
+):
+    _seed_demand_community()
+    created = client.post(
+        "/marketplace/requests",
+        json={
+            "clan_id": 1,
+            "title": "Notification fault test",
+            "description": "A request for controlled notification testing.",
+            "category": "Transport",
+            "client_request_id": "notification-fault-request-01",
+            "show_sender_photo": False,
+        },
+    )
+    assert created.status_code == 200, created.text
+    request_id = created.json()["id"]
+
+    acting_user(2)
+
+    def fail_notification(*args, **kwargs):
+        raise RuntimeError("injected notification persistence failure")
+
+    monkeypatch.setattr(demand_box_interactions, "create_notification", fail_notification)
+    with pytest.raises(RuntimeError, match="injected notification persistence failure"):
+        client.post(
+            f"/demand-box/requests/{request_id}/responses",
+            data={
+                "payload_json": json.dumps(
+                    {
+                        "text": "This must retry safely.",
+                        "client_response_id": "notification-fault-response-01",
+                        "show_sender_photo": False,
+                    }
+                )
+            },
+        )
+
+    with engine.begin() as conn:
+        assert conn.execute(
+            text(
+                "SELECT COUNT(*) FROM marketplace_request_responses "
+                "WHERE marketplace_request_id = :request_id"
+            ),
+            {"request_id": request_id},
+        ).scalar_one() == 0
+        assert conn.execute(
+            text(
+                "SELECT COUNT(*) FROM notifications "
+                "WHERE user_id = 1 AND kind = 'demand_response' "
+                "AND action_url LIKE :action_prefix"
+            ),
+            {"action_prefix": f"%demand_id={request_id}%"},
+        ).scalar_one() == 0
+
+    monkeypatch.setattr(
+        demand_box_interactions,
+        "create_notification",
+        notification_service.create_notification,
+    )
+    sent = client.post(
+        f"/demand-box/requests/{request_id}/responses",
+        data={
+            "payload_json": json.dumps(
+                {
+                    "text": "This must retry safely.",
+                    "client_response_id": "notification-fault-response-01",
+                    "show_sender_photo": False,
+                }
+            )
+        },
+    )
+    assert sent.status_code == 200, sent.text
+    response_id = sent.json()["id"]
+
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "DELETE FROM notifications "
+                "WHERE user_id = 1 AND kind = 'demand_response' "
+                "AND action_url LIKE :action_prefix"
+            ),
+            {"action_prefix": f"%demand_id={request_id}%"},
+        )
+
+    duplicate = client.post(
+        f"/demand-box/requests/{request_id}/responses",
+        data={
+            "payload_json": json.dumps(
+                {
+                    "text": "The duplicate must repair only its notification.",
+                    "client_response_id": "notification-fault-response-01",
+                    "show_sender_photo": False,
+                }
+            )
+        },
+    )
+    assert duplicate.status_code == 200, duplicate.text
+    assert duplicate.json()["id"] == response_id
+
+    with engine.begin() as conn:
+        assert conn.execute(
+            text(
+                "SELECT COUNT(*) FROM marketplace_request_responses "
+                "WHERE marketplace_request_id = :request_id"
+            ),
+            {"request_id": request_id},
+        ).scalar_one() == 1
+        assert conn.execute(
+            text(
+                "SELECT COUNT(*) FROM notifications "
+                "WHERE user_id = 1 AND kind = 'demand_response' "
+                "AND action_url LIKE :action_prefix"
+            ),
+            {"action_prefix": f"%demand_id={request_id}%"},
+        ).scalar_one() == 1

@@ -168,6 +168,15 @@ function buildRecordText(
   };
   const reference = String(meta.invoice_reference || "").trim()
     || (trade.id ? `GSN-INV-${String(trade.id).padStart(6, "0")}` : snapshot.reference);
+  const stage = recordStage(trade);
+  const paymentReference = clean(meta.payment_reference);
+  const settlementState = clean(trade.derived_settlement_state);
+  const settlementLabel = clean(trade.derived_settlement_label);
+  const settlementEvidence = clean(
+    Array.isArray(trade.settlement_evidence_basis)
+      ? trade.settlement_evidence_basis.join(", ")
+      : "",
+  );
   const paymentTerms = clean(meta.payment_terms, clean(meta.payment_timing, "Not recorded"));
   const deliveryMethod = clean(meta.delivery_method, snapshot.fulfilment);
   const deliveryLocation = clean(meta.delivery_location || meta.delivery_address || meta.location);
@@ -184,6 +193,7 @@ function buildRecordText(
     `Seller: ${clean(details.sellerName, "Matched seller")}`,
     `Buyer: ${clean(details.buyerName, "Requesting buyer")}`,
     `Status: ${titleCase(trade.status || "pending")}`,
+    `Document stage: ${stage.title}`,
     "Record details",
     "Product or service",
     `Item: ${snapshot.item}`,
@@ -205,9 +215,23 @@ function buildRecordText(
     `Payment confirmation: ${clean(trade.payment_status, "Not recorded")}`,
     `Delivery confirmation: ${clean(trade.receipt_status, "Not recorded")}`,
     `Transaction completion: ${clean(trade.derived_outcome_state, "Not recorded")}`,
+    "Evidence-derived transaction outcome",
+    `Outcome state: ${stage.outcome.state}`,
+    `Outcome summary: ${stage.outcome.label}`,
+    `Seller evidence: ${stage.outcome.sellerEvidence}`,
+    `Buyer evidence: ${stage.outcome.buyerEvidence}`,
+    `Fulfilment evidence basis: ${clean(trade.evidence_basis?.join(", "))}`,
+    "Deferred-credit settlement",
+    `Settlement state: ${settlementState}`,
+    `Settlement summary: ${settlementLabel}`,
+    `Settlement evidence basis: ${settlementEvidence}`,
+    `Payment reference: ${paymentReference}`,
+    `Payment evidence: ${stage.payment}`,
+    `Settlement boundary: ${clean(trade.derived_settlement_boundary_note, "GSN does not independently verify participant-reported settlement.")}`,
     `Agreement version: ${snapshot.agreementVersion}`,
     "Amendments require renewed acceptance. Previous versions remain preserved in the transaction history.",
-    "Payment, delivery and completion are separate recorded events linked to this transaction.",
+    "Payment, fulfilment and settlement are separate recorded events linked to this transaction.",
+    "Non-custodial disclosure: GSN records participant actions and evidence states. GSN does not hold funds, independently verify buyer-reported payments, guarantee delivery, endorse either party, or warrant the product or service.",
     "Protected by GSN - Verifiable transaction record",
     "Privacy: This copy contains the transaction record only. Private conversation and seller bank details are not included.",
     "Footer: One invoice, one agreement, one transaction record.",

@@ -11,6 +11,8 @@ from sqlalchemy import create_engine, inspect, text
 from app.core.auth import get_current_user
 from app.db.database import engine
 from app.main import app
+import app.api.routes.direct_chats as direct_chats
+import app.services.notification_service as notification_service
 
 
 class Obj:
@@ -496,3 +498,196 @@ def test_general_chat_shared_message_endpoints_require_accepted_status(client, a
         f"/demand-box/responses/{response_id}/media",
         data={"kind": "link", "link": "https://example.com/after-block"},
     ).status_code == 409
+
+def test_general_chat_notification_persistence_is_atomic_and_retryable(
+    client,
+    acting_user,
+    monkeypatch,
+):
+    _seed_users()
+
+    def fail_notification(*args, **kwargs):
+        raise RuntimeError("injected notification persistence failure")
+
+    monkeypatch.setattr(direct_chats, "create_notification", fail_notification)
+    with pytest.raises(RuntimeError, match="injected notification persistence failure"):
+        client.post(
+            "/direct-chats",
+            json={
+                "recipient_gmfn_id": "GMFN-U-CHATTWO",
+                "client_request_id": "chat-fault-0001",
+            },
+        )
+
+    with engine.begin() as conn:
+        assert conn.execute(
+            text(
+                "SELECT COUNT(*) FROM marketplace_requests "
+                "WHERE conversation_kind = 'general_chat'"
+            )
+        ).scalar_one() == 0
+        assert conn.execute(text("SELECT COUNT(*) FROM notifications")).scalar_one() == 0
+
+    monkeypatch.setattr(direct_chats, "create_notification", notification_service.create_notification)
+    created = client.post(
+        "/direct-chats",
+        json={
+            "recipient_gmfn_id": "GMFN-U-CHATTWO",
+            "client_request_id": "chat-fault-0001",
+        },
+    )
+    assert created.status_code == 200, created.text
+
+    with engine.begin() as conn:
+        assert conn.execute(
+            text(
+                "SELECT COUNT(*) FROM marketplace_requests "
+                "WHERE conversation_kind = 'general_chat'"
+            )
+        ).scalar_one() == 1
+        assert conn.execute(text("SELECT COUNT(*) FROM notifications")).scalar_one() == 1
+
+
+def test_general_chat_provider_delivery_failure_does_not_block_in_app_record(
+    client,
+    acting_user,
+    monkeypatch,
+):
+    _seed_users()
+
+    def fail_provider(*args, **kwargs):
+        raise RuntimeError("injected provider failure")
+
+    monkeypatch.setattr(
+        notification_service,
+        "dispatch_web_push_for_notification",
+        fail_provider,
+    )
+    monkeypatch.setattr(
+        notification_service,
+        "enqueue_whatsapp_fallback_for_notification",
+        fail_provider,
+    )
+
+    created = client.post(
+        "/direct-chats",
+        json={
+            "recipient_gmfn_id": "GMFN-U-CHATTWO",
+            "client_request_id": "chat-provider-0001",
+        },
+    )
+    assert created.status_code == 200, created.text
+
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT COUNT(*) FROM marketplace_requests")).scalar_one() == 1
+        assert conn.execute(text("SELECT COUNT(*) FROM notifications")).scalar_one() == 1
+
+
+def test_general_chat_duplicate_repairs_missing_request_notification(
+    client,
+    acting_user,
+):
+    _seed_users()
+    created = client.post(
+        "/direct-chats",
+        json={
+            "recipient_gmfn_id": "GMFN-U-CHATTWO",
+            "client_request_id": "chat-repair-0001",
+        },
+    )
+    assert created.status_code == 200, created.text
+    chat_id = created.json()["id"]
+
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "DELETE FROM notifications "
+                "WHERE user_id = 2 AND kind = 'direct_chat_request' "
+                "AND action_url = :action_url"
+            ),
+            {"action_url": f"/app/chat?chat_id={chat_id}"},
+        )
+
+    repaired = client.post(
+        "/direct-chats",
+        json={
+            "recipient_gmfn_id": "GMFN-U-CHATTWO",
+            "client_request_id": "chat-repair-0002",
+        },
+    )
+    assert repaired.status_code == 200, repaired.text
+    assert repaired.json()["id"] == chat_id
+
+    with engine.begin() as conn:
+        assert conn.execute(
+            text(
+                "SELECT COUNT(*) FROM marketplace_requests "
+                "WHERE conversation_kind = 'general_chat'"
+            )
+        ).scalar_one() == 1
+        assert conn.execute(
+            text(
+                "SELECT COUNT(*) FROM notifications "
+                "WHERE user_id = 2 AND kind = 'direct_chat_request' "
+                "AND action_url = :action_url"
+            ),
+            {"action_url": f"/app/chat?chat_id={chat_id}"},
+        ).scalar_one() == 1
+def test_general_chat_acceptance_notification_is_atomic_and_retryable(
+    client,
+    acting_user,
+    monkeypatch,
+):
+    _seed_users()
+    created = client.post(
+        "/direct-chats",
+        json={
+            "recipient_gmfn_id": "GMFN-U-CHATTWO",
+            "client_request_id": "chat-accept-fault-0001",
+        },
+    )
+    assert created.status_code == 200, created.text
+    chat_id = created.json()["id"]
+
+    acting_user(2)
+
+    def fail_notification(*args, **kwargs):
+        raise RuntimeError("injected acceptance notification persistence failure")
+
+    monkeypatch.setattr(direct_chats, "create_notification", fail_notification)
+    with pytest.raises(
+        RuntimeError,
+        match="injected acceptance notification persistence failure",
+    ):
+        client.post(f"/direct-chats/{chat_id}/accept")
+
+    with engine.begin() as conn:
+        assert conn.execute(
+            text(
+                "SELECT direct_status FROM marketplace_requests WHERE id = :chat_id"
+            ),
+            {"chat_id": chat_id},
+        ).scalar_one() == "pending"
+        assert conn.execute(
+            text(
+                "SELECT COUNT(*) FROM notifications "
+                "WHERE kind = 'direct_chat_decision' "
+                "AND action_url = :action_url"
+            ),
+            {"action_url": f"/app/chat?chat_id={chat_id}"},
+        ).scalar_one() == 0
+
+    monkeypatch.setattr(direct_chats, "create_notification", notification_service.create_notification)
+    accepted = client.post(f"/direct-chats/{chat_id}/accept")
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["status"] == "accepted"
+
+    with engine.begin() as conn:
+        assert conn.execute(
+            text(
+                "SELECT COUNT(*) FROM notifications "
+                "WHERE kind = 'direct_chat_decision' "
+                "AND action_url = :action_url"
+            ),
+            {"action_url": f"/app/chat?chat_id={chat_id}"},
+        ).scalar_one() == 1
