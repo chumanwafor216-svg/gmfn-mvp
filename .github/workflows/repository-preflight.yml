@@ -1,0 +1,25 @@
+name: Repository Engineering Preflight
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repository-preflight:
+    name: Repository engineering preflight
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run repository engineering preflight
+        run: node tools/preflight-repository-engineering.mjs

@@ -22,6 +22,17 @@ This standard should be applied before broad visual or UX polish work, before
 declaring a page screenshot-ready, and before changing protocol-status items
 from `partial` to `complete`.
 
+## Engineering precondition
+
+All production-polish, screenshot-readiness, route-completion, and visual or
+UX changes remain subject to Protocol 16. Before changing or declaring a polish
+gate complete, the agent must investigate and reuse existing architecture and
+production behaviour, then record the six-field preflight declaration:
+existing functionality discovered; current operational and deployment status;
+infrastructure to be reused; changes genuinely required; existing functionality
+at risk; and verification and regression plan. Visual polish, a successful build,
+or a focused route audit cannot by itself prove functional or production
+readiness.
 ## External Design Signals
 
 Use these references as direction, not as a mandate to copy another product:

@@ -67,13 +67,66 @@ new functionality.
 
 ## 2. Constitutional Principle
 
-Protect the architecture before adding functionality.
+Protect the architecture before adding or changing functionality.
 
-A feature that weakens the architecture should not be implemented until it can
-fit within the constitutional principles of GSN.
+**Before undertaking any GSN engineering task, regardless of its nature, the
+agent must first investigate the existing architecture, relevant
+implementations, development history, applicable standards and production
+behaviour. Existing capabilities must be discovered, verified, preserved and
+reused wherever technically appropriate before proposing or implementing
+changes.** The investigation must be proportionate to the task, but it must
+never be omitted.
 
----
+This mandatory principle applies to new functionality, bug fixes, UI and UX
+improvements, architectural changes, integrations, refactoring, configuration
+changes, testing and audit corrections, deployment and production
+investigations, and resumed or delegated tasks.
 
+## 2.1 Mandatory pre-task investigation and declaration
+
+Before proposing, designing, implementing, modifying, correcting, or extending
+any GSN functionality, the agent must:
+
+1. Read the applicable repository and nested instructions.
+2. Understand the existing architecture and route or engine ownership.
+3. Search for equivalent components, services, APIs, utilities, schemas,
+   workflows, and previous implementations.
+4. Examine relevant development history where prior intent or behaviour matters.
+5. Establish whether the existing capability is operational in production.
+6. Identify disconnected, duplicated, dormant, incomplete, or conflicting
+   implementations.
+7. Determine whether reuse, repair, configuration, or extension can satisfy the
+   requirement before proposing new infrastructure.
+
+Before code modification, the implementation proposal must declare:
+
+1. Existing functionality discovered.
+2. Current operational and deployment status.
+3. Infrastructure to be reused.
+4. Changes genuinely required.
+5. Existing functionality at risk.
+6. Verification and regression plan.
+
+Parallel engines, duplicate components, unnecessary APIs, dependencies,
+services, and workflows are prohibited unless an architecture assessment shows
+that existing capability cannot satisfy the requirement. The assessment must
+explain why reuse is unsuitable and identify the smallest reversible alternative.
+
+The repository preflight command,
+node tools/preflight-repository-engineering.mjs, checks the objective parts of
+this protocol and the instruction hierarchy. It does not claim to prove
+architectural reuse, production behaviour, functional correctness, or
+physical-device acceptance. Those require human or agent judgement and recorded
+evidence.
+
+Every implementation report must identify:
+
+- existing infrastructure reused;
+- new infrastructure introduced and its justification;
+- existing functionality preserved;
+- regression tests and checks performed;
+- production behaviour verified; and
+- outstanding limitations.
 ## 3. The Core Rule
 
 The following are considered constitutional components.

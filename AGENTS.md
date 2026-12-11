@@ -14,7 +14,45 @@ Before changing code, read these files in this order:
 6. backend and frontend files directly related to the requested route or screen
 
 Do not start coding from assumptions. Inspect the code first.
+## Mandatory repository-wide pre-task protocol
+This protocol is a mandatory precondition for every GSN engineering task,
+including new functionality, bug fixes, UI/UX improvements, architecture,
+integrations, refactoring, configuration, testing, audit corrections,
+deployment investigations, resumed sessions, and delegated work.
 
+**Before undertaking any GSN engineering task, regardless of its nature, the
+agent must first investigate the existing architecture, relevant
+implementations, development history, applicable standards and production
+behaviour. Existing capabilities must be discovered, verified, preserved and
+reused wherever technically appropriate before proposing or implementing
+changes.** The investigation must be proportionate to the task, but it must
+never be omitted.
+
+Before proposing or modifying code, make a concise preflight declaration:
+1. Existing functionality discovered.
+2. Current operational and deployment status.
+3. Infrastructure to be reused.
+4. Changes genuinely required.
+5. Existing functionality at risk.
+6. Verification and regression plan.
+
+Read the applicable repository and nested instructions, understand route and
+engine ownership, search equivalent components/services/APIs/utilities/schemas/
+workflows, examine relevant history, and identify disconnected, duplicated,
+dormant, incomplete, or conflicting implementations. Determine whether reuse,
+repair, configuration, or extension is sufficient before proposing new
+infrastructure.
+
+Do not build parallel engines, duplicate known capabilities, assume repository
+code is live, silently replace established journeys, dismiss failed audits
+without investigation, or claim completion solely from a build, deployment, or
+focused audit. Any new infrastructure requires an explicit reuse assessment
+showing why existing infrastructure cannot satisfy the need.
+
+Run node tools/preflight-repository-engineering.mjs when available. The check
+verifies objective instruction and documentation contracts; it cannot prove
+architectural reuse, production correctness, functional correctness, or
+physical-device acceptance.
 ---
 
 ## UX implementation rule
