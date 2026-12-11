@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import io
 import json
+import wave
 from pathlib import Path
 
 import pytest
@@ -56,6 +58,17 @@ def acting_user():
     app.dependency_overrides.pop(get_current_user, None)
 
 
+def _wav_bytes(seconds: float = 0.25, sample_rate: int = 8000) -> bytes:
+    frame_count = max(1, int(seconds * sample_rate))
+    output = io.BytesIO()
+    with wave.open(output, "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(sample_rate)
+        audio.writeframes(b"\x00\x00" * frame_count)
+    return output.getvalue()
+
+
 def _send(client, request_id: int, text_value: str, key: str):
     return client.post(
         f"/demand-box/requests/{request_id}/responses",
@@ -75,7 +88,7 @@ def _send_voice(client, request_id: int, key: str):
                 {"text": "", "client_response_id": key, "show_sender_photo": False}
             )
         },
-        files={"audio": ("note.webm", b"voice-note", "audio/webm")},
+        files={"audio": ("note.wav", _wav_bytes(), "audio/wav")},
     )
 
 
@@ -107,7 +120,10 @@ def test_general_chat_opens_without_prior_acceptance_and_hides_private_thread(cl
 
     first_message = _send(client, chat["id"], "First introduction", "chat-response-before-accept")
     assert first_message.status_code == 200, first_message.text
-    assert _send_voice(client, chat["id"], "chat-voice-before-accept").status_code != 409
+    assert first_message.json()["delivered_at"]
+    voice_before_accept = _send_voice(client, chat["id"], "chat-voice-before-accept")
+    assert voice_before_accept.status_code == 200, voice_before_accept.text
+    voice_response_id = voice_before_accept.json()["id"]
     assert _send_media(client, chat["id"]).status_code == 200
 
     acting_user(2)
@@ -116,7 +132,14 @@ def test_general_chat_opens_without_prior_acceptance_and_hides_private_thread(cl
     assert pending.json()[0]["role"] == "recipient"
     assert pending.json()[0]["status"] == "accepted"
 
+    voice_played = client.post(
+        f"/demand-box/responses/{voice_response_id}/voice-played"
+    )
+    assert voice_played.status_code == 200, voice_played.text
+    voice_played_at = voice_played.json()["played_at"]
+
     sent_by_recipient = _send(client, chat["id"], "Hello from Chat Two", "chat-response-0001")
+    assert sent_by_recipient.json()["delivered_at"]
     assert sent_by_recipient.status_code == 200, sent_by_recipient.text
     assert sent_by_recipient.json()["recipient_user_id"] == 1
 
@@ -128,7 +151,16 @@ def test_general_chat_opens_without_prior_acceptance_and_hides_private_thread(cl
     assert thread_texts[-1] == "Hello from Chat Two"
     recipient_reply = next(item for item in thread_rows if item.get("text") == "Hello from Chat Two")
     assert recipient_reply["is_mine"] is False
+    voice_row = next(item for item in thread_rows if item["id"] == voice_response_id)
+    assert voice_row["recipient_voice_played_at"] == voice_played_at
 
+    acting_user(2)
+    sender_thread = client.get(f"/demand-box/requests/{chat['id']}/responses")
+    assert sender_thread.status_code == 200, sender_thread.text
+    sender_voice_row = next(item for item in sender_thread.json() if item["id"] == voice_response_id)
+    assert sender_voice_row["recipient_voice_played_at"] is None
+
+    acting_user(1)
     marked = client.post(
         f"/demand-box/requests/{chat['id']}/responses/read",
         json={"peer_user_id": 2},

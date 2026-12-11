@@ -384,6 +384,42 @@ def test_private_response_exchange_and_linked_repost(
     )
     assert response_body["author_gmfn_id"] == "GSN-U-RESPONDER"
     assert response_body["is_unread"] is False
+    assert response_body["delivered_at"]
+    assert response_body["recipient_voice_played_at"] is None
+
+    acting_user(1)
+    recipient_view = client.get(f"/demand-box/requests/{request_id}/responses")
+    assert recipient_view.status_code == 200, recipient_view.text
+    assert recipient_view.json()[0]["recipient_voice_played_at"] is None
+    played = client.post(
+        f"/demand-box/responses/{response_body['id']}/voice-played"
+    )
+    assert played.status_code == 200, played.text
+    played_at = played.json()["played_at"]
+    replayed = client.post(
+        f"/demand-box/responses/{response_body['id']}/voice-played"
+    )
+    assert replayed.status_code == 200, replayed.text
+    assert replayed.json()["played_at"] == played_at
+
+    acting_user(1)
+    recipient_view_after_playback = client.get(
+        f"/demand-box/requests/{request_id}/responses"
+    )
+    assert recipient_view_after_playback.status_code == 200
+    assert recipient_view_after_playback.json()[0]["recipient_voice_played_at"] is None
+
+    acting_user(2)
+    sender_view_after_playback = client.get(
+        f"/demand-box/requests/{request_id}/responses"
+    )
+    assert sender_view_after_playback.status_code == 200
+    assert sender_view_after_playback.json()[0]["recipient_voice_played_at"] == played_at
+    assert client.post(
+        f"/demand-box/responses/{response_body['id']}/voice-played"
+    ).status_code == 404
+
+    acting_user(2)
 
     one_way_trade = client.post(
         "/protected-trades",

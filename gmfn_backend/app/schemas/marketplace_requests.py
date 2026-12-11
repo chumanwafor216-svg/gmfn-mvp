@@ -296,7 +296,9 @@ class MarketplaceRequestResponseOut(BaseModel):
     audio_deleted_at: Optional[datetime] = None
     media_attachments: list[MarketplaceRequestAttachmentOut] = Field(default_factory=list)
     created_at: datetime
+    delivered_at: Optional[datetime] = None
     read_at: Optional[datetime] = None
+    recipient_voice_played_at: Optional[datetime] = None
     is_unread: bool = False
     is_mine: bool = False
 
@@ -314,6 +316,11 @@ class MarketplaceRequestResponseReadOut(BaseModel):
     marketplace_request_id: int
     peer_user_id: Optional[int] = None
     marked_read: int = 0
+
+
+class MarketplaceRequestResponsePlaybackOut(BaseModel):
+    response_id: int
+    played_at: datetime
 
 
 class DirectChatCreate(BaseModel):
