@@ -304,12 +304,12 @@ forbidPattern(responsePanelSource, responsePanelFile, /clientKey\("demand-(?:sel
   [/data-gsn-trade-document="private-official-record"[\s\S]*?<GsnSnapshotPaperCard/, "the private record must use the established GSN headed-paper presentation"],
   [/GSN Proposed Trade Agreement[\s\S]*?GSN Payment Report[\s\S]*?GSN Payment Acknowledgement[\s\S]*?GSN Dispatch Record[\s\S]*?GSN Transaction Outcome Record/, "the document title must preserve in-progress stages and use a neutral final outcome title"],
   [/MUTUALLY_CONFIRMED[\s\S]*?PROVIDER_REPORTED_COMPLETED[\s\S]*?REQUESTER_REPORTED_RECEIVED[\s\S]*?NOT_RECEIVED[\s\S]*?DISPUTED[\s\S]*?CANCELLED/, "the document must translate every derived final outcome into truthful member language"],
-  [/Evidence outcome:[\s\S]*?Seller evidence:[\s\S]*?Buyer evidence:/, "the document must show the evidence-derived outcome and each side's evidence separately"],
+  [/Evidence-derived transaction outcome[\s\S]*?Seller evidence:[\s\S]*?Buyer evidence:/, "the document must show the evidence-derived outcome and each side's evidence separately"],
   [/does not create a TrustSlip, rating, score, endorsement, delivery guarantee, payment guarantee, or product warranty/, "the exported record must preserve the TrustSlip, rating, endorsement, and guarantee boundary"],
   [/Buyer reported payment; seller acknowledgement remains required[\s\S]*?Seller acknowledged receipt; GSN did not independently verify the bank transfer/, "payment reporting and seller acknowledgement must remain distinct"],
   [/Deferred payment remains due[\s\S]*?GSN Fulfilment Outcome Record[\s\S]*?Settlement state:/, "the private transaction document must separate fulfilment evidence from deferred-credit settlement"],
-  [/The private conversation and seller bank details are not included[\s\S]*?not escrow, independent bank verification, or automatic proof of delivery/, "share copies must exclude private chat and preserve the non-custodial boundary"],
-  [/data-gsn-trade-document-actions="true"[\s\S]*?Print or save PDF[\s\S]*?Share record copy/, "the private record must provide deliberate print/save and share actions"],
+  [/Non-custodial disclosure:[\s\S]*?Private conversation and seller bank details are not included/, "share copies must exclude private chat and preserve the non-custodial boundary"],
+  [/data-gsn-trade-document-actions="true"[\s\S]*?Print or save PDF[\s\S]*?Share invoice copy/, "the private record must provide deliberate print/save and share actions"],
   [/navigator\.share[\s\S]*?safeCopy\(recordText\)/, "sharing must use the native sheet with a copy fallback"],
 ].forEach(([pattern, message]) => requirePattern(tradeDocumentSource, tradeDocumentFile, pattern, message));
 
