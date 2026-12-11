@@ -509,6 +509,10 @@
     max-height: 272px;
   }
 
+  .gsn-house-publisher__review-grid {
+    grid-template-columns: 1fr !important;
+  }
+
   .gsn-house-publisher__audience-actions {
     grid-template-columns: 1fr 1fr;
   }

@@ -1395,7 +1395,7 @@ function isPublicIdentityFallback(value: any): boolean {
   if (lowered.includes("@")) return true;
   if (lowered.endsWith(".local")) return true;
   if (/^(?:gmf[MN]|gsn)-/i.test(text)) return true;
-  if (/^(?:gmf[MN]|gsn)-.+\s+shop$/i.test(text)) return true;
+  if (/^(?:gmf[MN]|gsn)-/.test(text)) return true;
 
   const compact = text.replace(/\s+/g, "");
   const digits = compact.replace(/\D/g, "");

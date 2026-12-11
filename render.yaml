@@ -40,6 +40,32 @@ services:
         sync: false
       - key: GMFN_ENABLE_RECONCILIATION_LOOP
         value: "0"
+      - key: GSN_ENABLE_WHATSAPP_FALLBACK_LOOP
+        # Keep outbound WhatsApp disabled until Meta setup and a consenting
+        # controlled-number test are complete.
+        value: "0"
+      - key: GSN_WHATSAPP_FALLBACK_INTERVAL_SECONDS
+        value: "30"
+      - key: GSN_WHATSAPP_FALLBACK_DELAY_SECONDS
+        value: "300"
+      - key: GSN_WHATSAPP_SENDING_RECOVERY_SECONDS
+        value: "600"
+      - key: GSN_PUBLIC_APP_URL
+        sync: false
+      - key: GSN_WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: GSN_WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: GSN_WHATSAPP_TEMPLATE_NAME
+        sync: false
+      - key: GSN_WHATSAPP_TEMPLATE_LANGUAGE
+        value: en_US
+      - key: GSN_WHATSAPP_GRAPH_VERSION
+        value: v27.0
+      - key: GSN_WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: GSN_WHATSAPP_APP_SECRET
+        sync: false
       - key: GSN_ENABLE_SPOTLIGHT_RETENTION_LOOP
         # Keep disabled until the existing expired-campaign backlog has been
         # reviewed and the first bounded production batch is explicitly approved.

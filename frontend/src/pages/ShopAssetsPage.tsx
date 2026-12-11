@@ -3198,7 +3198,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
             <div style={{ marginTop: 8, ...helperText() }}>
               {pictureTaskFocused
                 ? "Every public shop uses the approved My GSN Shop entrance. Choose the supporting picture GSN should keep for this shop."
-                : "The animated entrance is shared by every GSN shop. This supporting picture belongs to this shop only."}
+                : "The animated entrance is shared by every GSN shop. This picture belongs to this shop only. It does not change the community picture or any other member's shop."}
             </div>
           </div>
 

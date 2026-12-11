@@ -1763,8 +1763,6 @@ export default function AdminGsnHouseCampaignPage() {
           subtitle="Official GSN publishing"
           homeTo={APP_ROUTES.ADMIN_COMMAND}
           homeLabel="Command Centre"
-          backTo={APP_ROUTES.ADMIN_COMMAND}
-          backLabel="Back"
         />
 
         <section
@@ -2601,7 +2599,7 @@ export default function AdminGsnHouseCampaignPage() {
               Check the shared official message, {review.media.length} uploaded media item{review.media.length === 1 ? "" : "s"}, eligible destinations, and exclusions. Each media item will become one promotion.
             </p>
 
-            <div style={{ marginTop: 16, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: 12 }}>
+            <div className="gsn-house-publisher__review-grid" style={{ marginTop: 16, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: 12 }}>
               <div style={softCard("#FFFFFF")}>
                 <div style={sectionLabel()}>Official message</div>
                 <div style={{ marginTop: 9, color: "#0B1F33", fontSize: 16, lineHeight: 1.65, whiteSpace: "pre-wrap" }}>
