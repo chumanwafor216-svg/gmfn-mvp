@@ -5,6 +5,7 @@ from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
+from app.core.rate_limit import rate_limiter
 from app.db.database import get_db
 from app.db.models import (
     ClanMembership,
@@ -61,10 +62,13 @@ def _out(db: Session, row: MarketplaceRequest, current_user: User) -> DirectChat
         MarketplaceRequestResponse.recipient_user_id == int(current_user.id),
         MarketplaceRequestResponse.read_at.is_(None),
     ).scalar() or 0
+    direct_status = str(getattr(row, "direct_status", None) or "pending")
+    if direct_status == "pending":
+        direct_status = "accepted"
     return DirectChatOut(
         id=int(row.id), clan_id=getattr(row, "clan_id", None), user_id=int(row.user_id),
         direct_recipient_user_id=int(row.direct_recipient_user_id),
-        status=str(getattr(row, "direct_status", None) or "pending"),
+        status=direct_status,
         role="sender" if is_owner else "recipient", peer_user_id=int(peer.id),
         peer_display_name=_display_name(peer), peer_gmfn_id=getattr(peer, "gmfn_id", None),
         peer_profile_image_url=getattr(peer, "profile_image_url", None),
@@ -104,10 +108,10 @@ def create_direct_chat(payload: DirectChatCreate, db: Session = Depends(get_db),
                 db,
                 user_id=int(existing.direct_recipient_user_id),
                 kind="direct_chat_request",
-                title="New chat request",
-                message=f"{_display_name(sender)} wants to chat with you on GSN.",
+                title="New chat introduction",
+                message=f"{_display_name(sender)} opened a chat with you on GSN.",
                 action_url=f"/app/chat?chat_id={int(existing.id)}",
-                action_label="Review chat",
+                action_label="Open chat",
                 commit=False,
             )
             if notification.id is None:
@@ -115,6 +119,13 @@ def create_direct_chat(payload: DirectChatCreate, db: Session = Depends(get_db),
                 db.refresh(notification)
                 dispatch_notification_channels(db, notification)
         return _out(db, existing, current_user)
+    rate = rate_limiter.check(
+        key=f"direct-chat-create:{int(current_user.id)}",
+        max_requests=10,
+        window_seconds=600,
+    )
+    if not rate.ok:
+        raise HTTPException(status_code=429, detail="Too many chat introductions. Please wait before starting another chat.")
     row = MarketplaceRequest(
         clan_id=payload.clan_id, user_id=int(current_user.id), client_request_id=payload.client_request_id,
         conversation_kind="general_chat", direct_recipient_user_id=int(recipient.id), direct_status="pending",
@@ -128,9 +139,9 @@ def create_direct_chat(payload: DirectChatCreate, db: Session = Depends(get_db),
         event_type="direct_chat_requested", detail="Private member chat requested.",
     ))
     notification = create_notification(
-        db, user_id=int(recipient.id), kind="direct_chat_request", title="New chat request",
-        message=f"{_display_name(current_user)} wants to chat with you on GSN.",
-        action_url=f"/app/chat?chat_id={int(row.id)}", action_label="Review chat",
+        db, user_id=int(recipient.id), kind="direct_chat_request", title="New chat introduction",
+        message=f"{_display_name(current_user)} opened a chat with you on GSN.",
+        action_url=f"/app/chat?chat_id={int(row.id)}", action_label="Open chat",
         commit=False,
     )
     db.commit()
@@ -171,7 +182,7 @@ def _decide_chat(db: Session, chat_id: int, current_user: User, decision: str) -
             db.refresh(notification)
             dispatch_notification_channels(db, notification)
         return _out(db, row, current_user)
-    if current != "pending":
+    if current != "pending" and not (current == "accepted" and decision == "declined"):
         raise HTTPException(status_code=409, detail="This chat request has already been decided.")
     row.direct_status = decision
     db.add(MarketplaceRequestActivity(

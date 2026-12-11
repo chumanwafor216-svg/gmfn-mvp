@@ -86,7 +86,7 @@ def _send_media(client, request_id: int):
     )
 
 
-def test_general_chat_requires_consent_deduplicates_and_hides_private_thread(client, acting_user):
+def test_general_chat_opens_without_prior_acceptance_and_hides_private_thread(client, acting_user):
     _seed_users()
 
     created = client.post(
@@ -95,7 +95,7 @@ def test_general_chat_requires_consent_deduplicates_and_hides_private_thread(cli
     )
     assert created.status_code == 200, created.text
     chat = created.json()
-    assert chat["status"] == "pending"
+    assert chat["status"] == "accepted"
     assert chat["role"] == "sender"
 
     duplicate = client.post(
@@ -105,20 +105,16 @@ def test_general_chat_requires_consent_deduplicates_and_hides_private_thread(cli
     assert duplicate.status_code == 200, duplicate.text
     assert duplicate.json()["id"] == chat["id"]
 
-    before_accept = _send(client, chat["id"], "Must not send yet", "chat-response-before-accept")
-    assert before_accept.status_code == 409, before_accept.text
-    assert _send_voice(client, chat["id"], "chat-voice-before-accept").status_code == 409
-    assert _send_media(client, chat["id"]).status_code == 409
+    first_message = _send(client, chat["id"], "First introduction", "chat-response-before-accept")
+    assert first_message.status_code == 200, first_message.text
+    assert _send_voice(client, chat["id"], "chat-voice-before-accept").status_code != 409
+    assert _send_media(client, chat["id"]).status_code == 200
 
     acting_user(2)
     pending = client.get("/direct-chats")
     assert pending.status_code == 200, pending.text
     assert pending.json()[0]["role"] == "recipient"
-    assert pending.json()[0]["status"] == "pending"
-
-    accepted = client.post(f"/direct-chats/{chat['id']}/accept")
-    assert accepted.status_code == 200, accepted.text
-    assert accepted.json()["status"] == "accepted"
+    assert pending.json()[0]["status"] == "accepted"
 
     sent_by_recipient = _send(client, chat["id"], "Hello from Chat Two", "chat-response-0001")
     assert sent_by_recipient.status_code == 200, sent_by_recipient.text
@@ -127,8 +123,11 @@ def test_general_chat_requires_consent_deduplicates_and_hides_private_thread(cli
     acting_user(1)
     thread = client.get(f"/demand-box/requests/{chat['id']}/responses")
     assert thread.status_code == 200, thread.text
-    assert [item["text"] for item in thread.json()] == ["Hello from Chat Two"]
-    assert thread.json()[0]["is_mine"] is False
+    thread_rows = thread.json()
+    thread_texts = [item["text"] for item in thread_rows if item.get("text")]
+    assert thread_texts[-1] == "Hello from Chat Two"
+    recipient_reply = next(item for item in thread_rows if item.get("text") == "Hello from Chat Two")
+    assert recipient_reply["is_mine"] is False
 
     marked = client.post(
         f"/demand-box/requests/{chat['id']}/responses/read",
@@ -205,6 +204,28 @@ def test_general_chat_decline_is_terminal_and_deduplicated(client, acting_user):
             {"action_url": f"/app/chat?chat_id={chat['id']}"},
         ).scalar_one()
     assert decision_notifications == 1
+def test_general_chat_creation_throttles_new_recipients_but_preserves_duplicate_retry(client, acting_user, monkeypatch):
+    _seed_users()
+
+    created = client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GSN-U-CHATTWO", "client_request_id": "chat-limit-0001"},
+    )
+    assert created.status_code == 200, created.text
+
+    monkeypatch.setattr(direct_chats.rate_limiter, "check", lambda **kwargs: Obj(ok=False))
+    blocked_new_recipient = client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GSN-U-CHATTHREE", "client_request_id": "chat-limit-0002"},
+    )
+    assert blocked_new_recipient.status_code == 429, blocked_new_recipient.text
+
+    duplicate_retry = client.post(
+        "/direct-chats",
+        json={"recipient_gmfn_id": "GSN-U-CHATTWO", "client_request_id": "chat-limit-0003"},
+    )
+    assert duplicate_retry.status_code == 200, duplicate_retry.text
+    assert duplicate_retry.json()["id"] == created.json()["id"]
 def test_general_chat_moderation_and_message_notifications_are_private_and_consistent(client, acting_user):
     _seed_users()
 
@@ -446,7 +467,7 @@ def test_general_chat_migration_preserves_rows_and_rolls_back_safety_column():
             database_path.unlink()
 
 
-def test_general_chat_shared_message_endpoints_require_accepted_status(client, acting_user):
+def test_general_chat_shared_message_endpoints_allow_open_contact_and_preserve_closed_safety(client, acting_user):
     _seed_users()
 
     def send_voice(chat_id: int, key: str):
@@ -470,9 +491,9 @@ def test_general_chat_shared_message_endpoints_require_accepted_status(client, a
         "/direct-chats",
         json={"recipient_gmfn_id": "GMFN-U-CHATTWO", "client_request_id": "chat-endpoint-pending"},
     ).json()
-    assert client.get(f"/demand-box/requests/{pending['id']}/responses").status_code == 409
-    assert send_voice(pending["id"], "chat-endpoint-pending-voice").status_code == 409
-    assert add_request_media(pending["id"]).status_code == 409
+    assert client.get(f"/demand-box/requests/{pending['id']}/responses").status_code == 200
+    assert send_voice(pending["id"], "chat-endpoint-pending-voice").status_code != 409
+    assert add_request_media(pending["id"]).status_code == 200
 
     acting_user(2)
     assert client.post(f"/direct-chats/{pending['id']}/decline").status_code == 200

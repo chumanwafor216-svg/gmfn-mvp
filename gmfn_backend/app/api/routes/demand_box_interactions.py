@@ -103,8 +103,9 @@ def _require_request_access(
     if str(getattr(row, "conversation_kind", "demand") or "demand") == "general_chat":
         if int(row.user_id) != int(current_user.id) and int(getattr(row, "direct_recipient_user_id", 0) or 0) != int(current_user.id):
             raise HTTPException(status_code=404, detail="Request not found")
-        if str(getattr(row, "direct_status", "") or "") != "accepted":
-            raise HTTPException(status_code=409, detail="Accept this chat request before accessing messages.")
+        direct_status = str(getattr(row, "direct_status", "") or "")
+        if direct_status not in {"pending", "accepted"}:
+            raise HTTPException(status_code=409, detail="This chat is not open for messages.")
         return row
     if int(row.user_id) == int(current_user.id):
         return row
@@ -699,8 +700,9 @@ async def create_request_response(
     is_owner = int(demand.user_id) == int(current_user.id)
     is_general_chat = str(getattr(demand, "conversation_kind", "demand") or "demand") == "general_chat"
     if is_general_chat:
-        if str(getattr(demand, "direct_status", "") or "") != "accepted":
-            raise HTTPException(status_code=409, detail="Accept this chat request before sending messages.")
+        direct_status = str(getattr(demand, "direct_status", "") or "")
+        if direct_status not in {"pending", "accepted"}:
+            raise HTTPException(status_code=409, detail="This chat is not open for messages.")
         recipient_user_id = (
             int(demand.direct_recipient_user_id)
             if is_owner
