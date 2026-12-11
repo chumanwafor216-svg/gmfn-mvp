@@ -851,9 +851,6 @@ def _public_join_invite_preview_response(handler):
                 "invite_id",
                 "community_id",
                 "invited_by_user_id",
-                "community_domain_id",
-                "shop_id",
-                "product_id",
             }
         }
 
