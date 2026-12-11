@@ -53,6 +53,17 @@ Run node tools/preflight-repository-engineering.mjs when available. The check
 verifies objective instruction and documentation contracts; it cannot prove
 architectural reuse, production correctness, functional correctness, or
 physical-device acceptance.
+## CRDAP 2.0 decision assurance boundary
+This repository follows the universal CRDAP 2.0 principles in the global Codex
+instructions. Apply the existing Protocol 16 CRDAP extension proportionately:
+routine, reversible work may proceed efficiently after the normal investigation;
+material architectural, financial, security, privacy, commercial, governance,
+shared-contract, production, deployment, or hard-to-reverse changes require
+explicit founder approval or a documented delegated authority before
+implementation. When authority is unclear, pause and disclose the uncertainty.
+See Protocol 16 section 2.2 for the consequential-task declaration and evidence
+stages. This cross-reference does not replace the repository's existing
+architectural, security, freeze, testing, or deployment safeguards.
 ---
 
 ## UX implementation rule
