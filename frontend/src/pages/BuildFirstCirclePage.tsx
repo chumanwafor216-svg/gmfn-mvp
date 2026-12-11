@@ -3,6 +3,7 @@ import PageTopNav from "../components/PageTopNav";
 import GsnSnapshotPaperCard from "../components/GsnSnapshotPaperCard";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import SocialTagShareButton from "../components/SocialTagShareButton";
+import VoiceNoteRecorder from "../components/VoiceNoteRecorder";
 import {
   PrimaryButton,
   SecondaryButton,
@@ -1176,6 +1177,8 @@ export default function BuildFirstCirclePage() {
     useState(false);
   const [quickRows, setQuickRows] = useState<QuickPersonRow[]>(defaultQuickRows());
   const [pickingContacts, setPickingContacts] = useState(false);
+  const [voiceIntroduction, setVoiceIntroduction] = useState<File | null>(null);
+  const [voiceIntroductionRecording, setVoiceIntroductionRecording] = useState(false);
   const [focusedAction, setFocusedAction] = useState<FocusedAction>(null);
 
   useEffect(() => {
@@ -2168,6 +2171,37 @@ export default function BuildFirstCirclePage() {
     );
   }
 
+  async function shareVoiceIntroduction() {
+    if (!voiceIntroduction) {
+      showNotice("error", "Record a short voice introduction before sharing it.");
+      return;
+    }
+
+    const trustedLink = await prepareTrustedInviteLink();
+    if (!trustedLink) return;
+
+    const trustedMessage = buildCompactInviteMessageForLink(trustedLink);
+    const result = await shareJoinInviteWithBillboard({
+      link: trustedLink,
+      text: trustedMessage,
+      title: `Join ${communityName} on GSN`,
+      voiceFile: voiceIntroduction,
+    });
+    if (result === "cancelled") return;
+    if (result === "voice") {
+      showNotice("success", "Voice introduction and invite share opened. Choose WhatsApp or another app.");
+      return;
+    }
+    if (result === "link") {
+      showNotice("error", "The invite share opened, but this device could not attach the voice introduction.");
+      return;
+    }
+
+    showNotice(
+      "error",
+      "This device could not attach the voice introduction. Use the regular invite share or copy the invite instead."
+    );
+  }
   async function prepareInviteShareMenu(): Promise<boolean> {
     if (blockCommunityDomainInviteUntilIdentityReady()) return false;
     if (inviteLink) return true;
@@ -3423,6 +3457,41 @@ export default function BuildFirstCirclePage() {
             {firstCircleIconText("copy", "Copy", 18)}
           </SecondaryButton>
         </div>
+          <div style={{ ...innerCard("#FCFEFF"), marginTop: 14 }}>
+            <div style={sectionLabel()}>Optional voice introduction</div>
+            <div style={{ marginTop: 8, ...helperText() }}>
+              Record a short introduction to send with the invite. GSN keeps it
+              on this device until you choose to share it; it is not uploaded to
+              GSN or treated as proof of identity.
+            </div>
+            <div style={{ marginTop: 12 }}>
+              <VoiceNoteRecorder
+                value={voiceIntroduction}
+                onChange={setVoiceIntroduction}
+                onRecordingChange={setVoiceIntroductionRecording}
+                maxSeconds={30}
+                disabled={communityDomainInviteActionsDisabled}
+                debugPrefix="build-first-circle.voice-introduction"
+                compact
+                startLabel="Record voice introduction"
+              />
+            </div>
+            <SecondaryButton
+              onClick={() => {
+                void shareVoiceIntroduction();
+              }}
+              disabled={
+                communityDomainInviteActionsDisabled ||
+                !voiceIntroduction ||
+                voiceIntroductionRecording
+              }
+              stableHeight={48}
+              debugId="build-first-circle.share-voice-introduction"
+              style={{ ...compactButtonStyle(false), marginTop: 10 }}
+            >
+              {firstCircleIconText("navigation", "Share invite + voice", 18)}
+            </SecondaryButton>
+          </div>
       </section>
       ) : null}
 
