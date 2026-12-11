@@ -6255,6 +6255,33 @@ export default function ShopGalleryPage() {
     });
   }
 
+  async function copyShopLink() {
+    if (shopLoadFailed) {
+      setNotice({
+        tone: "error",
+        text: "This public shop link is not active yet. Ask the owner to refresh it from Marketplace.",
+      });
+      return;
+    }
+
+    const shareLink = attributedShopShareLink || absoluteShopShareLink;
+    if (!shareLink) {
+      setNotice({
+        tone: "error",
+        text: "This public shop link is not ready yet.",
+      });
+      return;
+    }
+
+    const copied = await safeCopy(buildPublicShopMessage(shareLink));
+    setNotice({
+      tone: copied ? "success" : "error",
+      text: copied
+        ? "GSN public shop invitation copied."
+        : "Clipboard copy was blocked. Use Share, or copy the page address from your browser.",
+    });
+  }
+
   function trackShopShareAction(
     shareSource: string,
     sourcePath: string,
@@ -7390,9 +7417,7 @@ export default function ShopGalleryPage() {
       return;
     }
     if (spotlightCommercialAction.kind === "contact_advertiser") {
-      if (spotlightAdvertiserCallUrl && typeof window !== "undefined") {
-        window.location.assign(spotlightAdvertiserCallUrl);
-      }
+      contactSpotlightAdvertiser();
       return;
     }
     if (spotlightCommercialAction.kind === "unavailable") {
@@ -7642,8 +7667,26 @@ export default function ShopGalleryPage() {
     );
   }
 
-  function contactSpotlightOwnerByWhatsApp() {
+  function contactSpotlightAdvertiser() {
     pauseSpotlightPresentationRotation();
+    if (spotlightIsGsnHouse) {
+      if (spotlightAdvertiserCallUrl && typeof window !== "undefined") {
+        window.location.assign(spotlightAdvertiserCallUrl);
+      } else {
+        setNotice({
+          tone: "error",
+          text: "This GSN House advert has no valid advertiser contact destination.",
+        });
+      }
+      return;
+    }
+    if (spotlightProductLinked) {
+      setNotice({
+        tone: "error",
+        text: "Product enquiries stay inside GSN Protected Sales.",
+      });
+      return;
+    }
     if (spotlightOwnershipPending || spotlightSelfActionsBlocked) {
       setNotice({
         tone: "error",
@@ -7710,6 +7753,32 @@ export default function ShopGalleryPage() {
       tone: "error",
       text: "This Spotlight does not expose an owner contact path yet.",
     });
+  }
+
+  function renderShopCopyButton() {
+    const disabled = shopLoadFailed || !absoluteShopLink;
+    return (
+      <SecondaryButton
+        onClick={() => void copyShopLink()}
+        disabled={disabled}
+        minWidth={0}
+        fullWidth
+        stableHeight={isCompact ? 46 : 54}
+        debugId="shop-gallery.copy-public-link"
+        style={{
+          ...secondaryBtn(disabled),
+          alignSelf: "stretch",
+          minHeight: isCompact ? 46 : 54,
+          borderRadius: isCompact ? 14 : 18,
+          fontSize: isCompact ? 11.2 : 14,
+          padding: isCompact ? "5px 8px" : "10px 12px",
+          gap: isCompact ? 5 : 8,
+        }}
+      >
+        {inlineShopIcon("copy", "#8C6829", isCompact ? 12 : 16)}
+        <span>Copy link</span>
+      </SecondaryButton>
+    );
   }
 
   function renderShopShareButton() {
@@ -8532,7 +8601,7 @@ export default function ShopGalleryPage() {
             style={{
               position: "relative",
               display: "grid",
-              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+              gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
               alignItems: "stretch",
               gap: isCompact ? 5 : 10,
               marginTop: isCompact ? 8 : 18,
@@ -8540,6 +8609,7 @@ export default function ShopGalleryPage() {
             aria-label="Public shop actions"
           >
             {renderShopShareButton()}
+            {renderShopCopyButton()}
             <SecondaryButton
               onClick={toggleShopVerificationPanel}
               minWidth={0}
@@ -9918,6 +9988,7 @@ export default function ShopGalleryPage() {
                       fullWidth={false}
                       stableHeight={isCompact ? 44 : 48}
                       debugId="shop-gallery.spotlight.primary-commercial-action"
+                      data-spotlight-contact-action="shop-gallery.spotlight.contact-advertiser"
                       data-public-shop-neon-action="true"
                       data-spotlight-primary-action={
                         spotlightOwnershipPending
