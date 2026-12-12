@@ -10867,6 +10867,99 @@ export async function removeMarketplaceRequestResponseReaction(
   );
 }
 
+export type RecordedProductInspectionItem = {
+  id: number;
+  marketplace_request_id: number;
+  source_response_id?: number | null;
+  product_id?: number | null;
+  protected_trade_id?: number | null;
+  requesting_user_id: number;
+  seller_user_id: number;
+  client_request_id: string;
+  instruction?: string | null;
+  status: "requested" | "submitted" | "accepted" | "rejected" | "cancelled";
+  media_status: "unavailable" | "available" | "expired" | "deleted";
+  media_url?: string | null;
+  original_filename?: string | null;
+  mime_type?: string | null;
+  byte_size?: number | null;
+  duration_seconds?: number | null;
+  submitted_at?: string | null;
+  decided_at?: string | null;
+  expires_at?: string | null;
+  created_at: string;
+};
+
+export async function listRecordedProductInspections(
+  requestId: number,
+): Promise<RecordedProductInspectionItem[]> {
+  return httpJson(
+    `/protected-sales/inspections/requests/${encodeURIComponent(String(requestId))}`,
+    "GET",
+  );
+}
+
+export async function createRecordedProductInspection(
+  payload: {
+    request_id: number;
+    client_request_id: string;
+    response_id?: number;
+    product_id?: number;
+    protected_trade_id?: number;
+    instruction?: string;
+  },
+): Promise<RecordedProductInspectionItem> {
+  return httpJson("/protected-sales/inspections/requests", "POST", payload);
+}
+
+export async function submitRecordedProductInspectionRecording(
+  inspectionId: number,
+  recording: Blob,
+): Promise<RecordedProductInspectionItem> {
+  const form = new FormData();
+  form.set("capture_mode", "browser_mediarecorder");
+  form.set("file", recording, "gsn-product-inspection.webm");
+  return httpMultipart(
+    `/protected-sales/inspections/${encodeURIComponent(String(inspectionId))}/recording`,
+    form,
+  );
+}
+
+export async function acceptRecordedProductInspection(
+  inspectionId: number,
+): Promise<RecordedProductInspectionItem> {
+  return httpJson(
+    `/protected-sales/inspections/${encodeURIComponent(String(inspectionId))}/accept`,
+    "POST",
+  );
+}
+
+export async function rejectRecordedProductInspection(
+  inspectionId: number,
+  reason?: string,
+): Promise<RecordedProductInspectionItem> {
+  return httpJson(
+    `/protected-sales/inspections/${encodeURIComponent(String(inspectionId))}/reject`,
+    "POST",
+    reason ? { reason } : {},
+  );
+}
+
+export async function fetchRecordedProductInspectionBlob(
+  inspectionId: number,
+): Promise<Blob> {
+  const headers: Record<string, string> = { Accept: "video/*" };
+  const token = getAccessToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetchWithTimeout(
+    buildUrl(`/protected-sales/inspections/${encodeURIComponent(String(inspectionId))}/media`),
+    { method: "GET", headers, cache: "no-store" },
+    DEFAULT_MULTIPART_TIMEOUT_MS,
+  );
+  if (!response.ok) throw new HttpStatusError(response.status, await parseError(response));
+  return response.blob();
+}
+
 export type MarketplaceConversationActivityStatus =
   | "typing"
   | "in_chat"

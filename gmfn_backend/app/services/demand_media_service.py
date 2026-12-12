@@ -16,7 +16,10 @@ MAX_DEMAND_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_DEMAND_VIDEO_BYTES = 25 * 1024 * 1024
 MAX_DEMAND_DOCUMENT_BYTES = 10 * 1024 * 1024
 MAX_DEMAND_VIDEO_SECONDS = 30.0
+MAX_RECORDED_INSPECTION_VIDEO_BYTES = 25 * 1024 * 1024
+MAX_RECORDED_INSPECTION_VIDEO_SECONDS = 60.0
 PRIVATE_DEMAND_MEDIA_DIRECTORY = ".private-demandbox-media"
+PRIVATE_RECORDED_INSPECTION_DIRECTORY = ".private-recorded-inspections"
 ALLOWED_IMAGE_TYPES = {
     "image/jpeg": ".jpg",
     "image/png": ".png",
@@ -159,7 +162,7 @@ def _document_signature_matches(mime_type: str, content: bytes) -> bool:
     return False
 
 
-def _verified_video_duration(path: Path) -> float:
+def _verified_video_duration(path: Path, *, maximum_seconds: float = MAX_DEMAND_VIDEO_SECONDS) -> float:
     try:
         result = subprocess.run(
             [
@@ -192,10 +195,64 @@ def _verified_video_duration(path: Path) -> float:
     )
     if duration <= 0:
         raise HTTPException(status_code=400, detail="The video is empty.")
-    if duration > MAX_DEMAND_VIDEO_SECONDS:
-        raise HTTPException(status_code=400, detail="Videos can be up to 30 seconds.")
+    if duration > maximum_seconds:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Videos can be up to {int(maximum_seconds)} seconds.",
+        )
     return round(duration, 2)
 
 
 def delete_demand_media(storage_key: str) -> None:
     demand_media_path(storage_key).unlink(missing_ok=True)
+
+
+def recorded_inspection_media_directory() -> Path:
+    uploads_root = Path(
+        str(os.getenv("GMFN_UPLOADS_DIR", "uploads") or "uploads").strip()
+    ).expanduser()
+    return uploads_root / PRIVATE_RECORDED_INSPECTION_DIRECTORY
+
+
+def recorded_inspection_media_path(storage_key: str) -> Path:
+    safe_name = Path(str(storage_key or "")).name
+    if not safe_name or safe_name != str(storage_key or ""):
+        raise HTTPException(status_code=404, detail="Inspection recording not found")
+    return recorded_inspection_media_directory() / safe_name
+
+
+async def store_recorded_inspection_media(upload: UploadFile) -> StoredDemandMedia:
+    """Store only a browser-capture video under the private inspection namespace."""
+    mime_type = str(upload.content_type or "").split(";", 1)[0].strip().lower()
+    suffix = ALLOWED_VIDEO_TYPES.get(mime_type)
+    if not suffix:
+        raise HTTPException(status_code=400, detail="Use a playable MP4, WebM, or MOV recording.")
+    content = await upload.read(MAX_RECORDED_INSPECTION_VIDEO_BYTES + 1)
+    if not content:
+        raise HTTPException(status_code=400, detail="The inspection recording is empty.")
+    if len(content) > MAX_RECORDED_INSPECTION_VIDEO_BYTES:
+        raise HTTPException(status_code=400, detail="Inspection recordings must be smaller than 25 MB.")
+    directory = recorded_inspection_media_directory()
+    directory.mkdir(parents=True, exist_ok=True)
+    storage_key = f"{uuid4().hex}{suffix}"
+    path = directory / storage_key
+    path.write_bytes(content)
+    try:
+        duration = _verified_video_duration(
+            path,
+            maximum_seconds=MAX_RECORDED_INSPECTION_VIDEO_SECONDS,
+        )
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+    return StoredDemandMedia(
+        storage_key=storage_key,
+        original_filename=Path(upload.filename).name if upload.filename else None,
+        mime_type=mime_type,
+        byte_size=len(content),
+        duration_seconds=duration,
+    )
+
+
+def delete_recorded_inspection_media(storage_key: str) -> None:
+    recorded_inspection_media_path(storage_key).unlink(missing_ok=True)
