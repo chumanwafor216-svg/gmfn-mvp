@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Path as ApiPa
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.routes.marketplace_requests import (
@@ -29,6 +30,7 @@ from app.db.models import (
     MarketplaceRequest,
     MarketplaceRequestActivity,
     MarketplaceRequestResponse,
+    MarketplaceRequestResponseReaction,
     MarketplaceShop,
     User,
 )
@@ -42,6 +44,8 @@ from app.schemas.marketplace_requests import (
     MarketplaceRequestOut,
     MarketplaceRequestRepostCreate,
     MarketplaceRequestResponseCreate,
+    MarketplaceRequestResponseReactionOut,
+    MarketplaceRequestResponseReactionUpdate,
     MarketplaceRequestResponseOut,
     MarketplaceRequestResponseReadCreate,
     MarketplaceRequestResponseReadOut,
@@ -290,6 +294,21 @@ def _response_out(
     recipient = db.get(User, int(row.recipient_user_id))
     audio = _response_audio(db, response_id=int(row.id))
     active_audio = audio if audio and audio.deleted_at is None else None
+    reactions_by_emoji: dict[str, dict[str, int | bool]] = {}
+    for reaction in (
+        db.query(MarketplaceRequestResponseReaction)
+        .filter(MarketplaceRequestResponseReaction.response_id == int(row.id))
+        .order_by(MarketplaceRequestResponseReaction.id.asc())
+        .all()
+    ):
+        emoji = str(reaction.emoji)
+        summary = reactions_by_emoji.setdefault(
+            emoji,
+            {"emoji": emoji, "count": 0, "reacted_by_me": False},
+        )
+        summary["count"] = int(summary["count"]) + 1
+        if int(reaction.user_id) == int(current_user_id):
+            summary["reacted_by_me"] = True
     return MarketplaceRequestResponseOut(
         id=int(row.id),
         marketplace_request_id=int(row.marketplace_request_id),
@@ -311,6 +330,10 @@ def _response_out(
         ),
         audio_deleted_at=audio.deleted_at if audio else None,
         media_attachments=[_media_out(item) for item in _response_media(db, response_id=int(row.id))],
+        reactions=[
+            MarketplaceRequestResponseReactionOut.model_validate(item)
+            for item in reactions_by_emoji.values()
+        ],
         created_at=row.created_at,
         delivered_at=_utc_response_timestamp(row.delivered_at),
         read_at=_utc_response_timestamp(row.read_at),
@@ -559,6 +582,113 @@ def list_request_responses(
         _response_out(db, row, current_user_id=int(current_user.id))
         for row in rows
     ]
+
+
+def _require_response_reaction_access(
+    db: Session,
+    *,
+    response_id: int,
+    current_user: User,
+) -> MarketplaceRequestResponse:
+    row = db.get(MarketplaceRequestResponse, int(response_id))
+    if not row:
+        raise HTTPException(status_code=404, detail="Message not found")
+    _require_request_access(
+        db,
+        request_id=int(row.marketplace_request_id),
+        current_user=current_user,
+    )
+    if int(current_user.id) not in {
+        int(row.author_user_id),
+        int(row.recipient_user_id),
+    }:
+        raise HTTPException(status_code=404, detail="Message not found")
+    return row
+
+
+@router.put(
+    "/responses/{response_id}/reaction",
+    response_model=MarketplaceRequestResponseOut,
+)
+def set_response_reaction(
+    payload: MarketplaceRequestResponseReactionUpdate,
+    response_id: int = ApiPath(..., ge=1),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    row = _require_response_reaction_access(
+        db,
+        response_id=response_id,
+        current_user=current_user,
+    )
+    reaction = (
+        db.query(MarketplaceRequestResponseReaction)
+        .filter(
+            MarketplaceRequestResponseReaction.response_id == int(row.id),
+            MarketplaceRequestResponseReaction.user_id == int(current_user.id),
+        )
+        .first()
+    )
+    if reaction is None:
+        reaction = MarketplaceRequestResponseReaction(
+            response_id=int(row.id),
+            user_id=int(current_user.id),
+            emoji=payload.emoji,
+        )
+        db.add(reaction)
+        try:
+            db.flush()
+        except IntegrityError:
+            # A concurrent request may have inserted the single permitted row.
+            # Roll back only this transaction, then apply the same idempotent set.
+            db.rollback()
+            row = _require_response_reaction_access(
+                db,
+                response_id=response_id,
+                current_user=current_user,
+            )
+            reaction = (
+                db.query(MarketplaceRequestResponseReaction)
+                .filter(
+                    MarketplaceRequestResponseReaction.response_id == int(row.id),
+                    MarketplaceRequestResponseReaction.user_id == int(current_user.id),
+                )
+                .one()
+            )
+            reaction.emoji = payload.emoji
+    else:
+        reaction.emoji = payload.emoji
+    db.commit()
+    db.refresh(row)
+    return _response_out(db, row, current_user_id=int(current_user.id))
+
+
+@router.delete(
+    "/responses/{response_id}/reaction",
+    response_model=MarketplaceRequestResponseOut,
+)
+def remove_response_reaction(
+    response_id: int = ApiPath(..., ge=1),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    row = _require_response_reaction_access(
+        db,
+        response_id=response_id,
+        current_user=current_user,
+    )
+    reaction = (
+        db.query(MarketplaceRequestResponseReaction)
+        .filter(
+            MarketplaceRequestResponseReaction.response_id == int(row.id),
+            MarketplaceRequestResponseReaction.user_id == int(current_user.id),
+        )
+        .first()
+    )
+    if reaction is not None:
+        db.delete(reaction)
+        db.commit()
+    return _response_out(db, row, current_user_id=int(current_user.id))
 
 
 @router.get(

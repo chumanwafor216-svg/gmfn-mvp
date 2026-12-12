@@ -10791,12 +10791,19 @@ export type MarketplaceRequestResponseItem = {
   audio_duration_seconds?: number | null;
   audio_deleted_at?: string | null;
   media_attachments?: MarketplaceRequestAttachmentItem[];
+  reactions?: MarketplaceRequestResponseReaction[];
   created_at: string;
   delivered_at?: string | null;
   read_at?: string | null;
   recipient_voice_played_at?: string | null;
   is_unread?: boolean;
   is_mine?: boolean;
+};
+
+export type MarketplaceRequestResponseReaction = {
+  emoji: string;
+  count: number;
+  reacted_by_me?: boolean;
 };
 
 export type DemandResponseUnreadSummary = {
@@ -10837,6 +10844,26 @@ export async function markMarketplaceRequestResponseVoicePlayed(
   return httpJson(
     "/demand-box/responses/" + encodeURIComponent(String(responseId)) + "/voice-played",
     "POST",
+  );
+}
+
+export async function setMarketplaceRequestResponseReaction(
+  responseId: number,
+  emoji: string,
+): Promise<MarketplaceRequestResponseItem> {
+  return httpJson(
+    "/demand-box/responses/" + encodeURIComponent(String(responseId)) + "/reaction",
+    "PUT",
+    { emoji },
+  );
+}
+
+export async function removeMarketplaceRequestResponseReaction(
+  responseId: number,
+): Promise<MarketplaceRequestResponseItem> {
+  return httpJson(
+    "/demand-box/responses/" + encodeURIComponent(String(responseId)) + "/reaction",
+    "DELETE",
   );
 }
 

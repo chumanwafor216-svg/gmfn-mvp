@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any, Optional
+import unicodedata
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -280,6 +281,29 @@ class MarketplaceRequestResponseCreate(BaseModel):
         return _reject_non_bool_value(value, info.field_name)
 
 
+class MarketplaceRequestResponseReactionUpdate(BaseModel):
+    emoji: str = Field(..., min_length=1, max_length=32)
+
+    @field_validator("emoji", mode="before")
+    @classmethod
+    def _reject_invalid_emoji_value(cls, value: Any, info: Any) -> Any:
+        value = _reject_non_text_value(value, info.field_name)
+        if (
+            value is None
+            or not value.strip()
+            or any(char in value for char in "\r\n")
+            or not any(unicodedata.category(char) in {"So", "Sk"} for char in value)
+        ):
+            raise ValueError("emoji must contain one visible reaction value.")
+        return value.strip()
+
+
+class MarketplaceRequestResponseReactionOut(BaseModel):
+    emoji: str
+    count: int
+    reacted_by_me: bool = False
+
+
 class MarketplaceRequestResponseOut(BaseModel):
     id: int
     marketplace_request_id: int
@@ -295,6 +319,7 @@ class MarketplaceRequestResponseOut(BaseModel):
     audio_duration_seconds: Optional[float] = None
     audio_deleted_at: Optional[datetime] = None
     media_attachments: list[MarketplaceRequestAttachmentOut] = Field(default_factory=list)
+    reactions: list[MarketplaceRequestResponseReactionOut] = Field(default_factory=list)
     created_at: datetime
     delivered_at: Optional[datetime] = None
     read_at: Optional[datetime] = None

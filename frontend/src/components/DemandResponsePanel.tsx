@@ -15,8 +15,10 @@ import {
   listProtectedTrades,
   markMarketplaceRequestResponsesRead,
   markMarketplaceRequestResponseVoicePlayed,
+  removeMarketplaceRequestResponseReaction,
   publishMarketplaceConversationActivity,
   safeCopy,
+  setMarketplaceRequestResponseReaction,
   type MarketplaceRequestResponseItem,
   type ProtectedTradePaymentReference,
   type ProtectedTradeRecord,
@@ -80,6 +82,8 @@ const SELLER_QUICK_REPLIES = [
   "Unavailable.",
   "I need more details.",
 ] as const;
+
+const MESSAGE_REACTION_QUICK_OPTIONS = ["👍", "❤️", "😂", "🙏"] as const;
 
 function attachmentTileStyle(
   background: string,
@@ -587,6 +591,10 @@ export default function DemandResponsePanel({
   const [locationBusy, setLocationBusy] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [selectedMessageId, setSelectedMessageId] = useState<number | null>(null);
+  const [reactionPickerMessageId, setReactionPickerMessageId] = useState<number | null>(null);
+  const [reactionBusyMessageId, setReactionBusyMessageId] = useState<number | null>(null);
+  const [reactionError, setReactionError] = useState("");
   const [presenceStatus, setPresenceStatus] = useState<"typing" | "in_chat" | "offline" | "unavailable">("unavailable");
   const [sendingPaymentDetails, setSendingPaymentDetails] = useState(false);
   const [paymentRequestPreview, setPaymentRequestPreview] = useState<ProtectedTradePaymentReference | null>(null);
@@ -630,6 +638,9 @@ export default function DemandResponsePanel({
   const tradeDocumentRef = useRef<HTMLDetailsElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
+  const messageLongPressTimerRef = useRef<number | null>(null);
+  const messageLongPressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const reactionBusyMessageIdRef = useRef<number | null>(null);
   const typingTimerRef = useRef<number | null>(null);
   const lastTypingSentAtRef = useRef(0);
   const rowsRef = useRef<MarketplaceRequestResponseItem[]>([]);
@@ -719,6 +730,15 @@ export default function DemandResponsePanel({
   useEffect(() => {
     void load();
   }, [requestId]);
+
+  useEffect(() => {
+    setSelectedMessageId(null);
+    setReactionPickerMessageId(null);
+    setReactionError("");
+    clearMessageLongPress();
+  }, [requestId]);
+
+  useEffect(() => () => clearMessageLongPress(), []);
 
   useEffect(() => {
     recipientRef.current = recipientUserId;
@@ -906,6 +926,101 @@ export default function DemandResponsePanel({
       const cursor = start + emoji.length;
       element.setSelectionRange(cursor, cursor);
     });
+  }
+
+  function clearMessageLongPress() {
+    if (messageLongPressTimerRef.current !== null) {
+      window.clearTimeout(messageLongPressTimerRef.current);
+      messageLongPressTimerRef.current = null;
+    }
+    messageLongPressStartRef.current = null;
+  }
+
+  function selectMessage(messageId: number) {
+    setSelectedMessageId(messageId);
+    setReactionPickerMessageId(null);
+    setReactionError("");
+  }
+
+  function handleMessagePointerDown(event: React.PointerEvent, messageId: number) {
+    const target = event.target as HTMLElement;
+    if (target.closest("button, a, input, textarea, select")) return;
+    if (event.pointerType === "mouse") return;
+    clearMessageLongPress();
+    messageLongPressStartRef.current = { x: event.clientX, y: event.clientY };
+    messageLongPressTimerRef.current = window.setTimeout(() => {
+      selectMessage(messageId);
+      clearMessageLongPress();
+    }, 520);
+  }
+
+  function handleMessagePointerMove(event: React.PointerEvent) {
+    const start = messageLongPressStartRef.current;
+    if (!start) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) {
+      clearMessageLongPress();
+    }
+  }
+
+  function handleMessageContextMenu(event: React.MouseEvent, messageId: number) {
+    event.preventDefault();
+    selectMessage(messageId);
+  }
+
+  function handleMessageClick(event: React.MouseEvent, messageId: number) {
+    const target = event.target as HTMLElement;
+    if (target.closest("button, a, input, textarea, select")) return;
+    if (event.detail !== 1) return;
+    if (typeof window !== "undefined" && window.matchMedia && !window.matchMedia("(pointer: fine)").matches) return;
+    selectMessage(messageId);
+  }
+
+  function applyAuthoritativeReactionRow(nextRow: MarketplaceRequestResponseItem) {
+    setRows((current) => {
+      const next = current.map((item) =>
+        Number(item.id) === Number(nextRow.id) ? nextRow : item
+      );
+      rowsRef.current = next;
+      return next;
+    });
+  }
+
+  async function setMessageReaction(messageId: number, emoji: string) {
+    if (reactionBusyMessageIdRef.current !== null) return;
+    reactionBusyMessageIdRef.current = messageId;
+    setReactionBusyMessageId(messageId);
+    setReactionError("");
+    setReactionPickerMessageId(null);
+    // Invalidate an in-flight poll so an older response cannot overwrite the
+    // authoritative result returned by this mutation.
+    loadSequenceRef.current += 1;
+    try {
+      const updated = await setMarketplaceRequestResponseReaction(messageId, emoji);
+      if (mountedRef.current) applyAuthoritativeReactionRow(updated);
+    } catch (err: any) {
+      if (mountedRef.current) setReactionError(String(err?.message || "Reaction could not be saved."));
+    } finally {
+      reactionBusyMessageIdRef.current = null;
+      if (mountedRef.current) setReactionBusyMessageId(null);
+    }
+  }
+
+  async function removeMessageReaction(messageId: number) {
+    if (reactionBusyMessageIdRef.current !== null) return;
+    reactionBusyMessageIdRef.current = messageId;
+    setReactionBusyMessageId(messageId);
+    setReactionError("");
+    setReactionPickerMessageId(null);
+    loadSequenceRef.current += 1;
+    try {
+      const updated = await removeMarketplaceRequestResponseReaction(messageId);
+      if (mountedRef.current) applyAuthoritativeReactionRow(updated);
+    } catch (err: any) {
+      if (mountedRef.current) setReactionError(String(err?.message || "Reaction could not be removed."));
+    } finally {
+      reactionBusyMessageIdRef.current = null;
+      if (mountedRef.current) setReactionBusyMessageId(null);
+    }
   }
 
   function openAttachmentPicker(mode: "photos" | "camera" | "media" | "documents") {
@@ -2835,6 +2950,9 @@ export default function DemandResponsePanel({
               : false;
             const agreementAwaitingBuyer =
               agreementIsLatest && agreementStatus === "awaiting_buyer_acceptance";
+            const messageId = Number(row.id || 0);
+            const messageSelected = selectedMessageId === messageId;
+            const myReaction = row.reactions?.find((reaction) => reaction.reacted_by_me);
             return (
               <React.Fragment key={row.id}>
                 {day !== priorDay ? (
@@ -2914,6 +3032,16 @@ export default function DemandResponsePanel({
                     </span>
                   )}
                   <div
+                    role="article"
+                    aria-selected={messageSelected}
+                    data-gsn-demand-message-id={messageId}
+                    data-gsn-demand-message-selected={messageSelected ? "true" : undefined}
+                    onPointerDown={(event) => handleMessagePointerDown(event, messageId)}
+                    onPointerMove={handleMessagePointerMove}
+                    onPointerUp={clearMessageLongPress}
+                    onPointerCancel={clearMessageLongPress}
+                    onContextMenu={(event) => handleMessageContextMenu(event, messageId)}
+                    onClick={(event) => handleMessageClick(event, messageId)}
                     style={{
                       minWidth: 0,
                       maxWidth: compact ? "calc(98% - 35px)" : "calc(90% - 41px)",
@@ -2926,12 +3054,17 @@ export default function DemandResponsePanel({
                         : "#FFFFFF",
                       border: mine
                         ? focusedPresentation
-                          ? `1px solid ${focusedConversationTheme.mineBorder}`
+                          ? messageSelected
+                            ? "2px solid #B7791F"
+                            : `1px solid ${focusedConversationTheme.mineBorder}`
                           : "1px solid rgba(45,133,85,0.14)"
-                        : "1px solid rgba(148,163,184,0.16)",
+                        : messageSelected
+                          ? "2px solid #B7791F"
+                          : "1px solid rgba(148,163,184,0.16)",
                       boxShadow: "0 1px 3px rgba(15,23,42,0.10)",
                       display: "grid",
                       gap: 6,
+                      position: "relative",
                     }}
                   >
                     {!repeatAuthor ? (
@@ -2949,6 +3082,105 @@ export default function DemandResponsePanel({
                     >
                       {row.author_display_name}
                     </div>
+                    ) : null}
+                    {messageSelected ? (
+                      <div
+                        role="toolbar"
+                        aria-label="Message reactions"
+                        data-gsn-message-reaction-toolbar="true"
+                        onPointerDown={(event) => event.stopPropagation()}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          flexWrap: "wrap",
+                          gap: 4,
+                          padding: 4,
+                          borderRadius: 12,
+                          background: "rgba(255,255,255,0.92)",
+                          border: "1px solid rgba(172,125,29,0.22)",
+                        }}
+                      >
+                        {MESSAGE_REACTION_QUICK_OPTIONS.map((emoji) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            aria-label={`React ${emoji}`}
+                            data-gsn-message-reaction={emoji}
+                            onClick={() => void setMessageReaction(messageId, emoji)}
+                            disabled={reactionBusyMessageId !== null}
+                            style={{
+                              minWidth: 32,
+                              minHeight: 32,
+                              padding: 0,
+                              borderRadius: 999,
+                              border: "1px solid rgba(13,95,168,0.14)",
+                              background: "#F8FBFF",
+                              fontSize: 18,
+                              cursor: "pointer",
+                            }}
+                          >
+                            {emoji}
+                          </button>
+                        ))}
+                        <div style={{ position: "relative" }}>
+                          <button
+                            type="button"
+                            aria-label="Choose another reaction"
+                            aria-expanded={reactionPickerMessageId === messageId}
+                            onClick={() => setReactionPickerMessageId((current) => current === messageId ? null : messageId)}
+                            disabled={reactionBusyMessageId !== null}
+                            style={{
+                              minWidth: 32,
+                              minHeight: 32,
+                              padding: 0,
+                              borderRadius: 999,
+                              border: "1px solid rgba(13,95,168,0.14)",
+                              background: "#F8FBFF",
+                              fontSize: 17,
+                              cursor: "pointer",
+                            }}
+                          >
+                            +
+                          </button>
+                          <EmojiPicker
+                            open={reactionPickerMessageId === messageId}
+                            onClose={() => setReactionPickerMessageId(null)}
+                            onSelect={(emoji) => void setMessageReaction(messageId, emoji)}
+                            debugId={`demand-box.response.${messageId}.reaction-picker`}
+                          />
+                        </div>
+                        {myReaction ? (
+                          <button
+                            type="button"
+                            aria-label="Remove my reaction"
+                            onClick={() => void removeMessageReaction(messageId)}
+                            disabled={reactionBusyMessageId !== null}
+                            style={{
+                              minHeight: 32,
+                              padding: "0 9px",
+                              borderRadius: 999,
+                              border: "1px solid rgba(148,163,184,0.24)",
+                              background: "#FFFFFF",
+                              color: "#536A81",
+                              fontSize: 11,
+                              fontWeight: 850,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Remove
+                          </button>
+                        ) : null}
+                        {reactionBusyMessageId === messageId ? (
+                          <span role="status" style={{ color: "#536A81", fontSize: 10, fontWeight: 850 }}>
+                            Saving…
+                          </span>
+                        ) : null}
+                        {reactionError && selectedMessageId === messageId ? (
+                          <span role="alert" style={{ color: "#9B2C2C", fontSize: 10, fontWeight: 850 }}>
+                            {reactionError}
+                          </span>
+                        ) : null}
+                      </div>
                     ) : null}
                     {sellerPaymentMessage ? (
                       <DemandPaymentDetailsCard details={sellerPaymentMessage} />
@@ -3090,6 +3322,37 @@ export default function DemandResponsePanel({
                         compact
                       />
                     ))}
+                    {row.reactions?.length ? (
+                      <div
+                        data-gsn-message-reactions="true"
+                        style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center" }}
+                      >
+                        {row.reactions.map((reaction) => (
+                          <button
+                            key={reaction.emoji}
+                            type="button"
+                            aria-label={`${reaction.emoji} reaction, ${reaction.count}`}
+                            onClick={() => void setMessageReaction(messageId, reaction.emoji)}
+                            disabled={reactionBusyMessageId !== null}
+                            style={{
+                              minHeight: 24,
+                              padding: "2px 7px",
+                              borderRadius: 999,
+                              border: reaction.reacted_by_me
+                                ? "1px solid rgba(172,125,29,0.55)"
+                                : "1px solid rgba(148,163,184,0.24)",
+                              background: reaction.reacted_by_me ? "#FFF8E7" : "#FFFFFF",
+                              color: "#243B53",
+                              fontSize: 12,
+                              fontWeight: 850,
+                              cursor: "pointer",
+                            }}
+                          >
+                            {reaction.emoji} {reaction.count}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
                     <div
                       style={{
                         display: "flex",
