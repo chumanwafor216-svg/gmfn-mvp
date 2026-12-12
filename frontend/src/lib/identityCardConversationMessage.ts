@@ -1,9 +1,26 @@
+import { configuredPublicFrontendOrigin } from "./publicLinks";
+
 export type IdentityCardConversationMessage = {
   url: string;
   memberId: string;
 };
 
 const IDENTITY_CARD_CONVERSATION_PREFIX = "GSN_ID_CARD_SHARE_V1:";
+
+export function isBoundPublicIdentityUrl(url: string, memberId: string): boolean {
+  const normalizedUrl = String(url || "").trim();
+  const normalizedMemberId = String(memberId || "").trim();
+  if (!normalizedUrl || !normalizedMemberId) return false;
+
+  try {
+    const parsed = new URL(normalizedUrl);
+    const path = parsed.pathname.replace(/\/+$/, "");
+    const expectedPath = `/id/${encodeURIComponent(normalizedMemberId)}`;
+    return parsed.origin === configuredPublicFrontendOrigin() && path === expectedPath;
+  } catch {
+    return false;
+  }
+}
 
 export function serializeIdentityCardConversationMessage(
   message: IdentityCardConversationMessage
@@ -24,6 +41,7 @@ export function parseIdentityCardConversationMessage(
     const url = String(parsed?.url || "").trim();
     const memberId = String(parsed?.memberId || "").trim();
     if (!url || !/^https?:\/\//i.test(url) || url.length > 2048) return null;
+    if (!isBoundPublicIdentityUrl(url, memberId)) return null;
     return { url, memberId };
   } catch {
     return null;

@@ -26,7 +26,11 @@ import { withCommunityQuery } from "../lib/communityRouteContext";
 import { revealElementWithoutJump } from "../lib/mobileRevealStability";
 import { getMerchantLink, merchantReleaseDeskPath } from "../lib/merchantChannel";
 import { resolveProfileImageUrl } from "../lib/profileImage";
-import { publicShopBlockUrl, publicShopRootUrl } from "../lib/publicLinks";
+import {
+  canonicalPublicFrontendUrl,
+  publicShopBlockUrl,
+  publicShopRootUrl,
+} from "../lib/publicLinks";
 import {
   agreementFromProtectedTrade,
   parseProtectedTradeAgreementMessage,
@@ -1039,11 +1043,16 @@ export default function DemandResponsePanel({
     setSending(true);
     setError("");
     try {
-      const path = withCommunityQuery(`${APP_ROUTES.CCI}?view=card&display=card-only`, communityId);
       const memberId = String(currentUser?.gmfn_id || currentUser?.gmfnId || currentUser?.member_id || "").trim();
+      if (!memberId) {
+        throw new Error("Your GSN ID card is not available until your verified GSN identity is issued.");
+      }
+      const publicIdentityUrl = canonicalPublicFrontendUrl(
+        `/id/${encodeURIComponent(memberId)}`
+      );
       await createTradeConversationResponse(
         serializeIdentityCardConversationMessage({
-          url: typeof window === "undefined" ? path : new URL(path, window.location.origin).toString(),
+          url: publicIdentityUrl,
           memberId,
         }),
         stableTradeConversationKey("general-id-card-share", requestId, 0, memberId || "identity-card"),
