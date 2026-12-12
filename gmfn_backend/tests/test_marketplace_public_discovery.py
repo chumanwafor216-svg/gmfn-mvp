@@ -561,3 +561,26 @@ def test_unmatched_guest_demand_fails_without_an_authorised_recipient(
     with SessionLocal() as db:
         assert db.query(MarketplacePublicDiscoveryEnquiry).count() == 0
         assert db.query(Notification).count() == 0
+
+
+def test_guest_demand_matches_compound_area_against_region_coverage(
+    client,
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    _seed_discovery_case()
+
+    response = client.post(
+        "/marketplace/public-discovery/demands",
+        json={
+            "query": "repair",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "1 service",
+            "buyer_area": "New Haven, Scotland",
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["recipient_count"] == 1

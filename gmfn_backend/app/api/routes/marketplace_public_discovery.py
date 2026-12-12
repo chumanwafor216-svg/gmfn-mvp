@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import re
 import secrets
 from typing import Literal, Optional
 
@@ -136,8 +137,16 @@ def _eligible_publication_rows(db: Session) -> tuple[list[dict], int, bool, int,
 
 
 def _token_overlap(left: str, right: str) -> bool:
-    left_tokens = {token for token in normalized_text(left).split() if len(token) >= 3}
-    right_tokens = {token for token in normalized_text(right).split() if len(token) >= 3}
+    left_tokens = {
+        token
+        for token in re.findall(r"[a-z0-9]+", normalized_text(left))
+        if len(token) >= 3
+    }
+    right_tokens = {
+        token
+        for token in re.findall(r"[a-z0-9]+", normalized_text(right))
+        if len(token) >= 3
+    }
     return bool(left_tokens & right_tokens)
 
 
