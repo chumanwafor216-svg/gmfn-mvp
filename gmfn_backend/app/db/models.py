@@ -5759,6 +5759,48 @@ class MarketplaceRequestResponse(Base):
     )
 
 
+class MarketplaceRequestResponseReaction(Base):
+    __tablename__ = "marketplace_request_response_reactions"
+    __table_args__ = (
+        UniqueConstraint(
+            "response_id",
+            "user_id",
+            name="uq_marketplace_response_reaction_member_v1",
+        ),
+        Index(
+            "ix_marketplace_response_reaction_response_v1",
+            "response_id",
+            "emoji",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    response_id: Mapped[int] = mapped_column(
+        ForeignKey("marketplace_request_responses.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    emoji: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        server_default=func.now(),
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        server_default=func.now(),
+        onupdate=utcnow,
+    )
+
+
 class MarketplaceConversationActivity(Base):
     __tablename__ = "marketplace_conversation_activity"
     __table_args__ = (
