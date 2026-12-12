@@ -1,6 +1,6 @@
 ﻿import React from "react";
 
-type WatermarkVariant = "single" | "composer" | "panel";
+type WatermarkVariant = "single" | "composer" | "panel" | "conversation";
 
 type Props = {
   variant?: WatermarkVariant;
@@ -14,6 +14,7 @@ type MarkPlacement = {
   bottom?: string;
   width: number;
   opacity: number;
+  offset?: number;
 };
 
 const placements: Record<WatermarkVariant, MarkPlacement[]> = {
@@ -29,6 +30,11 @@ const placements: Record<WatermarkVariant, MarkPlacement[]> = {
     { left: "9%", top: "36%", width: 72, opacity: 0.048 },
     { right: "8%", bottom: "7%", width: 76, opacity: 0.05 },
   ],
+  conversation: Array.from({ length: 24 }, (_, index) => ({
+    width: index % 3 === 0 ? 62 : index % 3 === 1 ? 54 : 58,
+    opacity: index % 4 === 0 ? 0.058 : index % 2 === 0 ? 0.05 : 0.046,
+    offset: index % 2 === 0 ? -5 : 9,
+  })),
 };
 
 function CrispGsnWatermark({ color }: { color: string }) {
@@ -102,20 +108,29 @@ export default function GsnFaintWatermarkField({
         overflow: "hidden",
         pointerEvents: "none",
         userSelect: "none",
+        display: variant === "conversation" ? "grid" : undefined,
+        gridTemplateColumns: variant === "conversation" ? "repeat(4, minmax(0, 1fr))" : undefined,
+        gridTemplateRows: variant === "conversation" ? "repeat(6, minmax(42px, 1fr))" : undefined,
+        gap: variant === "conversation" ? "3px 2px" : undefined,
+        padding: variant === "conversation" ? "8px 6px" : undefined,
+        boxSizing: "border-box",
       }}
     >
       {placements[variant].map((placement, index) => (
         <div
           key={`${variant}-${index}`}
           style={{
-            position: "absolute",
+            position: variant === "conversation" ? "relative" : "absolute",
             left: placement.left,
             right: placement.right,
             top: placement.top,
             bottom: placement.bottom,
             width: placement.width,
-            maxWidth: "34%",
+            maxWidth: variant === "conversation" ? "78%" : "34%",
             opacity: placement.opacity,
+            justifySelf: variant === "conversation" ? "center" : undefined,
+            alignSelf: variant === "conversation" ? "center" : undefined,
+            transform: variant === "conversation" ? `translateY(${placement.offset || 0}px)` : undefined,
           }}
         >
           <CrispGsnWatermark color={color} />
