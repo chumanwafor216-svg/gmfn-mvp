@@ -564,6 +564,28 @@ Acceptance:
 - Dashboard, Marketplace, Public Shop, Community Home, and Owner Shop Control
   preserve their existing Spotlight boundaries
 
+### 10. Add message highlighting and emoji reactions to shared messaging
+
+Backlog only. Define and implement later, after the current Public Demand
+release is independently accepted:
+
+- message highlighting across General Chat and DemandBox;
+- emoji reactions across General Chat and DemandBox;
+- preserve existing participant authorization, privacy, notification and
+  message-storage contracts.
+
+This is a requirement record, not approval to change the messaging surfaces.
+
+### 11. Add a denser, subtle repeated GSN watermark to messaging backgrounds
+
+Backlog only. Review a denser but restrained repeated GSN logo watermark across
+both General Chat and DemandBox messaging backgrounds, reusing the existing GSN
+watermark component and preserving readability, accessibility, reduced-motion
+behavior and the current messaging layout.
+
+This is a requirement record, not approval to implement a second watermark
+system or change the current Public Demand release scope.
+
 ## Session workflow
 
 For each item:
