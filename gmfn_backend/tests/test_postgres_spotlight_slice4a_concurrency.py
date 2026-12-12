@@ -80,6 +80,22 @@ def _config(connection) -> Config:
     return config
 
 
+def _reset_disposable_schema(connection) -> None:
+    """Reset only the disposable test schema before the historical rehearsal."""
+    # The reconciliation migration correctly assigns the authority schema to
+    # the taxonomy owner.  Exercise the tested SET ROLE contract for cleanup
+    # instead of granting the migrator an unnecessary ownership privilege.
+    connection.execute(text("SET LOCAL ROLE gsn_taxonomy_owner"))
+    connection.execute(text("DROP SCHEMA IF EXISTS gsn_taxonomy_authority CASCADE"))
+    connection.execute(text("RESET ROLE"))
+    connection.execute(text("DROP SCHEMA public CASCADE"))
+    connection.execute(text("CREATE SCHEMA public AUTHORIZATION gsn_migrator"))
+    connection.execute(text("GRANT USAGE, CREATE ON SCHEMA public TO gsn_migrator"))
+    connection.execute(
+        text("GRANT USAGE ON SCHEMA public TO gsn_runtime, gsn_taxonomy_authority")
+    )
+
+
 @pytest.fixture(scope="session")
 def postgres_engine():
     parsed = urlparse(POSTGRES_URL)
@@ -88,7 +104,12 @@ def postgres_engine():
         pytest.fail("PostgreSQL concurrency URL must identify a disposable test database")
     engine = create_engine(POSTGRES_URL, pool_pre_ping=True)
     with engine.begin() as connection:
-        command.upgrade(_config(connection), "head")
+        # The current graph contains the repair-only taxonomy head.  This
+        # historical test must start at the last reversible Slice 4A head,
+        # otherwise a downgrade to the Slice 3A predecessor would traverse
+        # the intentionally non-reversible reconciliation migration.
+        _reset_disposable_schema(connection)
+        command.upgrade(_config(connection), MIGRATION_HEAD)
     return engine
 
 

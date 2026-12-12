@@ -1,3 +1,12 @@
+## 2026-12-12 - Render billing evidence and recovery rehearsal preparation
+
+- The founder-supplied Render billing CSV is now the authoritative financial record: the workspace is on Hobby; December expenditure to date is `$18.86`; projected December expenditure is `$51`; backend computing is `$0.0336/hour`; PostgreSQL computing is `$0.0255/hour`; PostgreSQL 15 GB storage is `$0.006/hour`; and the supplied recovery-database computing/storage reference is `$0.0315/hour`.
+- All four suspended recovery databases show `$0.00` in December charges. The latest recovery database recorded `0.04` active hours. The previous hypothetical `$94/month` suspended-database estimate is withdrawn and must not be used for planning. The four suspended databases remain preserved.
+- The 7 December recovery database is retained as a historical isolated rehearsal candidate only. It is not a current production backup or PITR point. Alembic revision, schema condition, ownership, privileges and data-integrity suitability remain to be verified after an explicitly approved, controlled resume; no database was resumed in this update.
+- The proposed rehearsal remains bounded by a founder-approved expenditure ceiling of `$5`. The database must be suspended again immediately after the rehearsal and verification. Production roles, credentials, migration execution, deployment, merge and readiness activation remain unauthorised.
+- Corrected the inherited PostgreSQL Slice 4A round-trip test to stop at the last reversible historical head instead of downgrading through the repair-only reconciliation head. The affected disposable PostgreSQL 18.7 concurrency suites pass `12` tests with no skips; the reconciliation suite passes `3` tests, including exact record preservation, transactional failure rollback, repeat-safe repair, intentional downgrade refusal, and separate `gmfn`/`gsn_runtime` permission checks.
+- Included bandwidth is `4.47 GB / 5 GB`; this is recorded as a subsequent engineering-optimisation requirement. Caching, compression, polling and media-delivery work is out of scope for the current recovery assignment.
+
 ## 2026-12-12 - Public Demand schema reconciliation closeout (isolated candidate)
 
 - Resumed the preserved candidate `feat/public-demand-operational-recovery` at `9f145c3b` in `.worktrees/schema-repair-working-v2`; the primary dirty worktree was not edited. Existing Public Demand entry, `/marketplace/public-discovery` gateway, published-product projection, enquiry/notification paths, and fail-closed readiness flags remain the reused architecture.
