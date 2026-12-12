@@ -1290,7 +1290,12 @@ def _public_inviter_display(user: Optional[User]) -> str:
     return "A GSN member"
 
 
-def _member_row(db: Session, m: ClanMembership) -> dict[str, Any]:
+def _member_row(
+    db: Session,
+    m: ClanMembership,
+    *,
+    marketplace_shop: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
     u = db.get(User, m.user_id)
     clan = db.get(Clan, m.clan_id)
     account_setup_complete = bool(u is not None and not is_user_activation_pending(u))
@@ -1309,8 +1314,42 @@ def _member_row(db: Session, m: ClanMembership) -> dict[str, Any]:
         "account_setup_status": (
             "complete" if account_setup_complete else "password_setup_needed"
         ),
+        "marketplace_shop": marketplace_shop,
         "personal_pool_balance": str(m.personal_pool_balance or Decimal("0")),
         "created_at": m.created_at,
+    }
+
+
+def _active_marketplace_shop_summaries_by_owner(
+    db: Session,
+    *,
+    clan_id: int,
+) -> dict[int, dict[str, Any]]:
+    shops = (
+        db.query(MarketplaceShop)
+        .join(
+            ClanMembership,
+            ClanMembership.user_id == MarketplaceShop.owner_user_id,
+        )
+        .filter(
+            ClanMembership.clan_id == int(clan_id),
+            ClanMembership.left_at.is_(None),
+            MarketplaceShop.is_active.is_(True),
+        )
+        .all()
+    )
+    return {
+        int(shop.owner_user_id): {
+            "id": int(shop.id),
+            "owner_user_id": int(shop.owner_user_id),
+            "clan_id": int(shop.clan_id) if shop.clan_id is not None else None,
+            "name": str(shop.name or "").strip(),
+            "description": str(shop.description or "").strip() or None,
+            "image_url": str(shop.image_url or "").strip() or None,
+            "is_active": True,
+            "created_at": shop.created_at,
+        }
+        for shop in shops
     }
 
 
@@ -8283,7 +8322,18 @@ def list_members(
         for membership, _user in _active_reviewer_memberships(db, clan_id=int(clan_id))
     ]
 
-    items = [_member_row(db, m) for m in member_rows]
+    member_shop_summaries = _active_marketplace_shop_summaries_by_owner(
+        db,
+        clan_id=int(clan_id),
+    )
+    items = [
+        _member_row(
+            db,
+            m,
+            marketplace_shop=member_shop_summaries.get(int(m.user_id)),
+        )
+        for m in member_rows
+    ]
     reviewer_items = [_member_row(db, m) for m in reviewer_members]
     capacity = _community_member_capacity_snapshot(db, clan_id=int(clan_id))
     return {

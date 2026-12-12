@@ -246,6 +246,7 @@ type ClanMember = {
   membership_role?: string | null;
   member_role?: string | null;
   membership_status?: string | null;
+  marketplace_shop?: MarketplaceShop | null;
 };
 
 type ShopVisibilityMode = "community_visible" | "vault_private";
@@ -1589,6 +1590,10 @@ function getShopForMember(
   member: ClanMember,
   shops: MarketplaceShop[]
 ): MarketplaceShop | null {
+  if (member?.marketplace_shop && member.marketplace_shop.is_active !== false) {
+    return member.marketplace_shop;
+  }
+
   const memberGmfnId = safeStr(member?.gmfn_id || "").toUpperCase();
   const memberUserId = Number(member?.user_id || member?.id || 0);
 
@@ -4844,6 +4849,7 @@ export default function MarketplacePage() {
   const pendingMarketplaceSectionRef = useRef("");
   const pendingMarketplaceSectionForceRef = useRef(false);
   const routeHashLandingAppliedRef = useRef("");
+  const sectionsUserTouchedCommunityRef = useRef(0);
   const demandTradeHandoffAppliedRef = useRef("");
   const withdrawalHandoffAppliedRef = useRef("");
   const publicShopPrepareInFlightRef = useRef(false);
@@ -5705,6 +5711,9 @@ export default function MarketplacePage() {
   }, [activeCommunityId, loadMarketplaceNeeds]);
 
   function toggleSection(key: keyof SectionState) {
+    if (activeCommunityId) {
+      sectionsUserTouchedCommunityRef.current = activeCommunityId;
+    }
     setSectionsTouched((prev) => touchedMarketplaceSectionState(prev, key));
     setSectionsOpen((prev) =>
       prev[key]
@@ -6335,12 +6344,12 @@ export default function MarketplacePage() {
       ] =
         await Promise.all([
           currentCommunityId
-            ? listClanMembers(currentCommunityId, { limit: 50 }).catch(() => ({ items: [] }))
+            ? listClanMembers(currentCommunityId).catch(() => ({ items: [] }))
             : Promise.resolve({ items: [] }),
           currentCommunityId
             ? getMarketplaceShopDirectory({
                 clan_id: currentCommunityId,
-                limit: 6,
+                limit: 50,
               }).catch(() => ({ items: [], total: 0 }))
             : Promise.resolve({ items: [], total: 0 }),
           Promise.resolve({ items: [] }),
@@ -6500,7 +6509,7 @@ export default function MarketplacePage() {
 
     const directoryRes = await getMarketplaceShopDirectory({
       clan_id: activeCommunityId,
-      limit: 6,
+      limit: 50,
     }).catch(() => ({ items: [], total: 0 }));
 
     const shopRows = rowsOf<any>(directoryRes)
@@ -6935,6 +6944,7 @@ export default function MarketplacePage() {
       setSectionsOpen(DEFAULT_SECTION_STATE);
       return;
     }
+    if (sectionsUserTouchedCommunityRef.current === activeCommunityId) return;
 
     const savedSections = readLocalJSON<SectionState | null>(
       communitySectionsStorageKey(activeCommunityId),
@@ -8407,6 +8417,9 @@ export default function MarketplacePage() {
     key: keyof SectionState,
     sectionId: string
   ) {
+    if (activeCommunityId) {
+      sectionsUserTouchedCommunityRef.current = activeCommunityId;
+    }
     consumeMarketplaceButtonEvent(event);
     setSectionsTouched((prev) => touchedMarketplaceSectionState(prev, key));
     setSectionsOpen(focusedMarketplaceSectionState(key));
@@ -9299,8 +9312,8 @@ export default function MarketplacePage() {
     },
     {
       label: "Shops",
-      value: `${shops.length}`,
-      detail: shops.length === 1 ? "Public shop" : "Public shops",
+      value: `${marketplaceShopDirectoryTotal}`,
+      detail: marketplaceShopDirectoryTotal === 1 ? "Public shop" : "Public shops",
       glyph: "shop" as MarketplaceGlyphName,
       tone: "linear-gradient(180deg, #0B63D1 0%, #08264B 100%)",
     },
