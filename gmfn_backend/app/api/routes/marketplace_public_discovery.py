@@ -69,6 +69,18 @@ class PublicDiscoveryGuestEnquiryInput(BaseModel):
     message: Optional[str] = Field(default=None, max_length=500)
 
 
+class PublicDiscoveryGuestDemandInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: Optional[str] = Field(default=None, max_length=160)
+    category: Optional[str] = Field(default=None, max_length=120)
+    buyer_name: str = Field(min_length=1, max_length=120)
+    buyer_contact: str = Field(min_length=3, max_length=120)
+    quantity: str = Field(min_length=1, max_length=80)
+    buyer_area: str = Field(min_length=1, max_length=120)
+    message: Optional[str] = Field(default=None, max_length=500)
+
+
 def _clean_enquiry_text(value: Optional[str]) -> str:
     return ' '.join(str(value or '').strip().split())
 
@@ -90,6 +102,90 @@ def _serialize_enquiry(enquiry: MarketplacePublicDiscoveryEnquiry) -> dict:
         'created_at': enquiry.created_at.isoformat() if enquiry.created_at else None,
         'updated_at': enquiry.updated_at.isoformat() if enquiry.updated_at else None,
     }
+
+
+def _eligible_publication_rows(db: Session) -> tuple[list[dict], int, bool, int, int]:
+    publication_scan = (
+        db.query(MarketplacePublicDiscoveryPublication)
+        .filter(MarketplacePublicDiscoveryPublication.state == "published")
+        .order_by(
+            MarketplacePublicDiscoveryPublication.published_at.desc(),
+            MarketplacePublicDiscoveryPublication.id.desc(),
+        )
+        .limit(PUBLIC_DISCOVERY_SCAN_LIMIT + 1)
+        .all()
+    )
+    scan_limit_reached = len(publication_scan) > PUBLIC_DISCOVERY_SCAN_LIMIT
+    publications = publication_scan[:PUBLIC_DISCOVERY_SCAN_LIMIT]
+    rows: list[dict] = []
+    excluded_unavailable_count = 0
+    for publication in publications:
+        projection = project_publication(db, publication=publication)
+        if projection.item is None:
+            if projection.unavailable:
+                excluded_unavailable_count += 1
+            continue
+        rows.append({"publication": publication, "item": projection.item})
+    return (
+        rows,
+        excluded_unavailable_count,
+        not scan_limit_reached,
+        len(publication_scan),
+        len(publications),
+    )
+
+
+def _token_overlap(left: str, right: str) -> bool:
+    left_tokens = {token for token in normalized_text(left).split() if len(token) >= 3}
+    right_tokens = {token for token in normalized_text(right).split() if len(token) >= 3}
+    return bool(left_tokens & right_tokens)
+
+
+def _public_demand_candidates(
+    rows: list[dict],
+    *,
+    query: str,
+    category: str,
+    area: str,
+    limit: int = 5,
+) -> list[dict]:
+    query_text = normalized_text(query)
+    category_text = normalized_text(category)
+    area_text = normalized_text(area)
+    candidates: list[tuple[int, dict]] = []
+    seen_sellers: set[int] = set()
+    for row in rows:
+        item = row["item"]
+        category_haystack = normalized_text(
+            " ".join([*(item.get("categories") or []), *(item.get("capability_terms") or [])])
+        )
+        area_haystack = normalized_text(
+            " ".join(
+                [
+                    *(item.get("service_areas") or []),
+                    "remote" if item.get("remote_available") else "",
+                ]
+            )
+        )
+        if category_text and category_text not in category_haystack:
+            continue
+        if area_text and not (area_text in area_haystack or _token_overlap(area_text, area_haystack)):
+            continue
+        search_haystack = item_search_text(item)
+        query_match = bool(query_text and query_text in search_haystack)
+        query_overlap = _token_overlap(query_text, search_haystack)
+        score = (8 if query_match else 0) + (3 if query_overlap else 0)
+        score += 2 if category_text else 0
+        score += 2 if area_text else 0
+        if not query_match and not query_overlap and not category_text and not area_text:
+            continue
+        seller_id = int(row["publication"].owner_user_id)
+        if seller_id in seen_sellers:
+            continue
+        seen_sellers.add(seller_id)
+        candidates.append((score, row))
+    candidates.sort(key=lambda pair: (-pair[0], str(pair[1]["item"].get("offer_name") or "").lower()))
+    return [row for _, row in candidates[:limit]]
 
 
 def _no_store(payload: dict, *, status_code: int = 200) -> JSONResponse:
@@ -160,32 +256,14 @@ def search_public_merchants(
             status_code=503,
         )
 
-    publication_scan = (
-        db.query(MarketplacePublicDiscoveryPublication)
-        .filter(MarketplacePublicDiscoveryPublication.state == "published")
-        .order_by(
-            MarketplacePublicDiscoveryPublication.published_at.desc(),
-            MarketplacePublicDiscoveryPublication.id.desc(),
-        )
-        .limit(PUBLIC_DISCOVERY_SCAN_LIMIT + 1)
-        .all()
-    )
-    scan_limit_reached = len(publication_scan) > PUBLIC_DISCOVERY_SCAN_LIMIT
-    publications = publication_scan[:PUBLIC_DISCOVERY_SCAN_LIMIT]
-    coverage_complete = not scan_limit_reached
+    rows, excluded_unavailable_count, coverage_complete, scanned_count, evaluated_count = _eligible_publication_rows(db)
+    scan_limit_reached = not coverage_complete
     query_text = normalized_text(q)
     category_text = normalized_text(category)
     area_text = normalized_text(area)
     eligible: list[dict] = []
-    excluded_unavailable_count = 0
-
-    for publication in publications:
-        projection = project_publication(db, publication=publication)
-        if projection.item is None:
-            if projection.unavailable:
-                excluded_unavailable_count += 1
-            continue
-        item = projection.item
+    for row in rows:
+        item = row["item"]
         if query_text and query_text not in item_search_text(item):
             continue
         category_haystack = normalized_text(
@@ -240,8 +318,8 @@ def search_public_merchants(
                 has_area_filter=bool(area_text),
                 coverage_complete=coverage_complete,
                 scan_limit_reached=scan_limit_reached,
-                scanned_publication_count=len(publication_scan),
-                evaluated_publication_count=len(publications),
+                scanned_publication_count=scanned_count,
+                evaluated_publication_count=evaluated_count,
                 coverage_known=True,
             )
         )
@@ -259,8 +337,8 @@ def search_public_merchants(
             "scan_limit_reached": scan_limit_reached,
             "coverage_complete": coverage_complete,
             "total_is_complete": coverage_complete,
-            "scanned_publication_count": len(publication_scan),
-            "evaluated_publication_count": len(publications),
+            "scanned_publication_count": scanned_count,
+            "evaluated_publication_count": evaluated_count,
             "scan_limit": PUBLIC_DISCOVERY_SCAN_LIMIT,
         }
     )
@@ -563,6 +641,131 @@ def create_public_discovery_enquiry(
             "offer_name": enquiry.offer_name_snapshot,
             "quantity": enquiry.quantity,
             "buyer_area": enquiry.buyer_area,
+        },
+        status_code=201,
+    )
+
+
+@router.post("/demands", status_code=201)
+def create_public_discovery_demand(
+    payload: PublicDiscoveryGuestDemandInput,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """Route an unmatched public need to grounded, published merchant candidates."""
+
+    if not public_discovery_ready():
+        return _no_store(
+            {
+                "detail": "Public merchant discovery is not available.",
+                "code": "PUBLIC_DISCOVERY_NOT_READY",
+            },
+            status_code=503,
+        )
+
+    ip = client_ip(dict(request.headers), request.client.host if request.client else "unknown")
+    if not check_rate_limit(
+        bucket="public_discovery_enquiry",
+        key=ip,
+        rule=RateLimitRule(window_seconds=600, max_requests=10),
+    ):
+        raise HTTPException(status_code=429, detail="Too many enquiries. Please try again later.")
+
+    query = _clean_enquiry_text(payload.query)
+    category = _clean_enquiry_text(payload.category)
+    buyer_name = _clean_enquiry_text(payload.buyer_name)
+    buyer_contact = _clean_enquiry_text(payload.buyer_contact)
+    quantity = _clean_enquiry_text(payload.quantity)
+    buyer_area = _clean_enquiry_text(payload.buyer_area)
+    message = _clean_enquiry_text(payload.message)
+    if not (query or category) or not buyer_name or not buyer_contact or not quantity or not buyer_area:
+        raise HTTPException(
+            status_code=422,
+            detail="Need, name, contact, quantity and area are required.",
+        )
+
+    rows, _, _, _, _ = _eligible_publication_rows(db)
+    candidates = _public_demand_candidates(
+        rows,
+        query=query,
+        category=category,
+        area=buyer_area,
+    )
+    if not candidates:
+        return _no_store(
+            {
+                "detail": "No published merchant is currently eligible to receive this request.",
+                "code": "PUBLIC_DEMAND_NO_RECIPIENT",
+                "next_step": "Try a wider area or continue through the protected GSN community path.",
+            },
+            status_code=409,
+        )
+
+    enquiries: list[MarketplacePublicDiscoveryEnquiry] = []
+    notifications = []
+    for row in candidates:
+        publication = row["publication"]
+        item = row["item"]
+        enquiry = MarketplacePublicDiscoveryEnquiry(
+            public_id=f"pde_{secrets.token_urlsafe(18)}",
+            publication_public_id=publication.public_id,
+            product_id=int(publication.product_id),
+            shop_id=int(publication.shop_id),
+            seller_user_id=int(publication.owner_user_id),
+            shop_name_snapshot=str(item.get("shop_name") or "GSN shop"),
+            offer_name_snapshot=str(item.get("offer_name") or "Published offer"),
+            buyer_name=buyer_name,
+            buyer_contact=buyer_contact,
+            quantity=quantity,
+            buyer_area=buyer_area,
+            message=(
+                f"Public demand: {query or category}."
+                + (f" Category: {category}." if category else "")
+                + (f" {message}" if message else "")
+            ),
+            status="new",
+        )
+        db.add(enquiry)
+        enquiries.append(enquiry)
+        notifications.append(
+            create_notification(
+                db,
+                user_id=int(publication.owner_user_id),
+                kind="public_discovery_guest_enquiry",
+                title="New public demand",
+                message=f"A visitor is looking for {query or category} in {buyer_area}.",
+                action_url=f"/app/shop-control/public-discovery?enquiry_id={enquiry.public_id}",
+                action_label="Open demand",
+                commit=False,
+            )
+        )
+
+    try:
+        db.commit()
+        for enquiry in enquiries:
+            db.refresh(enquiry)
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="GSN could not save this public demand.")
+
+    for notification in notifications:
+        try:
+            dispatch_web_push_for_notification(db, notification)
+        except Exception:
+            pass
+        try:
+            enqueue_whatsapp_fallback_for_notification(db, notification)
+        except Exception:
+            pass
+
+    return _no_store(
+        {
+            "status": "new",
+            "enquiry_ids": [enquiry.public_id for enquiry in enquiries],
+            "recipient_count": len(enquiries),
+            "recipient_shops": [enquiry.shop_name_snapshot for enquiry in enquiries],
+            "query": query,
+            "buyer_area": buyer_area,
         },
         status_code=201,
     )

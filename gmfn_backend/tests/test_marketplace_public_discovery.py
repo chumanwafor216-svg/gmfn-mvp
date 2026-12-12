@@ -496,3 +496,68 @@ def test_owner_controls_require_confirmation_and_preserve_direct_shop(
     search = client.get("/marketplace/public-discovery", params={"q": "legacy"})
     assert search.status_code == 200
     assert search.json()["total"] == 0
+
+
+def test_unmatched_guest_demand_reaches_grounded_published_candidate(
+    client,
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    _seed_discovery_case()
+
+    response = client.post(
+        "/marketplace/public-discovery/demands",
+        json={
+            "query": "beans",
+            "category": "phone",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "2 bags",
+            "buyer_area": "Scotland",
+            "message": "Please confirm whether this can be sourced.",
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    payload = response.json()
+    assert payload["recipient_count"] == 1
+    assert payload["recipient_shops"] == ["Safe Repairs"]
+    with SessionLocal() as db:
+        enquiry = db.query(MarketplacePublicDiscoveryEnquiry).one()
+        assert enquiry.seller_user_id == 1
+        assert enquiry.offer_name_snapshot == "Mobile phone repair"
+        assert enquiry.message.startswith("Public demand: beans.")
+        notification = (
+            db.query(Notification)
+            .filter(Notification.kind == "public_discovery_guest_enquiry")
+            .one()
+        )
+        assert notification.user_id == 1
+        assert notification.title == "New public demand"
+
+
+def test_unmatched_guest_demand_fails_without_an_authorised_recipient(
+    client,
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    _seed_discovery_case()
+
+    response = client.post(
+        "/marketplace/public-discovery/demands",
+        json={
+            "query": "beans",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "2 bags",
+            "buyer_area": "New Haven, Enugu",
+        },
+    )
+
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "PUBLIC_DEMAND_NO_RECIPIENT"
+    with SessionLocal() as db:
+        assert db.query(MarketplacePublicDiscoveryEnquiry).count() == 0
+        assert db.query(Notification).count() == 0
