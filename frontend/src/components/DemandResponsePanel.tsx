@@ -2801,9 +2801,9 @@ export default function DemandResponsePanel({
           }}
         >
           {focusedPresentation ? (
-            <GsnFaintWatermarkField variant="panel" tone={focusedConversationTheme.watermarkTone} />
+            <GsnFaintWatermarkField variant="conversation" tone={focusedConversationTheme.watermarkTone} />
           ) : embedded && compact ? null : (
-            <GsnFaintWatermarkField variant="panel" />
+            <GsnFaintWatermarkField variant="conversation" />
           )}
           {visibleRows.map((row, index) => {
             const photoUrl = resolveProfileImageUrl(row.author_profile_image_url);
@@ -3164,7 +3164,7 @@ export default function DemandResponsePanel({
           }}
         >
           {focusedPresentation ? (
-            <GsnFaintWatermarkField variant="panel" tone={focusedConversationTheme.watermarkTone} />
+            <GsnFaintWatermarkField variant="conversation" tone={focusedConversationTheme.watermarkTone} />
           ) : null}
           <span style={{ position: "relative", zIndex: 1 }}>
             No replies yet. Send the first message.
