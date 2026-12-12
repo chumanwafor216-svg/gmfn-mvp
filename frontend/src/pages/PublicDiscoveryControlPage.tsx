@@ -15,6 +15,7 @@ import {
 import { entryFieldStyle } from "../components/CommunityEntryShell";
 import { gmfnBrand } from "../styles/gmfnBrand";
 import { revealElementWithoutJump } from "../lib/mobileRevealStability";
+import { buildPhoneCallUrl, buildWhatsAppChatUrl } from "../lib/whatsappLinks";
 
 type PublicationState = "published" | "hidden" | "paused" | "withdrawn";
 
@@ -191,6 +192,9 @@ export default function PublicDiscoveryControlPage() {
           <div style={{ display: "grid", gap: 10 }}>
             {enquiries.map((enquiry) => {
               const isHighlighted = enquiry.enquiry_id === highlightedEnquiryId;
+              const responseMessage = `Hello ${enquiry.buyer_name}, I am replying to your GSN enquiry about ${enquiry.offer_name}.`;
+              const whatsappUrl = buildWhatsAppChatUrl(enquiry.buyer_contact, responseMessage);
+              const phoneUrl = buildPhoneCallUrl(enquiry.buyer_contact);
               return (
                 <article
                   key={enquiry.enquiry_id}
@@ -216,6 +220,23 @@ export default function PublicDiscoveryControlPage() {
                     {enquiry.quantity} · {enquiry.buyer_area}
                   </div>
                   {enquiry.message ? <div style={{ color: gmfnBrand.colors.inkSoft }}>{enquiry.message}</div> : null}
+                  {whatsappUrl || phoneUrl ? (
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 4 }}>
+                      {whatsappUrl ? (
+                        <a href={whatsappUrl} target="_blank" rel="noreferrer" style={{ color: gmfnBrand.colors.accent, fontWeight: 900 }}>
+                          Reply on WhatsApp
+                        </a>
+                      ) : null}
+                      {phoneUrl ? (
+                        <a href={phoneUrl} style={{ color: gmfnBrand.colors.accent, fontWeight: 900 }}>
+                          Call buyer
+                        </a>
+                      ) : null}
+                      <span style={{ color: gmfnBrand.colors.inkSoft, fontSize: 12 }}>
+                        External reply only; a private GSN conversation still requires an account.
+                      </span>
+                    </div>
+                  ) : null}
                 </article>
               );
             })}

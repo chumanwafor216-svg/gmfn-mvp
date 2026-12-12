@@ -190,7 +190,7 @@ const APPROVED_OVERRIDES: Record<string, Partial<GsnFeatureGuideEntry>> = {
     example:
       "A buyer can browse shoe sellers or move to Demand Box when the exact item is not visible.",
     nextStep:
-      "Next step: a public visitor can choose Find products and services to browse owner-published offers without joining; a member can also open Marketplace and choose whether to browse, post a need or open a connected member service.",
+      "Next step: a public visitor can choose Find products and services to browse owner-published offers without joining; if no exact offer appears, they can send a need to eligible published shops without signing up. A protected GSN conversation still requires an account.",
     connectsTo: "GSN Shop, Demand Box, Spotlight, ROSCA and Finance context",
   },
   "market-wisdom": {

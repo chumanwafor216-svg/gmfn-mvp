@@ -7579,6 +7579,33 @@ export async function createPublicDiscoveryGuestEnquiry(
   );
 }
 
+export type PublicDiscoveryGuestDemandInput = {
+  query: string;
+  category?: string;
+  buyer_name: string;
+  buyer_contact: string;
+  quantity: string;
+  buyer_area: string;
+  message?: string;
+};
+
+export async function createPublicDiscoveryGuestDemand(
+  payload: PublicDiscoveryGuestDemandInput
+): Promise<{
+  status: string;
+  enquiry_ids: string[];
+  recipient_count: number;
+  recipient_shops: string[];
+  query: string;
+  buyer_area: string;
+}> {
+  return httpJson(
+    "/marketplace/public-discovery/demands",
+    "POST",
+    payload,
+    { includeAuth: false, header_clan_id: null, quiet: true }
+  );
+}
 export async function getPublicDiscoveryOwnerEnquiries(params?: {
   status?: "new" | "opened" | "replied" | "closed";
   limit?: number;
