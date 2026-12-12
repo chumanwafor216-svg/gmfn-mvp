@@ -136,8 +136,14 @@ async function verifyViewport(browser, baseURL, viewport) {
   await form.waitFor();
   const corrections = form.locator('details[data-gsn-demand-agreement-corrections="collapsed"]');
   if (await corrections.count()) await corrections.locator('summary').click();
+  await page.waitForTimeout(250);
   const submit = form.locator('[data-gsn-demand-agreement-primary="send"]');
   const before = await submit.evaluate((element) => ({ top: element.getBoundingClientRect().top, bottom: element.getBoundingClientRect().bottom }));
+  const tradeStepsAfterOpen = await tradeSteps.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return { top: rect.top, bottom: rect.bottom };
+  });
+  assert(tradeStepsAfterOpen.top >= -2 && tradeStepsAfterOpen.top < viewport.height, `Expanded agreement was not revealed at ${viewport.width}px: ${JSON.stringify({ tradeStepsAfterOpen, viewportBottom: viewport.height })}`);
   const scrollTopology = await submit.evaluate((element) => {
     const ancestors = [];
     let current = element.parentElement;
