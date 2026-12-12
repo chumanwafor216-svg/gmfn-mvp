@@ -12,6 +12,7 @@ export default function ProtectedDemandMedia({
 }) {
   const [source, setSource] = useState("");
   const [error, setError] = useState("");
+  const [retryToken, setRetryToken] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -26,13 +27,13 @@ export default function ProtectedDemandMedia({
         setSource(objectUrl);
       })
       .catch(() => {
-        if (active) setError("Attachment unavailable");
-      });
+      if (active) setError("Attachment unavailable");
+    });
     return () => {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [attachment.id, attachment.kind]);
+  }, [attachment.id, attachment.kind, retryToken]);
 
   if (attachment.kind === "link") {
     return (
@@ -47,7 +48,21 @@ export default function ProtectedDemandMedia({
       </OriginLink>
     );
   }
-  if (error) return <span style={{ color: "#7C3218", fontSize: 11 }}>{error}</span>;
+  if (error) {
+    return (
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "#7C3218", fontSize: 11 }}>
+        <span>{error}</span>
+        <SubtleButton
+          type="button"
+          onClick={() => setRetryToken((current) => current + 1)}
+          stableHeight={34}
+          style={{ minHeight: 34, padding: "6px 9px", fontSize: 11, color: "#7C3218" }}
+        >
+          Retry
+        </SubtleButton>
+      </span>
+    );
+  }
   if (!source) return <span style={{ color: "#587087", fontSize: 11 }}>Loading attachment…</span>;
   if (attachment.kind === "video") {
     return (

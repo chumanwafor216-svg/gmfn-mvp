@@ -633,6 +633,9 @@ export default function DemandResponsePanel({
   const typingTimerRef = useRef<number | null>(null);
   const lastTypingSentAtRef = useRef(0);
   const rowsRef = useRef<MarketplaceRequestResponseItem[]>([]);
+  const loadSequenceRef = useRef(0);
+  const mountedRef = useRef(true);
+  const loadedRequestIdRef = useRef<number | null>(null);
   const recipientRef = useRef(recipientUserId);
   const recipientSelectionDismissedRef = useRef(false);
   const stickToLatestRef = useRef(true);
@@ -644,6 +647,13 @@ export default function DemandResponsePanel({
   const currentUserId = Number(currentUser?.id || currentUser?.user_id || 0);
   const pageScrollMode = conversationScrollMode === "page";
   const canSharePhoto = Boolean(String(currentUser?.profile_image_url || "").trim());
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   function normalizedRows(result: any): MarketplaceRequestResponseItem[] {
     const items = Array.isArray(result)
@@ -661,13 +671,22 @@ export default function DemandResponsePanel({
 
   async function load(options: { silent?: boolean } = {}) {
     const silent = options.silent === true;
+    const loadSequence = loadSequenceRef.current + 1;
+    loadSequenceRef.current = loadSequence;
+    const requestChanged = loadedRequestIdRef.current !== requestId;
     if (!silent) {
       setLoading(true);
       setConversationAccess("loading");
       setError("");
+      if (requestChanged) {
+        setRows([]);
+        rowsRef.current = [];
+        setNewMessageCount(0);
+      }
     }
     try {
       const result: any = await listMarketplaceRequestResponses(requestId);
+      if (!mountedRef.current || loadSequenceRef.current !== loadSequence) return;
       const nextRows = normalizedRows(result);
       const previousIds = new Set(rowsRef.current.map((row) => Number(row.id)));
       const selectedPeerId = isOwner ? Number(recipientRef.current || 0) : ownerUserId;
@@ -677,11 +696,13 @@ export default function DemandResponsePanel({
       });
       rowsRef.current = nextRows;
       setRows(nextRows);
+      loadedRequestIdRef.current = requestId;
       if (silent && incoming.length > 0 && !stickToLatestRef.current) {
         setNewMessageCount((current) => current + incoming.length);
       }
       setConversationAccess("available");
     } catch (err: any) {
+      if (!mountedRef.current || loadSequenceRef.current !== loadSequence) return;
       if (!silent) {
         setRows([]);
         rowsRef.current = [];
@@ -689,7 +710,9 @@ export default function DemandResponsePanel({
         setError(String(err?.message || "Private replies could not be loaded."));
       }
     } finally {
-      if (!silent) setLoading(false);
+      if (!silent && mountedRef.current && loadSequenceRef.current === loadSequence) {
+        setLoading(false);
+      }
     }
   }
 

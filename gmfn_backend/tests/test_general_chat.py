@@ -173,6 +173,105 @@ def test_general_chat_opens_without_prior_acceptance_and_hides_private_thread(cl
     assert private_thread.status_code == 404
     assert client.get("/direct-chats").json() == []
 
+
+def test_general_chat_retrieves_complete_ordered_history_media_and_consented_photos(
+    client,
+    acting_user,
+):
+    _seed_users()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE users SET profile_image_url = CASE id "
+                "WHEN 1 THEN '/uploads/profile/users/chat-one.jpg' "
+                "WHEN 2 THEN '/uploads/profile/users/chat-two.jpg' "
+                "END WHERE id IN (1, 2)"
+            )
+        )
+
+    created = client.post(
+        "/direct-chats",
+        json={
+            "recipient_gmfn_id": "GMFN-U-CHATTWO",
+            "client_request_id": "chat-history-0001",
+        },
+    )
+    assert created.status_code == 200, created.text
+    chat_id = created.json()["id"]
+
+    first = client.post(
+        f"/demand-box/requests/{chat_id}/responses",
+        data={
+            "payload_json": json.dumps(
+                {
+                    "text": "First retained message",
+                    "client_response_id": "chat-history-message-01",
+                    "show_sender_photo": True,
+                }
+            )
+        },
+    )
+    second = client.post(
+        f"/demand-box/requests/{chat_id}/responses",
+        data={
+            "payload_json": json.dumps(
+                {
+                    "text": "Second retained message",
+                    "client_response_id": "chat-history-message-02",
+                    "show_sender_photo": False,
+                }
+            )
+        },
+    )
+    assert first.status_code == 200, first.text
+    assert second.status_code == 200, second.text
+    second_id = second.json()["id"]
+
+    first_attachment = client.post(
+        f"/demand-box/responses/{second_id}/media",
+        data={"kind": "link", "link": "https://example.com/first-attachment"},
+    )
+    second_attachment = client.post(
+        f"/demand-box/responses/{second_id}/media",
+        data={"kind": "link", "link": "https://example.com/second-attachment"},
+    )
+    assert first_attachment.status_code == 200, first_attachment.text
+    assert second_attachment.status_code == 200, second_attachment.text
+
+    acting_user(2)
+    third = client.post(
+        f"/demand-box/requests/{chat_id}/responses",
+        data={
+            "payload_json": json.dumps(
+                {
+                    "text": "Reply retained from the other member",
+                    "client_response_id": "chat-history-message-03",
+                    "show_sender_photo": True,
+                }
+            )
+        },
+    )
+    assert third.status_code == 200, third.text
+
+    listed = client.get(f"/demand-box/requests/{chat_id}/responses")
+    assert listed.status_code == 200, listed.text
+    rows = listed.json()
+    assert [row["text"] for row in rows] == [
+        "First retained message",
+        "Second retained message",
+        "Reply retained from the other member",
+    ]
+    assert rows[0]["author_profile_image_url"] == "/uploads/profile/users/chat-one.jpg"
+    assert rows[1]["author_profile_image_url"] is None
+    assert rows[2]["author_profile_image_url"] == "/uploads/profile/users/chat-two.jpg"
+    assert [item["url"] for item in rows[1]["media_attachments"]] == [
+        "https://example.com/first-attachment",
+        "https://example.com/second-attachment",
+    ]
+
+    acting_user(3)
+    assert client.get(f"/demand-box/requests/{chat_id}/responses").status_code == 404
+
 def test_general_chat_decline_is_terminal_and_deduplicated(client, acting_user):
     _seed_users()
 
