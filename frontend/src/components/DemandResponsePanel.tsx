@@ -1235,6 +1235,11 @@ export default function DemandResponsePanel({
     revealTradeSteps("trade-record-open");
   }
 
+  useEffect(() => {
+    if (!protectedTradeFormOpen) return;
+    revealTradeSteps("protected-trade-form-open");
+  }, [protectedTradeFormOpen]);
+
   async function createTradeConversationResponse(
     text: string,
     clientResponseId: string,
@@ -3189,6 +3194,10 @@ export default function DemandResponsePanel({
             minWidth: 0,
             boxSizing: "border-box",
             flex: focusedPresentation ? "0 0 auto" : undefined,
+            maxHeight: focusedPresentation && tradeStepsOpen ? "min(72dvh, 680px)" : undefined,
+            overflowY: focusedPresentation && tradeStepsOpen ? "auto" : undefined,
+            WebkitOverflowScrolling: focusedPresentation && tradeStepsOpen ? "touch" : undefined,
+            overscrollBehaviorY: focusedPresentation && tradeStepsOpen ? "contain" : undefined,
           }}
         >
           <div
