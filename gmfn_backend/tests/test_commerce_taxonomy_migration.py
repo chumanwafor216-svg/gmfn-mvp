@@ -11,7 +11,8 @@ from app.db.database import engine
 
 
 PREVIOUS_REVISION = "20261030_market_dir_scale"
-HEAD_REVISION = "20261211_message_receipts"
+REVERSIBLE_HEAD_REVISION = "20261211_message_receipts"
+HEAD_REVISION = "20261212_taxonomy_reconciliation"
 
 
 EXPECTED_TABLES = {
@@ -98,7 +99,7 @@ def test_additive_upgrade_and_empty_rollback_preserve_existing_shop_records(tmp_
             )
 
         with isolated_engine.begin() as conn:
-            _upgrade(conn, HEAD_REVISION)
+            _upgrade(conn, REVERSIBLE_HEAD_REVISION)
 
         inspector = inspect(isolated_engine)
         assert EXPECTED_TABLES.issubset(set(inspector.get_table_names()))
@@ -117,6 +118,18 @@ def test_additive_upgrade_and_empty_rollback_preserve_existing_shop_records(tmp_
         with isolated_engine.connect() as conn:
             assert conn.execute(text("SELECT shop_name FROM marketplace_shops WHERE id = 1")).scalar_one() == "Existing Shop"
             assert conn.execute(text("SELECT title FROM marketplace_products WHERE id = 1")).scalar_one() == "Existing offer"
+
+        with isolated_engine.begin() as conn:
+            _upgrade(conn, HEAD_REVISION)
+
+        with isolated_engine.connect() as conn:
+            assert EXPECTED_TABLES.issubset(set(inspect(isolated_engine).get_table_names()))
+            assert conn.execute(text("SELECT shop_name FROM marketplace_shops WHERE id = 1")).scalar_one() == "Existing Shop"
+            assert conn.execute(text("SELECT title FROM marketplace_products WHERE id = 1")).scalar_one() == "Existing offer"
+
+        with pytest.raises(RuntimeError, match="Taxonomy reconciliation is repair-only"):
+            with isolated_engine.begin() as conn:
+                _downgrade(conn, PREVIOUS_REVISION)
     finally:
         isolated_engine.dispose()
 
@@ -126,7 +139,7 @@ def test_downgrade_refuses_to_destroy_taxonomy_data(tmp_path) -> None:
     isolated_engine = create_engine(f"sqlite:///{database_path.as_posix()}")
     try:
         with isolated_engine.begin() as conn:
-            _upgrade(conn, HEAD_REVISION)
+            _upgrade(conn, REVERSIBLE_HEAD_REVISION)
             conn.execute(
                 text(
                     """
