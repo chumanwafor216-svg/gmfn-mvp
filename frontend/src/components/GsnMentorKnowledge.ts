@@ -201,6 +201,7 @@ export function normaliseGsnMentorText(value: string): string {
     .replace(/\bdey\b/g, "is")
     .replace(/\bhow i go take\b/g, "how can i")
     .replace(/\bhow i fit\b/g, "how can i")
+    .replace(/\bcreat\b/g, "create")
     .replace(/\bmake people see\b/g, "show people")
     .replace(/\bmy market\b/g, "what i sell")
     .replace(/\bsomebody\b/g, "person")
