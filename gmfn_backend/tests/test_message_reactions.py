@@ -8,6 +8,14 @@ from app.db.models import MarketplaceRequestResponseReaction
 from app.main import app
 
 
+@pytest.fixture(autouse=True)
+def reactions_enabled_by_default(monkeypatch):
+    # The rollback artifact defaults the emergency gate to off. Keep the
+    # candidate's normal reaction contract enabled for its existing tests;
+    # the rollback-specific test below explicitly disables it.
+    monkeypatch.setenv("GSN_MESSAGE_REACTIONS_ENABLED", "1")
+
+
 @pytest.fixture()
 def acting_user():
     users = {
@@ -166,3 +174,38 @@ def test_database_constraint_rejects_duplicate_member_reactions():
         with pytest.raises(IntegrityError):
             db.commit()
         db.rollback()
+
+
+def test_disabled_reaction_mutations_preserve_existing_rows(
+    client,
+    acting_user,
+    monkeypatch,
+):
+    _seed_reaction_conversation()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_request_response_reactions
+                    (response_id, user_id, emoji)
+                VALUES (1, 1, 'ðŸ‘')
+                """
+            )
+        )
+
+    monkeypatch.setenv("GSN_MESSAGE_REACTIONS_ENABLED", "0")
+    blocked_add = client.put(
+        "/demand-box/responses/1/reaction",
+        json={"emoji": "â¤ï¸"},
+    )
+    assert blocked_add.status_code == 503, blocked_add.text
+
+    blocked_remove = client.delete("/demand-box/responses/1/reaction")
+    assert blocked_remove.status_code == 503, blocked_remove.text
+
+    with SessionLocal() as db:
+        stored = db.query(MarketplaceRequestResponseReaction).all()
+        assert len(stored) == 1
+        assert stored[0].response_id == 1
+        assert stored[0].user_id == 1
+        assert stored[0].emoji == "ðŸ‘"

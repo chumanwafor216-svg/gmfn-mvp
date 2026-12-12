@@ -85,6 +85,10 @@ const SELLER_QUICK_REPLIES = [
 
 const MESSAGE_REACTION_QUICK_OPTIONS = ["👍", "❤️", "😂", "🙏"] as const;
 
+const MESSAGE_REACTIONS_ENABLED = ["1", "true", "yes", "on"].includes(
+  String((import.meta as any).env.VITE_GSN_MESSAGE_REACTIONS_ENABLED ?? "0").trim().toLowerCase()
+);
+
 function attachmentTileStyle(
   background: string,
   border: string,
@@ -937,12 +941,14 @@ export default function DemandResponsePanel({
   }
 
   function selectMessage(messageId: number) {
+    if (!MESSAGE_REACTIONS_ENABLED) return;
     setSelectedMessageId(messageId);
     setReactionPickerMessageId(null);
     setReactionError("");
   }
 
   function handleMessagePointerDown(event: React.PointerEvent, messageId: number) {
+    if (!MESSAGE_REACTIONS_ENABLED) return;
     const target = event.target as HTMLElement;
     if (target.closest("button, a, input, textarea, select")) return;
     if (event.pointerType === "mouse") return;
@@ -963,11 +969,13 @@ export default function DemandResponsePanel({
   }
 
   function handleMessageContextMenu(event: React.MouseEvent, messageId: number) {
+    if (!MESSAGE_REACTIONS_ENABLED) return;
     event.preventDefault();
     selectMessage(messageId);
   }
 
   function handleMessageClick(event: React.MouseEvent, messageId: number) {
+    if (!MESSAGE_REACTIONS_ENABLED) return;
     const target = event.target as HTMLElement;
     if (target.closest("button, a, input, textarea, select")) return;
     if (event.detail !== 1) return;
@@ -986,6 +994,7 @@ export default function DemandResponsePanel({
   }
 
   async function setMessageReaction(messageId: number, emoji: string) {
+    if (!MESSAGE_REACTIONS_ENABLED) return;
     if (reactionBusyMessageIdRef.current !== null) return;
     reactionBusyMessageIdRef.current = messageId;
     setReactionBusyMessageId(messageId);
@@ -1006,6 +1015,7 @@ export default function DemandResponsePanel({
   }
 
   async function removeMessageReaction(messageId: number) {
+    if (!MESSAGE_REACTIONS_ENABLED) return;
     if (reactionBusyMessageIdRef.current !== null) return;
     reactionBusyMessageIdRef.current = messageId;
     setReactionBusyMessageId(messageId);
@@ -2951,7 +2961,7 @@ export default function DemandResponsePanel({
             const agreementAwaitingBuyer =
               agreementIsLatest && agreementStatus === "awaiting_buyer_acceptance";
             const messageId = Number(row.id || 0);
-            const messageSelected = selectedMessageId === messageId;
+            const messageSelected = MESSAGE_REACTIONS_ENABLED && selectedMessageId === messageId;
             const myReaction = row.reactions?.find((reaction) => reaction.reacted_by_me);
             return (
               <React.Fragment key={row.id}>

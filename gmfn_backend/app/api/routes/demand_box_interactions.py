@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -282,6 +283,15 @@ def _utc_response_timestamp(value):
     if value is not None and value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value
+
+
+def _message_reactions_enabled() -> bool:
+    return str(os.getenv("GSN_MESSAGE_REACTIONS_ENABLED", "0")).strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
 
 
 def _response_out(
@@ -616,6 +626,11 @@ def set_response_reaction(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if not _message_reactions_enabled():
+        raise HTTPException(
+            status_code=503,
+            detail="Message reactions are temporarily disabled.",
+        )
     row = _require_response_reaction_access(
         db,
         response_id=response_id,
@@ -672,6 +687,11 @@ def remove_response_reaction(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if not _message_reactions_enabled():
+        raise HTTPException(
+            status_code=503,
+            detail="Message reactions are temporarily disabled.",
+        )
     row = _require_response_reaction_access(
         db,
         response_id=response_id,
