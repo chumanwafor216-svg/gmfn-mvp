@@ -10985,7 +10985,7 @@ export async function fetchDemandMediaBlob(attachmentId: number): Promise<Blob> 
   if (token) headers.Authorization = `Bearer ${token}`;
   const response = await fetchWithTimeout(
     buildUrl(`/demand-box/media/${encodeURIComponent(String(attachmentId))}`),
-    { method: "GET", headers },
+    { method: "GET", headers, cache: "no-store" },
     DEFAULT_MULTIPART_TIMEOUT_MS,
   );
   if (!response.ok) {
