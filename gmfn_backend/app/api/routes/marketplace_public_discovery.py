@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import re
 import secrets
 from typing import Literal, Optional
 
@@ -136,9 +137,63 @@ def _eligible_publication_rows(db: Session) -> tuple[list[dict], int, bool, int,
 
 
 def _token_overlap(left: str, right: str) -> bool:
-    left_tokens = {token for token in normalized_text(left).split() if len(token) >= 3}
-    right_tokens = {token for token in normalized_text(right).split() if len(token) >= 3}
+    left_tokens = {
+        token
+        for token in re.findall(r"[a-z0-9]+", normalized_text(left))
+        if len(token) >= 3
+    }
+    right_tokens = {
+        token
+        for token in re.findall(r"[a-z0-9]+", normalized_text(right))
+        if len(token) >= 3
+    }
     return bool(left_tokens & right_tokens)
+
+
+def _area_components(value: str) -> list[frozenset[str]]:
+    components: list[frozenset[str]] = []
+    for component in str(value or '').split(','):
+        tokens = frozenset(
+            token
+            for token in re.findall(r'[a-z0-9]+', normalized_text(component))
+            if len(token) >= 3
+        )
+        if tokens:
+            components.append(tokens)
+    return components
+
+
+def _area_matches(requested: str, service_area: str) -> bool:
+    requested_text = normalized_text(requested)
+    service_area_text = normalized_text(service_area)
+    if not requested_text or not service_area_text:
+        return False
+    if requested_text == service_area_text:
+        return True
+
+    requested_components = _area_components(requested_text)
+    service_components = _area_components(service_area_text)
+    if not requested_components or not service_components:
+        return False
+
+    # A compound request must match a service area's meaningful regional
+    # component. Do not treat the first locality component on both sides as
+    # sufficient: "New Haven, Enugu" must not match "New Haven, Connecticut".
+    if len(requested_components) > 1 and len(service_components) > 1:
+        if requested_components[-1] == service_components[0]:
+            return True
+        return any(
+            requested_component == service_component
+            for requested_index, requested_component in enumerate(requested_components)
+            for service_index, service_component in enumerate(service_components)
+            if not (requested_index == 0 and service_index == 0)
+        )
+
+    if len(requested_components) > 1:
+        return requested_components[-1] == service_components[0]
+    if len(service_components) > 1:
+        return requested_components[0] == service_components[0]
+    return requested_components[0] == service_components[0]
 
 
 def _public_demand_candidates(
@@ -159,17 +214,13 @@ def _public_demand_candidates(
         category_haystack = normalized_text(
             " ".join([*(item.get("categories") or []), *(item.get("capability_terms") or [])])
         )
-        area_haystack = normalized_text(
-            " ".join(
-                [
-                    *(item.get("service_areas") or []),
-                    "remote" if item.get("remote_available") else "",
-                ]
-            )
-        )
+        service_areas = item.get("service_areas") or []
         if category_text and category_text not in category_haystack:
             continue
-        if area_text and not (area_text in area_haystack or _token_overlap(area_text, area_haystack)):
+        area_match = any(_area_matches(area, service_area) for service_area in service_areas)
+        if item.get("remote_available"):
+            area_match = area_match or _area_matches(area, "remote")
+        if area_text and not area_match:
             continue
         search_haystack = item_search_text(item)
         query_match = bool(query_text and query_text in search_haystack)
