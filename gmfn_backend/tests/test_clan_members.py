@@ -190,3 +190,67 @@ def test_legacy_clan_member_schema_defaults_to_user_role():
     assert legacy_clans_router.router is not None
     payload = ClanMemberCreate(user_id=2)
     assert payload.role == "user"
+
+def test_list_clan_members_includes_active_shop_by_authoritative_owner_relation(
+    client,
+    override_current_user,
+    seed_clan_admin_membership,
+):
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO users (id, email, hashed_password, role, display_name, gmfn_id)
+                VALUES (:id, :email, 'hashed', 'user', :display_name, :gmfn_id)
+                """
+            ),
+            [
+                {
+                    "id": user_id,
+                    "email": f"shop-member-{user_id}@example.com",
+                    "display_name": f"Shop member {user_id}",
+                    "gmfn_id": f"GMFN-U-SHOP-{user_id}",
+                }
+                for user_id in range(1001, 1061)
+            ],
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO clan_memberships (clan_id, user_id, role, personal_pool_balance)
+                VALUES (1, :user_id, 'user', 0)
+                """
+            ),
+            [{"user_id": user_id} for user_id in range(1001, 1061)],
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_shops (
+                    id, clan_id, owner_user_id, shop_name, description, is_active
+                )
+                VALUES (:id, 1, :owner_user_id, :shop_name, :description, :is_active)
+                """
+            ),
+            [
+                {
+                    "id": 3000 + user_id,
+                    "owner_user_id": user_id,
+                    "shop_name": f"Shop {user_id}",
+                    "description": "Community shop",
+                    "is_active": 0 if user_id == 1059 else 1,
+                }
+                for user_id in (1001, 1051, 1059)
+            ],
+        )
+
+    response = client.get("/clans/1/members")
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    items = {item["user_id"]: item for item in payload["items"]}
+
+    assert payload["total"] >= 61
+    assert items[1051]["marketplace_shop"]["name"] == "Shop 1051"
+    assert items[1051]["marketplace_shop"]["owner_user_id"] == 1051
+    assert items[1059]["marketplace_shop"] is None
+    assert items[1060]["marketplace_shop"] is None

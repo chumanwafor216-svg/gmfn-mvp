@@ -222,16 +222,15 @@ export default function MarketplaceCommunityMembers({
                 <div
                   key={key}
                   data-gsn-marketplace-member-row={key}
-                  style={{ width: "100%", minWidth: 0, minHeight: 56, padding: "8px 6px", borderBottom: "1px solid rgba(16,37,59,0.10)", background: selected ? "linear-gradient(90deg, rgba(35,218,255,0.13), rgba(199,54,255,0.09))" : "transparent", display: "grid", gridTemplateColumns: "40px minmax(0, 1fr) auto", gap: 9, alignItems: "center" }}
+                  style={{ width: "100%", minWidth: 0, minHeight: 52, padding: "6px", borderBottom: "1px solid rgba(16,37,59,0.10)", background: selected ? "linear-gradient(90deg, rgba(35,218,255,0.13), rgba(199,54,255,0.09))" : "transparent", display: "grid", gridTemplateColumns: "40px minmax(0, 1fr) auto", gap: 8, alignItems: "center" }}
                 >
                   <button type="button" aria-label={`Open details for ${row.name}`} aria-expanded={selected} onClick={() => setSelectedKey((current) => current === key ? "" : key)} style={{ border: 0, background: "transparent", padding: 0, cursor: "pointer" }}>
                     <MemberAvatar row={row} />
                   </button>
                   <button type="button" aria-expanded={selected} onClick={() => setSelectedKey((current) => current === key ? "" : key)} style={{ minWidth: 0, display: "grid", gap: 2, border: 0, background: "transparent", padding: 0, textAlign: "left", cursor: "pointer", color: "#07172C" }}>
                     <span style={{ fontWeight: 1000, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.name}</span>
-                    <span style={{ color: isActiveMember(row) ? "#18704A" : "#8A5A05", fontSize: 11.5, fontWeight: 850 }}>{statusLabel(row)}</span>
+                    <span data-gsn-marketplace-member-status="true" style={{ color: isActiveMember(row) ? "#18704A" : "#8A5A05", fontSize: 11.5, fontWeight: 850 }}>{statusLabel(row)}</span>
                   </button>
-                  <span style={{ color: isActiveMember(row) ? "#18704A" : "#8A5A05", fontSize: isCompact ? 11 : 12, fontWeight: 950, textAlign: "right", whiteSpace: "nowrap" }}>{statusLabel(row)}</span>
                   <span style={{ display: "inline-flex", gap: 6 }}>
                     {row.shopTo ? <StableCtaLink to={row.shopTo} debugId={`marketplace.members.member.${key}.shop`} aria-label={`Open ${row.name}'s Shop Gallery`} title="Open Shop Gallery" kind="secondary" style={actionIcon}><GsnLegacyIcon name="shop" size={23} decorative /></StableCtaLink> : null}
                     {row.chatAvailable ? <StableCtaLink to={chatTarget(activeCommunityId, row)} debugId={`marketplace.members.member.${key}.chat`} aria-label={`Chat with ${row.name}`} title="Open General Chat" kind="secondary" style={actionIcon}><ChatBubbleIcon size={23} /></StableCtaLink> : null}

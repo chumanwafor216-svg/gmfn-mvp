@@ -61,8 +61,74 @@ async function installApiMocks(page, baseURL, captured) {
       name: "Chikadili Nwafor",
       gmfn_id: "GMFN-U-52BAB992",
       role: "member",
+      marketplace_shop: {
+        id: 801,
+        owner_user_id: 217,
+        clan_id: 8,
+        name: "Chikadili Shop",
+        description: "A community shop",
+        is_active: true,
+      },
+    },
+    {
+      id: 223,
+      user_id: 223,
+      display_name: "Tail Shop Member",
+      name: "Tail Shop Member",
+      gmfn_id: "GMFN-U-TAILSHOP",
+      role: "member",
+      marketplace_shop: {
+        id: 807,
+        owner_user_id: 223,
+        clan_id: 8,
+        name: "Tail Shop",
+        description: "A shop beyond the first directory page",
+        is_active: true,
+      },
+    },
+    {
+      id: 270,
+      user_id: 270,
+      display_name: "Fifty-first Shop Member",
+      name: "Fifty-first Shop Member",
+      gmfn_id: "GMFN-U-FIFTYFIRST",
+      role: "member",
+      marketplace_shop: {
+        id: 851,
+        owner_user_id: 270,
+        clan_id: 8,
+        name: "Fifty-first Shop",
+        description: "A shop beyond the fiftieth directory position",
+        is_active: true,
+      },
     },
   ];
+  const directoryItems = Array.from({ length: 51 }, (_, index) => ({
+    id: 801 + index,
+    clan_id: 8,
+    owner_user_id: index === 6 ? 223 : index === 50 ? 270 : 216 + index,
+    owner_name:
+      index === 6
+        ? "Tail Shop Member"
+        : index === 50
+          ? "Fifty-first Shop Member"
+          : "Shop owner " + (index + 1),
+    gmfn_id:
+      index === 6
+        ? "GMFN-U-TAILSHOP"
+        : index === 50
+          ? "GMFN-U-FIFTYFIRST"
+          : "GMFN-U-SHOP" + (index + 1),
+    shop_name:
+      index === 6
+        ? "Tail Shop"
+        : index === 50
+          ? "Fifty-first Shop"
+          : "Community Shop " + (index + 1),
+    visibility_mode: "community_visible",
+    is_active: true,
+    offer_count: 1,
+  }));
 
   await page.route("**/*", async (route) => {
     const request = route.request();
@@ -95,10 +161,14 @@ async function installApiMocks(page, baseURL, captured) {
     if (path === "/marketplace/shops/directory") {
       return route.fulfill(
         json({
-          items: [],
-          total: 0,
-          limit: 20,
-          has_more: false,
+          items: directoryItems.slice(
+            0,
+            Math.min(6, Math.max(1, Number(url.searchParams.get("limit") || 20)))
+          ),
+          total: directoryItems.length,
+          limit: Math.min(6, Math.max(1, Number(url.searchParams.get("limit") || 20))),
+          has_more:
+            Math.min(6, Number(url.searchParams.get("limit") || 20)) < directoryItems.length,
           next_cursor: null,
           clan_id: 8,
           scope: "selected_community",
@@ -218,7 +288,15 @@ async function run() {
       timeout: 30000,
     });
     await page.waitForSelector(
-      '[data-cta-id="marketplace.members.member.217.open"]',
+      '[data-gsn-marketplace-member-row="217"]',
+      { timeout: 30000 }
+    );
+    await page.waitForSelector(
+      '[data-cta-id="marketplace.members.member.223.shop"]',
+      { timeout: 30000 }
+    );
+    await page.waitForSelector(
+      '[data-cta-id="marketplace.members.member.270.shop"]',
       { timeout: 30000 }
     );
 
@@ -247,6 +325,30 @@ async function run() {
           directory instanceof HTMLDetailsElement ? !directory.open : false,
         searchVisible: Boolean(search),
         hasMembersTitle: (focus?.textContent || "").includes("Members"),
+        tailShopVisible: Boolean(
+          document.querySelector(
+            '[data-cta-id="marketplace.members.member.223.shop"]'
+          )
+        ),
+        tailShopStatusCount: document.querySelectorAll(
+          '[data-gsn-marketplace-member-row="223"] [data-gsn-marketplace-member-status="true"]'
+        ).length,
+        tailShopHref:
+          document
+            .querySelector('[data-cta-id="marketplace.members.member.223.shop"]')
+            ?.getAttribute("href") || "",
+        fiftyFirstShopVisible: Boolean(
+          document.querySelector(
+            '[data-cta-id="marketplace.members.member.270.shop"]'
+          )
+        ),
+        fiftyFirstShopStatusCount: document.querySelectorAll(
+          '[data-gsn-marketplace-member-row="270"] [data-gsn-marketplace-member-status="true"]'
+        ).length,
+        fiftyFirstShopHref:
+          document
+            .querySelector('[data-cta-id="marketplace.members.member.270.shop"]')
+            ?.getAttribute("href") || "",
         overflow:
           document.documentElement.scrollWidth -
           document.documentElement.clientWidth,
@@ -259,6 +361,12 @@ async function run() {
       !listState.directoryClosed ||
       !listState.searchVisible ||
       !listState.hasMembersTitle ||
+      !listState.tailShopVisible ||
+      listState.tailShopStatusCount !== 1 ||
+      !listState.tailShopHref.startsWith("/shop/GMFN-U-TAILSHOP?clan_id=8") ||
+      !listState.fiftyFirstShopVisible ||
+      listState.fiftyFirstShopStatusCount !== 1 ||
+      !listState.fiftyFirstShopHref.startsWith("/shop/GMFN-U-FIFTYFIRST?clan_id=8") ||
       listState.overflow > 1
     ) {
       fail("Marketplace member list phone smoke failed:", listState);
@@ -274,7 +382,8 @@ async function run() {
     });
 
     await page
-      .locator('[data-cta-id="marketplace.members.member.217.open"]')
+      .locator('[data-gsn-marketplace-member-row="217"]')
+      .getByRole("button", { name: "Open details for Chikadili Nwafor" })
       .click();
     await page.waitForSelector(
       '[data-gsn-marketplace-member-detail="focused"]',
@@ -301,9 +410,7 @@ async function run() {
           '[data-gmfn-debug-id="marketplace.members.member-search"]'
         ),
         listHidden:
-          document.querySelectorAll(
-            '[data-cta-id^="marketplace.members.member."][data-cta-id$=".open"]'
-          ).length === 0,
+          document.querySelectorAll('[data-gsn-marketplace-member-row]').length === 0,
         overflow:
           document.documentElement.scrollWidth -
           document.documentElement.clientWidth,
