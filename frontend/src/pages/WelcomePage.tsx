@@ -222,6 +222,10 @@ export default function WelcomePage() {
     navigate(joinTo);
   }
 
+  function openPublicDiscovery() {
+    navigate("/discover");
+  }
+
   function openExisting() {
     writeStorage(ENTRY_MODE_KEY, "existing");
     navigate(loginTo);
@@ -349,6 +353,23 @@ export default function WelcomePage() {
                 Find a community
               </EntryActionButton>
 
+              <EntryActionButton
+                type="button"
+                onClick={openPublicDiscovery}
+                variant="secondary"
+                debugId="welcome.gateway.public-discovery"
+                style={{
+                  width: "100%",
+                  minHeight: 48,
+                  background: "rgba(242,199,102,0.12)",
+                  border: "1px solid rgba(242,199,102,0.34)",
+                  boxShadow: "none",
+                  color: "#F8DB83",
+                }}
+              >
+                Find products and services
+              </EntryActionButton>
+
               <div
                 style={{
                   minHeight: 44,
@@ -462,4 +483,3 @@ export default function WelcomePage() {
     </div>
   );
 }
-
