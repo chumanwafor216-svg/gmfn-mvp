@@ -228,7 +228,7 @@ export default function ProtectedDemandMedia({
   const [error, setError] = useState("");
   const [retryToken, setRetryToken] = useState(0);
   const [viewerOpen, setViewerOpen] = useState(false);
-  const viewerHistoryPushedRef = useRef(false);
+  const viewerHistoryKeyRef = useRef<string | null>(null);
   const pressStartedAtRef = useRef(0);
 
   useEffect(() => {
@@ -253,24 +253,27 @@ export default function ProtectedDemandMedia({
   }, [attachment.id, attachment.kind, retryToken]);
 
   useEffect(() => () => {
-    if (viewerHistoryPushedRef.current) {
-      viewerHistoryPushedRef.current = false;
+    const historyKey = viewerHistoryKeyRef.current;
+    viewerHistoryKeyRef.current = null;
+    if (historyKey && window.history.state?.gsnImageViewer === historyKey) {
       window.history.back();
     }
   }, []);
 
   const closeViewer = useCallback((fromHistory = false) => {
     setViewerOpen(false);
-    if (viewerHistoryPushedRef.current) {
-      viewerHistoryPushedRef.current = false;
-      if (!fromHistory) window.history.back();
+    const historyKey = viewerHistoryKeyRef.current;
+    viewerHistoryKeyRef.current = null;
+    if (!fromHistory && historyKey && window.history.state?.gsnImageViewer === historyKey) {
+      window.history.back();
     }
   }, []);
 
   const openViewer = useCallback(() => {
     if (!source || viewerOpen) return;
-    window.history.pushState({ ...(window.history.state || {}), gsnImageViewer: true }, "", window.location.href);
-    viewerHistoryPushedRef.current = true;
+    const historyKey = `gsn-image-viewer-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    window.history.pushState({ ...(window.history.state || {}), gsnImageViewer: historyKey }, "", window.location.href);
+    viewerHistoryKeyRef.current = historyKey;
     setViewerOpen(true);
   }, [source, viewerOpen]);
 

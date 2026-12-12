@@ -36,6 +36,7 @@ async function run() {
   const apiCalls = { textRequestPosts: 0, voiceRequestPosts: 0, sellerContactGets: 0, responsePosts: 0, readAcknowledgements: 0 };
   const mediaHeaders = [];
   let retryMediaAttempts = 0;
+  let dropAttachmentsOnNextResponse = false;
   try {
     server = await createServer({
       root: frontendRoot,
@@ -50,7 +51,13 @@ async function run() {
     page.setDefaultTimeout(45000);
     await installApiMocks(page, apiCalls);
     await page.route("**/demand-box/requests/72/responses**", async (route) => {
-      if (route.request().method() === "GET") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([responseWithImages]) });
+      if (route.request().method() === "GET") {
+        const response = dropAttachmentsOnNextResponse
+          ? { ...responseWithImages, media_attachments: [] }
+          : responseWithImages;
+        dropAttachmentsOnNextResponse = false;
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([response]) });
+      }
       return route.fallback();
     });
     await page.route("**/demand-box/media/7001", async (route) => {
@@ -103,6 +110,7 @@ async function run() {
       dispatch("pointerup", 2, 300, 360);
       dispatch("pointerup", 1, 160, 360);
     });
+    await page.waitForTimeout(100);
     assert((await viewerImage.getAttribute("style"))?.includes("scale(2.333"), "Pinch gesture did not change zoom state.");
 
     await page.getByRole("button", { name: "Close image viewer", exact: true }).click();
@@ -110,10 +118,15 @@ async function run() {
     assert((await page.evaluate(() => window.scrollY)) === beforeScroll, "Closing the viewer did not restore conversation scroll position.");
     await card.locator('[data-gsn-received-image="true"]').first().click();
     await dialog.waitFor();
-    await page.goBack({ waitUntil: "commit" });
+    await page.evaluate(() => window.history.pushState({ conversationChange: true }, "", "/app/demand-box?demand_id=73&focus=conversation"));
+    dropAttachmentsOnNextResponse = true;
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await dialog.waitFor({ state: "hidden" });
+    assert((await card.locator('[data-gsn-received-image="true"]').count()) === 0, "The conversation refresh did not unmount the attachment viewer source.");
+    assert(page.url().includes("demand_id=73"), "Attachment unmount during conversation change navigated away from the selected conversation.");
+    await page.goBack({ waitUntil: "commit" });
     assert((await page.locator('[data-gsn-demand-record="open"]').count()) === 1, "Browser back did not return to the conversation.");
-    console.log("Task 12 image viewer regression passed: authenticated media, truthful access failure, fit, double-tap, pinch, close, back, and scroll restoration.");
+    console.log("Task 12 image viewer regression passed: authenticated media, truthful access failure, fit, double-tap, pinch, close, unmount safety, back, and scroll restoration.");
   } finally {
     await browser?.close();
     await server?.close();
