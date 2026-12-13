@@ -88,7 +88,10 @@ def postgres_engine():
         pytest.fail("PostgreSQL concurrency URL must identify a disposable test database")
     engine = create_engine(POSTGRES_URL, pool_pre_ping=True)
     with engine.begin() as connection:
-        command.upgrade(_config(connection), "head")
+        # This module validates the historical slice4a migration boundary.
+        # Upgrade only to that boundary so the round-trip test never attempts
+        # to downgrade through later repair-only migrations.
+        command.upgrade(_config(connection), MIGRATION_HEAD)
     return engine
 
 
