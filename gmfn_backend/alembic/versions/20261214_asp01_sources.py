@@ -128,7 +128,7 @@ def _verify_marketplace_request_columns(bind, owner_role: str) -> None:
             )
 
 
-def _ensure_owner_controlled_marketplace_columns(bind) -> None:
+def prepare_owner_controlled_marketplace_columns(bind) -> None:
     if bind.dialect.name != "postgresql":
         return
 
@@ -257,7 +257,6 @@ def _grant_application_access(bind) -> None:
 
 def upgrade() -> None:
     bind = op.get_bind()
-    _ensure_owner_controlled_marketplace_columns(bind)
     _add_column_if_missing(
         bind,
         "visibility_scope",

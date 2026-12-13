@@ -40,7 +40,19 @@ def _database_url_from_env() -> str:
 
 def _run_migration_preflight(connection) -> None:
     if migration_preflight_enabled():
-        run_migration_preflight(connection, ScriptDirectory.from_config(config))
+        script_directory = ScriptDirectory.from_config(config)
+        run_migration_preflight(connection, script_directory)
+        asp_revision = script_directory.get_revision("20261214_asp01_sources")
+        prepare_owner_columns = getattr(
+            asp_revision.module,
+            "prepare_owner_controlled_marketplace_columns",
+            None,
+        )
+        if prepare_owner_columns is None:
+            raise RuntimeError(
+                "ASP-01 owner-controlled migration hook is missing"
+            )
+        prepare_owner_columns(connection)
 
 
 def run_migrations_offline() -> None:

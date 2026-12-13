@@ -130,6 +130,7 @@ def _run_alembic(
     target: str,
     application_role: str | None = None,
     bootstrap: bool = False,
+    expected_current_revision: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
     environment = os.environ.copy()
     environment.update({
@@ -138,6 +139,10 @@ def _run_alembic(
         "GMFN_AUTO_CREATE_SCHEMA": "0",
         "GMFN_DEV_MODE": "0",
     })
+    if expected_current_revision is not None:
+        environment["GSN_MIGRATION_EXPECTED_CURRENT_REVISION"] = (
+            expected_current_revision
+        )
     if bootstrap:
         environment.pop("GSN_MIGRATION_DATABASE_URL", None)
         environment.pop("GSN_MIGRATION_REQUIRED", None)
@@ -406,6 +411,7 @@ def test_recorded_product_inspection_role_separation() -> None:
         runtime_url=application_url,
         migrator_url=migrator_url,
         target="head",
+        expected_current_revision="20261214_asp01_sources",
     )
     assert repeated.returncode == 0, repeated.stdout + repeated.stderr
     with psycopg.connect(_psycopg_dsn(application_url)) as connection:
