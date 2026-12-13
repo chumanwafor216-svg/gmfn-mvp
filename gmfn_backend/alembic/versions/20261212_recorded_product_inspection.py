@@ -63,8 +63,6 @@ def _transfer_object_ownership(bind) -> None:
     for statement in (
         "ALTER TABLE public.recorded_product_inspections OWNER TO {role}",
         "ALTER TABLE public.recorded_product_inspection_events OWNER TO {role}",
-        "ALTER SEQUENCE public.recorded_product_inspections_id_seq OWNER TO {role}",
-        "ALTER SEQUENCE public.recorded_product_inspection_events_id_seq OWNER TO {role}",
     ):
         op.execute(statement.format(role=quoted_role))
 
