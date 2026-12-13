@@ -120,7 +120,7 @@ def _run_alembic(
     environment = os.environ.copy()
     environment.update(
         {
-            "DATABASE_URL": runtime_url,
+            "DATABASE_URL": migrator_url if not controlled else runtime_url,
             "GMFN_AUTO_CREATE_SCHEMA": "0",
             "GMFN_DEV_MODE": "0",
         }
