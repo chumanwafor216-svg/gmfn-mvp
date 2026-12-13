@@ -141,7 +141,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
                 ) AS version_update,
                 has_table_privilege(
                     current_user, 'public.alembic_version', 'DELETE'
-                ) AS version_delete,
+                ) AS version_delete
             """
         ),
         {"owner_role": owner_role},
