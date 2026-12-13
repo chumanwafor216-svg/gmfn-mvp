@@ -1,13 +1,66 @@
 """add disabled-by-default recorded product inspection evidence"""
 
+import os
+import re
+
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.engine import make_url
 
 
 revision = "20261212_recorded_product_inspection"
 down_revision = "20261212_message_response_reactions"
 branch_labels = None
 depends_on = None
+
+
+APPLICATION_ROLE_ENV = "GSN_APPLICATION_DATABASE_ROLE"
+APPLICATION_TABLE_PRIVILEGES = {
+    "recorded_product_inspections": ("SELECT", "INSERT", "UPDATE"),
+    "recorded_product_inspection_events": ("SELECT", "INSERT"),
+}
+APPLICATION_SEQUENCES = (
+    "recorded_product_inspections_id_seq",
+    "recorded_product_inspection_events_id_seq",
+)
+
+
+def _quoted_role_name(bind) -> str:
+    """Resolve the application role without baking production into the migration."""
+
+    configured_role = str(os.getenv(APPLICATION_ROLE_ENV, "") or "").strip()
+    if not configured_role:
+        runtime_url = str(os.getenv("DATABASE_URL", "") or "").strip()
+        if runtime_url:
+            try:
+                configured_role = str(make_url(runtime_url).username or "").strip()
+            except Exception as exc:
+                raise RuntimeError(
+                    "DATABASE_URL cannot be parsed to resolve the application role"
+                ) from exc
+    if not configured_role:
+        raise RuntimeError(
+            f"{APPLICATION_ROLE_ENV} or a runtime DATABASE_URL username is required "
+            "for Recorded Product Inspection application grants"
+        )
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", configured_role):
+        raise RuntimeError("Recorded Product Inspection application role is invalid")
+    return '"' + configured_role.replace('"', '""') + '"'
+
+
+def _grant_application_access(bind) -> None:
+    if bind.dialect.name != "postgresql":
+        return
+    role = _quoted_role_name(bind)
+    for table_name, privileges in APPLICATION_TABLE_PRIVILEGES.items():
+        privilege_sql = ", ".join(privileges)
+        op.execute(
+            f"GRANT {privilege_sql} ON TABLE public.{table_name} TO {role}"
+        )
+    for sequence_name in APPLICATION_SEQUENCES:
+        op.execute(
+            f"GRANT USAGE, SELECT ON SEQUENCE public.{sequence_name} TO {role}"
+        )
 
 
 def upgrade() -> None:
@@ -212,6 +265,7 @@ def upgrade() -> None:
         ["created_at"],
         unique=False,
     )
+    _grant_application_access(op.get_bind())
 
 
 def downgrade() -> None:

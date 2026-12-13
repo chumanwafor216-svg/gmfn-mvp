@@ -1,0 +1,372 @@
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import psycopg
+from psycopg import sql
+import pytest
+from sqlalchemy.engine import URL, make_url
+
+
+DATABASE_PREFIX = "gsn_rpi_role_rehearsal_"
+PARENT_TABLES = (
+    "marketplace_requests",
+    "marketplace_request_responses",
+    "marketplace_products",
+    "protected_trade_records",
+    "users",
+)
+RPI_TABLES = {
+    "recorded_product_inspections": {"SELECT", "INSERT", "UPDATE"},
+    "recorded_product_inspection_events": {"SELECT", "INSERT"},
+}
+RPI_SEQUENCES = (
+    "recorded_product_inspections_id_seq",
+    "recorded_product_inspection_events_id_seq",
+)
+
+
+def _psycopg_dsn(url: URL | str) -> str:
+    parsed = make_url(url) if isinstance(url, str) else url
+    return parsed.set(drivername="postgresql").render_as_string(hide_password=False)
+
+
+def _role_url(url: URL, role: str, password: str) -> str:
+    return url.set(
+        drivername="postgresql+psycopg",
+        username=role,
+        password=password,
+    ).render_as_string(hide_password=False)
+
+
+def _create_roles(admin_url: URL, database_name: str) -> dict[str, str]:
+    passwords = {
+        "gmfn": "Rpi-gmfn-application-18-7",
+        "gsn_migrator": "Rpi-migrator-18-7",
+        "gsn_runtime": "Rpi-runtime-18-7",
+        "gsn_taxonomy_authority": "Rpi-authority-18-7",
+    }
+    with psycopg.connect(_psycopg_dsn(admin_url), autocommit=True) as connection:
+        connection.execute(
+            "DO $$ BEGIN "
+            "IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gsn_taxonomy_owner') "
+            "THEN CREATE ROLE gsn_taxonomy_owner NOLOGIN NOINHERIT; END IF; "
+            "IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'gmfn') "
+            "THEN CREATE ROLE gmfn LOGIN NOSUPERUSER CREATEDB CREATEROLE INHERIT; END IF; "
+            "END $$"
+        )
+        for role_name in (
+            "gsn_migrator",
+            "gsn_runtime",
+            "gsn_taxonomy_authority",
+        ):
+            connection.execute(
+                sql.SQL(
+                    "DO $$ BEGIN IF NOT EXISTS "
+                    "(SELECT FROM pg_roles WHERE rolname = {}) THEN "
+                    "CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
+                    "NOREPLICATION NOBYPASSRLS NOINHERIT; END IF; END $$"
+                ).format(sql.Literal(role_name), sql.Identifier(role_name))
+            )
+        for role_name, password in passwords.items():
+            connection.execute(
+                sql.SQL("ALTER ROLE {} PASSWORD {}").format(
+                    sql.Identifier(role_name), sql.Literal(password)
+                )
+            )
+        connection.execute(
+            "GRANT gsn_taxonomy_owner TO gsn_migrator "
+            "WITH SET TRUE, INHERIT FALSE, ADMIN FALSE"
+        )
+        connection.execute(
+            sql.SQL(
+                "GRANT CONNECT ON DATABASE {} TO gsn_migrator, "
+                "gsn_runtime, gsn_taxonomy_authority, gmfn"
+            ).format(sql.Identifier(database_name))
+        )
+        connection.execute(
+            sql.SQL("GRANT CREATE, TEMPORARY ON DATABASE {} TO gsn_migrator").format(
+                sql.Identifier(database_name)
+            )
+        )
+        connection.execute(
+            sql.SQL("GRANT CREATE ON DATABASE {} TO gsn_taxonomy_owner").format(
+                sql.Identifier(database_name)
+            )
+        )
+        connection.execute("ALTER SCHEMA public OWNER TO gsn_migrator")
+        connection.execute("GRANT USAGE, CREATE ON SCHEMA public TO gsn_migrator")
+        connection.execute(
+            "GRANT USAGE ON SCHEMA public TO gsn_runtime, gsn_taxonomy_authority, gmfn"
+        )
+    return passwords
+
+
+def _run_alembic(
+    backend_root: Path,
+    *,
+    runtime_url: str,
+    migrator_url: str,
+    target: str,
+    application_role: str | None = None,
+) -> subprocess.CompletedProcess[str]:
+    environment = os.environ.copy()
+    environment.update({
+        "DATABASE_URL": runtime_url,
+        "GSN_MIGRATION_DATABASE_URL": migrator_url,
+        "GSN_MIGRATION_REQUIRED": "1",
+        "GMFN_AUTO_CREATE_SCHEMA": "0",
+        "GMFN_DEV_MODE": "0",
+    })
+    if application_role is not None:
+        environment["GSN_APPLICATION_DATABASE_ROLE"] = application_role
+    else:
+        environment.pop("GSN_APPLICATION_DATABASE_ROLE", None)
+    return subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", target],
+        cwd=backend_root,
+        env=environment,
+        text=True,
+        capture_output=True,
+        check=False,
+        timeout=240,
+    )
+
+
+def _prepare_parent_ownership_and_references(admin_url: URL) -> None:
+    with psycopg.connect(_psycopg_dsn(admin_url), autocommit=True) as connection:
+        for table_name in PARENT_TABLES:
+            connection.execute(
+                sql.SQL("ALTER TABLE public.{} OWNER TO gmfn").format(
+                    sql.Identifier(table_name)
+                )
+            )
+            connection.execute(
+                sql.SQL("GRANT REFERENCES ON TABLE public.{} TO gsn_migrator").format(
+                    sql.Identifier(table_name)
+                )
+            )
+
+
+def _seed_parent_rows(application_url: URL) -> None:
+    with psycopg.connect(_psycopg_dsn(application_url), autocommit=True) as connection:
+        connection.execute(
+            """
+            INSERT INTO users
+                (id, email, hashed_password, display_name, role, gmfn_id)
+            VALUES
+                (1, 'rpi-buyer@example.test', 'synthetic', 'RPI Buyer', 'member', 'GSN-U-RPI-BUYER'),
+                (2, 'rpi-seller@example.test', 'synthetic', 'RPI Seller', 'member', 'GSN-U-RPI-SELLER')
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO marketplace_requests
+                (id, user_id, conversation_kind, direct_recipient_user_id,
+                 direct_status, title, status, created_at)
+            VALUES
+                (1, 1, 'general_chat', 2, 'accepted',
+                 'RPI role rehearsal', 'open', CURRENT_TIMESTAMP)
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO marketplace_request_responses
+                (id, marketplace_request_id, author_user_id, recipient_user_id,
+                 client_response_id, text, show_sender_photo, created_at)
+            VALUES
+                (1, 1, 1, 2, 'rpi-response-1', 'RPI role rehearsal response', false, CURRENT_TIMESTAMP)
+            """
+        )
+
+
+def _exercise_application_identity(application_url: URL) -> tuple[int, int]:
+    with psycopg.connect(_psycopg_dsn(application_url), autocommit=True) as connection:
+        identity = connection.execute(
+            "SELECT current_user, session_user"
+        ).fetchone()
+        assert identity == ("gmfn", "gmfn")
+        inspection_id = connection.execute(
+            """
+            INSERT INTO recorded_product_inspections
+                (marketplace_request_id, source_response_id, requesting_user_id,
+                 seller_user_id, client_request_id, status, media_status)
+            VALUES (1, 1, 1, 2, 'rpi-role-rehearsal-1', 'requested', 'unavailable')
+            RETURNING id
+            """
+        ).fetchone()[0]
+        event_id = connection.execute(
+            """
+            INSERT INTO recorded_product_inspection_events
+                (inspection_id, actor_user_id, event_type, detail)
+            VALUES (%s, 1, 'requested', 'role-separated application write')
+            RETURNING id
+            """,
+            (inspection_id,),
+        ).fetchone()[0]
+        connection.execute(
+            """
+            UPDATE recorded_product_inspections
+            SET status = 'submitted', media_status = 'access_expired'
+            WHERE id = %s
+            """,
+            (inspection_id,),
+        )
+        connection.execute(
+            """
+            INSERT INTO recorded_product_inspection_events
+                (inspection_id, actor_user_id, event_type, detail)
+            VALUES (%s, NULL, 'deletion_confirmed', 'retention deletion state')
+            """,
+            (inspection_id,),
+        )
+        state = connection.execute(
+            """
+            SELECT status, media_status,
+                   (SELECT count(*) FROM recorded_product_inspection_events
+                    WHERE inspection_id = %s)
+            FROM recorded_product_inspections
+            WHERE id = %s
+            """,
+            (inspection_id, inspection_id),
+        ).fetchone()
+        assert state == ("submitted", "access_expired", 2)
+        assert connection.execute(
+            "SELECT has_table_privilege('gmfn', 'public.recorded_product_inspections', 'SELECT,INSERT,UPDATE')"
+        ).fetchone()[0]
+        assert connection.execute(
+            "SELECT has_table_privilege('gmfn', 'public.recorded_product_inspection_events', 'SELECT,INSERT')"
+        ).fetchone()[0]
+        for sequence_name in RPI_SEQUENCES:
+            assert connection.execute(
+                "SELECT has_sequence_privilege('gmfn', %s, 'USAGE,SELECT')",
+                (f"public.{sequence_name}",),
+            ).fetchone()[0]
+    return int(inspection_id), int(event_id)
+
+
+def _assert_migration_contract(admin_url: URL) -> None:
+    with psycopg.connect(_psycopg_dsn(admin_url)) as connection:
+        roles = {
+            row[0]: row[1:]
+            for row in connection.execute(
+                """
+                SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolinherit
+                FROM pg_roles
+                WHERE rolname IN ('gmfn', 'gsn_migrator', 'gsn_runtime', 'gsn_taxonomy_authority')
+                """
+            )
+        }
+        assert roles["gmfn"] == (False, True, True, True)
+        assert roles["gsn_migrator"] == (False, False, False, False)
+        assert roles["gsn_runtime"] == (False, False, False, False)
+        assert roles["gsn_taxonomy_authority"] == (False, False, False, False)
+        for table_name in PARENT_TABLES:
+            assert connection.execute(
+                "SELECT has_table_privilege('gsn_migrator', %s, 'REFERENCES')",
+                (f"public.{table_name}",),
+            ).fetchone()[0]
+        assert connection.execute(
+            "SELECT has_database_privilege('gsn_migrator', current_database(), 'CREATE')"
+        ).fetchone()[0]
+        assert connection.execute(
+            "SELECT has_schema_privilege('gsn_migrator', 'public', 'USAGE,CREATE')"
+        ).fetchone()[0]
+        assert connection.execute(
+            "SELECT version_num FROM alembic_version"
+        ).fetchone()[0] == "20261212_recorded_product_inspection"
+        owners = {
+            row[0]: row[1]
+            for row in connection.execute(
+                """
+                SELECT c.relname, pg_get_userbyid(c.relowner)
+                FROM pg_class c
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public'
+                  AND c.relname IN ('recorded_product_inspections', 'recorded_product_inspection_events')
+                """
+            )
+        }
+        assert owners == {
+            "recorded_product_inspections": "gsn_migrator",
+            "recorded_product_inspection_events": "gsn_migrator",
+        }
+
+
+def _assert_role_boundaries(migrator_url: str, application_url: str) -> None:
+    with psycopg.connect(_psycopg_dsn(migrator_url), autocommit=True) as connection:
+        assert connection.execute("SELECT current_user").fetchone()[0] == "gsn_migrator"
+        assert connection.execute(
+            "SELECT pg_has_role(current_user, 'gsn_taxonomy_owner', 'SET')"
+        ).fetchone()[0]
+        connection.execute("SET ROLE gsn_taxonomy_owner")
+        assert connection.execute("SELECT current_user").fetchone()[0] == "gsn_taxonomy_owner"
+        connection.execute("RESET ROLE")
+
+    with psycopg.connect(_psycopg_dsn(application_url), autocommit=True) as connection:
+        assert connection.execute("SELECT current_user").fetchone()[0] == "gmfn"
+        assert not connection.execute(
+            "SELECT pg_has_role(current_user, 'gsn_migrator', 'SET')"
+        ).fetchone()[0]
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute("SET ROLE gsn_migrator")
+
+
+def test_recorded_product_inspection_role_separation() -> None:
+    raw_admin_url = str(os.getenv("GSN_RPI_ROLE_ADMIN_URL", "") or "").strip()
+    if not raw_admin_url:
+        pytest.skip("GSN_RPI_ROLE_ADMIN_URL is required for the disposable role rehearsal")
+    admin_url = make_url(raw_admin_url)
+    if admin_url.get_backend_name() != "postgresql":
+        raise RuntimeError("Recorded Product Inspection role rehearsal requires PostgreSQL")
+    if str(admin_url.host or "").lower() not in {"127.0.0.1", "localhost"}:
+        raise RuntimeError("Role rehearsal refuses non-local PostgreSQL")
+    database_name = str(admin_url.database or "")
+    if not database_name.startswith(DATABASE_PREFIX):
+        raise RuntimeError("Role rehearsal refuses a database without its disposable prefix")
+
+    backend_root = Path(__file__).resolve().parents[1]
+    passwords = _create_roles(admin_url, database_name)
+    migrator_url = _role_url(admin_url, "gsn_migrator", passwords["gsn_migrator"])
+    application_url = _role_url(admin_url, "gmfn", passwords["gmfn"])
+
+    base = _run_alembic(
+        backend_root,
+        runtime_url=application_url,
+        migrator_url=migrator_url,
+        target="20261212_message_response_reactions",
+    )
+    assert base.returncode == 0, base.stdout + base.stderr
+    _prepare_parent_ownership_and_references(admin_url)
+    _seed_parent_rows(application_url)
+
+    migrated = _run_alembic(
+        backend_root,
+        runtime_url=application_url,
+        migrator_url=migrator_url,
+        target="head",
+    )
+    assert migrated.returncode == 0, migrated.stdout + migrated.stderr
+    _assert_migration_contract(admin_url)
+    _assert_role_boundaries(migrator_url, application_url)
+    inspection_id, event_id = _exercise_application_identity(application_url)
+
+    repeated = _run_alembic(
+        backend_root,
+        runtime_url=application_url,
+        migrator_url=migrator_url,
+        target="head",
+    )
+    assert repeated.returncode == 0, repeated.stdout + repeated.stderr
+    with psycopg.connect(_psycopg_dsn(application_url)) as connection:
+        assert connection.execute(
+            "SELECT count(*) FROM recorded_product_inspections WHERE id = %s",
+            (inspection_id,),
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT count(*) FROM recorded_product_inspection_events WHERE id = %s",
+            (event_id,),
+        ).fetchone()[0] == 1
