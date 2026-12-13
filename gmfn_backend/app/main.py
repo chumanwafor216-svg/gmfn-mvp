@@ -42,7 +42,10 @@ from app.services.demand_audio_service import (
     PRIVATE_DEMAND_AUDIO_DIRECTORY,
     PRIVATE_SHOP_VOICE_DIRECTORY,
 )
-from app.services.demand_media_service import compact_expired_recorded_inspection_media
+from app.services.demand_media_service import (
+    compact_expired_recorded_inspection_media,
+    notify_expiring_recorded_inspections,
+)
 from app.services.marketplace_media_cleanup_service import (
     process_marketplace_media_deletion_tasks,
 )
@@ -260,7 +263,12 @@ def _compact_expired_spotlights_once() -> None:
         retried = process_marketplace_media_deletion_tasks(db, limit=batch_size)
         result = compact_expired_spotlight_payloads(db, limit=batch_size)
         inspection_cleanup = {"scanned": 0, "deleted": 0, "failed": 0}
+        inspection_expiry_notifications = {"scanned": 0, "notified": 0, "skipped": 0}
         if _truthy(os.getenv("GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED")):
+            inspection_expiry_notifications = notify_expiring_recorded_inspections(
+                db,
+                limit=batch_size,
+            )
             inspection_cleanup = compact_expired_recorded_inspection_media(
                 db,
                 limit=batch_size,
@@ -277,6 +285,7 @@ def _compact_expired_spotlights_once() -> None:
             "recorded_inspections_scanned": inspection_cleanup["scanned"],
             "recorded_inspections_deleted": inspection_cleanup["deleted"],
             "recorded_inspections_delete_failures": inspection_cleanup["failed"],
+            "recorded_inspections_expiry_notifications": inspection_expiry_notifications["notified"],
         }
         if _runtime_memory_logging_enabled():
             log_runtime_event("spotlight_retention_complete", **fields)

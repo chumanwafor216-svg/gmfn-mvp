@@ -227,12 +227,12 @@ export default function RecordedProductInspectionPanel({
     <section aria-label="Recorded product inspection" data-gsn-recorded-product-inspection="enabled" style={{ marginTop: 10, padding: 12, borderRadius: 14, border: "1px solid rgba(11,78,125,0.18)", background: "rgba(255,255,255,0.72)" }}>
       <strong style={{ color: "#123B63", fontSize: 13 }}>Product inspection</strong>
       <p style={{ margin: "5px 0 9px", color: "#49677F", fontSize: 11, lineHeight: 1.4 }}>
-        Request a short, unedited view of the actual item before deciding. This does not confirm payment or delivery.
+        Request a short, unedited view of the actual item before deciding. About 30 seconds is recommended; recordings stop at 60 seconds. This does not confirm payment or delivery.
       </p>
       {buyerPending ? <span style={{ color: "#49677F", fontSize: 11 }}>Waiting for the seller to record this inspection.</span> : null}
       {sellerPending ? (
         <div style={{ display: "grid", gap: 8 }}>
-          <span style={{ color: "#49677F", fontSize: 11 }}>Record the item directly in the browser. Imported videos are not accepted.</span>
+          <span style={{ color: "#49677F", fontSize: 11 }}>Record the item directly in the browser. Aim for about 30 seconds; imported videos are not accepted.</span>
           {!recording && !recordingBlob ? <button type="button" onClick={() => void startRecording()} disabled={busy}>Start camera recording</button> : null}
           {recording ? <><span role="status" style={{ color: "#8B5B00", fontSize: 11 }}>Recording {recordingSeconds}s / 60s</span><button type="button" onClick={stopRecording}>Stop recording</button></> : null}
           {previewUrl && recordingBlob ? <><video controls src={previewUrl} style={{ width: "100%", borderRadius: 10 }} /><button type="button" onClick={() => void submitRecording()} disabled={busy}>Submit inspection</button></> : null}

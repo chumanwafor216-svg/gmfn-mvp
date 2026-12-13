@@ -14,6 +14,7 @@ from app.main import app
 from app.services.demand_media_service import (
     StoredDemandMedia,
     compact_expired_recorded_inspection_media,
+    notify_expiring_recorded_inspections,
     recorded_inspection_media_path,
 )
 from app.services.notification_service import notification_attention_actionable
@@ -248,6 +249,31 @@ def test_inspection_lifecycle_preserves_evidence_and_routes_companion_notificati
         )
         assert seller_notice is not None
         assert "accepted" in seller_notice.message.lower()
+
+        row.expires_at = datetime.now(timezone.utc) + timedelta(hours=23)
+        db.commit()
+        warning = notify_expiring_recorded_inspections(db, limit=10)
+        assert warning == {"scanned": 1, "notified": 1, "skipped": 0}
+        repeat_warning = notify_expiring_recorded_inspections(db, limit=10)
+        assert repeat_warning == {"scanned": 1, "notified": 0, "skipped": 1}
+        expiry_event = (
+            db.query(RecordedProductInspectionEvent)
+            .filter(
+                RecordedProductInspectionEvent.inspection_id == inspection_id,
+                RecordedProductInspectionEvent.event_type == "expiry_notice_sent",
+            )
+            .one()
+        )
+        assert expiry_event.detail
+        expiry_notices = (
+            db.query(Notification.user_id)
+            .filter(
+                Notification.kind == "protected_sales_inspection",
+                Notification.message == "This protected inspection recording expires within 24 hours. Review it before access ends.",
+            )
+            .all()
+        )
+        assert {user_id for (user_id,) in expiry_notices} == {1, 2}
 
 
 def test_rejected_inspection_can_be_repeated_and_expired_media_is_physically_confirmed_deleted(

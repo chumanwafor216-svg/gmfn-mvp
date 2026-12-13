@@ -3,7 +3,7 @@
 import os
 import re
 import subprocess
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
@@ -258,6 +258,97 @@ async def store_recorded_inspection_media(upload: UploadFile) -> StoredDemandMed
 
 def delete_recorded_inspection_media(storage_key: str) -> None:
     recorded_inspection_media_path(storage_key).unlink(missing_ok=True)
+
+
+def notify_expiring_recorded_inspections(
+    db: Session,
+    *,
+    now: datetime | None = None,
+    warning_window_hours: int = 24,
+    limit: int = 25,
+) -> dict[str, int]:
+    """Notify inspection participants once during the pre-expiry window.
+
+    The inspection event is the idempotency record. Notifications and the event
+    are committed together, then optional delivery channels are dispatched from
+    the committed rows. No recording content is included in the notification.
+    """
+
+    from app.db.models import RecordedProductInspection, RecordedProductInspectionEvent
+    from app.services.notification_service import (
+        create_notification,
+        dispatch_notification_channels,
+    )
+
+    current_time = now or datetime.now(timezone.utc)
+    if current_time.tzinfo is None:
+        current_time = current_time.replace(tzinfo=timezone.utc)
+    else:
+        current_time = current_time.astimezone(timezone.utc)
+    bounded_window = max(1, min(int(warning_window_hours), 168))
+    bounded_limit = max(1, min(int(limit), 100))
+    warning_deadline = current_time + timedelta(hours=bounded_window)
+    rows = (
+        db.query(RecordedProductInspection)
+        .filter(RecordedProductInspection.expires_at > current_time)
+        .filter(RecordedProductInspection.expires_at <= warning_deadline)
+        .filter(RecordedProductInspection.media_status == "available")
+        .filter(RecordedProductInspection.status.in_(["submitted", "accepted", "rejected"]))
+        .filter(RecordedProductInspection.media_status != "preservation_hold")
+        .order_by(RecordedProductInspection.expires_at.asc(), RecordedProductInspection.id.asc())
+        .limit(bounded_limit)
+        .with_for_update(skip_locked=True)
+        .all()
+    )
+    result = {"scanned": len(rows), "notified": 0, "skipped": 0}
+    pending_notifications = []
+    for row in rows:
+        already_sent = (
+            db.query(RecordedProductInspectionEvent.id)
+            .filter(
+                RecordedProductInspectionEvent.inspection_id == int(row.id),
+                RecordedProductInspectionEvent.event_type == "expiry_notice_sent",
+            )
+            .first()
+        )
+        if already_sent:
+            result["skipped"] += 1
+            continue
+
+        action_url = f"/app/demand-box?demand_id={int(row.marketplace_request_id)}"
+        recipient_ids = {
+            int(row.requesting_user_id),
+            int(row.seller_user_id),
+        }
+        for recipient_id in recipient_ids:
+            pending_notifications.append(
+                create_notification(
+                    db,
+                    user_id=recipient_id,
+                    kind="protected_sales_inspection",
+                    title="Inspection recording expires soon",
+                    message="This protected inspection recording expires within 24 hours. Review it before access ends.",
+                    action_url=action_url,
+                    action_label="Open inspection",
+                    commit=False,
+                    refresh=False,
+                )
+            )
+        db.add(
+            RecordedProductInspectionEvent(
+                inspection_id=int(row.id),
+                actor_user_id=None,
+                event_type="expiry_notice_sent",
+                detail="Inspection participants were notified before recording access expiry.",
+            )
+        )
+        result["notified"] += 1
+
+    if result["notified"]:
+        db.commit()
+        for notification in pending_notifications:
+            dispatch_notification_channels(db, notification)
+    return result
 
 
 def compact_expired_recorded_inspection_media(
