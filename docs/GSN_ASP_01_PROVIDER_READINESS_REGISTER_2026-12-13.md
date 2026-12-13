@@ -8,7 +8,7 @@ This register is the single operational checklist for the first ASP-01 pilot. It
 
 - The existing provider-independent sharing path remains authoritative: `ShopAssetsPage` builds the GSN public-shop and Shop Update preview links through the existing `share_preview` infrastructure.
 - The ASP-01 backend stores provider tokens encrypted with `GSN_SOCIAL_TOKEN_ENCRYPTION_KEY`; token values must never be placed in source, tickets, chat or this register.
-- The existing repository contains no confirmed Meta Page developer application ID, LinkedIn client ID, provider secret, or completed app-review evidence for ASP-01.
+- The founder has supplied the Meta Login for Business App ID `1926339832133022` and configuration ID `1748148706731257`; the App Secret remains a Render secret and is not recorded here.
 - Existing GSN public Facebook and LinkedIn profile/company links are public brand destinations, not evidence of an application capable of merchant-authorised publication.
 - Existing WhatsApp credentials/configuration must not be reused for Facebook Page or LinkedIn Organization publication.
 - Automatic publication is off by default in code. Keep `GSN_ENABLE_SOCIAL_PUBLICATION_LOOP` unset or explicitly `0` in every release-candidate and production environment until controlled acceptance.
@@ -17,7 +17,7 @@ This register is the single operational checklist for the first ASP-01 pilot. It
 
 | Provider | Existing app evidence | Non-secret environment names | Registered callback URL | Current status |
 | --- | --- | --- | --- | --- |
-| Meta / Facebook Pages | No repository evidence of an ASP-01 app | `GSN_SOCIAL_FACEBOOK_APP_ID`, `GSN_SOCIAL_FACEBOOK_APP_SECRET`, `GSN_SOCIAL_FACEBOOK_REDIRECT_URI`, `GSN_SOCIAL_FACEBOOK_GRAPH_VERSION` | `https://gmfn-api.onrender.com/social-publication/oauth/facebook/callback` | Founder must verify whether an existing owned app can be extended before creating anything |
+| Meta / Facebook Pages | Login for Business configuration supplied: App ID `1926339832133022`, configuration ID `1748148706731257` | `GSN_SOCIAL_FACEBOOK_APP_ID`, `GSN_SOCIAL_FACEBOOK_APP_SECRET`, `GSN_SOCIAL_FACEBOOK_CONFIG_ID`, `GSN_SOCIAL_FACEBOOK_REDIRECT_URI`, `GSN_SOCIAL_FACEBOOK_GRAPH_VERSION` | `https://gmfn-api.onrender.com/social-publication/oauth/facebook/callback` | Code path integrated; dashboard callbacks, app access/review, Page role and controlled provider acceptance remain |
 | LinkedIn Organizations | No repository evidence of an ASP-01 app | `GSN_SOCIAL_LINKEDIN_CLIENT_ID`, `GSN_SOCIAL_LINKEDIN_CLIENT_SECRET`, `GSN_SOCIAL_LINKEDIN_REDIRECT_URI`, `GSN_SOCIAL_LINKEDIN_VERSION` | `https://gmfn-api.onrender.com/social-publication/oauth/linkedin/callback` | Founder must verify whether an existing owned app can be extended before creating anything |
 | Shared GSN protection | No secret value recorded | `GSN_SOCIAL_TOKEN_ENCRYPTION_KEY` | Not applicable | Generate/store only through the approved Render secret interface; do not reuse `GMFN_SECRET_KEY` |
 | OAuth completion return | No provider credential | `GSN_SOCIAL_FRONTEND_RETURN_URL` | `https://gmfn-frontend.onrender.com/app/shop-assets` | Configure only when the callback return path is approved; it carries an OAuth session reference, never a token |
@@ -43,6 +43,16 @@ The provider registration and runtime value must match exactly, including scheme
 ### Meta / Facebook Pages
 
 The implementation requests `pages_show_list`, `pages_manage_posts` and `pages_read_engagement`. The connected merchant must administer or hold the provider task required to create Page content. Meta app mode, business verification and App Review requirements must be confirmed in the existing developer dashboard before a production connection is attempted.
+
+The Facebook authorization request uses the supplied `GSN_SOCIAL_FACEBOOK_CONFIG_ID`. The code exchange remains the existing authorization-code exchange; the configuration ID is not a secret and is not sent as a substitute for the App Secret. The returned User token is used only to discover Pages and their Page access tokens; each selected Page token is encrypted in the existing connection store. Expired Facebook Page tokens fail closed and require reauthorisation because this architecture does not claim a Facebook refresh-token grant. Scheduled publication therefore remains compatible only while the selected Page connection is valid.
+
+Remaining Meta dashboard actions for the supplied app/configuration are:
+
+1. In Facebook Login for Business settings, register and validate the exact OAuth redirect URI, deauthorize callback URL and data deletion request URL listed above.
+2. Confirm the configuration contains the three requested permissions and User access-token type, and that the app is in the appropriate live/production mode before the pilot.
+3. Complete any Meta business verification, App Review or Advanced Access requirement shown for the requested permissions; do not infer approval from configuration creation alone.
+4. Confirm the pilot Page is owned or administered by the consenting user and that the user has the `CREATE_CONTENT` task required for Page Feed publication.
+5. Confirm the app privacy policy, data deletion instructions/contact path and other required app settings are public, current and reachable over HTTPS.
 
 Official references:
 

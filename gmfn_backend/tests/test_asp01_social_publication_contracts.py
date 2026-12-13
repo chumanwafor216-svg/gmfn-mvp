@@ -3,8 +3,10 @@ import hashlib
 import hmac
 import json
 from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from cryptography.fernet import Fernet
 from fastapi import HTTPException
 
 from app.api.routes.share_preview import _demand_share_payload
@@ -16,6 +18,8 @@ from app.services.demand_box_access_service import (
 )
 from app.services.social_publication_service import (
     SocialProviderError,
+    _refresh_if_needed,
+    begin_oauth,
     parse_meta_signed_request,
 )
 
@@ -64,6 +68,40 @@ def test_meta_signed_request_requires_a_valid_signature(monkeypatch):
         parse_meta_signed_request(
             _signed_request("wrong-secret", "meta-user-123")
         )
+
+
+def test_facebook_login_for_business_configuration_is_sent_only_to_authorization(monkeypatch):
+    monkeypatch.setenv("GSN_SOCIAL_FACEBOOK_APP_ID", "1926339832133022")
+    monkeypatch.setenv("GSN_SOCIAL_FACEBOOK_APP_SECRET", "test-secret")
+    monkeypatch.setenv("GSN_SOCIAL_FACEBOOK_CONFIG_ID", "1748148706731257")
+    monkeypatch.setenv("GSN_SOCIAL_FACEBOOK_REDIRECT_URI", "https://gmfn-api.onrender.com/social-publication/oauth/facebook/callback")
+    monkeypatch.setenv("GSN_SOCIAL_FACEBOOK_GRAPH_VERSION", "v27.0")
+    monkeypatch.setenv("GSN_SOCIAL_TOKEN_ENCRYPTION_KEY", Fernet.generate_key().decode("ascii"))
+
+    class _Db:
+        def add(self, row):
+            self.row = row
+
+        def commit(self):
+            return None
+
+    authorization_url = begin_oauth(_Db(), user_id=7, provider="facebook")
+    query = parse_qs(urlsplit(authorization_url).query)
+
+    assert query["client_id"] == ["1926339832133022"]
+    assert query["config_id"] == ["1748148706731257"]
+    assert query["scope"] == ["pages_show_list pages_manage_posts pages_read_engagement"]
+
+
+def test_expired_facebook_page_token_fails_closed_for_reauthorisation(monkeypatch):
+    connection = SimpleNamespace(
+        provider="facebook",
+        token_expires_at=__import__("datetime").datetime.now(__import__("datetime").timezone.utc),
+        refresh_token_encrypted="unexpected-refresh-token",
+    )
+
+    with pytest.raises(SocialProviderError, match="must be re-authorised"):
+        _refresh_if_needed(None, connection)
 
 
 def test_public_demand_share_requires_public_authorization_and_excludes_protected():

@@ -74,6 +74,7 @@ def _provider_config(provider: str) -> dict[str, str]:
         return {
             "client_id": _env("GSN_SOCIAL_FACEBOOK_APP_ID"),
             "client_secret": _env("GSN_SOCIAL_FACEBOOK_APP_SECRET"),
+            "config_id": _env("GSN_SOCIAL_FACEBOOK_CONFIG_ID"),
             "redirect_uri": _env("GSN_SOCIAL_FACEBOOK_REDIRECT_URI"),
             "version": _env("GSN_SOCIAL_FACEBOOK_GRAPH_VERSION"),
             "authorize_url": "https://www.facebook.com/dialog/oauth",
@@ -95,7 +96,7 @@ def provider_status(provider: str) -> dict[str, Any]:
     if provider not in PROVIDERS:
         raise ValueError("Unsupported social provider")
     config = _provider_config(provider)
-    required = ("client_id", "client_secret", "redirect_uri", "version")
+    required = ("client_id", "client_secret", "config_id", "redirect_uri", "version") if provider == "facebook" else ("client_id", "client_secret", "redirect_uri", "version")
     missing = [name for name in required if not config[name]]
     return {
         "provider": provider,
@@ -107,7 +108,8 @@ def provider_status(provider: str) -> dict[str, Any]:
 
 def _require_configured(provider: str) -> dict[str, str]:
     config = _provider_config(provider)
-    missing = [key for key in ("client_id", "client_secret", "redirect_uri", "version") if not config[key]]
+    required = ("client_id", "client_secret", "config_id", "redirect_uri", "version") if provider == "facebook" else ("client_id", "client_secret", "redirect_uri", "version")
+    missing = [key for key in required if not config[key]]
     if missing:
         raise SocialProviderError(f"{provider} provider configuration is incomplete: {', '.join(missing)}")
     _fernet()
@@ -143,6 +145,8 @@ def begin_oauth(db: Session, *, user_id: int, provider: str) -> str:
     }
     if provider == "linkedin":
         params.update({"code_challenge": challenge, "code_challenge_method": "S256"})
+    else:
+        params["config_id"] = config["config_id"]
     return f"{config['authorize_url']}?{urlencode(params)}"
 
 
