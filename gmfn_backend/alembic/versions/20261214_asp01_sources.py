@@ -128,7 +128,9 @@ def _verify_marketplace_request_columns(bind, owner_role: str) -> None:
             )
 
 
-def prepare_owner_controlled_marketplace_columns(bind) -> None:
+def prepare_owner_controlled_marketplace_columns(
+    *, expected_database: str, migration_role: str
+) -> None:
     if bind.dialect.name != "postgresql":
         return
 
@@ -138,9 +140,6 @@ def prepare_owner_controlled_marketplace_columns(bind) -> None:
             "ASP-01 owner-controlled column path requires DATABASE_URL"
         )
     owner_role = _application_role()
-    migration_role = str(
-        bind.execute(sa.text("SELECT current_user")).scalar_one()
-    )
     if owner_role == migration_role:
         raise RuntimeError(
             "ASP-01 owner-controlled column path requires a distinct owner identity"
@@ -164,10 +163,7 @@ def prepare_owner_controlled_marketplace_columns(bind) -> None:
                     """
                 )
             ).mappings().one()
-            migration_database = bind.execute(
-                sa.text("SELECT current_database()")
-            ).scalar_one()
-            if owner_identity["database_name"] != migration_database:
+            if owner_identity["database_name"] != expected_database:
                 raise RuntimeError(
                     "ASP-01 owner-controlled column path selected another database"
                 )
