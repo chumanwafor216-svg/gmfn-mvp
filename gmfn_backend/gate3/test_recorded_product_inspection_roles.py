@@ -27,6 +27,23 @@ RPI_SEQUENCES = (
     "recorded_product_inspections_id_seq",
     "recorded_product_inspection_events_id_seq",
 )
+SOCIAL_TABLE_PRIVILEGES = {
+    "social_oauth_sessions": "SELECT,INSERT,UPDATE,DELETE",
+    "social_publication_connections": "SELECT,INSERT,UPDATE,DELETE",
+    "social_publications": "SELECT,INSERT,UPDATE,DELETE",
+    "social_publication_attempts": "SELECT,INSERT,UPDATE,DELETE",
+    "social_publication_schedules": "SELECT,INSERT,UPDATE,DELETE",
+    "social_data_deletion_requests": "SELECT,INSERT",
+}
+SOCIAL_TABLES = tuple(SOCIAL_TABLE_PRIVILEGES)
+SOCIAL_SEQUENCES = (
+    "social_oauth_sessions_id_seq",
+    "social_publication_connections_id_seq",
+    "social_publications_id_seq",
+    "social_publication_attempts_id_seq",
+    "social_publication_schedules_id_seq",
+    "social_data_deletion_requests_id_seq",
+)
 
 
 def _psycopg_dsn(url: URL | str) -> str:
@@ -277,7 +294,7 @@ def _assert_migration_contract(admin_url: URL) -> None:
         ).fetchone()[0]
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchone()[0] == "20261212_recorded_product_inspection"
+        ).fetchone()[0] == "20261214_asp01_sources"
         owners = {
             row[0]: row[1]
             for row in connection.execute(
@@ -286,14 +303,35 @@ def _assert_migration_contract(admin_url: URL) -> None:
                 FROM pg_class c
                 JOIN pg_namespace n ON n.oid = c.relnamespace
                 WHERE n.nspname = 'public'
-                  AND c.relname IN ('recorded_product_inspections', 'recorded_product_inspection_events')
+                  AND c.relname IN (
+                      'recorded_product_inspections',
+                      'recorded_product_inspection_events',
+                      'social_oauth_sessions',
+                      'social_publication_connections',
+                      'social_publications',
+                      'social_publication_attempts',
+                      'social_publication_schedules',
+                      'social_data_deletion_requests'
+                  )
                 """
             )
         }
         assert owners == {
             "recorded_product_inspections": "gsn_migrator",
             "recorded_product_inspection_events": "gsn_migrator",
+            **{table_name: "gsn_migrator" for table_name in SOCIAL_TABLES},
         }
+
+        for table_name, privileges in SOCIAL_TABLE_PRIVILEGES.items():
+            assert connection.execute(
+                "SELECT has_table_privilege('gmfn', %s, %s)",
+                (f"public.{table_name}", privileges),
+            ).fetchone()[0]
+        for sequence_name in SOCIAL_SEQUENCES:
+            assert connection.execute(
+                "SELECT has_sequence_privilege('gmfn', %s, 'USAGE,SELECT')",
+                (f"public.{sequence_name}",),
+            ).fetchone()[0]
 
 
 def _assert_role_boundaries(migrator_url: str, application_url: str) -> None:

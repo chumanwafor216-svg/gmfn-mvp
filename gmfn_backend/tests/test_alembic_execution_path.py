@@ -134,7 +134,7 @@ class _FakeConnection:
         if "has_table_privilege" in sql:
             return _FakeResult(scalar=True)
         if "FROM public.alembic_version" in sql:
-            return _FakeResult(values=["20261212_message_response_reactions"])
+            return _FakeResult(values=["20261212_recorded_product_inspection"])
         if "SELECT current_user" in sql:
             return _FakeResult(scalar="gsn_taxonomy_owner")
         raise AssertionError(f"unexpected verification query: {sql}")
@@ -145,15 +145,15 @@ class _FakeConnection:
 
 
 class _FakeRevision:
-    down_revision = "20261212_message_response_reactions"
+    down_revision = "20261212_recorded_product_inspection"
 
 
 class _FakeScriptDirectory:
     def get_heads(self):
-        return ("20261212_recorded_product_inspection",)
+        return ("20261214_asp01_sources",)
 
     def get_revision(self, revision):
-        assert revision == "20261212_recorded_product_inspection"
+        assert revision == "20261214_asp01_sources"
         return _FakeRevision()
 
 
@@ -165,7 +165,7 @@ def test_required_preflight_checks_identity_grants_and_pending_revision(monkeypa
 
     assert result["database"] == "gmfn"
     assert result["current_user"] == "gsn_migrator"
-    assert result["pending_revision"] == "20261212_recorded_product_inspection"
+    assert result["pending_revision"] == "20261214_asp01_sources"
     assert connection.session_commands == [
         'SET ROLE "gsn_taxonomy_owner"',
         "RESET ROLE",
