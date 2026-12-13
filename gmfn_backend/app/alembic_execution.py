@@ -211,11 +211,11 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
 
     heads = tuple(script_directory.get_heads())
     if heads != (expected_head,):
-        raise _preflight_failure("the inspection revision is not the sole migration head")
+        raise _preflight_failure("the expected migration head is not the sole migration head")
 
     head_revision = script_directory.get_revision(expected_head)
     if head_revision is None:
-        raise _preflight_failure("expected inspection revision is absent from the graph")
+        raise _preflight_failure("expected migration head is absent from the graph")
 
     path_revision = expected_head
     seen_revisions = set()
