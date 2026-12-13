@@ -13,6 +13,7 @@ from app.db import pipeline_credit_models  # noqa: F401  (ensure pipeline credit
 from app.db import spotlight_commercial_models  # noqa: F401  (ensure Spotlight commercial models are registered)
 from app.db import member_credit_models  # noqa: F401  (ensure inactive member-credit models are registered)
 from app.db import verification_models  # noqa: F401  (ensure verification models are registered)
+from app.alembic_execution import database_url_from_environment
 
 
 # Alembic Config object
@@ -27,7 +28,7 @@ target_metadata = Base.metadata
 
 
 def _database_url_from_env() -> str:
-    return str(os.getenv("DATABASE_URL", "") or "").strip()
+    return database_url_from_environment()
 
 
 def run_migrations_offline() -> None:
