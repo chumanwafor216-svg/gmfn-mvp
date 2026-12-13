@@ -24,6 +24,11 @@ def migration_preflight_enabled() -> bool:
     return _truthy(os.getenv("GSN_MIGRATION_REQUIRED"))
 
 
+def alembic_config_url(value: str) -> str:
+    """Escape percent signs before passing a URL through Alembic ConfigParser."""
+    return value.replace("%", "%%")
+
+
 def _configured(name: str, default: str) -> str:
     return str(os.getenv(name, default) or "").strip()
 
