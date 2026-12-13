@@ -134,7 +134,7 @@ class _FakeConnection:
         if "has_table_privilege" in sql:
             return _FakeResult(scalar=True)
         if "FROM public.alembic_version" in sql:
-            return _FakeResult(values=["20261212_recorded_product_inspection"])
+            return _FakeResult(values=["20261212_message_response_reactions"])
         if "SELECT current_user" in sql:
             return _FakeResult(scalar="gsn_taxonomy_owner")
         raise AssertionError(f"unexpected verification query: {sql}")
@@ -145,7 +145,8 @@ class _FakeConnection:
 
 
 class _FakeRevision:
-    down_revision = "20261212_recorded_product_inspection"
+    def __init__(self, down_revision):
+        self.down_revision = down_revision
 
 
 class _FakeScriptDirectory:
@@ -153,8 +154,12 @@ class _FakeScriptDirectory:
         return ("20261214_asp01_sources",)
 
     def get_revision(self, revision):
-        assert revision == "20261214_asp01_sources"
-        return _FakeRevision()
+        revisions = {
+            "20261214_asp01_sources": "20261213_social_publication",
+            "20261213_social_publication": "20261212_recorded_product_inspection",
+            "20261212_recorded_product_inspection": "20261212_message_response_reactions",
+        }
+        return _FakeRevision(revisions[revision])
 
 
 def test_required_preflight_checks_identity_grants_and_pending_revision(monkeypatch):

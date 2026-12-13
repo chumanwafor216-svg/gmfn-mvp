@@ -87,7 +87,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
     owner_role = _configured("GSN_TAXONOMY_OWNER_ROLE", "gsn_taxonomy_owner")
     expected_current = _configured(
         "GSN_MIGRATION_EXPECTED_CURRENT_REVISION",
-        "20261212_recorded_product_inspection",
+        "20261212_message_response_reactions",
     )
     expected_head = _configured(
         "GSN_MIGRATION_EXPECTED_HEAD",
@@ -217,13 +217,25 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
     if head_revision is None:
         raise _preflight_failure("expected inspection revision is absent from the graph")
 
-    down_revision = head_revision.down_revision
-    down_revisions = (
-        tuple(down_revision)
-        if isinstance(down_revision, (tuple, list))
-        else (down_revision,)
-    )
-    if down_revisions != (expected_current,):
+    path_revision = expected_head
+    seen_revisions = set()
+    while path_revision != expected_current:
+        if path_revision in seen_revisions:
+            raise _preflight_failure("the migration path contains a cycle")
+        seen_revisions.add(path_revision)
+        revision = script_directory.get_revision(path_revision)
+        if revision is None:
+            raise _preflight_failure("the expected migration path is incomplete")
+        down_revision = revision.down_revision
+        down_revisions = (
+            tuple(down_revision)
+            if isinstance(down_revision, (tuple, list))
+            else (down_revision,)
+        )
+        if len(down_revisions) != 1 or down_revisions[0] is None:
+            raise _preflight_failure("the expected migration path contains a branch")
+        path_revision = down_revisions[0]
+    if path_revision != expected_current:
         raise _preflight_failure("an unrelated or additional migration is pending")
 
     return {
