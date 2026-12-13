@@ -5801,6 +5801,147 @@ class MarketplaceRequestResponseReaction(Base):
     )
 
 
+class RecordedProductInspection(Base):
+    """Immutable commercial inspection attempts tied to an existing conversation."""
+
+    __tablename__ = "recorded_product_inspections"
+    __table_args__ = (
+        UniqueConstraint(
+            "requesting_user_id",
+            "client_request_id",
+            name="uq_recorded_inspection_requester_client_id_v1",
+        ),
+        Index(
+            "ix_recorded_inspection_conversation_status_v1",
+            "marketplace_request_id",
+            "status",
+        ),
+        Index(
+            "ix_recorded_inspection_seller_status_v1",
+            "seller_user_id",
+            "status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    marketplace_request_id: Mapped[int] = mapped_column(
+        ForeignKey("marketplace_requests.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    source_response_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("marketplace_request_responses.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    product_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("marketplace_products.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    protected_trade_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("protected_trade_records.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    requesting_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    seller_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    client_request_id: Mapped[str] = mapped_column(String(80), nullable=False)
+    instruction: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="requested",
+        server_default="requested",
+        index=True,
+    )
+    media_status: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="unavailable",
+        server_default="unavailable",
+        index=True,
+    )
+    storage_key: Mapped[Optional[str]] = mapped_column(
+        String(220),
+        nullable=True,
+        unique=True,
+    )
+    original_filename: Mapped[Optional[str]] = mapped_column(String(180), nullable=True)
+    mime_type: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    byte_size: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    duration_seconds: Mapped[Optional[Decimal]] = mapped_column(Numeric(6, 2), nullable=True)
+    sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    submitted_by_user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    accepted_by_user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    rejection_reason: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        server_default=func.now(),
+        index=True,
+    )
+    submitted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        server_default=func.now(),
+        onupdate=utcnow,
+    )
+
+
+class RecordedProductInspectionEvent(Base):
+    __tablename__ = "recorded_product_inspection_events"
+    __table_args__ = (
+        Index(
+            "ix_recorded_inspection_event_inspection_created_v1",
+            "inspection_id",
+            "created_at",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    inspection_id: Mapped[int] = mapped_column(
+        ForeignKey("recorded_product_inspections.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    actor_user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    detail: Mapped[Optional[str]] = mapped_column(String(240), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        server_default=func.now(),
+        index=True,
+    )
+
+
 class MarketplaceConversationActivity(Base):
     __tablename__ = "marketplace_conversation_activity"
     __table_args__ = (

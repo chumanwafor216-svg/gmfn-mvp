@@ -12,6 +12,7 @@ from app.db.database import engine
 
 PREVIOUS_REVISION = "20261030_market_dir_scale"
 HEAD_REVISION = "20261212_message_response_reactions"
+CURRENT_HEAD_REVISION = "20261212_recorded_product_inspection"
 
 
 EXPECTED_TABLES = {
@@ -49,7 +50,7 @@ def test_test_database_is_at_the_single_taxonomy_head() -> None:
     assert EXPECTED_TABLES.issubset(set(inspector.get_table_names()))
     with engine.connect() as conn:
         revision = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-    assert revision == HEAD_REVISION
+    assert revision == CURRENT_HEAD_REVISION
 
 
 def test_additive_upgrade_and_empty_rollback_preserve_existing_shop_records(tmp_path) -> None:

@@ -33,6 +33,7 @@ const PHONE_TRIGGER_NOTIFICATION_KINDS = new Set([
   ...URGENT_CONFIRMATION_OUTCOME_KINDS,
   "community.notice.posted",
   "community_domain.notice.posted",
+  "protected_sales_inspection",
 ]);
 const PHONE_TRIGGER_POLL_MS = 15000;
 const DASHBOARD_DUPLICATE_TOAST_SOURCES = new Set([

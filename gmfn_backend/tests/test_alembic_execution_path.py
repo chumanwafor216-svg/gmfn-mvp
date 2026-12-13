@@ -1,0 +1,164 @@
+from pathlib import Path
+
+import pytest
+
+from app.alembic_execution import (
+    database_url_from_environment,
+    migration_preflight_enabled,
+    verify_migration_preflight,
+)
+
+
+def test_required_migration_path_selects_dedicated_url(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://runtime.invalid/gsn")
+    monkeypatch.setenv("GSN_MIGRATION_REQUIRED", "1")
+    monkeypatch.setenv(
+        "GSN_MIGRATION_DATABASE_URL",
+        "postgresql://migrator.invalid/gsn",
+    )
+
+    assert database_url_from_environment() == "postgresql://migrator.invalid/gsn"
+
+
+def test_required_migration_path_fails_closed_when_secret_is_missing(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://runtime.invalid/gsn")
+    monkeypatch.setenv("GSN_MIGRATION_REQUIRED", "true")
+    monkeypatch.delenv("GSN_MIGRATION_DATABASE_URL", raising=False)
+
+    with pytest.raises(RuntimeError, match="GSN_MIGRATION_DATABASE_URL is required"):
+        database_url_from_environment()
+
+
+def test_runtime_url_remains_the_default_without_migration_mode(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///runtime.db")
+    monkeypatch.delenv("GSN_MIGRATION_REQUIRED", raising=False)
+    monkeypatch.delenv("GSN_MIGRATION_DATABASE_URL", raising=False)
+
+    assert database_url_from_environment() == "sqlite:///runtime.db"
+
+
+def test_ambiguous_migration_secret_fails_closed(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///runtime.db")
+    monkeypatch.delenv("GSN_MIGRATION_REQUIRED", raising=False)
+    monkeypatch.setenv("GSN_MIGRATION_DATABASE_URL", "postgresql://migrator.invalid/gsn")
+
+    with pytest.raises(RuntimeError, match="ambiguous Alembic execution"):
+        database_url_from_environment()
+
+
+def test_render_predeploy_command_requires_migration_mode():
+    render_yaml = Path(__file__).resolve().parents[2] / "render.yaml"
+    contents = render_yaml.read_text(encoding="utf-8")
+
+    assert "preDeployCommand: sh -c 'GSN_MIGRATION_REQUIRED=1 alembic upgrade head'" in contents
+    assert "key: GSN_MIGRATION_DATABASE_URL" in contents
+    assert 'key: GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED' in contents
+    assert 'key: GMFN_RECORDED_INSPECTION_RETENTION_DAYS' in contents
+    assert 'key: VITE_RECORDED_PRODUCT_INSPECTION_ENABLED' in contents
+    assert 'value: "0"' in contents
+    assert 'value: "7"' in contents
+
+
+def test_required_migration_mode_enables_database_preflight(monkeypatch):
+    monkeypatch.setenv("GSN_MIGRATION_REQUIRED", "1")
+    assert migration_preflight_enabled() is True
+
+
+class _FakeResult:
+    def __init__(self, row=None, scalar=None, values=None):
+        self._row = row
+        self._scalar = scalar
+        self._values = values or []
+
+    def mappings(self):
+        return self
+
+    def one(self):
+        return self._row
+
+    def scalar_one(self):
+        return self._scalar
+
+    def scalars(self):
+        return self
+
+    def all(self):
+        return self._values
+
+
+class _FakeConnection:
+    class _Dialect:
+        name = "postgresql"
+
+    dialect = _Dialect()
+
+    def __init__(self):
+        self.session_commands = []
+
+    def execute(self, statement, params=None):
+        sql = str(statement)
+        if "server_version_num" in sql:
+            return _FakeResult(
+                row={
+                    "database_name": "gmfn",
+                    "current_user_name": "gsn_migrator",
+                    "session_user_name": "gsn_migrator",
+                    "ssl_enabled": "on",
+                    "server_version_num": "180007",
+                }
+            )
+        if "has_database_privilege" in sql:
+            return _FakeResult(
+                row={
+                    "migrator_database_connect": True,
+                    "migrator_database_create": True,
+                    "migrator_schema_usage": True,
+                    "migrator_schema_create": True,
+                    "version_select": True,
+                    "version_insert": True,
+                    "version_update": True,
+                    "version_delete": True,
+                    "owner_database_create": True,
+                    "owner_schema_usage": True,
+                    "owner_schema_create": True,
+                }
+            )
+        if "has_table_privilege" in sql:
+            return _FakeResult(scalar=True)
+        if "FROM public.alembic_version" in sql:
+            return _FakeResult(values=["20261212_message_response_reactions"])
+        if "SELECT current_user" in sql:
+            return _FakeResult(scalar="gsn_taxonomy_owner")
+        raise AssertionError(f"unexpected verification query: {sql}")
+
+    def exec_driver_sql(self, statement):
+        self.session_commands.append(statement)
+        return _FakeResult()
+
+
+class _FakeRevision:
+    down_revision = "20261212_message_response_reactions"
+
+
+class _FakeScriptDirectory:
+    def get_heads(self):
+        return ("20261212_recorded_product_inspection",)
+
+    def get_revision(self, revision):
+        assert revision == "20261212_recorded_product_inspection"
+        return _FakeRevision()
+
+
+def test_required_preflight_checks_identity_grants_and_pending_revision(monkeypatch):
+    monkeypatch.setenv("GSN_MIGRATION_REQUIRED", "1")
+    connection = _FakeConnection()
+
+    result = verify_migration_preflight(connection, _FakeScriptDirectory())
+
+    assert result["database"] == "gmfn"
+    assert result["current_user"] == "gsn_migrator"
+    assert result["pending_revision"] == "20261212_recorded_product_inspection"
+    assert connection.session_commands == [
+        'SET ROLE "gsn_taxonomy_owner"',
+        "RESET ROLE",
+    ]

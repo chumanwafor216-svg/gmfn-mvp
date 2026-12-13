@@ -2,6 +2,7 @@ from logging.config import fileConfig
 import os
 
 from alembic import context
+from alembic.script import ScriptDirectory
 from sqlalchemy import engine_from_config, pool
 
 from app.db.base import Base
@@ -13,6 +14,11 @@ from app.db import pipeline_credit_models  # noqa: F401  (ensure pipeline credit
 from app.db import spotlight_commercial_models  # noqa: F401  (ensure Spotlight commercial models are registered)
 from app.db import member_credit_models  # noqa: F401  (ensure inactive member-credit models are registered)
 from app.db import verification_models  # noqa: F401  (ensure verification models are registered)
+from app.alembic_execution import (
+    database_url_from_environment,
+    migration_preflight_enabled,
+    verify_migration_preflight,
+)
 
 
 # Alembic Config object
@@ -27,7 +33,12 @@ target_metadata = Base.metadata
 
 
 def _database_url_from_env() -> str:
-    return str(os.getenv("DATABASE_URL", "") or "").strip()
+    return database_url_from_environment()
+
+
+def _run_migration_preflight(connection) -> None:
+    if migration_preflight_enabled():
+        verify_migration_preflight(connection, ScriptDirectory.from_config(config))
 
 
 def run_migrations_offline() -> None:
@@ -60,6 +71,7 @@ def run_migrations_online() -> None:
         config.set_main_option("sqlalchemy.url", db_url)
 
     if connection is not None:
+        _run_migration_preflight(connection)
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
@@ -75,6 +87,7 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
+        _run_migration_preflight(connection)
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

@@ -64,6 +64,7 @@ import GsnMicrophoneIcon from "./GsnMicrophoneIcon";
 import { GsnLegacyIcon } from "./GsnLegacyIcon";
 import ProtectedVoiceNotePlayer from "./ProtectedVoiceNotePlayer";
 import ProtectedDemandMedia from "./ProtectedDemandMedia";
+import RecordedProductInspectionPanel from "./RecordedProductInspectionPanel";
 import IdentityCardConversationCard from "./IdentityCardConversationCard";
 import LocationConversationCard from "./LocationConversationCard";
 import TrustSlipConversationCard from "./TrustSlipConversationCard";
@@ -3617,6 +3618,16 @@ export default function DemandResponsePanel({
                 <button type="button" onClick={() => void shareLocationInConversation()} disabled={locationBusy} aria-label="Location" style={attachmentTileStyle("#EEF7FF", "#2A9BD6", "#07558D", locationBusy)}><GsnLegacyIcon name="navigation" size={24} decorative />{locationBusy ? "Preparing..." : "Location"}</button>
                 <button type="button" onClick={openBankDetailsAction} aria-label="Bank details" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="bank" size={24} decorative />Bank details</button>
                 <button type="button" onClick={openAgreementAction} aria-label="Invoice & Agreement" style={attachmentTileStyle("#F6EEFF", "#7F53C2", "#4B238C")}><GsnLegacyIcon name="certificate" size={24} decorative />Invoice &amp; Agreement</button>
+                {String(import.meta.env.VITE_RECORDED_PRODUCT_INSPECTION_ENABLED || "").trim().toLowerCase() === "true" ? (
+                  <RecordedProductInspectionPanel
+                    requestId={requestId}
+                    currentUserId={currentUserId}
+                    requestOwnerId={ownerUserId}
+                    sourceResponseId={rows.length ? Number(rows[rows.length - 1]?.id || 0) || undefined : undefined}
+                    productId={Number(supplyProductId || 0) || undefined}
+                    protectedTradeId={Number(matchedProtectedTrade?.id || 0) || undefined}
+                  />
+                ) : null}
                 <button type="button" onClick={() => void prepareTrustSlipShare()} disabled={trustSlipBusy} aria-label="TrustSlip" style={{ ...attachmentTileStyle("#F1FFF4", "#4DA467", "#17663D"), gridColumn: "span 2" }}>{trustSlipBusy ? <span>Preparing...</span> : <><GsnLegacyIcon name="shield" size={24} decorative /><span>TrustSlip</span></>}</button>
               </div>
               {attachmentTool === "none" ? <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Choose an option. Invoice & Agreement and bank details stay inside the protected business record. GSN does not hold money or mark payment as complete.</div> : null}
