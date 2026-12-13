@@ -93,6 +93,11 @@ def postgres_engine():
         # historical round-trip starts at its own reversible boundary rather
         # than inheriting a later repair-only migration from another module.
         connection.exec_driver_sql("DROP SCHEMA public CASCADE")
+        connection.exec_driver_sql("SET ROLE gsn_taxonomy_owner")
+        connection.exec_driver_sql(
+            "DROP SCHEMA IF EXISTS gsn_taxonomy_authority CASCADE"
+        )
+        connection.exec_driver_sql("RESET ROLE")
         connection.exec_driver_sql("CREATE SCHEMA public AUTHORIZATION gsn_migrator")
         connection.exec_driver_sql(
             "GRANT USAGE, CREATE ON SCHEMA public TO gsn_migrator"
