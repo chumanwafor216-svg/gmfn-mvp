@@ -100,6 +100,9 @@ def _create_roles(admin_url: URL, database_name: str) -> dict[str, str]:
         connection.execute("ALTER SCHEMA public OWNER TO gsn_migrator")
         connection.execute("GRANT USAGE, CREATE ON SCHEMA public TO gsn_migrator")
         connection.execute(
+            "GRANT USAGE, CREATE ON SCHEMA public TO gsn_taxonomy_owner"
+        )
+        connection.execute(
             "GRANT USAGE ON SCHEMA public TO gsn_runtime, gsn_taxonomy_authority, gmfn"
         )
     return passwords
@@ -117,6 +120,7 @@ def _run_alembic(
     environment.update({
         "DATABASE_URL": runtime_url,
         "GSN_MIGRATION_DATABASE_URL": migrator_url,
+        "GSN_MIGRATION_EXPECTED_DATABASE": str(make_url(migrator_url).database or ""),
         "GSN_MIGRATION_REQUIRED": "1",
         "GMFN_AUTO_CREATE_SCHEMA": "0",
         "GMFN_DEV_MODE": "0",
@@ -291,8 +295,8 @@ def _assert_migration_contract(admin_url: URL) -> None:
             )
         }
         assert owners == {
-            "recorded_product_inspections": "gsn_migrator",
-            "recorded_product_inspection_events": "gsn_migrator",
+            "recorded_product_inspections": "gsn_taxonomy_owner",
+            "recorded_product_inspection_events": "gsn_taxonomy_owner",
         }
 
 
@@ -370,3 +374,4 @@ def test_recorded_product_inspection_role_separation() -> None:
             "SELECT count(*) FROM recorded_product_inspection_events WHERE id = %s",
             (event_id,),
         ).fetchone()[0] == 1
+
