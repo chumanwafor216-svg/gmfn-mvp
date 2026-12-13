@@ -66,7 +66,7 @@ jobs:
     env:
       POSTGRES_ADMIN_TEST_DATABASE_URL: postgresql://gmfn_test:gmfn_test_only@127.0.0.1:5432/gmfn_disposable_test
       SPOTLIGHT_POSTGRES_TEST_DATABASE_URL: postgresql+psycopg://gsn_migrator:gsn_migrator_test_only@127.0.0.1:5432/gmfn_disposable_test
-      GSN_RPI_ROLE_ADMIN_URL: postgresql://gmfn_test:gmfn_test_only@127.0.0.1:5432/gsn_rpi_role_rehearsal_ci
+      GSN_RPI_ROLE_ADMIN_URL: postgresql://gmfn_test:gmfn_test_only@127.0.0.1:5432/gsn_rpi_role_rehearsal_ci?sslmode=require
       GSN_APPLICATION_DATABASE_ROLE: gsn_migrator
       GSN_ALLOW_DESTRUCTIVE_DISPOSABLE_DB_TESTS: "1"
 
@@ -84,6 +84,25 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install -r requirements-dev.txt
+
+      - name: Enable TLS in isolated PostgreSQL 18
+        run: |
+          set -euo pipefail
+          postgres_container="$(docker ps --filter 'ancestor=postgres:18' --format '{{.ID}}' | head -n 1)"
+          openssl req -new -x509 -nodes -days 1 \
+            -subj "/CN=postgres18-rehearsal" \
+            -out server.crt -keyout server.key
+          docker cp server.crt "${postgres_container}:/tmp/server.crt"
+          docker cp server.key "${postgres_container}:/tmp/server.key"
+          docker exec "${postgres_container}" chown postgres:postgres /tmp/server.crt /tmp/server.key
+          docker exec "${postgres_container}" chmod 600 /tmp/server.key
+          docker exec -u postgres "${postgres_container}" psql \
+            -U gmfn_test -d postgres \
+            -c "ALTER SYSTEM SET ssl = 'on'; ALTER SYSTEM SET ssl_cert_file = '/tmp/server.crt'; ALTER SYSTEM SET ssl_key_file = '/tmp/server.key';"
+          docker restart "${postgres_container}"
+          until docker exec "${postgres_container}" pg_isready -U gmfn_test -d gmfn_disposable_test; do
+            sleep 1
+          done
 
       - name: Prepare PostgreSQL authority roles
         run: |
