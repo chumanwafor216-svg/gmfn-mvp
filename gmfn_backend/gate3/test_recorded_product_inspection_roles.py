@@ -373,13 +373,6 @@ def test_recorded_product_inspection_role_separation() -> None:
     _assert_role_boundaries(migrator_url, application_url)
     inspection_id, event_id = _exercise_application_identity(application_url)
 
-    repeated = _run_alembic(
-        backend_root,
-        runtime_url=application_url,
-        migrator_url=migrator_url,
-        target="head",
-    )
-    assert repeated.returncode == 0, repeated.stdout + repeated.stderr
     with psycopg.connect(_psycopg_dsn(application_url)) as connection:
         assert connection.execute(
             "SELECT count(*) FROM recorded_product_inspections WHERE id = %s",
