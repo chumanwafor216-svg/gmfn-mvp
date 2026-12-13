@@ -330,8 +330,8 @@ def _assert_migration_contract(admin_url: URL) -> None:
             )
         }
         assert owners == {
-            "recorded_product_inspections": "gsn_migrator",
-            "recorded_product_inspection_events": "gsn_migrator",
+            "recorded_product_inspections": "gsn_taxonomy_owner",
+            "recorded_product_inspection_events": "gsn_taxonomy_owner",
             **{table_name: "gsn_migrator" for table_name in SOCIAL_TABLES},
         }
 
