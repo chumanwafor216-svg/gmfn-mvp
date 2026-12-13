@@ -233,3 +233,15 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
         "current_revision": expected_current,
         "pending_revision": expected_head,
     }
+
+
+def run_migration_preflight(connection: Any, script_directory: Any) -> None:
+    """Run preflight without making its SQLAlchemy autobegin external to Alembic."""
+
+    preflight_started_transaction = not connection.in_transaction()
+    try:
+        verify_migration_preflight(connection, script_directory)
+    finally:
+        if preflight_started_transaction and connection.in_transaction():
+            connection.rollback()
+
