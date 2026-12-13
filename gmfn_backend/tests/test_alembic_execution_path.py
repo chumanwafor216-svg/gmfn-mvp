@@ -6,6 +6,7 @@ from app.alembic_execution import (
     alembic_config_url,
     database_url_from_environment,
     migration_preflight_enabled,
+    run_migration_preflight,
     verify_migration_preflight,
 )
 
@@ -169,3 +170,37 @@ def test_required_preflight_checks_identity_grants_and_pending_revision(monkeypa
         'SET ROLE "gsn_taxonomy_owner"',
         "RESET ROLE",
     ]
+
+
+class _PreflightTransactionConnection:
+    def __init__(self, in_transaction=False):
+        self._in_transaction = in_transaction
+        self.rollback_count = 0
+
+    def in_transaction(self):
+        return self._in_transaction
+
+    def rollback(self):
+        self.rollback_count += 1
+        self._in_transaction = False
+
+
+def test_preflight_rolls_back_only_its_autobegin_transaction(monkeypatch):
+    def fake_verify(connection, script_directory):
+        connection._in_transaction = True
+
+    monkeypatch.setattr(
+        "app.alembic_execution.verify_migration_preflight",
+        fake_verify,
+    )
+
+    fresh_connection = _PreflightTransactionConnection()
+    run_migration_preflight(fresh_connection, object())
+    assert fresh_connection.rollback_count == 1
+    assert fresh_connection.in_transaction() is False
+
+    external_connection = _PreflightTransactionConnection(in_transaction=True)
+    run_migration_preflight(external_connection, object())
+    assert external_connection.rollback_count == 0
+    assert external_connection.in_transaction() is True
+
