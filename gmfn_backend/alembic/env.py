@@ -18,7 +18,7 @@ from app.alembic_execution import (
     alembic_config_url,
     database_url_from_environment,
     migration_preflight_enabled,
-    verify_migration_preflight,
+    run_migration_preflight,
 )
 
 
@@ -39,7 +39,7 @@ def _database_url_from_env() -> str:
 
 def _run_migration_preflight(connection) -> None:
     if migration_preflight_enabled():
-        verify_migration_preflight(connection, ScriptDirectory.from_config(config))
+        run_migration_preflight(connection, ScriptDirectory.from_config(config))
 
 
 def run_migrations_offline() -> None:
@@ -101,3 +101,4 @@ if context.is_offline_mode():
     run_migrations_offline()
 else:
     run_migrations_online()
+
