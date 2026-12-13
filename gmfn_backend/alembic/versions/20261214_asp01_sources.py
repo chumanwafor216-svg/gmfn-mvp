@@ -34,6 +34,11 @@ SOCIAL_SEQUENCES = (
 
 
 def _quoted_application_role() -> str:
+    configured_role = _application_role()
+    return '"' + configured_role.replace('"', '""') + '"'
+
+
+def _application_role() -> str:
     configured_role = str(os.getenv(APPLICATION_ROLE_ENV, "") or "").strip()
     if not configured_role:
         runtime_url = str(os.getenv("DATABASE_URL", "") or "").strip()
@@ -46,7 +51,194 @@ def _quoted_application_role() -> str:
         )
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", configured_role):
         raise RuntimeError("ASP-01 application role is invalid")
-    return '"' + configured_role.replace('"', '""') + '"'
+    return configured_role
+
+
+def _marketplace_request_columns(bind) -> dict[str, dict[str, object]]:
+    return {
+        row["column_name"]: row
+        for row in bind.execute(
+            sa.text(
+                """
+                SELECT column_name, data_type, character_maximum_length,
+                       is_nullable, column_default
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'marketplace_requests'
+                  AND column_name IN (
+                      'visibility_scope',
+                      'external_publication_authorized'
+                  )
+                """
+            )
+        ).mappings()
+    }
+
+
+def _verify_marketplace_request_columns(bind, owner_role: str) -> None:
+    table_owner = bind.execute(
+        sa.text(
+            """
+            SELECT pg_get_userbyid(c.relowner)
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relname = 'marketplace_requests'
+            """
+        )
+    ).scalar_one_or_none()
+    if table_owner != owner_role:
+        raise RuntimeError(
+            "ASP-01 owner-controlled column path requires marketplace_requests "
+            f"to remain owned by {owner_role}"
+        )
+
+    columns = _marketplace_request_columns(bind)
+    expected = {
+        "visibility_scope": {
+            "data_type": "character varying",
+            "character_maximum_length": 32,
+            "is_nullable": "NO",
+            "default_fragment": "community_visible",
+        },
+        "external_publication_authorized": {
+            "data_type": "boolean",
+            "character_maximum_length": None,
+            "is_nullable": "NO",
+            "default_fragment": "false",
+        },
+    }
+    for column_name, contract in expected.items():
+        column = columns.get(column_name)
+        if column is None:
+            raise RuntimeError(
+                f"ASP-01 column verification failed for {column_name}"
+            )
+        if any(
+            column[key] != expected_value
+            for key, expected_value in contract.items()
+            if key != "default_fragment"
+        ):
+            raise RuntimeError(
+                f"ASP-01 column definition is incompatible for {column_name}"
+            )
+        default_value = str(column["column_default"] or "").lower()
+        if contract["default_fragment"] not in default_value:
+            raise RuntimeError(
+                f"ASP-01 column default is incompatible for {column_name}"
+            )
+
+
+def _ensure_owner_controlled_marketplace_columns(bind) -> None:
+    if bind.dialect.name != "postgresql":
+        return
+
+    runtime_url = str(os.getenv("DATABASE_URL", "") or "").strip()
+    if not runtime_url:
+        raise RuntimeError(
+            "ASP-01 owner-controlled column path requires DATABASE_URL"
+        )
+    owner_role = _application_role()
+    migration_role = str(
+        bind.execute(sa.text("SELECT current_user")).scalar_one()
+    )
+    if owner_role == migration_role:
+        raise RuntimeError(
+            "ASP-01 owner-controlled column path requires a distinct owner identity"
+        )
+
+    runtime_url_object = make_url(runtime_url)
+    owner_engine = sa.create_engine(
+        runtime_url_object.set(drivername="postgresql+psycopg"),
+        pool_pre_ping=True,
+    )
+    try:
+        with owner_engine.begin() as owner_connection:
+            owner_identity = owner_connection.execute(
+                sa.text(
+                    """
+                    SELECT current_database() AS database_name,
+                           current_user AS current_user_name,
+                           session_user AS session_user_name,
+                           current_setting('ssl', true) AS ssl_enabled,
+                           current_setting('server_version_num') AS server_version_num
+                    """
+                )
+            ).mappings().one()
+            migration_database = bind.execute(
+                sa.text("SELECT current_database()")
+            ).scalar_one()
+            if owner_identity["database_name"] != migration_database:
+                raise RuntimeError(
+                    "ASP-01 owner-controlled column path selected another database"
+                )
+            if owner_identity["current_user_name"] != owner_role:
+                raise RuntimeError(
+                    "ASP-01 owner-controlled column path selected another owner role"
+                )
+            if owner_identity["session_user_name"] != owner_role:
+                raise RuntimeError(
+                    "ASP-01 owner-controlled column path did not use the owner session"
+                )
+            if str(owner_identity["ssl_enabled"]).lower() != "on":
+                raise RuntimeError(
+                    "ASP-01 owner-controlled column path requires TLS"
+                )
+            if not str(owner_identity["server_version_num"]).startswith("18"):
+                raise RuntimeError(
+                    "ASP-01 owner-controlled column path requires PostgreSQL 18"
+                )
+
+            table_owner = owner_connection.execute(
+                sa.text(
+                    """
+                    SELECT pg_get_userbyid(c.relowner)
+                    FROM pg_class c
+                    JOIN pg_namespace n ON n.oid = c.relnamespace
+                    WHERE n.nspname = 'public'
+                      AND c.relname = 'marketplace_requests'
+                    """
+                )
+            ).scalar_one_or_none()
+            if table_owner != owner_role:
+                raise RuntimeError(
+                    "ASP-01 owner-controlled column path requires "
+                    f"marketplace_requests to remain owned by {owner_role}"
+                )
+            existing_columns = _marketplace_request_columns(owner_connection)
+            if "visibility_scope" not in existing_columns:
+                owner_connection.execute(
+                    sa.text(
+                        """
+                        ALTER TABLE public.marketplace_requests
+                        ADD COLUMN IF NOT EXISTS visibility_scope
+                        VARCHAR(32) DEFAULT 'community_visible' NOT NULL
+                        """
+                    )
+                )
+            if "external_publication_authorized" not in existing_columns:
+                owner_connection.execute(
+                    sa.text(
+                        """
+                        ALTER TABLE public.marketplace_requests
+                        ADD COLUMN IF NOT EXISTS external_publication_authorized
+                        BOOLEAN DEFAULT FALSE NOT NULL
+                        """
+                    )
+                )
+            _verify_marketplace_request_columns(owner_connection, owner_role)
+    finally:
+        owner_engine.dispose()
+
+
+def _add_column_if_missing(bind, column_name: str, column: sa.Column) -> None:
+    if bind.dialect.name == "postgresql":
+        existing_columns = _marketplace_request_columns(bind)
+    else:
+        existing_columns = {
+            item["name"] for item in sa.inspect(bind).get_columns("marketplace_requests")
+        }
+    if column_name not in existing_columns:
+        op.add_column("marketplace_requests", column)
 
 
 def _grant_application_access(bind) -> None:
@@ -64,8 +256,11 @@ def _grant_application_access(bind) -> None:
 
 
 def upgrade() -> None:
-    op.add_column(
-        "marketplace_requests",
+    bind = op.get_bind()
+    _ensure_owner_controlled_marketplace_columns(bind)
+    _add_column_if_missing(
+        bind,
+        "visibility_scope",
         sa.Column(
             "visibility_scope",
             sa.String(length=32),
@@ -73,8 +268,9 @@ def upgrade() -> None:
             server_default="community_visible",
         ),
     )
-    op.add_column(
-        "marketplace_requests",
+    _add_column_if_missing(
+        bind,
+        "external_publication_authorized",
         sa.Column(
             "external_publication_authorized",
             sa.Boolean(),
