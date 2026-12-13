@@ -88,6 +88,15 @@ def postgres_engine():
         pytest.fail("PostgreSQL concurrency URL must identify a disposable test database")
     engine = create_engine(POSTGRES_URL, pool_pre_ping=True)
     with engine.begin() as connection:
+        # The concurrency workflow runs several modules against one disposable
+        # database. Reset only this explicitly opt-in test database so the
+        # historical round-trip starts at its own reversible boundary rather
+        # than inheriting a later repair-only migration from another module.
+        connection.exec_driver_sql("DROP SCHEMA public CASCADE")
+        connection.exec_driver_sql("CREATE SCHEMA public AUTHORIZATION gsn_migrator")
+        connection.exec_driver_sql(
+            "GRANT USAGE, CREATE ON SCHEMA public TO gsn_migrator"
+        )
         # This module validates the historical slice4a migration boundary.
         # Upgrade only to that boundary so the round-trip test never attempts
         # to downgrade through later repair-only migrations.
