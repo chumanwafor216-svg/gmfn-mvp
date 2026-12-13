@@ -48,3 +48,8 @@ def test_render_predeploy_command_requires_migration_mode():
 
     assert "preDeployCommand: sh -c 'GSN_MIGRATION_REQUIRED=1 alembic upgrade head'" in contents
     assert "key: GSN_MIGRATION_DATABASE_URL" in contents
+    assert 'key: GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED' in contents
+    assert 'key: GMFN_RECORDED_INSPECTION_RETENTION_DAYS' in contents
+    assert 'key: VITE_RECORDED_PRODUCT_INSPECTION_ENABLED' in contents
+    assert 'value: "0"' in contents
+    assert 'value: "7"' in contents

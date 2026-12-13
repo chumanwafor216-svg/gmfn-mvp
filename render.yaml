@@ -20,6 +20,10 @@ services:
           property: connectionString
       - key: GSN_MIGRATION_DATABASE_URL
         sync: false
+      - key: GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED
+        value: "0"
+      - key: GMFN_RECORDED_INSPECTION_RETENTION_DAYS
+        value: "7"
       - key: GMFN_DEV_MODE
         value: "0"
       - key: GMFN_AUTO_CREATE_SCHEMA
@@ -113,6 +117,8 @@ services:
     envVars:
       - key: VITE_API_BASE_URL
         sync: false
+      - key: VITE_RECORDED_PRODUCT_INSPECTION_ENABLED
+        value: "0"
 
 databases:
   - name: gmfn-postgres
