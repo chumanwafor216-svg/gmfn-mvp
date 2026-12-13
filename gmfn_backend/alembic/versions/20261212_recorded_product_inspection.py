@@ -218,4 +218,3 @@ def downgrade() -> None:
     raise RuntimeError(
         "Recorded product inspection downgrade is intentionally prohibited because it would delete commercial evidence."
     )
-

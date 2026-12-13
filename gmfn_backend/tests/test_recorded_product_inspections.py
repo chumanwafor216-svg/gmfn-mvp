@@ -135,4 +135,3 @@ def test_buyer_request_is_idempotent_and_outsider_cannot_read(client, acting_use
     acting_user(3)
     denied = client.get(f"/protected-sales/inspections/{first.json()['id']}")
     assert denied.status_code == 404
-

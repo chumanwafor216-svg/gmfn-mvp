@@ -56,4 +56,3 @@ class RecordedProductInspectionOut(BaseModel):
     decided_at: Optional[datetime] = None
     expires_at: Optional[datetime] = None
     created_at: datetime
-
