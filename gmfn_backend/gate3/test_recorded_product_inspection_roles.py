@@ -134,6 +134,7 @@ def _run_alembic(
     environment.update({
         "DATABASE_URL": runtime_url,
         "GSN_MIGRATION_DATABASE_URL": migrator_url,
+        "GSN_MIGRATION_EXPECTED_DATABASE": str(make_url(migrator_url).database or ""),
         "GSN_MIGRATION_REQUIRED": "1",
         "GMFN_AUTO_CREATE_SCHEMA": "0",
         "GMFN_DEV_MODE": "0",
