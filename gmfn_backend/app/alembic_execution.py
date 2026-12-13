@@ -137,15 +137,6 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
                 has_table_privilege(
                     current_user, 'public.alembic_version', 'DELETE'
                 ) AS version_delete,
-                has_database_privilege(
-                    :owner_role, current_database(), 'CREATE'
-                ) AS owner_database_create,
-                has_schema_privilege(
-                    :owner_role, 'public', 'USAGE'
-                ) AS owner_schema_usage,
-                has_schema_privilege(
-                    :owner_role, 'public', 'CREATE'
-                ) AS owner_schema_create
             """
         ),
         {"owner_role": owner_role},
@@ -160,9 +151,6 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
         "version_insert",
         "version_update",
         "version_delete",
-        "owner_database_create",
-        "owner_schema_usage",
-        "owner_schema_create",
     )
     if not all(bool(privileges[name]) for name in required_privileges):
         raise _preflight_failure("required migration or taxonomy-owner grants are missing")

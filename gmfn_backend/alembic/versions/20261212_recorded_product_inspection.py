@@ -49,8 +49,8 @@ def _quoted_role_name(bind) -> str:
     return '"' + configured_role.replace('"', '""') + '"'
 
 
-def _set_taxonomy_owner(bind) -> None:
-    """Create inspection objects under the restricted taxonomy owner."""
+def _transfer_object_ownership(bind) -> None:
+    """Transfer only the new inspection objects to the taxonomy owner."""
 
     if bind.dialect.name != "postgresql":
         return
@@ -60,7 +60,13 @@ def _set_taxonomy_owner(bind) -> None:
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", configured_role):
         raise RuntimeError("Recorded Product Inspection taxonomy owner is invalid")
     quoted_role = '"' + configured_role.replace('"', '""') + '"'
-    op.execute(f"SET LOCAL ROLE {quoted_role}")
+    for statement in (
+        "ALTER TABLE public.recorded_product_inspections OWNER TO {role}",
+        "ALTER TABLE public.recorded_product_inspection_events OWNER TO {role}",
+        "ALTER SEQUENCE public.recorded_product_inspections_id_seq OWNER TO {role}",
+        "ALTER SEQUENCE public.recorded_product_inspection_events_id_seq OWNER TO {role}",
+    ):
+        op.execute(statement.format(role=quoted_role))
 
 
 def _grant_application_access(bind) -> None:
@@ -79,7 +85,6 @@ def _grant_application_access(bind) -> None:
 
 
 def upgrade() -> None:
-    _set_taxonomy_owner(op.get_bind())
     op.create_table(
         "recorded_product_inspections",
         sa.Column("id", sa.Integer(), primary_key=True, nullable=False),
@@ -282,6 +287,7 @@ def upgrade() -> None:
         unique=False,
     )
     _grant_application_access(op.get_bind())
+    _transfer_object_ownership(op.get_bind())
 
 
 def downgrade() -> None:
