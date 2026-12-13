@@ -547,6 +547,7 @@ class CommunityNode(Base):
         server_default="0",
     )
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
     sort_order: Mapped[int] = mapped_column(
         Integer,
         nullable=False,
@@ -5649,6 +5650,13 @@ class MarketplaceRequest(Base):
 
     title: Mapped[str] = mapped_column(String(180), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    visibility_scope: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="community_visible",
+        server_default="community_visible",
+        index=True,
+    )
 
     category: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
     urgency: Mapped[Optional[str]] = mapped_column(
@@ -5663,6 +5671,12 @@ class MarketplaceRequest(Base):
     payment_mode: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
 
     allow_trust_credit: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="0",
+    )
+    external_publication_authorized: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,
         default=False,

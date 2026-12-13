@@ -39,6 +39,7 @@ from app.services.demand_supply_intelligence_service import (
 )
 from app.services.demand_box_access_service import (
     VISIBILITY_SCOPE_COMMUNITY,
+    VISIBILITY_SCOPE_PUBLIC,
     VISIBILITY_SCOPE_PROTECTED_TARGET,
     is_protected_target_request as _is_protected_target_request,
     mentioned_handles as _mentioned_handles,
@@ -607,6 +608,9 @@ def _to_out(
         whatsapp_number=row.whatsapp_number or _approved_whatsapp_contact(db, owner),
         payment_mode=row.payment_mode,
         allow_trust_credit=bool(row.allow_trust_credit),
+        external_publication_authorized=bool(
+            getattr(row, "external_publication_authorized", False)
+        ),
         relay_consent_granted=bool(
             (relay_consent := latest_relay_consent(db, request_id=int(row.id)))
             and relay_consent.granted
@@ -1479,12 +1483,17 @@ def _create_marketplace_request(
         show_sender_photo=bool(payload.show_sender_photo),
         title=payload.title.strip(),
         description=_stored_description(payload.description, visibility_scope),
+        visibility_scope=visibility_scope,
         category=(payload.category or "").strip() or None,
         urgency=urgency,
         area=(payload.area or "").strip() or None,
         whatsapp_number=(payload.whatsapp_number or "").strip() or None,
         payment_mode=(payload.payment_mode or "").strip() or None,
         allow_trust_credit=bool(payload.allow_trust_credit),
+        external_publication_authorized=bool(
+            payload.external_publication_authorized
+            and visibility_scope == VISIBILITY_SCOPE_PUBLIC
+        ),
         status="open",
         created_at=_now_utc(),
         expires_at=_now_utc() + timedelta(hours=expires_in_hours),
