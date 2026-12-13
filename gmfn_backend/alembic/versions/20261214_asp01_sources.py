@@ -131,9 +131,6 @@ def _verify_marketplace_request_columns(bind, owner_role: str) -> None:
 def prepare_owner_controlled_marketplace_columns(
     *, expected_database: str, migration_role: str
 ) -> None:
-    if bind.dialect.name != "postgresql":
-        return
-
     runtime_url = str(os.getenv("DATABASE_URL", "") or "").strip()
     if not runtime_url:
         raise RuntimeError(
