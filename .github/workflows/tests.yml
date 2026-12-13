@@ -96,9 +96,9 @@ jobs:
           docker cp server.key "${postgres_container}:/tmp/server.key"
           docker exec "${postgres_container}" chown postgres:postgres /tmp/server.crt /tmp/server.key
           docker exec "${postgres_container}" chmod 600 /tmp/server.key
-          docker exec -u postgres "${postgres_container}" psql \
-            -U gmfn_test -d postgres \
-            -c "ALTER SYSTEM SET ssl = 'on'; ALTER SYSTEM SET ssl_cert_file = '/tmp/server.crt'; ALTER SYSTEM SET ssl_key_file = '/tmp/server.key';"
+          docker exec -u postgres "${postgres_container}" psql -U gmfn_test -d postgres -c "ALTER SYSTEM SET ssl = 'on'"
+          docker exec -u postgres "${postgres_container}" psql -U gmfn_test -d postgres -c "ALTER SYSTEM SET ssl_cert_file = '/tmp/server.crt'"
+          docker exec -u postgres "${postgres_container}" psql -U gmfn_test -d postgres -c "ALTER SYSTEM SET ssl_key_file = '/tmp/server.key'"
           docker restart "${postgres_container}"
           until docker exec "${postgres_container}" pg_isready -U gmfn_test -d gmfn_disposable_test; do
             sleep 1
