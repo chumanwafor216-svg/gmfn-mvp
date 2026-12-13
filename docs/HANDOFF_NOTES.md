@@ -1,3 +1,11 @@
+## 2026-12-13 - Recorded Product Inspection retention-domain decoupling
+
+- Reproduced and corrected the remaining retention blocker in the existing scheduler. The scheduler now remains one worker, but it independently selects the existing Spotlight/marketplace cleanup path and the Recorded Product Inspection warning/deletion path. Inspection retention can therefore run with `GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED=true` while `GSN_ENABLE_SPOTLIGHT_RETENTION_LOOP=0`; unrelated cleanup is not invoked in that mode.
+- The reverse compatibility case remains covered: enabling the existing Spotlight flag with inspection disabled still invokes the original marketplace deletion retry and Spotlight compaction path, without inspection cleanup. No worker, paid service, infrastructure dependency, or parallel retention engine was introduced.
+- Focused validation after the correction: retention isolation, Recorded Product Inspection, and migration execution-path tests passed (`13 passed`). The existing seven-day retention, 24-hour expiry notification, participant-only access, deletion evidence, preservation holds, and intentionally prohibited migration downgrade remain unchanged.
+- GitHub authentication remains unavailable in the Codex execution context. `gh auth status` reports the existing account token invalid, Git HTTPS reports `SEC_E_NO_CREDENTIALS`, and the supported browser login attempt remained interactive and did not complete. No credentials were exposed or replaced. The candidate is not yet published and has no exact-SHA CI.
+- No production role, secret, database, environment flag, migration, merge, deployment, recovery resource, or readiness flag was changed.
+
 ## 2026-12-13 - Recorded Product Inspection migration execution-path correction
 
 - The production read-only preflight confirmed Render backend `srv-d7h2c8ugvqtc73eshtd0` and frontend `srv-d7h4oe9f9bms739lhh9g` are live at production commit `08db289d0f8218d0d4c1072e57a45cb99ba8df6a`. Production PostgreSQL `dpg-d7h15li8qa3s73crpcr0-a` is PostgreSQL 18, database `gmfn`, current Alembic revision `20261212_message_response_reactions`, and the Recorded Product Inspection tables are absent. The database size was 63,600,319 bytes against the configured 15 GB disk; Render MCP did not expose actual disk-free utilisation.

@@ -87,9 +87,17 @@ def _spotlight_retention_loop_enabled() -> bool:
     raw = os.getenv("GSN_ENABLE_SPOTLIGHT_RETENTION_LOOP")
     if raw is not None and str(raw).strip() != "":
         return _truthy(raw)
-    # Reuse the existing retention loop for the guarded inspection feature;
-    # this does not create a second worker or enable it in ordinary runtimes.
+    return False
+
+
+def _recorded_inspection_retention_enabled() -> bool:
     return _truthy(os.getenv("GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED"))
+
+
+def _retention_scheduler_enabled() -> bool:
+    """Use one existing scheduler while keeping cleanup domains independent."""
+
+    return _spotlight_retention_loop_enabled() or _recorded_inspection_retention_enabled()
 
 
 def _whatsapp_fallback_loop_enabled() -> bool:
@@ -260,11 +268,20 @@ def _compact_expired_spotlights_once() -> None:
     started = time.monotonic()
     try:
         batch_size = _spotlight_retention_batch_size()
-        retried = process_marketplace_media_deletion_tasks(db, limit=batch_size)
-        result = compact_expired_spotlight_payloads(db, limit=batch_size)
+        retried: list[dict[str, Any]] = []
+        result = {
+            "scanned_campaigns": 0,
+            "campaigns_compacted": 0,
+            "placement_rows_deleted": 0,
+            "content_versions_scrubbed": 0,
+            "media_cleanup": [],
+        }
+        if _spotlight_retention_loop_enabled():
+            retried = process_marketplace_media_deletion_tasks(db, limit=batch_size)
+            result = compact_expired_spotlight_payloads(db, limit=batch_size)
         inspection_cleanup = {"scanned": 0, "deleted": 0, "failed": 0}
         inspection_expiry_notifications = {"scanned": 0, "notified": 0, "skipped": 0}
-        if _truthy(os.getenv("GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED")):
+        if _recorded_inspection_retention_enabled():
             inspection_expiry_notifications = notify_expiring_recorded_inspections(
                 db,
                 limit=batch_size,
@@ -286,6 +303,8 @@ def _compact_expired_spotlights_once() -> None:
             "recorded_inspections_deleted": inspection_cleanup["deleted"],
             "recorded_inspections_delete_failures": inspection_cleanup["failed"],
             "recorded_inspections_expiry_notifications": inspection_expiry_notifications["notified"],
+            "spotlight_cleanup_enabled": _spotlight_retention_loop_enabled(),
+            "recorded_inspection_cleanup_enabled": _recorded_inspection_retention_enabled(),
         }
         if _runtime_memory_logging_enabled():
             log_runtime_event("spotlight_retention_complete", **fields)
@@ -365,7 +384,7 @@ async def lifespan(app: FastAPI):
         app.state.reconciliation_task = None
 
     spotlight_retention_task: Optional[asyncio.Task] = None
-    if _spotlight_retention_loop_enabled():
+    if _retention_scheduler_enabled():
         try:
             spotlight_retention_task = asyncio.create_task(_spotlight_retention_loop())
             app.state.spotlight_retention_task = spotlight_retention_task
@@ -403,6 +422,7 @@ async def lifespan(app: FastAPI):
             "startup",
             reconciliation_enabled=_reconciliation_loop_enabled(),
             spotlight_retention_enabled=_spotlight_retention_loop_enabled(),
+            recorded_inspection_retention_enabled=_recorded_inspection_retention_enabled(),
             spotlight_commercial_reconciliation_enabled=(
                 _spotlight_commercial_reconciliation_loop_enabled()
             ),
