@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from app.alembic_execution import (
+    alembic_config_url,
     database_url_from_environment,
     migration_preflight_enabled,
     verify_migration_preflight,
@@ -18,6 +19,12 @@ def test_required_migration_path_selects_dedicated_url(monkeypatch):
     )
 
     assert database_url_from_environment() == "postgresql://migrator.invalid/gsn"
+
+
+def test_alembic_config_url_escapes_percent_encoded_password():
+    raw_url = "postgresql://migrator:p%40ss@internal.example/gmfn"
+
+    assert alembic_config_url(raw_url) == "postgresql://migrator:p%%40ss@internal.example/gmfn"
 
 
 def test_required_migration_path_fails_closed_when_secret_is_missing(monkeypatch):
