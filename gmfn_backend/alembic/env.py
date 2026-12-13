@@ -15,6 +15,7 @@ from app.db import spotlight_commercial_models  # noqa: F401  (ensure Spotlight 
 from app.db import member_credit_models  # noqa: F401  (ensure inactive member-credit models are registered)
 from app.db import verification_models  # noqa: F401  (ensure verification models are registered)
 from app.alembic_execution import (
+    alembic_config_url,
     database_url_from_environment,
     migration_preflight_enabled,
     verify_migration_preflight,
@@ -68,7 +69,7 @@ def run_migrations_online() -> None:
     # Prefer env var DATABASE_URL if present (Docker / deploy)
     db_url = _database_url_from_env()
     if db_url:
-        config.set_main_option("sqlalchemy.url", db_url)
+        config.set_main_option("sqlalchemy.url", alembic_config_url(db_url))
 
     if connection is not None:
         _run_migration_preflight(connection)
