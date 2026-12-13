@@ -42,6 +42,7 @@ from app.services.demand_audio_service import (
     PRIVATE_DEMAND_AUDIO_DIRECTORY,
     PRIVATE_SHOP_VOICE_DIRECTORY,
 )
+from app.services.demand_media_service import compact_expired_recorded_inspection_media
 from app.services.marketplace_media_cleanup_service import (
     process_marketplace_media_deletion_tasks,
 )
@@ -83,7 +84,9 @@ def _spotlight_retention_loop_enabled() -> bool:
     raw = os.getenv("GSN_ENABLE_SPOTLIGHT_RETENTION_LOOP")
     if raw is not None and str(raw).strip() != "":
         return _truthy(raw)
-    return False
+    # Reuse the existing retention loop for the guarded inspection feature;
+    # this does not create a second worker or enable it in ordinary runtimes.
+    return _truthy(os.getenv("GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED"))
 
 
 def _whatsapp_fallback_loop_enabled() -> bool:
@@ -256,6 +259,12 @@ def _compact_expired_spotlights_once() -> None:
         batch_size = _spotlight_retention_batch_size()
         retried = process_marketplace_media_deletion_tasks(db, limit=batch_size)
         result = compact_expired_spotlight_payloads(db, limit=batch_size)
+        inspection_cleanup = {"scanned": 0, "deleted": 0, "failed": 0}
+        if _truthy(os.getenv("GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED")):
+            inspection_cleanup = compact_expired_recorded_inspection_media(
+                db,
+                limit=batch_size,
+            )
         fields = {
             "duration_ms": round((time.monotonic() - started) * 1000.0, 1),
             "batch_size": batch_size,
@@ -265,6 +274,9 @@ def _compact_expired_spotlights_once() -> None:
             "content_versions_scrubbed": result["content_versions_scrubbed"],
             "retry_tasks_processed": len(retried),
             "new_media_results": len(result["media_cleanup"]),
+            "recorded_inspections_scanned": inspection_cleanup["scanned"],
+            "recorded_inspections_deleted": inspection_cleanup["deleted"],
+            "recorded_inspections_delete_failures": inspection_cleanup["failed"],
         }
         if _runtime_memory_logging_enabled():
             log_runtime_event("spotlight_retention_complete", **fields)

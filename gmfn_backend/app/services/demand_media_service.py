@@ -3,6 +3,7 @@
 import os
 import re
 import subprocess
+from datetime import datetime, timezone
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
@@ -10,6 +11,7 @@ from uuid import uuid4
 
 import imageio_ffmpeg
 from fastapi import HTTPException, UploadFile
+from sqlalchemy.orm import Session
 
 
 MAX_DEMAND_IMAGE_BYTES = 10 * 1024 * 1024
@@ -256,3 +258,83 @@ async def store_recorded_inspection_media(upload: UploadFile) -> StoredDemandMed
 
 def delete_recorded_inspection_media(storage_key: str) -> None:
     recorded_inspection_media_path(storage_key).unlink(missing_ok=True)
+
+
+def compact_expired_recorded_inspection_media(
+    db: Session,
+    *,
+    now: datetime | None = None,
+    limit: int = 25,
+) -> dict[str, int]:
+    """Physically delete expired inspection media while retaining audit evidence.
+
+    This extends the existing retention execution path; it does not delete the
+    inspection row or its hash/event history. A missing file is treated as
+    confirmed deletion, while an unlink failure remains explicitly retryable.
+    """
+
+    from app.db.models import RecordedProductInspection, RecordedProductInspectionEvent
+
+    current_time = now or datetime.now(timezone.utc)
+    if current_time.tzinfo is None:
+        current_time = current_time.replace(tzinfo=timezone.utc)
+    else:
+        current_time = current_time.astimezone(timezone.utc)
+    bounded_limit = max(1, min(int(limit), 100))
+    rows = (
+        db.query(RecordedProductInspection)
+        .filter(RecordedProductInspection.expires_at.is_not(None))
+        .filter(RecordedProductInspection.expires_at <= current_time)
+        .filter(
+            RecordedProductInspection.media_status.in_(
+                ["available", "expired", "access_expired", "deletion_failed"]
+            )
+        )
+        .filter(RecordedProductInspection.media_status != "preservation_hold")
+        .order_by(RecordedProductInspection.expires_at.asc(), RecordedProductInspection.id.asc())
+        .limit(bounded_limit)
+        .with_for_update(skip_locked=True)
+        .all()
+    )
+    result = {"scanned": len(rows), "deleted": 0, "failed": 0}
+    for row in rows:
+        if row.media_status == "available":
+            row.media_status = "access_expired"
+            db.add(
+                RecordedProductInspectionEvent(
+                    inspection_id=int(row.id),
+                    actor_user_id=None,
+                    event_type="access_expired",
+                    detail="Inspection recording access expired before physical deletion.",
+                )
+            )
+        try:
+            if row.storage_key:
+                path = recorded_inspection_media_path(row.storage_key)
+                path.unlink(missing_ok=True)
+                if path.exists():
+                    raise OSError("inspection recording still exists after unlink")
+            row.media_status = "deleted"
+            db.add(
+                RecordedProductInspectionEvent(
+                    inspection_id=int(row.id),
+                    actor_user_id=None,
+                    event_type="deletion_confirmed",
+                    detail="Inspection recording was confirmed absent from private storage.",
+                )
+            )
+            result["deleted"] += 1
+        except Exception:
+            row.media_status = "deletion_failed"
+            db.add(
+                RecordedProductInspectionEvent(
+                    inspection_id=int(row.id),
+                    actor_user_id=None,
+                    event_type="deletion_failed",
+                    detail="Private inspection recording deletion failed and remains retryable.",
+                )
+            )
+            result["failed"] += 1
+    if rows:
+        db.commit()
+    return result

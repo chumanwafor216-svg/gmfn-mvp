@@ -1,11 +1,22 @@
 import os
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 from sqlalchemy import inspect, text
 
+from app.api.routes import recorded_product_inspections as inspection_routes
 from app.core.auth import get_current_user
-from app.db.database import engine
+from app.db.database import SessionLocal, engine
+from app.db.models import RecordedProductInspection, RecordedProductInspectionEvent
+from app.db.notification_models import Notification
 from app.main import app
+from app.services.demand_media_service import (
+    StoredDemandMedia,
+    compact_expired_recorded_inspection_media,
+    recorded_inspection_media_path,
+)
+from app.services.notification_service import notification_attention_actionable
 
 
 def _seed_conversation() -> None:
@@ -135,3 +146,202 @@ def test_buyer_request_is_idempotent_and_outsider_cannot_read(client, acting_use
     acting_user(3)
     denied = client.get(f"/protected-sales/inspections/{first.json()['id']}")
     assert denied.status_code == 404
+
+
+def test_inspection_lifecycle_preserves_evidence_and_routes_companion_notifications(
+    client,
+    acting_user,
+    monkeypatch,
+    tmp_path: Path,
+):
+    _seed_conversation()
+    monkeypatch.setenv("GMFN_UPLOADS_DIR", str(tmp_path))
+
+    requested = client.post(
+        "/protected-sales/inspections/requests",
+        json={
+            "request_id": 1,
+            "response_id": 1,
+            "client_request_id": "inspection-lifecycle-1",
+            "instruction": "Show the item from each side.",
+        },
+    )
+    assert requested.status_code == 201, requested.text
+    inspection_id = requested.json()["id"]
+
+    with SessionLocal() as db:
+        notice = (
+            db.query(Notification)
+            .filter(
+                Notification.user_id == 2,
+                Notification.kind == "protected_sales_inspection",
+            )
+            .one()
+        )
+        assert notice.action_url == "/app/demand-box?demand_id=1"
+        assert notification_attention_actionable(db, notice) is True
+
+    async def fake_store(_upload):
+        storage_key = "inspection-lifecycle-1.webm"
+        path = recorded_inspection_media_path(storage_key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"synthetic-private-inspection-evidence")
+        return StoredDemandMedia(
+            storage_key=storage_key,
+            original_filename="inspection.webm",
+            mime_type="video/webm",
+            byte_size=path.stat().st_size,
+            duration_seconds=4.0,
+        )
+
+    monkeypatch.setattr(inspection_routes, "store_recorded_inspection_media", fake_store)
+    acting_user(2)
+    submitted = client.post(
+        f"/protected-sales/inspections/{inspection_id}/recording",
+        data={"capture_mode": "browser_mediarecorder"},
+        files={"file": ("inspection.webm", b"ignored-by-test-double", "video/webm")},
+    )
+    assert submitted.status_code == 200, submitted.text
+    assert submitted.json()["status"] == "submitted"
+
+    with SessionLocal() as db:
+        buyer_notice = (
+            db.query(Notification)
+            .filter(
+                Notification.user_id == 1,
+                Notification.kind == "protected_sales_inspection",
+            )
+            .order_by(Notification.id.desc())
+            .first()
+        )
+        assert buyer_notice is not None
+        assert "recording" in buyer_notice.message.lower()
+
+    acting_user(1)
+    media = client.get(f"/protected-sales/inspections/{inspection_id}/media")
+    assert media.status_code == 200
+    assert media.headers["cache-control"] == "no-store, private"
+
+    accepted = client.post(f"/protected-sales/inspections/{inspection_id}/accept")
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["status"] == "accepted"
+
+    with SessionLocal() as db:
+        row = db.get(RecordedProductInspection, inspection_id)
+        events = (
+            db.query(RecordedProductInspectionEvent.event_type)
+            .filter(RecordedProductInspectionEvent.inspection_id == inspection_id)
+            .order_by(RecordedProductInspectionEvent.id.asc())
+            .all()
+        )
+        assert row is not None
+        assert row.sha256
+        assert [event_type for (event_type,) in events] == ["requested", "submitted", "accepted"]
+        seller_notice = (
+            db.query(Notification)
+            .filter(
+                Notification.user_id == 2,
+                Notification.kind == "protected_sales_inspection",
+            )
+            .order_by(Notification.id.desc())
+            .first()
+        )
+        assert seller_notice is not None
+        assert "accepted" in seller_notice.message.lower()
+
+
+def test_rejected_inspection_can_be_repeated_and_expired_media_is_physically_confirmed_deleted(
+    client,
+    acting_user,
+    monkeypatch,
+    tmp_path: Path,
+):
+    _seed_conversation()
+    monkeypatch.setenv("GMFN_UPLOADS_DIR", str(tmp_path))
+
+    async def fake_store(_upload):
+        storage_key = f"inspection-{datetime.now(timezone.utc).timestamp()}.webm"
+        path = recorded_inspection_media_path(storage_key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"synthetic-private-inspection-evidence")
+        return StoredDemandMedia(storage_key, "inspection.webm", "video/webm", path.stat().st_size, 3.0)
+
+    monkeypatch.setattr(inspection_routes, "store_recorded_inspection_media", fake_store)
+
+    first = client.post(
+        "/protected-sales/inspections/requests",
+        json={"request_id": 1, "response_id": 1, "client_request_id": "inspection-repeat-1"},
+    )
+    assert first.status_code == 201, first.text
+    first_id = first.json()["id"]
+    acting_user(2)
+    submitted = client.post(
+        f"/protected-sales/inspections/{first_id}/recording",
+        data={"capture_mode": "browser_mediarecorder"},
+        files={"file": ("inspection.webm", b"ignored", "video/webm")},
+    )
+    assert submitted.status_code == 200
+    acting_user(1)
+    rejected = client.post(
+        f"/protected-sales/inspections/{first_id}/reject",
+        json={"reason": "Show the underside as well."},
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["status"] == "rejected"
+
+    second = client.post(
+        "/protected-sales/inspections/requests",
+        json={"request_id": 1, "response_id": 1, "client_request_id": "inspection-repeat-2"},
+    )
+    assert second.status_code == 201, second.text
+    assert second.json()["id"] != first_id
+
+    with SessionLocal() as db:
+        row = db.get(RecordedProductInspection, first_id)
+        row.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        db.commit()
+        storage_path = recorded_inspection_media_path(row.storage_key)
+        assert storage_path.is_file()
+        result = compact_expired_recorded_inspection_media(db, limit=10)
+        assert result == {"scanned": 1, "deleted": 1, "failed": 0}
+        db.refresh(row)
+        assert row.media_status == "deleted"
+        event_types = {
+            event_type
+            for (event_type,) in db.query(RecordedProductInspectionEvent.event_type)
+            .filter(RecordedProductInspectionEvent.inspection_id == first_id)
+            .all()
+        }
+        assert {"access_expired", "deletion_confirmed"}.issubset(event_types)
+        assert not storage_path.exists()
+
+    acting_user(1)
+    expired = client.get(f"/protected-sales/inspections/{first_id}/media")
+    assert expired.status_code == 410
+
+
+def test_inspection_recording_rejects_imported_or_unsupported_media(client, acting_user):
+    _seed_conversation()
+    requested = client.post(
+        "/protected-sales/inspections/requests",
+        json={"request_id": 1, "response_id": 1, "client_request_id": "inspection-capture-1"},
+    )
+    assert requested.status_code == 201, requested.text
+    inspection_id = requested.json()["id"]
+    acting_user(2)
+
+    imported = client.post(
+        f"/protected-sales/inspections/{inspection_id}/recording",
+        data={"capture_mode": "file_upload"},
+        files={"file": ("inspection.mp4", b"not-used", "video/mp4")},
+    )
+    assert imported.status_code == 400
+    assert "browser recording" in imported.json()["detail"].lower()
+
+    unsupported = client.post(
+        f"/protected-sales/inspections/{inspection_id}/recording",
+        data={"capture_mode": "browser_mediarecorder"},
+        files={"file": ("inspection.txt", b"not-a-video", "text/plain")},
+    )
+    assert unsupported.status_code == 400
+    assert "mp4" in unsupported.json()["detail"].lower()

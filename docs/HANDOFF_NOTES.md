@@ -9587,3 +9587,33 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Added an opt-in frontend capture/review surface behind `VITE_RECORDED_PRODUCT_INSPECTION_ENABLED=true`. It uses browser camera/microphone capture only, has no imported-video picker, stops at 60 seconds, releases media tracks, and reuses the protected conversation surface. It is not visible in the default production configuration.
 - Focused backend validation passed: `tests/test_recorded_product_inspections.py` and `tests/test_message_reactions.py` (`7 passed`) against the candidate migration graph. Alembic reported `20261212_recorded_product_inspection` as the sole head. Frontend TypeScript validation could not complete because the available dependency tree is incomplete when resolved against the isolated candidate (`react`, `react-router-dom`, and JSX runtime types are unavailable); no dependency installation was performed due the 2 GiB reserve.
 - Production migration, storage/retention policy activation, role or credential changes, deployment, physical acceptance, and Public Demand activation remain outstanding and were not performed.
+## 2026-12-13 - Recorded Product Inspection lifecycle and acceptance evidence
+
+- The exact protected-trade mobile-composer failure was reproduced independently
+  on authoritative baseline `08db289d0f8218d0d4c1072e57a45cb99ba8df6a` and the
+  Recorded Product Inspection candidate. Both fail at the inherited assertion
+  `Mobile composer is not sticky above the conversation viewport`; the candidate
+  only adds an opt-in inspection panel and does not change composer positioning.
+  This is an inherited application/test-contract limitation, not an inspection
+  regression, and the assertion was not weakened.
+- The inspection lifecycle now sends submitted, accepted, and repeat-request
+  outcomes through the existing `protected_sales_inspection` notification and
+  DemandBox action route. The existing Companion phone-trigger path includes
+  this kind, while the Action Inbox remains the backend source of truth.
+- Expiry is now separated from deletion: access becomes `access_expired`, the
+  existing retention loop physically unlinks private inspection media, and the
+  retained inspection row, SHA-256 and event history records `deletion_confirmed`
+  or retryable `deletion_failed`. `preservation_hold` is excluded from cleanup;
+  no evidence row is deleted.
+- Focused validation passed: inspection lifecycle and contract suite `6 passed`,
+  adjacent conversation/trade suite `20 passed`, inspection/reaction suite `9
+  passed`, frontend `tsc -b && vite build` passed with 371 modules, and
+  repository preflight passed. The candidate-local frontend dependency junction
+  was removed after the build. No production database, credentials, roles,
+  deployment, merge, or readiness flag was changed.
+- Remaining acceptance evidence is physical: use two authorised phones to
+  request, record, review, reject/request another, accept, and observe the
+  Companion/notification route in both the protected conversation and DemandBox.
+  Production remains disabled until the founder separately approves the
+  additive migration, retention configuration, recovery/rollback gate, and
+  protected release.

@@ -84,12 +84,14 @@ def _require_participant(
 
 
 def _effective_media_status(row: RecordedProductInspection) -> str:
+    if row.media_status in {"deleted", "deletion_failed", "preservation_hold"}:
+        return str(row.media_status)
     if row.media_status == "available" and row.expires_at is not None:
         expires_at = row.expires_at
         if expires_at.tzinfo is None:
             expires_at = expires_at.replace(tzinfo=timezone.utc)
         if expires_at <= datetime.now(timezone.utc):
-            return "expired"
+            return "access_expired"
     return str(row.media_status or "unavailable")
 
 
@@ -138,6 +140,28 @@ def _add_event(
             event_type=event_type,
             detail=detail,
         )
+    )
+
+
+def _inspection_notification(
+    db: Session,
+    *,
+    user_id: int,
+    title: str,
+    message: str,
+    request_id: int,
+):
+    from app.services.notification_service import create_notification
+
+    return create_notification(
+        db,
+        user_id=int(user_id),
+        kind="protected_sales_inspection",
+        title=title,
+        message=message,
+        action_url=f"/app/demand-box?demand_id={int(request_id)}",
+        action_label="Open conversation",
+        commit=False,
     )
 
 
@@ -248,20 +272,12 @@ def create_inspection_request(
         event_type="requested",
         detail="Product inspection requested.",
     )
-    from app.services.notification_service import (
-        create_notification,
-        dispatch_notification_channels,
-    )
-
-    notification = create_notification(
+    notification = _inspection_notification(
         db,
         user_id=seller_id,
-        kind="protected_sales_inspection",
         title="Product inspection requested",
         message="A buyer requested a short product inspection in your protected conversation.",
-        action_url=f"/app/demand-box?demand_id={int(request.id)}",
-        action_label="Open conversation",
-        commit=False,
+        request_id=int(request.id),
     )
     try:
         db.commit()
@@ -278,6 +294,8 @@ def create_inspection_request(
         if existing:
             return _inspection_out(existing)
         raise
+    from app.services.notification_service import dispatch_notification_channels
+
     dispatch_notification_channels(db, notification)
     db.refresh(row)
     return _inspection_out(row)
@@ -373,11 +391,21 @@ async def submit_inspection_recording(
             event_type="submitted",
             detail="Inspection recording submitted.",
         )
+        notification = _inspection_notification(
+            db,
+            user_id=int(row.requesting_user_id),
+            title="Product inspection recording ready",
+            message="The seller submitted a protected product inspection recording for your review.",
+            request_id=int(row.marketplace_request_id),
+        )
         db.commit()
     except Exception:
         db.rollback()
         delete_recorded_inspection_media(stored.storage_key)
         raise
+    from app.services.notification_service import dispatch_notification_channels
+
+    dispatch_notification_channels(db, notification)
     db.refresh(row)
     return _inspection_out(row)
 
@@ -412,7 +440,17 @@ def accept_inspection(
         event_type="accepted",
         detail="Inspection evidence accepted by the buyer.",
     )
+    notification = _inspection_notification(
+        db,
+        user_id=int(row.seller_user_id),
+        title="Product inspection accepted",
+        message="The buyer accepted the protected product inspection recording.",
+        request_id=int(row.marketplace_request_id),
+    )
     db.commit()
+    from app.services.notification_service import dispatch_notification_channels
+
+    dispatch_notification_channels(db, notification)
     db.refresh(row)
     return _inspection_out(row)
 
@@ -448,7 +486,17 @@ def reject_inspection(
         event_type="rejected",
         detail="Inspection evidence rejected by the buyer.",
     )
+    notification = _inspection_notification(
+        db,
+        user_id=int(row.seller_user_id),
+        title="Product inspection needs another view",
+        message="The buyer requested another protected product inspection recording.",
+        request_id=int(row.marketplace_request_id),
+    )
     db.commit()
+    from app.services.notification_service import dispatch_notification_channels
+
+    dispatch_notification_channels(db, notification)
     db.refresh(row)
     return _inspection_out(row)
 
