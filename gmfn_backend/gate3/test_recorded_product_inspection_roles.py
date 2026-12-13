@@ -115,16 +115,30 @@ def _run_alembic(
     migrator_url: str,
     target: str,
     application_role: str | None = None,
+    controlled: bool = True,
 ) -> subprocess.CompletedProcess[str]:
     environment = os.environ.copy()
-    environment.update({
-        "DATABASE_URL": runtime_url,
-        "GSN_MIGRATION_DATABASE_URL": migrator_url,
-        "GSN_MIGRATION_EXPECTED_DATABASE": str(make_url(migrator_url).database or ""),
-        "GSN_MIGRATION_REQUIRED": "1",
-        "GMFN_AUTO_CREATE_SCHEMA": "0",
-        "GMFN_DEV_MODE": "0",
-    })
+    environment.update(
+        {
+            "DATABASE_URL": runtime_url,
+            "GMFN_AUTO_CREATE_SCHEMA": "0",
+            "GMFN_DEV_MODE": "0",
+        }
+    )
+    if controlled:
+        environment.update(
+            {
+                "GSN_MIGRATION_DATABASE_URL": migrator_url,
+                "GSN_MIGRATION_EXPECTED_DATABASE": str(
+                    make_url(migrator_url).database or ""
+                ),
+                "GSN_MIGRATION_REQUIRED": "1",
+            }
+        )
+    else:
+        environment.pop("GSN_MIGRATION_DATABASE_URL", None)
+        environment.pop("GSN_MIGRATION_EXPECTED_DATABASE", None)
+        environment.pop("GSN_MIGRATION_REQUIRED", None)
     if application_role is not None:
         environment["GSN_APPLICATION_DATABASE_ROLE"] = application_role
     else:
@@ -342,6 +356,7 @@ def test_recorded_product_inspection_role_separation() -> None:
         runtime_url=application_url,
         migrator_url=migrator_url,
         target="20261212_message_response_reactions",
+        controlled=False,
     )
     assert base.returncode == 0, base.stdout + base.stderr
     _prepare_parent_ownership_and_references(admin_url)
