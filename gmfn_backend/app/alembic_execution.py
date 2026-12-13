@@ -1,23 +1,50 @@
-"""Select the database URL used by the controlled Alembic execution path."""
+"""Select and validate the controlled Alembic execution path."""
 
 import os
+import re
+from typing import Any
+
+from sqlalchemy import text
+
+
+EXPECTED_PARENT_TABLES = (
+    "marketplace_products",
+    "marketplace_request_responses",
+    "marketplace_requests",
+    "protected_trade_records",
+    "users",
+)
 
 
 def _truthy(value: object) -> bool:
     return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
+def migration_preflight_enabled() -> bool:
+    return _truthy(os.getenv("GSN_MIGRATION_REQUIRED"))
+
+
+def _configured(name: str, default: str) -> str:
+    return str(os.getenv(name, default) or "").strip()
+
+
+def _quote_identifier(value: str, label: str) -> str:
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value):
+        raise RuntimeError(f"{label} is invalid")
+    return '"' + value.replace('"', '""') + '"'
+
+
 def database_url_from_environment() -> str:
     """Return the migration URL without silently substituting the runtime URL.
 
-    Render's pre-deploy command sets ``GSN_MIGRATION_REQUIRED=1``.  That mode
+    Render's pre-deploy command sets GSN_MIGRATION_REQUIRED=1. That mode
     must have a dedicated migration connection; otherwise deployment fails
-    before Alembic can touch the database.  Ordinary local Alembic use keeps
-    the existing ``DATABASE_URL`` behaviour.
+    before Alembic can touch the database. Ordinary local Alembic use keeps
+    the existing DATABASE_URL behaviour.
     """
 
     migration_url = str(os.getenv("GSN_MIGRATION_DATABASE_URL", "") or "").strip()
-    migration_required = _truthy(os.getenv("GSN_MIGRATION_REQUIRED"))
+    migration_required = migration_preflight_enabled()
 
     if migration_required:
         if not migration_url:
@@ -34,3 +61,182 @@ def database_url_from_environment() -> str:
         )
 
     return str(os.getenv("DATABASE_URL", "") or "").strip()
+
+
+def _preflight_failure(message: str) -> RuntimeError:
+    return RuntimeError(f"GSN migration preflight failed: {message}")
+
+
+def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[str, str]:
+    """Verify the selected migration connection before any schema mutation.
+
+    This performs only metadata, privilege, version, and session-role checks.
+    It never runs Alembic and never writes application data.
+    """
+
+    if getattr(connection.dialect, "name", "") != "postgresql":
+        raise _preflight_failure("PostgreSQL is required for the controlled migration path")
+
+    expected_database = _configured("GSN_MIGRATION_EXPECTED_DATABASE", "gmfn")
+    expected_role = _configured("GSN_MIGRATION_EXPECTED_ROLE", "gsn_migrator")
+    owner_role = _configured("GSN_TAXONOMY_OWNER_ROLE", "gsn_taxonomy_owner")
+    expected_current = _configured(
+        "GSN_MIGRATION_EXPECTED_CURRENT_REVISION",
+        "20261212_message_response_reactions",
+    )
+    expected_head = _configured(
+        "GSN_MIGRATION_EXPECTED_HEAD",
+        "20261212_recorded_product_inspection",
+    )
+
+    identity = connection.execute(
+        text(
+            """
+            SELECT
+                current_database() AS database_name,
+                current_user AS current_user_name,
+                session_user AS session_user_name,
+                current_setting('ssl', true) AS ssl_enabled,
+                current_setting('server_version_num') AS server_version_num
+            """
+        )
+    ).mappings().one()
+
+    if identity["database_name"] != expected_database:
+        raise _preflight_failure("unexpected database identity")
+    if identity["current_user_name"] != expected_role:
+        raise _preflight_failure("unexpected migration current_user")
+    if identity["session_user_name"] != expected_role:
+        raise _preflight_failure("unexpected migration session_user")
+    if str(identity["ssl_enabled"]).lower() != "on":
+        raise _preflight_failure("TLS is not active")
+    if not str(identity["server_version_num"]).startswith("18"):
+        raise _preflight_failure("PostgreSQL 18 is required")
+
+    privileges = connection.execute(
+        text(
+            """
+            SELECT
+                has_database_privilege(current_user, current_database(), 'CONNECT')
+                    AS migrator_database_connect,
+                has_database_privilege(current_user, current_database(), 'CREATE')
+                    AS migrator_database_create,
+                has_schema_privilege(current_user, 'public', 'USAGE')
+                    AS migrator_schema_usage,
+                has_schema_privilege(current_user, 'public', 'CREATE')
+                    AS migrator_schema_create,
+                has_table_privilege(
+                    current_user, 'public.alembic_version', 'SELECT'
+                ) AS version_select,
+                has_table_privilege(
+                    current_user, 'public.alembic_version', 'INSERT'
+                ) AS version_insert,
+                has_table_privilege(
+                    current_user, 'public.alembic_version', 'UPDATE'
+                ) AS version_update,
+                has_table_privilege(
+                    current_user, 'public.alembic_version', 'DELETE'
+                ) AS version_delete,
+                has_database_privilege(
+                    :owner_role, current_database(), 'CREATE'
+                ) AS owner_database_create,
+                has_schema_privilege(
+                    :owner_role, 'public', 'USAGE'
+                ) AS owner_schema_usage,
+                has_schema_privilege(
+                    :owner_role, 'public', 'CREATE'
+                ) AS owner_schema_create
+            """
+        ),
+        {"owner_role": owner_role},
+    ).mappings().one()
+
+    required_privileges = (
+        "migrator_database_connect",
+        "migrator_database_create",
+        "migrator_schema_usage",
+        "migrator_schema_create",
+        "version_select",
+        "version_insert",
+        "version_update",
+        "version_delete",
+        "owner_database_create",
+        "owner_schema_usage",
+        "owner_schema_create",
+    )
+    if not all(bool(privileges[name]) for name in required_privileges):
+        raise _preflight_failure("required migration or taxonomy-owner grants are missing")
+
+    for table_name in EXPECTED_PARENT_TABLES:
+        has_reference = connection.execute(
+            text(
+                """
+                SELECT has_table_privilege(
+                    current_user, :table_name, 'REFERENCES'
+                )
+                """
+            ),
+            {"table_name": f"public.{table_name}"},
+        ).scalar_one()
+        if not has_reference:
+            raise _preflight_failure(f"REFERENCES grant is missing for {table_name}")
+
+    set_role_user = None
+    try:
+        connection.exec_driver_sql(
+            f"SET ROLE {_quote_identifier(owner_role, 'taxonomy owner role')}"
+        )
+        set_role_user = connection.execute(text("SELECT current_user")).scalar_one()
+    except Exception as exc:
+        raise _preflight_failure("taxonomy-owner SET ROLE is unavailable") from exc
+    finally:
+        try:
+            connection.exec_driver_sql("RESET ROLE")
+        except Exception:
+            pass
+
+    if set_role_user != owner_role:
+        raise _preflight_failure("SET ROLE did not select the taxonomy owner")
+
+    try:
+        current_versions = tuple(
+            connection.execute(
+                text(
+                    """
+                    SELECT version_num
+                    FROM public.alembic_version
+                    ORDER BY version_num
+                    """
+                )
+            ).scalars().all()
+        )
+    except Exception as exc:
+        raise _preflight_failure("Alembic version state cannot be read") from exc
+
+    if current_versions != (expected_current,):
+        raise _preflight_failure("unexpected current Alembic revision")
+
+    heads = tuple(script_directory.get_heads())
+    if heads != (expected_head,):
+        raise _preflight_failure("the inspection revision is not the sole migration head")
+
+    head_revision = script_directory.get_revision(expected_head)
+    if head_revision is None:
+        raise _preflight_failure("expected inspection revision is absent from the graph")
+
+    down_revision = head_revision.down_revision
+    down_revisions = (
+        tuple(down_revision)
+        if isinstance(down_revision, (tuple, list))
+        else (down_revision,)
+    )
+    if down_revisions != (expected_current,):
+        raise _preflight_failure("an unrelated or additional migration is pending")
+
+    return {
+        "database": expected_database,
+        "current_user": expected_role,
+        "owner_role": owner_role,
+        "current_revision": expected_current,
+        "pending_revision": expected_head,
+    }
