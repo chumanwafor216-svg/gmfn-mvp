@@ -11,6 +11,7 @@ from app.db.models import ClanMembership, MarketplaceRequest, User
 
 
 VISIBILITY_SCOPE_COMMUNITY = "community_visible"
+VISIBILITY_SCOPE_PUBLIC = "public"
 VISIBILITY_SCOPE_PROTECTED_TARGET = "protected_target"
 PROTECTED_TARGET_MARKER = "[GSN_VISIBILITY_SCOPE:protected_target]"
 
@@ -44,6 +45,8 @@ def _safe_text(value: object) -> str:
 
 def normalize_visibility_scope(value: str | None) -> str:
     raw = _safe_text(value).lower().replace("-", "_").replace(" ", "_")
+    if raw in {"public", "publicly_visible", "external_public"}:
+        return VISIBILITY_SCOPE_PUBLIC
     if raw in {
         "protected_target",
         "private_target",
@@ -83,6 +86,8 @@ def request_visibility_scope(row: MarketplaceRequest) -> str:
     description = _safe_text(getattr(row, "description", None))
     if PROTECTED_TARGET_MARKER in description:
         return VISIBILITY_SCOPE_PROTECTED_TARGET
+    if _safe_text(getattr(row, "visibility_scope", "")) == VISIBILITY_SCOPE_PUBLIC:
+        return VISIBILITY_SCOPE_PUBLIC
     return VISIBILITY_SCOPE_COMMUNITY
 
 

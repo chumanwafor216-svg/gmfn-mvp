@@ -20,12 +20,13 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 from sqlalchemy.orm import Session
 
-from app.db.models import Clan, ClanInvite, ClanMembership, MarketplaceProduct, MarketplaceShop, ShopDiaryEntry, TrustSlip, User
+from app.db.models import Clan, ClanInvite, ClanMembership, MarketplaceProduct, MarketplaceRequest, MarketplaceShop, ShopDiaryEntry, TrustSlip, User
 from app.deps import get_db
 from app.services.marketplace_media_quality_service import (
     MediaQualityError,
     render_public_shop_share_video,
 )
+from app.services.demand_box_access_service import is_protected_target_request
 from app.services.trust_slip_decision_packs import DECISION_PACKS, DecisionPackDefinition
 
 router = APIRouter(prefix="/share", tags=["share-preview"])
@@ -976,6 +977,37 @@ def _shop_update_page_url(
 
 def _shop_update_card_url(request: Request, entry_id: int) -> str:
     return f"{_public_api_origin(request)}/share/shop-update/{int(entry_id)}/card.png"
+
+
+def _demand_share_payload(db: Session, *, request_id: int) -> dict[str, Any]:
+    row = db.query(MarketplaceRequest).filter(
+        MarketplaceRequest.id == int(request_id),
+        MarketplaceRequest.status == "open",
+    ).first()
+    expires_at = getattr(row, "expires_at", None)
+    if expires_at is not None and expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if row is None or expires_at is not None and expires_at <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=404, detail="Public DemandBox request not found")
+    if (
+        str(getattr(row, "conversation_kind", "demand")) == "general_chat"
+        or is_protected_target_request(row)
+        or str(getattr(row, "visibility_scope", "")) != "public"
+        or not bool(getattr(row, "external_publication_authorized", False))
+    ):
+        raise HTTPException(status_code=404, detail="Public DemandBox request not found")
+    owner = db.query(User).filter(User.id == int(row.user_id)).first()
+    return {
+        "request_id": int(row.id),
+        "title": f"Public DemandBox | {_safe_str(row.title, 'GSN demand')}",
+        "description": _safe_str(row.description, "A public demand shared from GSN."),
+        "owner_name": _safe_str(getattr(owner, "display_name", None), "GSN member"),
+        "area": _safe_str(getattr(row, "area", None)),
+    }
+
+
+def _demand_share_page_url(request: Request, request_id: int) -> str:
+    return f"{_public_api_origin(request)}/share/demand/{int(request_id)}"
 
 def _vault_request_payload(db: Session, *, gmfn_id: str) -> dict[str, str]:
     payload = _preview_payload(db, gmfn_id=gmfn_id, product_id=None)
@@ -2171,6 +2203,50 @@ def public_shop_update_share_card_png(
         media_type="image/png",
         headers={"Cache-Control": "public, max-age=60"},
     )
+
+
+@router.get("/demand/{request_id}", response_class=HTMLResponse)
+def public_demand_share_preview(
+    request_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
+    payload = _demand_share_payload(db, request_id=int(request_id))
+    share_url = _demand_share_page_url(request, int(request_id))
+    title = escape(payload["title"])
+    description = escape(payload["description"])
+    area = escape(payload["area"])
+    owner_name = escape(payload["owner_name"])
+    area_line = f"<p><strong>Area:</strong> {area}</p>" if area else ""
+    html = f"""<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content="{description}" />
+    <link rel="canonical" href="{escape(share_url, quote=True)}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Global Support Network" />
+    <meta property="og:title" content="{title}" />
+    <meta property="og:description" content="{description}" />
+    <meta property="og:url" content="{escape(share_url, quote=True)}" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="{title}" />
+    <meta name="twitter:description" content="{description}" />
+  </head>
+  <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#061827;color:#fff;font-family:Arial,sans-serif">
+    <main style="max-width:620px;margin:24px;padding:28px;border-radius:28px;background:#fff;color:#07172C">
+      <p style="color:#8a6400;font-weight:800;letter-spacing:.08em">GSN PUBLIC DEMANDBOX</p>
+      <h1>{title}</h1>
+      <p>{description}</p>
+      <p><strong>Shared by:</strong> {owner_name}</p>
+      {area_line}
+      <p>This is a read-only public preview. Responses remain inside the protected GSN DemandBox flow.</p>
+    </main>
+  </body>
+</html>"""
+    return HTMLResponse(content=html, headers={"Cache-Control": "public, max-age=60"})
 
 @router.get("/shop/{gmfn_id}/open", response_class=HTMLResponse)
 @router.get("/shop/{gmfn_id}", response_class=HTMLResponse)

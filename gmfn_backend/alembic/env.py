@@ -14,6 +14,7 @@ from app.db import pipeline_credit_models  # noqa: F401  (ensure pipeline credit
 from app.db import spotlight_commercial_models  # noqa: F401  (ensure Spotlight commercial models are registered)
 from app.db import member_credit_models  # noqa: F401  (ensure inactive member-credit models are registered)
 from app.db import verification_models  # noqa: F401  (ensure verification models are registered)
+from app.db import social_publication_models  # noqa: F401  (ensure social publication models are registered)
 from app.alembic_execution import (
     alembic_config_url,
     database_url_from_environment,
@@ -39,7 +40,22 @@ def _database_url_from_env() -> str:
 
 def _run_migration_preflight(connection) -> None:
     if migration_preflight_enabled():
-        run_migration_preflight(connection, ScriptDirectory.from_config(config))
+        script_directory = ScriptDirectory.from_config(config)
+        preflight = run_migration_preflight(connection, script_directory)
+        asp_revision = script_directory.get_revision("20261214_asp01_sources")
+        prepare_owner_columns = getattr(
+            asp_revision.module,
+            "prepare_owner_controlled_marketplace_columns",
+            None,
+        )
+        if prepare_owner_columns is None:
+            raise RuntimeError(
+                "ASP-01 owner-controlled migration hook is missing"
+            )
+        prepare_owner_columns(
+            expected_database=preflight["database"],
+            migration_role=preflight["current_user"],
+        )
 
 
 def run_migrations_offline() -> None:
@@ -101,4 +117,3 @@ if context.is_offline_mode():
     run_migrations_offline()
 else:
     run_migrations_online()
-

@@ -145,16 +145,21 @@ class _FakeConnection:
 
 
 class _FakeRevision:
-    down_revision = "20261212_message_response_reactions"
+    def __init__(self, down_revision):
+        self.down_revision = down_revision
 
 
 class _FakeScriptDirectory:
     def get_heads(self):
-        return ("20261212_recorded_product_inspection",)
+        return ("20261214_asp01_sources",)
 
     def get_revision(self, revision):
-        assert revision == "20261212_recorded_product_inspection"
-        return _FakeRevision()
+        revisions = {
+            "20261214_asp01_sources": "20261213_social_publication",
+            "20261213_social_publication": "20261212_recorded_product_inspection",
+            "20261212_recorded_product_inspection": "20261212_message_response_reactions",
+        }
+        return _FakeRevision(revisions[revision])
 
 
 def test_required_preflight_checks_identity_grants_and_pending_revision(monkeypatch):
@@ -165,7 +170,7 @@ def test_required_preflight_checks_identity_grants_and_pending_revision(monkeypa
 
     assert result["database"] == "gmfn"
     assert result["current_user"] == "gsn_migrator"
-    assert result["pending_revision"] == "20261212_recorded_product_inspection"
+    assert result["pending_revision"] == "20261214_asp01_sources"
     assert connection.session_commands == [
         'SET ROLE "gsn_taxonomy_owner"',
         "RESET ROLE",
@@ -203,4 +208,3 @@ def test_preflight_rolls_back_only_its_autobegin_transaction(monkeypatch):
     run_migration_preflight(external_connection, object())
     assert external_connection.rollback_count == 0
     assert external_connection.in_transaction() is True
-

@@ -7295,6 +7295,64 @@ export async function createShopDiaryEntry(payload: {
   return httpJson("/shop-diaries", "POST", payload);
 }
 
+export async function listSocialPublicationProviders(): Promise<any> {
+  return httpJson("/social-publication/providers", "GET");
+}
+
+export async function beginSocialProviderConnection(provider: string): Promise<{ authorization_url: string }> {
+  return httpJson(`/social-publication/connect/${encodeURIComponent(provider)}`, "GET");
+}
+
+export async function getSocialOAuthSession(provider: string, sessionId: number): Promise<any> {
+  return httpJson(
+    `/social-publication/oauth/${encodeURIComponent(provider)}/sessions/${Number(sessionId)}`,
+    "GET"
+  );
+}
+
+export async function selectSocialOAuthDestination(
+  provider: string,
+  payload: { session_id: number; destination_id: string; destination_name?: string }
+): Promise<any> {
+  return httpJson(`/social-publication/oauth/${encodeURIComponent(provider)}/select`, "POST", payload);
+}
+
+export async function listSocialPublicationConnections(): Promise<{ connections: any[] }> {
+  return httpJson("/social-publication/connections", "GET");
+}
+
+export async function disconnectSocialPublicationConnection(connectionId: number): Promise<{ ok: boolean }> {
+  return httpJson(`/social-publication/connections/${Number(connectionId)}`, "DELETE");
+}
+
+export async function publishSocialPublicShop(payload: {
+  connection_ids: number[];
+  idempotency_key: string;
+  message?: string;
+}): Promise<any> {
+  return httpJson("/social-publication/publish", "POST", payload);
+}
+
+export async function createSocialPublicationSchedule(payload: {
+  connection_ids: number[];
+  frequency_minutes: number;
+  next_run_at: string;
+  enabled: boolean;
+}): Promise<any> {
+  return httpJson("/social-publication/schedules", "POST", payload);
+}
+
+export async function listSocialPublicationSchedules(): Promise<{ schedules: any[] }> {
+  return httpJson("/social-publication/schedules", "GET");
+}
+
+export async function updateSocialPublicationSchedule(
+  scheduleId: number,
+  payload: { enabled: boolean }
+): Promise<any> {
+  return httpJson(`/social-publication/schedules/${Number(scheduleId)}`, "PATCH", payload);
+}
+
 export type ShopUpdateWritingAssistanceResult = {
   attempt_id: number;
   client_request_id: string;

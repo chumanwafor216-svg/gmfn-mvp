@@ -1324,6 +1324,9 @@ def repost_request(
             allow_trust_credit=bool(original.allow_trust_credit),
             allow_one_hop_relay=False,
             visibility_scope=_request_visibility_scope(original),
+            external_publication_authorized=bool(
+                getattr(original, "external_publication_authorized", False)
+            ),
             show_sender_photo=False,
             client_request_id=payload.client_request_id,
         ),

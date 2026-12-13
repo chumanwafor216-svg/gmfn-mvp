@@ -27,6 +27,23 @@ RPI_SEQUENCES = (
     "recorded_product_inspections_id_seq",
     "recorded_product_inspection_events_id_seq",
 )
+SOCIAL_TABLE_PRIVILEGES = {
+    "social_oauth_sessions": "SELECT,INSERT,UPDATE,DELETE",
+    "social_publication_connections": "SELECT,INSERT,UPDATE,DELETE",
+    "social_publications": "SELECT,INSERT,UPDATE,DELETE",
+    "social_publication_attempts": "SELECT,INSERT,UPDATE,DELETE",
+    "social_publication_schedules": "SELECT,INSERT,UPDATE,DELETE",
+    "social_data_deletion_requests": "SELECT,INSERT",
+}
+SOCIAL_TABLES = tuple(SOCIAL_TABLE_PRIVILEGES)
+SOCIAL_SEQUENCES = (
+    "social_oauth_sessions_id_seq",
+    "social_publication_connections_id_seq",
+    "social_publications_id_seq",
+    "social_publication_attempts_id_seq",
+    "social_publication_schedules_id_seq",
+    "social_data_deletion_requests_id_seq",
+)
 
 
 def _psycopg_dsn(url: URL | str) -> str:
@@ -112,15 +129,28 @@ def _run_alembic(
     migrator_url: str,
     target: str,
     application_role: str | None = None,
+    bootstrap: bool = False,
+    expected_current_revision: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
     environment = os.environ.copy()
     environment.update({
-        "DATABASE_URL": runtime_url,
-        "GSN_MIGRATION_DATABASE_URL": migrator_url,
-        "GSN_MIGRATION_REQUIRED": "1",
+        "DATABASE_URL": migrator_url if bootstrap else runtime_url,
+        "GSN_MIGRATION_EXPECTED_DATABASE": str(make_url(migrator_url).database or ""),
         "GMFN_AUTO_CREATE_SCHEMA": "0",
         "GMFN_DEV_MODE": "0",
     })
+    if expected_current_revision is not None:
+        environment["GSN_MIGRATION_EXPECTED_CURRENT_REVISION"] = (
+            expected_current_revision
+        )
+    if bootstrap:
+        environment.pop("GSN_MIGRATION_DATABASE_URL", None)
+        environment.pop("GSN_MIGRATION_REQUIRED", None)
+    else:
+        environment.update({
+            "GSN_MIGRATION_DATABASE_URL": migrator_url,
+            "GSN_MIGRATION_REQUIRED": "1",
+        })
     if application_role is not None:
         environment["GSN_APPLICATION_DATABASE_ROLE"] = application_role
     else:
@@ -277,7 +307,7 @@ def _assert_migration_contract(admin_url: URL) -> None:
         ).fetchone()[0]
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchone()[0] == "20261212_recorded_product_inspection"
+        ).fetchone()[0] == "20261214_asp01_sources"
         owners = {
             row[0]: row[1]
             for row in connection.execute(
@@ -286,14 +316,35 @@ def _assert_migration_contract(admin_url: URL) -> None:
                 FROM pg_class c
                 JOIN pg_namespace n ON n.oid = c.relnamespace
                 WHERE n.nspname = 'public'
-                  AND c.relname IN ('recorded_product_inspections', 'recorded_product_inspection_events')
+                  AND c.relname IN (
+                      'recorded_product_inspections',
+                      'recorded_product_inspection_events',
+                      'social_oauth_sessions',
+                      'social_publication_connections',
+                      'social_publications',
+                      'social_publication_attempts',
+                      'social_publication_schedules',
+                      'social_data_deletion_requests'
+                  )
                 """
             )
         }
         assert owners == {
-            "recorded_product_inspections": "gsn_migrator",
-            "recorded_product_inspection_events": "gsn_migrator",
+            "recorded_product_inspections": "gsn_taxonomy_owner",
+            "recorded_product_inspection_events": "gsn_taxonomy_owner",
+            **{table_name: "gsn_migrator" for table_name in SOCIAL_TABLES},
         }
+
+        for table_name, privileges in SOCIAL_TABLE_PRIVILEGES.items():
+            assert connection.execute(
+                "SELECT has_table_privilege('gmfn', %s, %s)",
+                (f"public.{table_name}", privileges),
+            ).fetchone()[0]
+        for sequence_name in SOCIAL_SEQUENCES:
+            assert connection.execute(
+                "SELECT has_sequence_privilege('gmfn', %s, 'USAGE,SELECT')",
+                (f"public.{sequence_name}",),
+            ).fetchone()[0]
 
 
 def _assert_role_boundaries(migrator_url: str, application_url: str) -> None:
@@ -338,6 +389,7 @@ def test_recorded_product_inspection_role_separation() -> None:
         runtime_url=application_url,
         migrator_url=migrator_url,
         target="20261212_message_response_reactions",
+        bootstrap=True,
     )
     assert base.returncode == 0, base.stdout + base.stderr
     _prepare_parent_ownership_and_references(admin_url)
@@ -359,6 +411,7 @@ def test_recorded_product_inspection_role_separation() -> None:
         runtime_url=application_url,
         migrator_url=migrator_url,
         target="head",
+        expected_current_revision="20261214_asp01_sources",
     )
     assert repeated.returncode == 0, repeated.stdout + repeated.stderr
     with psycopg.connect(_psycopg_dsn(application_url)) as connection:

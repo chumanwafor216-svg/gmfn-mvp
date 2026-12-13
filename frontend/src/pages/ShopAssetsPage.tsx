@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import PageTopNav from "../components/PageTopNav";
 import GSNBrandMark from "../components/GSNBrandMark";
 import SocialTagShareButton from "../components/SocialTagShareButton";
+import SocialPublicationControls from "../components/SocialPublicationControls";
 import GsnShopEntranceAnimation from "../components/shop/GsnShopEntranceAnimation";
 import {
   PrimaryButton,
@@ -2932,6 +2933,11 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
             backLabel="Shop Control"
           />
         ) : null}
+
+        <SocialPublicationControls
+          compact={isCompact}
+          onNotice={(tone, text) => setDiaryNotice({ tone, text })}
+        />
         <section style={pageCard()}>
           <div style={helperText()}>Loading shop assets...</div>
         </section>

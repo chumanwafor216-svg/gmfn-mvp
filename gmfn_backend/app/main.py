@@ -29,6 +29,7 @@ import app.db.pipeline_credit_models  # noqa: F401
 import app.db.spotlight_commercial_models  # noqa: F401
 import app.db.member_credit_models  # noqa: F401
 import app.db.verification_models  # noqa: F401
+import app.db.social_publication_models  # noqa: F401
 
 from app.db.bank_models import BankEvent
 from app.core.runtime_memory import (
@@ -52,6 +53,7 @@ from app.services.marketplace_media_cleanup_service import (
 from app.services.reconciliation_service import reconcile_batch
 from app.services.spotlight_retention_service import compact_expired_spotlight_payloads
 from app.services.whatsapp_notification_service import dispatch_due_whatsapp_fallbacks
+from app.services.social_publication_service import dispatch_due_social_publications_once
 
 from app.services.spotlight_commercial_service import (
     reconcile_due_bookings,
@@ -102,6 +104,10 @@ def _retention_scheduler_enabled() -> bool:
 
 def _whatsapp_fallback_loop_enabled() -> bool:
     return _truthy(os.getenv("GSN_ENABLE_WHATSAPP_FALLBACK_LOOP"))
+
+
+def _social_publication_loop_enabled() -> bool:
+    return _truthy(os.getenv("GSN_ENABLE_SOCIAL_PUBLICATION_LOOP"))
 
 
 def _whatsapp_fallback_interval_seconds() -> int:
@@ -368,6 +374,21 @@ async def _whatsapp_fallback_loop() -> None:
         await asyncio.sleep(_whatsapp_fallback_interval_seconds())
 
 
+async def _social_publication_loop() -> None:
+    await asyncio.sleep(30)
+    while True:
+        try:
+            db: Session = SessionLocal()
+            try:
+                dispatch_due_social_publications_once(db, limit=10)
+            finally:
+                db.close()
+        except Exception:
+            print("[GSN social publication] failed")
+            print(traceback.format_exc())
+        await asyncio.sleep(60)
+
+
 async def lifespan(app: FastAPI):
     # ---- Startup ----
     if _auto_create_schema():
@@ -417,6 +438,16 @@ async def lifespan(app: FastAPI):
     else:
         app.state.whatsapp_fallback_task = None
 
+    social_publication_task: Optional[asyncio.Task] = None
+    if _social_publication_loop_enabled():
+        try:
+            social_publication_task = asyncio.create_task(_social_publication_loop())
+            app.state.social_publication_task = social_publication_task
+        except Exception:
+            app.state.social_publication_task = None
+    else:
+        app.state.social_publication_task = None
+
     if _runtime_memory_logging_enabled():
         log_runtime_event(
             "startup",
@@ -443,6 +474,7 @@ async def lifespan(app: FastAPI):
         "spotlight_retention_task",
         "spotlight_commercial_reconciliation_task",
         "whatsapp_fallback_task",
+        "social_publication_task",
     ):
         task = getattr(app.state, task_name, None)
         if task is not None:

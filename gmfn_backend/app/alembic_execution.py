@@ -91,7 +91,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
     )
     expected_head = _configured(
         "GSN_MIGRATION_EXPECTED_HEAD",
-        "20261212_recorded_product_inspection",
+        "20261214_asp01_sources",
     )
 
     identity = connection.execute(
@@ -211,19 +211,31 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
 
     heads = tuple(script_directory.get_heads())
     if heads != (expected_head,):
-        raise _preflight_failure("the inspection revision is not the sole migration head")
+        raise _preflight_failure("the expected migration head is not the sole migration head")
 
     head_revision = script_directory.get_revision(expected_head)
     if head_revision is None:
-        raise _preflight_failure("expected inspection revision is absent from the graph")
+        raise _preflight_failure("expected migration head is absent from the graph")
 
-    down_revision = head_revision.down_revision
-    down_revisions = (
-        tuple(down_revision)
-        if isinstance(down_revision, (tuple, list))
-        else (down_revision,)
-    )
-    if down_revisions != (expected_current,):
+    path_revision = expected_head
+    seen_revisions = set()
+    while path_revision != expected_current:
+        if path_revision in seen_revisions:
+            raise _preflight_failure("the migration path contains a cycle")
+        seen_revisions.add(path_revision)
+        revision = script_directory.get_revision(path_revision)
+        if revision is None:
+            raise _preflight_failure("the expected migration path is incomplete")
+        down_revision = revision.down_revision
+        down_revisions = (
+            tuple(down_revision)
+            if isinstance(down_revision, (tuple, list))
+            else (down_revision,)
+        )
+        if len(down_revisions) != 1 or down_revisions[0] is None:
+            raise _preflight_failure("the expected migration path contains a branch")
+        path_revision = down_revisions[0]
+    if path_revision != expected_current:
         raise _preflight_failure("an unrelated or additional migration is pending")
 
     return {
@@ -235,13 +247,12 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
     }
 
 
-def run_migration_preflight(connection: Any, script_directory: Any) -> None:
+def run_migration_preflight(connection: Any, script_directory: Any) -> dict[str, str]:
     """Run preflight without making its SQLAlchemy autobegin external to Alembic."""
 
     preflight_started_transaction = not connection.in_transaction()
     try:
-        verify_migration_preflight(connection, script_directory)
+        return verify_migration_preflight(connection, script_directory)
     finally:
         if preflight_started_transaction and connection.in_transaction():
             connection.rollback()
-

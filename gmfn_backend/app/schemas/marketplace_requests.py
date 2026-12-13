@@ -44,6 +44,7 @@ class MarketplaceRequestCreate(BaseModel):
     allow_trust_credit: bool = False
     allow_one_hop_relay: bool = False
     visibility_scope: Optional[str] = Field(default="community_visible", max_length=40)
+    external_publication_authorized: bool = False
     client_request_id: Optional[str] = Field(default=None, min_length=8, max_length=80)
     show_sender_photo: bool = False
 
@@ -72,6 +73,7 @@ class MarketplaceRequestCreate(BaseModel):
         "allow_trust_credit",
         "allow_one_hop_relay",
         "show_sender_photo",
+        "external_publication_authorized",
         mode="before",
     )
     @classmethod
@@ -140,6 +142,7 @@ class MarketplaceRequestOut(BaseModel):
     whatsapp_number: Optional[str] = None
     payment_mode: Optional[str] = None
     allow_trust_credit: bool = False
+    external_publication_authorized: bool = False
     relay_consent_granted: bool = False
     relay_consent_version: int = 0
     relay_consent_scope: str = "one_hop"
