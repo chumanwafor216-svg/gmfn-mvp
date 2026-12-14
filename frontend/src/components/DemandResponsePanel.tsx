@@ -585,6 +585,7 @@ export default function DemandResponsePanel({
   const [error, setError] = useState("");
   const [newMessageCount, setNewMessageCount] = useState(0);
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
+  const [videoEvidenceOpen, setVideoEvidenceOpen] = useState(false);
   const [attachmentTool, setAttachmentTool] = useState<"none" | "file" | "link">("none");
   const [attachmentPickerMode, setAttachmentPickerMode] = useState<"photos" | "camera" | "media" | "documents">("media");
   const [trustSlipPreview, setTrustSlipPreview] = useState<{ code: string; url: string } | null>(null);
@@ -3612,13 +3613,17 @@ export default function DemandResponsePanel({
                 <button type="button" onClick={() => openAttachmentPicker("photos")} aria-label="Photos" style={attachmentTileStyle("#EEF7FF", "#0B73D1", "#0B73D1")}><GsnLegacyIcon name="image" size={24} decorative />Photos</button>
                 <button type="button" onClick={() => openAttachmentPicker("camera")} aria-label="Camera" style={attachmentTileStyle("#F3F6FA", "#28384D", "#17263D")}><GsnLegacyIcon name="image" size={24} decorative />Camera</button>
                 <button type="button" onClick={() => openAttachmentPicker("media")} aria-label="Media" style={attachmentTileStyle("#F4EEFF", "#7042C9", "#4B238C")}><GsnLegacyIcon name="video" size={24} decorative />Media</button>
+                {String(import.meta.env.VITE_RECORDED_PRODUCT_INSPECTION_ENABLED || "").trim().toLowerCase() === "true" ? (
+                  <button type="button" onClick={() => setVideoEvidenceOpen((current) => !current)} aria-label="Video Evidence" aria-expanded={videoEvidenceOpen} data-gsn-demand-attachment-tool="video-evidence" style={attachmentTileStyle("#FFF7E6", "#9A6A00", "#6B4800")}><GsnLegacyIcon name="video" size={24} decorative />{videoEvidenceOpen ? "Hide Video Evidence" : "Video Evidence"}</button>
+                ) : null}
                 <button type="button" onClick={() => openAttachmentPicker("documents")} aria-label="Documents" style={attachmentTileStyle("#F4F8FE", "#0B73D1", "#17263D")}><GsnLegacyIcon name="document" size={24} decorative />Documents</button>
                 <button type="button" onClick={openAttachmentLink} aria-label="Links" style={attachmentTileStyle("#EEF7FF", "#0B73D1", "#07558D")}><GsnLegacyIcon name="globe" size={24} decorative />Links</button>
                 <button type="button" onClick={() => void openIdentityCardAction()} aria-label="GSN ID card" style={attachmentTileStyle("#F2F0FF", "#6650C8", "#432E9A")}><GsnLegacyIcon name="identity-card" size={24} decorative />GSN ID card</button>
                 <button type="button" onClick={() => void shareLocationInConversation()} disabled={locationBusy} aria-label="Location" style={attachmentTileStyle("#EEF7FF", "#2A9BD6", "#07558D", locationBusy)}><GsnLegacyIcon name="navigation" size={24} decorative />{locationBusy ? "Preparing..." : "Location"}</button>
                 <button type="button" onClick={openBankDetailsAction} aria-label="Bank details" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="bank" size={24} decorative />Bank details</button>
                 <button type="button" onClick={openAgreementAction} aria-label="Invoice & Agreement" style={attachmentTileStyle("#F6EEFF", "#7F53C2", "#4B238C")}><GsnLegacyIcon name="certificate" size={24} decorative />Invoice &amp; Agreement</button>
-                {String(import.meta.env.VITE_RECORDED_PRODUCT_INSPECTION_ENABLED || "").trim().toLowerCase() === "true" ? (
+                {videoEvidenceOpen && String(import.meta.env.VITE_RECORDED_PRODUCT_INSPECTION_ENABLED || "").trim().toLowerCase() === "true" ? (
+                  <div style={{ gridColumn: "1 / -1" }}>
                   <RecordedProductInspectionPanel
                     requestId={requestId}
                     currentUserId={currentUserId}
@@ -3627,6 +3632,7 @@ export default function DemandResponsePanel({
                     productId={Number(supplyProductId || 0) || undefined}
                     protectedTradeId={Number(matchedProtectedTrade?.id || 0) || undefined}
                   />
+                  </div>
                 ) : null}
                 <button type="button" onClick={() => void prepareTrustSlipShare()} disabled={trustSlipBusy} aria-label="TrustSlip" style={{ ...attachmentTileStyle("#F1FFF4", "#4DA467", "#17663D"), gridColumn: "span 2" }}>{trustSlipBusy ? <span>Preparing...</span> : <><GsnLegacyIcon name="shield" size={24} decorative /><span>TrustSlip</span></>}</button>
               </div>
