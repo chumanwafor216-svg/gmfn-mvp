@@ -10810,6 +10810,20 @@ export async function createMarketplaceProductEnquiry(payload: {
   return created;
 }
 
+export async function createMarketplaceSpotlightShopNow(payload: {
+  broadcast_id: number;
+  campaign_id?: number | null;
+  client_request_id: string;
+}): Promise<MarketplaceRequestItem> {
+  const created = await httpJson(
+    "/marketplace/requests/spotlight-shop-now",
+    "POST",
+    payload,
+  );
+  clearStartupSectionCacheByLabel("listMarketplaceRequests");
+  return created;
+}
+
 export async function createMarketplacePurchaseIntention(payload: {
   product_id: number;
   shop_id: number;

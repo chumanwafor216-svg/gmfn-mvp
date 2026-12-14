@@ -6,7 +6,6 @@ import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 
 import { GsnRealisticIcon, type Gsn3DIconKey } from "../components/GsnRealisticIcon";
 import PublicShopPhotoHero from "../components/shop/PublicShopPhotoHero";
-import PrivateVaultEverydayItems from "../components/PrivateVaultEverydayItems";
 import OwnerOnlySurfaceNav from "../components/OwnerOnlySurfaceNav";
 import SocialTagShareButton from "../components/SocialTagShareButton";
 import ShopDiaryEnvironmentNav, {
@@ -23,6 +22,7 @@ import {
   createMarketplaceShop,
   createMarketplacePurchaseIntention,
   createMarketplaceProductEnquiry,
+  createMarketplaceSpotlightShopNow,
   followMarketplaceShop,
   getAccessToken,
   getCurrentClan,
@@ -2010,6 +2010,22 @@ function secondaryBtn(disabled = false): React.CSSProperties {
   };
 }
 
+function ownerMenuItemStyle(compact: boolean): React.CSSProperties {
+  return {
+    minHeight: compact ? 42 : 46,
+    justifyContent: "flex-start",
+    gap: compact ? 7 : 9,
+    padding: compact ? "6px 9px" : "8px 11px",
+    borderRadius: compact ? 12 : 14,
+    color: "#FFFFFF",
+    background: "rgba(255,255,255,0.08)",
+    border: "1px solid rgba(246,215,122,0.24)",
+    fontSize: compact ? 11.5 : 13,
+    fontWeight: 900,
+    textAlign: "left",
+  };
+}
+
 function noticeCard(tone: NoticeTone): React.CSSProperties {
   return {
     ...innerCard(tone === "success" ? "#F3FBF5" : "#FEF2F2"),
@@ -2048,6 +2064,14 @@ export default function ShopGalleryPage() {
   const routeSpotlightPurchaseRequested = useMemo(() => {
     const query = new URLSearchParams(location.search);
     return query.get("spotlight_purchase") === "1";
+  }, [location.search]);
+  const routeSpotlightShopNowRequested = useMemo(() => {
+    const query = new URLSearchParams(location.search);
+    return query.get("spotlight_shop_now") === "1";
+  }, [location.search]);
+  const routeSpotlightShopNowBroadcastId = useMemo(() => {
+    const query = new URLSearchParams(location.search);
+    return positiveNumber(query.get("broadcast_id"));
   }, [location.search]);
   const routeShopEnquiryRequested = useMemo(() => {
     const query = new URLSearchParams(location.search);
@@ -2244,6 +2268,7 @@ export default function ShopGalleryPage() {
   const [shopReconnectRetryKey, setShopReconnectRetryKey] = useState(0);
   const [ownerContactPanelOpen, setOwnerContactPanelOpen] = useState(false);
   const [shopVerificationOpen, setShopVerificationOpen] = useState(false);
+  const [shopConnectOpen, setShopConnectOpen] = useState(false);
   const [shopVerificationQrOpen, setShopVerificationQrOpen] = useState(false);
   const [shopOptionsOpen, setShopOptionsOpen] = useState(false);
   const [shopVisibilityEnabled, setShopVisibilityEnabled] = useState(true);
@@ -4376,8 +4401,8 @@ export default function ShopGalleryPage() {
   );
   const spotlightIsGsnHouse =
     safeStr(miniSpotlight?.campaignSourceKind).toLowerCase() === "gsn_house";
-  const spotlightAdvertiserCallUrl = buildPhoneCallUrl(
-    miniSpotlightView.advertiserContactPhone
+  const spotlightHasShopNowOwner = Boolean(
+    miniSpotlight?.id && miniSpotlight?.authorGmfnId
   );
   const spotlightOwnershipStateMatchesSource =
     spotlightShopFollowState.shopId === spotlightSourceShopId;
@@ -4418,12 +4443,12 @@ export default function ShopGalleryPage() {
       };
     }
     if (spotlightIsGsnHouse) {
-      if (spotlightAdvertiserCallUrl) {
-        return { kind: "contact_advertiser" as const, label: "Contact advertiser" };
+      if (spotlightHasShopNowOwner) {
+        return { kind: "shop_now" as const, label: "Shop now" };
       }
       return {
         kind: "unavailable" as const,
-        label: "Advert details only",
+        label: "Shop now unavailable",
       };
     }
     if (spotlightSourceShopId || miniSpotlight?.sourceShopName) {
@@ -4432,7 +4457,7 @@ export default function ShopGalleryPage() {
     return { kind: "unavailable" as const, label: "Advert details only" };
   }, [
     miniSpotlight,
-    spotlightAdvertiserCallUrl,
+    spotlightHasShopNowOwner,
     spotlightIsGsnHouse,
     spotlightProductLinked,
     spotlightSourceShopId,
@@ -6437,6 +6462,10 @@ export default function ShopGalleryPage() {
     });
   }
 
+  function toggleShopConnectPanel() {
+    setShopConnectOpen((open) => !open);
+  }
+
   function toggleOwnerContactPanel() {
     if (shopLoadFailed) {
       setNotice({
@@ -7452,8 +7481,8 @@ export default function ShopGalleryPage() {
       });
       return;
     }
-    if (spotlightCommercialAction.kind === "contact_advertiser") {
-      contactSpotlightAdvertiser();
+    if (spotlightCommercialAction.kind === "shop_now") {
+      void openSpotlightShopNow();
       return;
     }
     if (spotlightCommercialAction.kind === "unavailable") {
@@ -7703,23 +7732,14 @@ export default function ShopGalleryPage() {
     );
   }
 
-  function contactSpotlightAdvertiser() {
+  async function openSpotlightShopNow() {
     pauseSpotlightPresentationRotation();
-    if (spotlightIsGsnHouse) {
-      if (spotlightAdvertiserCallUrl && typeof window !== "undefined") {
-        window.location.assign(spotlightAdvertiserCallUrl);
-      } else {
-        setNotice({
-          tone: "error",
-          text: "This GSN House advert has no valid advertiser contact destination.",
-        });
-      }
-      return;
-    }
-    if (spotlightProductLinked) {
+    const broadcastId = positiveNumber(miniSpotlight?.id);
+    const ownerGmfnId = firstMeaningful(miniSpotlight?.authorGmfnId);
+    if (!broadcastId || !ownerGmfnId) {
       setNotice({
         tone: "error",
-        text: "Product enquiries stay inside GSN Protected Sales.",
+        text: "This Spotlight does not expose a protected Shop now owner yet.",
       });
       return;
     }
@@ -7727,69 +7747,76 @@ export default function ShopGalleryPage() {
       setNotice({
         tone: "error",
         text: signedInOwnsSpotlightSourceShop
-          ? "Shop owners cannot contact themselves about their advertised products."
-          : "GSN is still checking who owns this advertised product.",
+          ? "Shop owners cannot open a Shop now conversation with themselves."
+          : "GSN is still checking who owns this Spotlight.",
       });
       return;
     }
-    const spotlightShopId = positiveNumber(miniSpotlight?.shopId);
-    const spotlightTitle = firstMeaningful(
-      miniSpotlightView.detail,
-      miniSpotlight?.message,
-      "this Spotlight"
-    );
-    const spotlightShop = firstMeaningful(
-      miniSpotlightView.title,
-      miniSpotlight?.sourceShopName,
-      "this GSN shop"
-    );
-    const message = `Hello, I found ${spotlightShop} on GSN Spotlight. I am asking about: ${spotlightTitle}.`;
-    const chatUrl = buildWhatsAppChatUrl(
-      miniSpotlightView.sourceShopWhatsApp,
-      message
-    );
-    const spotlightPhone = normalizeWhatsAppRecipient(
-      miniSpotlightView.sourceShopWhatsApp
-    );
-    const currentShopPhone = normalizeWhatsAppRecipient(effectiveShop?.whatsapp);
-    const spotlightName = safeStr(miniSpotlight?.sourceShopName).toLowerCase();
-    const currentShopName = safeStr(effectiveShop?.shopName).toLowerCase();
-    const spotlightContactMatchesCurrentShop =
-      !spotlightShopId &&
-      Boolean(chatUrl) &&
-      (Boolean(spotlightPhone && spotlightPhone === currentShopPhone) ||
-        Boolean(spotlightName && currentShopName && spotlightName === currentShopName));
+    if (!getAccessToken()) {
+      const params = new URLSearchParams(location.search);
+      params.set("spotlight_shop_now", "1");
+      params.set("broadcast_id", String(broadcastId));
+      if (spotlightCampaignId) {
+        params.set("campaign_id", String(spotlightCampaignId));
+      }
+      params.set("gsn_source", "spotlight_shop_now");
+      const returnPath = location.pathname + "?" + params.toString();
+      navigate("/login?next=" + encodeURIComponent(returnPath));
+      return;
+    }
+
     const spotlightAttentionPayload = {
-      shop_id: spotlightShopId || undefined,
-      broadcast_id: positiveNumber(miniSpotlight?.id) || undefined,
+      shop_id: spotlightSourceShopId || undefined,
+      broadcast_id: broadcastId,
       product_id: positiveNumber(miniSpotlight?.sourceProductId) || undefined,
       clan_id: positiveNumber(miniSpotlight?.sourceClanId) || undefined,
-      source: "public_shop_spotlight_contact",
+      source: "public_shop_spotlight_shop_now",
     };
-    const allowShopFallback = spotlightContactMatchesCurrentShop;
+    trackMarketplaceAttention("spotlight_shop_click", spotlightAttentionPayload, {
+      allowShopFallback: false,
+    });
+    trackMarketplaceAttention("contact_tap", spotlightAttentionPayload, {
+      allowShopFallback: false,
+    });
 
-    if (chatUrl && typeof window !== "undefined") {
-      trackMarketplaceAttention("spotlight_shop_click", spotlightAttentionPayload, {
-        allowShopFallback,
+    try {
+      const created = await createMarketplaceSpotlightShopNow({
+        broadcast_id: broadcastId,
+        campaign_id: spotlightCampaignId || undefined,
+        client_request_id: `spotlight-shop-now-${broadcastId}`,
       });
-      trackMarketplaceAttention("contact_tap", spotlightAttentionPayload, {
-        allowShopFallback,
-      });
-      const opened = window.open(chatUrl, "_blank", "noopener,noreferrer");
+      navigate(
+        `/app/demand-box?demand_id=${created.id}&queue=mine&focus=conversation`,
+        { state: { originPath: publicShopReturnPath } },
+      );
+    } catch (error: any) {
       setNotice({
-        tone: opened ? "success" : "error",
-        text: opened
-          ? "WhatsApp opened for this Spotlight owner."
-          : "WhatsApp could not open for this Spotlight owner.",
+        tone: "error",
+        text:
+          safeStr(error?.message) ||
+          "GSN could not open the protected Spotlight conversation. Try again.",
       });
+    }
+  }
+
+  useEffect(() => {
+    if (
+      !routeSpotlightShopNowRequested ||
+      !getAccessToken() ||
+      !miniSpotlight?.id ||
+      (routeSpotlightShopNowBroadcastId > 0 &&
+        routeSpotlightShopNowBroadcastId !== positiveNumber(miniSpotlight.id)) ||
+      spotlightOwnershipPending
+    ) {
       return;
     }
-
-    setNotice({
-      tone: "error",
-      text: "This Spotlight does not expose an owner contact path yet.",
-    });
-  }
+    void openSpotlightShopNow();
+  }, [
+    miniSpotlight?.id,
+    routeSpotlightShopNowBroadcastId,
+    routeSpotlightShopNowRequested,
+    spotlightOwnershipPending,
+  ]);
 
   function renderShopCopyButton() {
     const disabled = shopLoadFailed || !absoluteShopLink;
@@ -8035,33 +8062,114 @@ export default function ShopGalleryPage() {
             shopName={shopNameText}
             category={shopCategoryText}
             description={showShopHeroDescription ? shopDescriptionText : undefined}
-            gmfnId={shopGmfnText}
-            communityName={shopCommunityText}
-            showIdentityMeta={isCompact}
-            ownerAction={
-              signedInOwnsShop ? (
-                <StableCtaLink
-                  to={ownerShopEditPath}
-                  stableHeight={isCompact ? 36 : 42}
-                  debugId="shop-gallery.owner.edit-shop"
-                  style={{
-                    minHeight: isCompact ? 36 : 42,
-                    flex: isCompact ? "0 0 auto" : undefined,
-                    padding: isCompact ? "6px" : "9px 14px",
-                    borderRadius: 999,
-                    color: "#FFFFFF",
-                    background: "rgba(3,20,36,0.34)",
-                    border: "1px solid rgba(246,215,122,0.38)",
-                    boxShadow: "0 7px 16px rgba(0,0,0,0.14)",
-                    fontSize: isCompact ? 9.5 : 13,
-                    fontWeight: 900,
-                    gap: isCompact ? 4 : 8,
+            gmfnId={firstMeaningful(shopGmfnText, gmfnId)}
+            showIdentityMeta={false}
+            connectAction={
+              <button
+                type="button"
+                onClick={toggleShopConnectPanel}
+                aria-expanded={shopConnectOpen}
+                aria-controls="public-shop-connect-panel"
+                data-debug-id="shop-gallery.connect.toggle"
+                style={{
+                  width: isCompact ? "min(142px, 40vw)" : "min(220px, 34vw)",
+                  minHeight: isCompact ? 34 : 44,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: isCompact ? 4 : 7,
+                  padding: isCompact ? "5px 9px" : "8px 14px",
+                  borderRadius: 999,
+                  color: "#FFFFFF",
+                  background: "linear-gradient(100deg, #075ED7 0%, #0D8EFF 52%, #9B2CFF 100%)",
+                  border: "2px solid rgba(255,255,255,0.78)",
+                  boxShadow: "0 0 0 2px rgba(52,151,255,0.42), 0 10px 22px rgba(2,33,106,0.34), inset 0 2px 0 rgba(255,255,255,0.46)",
+                  fontSize: isCompact ? 11.5 : 14,
+                  fontWeight: 950,
+                  letterSpacing: 0.1,
+                  cursor: "pointer",
+                }}
+              >
+                <span aria-hidden="true" style={{ fontSize: isCompact ? 16 : 20, lineHeight: 1 }}>
+                  🔗
+                </span>
+                <span>Connect</span>
+              </button>
+            }
+            ownerMenu={
+              <>
+                {signedInOwnsShop ? (
+                  <StableCtaLink
+                    to={ownerShopAnalyticsPath}
+                    fullWidth
+                    stableHeight={isCompact ? 42 : 46}
+                    debugId="shop-gallery.owner.shop-analytics"
+                    aria-label="Open owner shop analytics"
+                    style={ownerMenuItemStyle(isCompact)}
+                  >
+                    {inlineShopIcon("chart", "#F6D77A", isCompact ? 12 : 15)}
+                    <span>Shop analytics</span>
+                  </StableCtaLink>
+                ) : null}
+                <StableButton
+                  type="button"
+                  onClick={() => {
+                    if (!shopFollowSignedIn) {
+                      setNotice({
+                        tone: "error",
+                        text: "Sign in to follow this shop and keep it in your GSN updates.",
+                      });
+                      return;
+                    }
+                    if (shopFollowState.isFollowing) {
+                      void handleUnfollowShop();
+                    } else {
+                      void handleFollowShop();
+                    }
                   }}
+                  disabled={
+                    shopFollowButtonDisabled ||
+                    (shopFollowSignedIn && !shopFollowState.isFollowing && !shopFollowState.canFollow)
+                  }
+                  aria-pressed={shopFollowState.isFollowing}
+                  aria-label={shopFollowState.isFollowing ? "Unfollow shop" : "Follow shop"}
+                  fullWidth
+                  stableHeight={isCompact ? 42 : 46}
+                  debugId="shop-gallery.owner-menu.follow-shop"
+                  style={ownerMenuItemStyle(isCompact)}
                 >
-                  {inlineShopIcon("pen", "#F6D77A", isCompact ? 12 : 16)}
-                  <span>Edit shop</span>
-                </StableCtaLink>
-              ) : null
+                  {inlineShopIcon(shopFollowState.isFollowing ? "shield" : "user", "#F6D77A", isCompact ? 12 : 15)}
+                  <span>{shopFollowState.isFollowing ? "Following" : "Follow shop"}</span>
+                </StableButton>
+                {signedInOwnsShop ? (
+                  <>
+                    <StableCtaLink
+                      to={ownerShopEditPath}
+                      fullWidth
+                      stableHeight={isCompact ? 42 : 46}
+                      debugId="shop-gallery.owner.edit-shop"
+                      style={ownerMenuItemStyle(isCompact)}
+                    >
+                      {inlineShopIcon("pen", "#F6D77A", isCompact ? 12 : 15)}
+                      <span>Edit shop</span>
+                    </StableCtaLink>
+                    <StableButton
+                      type="button"
+                      onClick={() => void toggleShopVisibility()}
+                      disabled={shopVisibilitySaving}
+                      aria-pressed={shopVisibilityEnabled}
+                      aria-label={shopVisibilityEnabled ? "Hide public shop" : "Show public shop"}
+                      fullWidth
+                      stableHeight={isCompact ? 42 : 46}
+                      debugId="shop-gallery.owner.shop-settings"
+                      style={ownerMenuItemStyle(isCompact)}
+                    >
+                      {inlineShopIcon(shopVisibilityEnabled ? "eye" : "vault", "#F6D77A", isCompact ? 12 : 15)}
+                      <span>Shop settings</span>
+                    </StableButton>
+                  </>
+                ) : null}
+              </>
             }
             onImageError={(imageUrl) => {
               setBrokenShopHeroMediaUrls((current) => ({
@@ -8187,8 +8295,9 @@ export default function ShopGalleryPage() {
               <details
                 className="public-shop-options-panel"
                 data-public-shop-options="secondary"
+                aria-hidden="true"
                 style={{
-                  display: "grid",
+                  display: "none",
                   gridTemplateColumns: isCompact
                     ? shopOptionsOwner
                       ? "repeat(3, minmax(0, 1fr))"
@@ -8518,8 +8627,9 @@ export default function ShopGalleryPage() {
               </details>
               <div
                 className="public-shop-identity-grid"
+                aria-hidden="true"
                 style={{
-                  display: "grid",
+                  display: "none",
                   gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
                   gridColumn: "1 / -1",
                   gap: 0,
@@ -8641,13 +8751,14 @@ export default function ShopGalleryPage() {
           </div>
           <details
             className="public-shop-connect-panel"
-            open={!isCompact || shopVerificationOpen || ownerContactPanelOpen}
+            id="public-shop-connect-panel"
+            open={shopConnectOpen}
           >
             <StableDisclosureSummary
-              debugId="shop-gallery.connect.toggle"
+              debugId="shop-gallery.connect.panel-summary"
               stableHeight={isCompact ? 38 : 46}
               style={{
-                display: "flex",
+                display: "none",
                 minHeight: isCompact ? 38 : 46,
                 alignItems: "center",
                 justifyContent: "space-between",
@@ -10104,9 +10215,9 @@ export default function ShopGalleryPage() {
                         }}
                       >
                         {inlineShopIcon(
-                          spotlightCommercialAction.kind === "contact_advertiser"
-                            ? "phone"
-                            : "cart",
+                          spotlightCommercialAction.kind === "shop_now"
+                            ? "cart"
+                            : "phone",
                           "#FFFFFF",
                           isCompact ? 11 : 15
                         )}
@@ -10994,23 +11105,46 @@ export default function ShopGalleryPage() {
               overflow: "hidden",
               borderRadius: isCompact ? 18 : 24,
               padding: isCompact ? 10 : 16,
-              border: "1px solid rgba(212,175,55,0.62)",
-              background:
-                "radial-gradient(circle at 100% 0%, rgba(212,175,55,0.24) 0%, transparent 36%), linear-gradient(145deg, #061827 0%, #082A4C 58%, #031424 100%)",
+              border: "1px solid rgba(255,255,255,0.94)",
+              background: "linear-gradient(180deg, #F9FBFF 0%, #EEF4FC 100%)",
               boxShadow:
-                "0 18px 38px rgba(2,12,27,0.20), inset 0 1px 0 rgba(255,255,255,0.12)",
-              gridTemplateColumns: isCompact
-                ? "minmax(0, 1fr)"
-                : "minmax(260px, 0.9fr) minmax(0, 1.1fr)",
-              alignItems: "center",
-              gap: isCompact ? 10 : 16,
+                "0 18px 38px rgba(8,38,67,0.14), inset 0 1px 0 rgba(255,255,255,0.96)",
             }}
           >
-            <PrivateVaultEverydayItems
-              compact={isCompact}
-              style={isCompact ? { height: 82, aspectRatio: "auto" } : undefined}
-            />
-            <div style={{ minWidth: 0 }}>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: isCompact
+                  ? "minmax(0, 1fr)"
+                  : "minmax(240px, 0.86fr) minmax(0, 1.14fr)",
+                gap: isCompact ? 10 : 16,
+                alignItems: "stretch",
+              }}
+            >
+              <div
+                style={{
+                  minHeight: isCompact ? 214 : 286,
+                  borderRadius: isCompact ? 16 : 20,
+                  display: "grid",
+                  placeItems: "center",
+                  overflow: "hidden",
+                  background:
+                    "radial-gradient(circle at 50% 40%, rgba(41,135,255,0.34) 0%, rgba(10,37,67,0.96) 68%), linear-gradient(145deg, #071A2D 0%, #0B3155 100%)",
+                  border: "1px solid rgba(13,95,168,0.26)",
+                  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.20)",
+                }}
+              >
+                <GsnRealisticIcon
+                  name="vault-safe"
+                  size={isCompact ? 214 : 272}
+                  label="Private Vault"
+                  decorative={false}
+                  loading="eager"
+                  style={{ borderRadius: 0 }}
+                  imageStyle={{ objectFit: "contain" }}
+                />
+              </div>
+              <div style={{ minWidth: 0, display: "flex", flexDirection: "column" }}>
               <div
                 style={{
                   display: "flex",
@@ -11020,13 +11154,13 @@ export default function ShopGalleryPage() {
                   whiteSpace: "nowrap",
                 }}
               >
-                <span style={{ ...sectionLabel(), color: "#F6D77A" }}>
+                <span style={{ ...sectionLabel(), color: "#123B63" }}>
                   Private Vault
                 </span>
-                <span aria-hidden="true" style={{ color: "rgba(246,215,122,0.68)", fontSize: 10 }}>
+                <span aria-hidden="true" style={{ color: "#8AA2BA", fontSize: 10 }}>
                   |
                 </span>
-                <span style={{ color: "#D7E5F2", fontSize: isCompact ? 10.5 : 12, fontWeight: 760 }}>
+                <span style={{ color: "#526C84", fontSize: isCompact ? 10.5 : 12, fontWeight: 760 }}>
                   Owner invitation only.
                 </span>
                 {signedInOwnsShop ? (
@@ -11039,28 +11173,31 @@ export default function ShopGalleryPage() {
                     style={{
                       marginLeft: "auto",
                       flexShrink: 0,
-                    }}
-                  />
-                ) : null}
+                  }}
+                />
+              ) : null}
               </div>
               <div
                 style={{
                   marginTop: isCompact ? 4 : 8,
-                  color: "#FFFFFF",
+                  color: "#07172C",
                   fontSize: isCompact ? 14 : 23,
                   fontWeight: 950,
                   lineHeight: 1.15,
                   whiteSpace: isCompact ? "nowrap" : undefined,
                 }}
               >
-                Everyday items shared privately.
+                Secure business space for trade records, agreements and protected items.
+              </div>
+              <div style={{ marginTop: isCompact ? 8 : 12, color: "#587087", fontSize: isCompact ? 11.5 : 13, lineHeight: 1.45, fontWeight: 700 }}>
+                Open only with an owner-issued private invitation. GSN keeps access controlled and does not hold money.
               </div>
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: isCompact ? "minmax(0, 1fr) auto" : "repeat(2, minmax(0, 1fr))",
-                  gap: isCompact ? 6 : 8,
-                  marginTop: isCompact ? 7 : 16,
+                  gridTemplateColumns: isCompact ? "minmax(0, 1fr)" : "minmax(0, 1fr)",
+                  gap: 8,
+                  marginTop: isCompact ? 10 : 16,
                 }}
               >
                 <PrimaryButton
@@ -11070,16 +11207,19 @@ export default function ShopGalleryPage() {
                   debugId="shop-gallery.ask-vault-access"
                   style={{
                     ...primaryBtn(false),
-                    minHeight: isCompact ? 44 : 48,
-                    padding: isCompact ? "7px 11px" : "10px 14px",
-                    borderRadius: isCompact ? 14 : 999,
-                    fontSize: isCompact ? 11.5 : 14,
+                    minHeight: isCompact ? 46 : 52,
+                    padding: isCompact ? "8px 12px" : "10px 14px",
+                    borderRadius: 999,
+                    fontSize: isCompact ? 12 : 15,
                     whiteSpace: "nowrap",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                   }}
                 >
-                  Request access
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+                    {inlineShopIcon("vault", "#FFFFFF", isCompact ? 17 : 20)}
+                    Open Vault
+                  </span>
                 </PrimaryButton>
                 <SecondaryButton
                   onClick={copyVaultRequestLink}
@@ -11088,17 +11228,57 @@ export default function ShopGalleryPage() {
                   debugId="shop-gallery.copy-vault-request-link"
                   style={{
                     ...secondaryBtn(false),
-                    minHeight: isCompact ? 44 : 48,
-                    padding: isCompact ? "7px 10px" : "9px 12px",
-                    borderRadius: isCompact ? 14 : 999,
-                    fontSize: isCompact ? 11 : 14,
+                    minHeight: isCompact ? 34 : 38,
+                    padding: isCompact ? "5px 9px" : "6px 10px",
+                    borderRadius: 999,
+                    fontSize: isCompact ? 10.5 : 11.5,
+                    justifySelf: "start",
                     whiteSpace: "nowrap",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                   }}
                 >
-                  Copy request
+                  Copy access request
                 </SecondaryButton>
+              </div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                  gap: isCompact ? 6 : 8,
+                  marginTop: isCompact ? 10 : 14,
+                }}
+              >
+                {([
+                  ["trust-shield", "Secure"],
+                  ["records-folder", "Organised"],
+                  ["qr-record", "Traceable"],
+                ] as Array<[Gsn3DIconKey, string]>).map(([icon, label]) => (
+                  <div
+                    key={label}
+                    style={{
+                      minWidth: 0,
+                      minHeight: isCompact ? 68 : 78,
+                      display: "grid",
+                      justifyItems: "center",
+                      alignContent: "center",
+                      gap: 3,
+                      padding: isCompact ? "6px 4px" : "8px 6px",
+                      borderRadius: isCompact ? 13 : 16,
+                      background: "linear-gradient(180deg, #FFFFFF 0%, #F2F6FC 100%)",
+                      border: "1px solid rgba(13,95,168,0.10)",
+                      boxShadow: "0 8px 16px rgba(8,38,67,0.10), inset 0 1px 0 rgba(255,255,255,0.94)",
+                      color: "#07172C",
+                      fontSize: isCompact ? 10 : 12,
+                      fontWeight: 900,
+                      textAlign: "center",
+                    }}
+                  >
+                    <GsnRealisticIcon name={icon} size={isCompact ? 24 : 30} decorative />
+                    <span>{label}</span>
+                  </div>
+                ))}
+              </div>
               </div>
             </div>
           </section>

@@ -76,6 +76,7 @@ from app.schemas.marketplace_requests import (
     MarketplaceRequestCreate,
     MarketplaceRequestOut,
     MarketplaceRequestUpdateStatus,
+    MarketplaceSpotlightShopNowCreate,
     SupplyDemandMatchesOut,
 )
 
@@ -1141,6 +1142,134 @@ def create_marketplace_product_enquiry(
     return _to_out(db, row, current_user, current_user_id=int(current_user.id))
 
 
+@router.post("/spotlight-shop-now", response_model=MarketplaceRequestOut)
+def create_marketplace_spotlight_shop_now(
+    payload: MarketplaceSpotlightShopNowCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    broadcast = db.get(MarketplaceBroadcast, int(payload.broadcast_id))
+    if not broadcast:
+        raise HTTPException(status_code=404, detail="The displayed Spotlight is no longer available")
+
+    campaign_id = int(getattr(broadcast, "spotlight_campaign_id", 0) or 0)
+    if payload.campaign_id is not None and int(payload.campaign_id) != campaign_id:
+        raise HTTPException(status_code=409, detail="The displayed Spotlight has changed")
+    if getattr(broadcast, "expires_at", None) and broadcast.expires_at <= _now_utc():
+        raise HTTPException(status_code=410, detail="This Spotlight has ended")
+
+    owner = db.get(User, int(getattr(broadcast, "author_user_id", 0) or 0))
+    if not owner or not _safe_text(getattr(owner, "gmfn_id", None)):
+        raise HTTPException(status_code=404, detail="The Spotlight owner is not available")
+    if int(owner.id) == int(current_user.id):
+        raise HTTPException(status_code=400, detail="You cannot open a Shop now conversation with yourself")
+
+    request_clan_id = _require_request_clan(
+        db,
+        current_user_id=int(current_user.id),
+        requested_clan_id=int(getattr(broadcast, "clan_id", 0) or 0),
+    )
+    require_domain_demand_box_enabled(db, clan_id=request_clan_id)
+
+    client_request_id = payload.client_request_id.strip()
+    existing = (
+        db.query(MarketplaceRequest)
+        .filter(
+            MarketplaceRequest.user_id == int(current_user.id),
+            MarketplaceRequest.client_request_id == client_request_id,
+        )
+        .first()
+    )
+    if existing:
+        if int(getattr(existing, "direct_recipient_user_id", 0) or 0) != int(owner.id):
+            raise HTTPException(status_code=409, detail="This Shop now request key is already in use")
+        return _to_out(db, existing, current_user, current_user_id=int(current_user.id))
+
+    _cleanup_expired_requests(db)
+    if _recent_open_request_count(db, current_user.id) >= MAX_REQUESTS_PER_USER_24H:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"You already have {MAX_REQUESTS_PER_USER_24H} active DemandBox requests in 24 hours. "
+                "Close one or wait before opening another conversation."
+            ),
+        )
+
+    media_title = (
+        _safe_text(getattr(broadcast, "message", None)) or "the Spotlight media"
+    )[:160]
+    owner_handle = _safe_text(getattr(owner, "gmfn_id", None))
+    demand = MarketplaceRequest(
+        clan_id=request_clan_id,
+        user_id=int(current_user.id),
+        client_request_id=client_request_id,
+        conversation_kind="demand",
+        direct_recipient_user_id=int(owner.id),
+        show_sender_photo=False,
+        title=f"Shop now: {media_title}"[:180],
+        description=_stored_description(
+            "I want to discuss the Spotlight media currently shown. "
+            "Please confirm availability, price and next steps. "
+            f"Spotlight owner: @{owner_handle}. "
+            "This starts a protected conversation; no agreement or payment has been made.",
+            VISIBILITY_SCOPE_PROTECTED_TARGET,
+        ),
+        visibility_scope=VISIBILITY_SCOPE_PROTECTED_TARGET,
+        category="spotlight",
+        urgency="medium",
+        status="open",
+        created_at=_now_utc(),
+        expires_at=_now_utc() + timedelta(hours=48),
+    )
+    db.add(demand)
+    db.flush()
+    db.add(
+        MarketplaceRequestActivity(
+            marketplace_request_id=int(demand.id),
+            actor_user_id=int(current_user.id),
+            event_type="spotlight_shop_now_created",
+            detail=(
+                "spotlight_shop_now:v1:"
+                + json.dumps(
+                    {
+                        "broadcast_id": int(broadcast.id),
+                        "campaign_id": campaign_id or None,
+                        "owner_user_id": int(owner.id),
+                    },
+                    separators=(",", ":"),
+                )
+            ),
+        )
+    )
+    _ensure_product_transaction_private_thread(
+        db,
+        demand=demand,
+        buyer=current_user,
+        seller=owner,
+        initial_text=(
+            "I selected Shop now from the Spotlight currently showing. "
+            "Please confirm availability, price and next steps. "
+            "No agreement or payment has been made yet."
+        ),
+        activity_detail="Buyer opened a protected conversation from the currently displayed Spotlight.",
+        notification_title="New Spotlight Shop now request",
+        notification_message=(
+            f"{_public_requester_display_name(current_user)} opened a protected conversation "
+            f"from your Spotlight: '{media_title}'."
+        ),
+        notification_action_label="Open Shop now request",
+        notification_action_url=_request_action_url(
+            demand,
+            queue="tagged",
+            focus_conversation=True,
+        ),
+        client_response_id=f"spotlight-shop-now-open-{int(broadcast.id)}",
+    )
+    db.commit()
+    db.refresh(demand)
+    return _to_out(db, demand, current_user, current_user_id=int(current_user.id))
+
+
 @router.post("/product-purchase-intentions", response_model=MarketplaceRequestOut)
 def create_marketplace_purchase_intention(
     payload: MarketplacePurchaseIntentionCreate,
@@ -1609,11 +1738,16 @@ def list_marketplace_requests(
                 current_user_id=current_user.id,
                 clan_id=clan_id,
             )
-            if not visible_user_ids:
-                return []
+            visible_request_filters = [
+                MarketplaceRequest.direct_recipient_user_id == current_user.id,
+            ]
+            if visible_user_ids:
+                visible_request_filters.append(
+                    MarketplaceRequest.user_id.in_(visible_user_ids)
+                )
             q = q.filter(
                 MarketplaceRequest.clan_id == int(clan_id),
-                MarketplaceRequest.user_id.in_(visible_user_ids),
+                or_(*visible_request_filters),
             )
         else:
             visible_clan_ids = _active_clan_ids_for_user(db, int(current_user.id))
@@ -1622,7 +1756,10 @@ def list_marketplace_requests(
                 current_user_id=current_user.id,
                 clan_id=None,
             )
-            visibility_filters = [MarketplaceRequest.user_id == current_user.id]
+            visibility_filters = [
+                MarketplaceRequest.user_id == current_user.id,
+                MarketplaceRequest.direct_recipient_user_id == current_user.id,
+            ]
             if visible_clan_ids:
                 visibility_filters.append(
                     MarketplaceRequest.clan_id.in_(visible_clan_ids)
@@ -2021,11 +2158,16 @@ def get_marketplace_request(
             current_user_id=current_user.id,
             clan_id=clan_id,
         )
-        if not visible_user_ids:
-            raise HTTPException(status_code=404, detail="Request not found")
+        visible_request_filters = [
+            MarketplaceRequest.direct_recipient_user_id == current_user.id,
+        ]
+        if visible_user_ids:
+            visible_request_filters.append(
+                MarketplaceRequest.user_id.in_(visible_user_ids)
+            )
         q = q.filter(
             MarketplaceRequest.clan_id == int(clan_id),
-            MarketplaceRequest.user_id.in_(visible_user_ids),
+            or_(*visible_request_filters),
         )
     else:
         visible_clan_ids = _active_clan_ids_for_user(db, int(current_user.id))
@@ -2034,7 +2176,10 @@ def get_marketplace_request(
             current_user_id=current_user.id,
             clan_id=None,
         )
-        visibility_filters = [MarketplaceRequest.user_id == current_user.id]
+        visibility_filters = [
+            MarketplaceRequest.user_id == current_user.id,
+            MarketplaceRequest.direct_recipient_user_id == current_user.id,
+        ]
         if visible_clan_ids:
             visibility_filters.append(MarketplaceRequest.clan_id.in_(visible_clan_ids))
         if visible_user_ids:

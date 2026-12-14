@@ -191,6 +191,8 @@ def request_visible_to_user(
 ) -> bool:
     if int(row.user_id) == int(current_user_id):
         return True
+    if int(getattr(row, "direct_recipient_user_id", 0) or 0) == int(current_user_id):
+        return True
     if not is_protected_target_request(row):
         return True
     if visibility_context is not None:
@@ -210,6 +212,7 @@ def request_visibility_query_clause(*, current_user: User):
     gmfn_id = _safe_text(getattr(current_user, "gmfn_id", None))
     filters = [
         MarketplaceRequest.user_id == user_id,
+        MarketplaceRequest.direct_recipient_user_id == user_id,
         MarketplaceRequest.description.is_(None),
         ~MarketplaceRequest.description.contains(PROTECTED_TARGET_MARKER),
     ]

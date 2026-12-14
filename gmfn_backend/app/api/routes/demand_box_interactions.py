@@ -114,6 +114,8 @@ def _require_request_access(
         return row
     if int(row.user_id) == int(current_user.id):
         return row
+    if int(getattr(row, "direct_recipient_user_id", 0) or 0) == int(current_user.id):
+        return row
     if not _active_member(
         db,
         user_id=int(current_user.id),

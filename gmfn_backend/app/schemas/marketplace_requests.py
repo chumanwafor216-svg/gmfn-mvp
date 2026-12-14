@@ -200,6 +200,22 @@ class MarketplaceProductEnquiryCreate(BaseModel):
         return _reject_non_text_value(value, info.field_name)
 
 
+class MarketplaceSpotlightShopNowCreate(BaseModel):
+    broadcast_id: int = Field(..., ge=1)
+    campaign_id: Optional[int] = Field(default=None, ge=1)
+    client_request_id: str = Field(..., min_length=8, max_length=80)
+
+    @field_validator("broadcast_id", "campaign_id", mode="before")
+    @classmethod
+    def _reject_malformed_integer_controls(cls, value: Any, info: Any) -> Any:
+        return _reject_bool_integer(value, info.field_name)
+
+    @field_validator("client_request_id", mode="before")
+    @classmethod
+    def _reject_non_text_controls(cls, value: Any, info: Any) -> Any:
+        return _reject_non_text_value(value, info.field_name)
+
+
 class MarketplacePurchaseIntentionCreate(BaseModel):
     product_id: int = Field(..., ge=1)
     shop_id: int = Field(..., ge=1)

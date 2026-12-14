@@ -8,12 +8,16 @@ export const GSN_SHOP_ENTRANCE_POSTER =
 type GsnShopEntranceAnimationProps = {
   compact?: boolean;
   fit?: "contain" | "cover";
+  objectPosition?: string;
+  posterOnly?: boolean;
   style?: React.CSSProperties;
 };
 
 export default function GsnShopEntranceAnimation({
   compact = false,
   fit = "contain",
+  objectPosition = "center 22%",
+  posterOnly = false,
   style,
 }: GsnShopEntranceAnimationProps) {
   const loopCoverRef = React.useRef<HTMLImageElement | null>(null);
@@ -30,6 +34,7 @@ export default function GsnShopEntranceAnimation({
   }, []);
 
   const hideLoopCover = React.useCallback(() => {
+    if (posterOnly) return;
     if (hideLoopCoverFrameRef.current !== null) {
       window.cancelAnimationFrame(hideLoopCoverFrameRef.current);
     }
@@ -41,7 +46,7 @@ export default function GsnShopEntranceAnimation({
         }
       });
     });
-  }, []);
+  }, [posterOnly]);
 
   React.useEffect(
     () => () => {
@@ -70,13 +75,12 @@ export default function GsnShopEntranceAnimation({
         aria-hidden="true"
         style={{
           position: "absolute",
-          inset: -18,
+          inset: 0,
           backgroundImage: `linear-gradient(180deg, rgba(4,20,37,0.30), rgba(4,20,37,0.62)), url(${GSN_SHOP_ENTRANCE_POSTER})`,
-          backgroundPosition: "center",
+          backgroundPosition: objectPosition,
           backgroundSize: "cover",
-          filter: "blur(16px) saturate(0.88)",
-          opacity: 0.62,
-          transform: "scale(1.08)",
+          filter: "contrast(1.06) saturate(1.08)",
+          opacity: 0.9,
         }}
       />
       <video
@@ -102,7 +106,9 @@ export default function GsnShopEntranceAnimation({
           width: "100%",
           height: "100%",
           objectFit: fit,
-          objectPosition: "center",
+          objectPosition,
+          filter: "contrast(1.06) saturate(1.08)",
+          opacity: posterOnly ? 0 : 1,
         }}
       >
         <source src={GSN_SHOP_ENTRANCE_VIDEO} type="video/mp4" />
@@ -122,8 +128,9 @@ export default function GsnShopEntranceAnimation({
           width: "100%",
           height: "100%",
           objectFit: fit,
-          objectPosition: "center",
-          opacity: 0,
+          objectPosition,
+          opacity: posterOnly ? 1 : 0,
+          filter: "contrast(1.06) saturate(1.08)",
           pointerEvents: "none",
           userSelect: "none",
           background: "#041425",
@@ -137,7 +144,7 @@ export default function GsnShopEntranceAnimation({
           inset: 0,
           pointerEvents: "none",
           background:
-            "linear-gradient(180deg, rgba(2,14,28,0.06) 0%, rgba(2,14,28,0.02) 54%, rgba(2,14,28,0.36) 100%)",
+            "linear-gradient(180deg, rgba(2,14,28,0.03) 0%, rgba(2,14,28,0.01) 60%, rgba(2,14,28,0.12) 100%)",
         }}
       />
     </div>

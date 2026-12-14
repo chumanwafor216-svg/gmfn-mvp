@@ -13,7 +13,8 @@ type PublicShopPhotoHeroProps = {
   gmfnId?: string;
   communityName?: string;
   showIdentityMeta?: boolean;
-  ownerAction?: React.ReactNode;
+  ownerMenu?: React.ReactNode;
+  connectAction?: React.ReactNode;
   onImageError?: (imageUrl: string) => void;
 };
 
@@ -26,7 +27,8 @@ export default function PublicShopPhotoHero({
   gmfnId,
   communityName,
   showIdentityMeta = false,
-  ownerAction,
+  ownerMenu,
+  connectAction,
 }: PublicShopPhotoHeroProps) {
   return (
     <section
@@ -53,7 +55,12 @@ export default function PublicShopPhotoHero({
         data-previous-shop-hero-source={source.kind}
         style={{ position: "absolute", inset: 0 }}
       >
-        <GsnShopEntranceAnimation compact={compact} fit="cover" />
+        <GsnShopEntranceAnimation
+          compact={compact}
+          fit="cover"
+          objectPosition={compact ? "center 18%" : "center 24%"}
+          posterOnly
+        />
       </div>
 
       <div
@@ -62,7 +69,7 @@ export default function PublicShopPhotoHero({
           position: "absolute",
           inset: 0,
           background:
-            "linear-gradient(180deg, rgba(2,16,31,0.02) 0%, rgba(2,16,31,0.02) 48%, rgba(2,16,31,0.18) 70%, rgba(2,16,31,0.72) 100%)",
+            "linear-gradient(180deg, rgba(2,16,31,0.02) 0%, rgba(2,16,31,0.01) 60%, rgba(2,16,31,0.10) 82%, rgba(2,16,31,0.35) 100%)",
           pointerEvents: "none",
         }}
       />
@@ -82,9 +89,11 @@ export default function PublicShopPhotoHero({
             display: "flex",
             alignItems: "center",
             gap: compact ? 9 : 12,
-            width: "fit-content",
+            width: "100%",
+            justifyContent: "space-between",
           }}
         >
+          <div style={{ display: "flex", alignItems: "center", gap: compact ? 9 : 12 }}>
           <span
             aria-hidden="true"
             style={{
@@ -124,6 +133,58 @@ export default function PublicShopPhotoHero({
               Global Support Network
             </span>
           </span>
+          </div>
+          {ownerMenu ? (
+            <details
+              className="public-shop-owner-menu"
+              style={{ position: "relative", marginLeft: "auto" }}
+            >
+              <summary
+                className="public-shop-owner-menu-summary"
+                aria-label="Open shop owner controls"
+                style={{
+                  width: compact ? 42 : 48,
+                  height: compact ? 42 : 48,
+                  display: "grid",
+                  placeItems: "center",
+                  borderRadius: "50%",
+                  color: "#FFFFFF",
+                  background: "rgba(3,20,36,0.78)",
+                  border: "1px solid rgba(255,255,255,0.42)",
+                  boxShadow: "0 8px 18px rgba(0,0,0,0.24)",
+                  cursor: "pointer",
+                  listStyle: "none",
+                  fontSize: compact ? 15 : 18,
+                  fontWeight: 950,
+                  letterSpacing: 2,
+                  lineHeight: 1,
+                }}
+              >
+                <span aria-hidden="true">...</span>
+              </summary>
+              <div
+                role="menu"
+                aria-label="Shop owner controls"
+                style={{
+                  position: "absolute",
+                  top: "calc(100% + 8px)",
+                  right: 0,
+                  zIndex: 20,
+                  width: compact ? "min(260px, calc(100vw - 32px))" : 300,
+                  display: "grid",
+                  gap: 7,
+                  padding: 9,
+                  borderRadius: 18,
+                  background:
+                    "linear-gradient(145deg, rgba(6,24,39,0.98) 0%, rgba(8,46,79,0.98) 68%, rgba(24,31,80,0.98) 100%)",
+                  border: "1px solid rgba(83,177,255,0.72)",
+                  boxShadow: "0 18px 36px rgba(0,0,0,0.34)",
+                }}
+              >
+                {ownerMenu}
+              </div>
+            </details>
+          ) : null}
         </div>
 
         <div
@@ -136,8 +197,7 @@ export default function PublicShopPhotoHero({
             maxWidth: "none",
             padding: compact ? "24px 10px 9px" : "46px 14px 13px",
             borderRadius: 0,
-            background:
-              "linear-gradient(180deg, rgba(3,20,36,0) 0%, rgba(3,20,36,0.25) 38%, rgba(2,12,27,0.76) 100%)",
+            background: "transparent",
             border: 0,
             boxShadow: "none",
           }}
@@ -160,7 +220,7 @@ export default function PublicShopPhotoHero({
             {shopName}
           </h1>
 
-          {compact && (gmfnId || communityName) ? (
+          {gmfnId || communityName ? (
             <div
               data-public-shop-identity-meta="true"
               style={{
@@ -169,7 +229,7 @@ export default function PublicShopPhotoHero({
                 gap: 5,
                 alignItems: "center",
                 color: "rgba(255,255,255,0.9)",
-                fontSize: 9.5,
+                fontSize: compact ? 9.5 : 12,
                 fontWeight: 800,
                 textShadow: "0 2px 6px rgba(0,0,0,0.58)",
               }}
@@ -209,42 +269,6 @@ export default function PublicShopPhotoHero({
               paddingTop: compact ? 0 : 2,
             }}
           >
-            <div
-              style={{
-                width: compact ? "auto" : "fit-content",
-                minWidth: 0,
-                maxWidth: compact ? "none" : 280,
-                flex: compact ? "1 1 0" : undefined,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: compact ? 4 : 8,
-                minHeight: compact ? 30 : 38,
-                padding: compact ? "5px" : "7px 12px",
-                borderRadius: compact ? 11 : 14,
-                color: "#07172C",
-                background: "rgba(255,218,112,0.78)",
-                border: "1px solid rgba(255,240,190,0.54)",
-                boxShadow: "0 7px 16px rgba(0,0,0,0.14)",
-                fontSize: compact ? 9.6 : 14,
-                fontWeight: 950,
-              }}
-            >
-              <GsnRealisticIcon
-                name="shop-storefront"
-                size={compact ? 16 : 22}
-                decorative
-              />
-              <span
-                data-public-shop-category-text="true"
-                style={{
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {category}
-              </span>
-            </div>
             {showIdentityMeta && gmfnId ? (
               <span style={metaPillStyle(compact)}>
                 <GsnRealisticIcon name="identity-card" size={compact ? 18 : 22} decorative />
@@ -257,7 +281,9 @@ export default function PublicShopPhotoHero({
                 <span>{communityName}</span>
               </span>
             ) : null}
-            {ownerAction}
+            {connectAction ? (
+              <div style={{ marginLeft: "auto", flex: "0 0 auto" }}>{connectAction}</div>
+            ) : null}
           </div>
         </div>
       </div>

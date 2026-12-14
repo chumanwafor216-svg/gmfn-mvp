@@ -1,3 +1,26 @@
+## 2026-12-14 - Vault and recorded-stream protected conversation review
+
+- The requested Spotlight-style protected conversation behavior is already present for Vault: the exact opened Vault offer uses `Request to buy` or `Request quote`, preserves the signed-link continuation, revalidates the buyer-bound proof immediately before `Confirm request`, reuses the existing protected Demand Box request/thread, and attributes the request to `vault`.
+- Recorded product streams are already restricted to the existing protected Demand Box conversation. The backend permits only the buyer and seller to request, submit, decide, play, or download an inspection recording; the frontend exposes the panel only inside that conversation. No public or duplicate stream/chat entry point was added.
+- Renaming the approved Vault actions to a generic `Shop now` would hide the required priced/unpriced distinction and risk implying an immediate purchase, so the existing truthful labels and confirmation gate were preserved.
+- Focused Vault integrity and private-vault visual-language audits passed. No deployment performed.
+
+## 2026-12-14 - Spotlight Shop now protected conversation handoff
+- Replaced the non-product/GSN House Spotlight `Contact advertiser` WhatsApp action with `Shop now`.
+- The action validates the exact displayed Spotlight broadcast server-side, resolves its actual media author, creates an idempotent protected Demand Box request, adds the opening buyer message, notifies the owner, and opens the focused conversation.
+- Linked product Spotlight purchase/request actions remain on their existing protected commercial paths; no agreement, payment, or Protected Trade Record is created merely by opening Shop now.
+- No deployment performed.
+
+## 2026-12-14 - Matched Spotlight and Vault to the cleaned Shop presentation
+- Removed inherited neon outlines and pseudo-rings from Spotlight and Vault panels and their action controls.
+- Preserved existing Spotlight media controls, commercial actions, Vault protection, request/copy actions, routes and permissions.
+- No deployment performed.
+
+## 2026-12-14 - Removed shared neon action outline from Shop Diary tabs
+- Disabled the shared `data-gmfn-action-root` outline and pseudo-ring only for the Shop, Spotlight and Vault tabs.
+- Removed the responsive active-tab shadow while preserving tab backgrounds, active state, swiping and direct navigation.
+- No deployment performed.
+
 ## 2026-12-14 - Shop Diary horizontal environment navigation recovery
 
 - Recovered the preserved uncommitted candidate from `codex/asp-release-candidate-20261213-r1`: the existing Public Shop now uses one shared Shop Diary environment selector for Shop, Spotlight, and Vault. Products & Services remains the default environment; the existing signboard stays outside the environment panels and therefore remains shared; direct tab selection, hash deep links, horizontal touch swipes, vertical-scroll stability, and no viewport overflow are covered.
@@ -9719,3 +9742,79 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Validation for this batch: frontend production build passed; focused backend withdrawal/protected-trade/ASP-01 tests passed (`21 passed`); targeted backend compile passed; `git diff --check` passed. Direct Node audit/lint execution remains blocked by the Windows sandbox `EPERM` realpath restriction, not by a reported source failure.
 - ASP-01 implementation remains present and structurally validated: OAuth/token protection, Facebook Page and LinkedIn Organization paths, per-destination attempts, idempotency, readback, schedules, pause/revoke, and default-disabled automation are reused. No genuine provider connection, post ID, permalink, independent confirmation, or production automation enablement has been established.
 - GitHub authentication is not currently usable despite the earlier reported authorization: `gh auth status` reports the stored token invalid, refresh requires browser device approval, and secret access returns HTTP 401. Therefore this batch has not been pushed, merged, dispatched to Render, or externally published. The deployed Shop Diary presentation remains the previously verified frontend release at `1764c58`; this Bank Details correction is not deployed.
+
+## 2026-12-14 - Local Shop Diary owner overflow presentation correction
+
+- Moved owner-only `Shop analytics`, `Edit shop`, and `Shop settings` controls out of the public Shop Diary signboard action row and into a compact three-dot overflow menu. Visitors retain the customer-facing shop surface without those controls; the owner menu is rendered only when the signed-in identity owns the shop.
+- Preserved the existing analytics and edit destinations. Preserved the existing `showShopPublic` visibility setting and API update path by moving its toggle into the owner-only `Shop settings` menu action rather than deleting or duplicating the setting.
+- Corrected the signboard layout so the GSN mark and brand label remain grouped while the owner menu is aligned independently. No Shop, Spotlight, Vault, commercial, or protected-content behavior was rebuilt.
+- Local validation: frontend production build passed twice; local/LAN preview route returned HTTP 200; `git diff --check` passed. The existing source-inventory audit still reports expected baseline mismatches because it encodes the previous owner-control placement and must be re-baselined only after visual acceptance.
+- This correction remains uncommitted, unpushed, unmerged, and undeployed by explicit instruction. Local preview routes: `http://localhost:5173/shop/GMFN-U-63655DE6` and `http://192.168.1.11:5173/shop/GMFN-U-63655DE6`.
+
+## 2026-12-14 - Local preview data parity correction
+
+- The laptop and Render appeared different because the local Vite preview was sending browser requests directly to `https://gmfn-api.onrender.com`; the API correctly rejected the local origin through CORS, so the laptop was rendering the disconnected/fallback state rather than the live shop record.
+- Added the minimal development-only `GSN_VITE_DEV_PROXY_TARGET` override in `frontend/vite.config.ts`. The default remains the existing local backend `http://127.0.0.1:8012`; the override lets the local Vite proxy target the read-only Render API while the browser calls same-origin `/api`.
+- Restarted the local preview with the override and verified a 390px phone viewport renders `GMFN-U-63655DE6`, the shop name, Products & Services, Spotlight, and Vault with no browser console errors. This changes local development transport only and does not deploy or alter Render.
+
+## 2026-12-14 - Billboard identity presentation correction
+
+- Removed the visible legacy Public Shop identity strip that showed `Homeland` / `Marketplace` and a separate GSN ID card. The old markup remains non-rendering for compatibility with the existing layout contract; it has zero layout bounds and is not available to visitors.
+- The authoritative GSN ID now appears on the blue Billboard hero for both compact phone and wider laptop layouts. The hero no longer presents the unrelated Homeland/community metadata in that identity line.
+- Local 390px DOM acceptance confirms `GSN ID: GMFN-U-63655DE6` is visible on the Billboard, the legacy identity grid is `display: none`, no visible Homeland identity row remains, and there are no browser console errors. Final frontend build passed.
+- No commit, push, merge, Render deployment, or production data change was performed.
+## 2026-12-14 - Billboard owner menu and visitor actions
+
+- Updated the local Shop Diary Billboard to keep the shared GSN hero and GSN ID while removing the visible legacy identity/category presentation from the public surface.
+- Replaced the yellow `General merchandise` pill with the existing transparent `shop-storefront` 3D icon.
+- The Billboard overflow menu now exposes owner actions in the requested order: `Shop analytics`, `Follow shop`, `Edit shop`, and `Shop settings`; visitors receive `Follow shop` without owner-only controls.
+- Kept visitor actions visible outside the menu: `Share`, `Copy link`, `Verify`, and `WhatsApp`. Existing handlers, Vault protection, and commercial routes remain reused.
+- Local 390px phone check passed with live shop data, GSN ID, visible visitor action row, no legacy `General merchandise`/`Homeland` text, hidden disclosure summary, and no browser errors.
+- `npm.cmd run build` passed. Changes remain local in the isolated recovery worktree; no commit, push, merge, Render deployment, or external publication was performed.
+## 2026-12-14 - Compact Billboard Connect control
+
+- Replaced the four visible Billboard actions with one compact, right-aligned `Connect` button.
+- The existing `Share`, `Copy link`, `Verify`, and `WhatsApp` handlers remain inside the Connect panel and open only after the visitor selects Connect.
+- Kept the GSN logo and Billboard GSN ID; removed the small storefront/category icon from the Billboard as requested.
+- Local-only change; no deployment or external publication.
+## 2026-12-14 - Billboard clarity and interior crop
+
+- Removed the explicit 16px blur from the approved Billboard poster fallback and applied a restrained contrast/saturation lift to the poster/video layers.
+- Shifted the approved entrance artwork toward the upper signage/interior area so the compact hero reads less like a door/frontage view.
+- The repository has no approved interior-shop artwork beyond the existing entrance poster/video; an exact interior replacement still requires a new approved image asset.
+- TypeScript validation and `git diff --check` passed after the correction. No deployment was performed.
+## 2026-12-14 - Poster-only local clarity pass
+
+- The local Billboard now holds the approved still poster over the moving MP4 so the soft video frame cannot make the shop surface look cloudy during review.
+- The MP4 remains preserved and can be restored when a genuinely sharp interior-shop asset is approved.
+- The current repository artwork is still an entrance image; this improves clarity but does not create the exact no-door interior reference.
+- TypeScript validation passed. No deployment was performed.
+## 2026-12-14 - Transparent Billboard identity overlay
+
+- Removed the dark background band behind the community name and GSN ID on the Billboard.
+- Reduced the remaining hero bottom shading so the shop artwork remains visible and less clouded behind the identity text.
+- TypeScript and diff validation passed. No deployment was performed.
+## 2026-12-14 - Simplified Shop Diary tab rings
+
+- Reduced the neon treatment around Shop, Spotlight, and Vault navigation buttons to one ring per button.
+- Disabled the shared action pseudo-rings only for this tab group; navigation, active state, and swipe behavior are unchanged.
+- No deployment was performed.
+## 2026-12-14 - Removed Shop Diary tab rings
+
+- Removed the neon borders and glow shadows from the Shop, Spotlight, and Vault navigation buttons.
+- Removed the surrounding neon border/shadow from their navigation container.
+- Preserved tab selection, labels, spacing, swipe behavior, and navigation.
+- No deployment was performed.
+## 2026-12-14 - Removed responsive tab container ring
+
+- Removed the remaining mobile responsive border and shadow around the Shop Diary tab container.
+- Shop, Spotlight, and Vault now have no neon rings in either desktop or compact layouts.
+- No deployment was performed.
+
+## 2026-12-14 - Local Public Shop Vault standard screen
+
+- Replaced the public Shop Diary Vault presentation with the supplied standard screen direction: a clean light Vault panel, existing 3D safe visual, `Private Vault` identity, controlled-access explanation, one clear `Open Vault` action, secondary `Copy access request`, and compact `Secure`, `Organised`, and `Traceable` trust tiles.
+- Reused the existing public owner-invitation/copy handlers and preserved the separate owner `Open Vault Control` shortcut. The public `Open Vault` action still requests an owner-issued private invitation; it does not expose Vault content or bypass the protected private access flow.
+- Updated the Public Shop Vault screen specification and its focused visual-language audit. Vault Control's existing everyday-item management workflow remains unchanged.
+- Validation passed in the isolated worktree: Vault access-integrity audit, Private Vault visual-language audit, targeted backend compilation, frontend TypeScript/Vite production build, and `git diff --check`.
+- No commit, push, merge, Render deployment, or external publication was performed. Local preview remains `http://localhost:5173/shop/GMFN-U-63655DE6`.

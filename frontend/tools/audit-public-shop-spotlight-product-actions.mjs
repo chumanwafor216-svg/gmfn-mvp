@@ -75,8 +75,8 @@ requirePattern(
   "The principal commercial action must create a source-attributed structured purchase intention."
 );
 requirePattern(
-  /const spotlightCommercialAction = useMemo\(\(\) => \{[\s\S]*?label: hasPrice \? "Request to buy" : "Request quote"[\s\S]*?kind: "contact_advertiser"[\s\S]*?label: "Contact advertiser"[\s\S]*?kind: "visit_shop"[\s\S]*?label: "View shop"[\s\S]*?kind: "unavailable"/,
-  "Spotlight must distinguish a product request, a verified Shop, a GSN House advertiser phone, and an advert with no destination."
+  /const spotlightCommercialAction = useMemo\(\(\) => \{[\s\S]*?label: hasPrice \? "Request to buy" : "Request quote"[\s\S]*?if \(spotlightIsGsnHouse\)[\s\S]*?spotlightHasShopNowOwner[\s\S]*?kind: "shop_now"[\s\S]*?label: "Shop now"[\s\S]*?kind: "visit_shop"[\s\S]*?label: "View shop"[\s\S]*?kind: "unavailable"/,
+  "Spotlight must distinguish a product request, a verified Shop, a protected GSN House Shop now action, and an advert with no destination."
 );
 requirePattern(
   /data-spotlight-primary-action="follow-shop"[\s\S]*?data-spotlight-primary-action=\{[\s\S]*?spotlightCommercialAction\.intentType/,
@@ -139,8 +139,8 @@ requirePattern(
   "Advert owners must receive tracked ordinary Share and the existing management shortcut instead of self-purchase controls."
 );
 requirePattern(
-  /spotlightIsGsnHouse[\s\S]*?spotlightAdvertiserCallUrl[\s\S]*?This GSN House advert is not attached to a GSN Shop[\s\S]*?window\.location\.assign\(spotlightAdvertiserCallUrl\)/,
-  "GSN House must use its explicit advertiser phone and must never be redirected to a synthetic Shop."
+  /spotlightIsGsnHouse[\s\S]*?ownerGmfnId = firstMeaningful\(miniSpotlight\?\.authorGmfnId\)[\s\S]*?createMarketplaceSpotlightShopNow\(\{[\s\S]*?broadcast_id: broadcastId[\s\S]*?originPath: publicShopReturnPath/,
+  "GSN House must use the exact Spotlight owner and broadcast to open protected Shop now, not a synthetic Shop or external phone path."
 );
 requirePattern(
   /sourceClanName/,
