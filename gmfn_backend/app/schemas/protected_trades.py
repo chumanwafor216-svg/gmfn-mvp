@@ -178,6 +178,10 @@ class ProtectedTradePaymentReferenceOut(BaseModel):
     account_number: str
     bank_name: str
     sort_code: Optional[str] = None
+    routing_number: Optional[str] = None
+    iban: Optional[str] = None
+    swift_bic: Optional[str] = None
+    country: Optional[str] = None
     direct_to_seller: bool = True
     automatic_bank_reconciliation: bool = False
     boundary_note: str

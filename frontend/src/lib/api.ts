@@ -3036,8 +3036,11 @@ function normalizeWithdrawalDestinationPayload(payload: {
   account_number?: string | null;
   sort_code?: string | null;
   bank_sort_code?: string | null;
-  phone_number?: string | null;
+  routing_number?: string | null;
+  iban?: string | null;
+  swift_bic?: string | null;
   country?: string | null;
+  phone_number?: string | null;
   currency?: string | null;
   note?: string | null;
 }): Record<string, any> {
@@ -3051,6 +3054,9 @@ function normalizeWithdrawalDestinationPayload(payload: {
   const sortCode = String(
     payload?.sort_code || payload?.bank_sort_code || ""
   ).trim();
+  const routingNumber = String(payload?.routing_number || "").trim();
+  const iban = String(payload?.iban || "").trim();
+  const swiftBic = String(payload?.swift_bic || "").trim();
   const phoneNumber = String(payload?.phone_number || "").trim();
   const country = String(payload?.country || "").trim();
   const currency = String(payload?.currency || "").trim().toUpperCase();
@@ -3084,6 +3090,10 @@ function normalizeWithdrawalDestinationPayload(payload: {
     cleaned.sort_code = sortCode;
     cleaned.bank_sort_code = sortCode;
   }
+
+  if (routingNumber) cleaned.routing_number = routingNumber;
+  if (iban) cleaned.iban = iban;
+  if (swiftBic) cleaned.swift_bic = swiftBic;
 
   if (phoneNumber) {
     cleaned.phone_number = phoneNumber;
@@ -3143,6 +3153,9 @@ export async function saveWithdrawalDestination(payload: {
   account_number?: string | null;
   sort_code?: string | null;
   bank_sort_code?: string | null;
+  routing_number?: string | null;
+  iban?: string | null;
+  swift_bic?: string | null;
   phone_number?: string | null;
   country?: string | null;
   currency?: string | null;
@@ -3177,6 +3190,9 @@ export async function updateWithdrawalDestination(payload: {
   account_number?: string | null;
   sort_code?: string | null;
   bank_sort_code?: string | null;
+  routing_number?: string | null;
+  iban?: string | null;
+  swift_bic?: string | null;
   phone_number?: string | null;
   country?: string | null;
   currency?: string | null;
@@ -8042,6 +8058,10 @@ export type ProtectedTradePaymentReference = {
   account_number: string;
   bank_name: string;
   sort_code?: string | null;
+  routing_number?: string | null;
+  iban?: string | null;
+  swift_bic?: string | null;
+  country?: string | null;
   direct_to_seller: true;
   automatic_bank_reconciliation: false;
   boundary_note: string;

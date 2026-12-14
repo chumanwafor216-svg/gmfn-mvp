@@ -15,6 +15,10 @@ export default function DemandPaymentDetailsCard({ details }: DemandPaymentDetai
     ["Account number", details.accountNumber],
     ["Bank / wallet", details.bankName],
     ...(details.sortCode ? [["Sort code", details.sortCode]] : []),
+    ...(details.routingNumber ? [["Routing number", details.routingNumber]] : []),
+    ...(details.iban ? [["IBAN", details.iban]] : []),
+    ...(details.swiftBic ? [["SWIFT / BIC", details.swiftBic]] : []),
+    ...(details.country ? [["Country", details.country]] : []),
   ];
 
   return (

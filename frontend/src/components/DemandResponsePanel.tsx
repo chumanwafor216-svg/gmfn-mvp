@@ -57,6 +57,7 @@ import {
   serializeTrustSlipConversationMessage,
 } from "../lib/trustSlipConversationMessage";
 import DemandPaymentDetailsCard from "./DemandPaymentDetailsCard";
+import BankDetailsAttachmentCard from "./BankDetailsAttachmentCard";
 import EmojiPicker from "./EmojiPicker";
 import GsnFaintWatermarkField from "./GsnFaintWatermarkField";
 import GsnTradeRecordDocument from "./GsnTradeRecordDocument";
@@ -585,6 +586,7 @@ export default function DemandResponsePanel({
   const [error, setError] = useState("");
   const [newMessageCount, setNewMessageCount] = useState(0);
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
+  const [bankDetailsAttachmentOpen, setBankDetailsAttachmentOpen] = useState(false);
   const [videoEvidenceOpen, setVideoEvidenceOpen] = useState(false);
   const [attachmentTool, setAttachmentTool] = useState<"none" | "file" | "link">("none");
   const [attachmentPickerMode, setAttachmentPickerMode] = useState<"photos" | "camera" | "media" | "documents">("media");
@@ -1135,13 +1137,12 @@ export default function DemandResponsePanel({
 
   function openBankDetailsAction() {
     if (!tradeContextAvailable) {
-      setConversationActionNotice("Invoice & Agreement first. Bank details are your own receiving account details for direct payment and are only available inside the accepted Invoice & Transaction Agreement.");
+      setConversationActionNotice("Bank details are available only inside an accepted protected Trade Record.");
       return;
     }
     if (!matchedProtectedTrade?.id) {
-      setConversationActionNotice("Press Invoice & Agreement to prepare the one protected agreement first. Bank details are not shared before acceptance and sharing them never marks payment as complete.");
+      setConversationActionNotice("Prepare and accept the protected Trade Record before opening its private bank-details attachment.");
       if (isGeneralChatTrade || !isOwner) {
-        setAttachmentsOpen(false);
         void openAgreementAction();
       }
       return;
@@ -1152,13 +1153,22 @@ export default function DemandResponsePanel({
       revealTradeSteps("payment-details-required");
       return;
     }
-    setAttachmentsOpen(false);
-    if (canSendPaymentDetails) void sendSellerPaymentDetails();
-    else if (canRequestPaymentDetails) void requestPaymentDetails();
-    else {
-      setConversationActionNotice("Bank details are already recorded or this Trade Record is waiting for its next participant action.");
-      setTradeStepsOpen(true);
+    setBankDetailsAttachmentOpen(true);
+    setAttachmentsOpen(true);
+    setAttachmentTool("none");
+    setTrustSlipPreview(null);
+    if (isSellerForTrade) {
+      void prepareSellerPaymentDetails();
     }
+  }
+  function toggleAttachmentTray() {
+    setAttachmentsOpen((current) => {
+      if (current) {
+        setBankDetailsAttachmentOpen(false);
+        setPaymentRequestPreview(null);
+      }
+      return !current;
+    });
   }
   function openAgreementAction() {
     if (!tradeContextAvailable) {
@@ -1812,6 +1822,10 @@ export default function DemandResponsePanel({
         accountNumber: details.account_number,
         bankName: details.bank_name,
         sortCode: details.sort_code || undefined,
+        routingNumber: details.routing_number || undefined,
+        iban: details.iban || undefined,
+        swiftBic: details.swift_bic || undefined,
+        country: details.country || undefined,
         paymentReference: details.payment_reference,
         tradeCode: details.trade_code,
       });
@@ -1828,6 +1842,8 @@ export default function DemandResponsePanel({
       setProtectedTrades(Array.isArray(items) ? items : []);
       setPaymentRequestPreview(null);
       setConversationActionNotice("The payment request was sent in this private conversation.");
+      setBankDetailsAttachmentOpen(false);
+      setAttachmentsOpen(false);
       stickToLatestRef.current = true;
       await load();
     } catch (err: any) {
@@ -3486,7 +3502,7 @@ export default function DemandResponsePanel({
               type="button"
               aria-label="Add attachment"
               aria-expanded={attachmentsOpen}
-              onClick={() => setAttachmentsOpen((current) => !current)}
+              onClick={toggleAttachmentTray}
               debugId={`demand-box.response.${requestId}.attachments`}
               stableHeight={38}
               style={{ flex: "0 0 38px", minWidth: 38, width: 38, padding: 0, borderRadius: 999, fontSize: 20 }}
@@ -3608,7 +3624,25 @@ export default function DemandResponsePanel({
               <div style={{ color: "#17263D", fontSize: 16, fontWeight: 950, letterSpacing: "-0.02em" }}>
                 Share or attach
               </div>
-              <div
+              {bankDetailsAttachmentOpen ? (
+                <BankDetailsAttachmentCard
+                  details={paymentRequestPreview}
+                  loading={sendingPaymentDetails && !paymentRequestPreview}
+                  sending={sendingPaymentDetails}
+                  requesting={requestingPaymentDetails}
+                  canSend={canSendPaymentDetails && Boolean(paymentRequestPreview)}
+                  canRequest={canRequestPaymentDetails}
+                  editHref={payoutDetailsPath}
+                  error={paymentAccountSetupRequired ? "Saved bank details are incomplete. Edit and save them in Bank / Wallet Details before sending." : ""}
+                  onSend={() => void sendSellerPaymentDetails()}
+                  onRequest={() => void requestPaymentDetails()}
+                  onClose={() => {
+                    setBankDetailsAttachmentOpen(false);
+                    setPaymentRequestPreview(null);
+                  }}
+                />
+              ) : null}
+              {!bankDetailsAttachmentOpen ? <div
                 data-gsn-demand-attachment-menu="attachment-options"
                 style={{
                   display: "grid",
@@ -3642,7 +3676,8 @@ export default function DemandResponsePanel({
                 ) : null}
                 <button type="button" onClick={() => void prepareTrustSlipShare()} disabled={trustSlipBusy} aria-label="TrustSlip" style={{ ...attachmentTileStyle("#F1FFF4", "#4DA467", "#17663D"), gridColumn: "span 2" }}>{trustSlipBusy ? <span>Preparing...</span> : <><GsnLegacyIcon name="shield" size={24} decorative /><span>TrustSlip</span></>}</button>
               </div>
-              {attachmentTool === "none" ? <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Choose an option. Invoice & Agreement and bank details stay inside the protected business record. GSN does not hold money or mark payment as complete.</div> : null}
+              : null}
+              {!bankDetailsAttachmentOpen && attachmentTool === "none" ? <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Choose an option. Invoice & Agreement and bank details stay inside the protected business record. GSN does not hold money or mark payment as complete.</div> : null}
               {trustSlipPreview ? (
                 <div data-gsn-demand-trustslip-preview="true" style={{ display: "grid", gap: 7, padding: 9, borderRadius: 12, border: "1px solid #B9D8C5", background: "#F4FBF6", color: "#17324A", fontSize: 11, lineHeight: 1.4 }}>
                   <strong>Authorised TrustSlip preview</strong>
@@ -3651,7 +3686,7 @@ export default function DemandResponsePanel({
                   <PrimaryButton type="button" onClick={() => void shareTrustSlipInConversation()} busy={sending} busyLabel="Sharing" stableHeight={38} style={{ borderRadius: 10, fontSize: 11 }}>Share in conversation</PrimaryButton>
                 </div>
               ) : null}
-              {tradeContextAvailable ? (
+              {tradeContextAvailable && !bankDetailsAttachmentOpen ? (
                 <div
                   data-gsn-demand-commerce-actions="plus-tray"
                   style={{

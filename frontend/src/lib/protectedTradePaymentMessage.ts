@@ -8,6 +8,10 @@ export type SellerPaymentMessage = {
   accountNumber: string;
   bankName: string;
   sortCode?: string;
+  routingNumber?: string;
+  iban?: string;
+  swiftBic?: string;
+  country?: string;
   paymentReference: string;
   tradeCode?: string;
 };
@@ -24,6 +28,10 @@ export function serializeSellerPaymentMessage(details: SellerPaymentMessage): st
   const accountNumber = singleLine(details.accountNumber);
   const bankName = singleLine(details.bankName);
   const sortCode = singleLine(details.sortCode);
+  const routingNumber = singleLine(details.routingNumber);
+  const iban = singleLine(details.iban);
+  const swiftBic = singleLine(details.swiftBic);
+  const country = singleLine(details.country);
   const paymentReference = singleLine(details.paymentReference);
   const tradeCode = singleLine(details.tradeCode);
 
@@ -39,6 +47,10 @@ export function serializeSellerPaymentMessage(details: SellerPaymentMessage): st
     `Account number: ${accountNumber}`,
     `Bank / wallet: ${bankName}`,
     sortCode ? `Sort code: ${sortCode}` : "",
+    routingNumber ? `Routing number: ${routingNumber}` : "",
+    iban ? `IBAN: ${iban}` : "",
+    swiftBic ? `SWIFT/BIC: ${swiftBic}` : "",
+    country ? `Country: ${country}` : "",
     `Payment code: ${paymentReference}`,
     tradeCode ? `Trade record: ${tradeCode}` : "",
     "Use the payment code as the bank transfer reference.",
@@ -67,6 +79,10 @@ export function parseSellerPaymentMessage(value: unknown): SellerPaymentMessage 
     accountNumber: field("Account number"),
     bankName: field("Bank / wallet"),
     sortCode: field("Sort code") || undefined,
+    routingNumber: field("Routing number") || undefined,
+    iban: field("IBAN") || undefined,
+    swiftBic: field("SWIFT/BIC") || undefined,
+    country: field("Country") || undefined,
     paymentReference: field("Payment code"),
     tradeCode: field("Trade record") || field("Protected Trade") || undefined,
   };

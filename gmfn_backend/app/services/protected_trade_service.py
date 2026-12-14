@@ -1449,6 +1449,18 @@ def _payout_sort_code(note: Any) -> str:
     return ""
 
 
+def _payout_labeled_value(note: Any, labels: tuple[str, ...]) -> str:
+    wanted = tuple(label.lower() for label in labels)
+    for part in _safe_str(note).split("|"):
+        text = _safe_str(part)
+        lower = text.lower()
+        for label in wanted:
+            prefix = f"{label}:"
+            if lower.startswith(prefix):
+                return _safe_str(text.split(":", 1)[1])
+    return ""
+
+
 def _seller_payout_snapshot(row: UserPayoutDestination) -> Dict[str, Any]:
     account_name = _safe_str(row.destination_name)
     account_number = _safe_str(row.account_number)
@@ -1469,6 +1481,10 @@ def _seller_payout_snapshot(row: UserPayoutDestination) -> Dict[str, Any]:
         "account_number": account_number,
         "bank_name": bank_name,
         "sort_code": _payout_sort_code(row.note) or None,
+        "routing_number": _payout_labeled_value(row.note, ("routing number",)) or None,
+        "iban": _payout_labeled_value(row.note, ("iban",)) or None,
+        "swift_bic": _payout_labeled_value(row.note, ("swift/bic", "swift", "bic")) or None,
+        "country": _safe_str(row.country) or None,
         "destination_currency": _safe_str(row.currency).upper() or None,
         "verification_status": _safe_str(row.verification_status) or "recorded",
     }
@@ -1495,6 +1511,10 @@ def _protected_trade_payment_payload(
         "account_number": _safe_str(snapshot.get("account_number")),
         "bank_name": _safe_str(snapshot.get("bank_name")),
         "sort_code": _safe_str(snapshot.get("sort_code")) or None,
+        "routing_number": _safe_str(snapshot.get("routing_number")) or None,
+        "iban": _safe_str(snapshot.get("iban")) or None,
+        "swift_bic": _safe_str(snapshot.get("swift_bic")) or None,
+        "country": _safe_str(snapshot.get("country")) or None,
         "direct_to_seller": True,
         "automatic_bank_reconciliation": False,
         "boundary_note": PROTECTED_TRADE_PAYMENT_BOUNDARY_NOTE,

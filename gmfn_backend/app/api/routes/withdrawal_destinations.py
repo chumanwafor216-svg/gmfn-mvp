@@ -76,6 +76,19 @@ def _extract_sort_code_from_note(note: object) -> str:
     return ""
 
 
+def _extract_labeled_value(note: object, labels: tuple[str, ...]) -> str:
+    raw = _clean(note)
+    wanted = tuple(label.lower() for label in labels)
+    for part in raw.split("|"):
+        text = _clean(part)
+        lower = text.lower()
+        for label in wanted:
+            prefix = f"{label}:"
+            if lower.startswith(prefix):
+                return _clean(text.split(":", 1)[1])
+    return ""
+
+
 def _strip_sort_code_from_note(note: object) -> str:
     raw = _clean(note)
     if not raw:
@@ -91,10 +104,38 @@ def _strip_sort_code_from_note(note: object) -> str:
     return " | ".join(parts)
 
 
-def _note_with_sort_code(note: object, sort_code: object) -> str:
-    base = _strip_sort_code_from_note(note)
-    normalized = _normalize_sort_code(sort_code)
-    parts = [part for part in [base, f"UK Sort code: {normalized}" if normalized else ""] if part]
+def _strip_bank_fields_from_note(note: object) -> str:
+    raw = _clean(note)
+    if not raw:
+        return ""
+    labels = ("sort code", "uk sort code", "routing number", "iban", "swift/bic")
+    parts = []
+    for part in raw.split("|"):
+        text = _clean(part)
+        lower = text.lower()
+        if any(lower.startswith(f"{label}:") for label in labels):
+            continue
+        if text:
+            parts.append(text)
+    return " | ".join(parts)
+
+
+def _note_with_bank_fields(
+    note: object,
+    *,
+    sort_code: object,
+    routing_number: object,
+    iban: object,
+    swift_bic: object,
+) -> str:
+    base = _strip_bank_fields_from_note(note)
+    values = [
+        f"UK Sort code: {_normalize_sort_code(sort_code)}" if _normalize_sort_code(sort_code) else "",
+        f"Routing number: {_clean(routing_number)}" if _clean(routing_number) else "",
+        f"IBAN: {_clean(iban)}" if _clean(iban) else "",
+        f"SWIFT/BIC: {_clean(swift_bic)}" if _clean(swift_bic) else "",
+    ]
+    parts = [part for part in [base, *values] if part]
     return " | ".join(parts)
 
 
@@ -198,6 +239,9 @@ class WithdrawalDestinationIn(BaseModel):
     account_number: str = Field(..., min_length=6, max_length=64)
     sort_code: Optional[str] = Field(default=None, max_length=32)
     bank_sort_code: Optional[str] = Field(default=None, max_length=32)
+    routing_number: Optional[str] = Field(default=None, max_length=64)
+    iban: Optional[str] = Field(default=None, max_length=64)
+    swift_bic: Optional[str] = Field(default=None, max_length=32)
     phone_number: Optional[str] = Field(default=None, max_length=32)
     country: Optional[str] = Field(default=None, max_length=64)
     currency: Optional[str] = Field(default="NGN", max_length=8)
@@ -209,6 +253,9 @@ class WithdrawalDestinationIn(BaseModel):
         "account_number",
         "sort_code",
         "bank_sort_code",
+        "routing_number",
+        "iban",
+        "swift_bic",
         "phone_number",
         "country",
         "currency",
@@ -232,10 +279,13 @@ def _payload(row: UserPayoutDestination) -> dict:
         "bank_account_number": row.account_number,
         "sort_code": sort_code or None,
         "bank_sort_code": sort_code or None,
+        "routing_number": _extract_labeled_value(row.note, ("routing number",)) or None,
+        "iban": _extract_labeled_value(row.note, ("iban",)) or None,
+        "swift_bic": _extract_labeled_value(row.note, ("swift/bic", "swift", "bic")) or None,
         "phone_number": row.phone_number,
         "country": row.country,
         "currency": row.currency,
-        "note": _strip_sort_code_from_note(row.note),
+        "note": _strip_bank_fields_from_note(row.note),
         "verification_status": row.verification_status,
         "verification_note": row.verification_note,
         "phone_country_hint": row.phone_country_hint,
@@ -321,9 +371,12 @@ def create_my_withdrawal_destination(
         phone_number=_normalize_phone(payload.phone_number) or None,
         country=_clean(payload.country) or None,
         currency=_normalize_currency(payload.currency),
-        note=_note_with_sort_code(
+        note=_note_with_bank_fields(
             payload.note,
-            payload.sort_code or payload.bank_sort_code,
+            sort_code=payload.sort_code or payload.bank_sort_code,
+            routing_number=payload.routing_number,
+            iban=payload.iban,
+            swift_bic=payload.swift_bic,
         )
         or None,
         verification_status=verification_status,
@@ -356,9 +409,12 @@ def update_my_withdrawal_destination(
     row.phone_number = _normalize_phone(payload.phone_number) or None
     row.country = _clean(payload.country) or None
     row.currency = _normalize_currency(payload.currency)
-    row.note = _note_with_sort_code(
+    row.note = _note_with_bank_fields(
         payload.note,
-        payload.sort_code or payload.bank_sort_code,
+        sort_code=payload.sort_code or payload.bank_sort_code,
+        routing_number=payload.routing_number,
+        iban=payload.iban,
+        swift_bic=payload.swift_bic,
     ) or None
     row.verification_status = verification_status
     row.verification_note = verification_note

@@ -33,6 +33,9 @@ type PayoutForm = {
   account_number: string;
   bank_name: string;
   sort_code: string;
+  routing_number: string;
+  iban: string;
+  swift_bic: string;
   country: string;
   currency: string;
 };
@@ -355,6 +358,9 @@ function readLocalPayout(): Partial<PayoutForm> | null {
       sort_code: normalizeSortCode(
         safeStr((parsed as any).sort_code || (parsed as any).bank_sort_code || "")
       ),
+      routing_number: safeStr((parsed as any).routing_number || ""),
+      iban: safeStr((parsed as any).iban || ""),
+      swift_bic: safeStr((parsed as any).swift_bic || ""),
       country: safeStr((parsed as any).country || ""),
       currency: safeStr((parsed as any).currency || ""),
     };
@@ -388,6 +394,9 @@ function buildPayoutSummary(
     `Account Number / Wallet: ${safeStr(form.account_number || "-")}`,
     `Bank / Wallet Provider: ${safeStr(form.bank_name || "-")}`,
     `UK Sort Code: ${safeStr(normalizeSortCode(form.sort_code) || "-")}`,
+    `Routing Number: ${safeStr(form.routing_number || "-")}`,
+    `IBAN: ${safeStr(form.iban || "-")}`,
+    `SWIFT / BIC: ${safeStr(form.swift_bic || "-")}`,
     `Country: ${safeStr(form.country || "-")}`,
     `Currency: ${safeStr(form.currency || "-")}`,
   ];
@@ -475,6 +484,9 @@ export default function PayoutDetailsPage() {
     account_number: "",
     bank_name: "",
     sort_code: "",
+    routing_number: "",
+    iban: "",
+    swift_bic: "",
     country: "",
     currency: "NGN",
   });
@@ -525,6 +537,9 @@ export default function PayoutDetailsPage() {
       account_number: "",
       bank_name: "",
       sort_code: "",
+      routing_number: "",
+      iban: "",
+      swift_bic: "",
       country: "",
       currency: "NGN",
     });
@@ -577,6 +592,9 @@ export default function PayoutDetailsPage() {
               ""
           )
         ),
+        routing_number: safeStr(server?.routing_number || local?.routing_number || ""),
+        iban: safeStr(server?.iban || local?.iban || ""),
+        swift_bic: safeStr(server?.swift_bic || local?.swift_bic || ""),
         country: safeStr(server?.country || local?.country || meRes?.country || ""),
         currency:
           safeStr(
@@ -705,6 +723,9 @@ export default function PayoutDetailsPage() {
         account_number: safeStr(form.account_number),
         sort_code: normalizeSortCode(form.sort_code) || undefined,
         bank_sort_code: normalizeSortCode(form.sort_code) || undefined,
+        routing_number: safeStr(form.routing_number) || undefined,
+        iban: safeStr(form.iban) || undefined,
+        swift_bic: safeStr(form.swift_bic) || undefined,
         phone_number: safeStr(me?.phone_e164 || "") || undefined,
         country: safeStr(form.country) || undefined,
         currency: safeStr(form.currency).toUpperCase() || undefined,
@@ -770,6 +791,9 @@ export default function PayoutDetailsPage() {
         account_number: safeStr(me?.account_number || ""),
         bank_name: safeStr(me?.bank_name || ""),
         sort_code: "",
+        routing_number: "",
+        iban: "",
+        swift_bic: "",
         country: safeStr(me?.country || ""),
         currency: detectCurrency(me),
       });
@@ -1047,16 +1071,55 @@ export default function PayoutDetailsPage() {
 
           <label style={{ display: "grid", gap: 7 }}>
             <span style={lightSectionLabel()}>
-              <GsnLegacyIcon name="hash" size={24} /> UK sort code
+              <GsnLegacyIcon name="hash" size={24} /> {isUkPayout(form) ? "UK sort code" : "Local bank code"}
             </span>
             <input
               value={form.sort_code}
               onChange={(e) => update("sort_code", e.target.value)}
-              placeholder="12-34-56"
-              inputMode="numeric"
+              placeholder={isUkPayout(form) ? "12-34-56" : "Local routing / branch code"}
               style={inputStyle()}
             />
           </label>
+
+          {!isUkPayout(form) ? (
+            <>
+              <label style={{ display: "grid", gap: 7 }}>
+                <span style={lightSectionLabel()}>
+                  <GsnLegacyIcon name="hash" size={24} /> Routing number
+                </span>
+                <input
+                  value={form.routing_number}
+                  onChange={(e) => update("routing_number", e.target.value)}
+                  placeholder="Routing number, if used"
+                  style={inputStyle()}
+                />
+              </label>
+
+              <label style={{ display: "grid", gap: 7 }}>
+                <span style={lightSectionLabel()}>
+                  <GsnLegacyIcon name="hash" size={24} /> IBAN
+                </span>
+                <input
+                  value={form.iban}
+                  onChange={(e) => update("iban", e.target.value.toUpperCase())}
+                  placeholder="IBAN, if used"
+                  style={inputStyle()}
+                />
+              </label>
+
+              <label style={{ display: "grid", gap: 7 }}>
+                <span style={lightSectionLabel()}>
+                  <GsnLegacyIcon name="hash" size={24} /> SWIFT / BIC
+                </span>
+                <input
+                  value={form.swift_bic}
+                  onChange={(e) => update("swift_bic", e.target.value.toUpperCase())}
+                  placeholder="SWIFT / BIC, if used"
+                  style={inputStyle()}
+                />
+              </label>
+            </>
+          ) : null}
 
           <label style={{ display: "grid", gap: 7 }}>
             <span style={lightSectionLabel()}>
