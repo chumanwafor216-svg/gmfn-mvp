@@ -2273,9 +2273,14 @@ export default function ShopGalleryPage() {
   );
 
   useEffect(() => {
-    setShopDiaryEnvironment(
-      routeDiaryEntryId > 0 ? 0 : shopDiaryEnvironmentFromHash(location.hash)
-    );
+    const nextEnvironment =
+      routeDiaryEntryId > 0 ? 0 : shopDiaryEnvironmentFromHash(location.hash);
+    setShopDiaryEnvironment(nextEnvironment);
+    if (nextEnvironment !== 0 && typeof window !== "undefined") {
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      });
+    }
   }, [location.hash, routeDiaryEntryId]);
 
   const selectShopDiaryEnvironment = useCallback(
@@ -3239,8 +3244,12 @@ export default function ShopGalleryPage() {
 
       if (
         targetId === PUBLIC_SHOP_SPOTLIGHT_ANCHOR ||
-        (targetId === PUBLIC_SHOP_DIARIES_ANCHOR && routeDiaryEntryId > 0)
+        targetId === PUBLIC_SHOP_VAULT_ANCHOR
       ) {
+        return;
+      }
+
+      if (targetId === PUBLIC_SHOP_DIARIES_ANCHOR && routeDiaryEntryId > 0) {
         target.scrollIntoView({ block: "start", inline: "nearest", behavior: "auto" });
         return;
       }
@@ -5561,7 +5570,7 @@ export default function ShopGalleryPage() {
   const spotlightScreenHeight = spotlightImmersiveOpen
     ? "100dvh"
     : isCompact
-    ? "clamp(560px, 74svh, 620px)"
+    ? "clamp(320px, 48svh, 420px)"
     : "clamp(500px, 64vh, 680px)";
   const spotlightAdvertiserLabel = firstMeaningful(
     miniSpotlight?.sourceShopName,
@@ -8028,6 +8037,7 @@ export default function ShopGalleryPage() {
             description={showShopHeroDescription ? shopDescriptionText : undefined}
             gmfnId={shopGmfnText}
             communityName={shopCommunityText}
+            showIdentityMeta={isCompact}
             ownerAction={
               signedInOwnsShop ? (
                 <StableCtaLink
@@ -8231,7 +8241,7 @@ export default function ShopGalleryPage() {
                       "0 7px 0 rgba(1,13,27,0.58), 0 12px 24px rgba(45,132,255,0.24), inset 0 2px 0 rgba(255,255,255,0.22), inset 0 -2px 5px rgba(0,0,0,0.26)",
                   }}
                 >
-                  <span>{shopOptionsOwner ? "Shop options" : "Follow shop"}</span>
+                  <span>{shopOptionsOwner ? "Shop options" : isCompact ? "More" : "Follow shop"}</span>
                   <span className="public-shop-options-chevron" aria-hidden="true">
                     {shopOptionsOpen ? "-" : "+"}
                   </span>
@@ -8629,74 +8639,102 @@ export default function ShopGalleryPage() {
               ) : null}
             </div>
           </div>
-          <div
-            className="public-shop-action-row"
-            style={{
-              position: "relative",
-              display: "grid",
-              gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-              alignItems: "stretch",
-              gap: isCompact ? 5 : 10,
-              marginTop: isCompact ? 8 : 18,
-            }}
-            aria-label="Public shop actions"
+          <details
+            className="public-shop-connect-panel"
+            open={!isCompact || shopVerificationOpen || ownerContactPanelOpen}
           >
-            {renderShopShareButton()}
-            {renderShopCopyButton()}
-            <SecondaryButton
-              onClick={toggleShopVerificationPanel}
-              minWidth={0}
-              fullWidth
-              stableHeight={isCompact ? 46 : 54}
-              debugId="shop-gallery.verify-shop.toggle"
-              aria-expanded={shopVerificationOpen}
-              aria-controls="public-shop-verify-panel"
+            <StableDisclosureSummary
+              debugId="shop-gallery.connect.toggle"
+              stableHeight={isCompact ? 38 : 46}
               style={{
-                ...secondaryBtn(false),
-                alignSelf: "stretch",
-                minHeight: isCompact ? 46 : 54,
-                borderRadius: isCompact ? 14 : 18,
-                fontSize: isCompact ? 11.2 : 14,
-                padding: isCompact ? "5px 3px" : "10px 12px",
+                display: "flex",
+                minHeight: isCompact ? 38 : 46,
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                padding: isCompact ? "6px 12px" : "8px 14px",
+                borderRadius: isCompact ? 14 : 16,
                 color: "#07172C",
-                border: "1px solid rgba(214,170,69,0.28)",
-                background:
-                  "linear-gradient(180deg, #FFFFFF 0%, #F4F8FF 54%, #E8F0FA 100%)",
-                boxShadow:
-                  "0 10px 0 rgba(4,25,45,0.10), 0 15px 26px rgba(23,103,211,0.16), inset 0 2px 0 rgba(255,255,255,0.98), inset 0 -2px 5px rgba(84,118,153,0.14)",
-                gap: isCompact ? 4 : 7,
+                background: "linear-gradient(180deg, #FFFFFF 0%, #EDF5FF 100%)",
+                border: "1px solid rgba(83,177,255,0.42)",
+                fontSize: isCompact ? 11.5 : 13,
+                fontWeight: 950,
+                listStyle: "none",
+                cursor: "pointer",
               }}
             >
-              {inlineShopIcon("shield", "#8C6829", isCompact ? 12 : 16)}
-              <span>Verify</span>
-            </SecondaryButton>
-            <PrimaryButton
-              onClick={toggleOwnerContactPanel}
-              minWidth={0}
-              fullWidth
-              stableHeight={isCompact ? 46 : 54}
-              debugId="shop-gallery.owner-contact.choose"
-              aria-expanded={ownerContactPanelOpen}
-              aria-controls="public-shop-owner-contact-panel"
+              <span>{isCompact ? "Connect" : "Public shop actions"}</span>
+              <span aria-hidden="true">{isCompact ? "↗" : "−"}</span>
+            </StableDisclosureSummary>
+            <div
+              className="public-shop-action-row"
               style={{
-                ...primaryBtn(false),
-                alignSelf: "stretch",
-                minHeight: isCompact ? 46 : 54,
-                borderRadius: isCompact ? 14 : 18,
-                fontSize: isCompact ? 11.2 : 14,
-                padding: isCompact ? "5px 3px" : "10px 12px",
-                background:
-                  "linear-gradient(180deg, #25D366 0%, #128C4A 100%)",
-                border: "1px solid rgba(37,211,102,0.38)",
-                boxShadow:
-                  "0 10px 0 rgba(4,72,35,0.28), 0 15px 27px rgba(18,140,74,0.26), inset 0 2px 0 rgba(255,255,255,0.42), inset 0 -2px 5px rgba(0,69,31,0.28)",
-                gap: isCompact ? 4 : 7,
+                position: "relative",
+                display: "grid",
+                gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+                alignItems: "stretch",
+                gap: isCompact ? 5 : 10,
+                marginTop: isCompact ? 8 : 18,
               }}
+              aria-label="Public shop actions"
             >
-              {inlineShopIcon("phone", "#FFFFFF", isCompact ? 12 : 16)}
-              <span>WhatsApp</span>
-            </PrimaryButton>
-          </div>
+              {renderShopShareButton()}
+              {renderShopCopyButton()}
+              <SecondaryButton
+                onClick={toggleShopVerificationPanel}
+                minWidth={0}
+                fullWidth
+                stableHeight={isCompact ? 46 : 54}
+                debugId="shop-gallery.verify-shop.toggle"
+                aria-expanded={shopVerificationOpen}
+                aria-controls="public-shop-verify-panel"
+                style={{
+                  ...secondaryBtn(false),
+                  alignSelf: "stretch",
+                  minHeight: isCompact ? 46 : 54,
+                  borderRadius: isCompact ? 14 : 18,
+                  fontSize: isCompact ? 11.2 : 14,
+                  padding: isCompact ? "5px 3px" : "10px 12px",
+                  color: "#07172C",
+                  border: "1px solid rgba(214,170,69,0.28)",
+                  background:
+                    "linear-gradient(180deg, #FFFFFF 0%, #F4F8FF 54%, #E8F0FA 100%)",
+                  boxShadow:
+                    "0 10px 0 rgba(4,25,45,0.10), 0 15px 26px rgba(23,103,211,0.16), inset 0 2px 0 rgba(255,255,255,0.98), inset 0 -2px 5px rgba(84,118,153,0.14)",
+                  gap: isCompact ? 4 : 7,
+                }}
+              >
+                {inlineShopIcon("shield", "#8C6829", isCompact ? 12 : 16)}
+                <span>Verify</span>
+              </SecondaryButton>
+              <PrimaryButton
+                onClick={toggleOwnerContactPanel}
+                minWidth={0}
+                fullWidth
+                stableHeight={isCompact ? 46 : 54}
+                debugId="shop-gallery.owner-contact.choose"
+                aria-expanded={ownerContactPanelOpen}
+                aria-controls="public-shop-owner-contact-panel"
+                style={{
+                  ...primaryBtn(false),
+                  alignSelf: "stretch",
+                  minHeight: isCompact ? 46 : 54,
+                  borderRadius: isCompact ? 14 : 18,
+                  fontSize: isCompact ? 11.2 : 14,
+                  padding: isCompact ? "5px 3px" : "10px 12px",
+                  background:
+                    "linear-gradient(180deg, #25D366 0%, #128C4A 100%)",
+                  border: "1px solid rgba(37,211,102,0.38)",
+                  boxShadow:
+                    "0 10px 0 rgba(4,72,35,0.28), 0 15px 27px rgba(18,140,74,0.26), inset 0 2px 0 rgba(255,255,255,0.42), inset 0 -2px 5px rgba(0,69,31,0.28)",
+                  gap: isCompact ? 4 : 7,
+                }}
+              >
+                {inlineShopIcon("phone", "#FFFFFF", isCompact ? 12 : 16)}
+                <span>WhatsApp</span>
+              </PrimaryButton>
+            </div>
+          </details>
         </section>
 
         {!isCompact ? (

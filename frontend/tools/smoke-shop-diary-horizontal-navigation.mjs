@@ -30,6 +30,12 @@ try {
   if (await main.getAttribute("data-shop-diary-environment") !== "1") {
     throw new Error("Spotlight hash did not select environment 2 of 3.");
   }
+  const sharedSignboardTop = await page
+    .locator('[data-public-shop-photo-hero="true"]')
+    .evaluate((element) => element.getBoundingClientRect().top);
+  if (sharedSignboardTop < -2 || sharedSignboardTop > 80) {
+    throw new Error(`Spotlight page scrolled past the shared signboard: ${sharedSignboardTop}`);
+  }
 
   await tabs.nth(0).click();
   if (await main.getAttribute("data-shop-diary-environment") !== "0") {

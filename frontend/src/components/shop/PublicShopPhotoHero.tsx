@@ -37,8 +37,8 @@ export default function PublicShopPhotoHero({
       style={{
         position: "relative",
         width: "100%",
-        aspectRatio: "430 / 414",
-        minHeight: compact ? 348 : 500,
+        aspectRatio: compact ? "430 / 230" : "430 / 414",
+        minHeight: compact ? 0 : 500,
         overflow: "hidden",
         isolation: "isolate",
         borderRadius: compact ? 18 : 22,
@@ -159,6 +159,25 @@ export default function PublicShopPhotoHero({
           >
             {shopName}
           </h1>
+
+          {compact && (gmfnId || communityName) ? (
+            <div
+              data-public-shop-identity-meta="true"
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 5,
+                alignItems: "center",
+                color: "rgba(255,255,255,0.9)",
+                fontSize: 9.5,
+                fontWeight: 800,
+                textShadow: "0 2px 6px rgba(0,0,0,0.58)",
+              }}
+            >
+              {gmfnId ? <span>GSN ID: {gmfnId}</span> : null}
+              {communityName ? <span>• {communityName}</span> : null}
+            </div>
+          ) : null}
 
           {description ? (
             <p

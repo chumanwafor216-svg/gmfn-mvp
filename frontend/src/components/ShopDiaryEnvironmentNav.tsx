@@ -1,4 +1,5 @@
 import React, { useRef } from "react";
+import { GsnRealisticIcon, type Gsn3DIconKey } from "./GsnRealisticIcon";
 import { StableButton } from "./StableButton";
 
 export type ShopDiaryEnvironmentIndex = 0 | 1 | 2;
@@ -13,21 +14,25 @@ const ENVIRONMENTS: Array<{
   label: string;
   description: string;
   panelId: string;
+  icon: Gsn3DIconKey;
 }> = [
   {
     label: "Shop",
     description: "Products and services",
     panelId: "products-services",
+    icon: "shopping-cart",
   },
   {
     label: "Spotlight",
     description: "What is being promoted",
     panelId: "public-shop-spotlight",
+    icon: "spotlight-megaphone",
   },
   {
     label: "Vault",
     description: "Protected business space",
     panelId: "private-vault",
+    icon: "vault-safe",
   },
 ];
 
@@ -119,6 +124,12 @@ export default function ShopDiaryEnvironmentNav({
                 justifyItems: "center",
               }}
             >
+              <GsnRealisticIcon
+                name={environment.icon}
+                size={22}
+                decorative
+                className="shop-diary-environment-icon"
+              />
               <span>{environment.label}</span>
               <small>{environment.description}</small>
             </StableButton>

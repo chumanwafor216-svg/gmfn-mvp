@@ -92,6 +92,19 @@
   text-align: center;
 }
 
+.public-shop-connect-panel {
+  width: 100%;
+  min-width: 0;
+}
+
+.public-shop-connect-panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.public-shop-connect-panel > summary::marker {
+  content: "";
+}
+
 .public-shop-stack > *,
 .public-shop-compact-reveal-row,
 .shop-diaries-grid,
@@ -885,7 +898,7 @@
 
 @media (max-width: 520px) {
   .public-shop-inner {
-    padding: 12px 10px 42px;
+    padding: 8px 8px 88px;
   }
 
   .public-shop-neon-environment .public-shop-inner {
@@ -910,15 +923,38 @@
   }
 
   .public-shop-stack {
-    gap: 12px;
+    gap: 8px;
+  }
+
+  .public-shop-neon-environment [data-public-shop-photo-hero="true"] {
+    aspect-ratio: 430 / 230 !important;
+    min-height: 0 !important;
+    border-radius: 18px !important;
+  }
+
+  .public-shop-neon-environment .public-shop-identity-grid {
+    display: none !important;
+  }
+
+  .public-shop-connect-panel {
+    margin-top: 2px;
+  }
+
+  .public-shop-connect-panel .public-shop-action-row {
+    margin-top: 6px !important;
   }
 
   .shop-diary-environment-nav {
+    order: 20 !important;
     position: sticky;
-    top: max(8px, env(safe-area-inset-top));
+    top: auto !important;
+    bottom: max(8px, env(safe-area-inset-bottom));
     z-index: 80;
     padding: 7px;
     border-radius: 16px;
+    border: 1px solid rgba(111, 148, 195, 0.28);
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 12px 28px rgba(4, 25, 45, 0.22);
   }
 
   .shop-diary-environment-tabs {
@@ -933,8 +969,16 @@
     font-size: 12px;
   }
 
+  .shop-diary-environment-tabs button[aria-selected="true"] {
+    box-shadow: 0 5px 0 rgba(1, 62, 134, 0.24), 0 8px 18px rgba(23, 103, 211, 0.24) !important;
+  }
+
   .shop-diary-environment-tabs small {
-    font-size: 8.5px;
+    display: none;
+  }
+
+  .shop-diary-environment-status {
+    display: none;
   }
 
   .public-shop-signboard {
@@ -977,6 +1021,19 @@
   .public-shop-section {
     border-radius: 22px;
     padding: 14px;
+  }
+
+  .public-shop-neon-environment .public-shop-section.public-shop-spotlight {
+    width: 100%;
+    max-width: 100%;
+    margin-inline: 0;
+    border-radius: 18px;
+    background: #ffffff;
+  }
+
+  .public-shop-neon-environment .public-shop-vault-ad {
+    border-radius: 18px;
+    padding: 10px !important;
   }
 
   .shop-diaries-grid {
