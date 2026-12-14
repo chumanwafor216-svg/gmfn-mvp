@@ -7333,11 +7333,31 @@ export async function publishSocialPublicShop(payload: {
   return httpJson("/social-publication/publish", "POST", payload);
 }
 
+export async function publishSocialShopDiary(payload: {
+  entry_id: number;
+  connection_ids: number[];
+  idempotency_key: string;
+  message?: string;
+}): Promise<any> {
+  return httpJson("/social-publication/publish/shop-diary", "POST", payload);
+}
+
+export async function publishSocialPublicDemand(payload: {
+  request_id: number;
+  connection_ids: number[];
+  idempotency_key: string;
+  message?: string;
+}): Promise<any> {
+  return httpJson("/social-publication/publish/demand-box", "POST", payload);
+}
+
 export async function createSocialPublicationSchedule(payload: {
   connection_ids: number[];
   frequency_minutes: number;
   next_run_at: string;
   enabled: boolean;
+  source_type?: "public_shop" | "shop_diary" | "demand_box";
+  source_id?: number;
 }): Promise<any> {
   return httpJson("/social-publication/schedules", "POST", payload);
 }

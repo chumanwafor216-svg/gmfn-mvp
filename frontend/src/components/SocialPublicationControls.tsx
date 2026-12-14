@@ -8,7 +8,9 @@ import {
   listSocialPublicationConnections,
   listSocialPublicationProviders,
   listSocialPublicationSchedules,
+  publishSocialPublicDemand,
   publishSocialPublicShop,
+  publishSocialShopDiary,
   selectSocialOAuthDestination,
   updateSocialPublicationSchedule,
 } from "../lib/api";
@@ -18,6 +20,15 @@ type NoticeTone = "success" | "error" | "info";
 type SocialPublicationControlsProps = {
   compact?: boolean;
   onNotice?: (tone: NoticeTone, text: string) => void;
+  sources?: SocialPublicationSource[];
+};
+
+export type SocialPublicationSource = {
+  key: string;
+  source_type: "public_shop" | "shop_diary" | "demand_box";
+  source_id?: number;
+  label: string;
+  description?: string;
 };
 
 type Connection = {
@@ -32,6 +43,15 @@ type Schedule = {
   enabled: boolean;
   frequency_minutes: number;
   next_run_at: string;
+  source_type?: SocialPublicationSource["source_type"];
+  source_id?: string | number | null;
+};
+
+const PUBLIC_SHOP_SOURCE: SocialPublicationSource = {
+  key: "public-shop",
+  source_type: "public_shop",
+  label: "My GSN Shop",
+  description: "The rich public shop preview.",
 };
 
 function providerLabel(provider: string): string {
@@ -47,6 +67,7 @@ function newIdempotencyKey(): string {
 export default function SocialPublicationControls({
   compact = false,
   onNotice,
+  sources = [PUBLIC_SHOP_SOURCE],
 }: SocialPublicationControlsProps) {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [providers, setProviders] = useState<any[]>([]);
@@ -56,6 +77,13 @@ export default function SocialPublicationControls({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [frequencyMinutes, setFrequencyMinutes] = useState(1440);
+  const [selectedConnectionIds, setSelectedConnectionIds] = useState<number[]>([]);
+  const availableSources = useMemo(
+    () => (sources.some((source) => source.source_type === "public_shop") ? sources : [PUBLIC_SHOP_SOURCE, ...sources]),
+    [sources]
+  );
+  const [selectedSourceKey, setSelectedSourceKey] = useState(availableSources[0]?.key || PUBLIC_SHOP_SOURCE.key);
+  const selectedSource = availableSources.find((source) => source.key === selectedSourceKey) || availableSources[0] || PUBLIC_SHOP_SOURCE;
 
   const activeConnections = useMemo(
     () => connections.filter((connection) => connection.status === "connected"),
@@ -76,7 +104,12 @@ export default function SocialPublicationControls({
       ]);
       setProviders(providerResult?.providers || []);
       setConnections(connectionResult?.connections || []);
-      setSchedule((scheduleResult?.schedules || [])[0] || null);
+      setSelectedConnectionIds((connectionResult?.connections || []).filter((connection: Connection) => connection.status === "connected").map((connection: Connection) => connection.id));
+      const matchingSchedule = (scheduleResult?.schedules || []).find((item: Schedule) =>
+        item.source_type === selectedSource.source_type &&
+        String(item.source_id || "") === String(selectedSource.source_id || "")
+      );
+      setSchedule(matchingSchedule || null);
     } catch (error) {
       notify("error", error instanceof Error ? error.message : "Social sharing is not ready yet.");
     } finally {
@@ -86,7 +119,7 @@ export default function SocialPublicationControls({
 
   useEffect(() => {
     void refresh();
-  }, []);
+  }, [selectedSource.source_id, selectedSource.source_type]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -144,14 +177,37 @@ export default function SocialPublicationControls({
     }
     setBusy(true);
     try {
-      const result = await publishSocialPublicShop({
-        connection_ids: activeConnections.map((connection) => connection.id),
-        idempotency_key: newIdempotencyKey(),
-      });
-      const confirmed = (result?.attempts || []).filter((attempt: any) => attempt.status === "confirmed").length;
-      notify("success", `Share completed: ${confirmed} destination${confirmed === 1 ? "" : "s"} confirmed.`);
+      const basePayload = { connection_ids: activeConnections.map((connection) => connection.id), idempotency_key: newIdempotencyKey() };
+      setSelectedConnectionIds(basePayload.connection_ids);
+      await publishSelected(basePayload);
     } catch (error) {
-      notify("error", error instanceof Error ? error.message : "The public shop share could not be confirmed.");
+      notify("error", error instanceof Error ? error.message : `${selectedSource.label} share could not be confirmed.`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function publishSelected(basePayload?: { connection_ids: number[]; idempotency_key: string }) {
+    const payload = basePayload || { connection_ids: selectedConnectionIds, idempotency_key: newIdempotencyKey() };
+    if (!payload.connection_ids.length) {
+      notify("info", "Select at least one connected destination before sharing.");
+      return;
+    }
+    const result = selectedSource.source_type === "shop_diary"
+      ? await publishSocialShopDiary({ ...payload, entry_id: Number(selectedSource.source_id) })
+      : selectedSource.source_type === "demand_box"
+        ? await publishSocialPublicDemand({ ...payload, request_id: Number(selectedSource.source_id) })
+        : await publishSocialPublicShop(payload);
+    const confirmed = (result?.attempts || []).filter((attempt: any) => attempt.status === "confirmed").length;
+    notify("success", `${selectedSource.label} share completed: ${confirmed} destination${confirmed === 1 ? "" : "s"} confirmed.`);
+  }
+
+  async function shareSelected() {
+    setBusy(true);
+    try {
+      await publishSelected();
+    } catch (error) {
+      notify("error", error instanceof Error ? error.message : `${selectedSource.label} share could not be confirmed.`);
     } finally {
       setBusy(false);
     }
@@ -165,15 +221,17 @@ export default function SocialPublicationControls({
         setSchedule({ ...schedule, enabled: Boolean(result.enabled) });
         notify("info", result.enabled ? "Automatic sharing enabled by your action." : "Automatic sharing paused.");
       } else {
-        if (!activeConnections.length) {
-          notify("info", "Connect at least one Page or Organization before scheduling.");
+        if (!selectedConnectionIds.length) {
+          notify("info", "Select at least one connected destination before scheduling.");
           return;
         }
         const result = await createSocialPublicationSchedule({
-          connection_ids: activeConnections.map((connection) => connection.id),
+          connection_ids: selectedConnectionIds,
           frequency_minutes: frequencyMinutes,
           next_run_at: new Date(Date.now() + frequencyMinutes * 60000).toISOString(),
           enabled: false,
+          source_type: selectedSource.source_type,
+          ...(selectedSource.source_id ? { source_id: Number(selectedSource.source_id) } : {}),
         });
         setSchedule(result);
         notify("info", "Automatic sharing is configured but paused by default. Enable it only after acceptance.");
@@ -189,9 +247,9 @@ export default function SocialPublicationControls({
     <div style={{ marginTop: 12, padding: compact ? 12 : 14, borderRadius: 18, border: "1px solid rgba(20,52,83,0.18)", background: "linear-gradient(180deg, #F8FBFF 0%, #FFFFFF 100%)" }} data-social-publication-controls="true">
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
         <div>
-          <div style={{ color: "#07172C", fontSize: compact ? 14 : 15, fontWeight: 950 }}>Public Shop sharing</div>
+          <div style={{ color: "#07172C", fontSize: compact ? 14 : 15, fontWeight: 950 }}>External publication</div>
           <div style={{ marginTop: 4, color: "#4E6680", fontSize: 12.5, lineHeight: 1.45 }}>
-            Reuses the rich “My GSN Shop” link. Each destination reports its own result.
+            Choose an eligible GSN source. Each destination reports its own result.
           </div>
         </div>
         <span style={{ color: "#31506D", fontSize: 12, fontWeight: 900 }}>{activeConnections.length} connected</span>
@@ -206,12 +264,24 @@ export default function SocialPublicationControls({
           ))}
         </div>
       ) : null}
+      {availableSources.length > 1 ? (
+        <label style={{ display: "grid", gap: 6, marginTop: 10, color: "#31506D", fontSize: 12.5, fontWeight: 850 }}>
+          Source
+          <select value={selectedSource.key} onChange={(event) => { setSelectedSourceKey(event.target.value); setSchedule(null); }} disabled={busy || loading} style={{ minHeight: 40, borderRadius: 10, border: "1px solid rgba(122,152,195,0.28)", color: "#0B1F33", background: "#FFFFFF", padding: "0 10px" }}>
+            {availableSources.map((source) => <option key={source.key} value={source.key}>{source.label}</option>)}
+          </select>
+          <span style={{ color: "#657B92", fontSize: 12, fontWeight: 600 }}>{selectedSource.description || "Eligible source only."}</span>
+        </label>
+      ) : null}
       <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: compact ? "1fr" : "repeat(3, minmax(0, 1fr))", gap: 8 }}>
         {providers.map((provider) => (
           <SecondaryButton key={provider.provider} onClick={() => void connect(provider.provider)} disabled={busy || !provider.configured} fullWidth stableHeight={42}>
             Connect {providerLabel(provider.provider)}
           </SecondaryButton>
         ))}
+        <SecondaryButton type="button" onClick={() => void shareSelected()} disabled={busy || loading || !selectedConnectionIds.length} fullWidth stableHeight={42}>
+          Share Selected
+        </SecondaryButton>
         <StableButton type="button" onClick={() => void shareToAll()} disabled={busy || loading || !activeConnections.length} fullWidth stableHeight={42} debugId="shop-assets.social.share-all">
           Share to All
         </StableButton>
@@ -235,7 +305,10 @@ export default function SocialPublicationControls({
         <div style={{ marginTop: 10, display: "grid", gap: 6 }}>
           {connections.map((connection) => (
             <div key={connection.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", color: "#31506D", fontSize: 12 }}>
-              <span>{providerLabel(connection.provider)}: {connection.destination_name || "Connected destination"}</span>
+              <label style={{ display: "inline-flex", gap: 7, alignItems: "center" }}>
+                <input type="checkbox" checked={selectedConnectionIds.includes(connection.id)} onChange={() => setSelectedConnectionIds((current) => current.includes(connection.id) ? current.filter((id) => id !== connection.id) : [...current, connection.id])} disabled={busy || connection.status !== "connected"} />
+                <span>{providerLabel(connection.provider)}: {connection.destination_name || "Connected destination"}</span>
+              </label>
               <button type="button" onClick={() => void disconnectSocialPublicationConnection(connection.id).then(refresh)} disabled={busy} style={{ border: 0, background: "transparent", color: "#8D3B32", fontWeight: 800, cursor: "pointer" }}>Disconnect</button>
             </div>
           ))}

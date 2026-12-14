@@ -14,6 +14,7 @@ import httpx
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy.orm import Session
 
+from app.db.models import MarketplaceRequest, ShopDiaryEntry
 from app.db.social_publication_models import (
     SocialOAuthSession,
     SocialPublication,
@@ -29,6 +30,7 @@ FACEBOOK_SCOPES = ("pages_show_list", "pages_manage_posts", "pages_read_engageme
 LINKEDIN_SCOPES = ("openid", "profile", "r_organization_admin", "r_organization_social", "w_organization_social")
 SESSION_TTL = timedelta(minutes=10)
 MAX_RETRY_ATTEMPTS = 3
+SHOP_DIARY_PUBLIC_LIVE_HOURS = 24
 
 
 class SocialProviderError(RuntimeError):
@@ -488,11 +490,71 @@ def create_schedule(db: Session, *, user_id: int, frequency_minutes: int, connec
     return row
 
 
+def schedule_source_descriptor(source_reference: str) -> dict[str, str | None]:
+    reference = str(source_reference or "").strip()
+    source_type, separator, source_id = reference.partition(":")
+    if not separator or source_type not in {"public-shop", "shop-diary", "demand-box"}:
+        source_type, source_id = "public-shop", None
+    return {
+        "source_type": {"public-shop": "public_shop", "shop-diary": "shop_diary", "demand-box": "demand_box"}[source_type],
+        "source_id": source_id if source_type in {"shop-diary", "demand-box"} else None,
+    }
+
+
+def _scheduled_source_is_eligible(db: Session, schedule: SocialPublicationSchedule) -> bool:
+    descriptor = schedule_source_descriptor(schedule.source_reference)
+    source_type = descriptor["source_type"]
+    source_id = descriptor["source_id"]
+    if source_type == "public_shop":
+        return True
+    if not source_id or not str(source_id).isdigit():
+        return False
+    if source_type == "demand_box":
+        demand = db.query(MarketplaceRequest).filter(
+            MarketplaceRequest.id == int(source_id),
+            MarketplaceRequest.user_id == int(schedule.user_id),
+            MarketplaceRequest.status == "open",
+        ).first()
+        if demand is None:
+            return False
+        expires_at = demand.expires_at
+        if expires_at is not None:
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            if expires_at <= _now():
+                return False
+        return (
+            str(demand.conversation_kind or "demand") != "general_chat"
+            and str(demand.visibility_scope or "") == "public"
+            and "[GSN_VISIBILITY_SCOPE:protected_target]" not in str(demand.description or "")
+            and bool(demand.external_publication_authorized)
+        )
+    entry = db.query(ShopDiaryEntry).filter(
+        ShopDiaryEntry.id == int(source_id),
+        ShopDiaryEntry.owner_user_id == int(schedule.user_id),
+        ShopDiaryEntry.is_public.is_(True),
+        ShopDiaryEntry.is_active.is_(True),
+        ShopDiaryEntry.evidence_class != "gsn_insight",
+    ).first()
+    if entry is None:
+        return False
+    occurred_at = entry.occurred_at
+    if occurred_at.tzinfo is None:
+        occurred_at = occurred_at.replace(tzinfo=timezone.utc)
+    return occurred_at >= _now() - timedelta(hours=SHOP_DIARY_PUBLIC_LIVE_HOURS)
+
+
 def dispatch_due_social_publications_once(db: Session, *, limit: int = 10) -> int:
     now = _now()
     schedules = db.query(SocialPublicationSchedule).filter(SocialPublicationSchedule.enabled.is_(True), SocialPublicationSchedule.next_run_at <= now).order_by(SocialPublicationSchedule.next_run_at.asc()).limit(limit).all()
     processed = 0
     for schedule in schedules:
+        if not _scheduled_source_is_eligible(db, schedule):
+            schedule.last_run_at = now
+            schedule.next_run_at = now + timedelta(minutes=schedule.frequency_minutes)
+            schedule.updated_at = now
+            db.commit()
+            continue
         connection_ids = [int(item) for item in json.loads(schedule.connection_ids_json)]
         publication = create_publication(db, user_id=schedule.user_id, source_reference=schedule.source_reference, canonical_url=schedule.canonical_url, title=schedule.title, message=schedule.message, connection_ids=connection_ids, idempotency_key=f"schedule:{schedule.id}:{schedule.next_run_at.isoformat()}")
         execute_publication(db, publication)

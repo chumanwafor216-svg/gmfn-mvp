@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import PageTopNav from "../components/PageTopNav";
 import GSNBrandMark from "../components/GSNBrandMark";
 import SocialTagShareButton from "../components/SocialTagShareButton";
-import SocialPublicationControls from "../components/SocialPublicationControls";
+import SocialPublicationControls, { type SocialPublicationSource } from "../components/SocialPublicationControls";
 import GsnShopEntranceAnimation from "../components/shop/GsnShopEntranceAnimation";
 import {
   PrimaryButton,
@@ -2934,10 +2934,6 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
           />
         ) : null}
 
-        <SocialPublicationControls
-          compact={isCompact}
-          onNotice={(tone, text) => setDiaryNotice({ tone, text })}
-        />
         <section style={pageCard()}>
           <div style={helperText()}>Loading shop assets...</div>
         </section>
@@ -2968,6 +2964,21 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
       ) : null}
 
       {notice ? <div style={noticeCard(notice.tone)}>{notice.text}</div> : null}
+
+      <SocialPublicationControls
+        compact={isCompact}
+        sources={[
+          { key: "public-shop", source_type: "public_shop", label: "My GSN Shop", description: "The rich public shop preview." },
+          ...diaryEntries.filter((entry) => isLivePublicDiaryEntry(entry)).map<SocialPublicationSource>((entry) => ({
+            key: `shop-diary:${entry.id}`,
+            source_type: "shop_diary",
+            source_id: Number(entry.id),
+            label: `Shop Diary: ${entry.activity_label || "Update"}`,
+            description: "Public for 24 hours while the update is live.",
+          })),
+        ]}
+        onNotice={(tone, text) => setDiaryNotice({ tone, text })}
+      />
 
       {!embedded ? (
         <>
