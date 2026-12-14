@@ -6,11 +6,21 @@ from decimal import Decimal
 
 from app.core.security import get_password_hash
 from app.db.database import SessionLocal
-from app.db.models import Clan, ClanMembership, User, UserSettings
+from app.db.models import (
+    Clan,
+    ClanMembership,
+    MarketplaceProduct,
+    MarketplacePublicDiscoveryPublication,
+    MarketplaceShop,
+    User,
+    UserSettings,
+)
 
 
 COMMUNITY_CODE = "GSN-LOCAL-ACCEPT"
 COMMUNITY_NAME = "GSN Local Acceptance Circle"
+PUBLIC_OFFER_NAME = "Acceptance grain supply"
+PUBLIC_OFFER_ID = "pd_gsn_local_acceptance_grain"
 
 
 def _now() -> datetime:
@@ -140,6 +150,96 @@ def _ensure_settings(db, user: User, community_id: int) -> None:
         settings.preferred_community_id = community_id
 
 
+def _ensure_public_shop_fixture(db, seller: User, community: Clan) -> None:
+    shop = (
+        db.query(MarketplaceShop)
+        .filter(MarketplaceShop.owner_user_id == seller.id)
+        .one_or_none()
+    )
+    if shop is None:
+        shop = MarketplaceShop(
+            clan_id=community.id,
+            owner_user_id=seller.id,
+            name="GSN Acceptance Seller Shop",
+            description="Synthetic public shop for local browser and phone acceptance only.",
+            is_active=True,
+        )
+        db.add(shop)
+        db.flush()
+    else:
+        shop.clan_id = community.id
+        shop.name = "GSN Acceptance Seller Shop"
+        shop.description = "Synthetic public shop for local browser and phone acceptance only."
+        shop.is_active = True
+
+    product = (
+        db.query(MarketplaceProduct)
+        .filter(
+            MarketplaceProduct.shop_id == shop.id,
+            MarketplaceProduct.seller_user_id == seller.id,
+            MarketplaceProduct.name == PUBLIC_OFFER_NAME,
+        )
+        .one_or_none()
+    )
+    if product is None:
+        product = MarketplaceProduct(
+            clan_id=community.id,
+            shop_id=shop.id,
+            seller_user_id=seller.id,
+            name=PUBLIC_OFFER_NAME,
+            description="Synthetic published offer for guest discovery, enquiry, and protected-flow handoff testing.",
+            price="25000",
+            currency="NGN",
+            visibility_mode="community_visible",
+            is_active=True,
+        )
+        db.add(product)
+        db.flush()
+    else:
+        product.clan_id = community.id
+        product.description = "Synthetic published offer for guest discovery, enquiry, and protected-flow handoff testing."
+        product.price = "25000"
+        product.currency = "NGN"
+        product.visibility_mode = "community_visible"
+        product.is_active = True
+
+    publication = (
+        db.query(MarketplacePublicDiscoveryPublication)
+        .filter(MarketplacePublicDiscoveryPublication.product_id == product.id)
+        .one_or_none()
+    )
+    if publication is None:
+        db.add(
+            MarketplacePublicDiscoveryPublication(
+                public_id=PUBLIC_OFFER_ID,
+                shop_id=shop.id,
+                product_id=product.id,
+                owner_user_id=seller.id,
+                state="published",
+                authority_version="public-discovery-v1",
+                authority_source="owner_confirmed",
+                notice_version="legacy-confirmation-v1",
+                published_at=_now(),
+                state_changed_at=_now(),
+            )
+        )
+    else:
+        publication.public_id = PUBLIC_OFFER_ID
+        publication.shop_id = shop.id
+        publication.owner_user_id = seller.id
+        publication.state = "published"
+        publication.authority_version = "public-discovery-v1"
+        publication.authority_source = "owner_confirmed"
+        publication.notice_version = "legacy-confirmation-v1"
+        publication.published_at = publication.published_at or _now()
+        publication.state_changed_at = _now()
+
+    seller_settings = (
+        db.query(UserSettings).filter(UserSettings.user_id == seller.id).one()
+    )
+    seller_settings.show_shop_public = True
+
+
 def main() -> None:
     with SessionLocal() as db:
         users = {spec["key"]: _ensure_user(db, spec) for spec in _account_specs()}
@@ -149,6 +249,7 @@ def main() -> None:
         _ensure_membership(db, community.id, users["observer"].id, "user")
         for user in users.values():
             _ensure_settings(db, user, community.id)
+        _ensure_public_shop_fixture(db, users["seller"], community)
         db.commit()
         print(
             "SEED_OK "

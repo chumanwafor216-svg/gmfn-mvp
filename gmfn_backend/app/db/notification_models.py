@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -78,6 +78,46 @@ class WebPushSubscription(Base):
 
     __table_args__ = (
         Index("ix_web_push_user_active_v1", "user_id", "is_active"),
+    )
+
+
+class PublicGuestWebPushSubscription(Base):
+    """Explicit browser-push consent scoped to one unclaimed guest enquiry."""
+
+    __tablename__ = "public_guest_web_push_subscriptions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    enquiry_id: Mapped[int] = mapped_column(
+        ForeignKey("marketplace_public_discovery_enquiries.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    guest_token_digest: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    endpoint_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    endpoint: Mapped[str] = mapped_column(Text, nullable=False)
+    p256dh: Mapped[str] = mapped_column(Text, nullable=False)
+    auth: Mapped[str] = mapped_column(Text, nullable=False)
+    user_agent: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    permission_state: Mapped[Optional[str]] = mapped_column(String(24), nullable=True)
+
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    failure_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_now_utc
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_now_utc
+    )
+    last_success_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_failure_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    __table_args__ = (
+        Index("ix_public_guest_web_push_enquiry_active_v1", "enquiry_id", "is_active"),
+        Index("ix_public_guest_web_push_token_v1", "guest_token_digest", "is_active"),
     )
 
 

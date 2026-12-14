@@ -12,6 +12,7 @@ from sqlalchemy.engine import URL, make_url
 
 
 DATABASE_PREFIX = "gsn_rpi_role_rehearsal_"
+EXPECTED_MIGRATION_HEAD = "20261214_public_guest_notifications"
 PARENT_TABLES = (
     "marketplace_requests",
     "marketplace_request_responses",
@@ -26,6 +27,14 @@ RPI_TABLES = {
 RPI_SEQUENCES = (
     "recorded_product_inspections_id_seq",
     "recorded_product_inspection_events_id_seq",
+)
+GUEST_TABLE_PRIVILEGES = {
+    "marketplace_public_discovery_guest_messages": "SELECT,INSERT,UPDATE,DELETE",
+    "public_guest_web_push_subscriptions": "SELECT,INSERT,UPDATE,DELETE",
+}
+GUEST_SEQUENCES = (
+    "marketplace_public_discovery_guest_messages_id_seq",
+    "public_guest_web_push_subscriptions_id_seq",
 )
 SOCIAL_TABLE_PRIVILEGES = {
     "social_oauth_sessions": "SELECT,INSERT,UPDATE,DELETE",
@@ -307,7 +316,7 @@ def _assert_migration_contract(admin_url: URL) -> None:
         ).fetchone()[0]
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchone()[0] == "20261214_asp01_sources"
+        ).fetchone()[0] == EXPECTED_MIGRATION_HEAD
         owners = {
             row[0]: row[1]
             for row in connection.execute(
@@ -322,9 +331,11 @@ def _assert_migration_contract(admin_url: URL) -> None:
                       'social_oauth_sessions',
                       'social_publication_connections',
                       'social_publications',
-                      'social_publication_attempts',
+                  'social_publication_attempts',
                       'social_publication_schedules',
-                      'social_data_deletion_requests'
+                      'social_data_deletion_requests',
+                      'marketplace_public_discovery_guest_messages',
+                      'public_guest_web_push_subscriptions'
                   )
                 """
             )
@@ -333,6 +344,7 @@ def _assert_migration_contract(admin_url: URL) -> None:
             "recorded_product_inspections": "gsn_taxonomy_owner",
             "recorded_product_inspection_events": "gsn_taxonomy_owner",
             **{table_name: "gsn_migrator" for table_name in SOCIAL_TABLES},
+            **{table_name: "gsn_migrator" for table_name in GUEST_TABLE_PRIVILEGES},
         }
 
         for table_name, privileges in SOCIAL_TABLE_PRIVILEGES.items():
@@ -341,6 +353,16 @@ def _assert_migration_contract(admin_url: URL) -> None:
                 (f"public.{table_name}", privileges),
             ).fetchone()[0]
         for sequence_name in SOCIAL_SEQUENCES:
+            assert connection.execute(
+                "SELECT has_sequence_privilege('gmfn', %s, 'USAGE,SELECT')",
+                (f"public.{sequence_name}",),
+            ).fetchone()[0]
+        for table_name, privileges in GUEST_TABLE_PRIVILEGES.items():
+            assert connection.execute(
+                "SELECT has_table_privilege('gmfn', %s, %s)",
+                (f"public.{table_name}", privileges),
+            ).fetchone()[0]
+        for sequence_name in GUEST_SEQUENCES:
             assert connection.execute(
                 "SELECT has_sequence_privilege('gmfn', %s, 'USAGE,SELECT')",
                 (f"public.{sequence_name}",),
@@ -411,7 +433,7 @@ def test_recorded_product_inspection_role_separation() -> None:
         runtime_url=application_url,
         migrator_url=migrator_url,
         target="head",
-        expected_current_revision="20261214_asp01_sources",
+        expected_current_revision=EXPECTED_MIGRATION_HEAD,
     )
     assert repeated.returncode == 0, repeated.stdout + repeated.stderr
     with psycopg.connect(_psycopg_dsn(application_url)) as connection:

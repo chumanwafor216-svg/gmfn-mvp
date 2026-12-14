@@ -62,6 +62,9 @@ const ShopGalleryPage = React.lazy(() => import("./pages/ShopGalleryPage"));
 const PublicMerchantDiscoveryPage = React.lazy(
   () => import("./pages/PublicMerchantDiscoveryPage")
 );
+const PublicGuestEnquiryPage = React.lazy(
+  () => import("./pages/PublicGuestEnquiryPage")
+);
 const TrustScorePage = React.lazy(() => import("./pages/TrustScorePage"));
 const TrustSlipPage = React.lazy(() => import("./pages/TrustSlipPage"));
 const TrustTimelinePage = React.lazy(() => import("./pages/TrustTimelinePage"));
@@ -1080,6 +1083,7 @@ export default function App() {
       <Route path="/verify/community/:communityKey" element={<CommunityVerifyPage />} />
       <Route path="/shop/:gmfnId" element={<ShopGalleryPage />} />
       <Route path="/discover" element={<PublicMerchantDiscoveryPage />} />
+      <Route path="/guest-enquiry/:publicId" element={<PublicGuestEnquiryPage />} />
       <Route path="/shop-gallery/:gmfnId" element={<RedirectPublicShopAlias />} />
       <Route path="/open-shop/:gmfnId" element={<RedirectPublicShopAlias />} />
 

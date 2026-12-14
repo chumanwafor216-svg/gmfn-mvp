@@ -3865,6 +3865,24 @@ class MarketplacePublicDiscoveryEnquiry(Base):
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, default="new", server_default="new", index=True
     )
+    guest_token_digest: Mapped[Optional[str]] = mapped_column(
+        String(64), nullable=True, unique=True, index=True
+    )
+    guest_token_expires_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    guest_token_revoked_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    claimed_user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    claimed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    conversation_request_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("marketplace_requests.id", ondelete="SET NULL"), nullable=True, unique=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now(), index=True
     )
@@ -3874,6 +3892,41 @@ class MarketplacePublicDiscoveryEnquiry(Base):
         default=utcnow,
         server_default=func.now(),
         onupdate=func.now(),
+    )
+
+
+class MarketplacePublicDiscoveryGuestMessage(Base):
+    """Short-lived text bridge used before a buyer claims an enquiry."""
+
+    __tablename__ = "marketplace_public_discovery_guest_messages"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "enquiry_id",
+            "client_message_id",
+            name="uq_marketplace_public_guest_message_client_v1",
+        ),
+        Index(
+            "ix_marketplace_public_guest_message_enquiry_created_v1",
+            "enquiry_id",
+            "created_at",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    enquiry_id: Mapped[int] = mapped_column(
+        ForeignKey("marketplace_public_discovery_enquiries.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    author_user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    direction: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    client_message_id: Mapped[str] = mapped_column(String(80), nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now(), index=True
     )
 
 

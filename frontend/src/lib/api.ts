@@ -6097,6 +6097,56 @@ export async function sendWebPushTestNotification(): Promise<any> {
   return httpJson("/web-push/test", "POST", undefined, { quiet: true });
 }
 
+export async function getPublicWebPushStatus(): Promise<any> {
+  return httpJson("/web-push/public-status", "GET", undefined, {
+    includeAuth: false,
+    header_clan_id: null,
+    quiet: true,
+    cache: "no-store",
+  });
+}
+
+export async function registerPublicGuestWebPushSubscription(
+  publicId: string,
+  guestToken: string,
+  payload: {
+    endpoint: string;
+    p256dh: string;
+    auth: string;
+    permission_state?: string;
+  }
+): Promise<any> {
+  return httpJson(
+    `/marketplace/public-discovery/guest/${encodeURIComponent(publicId)}/notifications/web-push`,
+    "POST",
+    payload,
+    {
+      includeAuth: false,
+      header_clan_id: null,
+      quiet: true,
+      headers: { "X-GSN-Guest-Token": guestToken },
+    }
+  );
+}
+
+export async function unregisterPublicGuestWebPushSubscription(
+  publicId: string,
+  guestToken: string,
+  payload: { endpoint: string }
+): Promise<any> {
+  return httpJson(
+    `/marketplace/public-discovery/guest/${encodeURIComponent(publicId)}/notifications/web-push`,
+    "DELETE",
+    payload,
+    {
+      includeAuth: false,
+      header_clan_id: null,
+      quiet: true,
+      headers: { "X-GSN-Guest-Token": guestToken },
+    }
+  );
+}
+
 
 /* =========================
    HELP DESK / USER SUPPORT
@@ -7664,6 +7714,8 @@ export async function createPublicDiscoveryGuestEnquiry(
   offer_name: string;
   quantity: string;
   buyer_area: string;
+  guest_access_url: string;
+  guest_access_expires_at: string;
 }> {
   return httpJson(
     "/marketplace/public-discovery/enquiries",
@@ -7692,6 +7744,11 @@ export async function createPublicDiscoveryGuestDemand(
   recipient_shops: string[];
   query: string;
   buyer_area: string;
+  guest_access: Array<{
+    enquiry_id: string;
+    guest_access_url: string;
+    guest_access_expires_at: string;
+  }>;
 }> {
   return httpJson(
     "/marketplace/public-discovery/demands",
@@ -7700,6 +7757,106 @@ export async function createPublicDiscoveryGuestDemand(
     { includeAuth: false, header_clan_id: null, quiet: true }
   );
 }
+
+export type PublicGuestEnquiryView = {
+  enquiry_id: string;
+  shop_name: string;
+  offer_name: string;
+  quantity: string;
+  buyer_area: string;
+  message?: string | null;
+  status: string;
+  claimed: boolean;
+  guest_access_expires_at?: string | null;
+  messages: Array<{
+    id: number;
+    direction: "guest" | "merchant";
+    text: string;
+    created_at: string | null;
+  }>;
+};
+
+export async function renewPublicGuestEnquiryAccess(
+  publicId: string,
+  guestToken: string
+): Promise<{ guest_access_url: string; guest_access_expires_at: string }> {
+  return httpJson(
+    `/marketplace/public-discovery/guest/${encodeURIComponent(publicId)}/renew`,
+    "POST",
+    {},
+    {
+      includeAuth: false,
+      header_clan_id: null,
+      quiet: true,
+      headers: { "X-GSN-Guest-Token": guestToken },
+    }
+  );
+}
+
+export async function recoverPublicGuestEnquiryAccess(
+  publicId: string
+): Promise<{ guest_access_url: string; guest_access_expires_at: string }> {
+  return httpJson(
+    `/marketplace/public-discovery/guest/${encodeURIComponent(publicId)}/recover`,
+    "POST",
+    {},
+    { header_clan_id: null, quiet: true }
+  );
+}
+
+export async function getPublicGuestEnquiry(
+  publicId: string,
+  guestToken: string
+): Promise<PublicGuestEnquiryView> {
+  return httpJson(
+    `/marketplace/public-discovery/guest/${encodeURIComponent(publicId)}`,
+    "GET",
+    undefined,
+    {
+      includeAuth: false,
+      header_clan_id: null,
+      quiet: true,
+      cache: "no-store",
+      headers: { "X-GSN-Guest-Token": guestToken },
+    }
+  );
+}
+
+export async function sendPublicGuestMessage(
+  publicId: string,
+  guestToken: string,
+  payload: { client_message_id: string; text: string }
+): Promise<any> {
+  return httpJson(
+    `/marketplace/public-discovery/guest/${encodeURIComponent(publicId)}/messages`,
+    "POST",
+    payload,
+    {
+      includeAuth: false,
+      header_clan_id: null,
+      quiet: true,
+      headers: { "X-GSN-Guest-Token": guestToken },
+    }
+  );
+}
+
+export async function claimPublicGuestEnquiry(
+  publicId: string,
+  guestToken: string
+): Promise<{
+  status: string;
+  enquiry_id: string;
+  conversation_request_id: number;
+  conversation_path: string;
+}> {
+  return httpJson(
+    `/marketplace/public-discovery/guest/${encodeURIComponent(publicId)}/claim`,
+    "POST",
+    {},
+    { header_clan_id: null, quiet: true, headers: { "X-GSN-Guest-Token": guestToken } }
+  );
+}
+
 export async function getPublicDiscoveryOwnerEnquiries(params?: {
   status?: "new" | "opened" | "replied" | "closed";
   limit?: number;
@@ -7710,6 +7867,18 @@ export async function getPublicDiscoveryOwnerEnquiries(params?: {
     "GET",
     undefined,
     { header_clan_id: null, cache: "no-store" }
+  );
+}
+
+export async function sendPublicDiscoveryOwnerMessage(
+  publicId: string,
+  payload: { client_message_id: string; text: string }
+): Promise<any> {
+  return httpJson(
+    `/marketplace/public-discovery/owner/enquiries/${encodeURIComponent(publicId)}/messages`,
+    "POST",
+    payload,
+    { header_clan_id: null }
   );
 }
 

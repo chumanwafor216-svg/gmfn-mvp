@@ -6,7 +6,7 @@ $script:AcceptanceDatabase = 'gsn_local_acceptance'
 $script:AcceptanceDatabasePort = 50567
 $script:AcceptanceBackendPort = 8012
 $script:AcceptanceFrontendPort = 5173
-$script:AcceptanceBaseline = '5f378de96012cba4f12bd6598d4cdc50840945dd'
+$script:AcceptanceBaseline = '2face105eaae2134c7863b662809e095eb664526'
 
 function Get-AcceptanceRepoRoot {
     return (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -139,6 +139,9 @@ function Set-AcceptanceRuntimeEnvironment {
     $env:GSN_ENABLE_SPOTLIGHT_RETENTION_LOOP = '0'
     $env:GSN_ENABLE_SPOTLIGHT_COMMERCIAL_RECONCILIATION_LOOP = '0'
     $env:GSN_ENABLE_WHATSAPP_FALLBACK_LOOP = '0'
+    $env:GSN_ENABLE_SOCIAL_PUBLICATION_LOOP = '0'
+    $env:GSN_PUBLIC_MERCHANT_DISCOVERY_V1_ENABLED = '1'
+    $env:GSN_SHOP_PRIVACY_AUTHORITY_V1_ENABLED = '1'
 
     foreach ($name in @(
         'GSN_WHATSAPP_ACCESS_TOKEN', 'GSN_WHATSAPP_PHONE_NUMBER_ID',
@@ -150,14 +153,16 @@ function Set-AcceptanceRuntimeEnvironment {
         Remove-Item -Path "Env:$name" -ErrorAction SilentlyContinue
     }
 
-    $environment = [ordered]@{
+        $environment = [ordered]@{
         apiUrl = "http://$LanAddress`:8012"
         frontendUrl = "http://$LanAddress`:5173"
         localhostFrontendUrl = 'http://127.0.0.1:5173'
         corsOrigins = $frontendOrigins
-        whatsappAutomaticDelivery = 'disabled'
-        externalPayments = 'disabled'
-    }
+            whatsappAutomaticDelivery = 'disabled'
+            socialPublicationLoop = 'disabled'
+            publicMerchantDiscovery = 'local synthetic fixture only'
+            externalPayments = 'disabled'
+        }
     if ($State -is [System.Collections.IDictionary]) {
         $State['Environment'] = $environment
     } else {

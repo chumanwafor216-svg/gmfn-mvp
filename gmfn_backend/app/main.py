@@ -52,6 +52,7 @@ from app.services.marketplace_media_cleanup_service import (
 )
 from app.services.reconciliation_service import reconcile_batch
 from app.services.spotlight_retention_service import compact_expired_spotlight_payloads
+from app.services.public_guest_continuity_service import purge_expired_guest_continuity
 from app.services.whatsapp_notification_service import dispatch_due_whatsapp_fallbacks
 from app.services.social_publication_service import dispatch_due_social_publications_once
 
@@ -96,10 +97,18 @@ def _recorded_inspection_retention_enabled() -> bool:
     return _truthy(os.getenv("GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED"))
 
 
+def _public_guest_continuity_retention_enabled() -> bool:
+    return _truthy(os.getenv("GSN_PUBLIC_GUEST_CONTINUITY_RETENTION_ENABLED"))
+
+
 def _retention_scheduler_enabled() -> bool:
     """Use one existing scheduler while keeping cleanup domains independent."""
 
-    return _spotlight_retention_loop_enabled() or _recorded_inspection_retention_enabled()
+    return (
+        _spotlight_retention_loop_enabled()
+        or _recorded_inspection_retention_enabled()
+        or _public_guest_continuity_retention_enabled()
+    )
 
 
 def _whatsapp_fallback_loop_enabled() -> bool:
@@ -287,6 +296,12 @@ def _compact_expired_spotlights_once() -> None:
             result = compact_expired_spotlight_payloads(db, limit=batch_size)
         inspection_cleanup = {"scanned": 0, "deleted": 0, "failed": 0}
         inspection_expiry_notifications = {"scanned": 0, "notified": 0, "skipped": 0}
+        guest_continuity_cleanup = {"enquiries_redacted": 0, "messages_deleted": 0}
+        if _public_guest_continuity_retention_enabled():
+            guest_continuity_cleanup = purge_expired_guest_continuity(
+                db,
+                limit=batch_size,
+            )
         if _recorded_inspection_retention_enabled():
             inspection_expiry_notifications = notify_expiring_recorded_inspections(
                 db,
@@ -309,8 +324,11 @@ def _compact_expired_spotlights_once() -> None:
             "recorded_inspections_deleted": inspection_cleanup["deleted"],
             "recorded_inspections_delete_failures": inspection_cleanup["failed"],
             "recorded_inspections_expiry_notifications": inspection_expiry_notifications["notified"],
+            "public_guest_enquiries_redacted": guest_continuity_cleanup["enquiries_redacted"],
+            "public_guest_messages_deleted": guest_continuity_cleanup["messages_deleted"],
             "spotlight_cleanup_enabled": _spotlight_retention_loop_enabled(),
             "recorded_inspection_cleanup_enabled": _recorded_inspection_retention_enabled(),
+            "public_guest_continuity_retention_enabled": _public_guest_continuity_retention_enabled(),
         }
         if _runtime_memory_logging_enabled():
             log_runtime_event("spotlight_retention_complete", **fields)

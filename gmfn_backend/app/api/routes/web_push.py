@@ -78,6 +78,17 @@ def web_push_status(
     }
 
 
+@router.get("/public-status")
+def public_web_push_status():
+    status = web_push_runtime_status()
+    return {
+        "supported": bool(status.get("supported")),
+        "configured": bool(status.get("configured")),
+        "public_key": status.get("public_key"),
+        "sender_available": bool(status.get("sender_available")),
+    }
+
+
 @router.post("/subscriptions")
 def register_web_push_subscription(
     payload: WebPushSubscriptionIn,

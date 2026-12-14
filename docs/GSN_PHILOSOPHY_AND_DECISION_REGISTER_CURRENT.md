@@ -2809,3 +2809,163 @@ removing the established product, coaching, preparation, correction, review,
 Shop Reel or publication capabilities. A 570 x 1280 portrait video is no longer
 falsely rejected by the Spotlight-only short-edge rule; genuinely small media
 still fails, and accepted preparation is not publication or exposure.
+
+48. Repository reconciliation and release boundary
+
+Recorded: 14 December 2026
+Decision status: Current `main` and its matching Render deployment are the
+authoritative release baseline for this reconciliation.
+
+ASP-01 migration `20261214_asp01_sources`, role-separated ownership/grants,
+PRs #39, #40, #41 and #42, the Shop Diary/Spotlight/Vault presentation and
+Tasks 12, 13 and 14 are merged on the current baseline. The latest exact-SHA
+Render workflow succeeded. Focused source tests and the frontend build pass.
+
+This does not establish physical-phone acceptance, an independent local
+PostgreSQL 18 role rehearsal, a genuine Meta/LinkedIn connection, provider
+read-back, or permission to enable external publication. The publication loop
+therefore remains disabled and automatic publication remains false.
+
+Repository search and Git history did not recover a separate original
+220-item Master Reconciliation Register. The repository-declared canonical
+register remains this document; no competing register has been created. The
+remaining evidence boundary is founder-controlled provider setup, physical
+two-phone acceptance and, if exact item-level reconciliation is required, the
+original register artifact itself.
+
+49. Operational acceptance boundary after `2face105`
+
+Recorded: 14 December 2026
+Decision status: Operational acceptance may proceed against the accepted
+baseline, but production public discovery remains fail-closed until its two
+independent runtime authorities and authorised synthetic/controlled test data
+are deliberately established.
+
+Public General Demand, Route 3 browser discovery, guest selected-offer enquiry,
+owner notification, invitation preview routes and Shop/Spotlight/Vault
+navigation are implemented on the accepted baseline. Their focused source,
+backend and frontend checks pass. The local acceptance harness is now pinned to
+the accepted baseline and seeds a synthetic published seller offer without
+touching production.
+
+The following are not completed requirements: a guest buyer response thread,
+guest-to-authenticated claim/continuation into the existing protected
+conversation, actual external social/WhatsApp preview presentation, physical
+two-device acceptance, and a verified approximately 72% Shop main-content
+allocation. The guest continuity gap is not repaired here because its
+anonymous identity, claim, retention, abuse and notification contract is not
+an existing reusable capability and has material privacy/security consequences.
+
+ASP-01 external publication remains disabled. The missing original 220-item
+Master Reconciliation Register remains an unresolved evidence gap and is not
+treated as a completed requirement.
+
+50. Public buyer continuity bridge — local candidate, production approval pending
+
+Recorded: 14 December 2026
+Decision status: Implemented and focused-verified in the isolated recovery
+worktree only; not committed, pushed, migrated or deployed.
+
+The existing Public Discovery enquiry record now has a bounded continuation
+bridge. Each enquiry receives a hashed, 72-hour bearer token delivered in a
+browser fragment. The token permits only enquiry-scoped text read/send routes,
+with no DemandBox or Protected Sales API access, no private merchant/community
+projection, revocation on claim, and IP/enquiry rate limiting. The owner can
+reply through the existing Shop Control inbox. An authenticated buyer can
+claim only with a verified phone matching the submitted contact. Claim creates
+the existing `general_chat` conversation and copies the bounded messages into
+the existing `MarketplaceRequestResponse` store; it does not create a parallel
+conversation engine or Protected Sales record.
+
+Focused public-discovery tests pass (`13 passed`) and the frontend TypeScript/
+Vite build passes. The local acceptance harness already seeds verified buyer,
+seller and observer accounts plus a synthetic published listing; its README
+now includes the guest-link, merchant-reply, claim and protected-conversation
+sequence. Production public discovery and this migration remain disabled until
+the controlled pilot is explicitly approved.
+
+Founder/operator decisions still required before a production release are:
+accept the 72-hour link lifetime; accept verified-phone matching or specify an
+approved alternative; approve expired-row/message retention and deletion; and
+approve the consenting merchant/listing pilot with rate-limit and abuse
+thresholds. The original 220-item register remains an unresolved evidence gap,
+not a completed requirement.
+
+51. Public commercial continuity completion candidate — 14 December 2026
+
+Decision status: Implemented and focused-verified in the isolated recovery
+worktree only; production remains at `2face105eaae2134c7863b662809e095eb664526`.
+
+The existing guest bridge now uses a seven-day candidate access lifetime rather
+than the previously recorded 72-hour value. A valid guest can rotate a link
+without widening its enquiry scope. An authenticated account can recover an
+unclaimed link only when its verified phone matches the original enquiry
+contact. Claim remains a separate authenticated action, revokes the guest
+token, copies messages into the existing general chat, and creates no Protected
+Sales or payment record.
+
+The existing retention scheduler can enforce the proposed 30-day unclaimed
+guest-message policy when `GSN_PUBLIC_GUEST_CONTINUITY_RETENTION_ENABLED=1`.
+It deletes the short-lived guest message bridge and redacts buyer identity,
+contact, area and initial message for old unclaimed enquiries while preserving
+a minimal closed record. Claimed conversations are excluded. The flag is not
+enabled in production.
+
+The guest browser page polls the scoped existing guest endpoint while open, so
+merchant replies become visible without exposing authenticated conversation
+APIs. No anonymous push identity, paid messaging provider or external
+notification channel was added. Proactive guest notification is therefore an
+explicit release blocker pending founder approval of consent, provider,
+reliability, privacy, cost and opt-out requirements. Existing merchant
+notifications remain in-app/web-push/opt-in WhatsApp through the current
+notification infrastructure.
+
+Validation: focused public-discovery suite `15 passed`. PostgreSQL 18
+role-separated rehearsal was not possible because this workstation has no
+Docker daemon, `psql` client or local PostgreSQL service. SQLite migration
+success and static review are not PostgreSQL production evidence.
+
+Required before release: founder approval of the seven-day lifetime, verified
+phone policy, 30-day redaction policy and guest notification decision; a
+PostgreSQL 18 rehearsal with migration role/grant/recovery evidence; controlled
+authority activation; 3-5 consenting merchants, 6-10 approved public listings
+and 8-10 independent external buyers; two-device physical acceptance; and
+explicit migration/deployment authorization. ASP-01/social publication remain
+disabled. The seven-day/30-day values were provisional and are superseded by
+the founder policy recorded in entry 52. The missing original 220-item
+register remains an unresolved evidence gap, not a completed requirement.
+
+52. Founder policy correction and guest notification candidate CI validation — 14
+December 2026
+
+Decision status: Founder policies are settled for candidate implementation; the
+candidate is isolated and pushed for CI as
+`088e5da461d475f45338a7ab6eec188820e9283b` on
+`recovery/asp01-recovery-20261214`. Production remains at
+`2face105eaae2134c7863b662809e095eb664526`.
+
+The provisional seven-day guest-link and 30-day unclaimed-message values in
+entries 50-51 are superseded by the founder-approved 14-day access lifetime and
+90-day unclaimed-message retention policy. Verified-phone matching remains the
+claim control. Installation is never compulsory. Guest continuity now includes
+an explicit opt-in Web Push path through the existing VAPID sender and service
+worker. Subscriptions are scoped to one enquiry and the current hashed guest
+token; notification payloads contain only a generic merchant-reply message and
+a route without the bearer token. Renewal, claim, retention purge and delivery
+failure handling revoke or deactivate stale access.
+
+The two guest migrations include PostgreSQL application-role grants. GitHub
+Actions run `49390554938` passed the PostgreSQL 18 role-separated rehearsal for
+head `20261214_public_guest_notifications`, including ownership/grants,
+repeat-run checks and twelve concurrency tests. The full backend test suite and
+repository preflight also passed in runs `49392109285` and `49392111863`.
+Focused backend tests, the frontend build and the Spotlight/public-continuity
+audits pass. Local SQLite evidence and CI role rehearsal do not establish
+real-device notification delivery.
+
+Remaining release requirements are remote PostgreSQL 18 role/migration/recovery
+evidence, real provider/VAPID configuration and delivery evidence, controlled
+runtime authorities for a consenting pilot, physical two-device acceptance,
+and explicit migration/deployment/release approval. ASP-01 and external social
+publication remain disabled. The original 220-item Master Reconciliation
+Register remains an unresolved evidence gap, not a completed requirement.

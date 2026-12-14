@@ -54,6 +54,7 @@ function ResultCard({
   const [enquiryBusy, setEnquiryBusy] = useState(false);
   const [enquiryError, setEnquiryError] = useState("");
   const [enquirySuccess, setEnquirySuccess] = useState("");
+  const [guestAccessUrl, setGuestAccessUrl] = useState("");
 
   async function submitEnquiry(event: FormEvent) {
     event.preventDefault();
@@ -61,7 +62,7 @@ function ResultCard({
     setEnquiryError("");
     setEnquirySuccess("");
     try {
-      await createPublicDiscoveryGuestEnquiry({
+      const result = await createPublicDiscoveryGuestEnquiry({
         publication_id: item.publication_id,
         buyer_name: buyerName.trim(),
         buyer_contact: buyerContact.trim(),
@@ -70,6 +71,7 @@ function ResultCard({
         message: message.trim() || undefined,
       });
       setEnquirySuccess(`Sent to ${item.shop_name}. The seller will see ${item.offer_name}, ${quantity.trim()}, and ${buyerArea.trim()}.`);
+      setGuestAccessUrl(result.guest_access_url);
       setShowEnquiry(false);
     } catch (caught) {
       setEnquiryError(errorMessage(caught));
@@ -169,7 +171,7 @@ function ResultCard({
           <StableButton type="submit" kind="primary" fullWidth busy={enquiryBusy} busyLabel="Sending..." debugId={`public-discovery.send.${item.publication_id}`}>Send enquiry</StableButton>
         </form>
       ) : null}
-      {enquirySuccess ? <EntryNotice tone="success">{enquirySuccess}</EntryNotice> : null}
+      {enquirySuccess ? <EntryNotice tone="success">{enquirySuccess}{guestAccessUrl ? <><br /><StableCtaLink to={guestAccessUrl} kind="secondary" fullWidth>Open private enquiry link</StableCtaLink></> : null}</EntryNotice> : null}
     </article>
   );
 }
@@ -191,6 +193,7 @@ function GuestDemandForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [guestAccess, setGuestAccess] = useState<Array<{ enquiry_id: string; guest_access_url: string }>>([]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -210,6 +213,7 @@ function GuestDemandForm({
       setSuccess(
         `Your request was sent to ${result.recipient_count} eligible published shop${result.recipient_count === 1 ? "" : "s"}. They can use the contact you provided to reply.`
       );
+      setGuestAccess(result.guest_access || []);
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -217,7 +221,7 @@ function GuestDemandForm({
     }
   }
 
-  if (success) return <EntryNotice tone="success">{success}</EntryNotice>;
+  if (success) return <div style={{ display: "grid", gap: 10 }}><EntryNotice tone="success">{success}</EntryNotice>{guestAccess.map((item) => <StableCtaLink key={item.enquiry_id} to={item.guest_access_url} kind="secondary" fullWidth>Open private enquiry link</StableCtaLink>)}</div>;
 
   return (
     <form

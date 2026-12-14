@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from urllib.parse import unquote
 
+from app.main import app
+from app.core.auth import get_current_user
+from app.api.routes import marketplace_public_discovery as public_discovery_routes
 from app.db.database import SessionLocal
 from app.db.models import (
     Clan,
@@ -11,16 +15,28 @@ from app.db.models import (
     MarketplaceProduct,
     MarketplaceProductCapability,
     MarketplacePublicDiscoveryEnquiry,
+    MarketplacePublicDiscoveryGuestMessage,
     MarketplacePublicDiscoveryPublication,
     MarketplacePublicDiscoverySearchEvent,
     MarketplaceShop,
     MarketplaceShopCapability,
     MarketplaceShopCapabilityAvailability,
     MarketplaceShopCapabilityCoverage,
+    MarketplaceRequest,
+    MarketplaceRequestResponse,
     User,
     UserSettings,
 )
-from app.db.notification_models import Notification, WhatsAppNotificationDelivery
+from app.db.notification_models import (
+    Notification,
+    PublicGuestWebPushSubscription,
+    WhatsAppNotificationDelivery,
+)
+from app.services.public_guest_continuity_service import (
+    GUEST_ACCESS_LIFETIME,
+    GUEST_MESSAGE_RETENTION,
+    purge_expired_guest_continuity,
+)
 
 
 DISCOVERY_FLAG = "GSN_PUBLIC_MERCHANT_DISCOVERY_V1_ENABLED"
@@ -332,6 +348,334 @@ def test_guest_enquiry_reaches_the_selected_seller_without_account(
     assert inbox.json()["count"] == 1
     assert inbox.json()["items"][0]["enquiry_id"] == result["enquiry_id"]
     assert inbox.json()["items"][0]["offer_name"] == "Mobile phone repair"
+
+
+def test_guest_enquiry_continuity_claims_into_existing_general_chat(
+    client,
+    monkeypatch,
+    override_current_user_user,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    _seed_discovery_case()
+    with SessionLocal() as db:
+        db.add(
+            User(
+                id=2,
+                email="buyer@example.com",
+                hashed_password="hashed",
+                role="user",
+                gmfn_id="GMFN-U-BUYER",
+                phone_e164="+447900000000",
+                phone_verified_at=datetime.now(timezone.utc),
+            )
+        )
+        db.commit()
+
+    created = client.post(
+        "/marketplace/public-discovery/enquiries",
+        json={
+            "publication_id": "pd_visible",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "1 bag",
+            "buyer_area": "Scotland",
+            "message": "Can I collect this tomorrow?",
+        },
+    )
+    assert created.status_code == 201, created.text
+    enquiry_id = created.json()["enquiry_id"]
+    guest_url = created.json()["guest_access_url"]
+    token = unquote(guest_url.split("#token=", 1)[1])
+    headers = {"X-GSN-Guest-Token": token}
+
+    assert client.get(f"/marketplace/public-discovery/guest/{enquiry_id}").status_code == 404
+    opened = client.get(f"/marketplace/public-discovery/guest/{enquiry_id}", headers=headers)
+    assert opened.status_code == 200, opened.text
+    assert opened.json()["messages"] == []
+
+    merchant_reply = client.post(
+        f"/marketplace/public-discovery/owner/enquiries/{enquiry_id}/messages",
+        json={"client_message_id": "merchant-reply-1", "text": "Yes, please confirm a time."},
+    )
+    assert merchant_reply.status_code == 201, merchant_reply.text
+    guest_message = client.post(
+        f"/marketplace/public-discovery/guest/{enquiry_id}/messages",
+        headers=headers,
+        json={"client_message_id": "guest-message-1", "text": "Tomorrow at 10am works."},
+    )
+    assert guest_message.status_code == 201, guest_message.text
+
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=2,
+        email="buyer@example.com",
+        role="user",
+        phone_e164="+447900000000",
+        phone_verified_at=datetime.now(timezone.utc),
+    )
+    try:
+        claimed = client.post(
+            f"/marketplace/public-discovery/guest/{enquiry_id}/claim",
+            headers=headers,
+        )
+        assert claimed.status_code == 200, claimed.text
+        conversation_id = claimed.json()["conversation_request_id"]
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+    with SessionLocal() as db:
+        enquiry = db.query(MarketplacePublicDiscoveryEnquiry).one()
+        conversation = db.get(MarketplaceRequest, conversation_id)
+        responses = (
+            db.query(MarketplaceRequestResponse)
+            .filter(MarketplaceRequestResponse.marketplace_request_id == conversation_id)
+            .order_by(MarketplaceRequestResponse.id.asc())
+            .all()
+        )
+        assert enquiry.conversation_request_id == conversation_id
+        assert enquiry.guest_token_revoked_at is not None
+        assert conversation.conversation_kind == "general_chat"
+        assert conversation.user_id == 2
+        assert conversation.direct_recipient_user_id == 1
+        assert [row.text for row in responses] == ["Yes, please confirm a time.", "Tomorrow at 10am works."]
+
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=2,
+        email="buyer@example.com",
+        role="user",
+        phone_e164="+447900000000",
+        phone_verified_at=datetime.now(timezone.utc),
+    )
+    try:
+        assert client.post(
+            f"/marketplace/public-discovery/guest/{enquiry_id}/claim",
+            headers=headers,
+        ).status_code == 410
+        assert client.post(
+            f"/marketplace/public-discovery/guest/{enquiry_id}/messages",
+            headers=headers,
+            json={"client_message_id": "guest-message-2", "text": "Should not be accepted."},
+        ).status_code == 410
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_guest_claim_requires_verified_matching_contact(
+    client,
+    monkeypatch,
+    override_current_user_user,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    _seed_discovery_case()
+    created = client.post(
+        "/marketplace/public-discovery/enquiries",
+        json={
+            "publication_id": "pd_visible",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "1 bag",
+            "buyer_area": "Scotland",
+        },
+    )
+    token = unquote(created.json()["guest_access_url"].split("#token=", 1)[1])
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=1,
+        email="pytest@example.com",
+        role="user",
+        phone_e164="+441111111111",
+        phone_verified_at=datetime.now(timezone.utc),
+    )
+    try:
+        response = client.post(
+            f"/marketplace/public-discovery/guest/{created.json()['enquiry_id']}/claim",
+            headers={"X-GSN-Guest-Token": token},
+        )
+        assert response.status_code == 403
+        assert "verified phone" in response.json()["detail"]
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_guest_access_can_rotate_and_recover_with_verified_matching_account(
+    client,
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    _seed_discovery_case()
+    created = client.post(
+        "/marketplace/public-discovery/enquiries",
+        json={
+            "publication_id": "pd_visible",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "1 bag",
+            "buyer_area": "Scotland",
+        },
+    )
+    assert created.status_code == 201, created.text
+    enquiry_id = created.json()["enquiry_id"]
+    old_token = unquote(created.json()["guest_access_url"].split("#token=", 1)[1])
+
+    renewed = client.post(
+        f"/marketplace/public-discovery/guest/{enquiry_id}/renew",
+        headers={"X-GSN-Guest-Token": old_token},
+    )
+    assert renewed.status_code == 200, renewed.text
+    new_token = unquote(renewed.json()["guest_access_url"].split("#token=", 1)[1])
+    assert new_token != old_token
+    assert client.get(
+        f"/marketplace/public-discovery/guest/{enquiry_id}",
+        headers={"X-GSN-Guest-Token": old_token},
+    ).status_code == 410
+
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=2,
+        email="buyer@example.com",
+        role="user",
+        phone_e164="+447900000000",
+        phone_verified_at=datetime.now(timezone.utc),
+    )
+    try:
+        recovered = client.post(f"/marketplace/public-discovery/guest/{enquiry_id}/recover")
+        assert recovered.status_code == 200, recovered.text
+        recovered_token = unquote(
+            recovered.json()["guest_access_url"].split("#token=", 1)[1]
+        )
+        assert recovered_token != new_token
+        assert client.get(
+            f"/marketplace/public-discovery/guest/{enquiry_id}",
+            headers={"X-GSN-Guest-Token": recovered_token},
+        ).status_code == 200
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+    with SessionLocal() as db:
+        enquiry = db.query(MarketplacePublicDiscoveryEnquiry).one()
+        expiry = enquiry.guest_token_expires_at - enquiry.created_at
+        assert GUEST_ACCESS_LIFETIME == timedelta(days=14)
+        assert expiry >= timedelta(days=13, hours=23)
+
+
+def test_guest_web_push_is_token_scoped_and_rotation_revokes_old_subscription(
+    client,
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    _seed_discovery_case()
+    created = client.post(
+        "/marketplace/public-discovery/enquiries",
+        json={
+            "publication_id": "pd_visible",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "1 bag",
+            "buyer_area": "Scotland",
+        },
+    )
+    assert created.status_code == 201, created.text
+    enquiry_id = created.json()["enquiry_id"]
+    old_token = unquote(created.json()["guest_access_url"].split("#token=", 1)[1])
+    payload = {
+        "endpoint": "https://push.example.test/subscription-1",
+        "p256dh": "p" * 16,
+        "auth": "a" * 8,
+        "permission_state": "granted",
+    }
+    assert client.post(
+        f"/marketplace/public-discovery/guest/{enquiry_id}/notifications/web-push",
+        headers={"X-GSN-Guest-Token": "wrong-token"},
+        json=payload,
+    ).status_code == 410
+    registered = client.post(
+        f"/marketplace/public-discovery/guest/{enquiry_id}/notifications/web-push",
+        headers={"X-GSN-Guest-Token": old_token},
+        json=payload,
+    )
+    assert registered.status_code == 200, registered.text
+
+    with SessionLocal() as db:
+        row = db.query(PublicGuestWebPushSubscription).one()
+        assert row.is_active is True
+        assert row.guest_token_digest
+
+    renewed = client.post(
+        f"/marketplace/public-discovery/guest/{enquiry_id}/renew",
+        headers={"X-GSN-Guest-Token": old_token},
+    )
+    assert renewed.status_code == 200, renewed.text
+    with SessionLocal() as db:
+        assert db.query(PublicGuestWebPushSubscription).one().is_active is False
+
+    dispatched: list[dict[str, int]] = []
+    monkeypatch.setattr(
+        public_discovery_routes,
+        "dispatch_web_push_for_guest_enquiry",
+        lambda db, *, enquiry_id, message_id: dispatched.append(
+            {"enquiry_id": int(enquiry_id), "message_id": int(message_id)}
+        ),
+    )
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=1,
+        email="pytest@example.com",
+        role="user",
+    )
+    try:
+        reply = client.post(
+            f"/marketplace/public-discovery/owner/enquiries/{enquiry_id}/messages",
+            json={"client_message_id": "reply-after-rotation", "text": "Reply"},
+        )
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+    assert reply.status_code == 201, reply.text
+    assert len(dispatched) == 1
+    assert dispatched[0]["message_id"] == reply.json()["id"]
+
+
+def test_unclaimed_guest_continuity_is_redacted_after_retention_window(
+    client,
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    _seed_discovery_case()
+    created = client.post(
+        "/marketplace/public-discovery/enquiries",
+        json={
+            "publication_id": "pd_visible",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "1 bag",
+            "buyer_area": "Scotland",
+            "message": "Private buyer note",
+        },
+    )
+    enquiry_id = created.json()["enquiry_id"]
+    token = unquote(created.json()["guest_access_url"].split("#token=", 1)[1])
+    assert client.post(
+        f"/marketplace/public-discovery/guest/{enquiry_id}/messages",
+        headers={"X-GSN-Guest-Token": token},
+        json={"client_message_id": "retention-message-1", "text": "Private follow-up"},
+    ).status_code == 201
+
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as db:
+        enquiry = db.query(MarketplacePublicDiscoveryEnquiry).one()
+        enquiry.created_at = now - GUEST_MESSAGE_RETENTION - timedelta(minutes=1)
+        db.commit()
+        result = purge_expired_guest_continuity(db, now=now)
+        assert result == {"enquiries_redacted": 1, "messages_deleted": 1}
+        refreshed = db.query(MarketplacePublicDiscoveryEnquiry).one()
+        assert refreshed.buyer_contact.startswith("[retained without")
+        assert refreshed.message is None
+        assert db.query(MarketplacePublicDiscoveryGuestMessage).count() == 0
+
+    assert client.get(
+        f"/marketplace/public-discovery/guest/{enquiry_id}",
+        headers={"X-GSN-Guest-Token": token},
+    ).status_code == 410
 
 
 def test_counts_suggestions_and_zero_results_exclude_protected_inventory(
