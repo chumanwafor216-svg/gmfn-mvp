@@ -5,7 +5,7 @@ import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const frontendRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const distRoot = join(frontendRoot, "dist");
@@ -245,6 +245,20 @@ let activeAuthenticated = true;
 let activeSpotlight = false;
 let activeShopName = shop.name;
 let activeViewerGmfnId = "GMFN-U-DIARY";
+
+export function configureShopDiaryVisualFixture({
+  scenario = "image",
+  spotlight = false,
+  shopName = shop.name,
+  viewerGmfnId = "GMFN-U-DIARY",
+  authenticated = true,
+} = {}) {
+  activeScenario = scenario;
+  activeSpotlight = Boolean(spotlight);
+  activeShopName = shopName;
+  activeViewerGmfnId = viewerGmfnId;
+  activeAuthenticated = authenticated;
+}
 
 function currentShop() {
   return { ...shop, name: activeShopName, shop_name: activeShopName };
@@ -774,6 +788,7 @@ async function run() {
       { name: "20-public-shop-desktop-1024", scenario: "image", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 1024, height: 900, expect: "Shop Update", authenticated: false },
       { name: "21-public-shop-verify-compact-390", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Request TrustSlip", authenticated: false, openVerify: true },
       { name: "22-public-shop-signed-in-visitor-return-390", scenario: "image", route: "/shop/GMFN-U-DIARY?clan_id=44#shop-diaries", width: 390, expect: "Back to Marketplace", viewerGmfnId: "GMFN-U-VISITOR" },
+      { name: "23-public-shop-horizontal-environments-390", scenario: "image", route: "/shop/GMFN-U-DIARY#public-shop-spotlight", width: 390, expect: "Spotlight", authenticated: false, environmentNavigation: true },
     ];
     const requestedCases = String(process.env.GSN_SHOP_VISUAL_CASES || "")
       .split(",")
@@ -827,6 +842,45 @@ async function run() {
         if (await page.getByText("Why trust this shop?", { exact: true }).count()) {
           throw new Error("The simplified Verify panel restored the removed long-form trust card.");
         }
+      }
+      if (item.environmentNavigation) {
+        const environmentNav = page.locator('[data-shop-diary-environment-nav="true"]');
+        const environmentTabs = environmentNav.locator('[role="tab"]');
+        if (await environmentTabs.count() !== 3) {
+          throw new Error(`${item.name} did not expose exactly three Shop Diary environment selectors.`);
+        }
+        const main = page.locator('main[data-shop-diary-environment]');
+        if (await main.getAttribute("data-shop-diary-environment") !== "1") {
+          throw new Error(`${item.name} did not honour the Spotlight deep link.`);
+        }
+        await environmentTabs.nth(0).click();
+        if (await main.getAttribute("data-shop-diary-environment") !== "0") {
+          throw new Error(`${item.name} did not select Shop.`);
+        }
+        if (!(await page.locator("#products-services").isVisible())) {
+          throw new Error(`${item.name} did not show Products & Services in Shop.`);
+        }
+        await main.dispatchEvent("pointerdown", { pointerType: "touch", clientX: 220, clientY: 420 });
+        await main.dispatchEvent("pointerup", { pointerType: "touch", clientX: 80, clientY: 420 });
+        await page.waitForTimeout(150);
+        if (await main.getAttribute("data-shop-diary-environment") !== "1") {
+          throw new Error(`${item.name} did not move from Shop to Spotlight on a horizontal swipe.`);
+        }
+        await environmentTabs.nth(2).click();
+        if (await main.getAttribute("data-shop-diary-environment") !== "2") {
+          throw new Error(`${item.name} did not select Vault.`);
+        }
+        const vaultDisplay = await page.locator("#private-vault").evaluate((node) => getComputedStyle(node).display);
+        const spotlightDisplay = await page.locator("#public-shop-spotlight").evaluate((node) => getComputedStyle(node).display);
+        const productsDisplay = await page.locator("#products-services").evaluate((node) => getComputedStyle(node).display);
+        if (vaultDisplay !== "grid" || spotlightDisplay !== "none" || productsDisplay !== "none") {
+          throw new Error(`${item.name} did not isolate Vault from Shop and Spotlight: ${JSON.stringify({ vaultDisplay, spotlightDisplay, productsDisplay })}`);
+        }
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        if (await main.getAttribute("data-shop-diary-environment") !== "2") {
+          throw new Error(`${item.name} changed environment during vertical scrolling.`);
+        }
+        await environmentTabs.nth(1).click();
       }
       if (item.spotlight) {
         const details = page.locator('[data-public-shop-more="secondary"]');
@@ -1418,7 +1472,11 @@ async function run() {
   }
 }
 
-run().catch((err) => {
-  console.error(err?.stack || err?.message || String(err));
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  run().catch((err) => {
+    console.error(err?.stack || err?.message || String(err));
+    process.exit(1);
+  });
+}
+
+export { installApiMocks, preparePage, serveDist };

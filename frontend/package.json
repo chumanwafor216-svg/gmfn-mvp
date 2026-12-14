@@ -111,6 +111,8 @@
     "test:shop-hero-selection": "node tools/test-shop-hero-selection.mjs",
     "audit:shop-diary-phase1": "node tools/audit-shop-diary-phase1.mjs",
     "audit:shop-diary-phase2": "node tools/audit-shop-diary-phase2.mjs",
+    "audit:shop-diary-horizontal-navigation": "node tools/audit-shop-diary-horizontal-navigation.mjs",
+    "smoke:shop-diary-horizontal-navigation": "node tools/smoke-shop-diary-horizontal-navigation.mjs",
     "audit:shop-update-writing-assistance": "node tools/audit-shop-update-writing-assistance.mjs",
     "audit:bounded-assistant-integrations": "node tools/audit-bounded-assistant-integrations.mjs",
     "audit:voice-chat-assistant": "node tools/audit-voice-chat-assistant.mjs",

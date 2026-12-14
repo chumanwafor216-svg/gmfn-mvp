@@ -46,6 +46,52 @@
   gap: 18px;
 }
 
+.shop-diary-environment-nav {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  box-sizing: border-box;
+  border: 1px solid rgba(83, 177, 255, 0.72);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(5, 27, 52, 0.98), rgba(8, 46, 79, 0.98));
+  box-shadow: 0 14px 28px rgba(2, 12, 27, 0.18), inset 0 1px 0 rgba(255,255,255,0.12);
+}
+
+.shop-diary-environment-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.shop-diary-environment-tabs small {
+  max-width: 100%;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shop-diary-environment-tabs button[aria-selected="true"] small {
+  color: rgba(7, 23, 44, 0.72);
+}
+
+.shop-diary-environment-tabs button:not([aria-selected="true"]) small {
+  color: #526c84;
+}
+
+.shop-diary-environment-status {
+  color: rgba(246, 215, 122, 0.92);
+  font-size: 11px;
+  font-weight: 850;
+  line-height: 1.2;
+  text-align: center;
+}
+
 .public-shop-stack > *,
 .public-shop-compact-reveal-row,
 .shop-diaries-grid,
@@ -865,6 +911,30 @@
 
   .public-shop-stack {
     gap: 12px;
+  }
+
+  .shop-diary-environment-nav {
+    position: sticky;
+    top: max(8px, env(safe-area-inset-top));
+    z-index: 80;
+    padding: 7px;
+    border-radius: 16px;
+  }
+
+  .shop-diary-environment-tabs {
+    gap: 5px;
+  }
+
+  .shop-diary-environment-tabs button {
+    min-height: 54px !important;
+    height: 54px !important;
+    padding: 6px 4px !important;
+    border-radius: 12px !important;
+    font-size: 12px;
+  }
+
+  .shop-diary-environment-tabs small {
+    font-size: 8.5px;
   }
 
   .public-shop-signboard {

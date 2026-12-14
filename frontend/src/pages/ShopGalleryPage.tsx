@@ -9,6 +9,9 @@ import PublicShopPhotoHero from "../components/shop/PublicShopPhotoHero";
 import PrivateVaultEverydayItems from "../components/PrivateVaultEverydayItems";
 import OwnerOnlySurfaceNav from "../components/OwnerOnlySurfaceNav";
 import SocialTagShareButton from "../components/SocialTagShareButton";
+import ShopDiaryEnvironmentNav, {
+  type ShopDiaryEnvironmentIndex,
+} from "../components/ShopDiaryEnvironmentNav";
 import SpotlightMediaFrame, {
   type SpotlightMediaReadyDetails,
   type SpotlightPlaybackStateDetails,
@@ -112,6 +115,13 @@ const SPOTLIGHT_REFRESH_RETRY_DELAY_MS = 2000;
 const SPOTLIGHT_REFRESH_RETRY_LIMIT = 3;
 const SPOTLIGHT_MEDIA_PRELOAD_TIMEOUT_MS = 8000;
 const SPOTLIGHT_AUTHORIZED_FRAME_HOLD_MS = 1500;
+
+function shopDiaryEnvironmentFromHash(hash: string): ShopDiaryEnvironmentIndex {
+  const normalizedHash = String(hash || "").toLowerCase();
+  if (normalizedHash === `#${PUBLIC_SHOP_SPOTLIGHT_ANCHOR}`) return 1;
+  if (normalizedHash === `#${PUBLIC_SHOP_VAULT_ANCHOR}`) return 2;
+  return 0;
+}
 
 type ShopProfile = {
   id?: number;
@@ -2088,6 +2098,15 @@ export default function ShopGalleryPage() {
     if (typeof window === "undefined") return false;
     return window.innerWidth <= 980;
   });
+  const [shopDiaryEnvironment, setShopDiaryEnvironment] =
+    useState<ShopDiaryEnvironmentIndex>(() =>
+      routeDiaryEntryId > 0 ? 0 : shopDiaryEnvironmentFromHash(location.hash)
+    );
+  const shopDiaryPointerStartRef = useRef<{
+    x: number;
+    y: number;
+    interactive: boolean;
+  } | null>(null);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [shop, setShop] = useState<ShopProfile | null>(null);
@@ -2251,6 +2270,79 @@ export default function ShopGalleryPage() {
   const ownerSpotlightInspectionMode = signedInRouteIsOwner;
   const ownerSpotlightPreviewAuthorized = Boolean(
     ownerSpotlightPreviewRequested && signedInRouteIsOwner
+  );
+
+  useEffect(() => {
+    setShopDiaryEnvironment(
+      routeDiaryEntryId > 0 ? 0 : shopDiaryEnvironmentFromHash(location.hash)
+    );
+  }, [location.hash, routeDiaryEntryId]);
+
+  const selectShopDiaryEnvironment = useCallback(
+    (index: ShopDiaryEnvironmentIndex) => {
+      setShopDiaryEnvironment(index);
+      const hash =
+        index === 1
+          ? `#${PUBLIC_SHOP_SPOTLIGHT_ANCHOR}`
+          : index === 2
+          ? `#${PUBLIC_SHOP_VAULT_ANCHOR}`
+          : "";
+      navigate(
+        {
+          pathname: location.pathname,
+          search: location.search,
+          hash,
+        },
+        { replace: true }
+      );
+    },
+    [location.pathname, location.search, navigate]
+  );
+
+  const moveShopDiaryEnvironment = useCallback(
+    (direction: -1 | 1) => {
+      const nextIndex = Math.max(
+        0,
+        Math.min(2, shopDiaryEnvironment + direction)
+      ) as ShopDiaryEnvironmentIndex;
+      if (nextIndex !== shopDiaryEnvironment) {
+        selectShopDiaryEnvironment(nextIndex);
+      }
+    },
+    [selectShopDiaryEnvironment, shopDiaryEnvironment]
+  );
+
+  const handleShopDiaryPointerDown = useCallback(
+    (event: React.PointerEvent<HTMLElement>) => {
+      if (event.pointerType === "mouse") return;
+      const target = event.target;
+      const interactive =
+        target instanceof Element &&
+        Boolean(
+          target.closest(
+            "button, a, input, textarea, select, summary, video, [data-shop-diary-environment-nav]"
+          )
+        );
+      shopDiaryPointerStartRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        interactive,
+      };
+    },
+    []
+  );
+
+  const handleShopDiaryPointerUp = useCallback(
+    (event: React.PointerEvent<HTMLElement>) => {
+      const start = shopDiaryPointerStartRef.current;
+      shopDiaryPointerStartRef.current = null;
+      if (!start || start.interactive) return;
+      const deltaX = event.clientX - start.x;
+      const deltaY = event.clientY - start.y;
+      if (Math.abs(deltaX) < 64 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
+      moveShopDiaryEnvironment(deltaX < 0 ? 1 : -1);
+    },
+    [moveShopDiaryEnvironment]
   );
 
   const forceOwnerReconnect = useCallback(() => {
@@ -7796,6 +7888,12 @@ export default function ShopGalleryPage() {
     <main
       className="public-shop-shell theme-public-shop public-shop-neon-environment"
       data-public-shop-neon-environment="approved-soft"
+      data-shop-diary-environment={shopDiaryEnvironment}
+      onPointerDown={handleShopDiaryPointerDown}
+      onPointerUp={handleShopDiaryPointerUp}
+      onPointerCancel={() => {
+        shopDiaryPointerStartRef.current = null;
+      }}
     >
       <div className="public-shop-inner">
       {notice ? <div style={noticeCard(notice.tone)}>{notice.text}</div> : null}
@@ -9482,7 +9580,7 @@ export default function ShopGalleryPage() {
               order: routeDiaryEntryId > 0 ? 3 : 2,
               position: "relative",
               zIndex: 20,
-              display: "grid",
+              display: shopDiaryEnvironment === 0 ? "grid" : "none",
               gridTemplateColumns:
                 (hiddenShelfEntryCount > 0 || showAllProducts) &&
                 ((isCompact || spotlightInformationAvailable) &&
@@ -9653,13 +9751,19 @@ export default function ShopGalleryPage() {
           </div>
         ) : null}
 
+        <ShopDiaryEnvironmentNav
+          activeIndex={shopDiaryEnvironment}
+          onChange={selectShopDiaryEnvironment}
+          onSwipe={moveShopDiaryEnvironment}
+        />
+
         <details
           id="public-shop-more-panel"
           ref={spotlightPresentationGateRef}
           data-public-shop-more="secondary"
           data-public-shop-live-spotlight={publicShopSpotlightActive ? "true" : "false"}
           data-public-shop-exact-update={routeDiaryEntryId > 0 ? "true" : "false"}
-          open={publicShopMoreDisclosureOpen}
+          open={shopDiaryEnvironment !== 0 || publicShopMoreDisclosureOpen}
           onToggle={(event) => {
             if (!isCompact || publicShopMoreHashOpen) return;
             setShopMoreOpen(event.currentTarget.open);
@@ -9699,7 +9803,11 @@ export default function ShopGalleryPage() {
           data-public-shop-secondary-features="spotlight-vault"
           style={{
             display:
-              focusedBlockLinkActive || routeDiaryEntryId > 0 ? "none" : "grid",
+              focusedBlockLinkActive ||
+              routeDiaryEntryId > 0 ||
+              shopDiaryEnvironment === 0
+                ? "none"
+                : "grid",
             gridTemplateColumns: "1fr",
             gap: isCompact ? 10 : 14,
           }}
@@ -9746,6 +9854,7 @@ export default function ShopGalleryPage() {
               pauseSpotlightPresentationRotation();
             }}
             style={{
+              display: shopDiaryEnvironment === 1 ? "block" : "none",
               position: spotlightImmersiveOpen ? "fixed" : "relative",
               inset: spotlightImmersiveOpen ? 0 : undefined,
               zIndex: spotlightImmersiveOpen ? 10000 : undefined,
@@ -10842,6 +10951,7 @@ export default function ShopGalleryPage() {
             id={PUBLIC_SHOP_VAULT_ANCHOR}
             className="public-shop-section public-shop-vault-ad"
             style={{
+              display: shopDiaryEnvironment === 2 ? "grid" : "none",
               position: "relative",
               overflow: "hidden",
               borderRadius: isCompact ? 18 : 24,
@@ -10851,7 +10961,6 @@ export default function ShopGalleryPage() {
                 "radial-gradient(circle at 100% 0%, rgba(212,175,55,0.24) 0%, transparent 36%), linear-gradient(145deg, #061827 0%, #082A4C 58%, #031424 100%)",
               boxShadow:
                 "0 18px 38px rgba(2,12,27,0.20), inset 0 1px 0 rgba(255,255,255,0.12)",
-              display: "grid",
               gridTemplateColumns: isCompact
                 ? "minmax(0, 1fr)"
                 : "minmax(260px, 0.9fr) minmax(0, 1.1fr)",
@@ -10964,6 +11073,8 @@ export default function ShopGalleryPage() {
               display:
                 focusedBlockLinkActive || (isCompact && routeDiaryEntryId <= 0)
                   ? "none"
+                  : shopDiaryEnvironment !== 0
+                  ? "none"
                   : "block",
               borderRadius: isCompact ? 24 : 28,
               padding: isCompact ? 10 : 18,
@@ -11026,6 +11137,7 @@ export default function ShopGalleryPage() {
           id={PUBLIC_SHOP_PRODUCTS_ANCHOR}
           className="public-shop-section"
           style={{
+            display: shopDiaryEnvironment === 0 ? "block" : "none",
             order: routeDiaryEntryId > 0 ? 2 : 1,
             borderRadius: isCompact ? 24 : 28,
             padding: isCompact ? 9 : 18,
