@@ -1366,7 +1366,13 @@ export default function DemandResponsePanel({
       supplyShopId?: number;
     } = {}
   ) {
-    const targetRecipientUserId = Number(target.recipientUserId || activePeerUserId || 0);
+    const targetRecipientUserId = Number(
+      target.recipientUserId ||
+        activePeerUserId ||
+        selectedParticipant?.id ||
+        preferredRecipientUserId ||
+        0
+    );
     if (isOwner && !targetRecipientUserId) {
       throw new Error("The seller conversation is not selected. Reopen the correct private conversation and try again.");
     }
