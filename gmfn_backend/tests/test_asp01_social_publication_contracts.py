@@ -18,9 +18,11 @@ from app.services.demand_box_access_service import (
 )
 from app.services.social_publication_service import (
     SocialProviderError,
+    _scheduled_source_is_eligible,
     _refresh_if_needed,
     begin_oauth,
     parse_meta_signed_request,
+    schedule_source_descriptor,
 )
 
 
@@ -141,3 +143,29 @@ def test_community_visibility_is_not_public_visibility():
     )
     assert request_visibility_scope(demand) == "community_visible"
     assert is_protected_target_request(demand) is False
+
+
+def test_schedule_source_identity_and_demand_eligibility_are_rechecked():
+    assert schedule_source_descriptor("demand-box:42") == {
+        "source_type": "demand_box",
+        "source_id": "42",
+    }
+    assert schedule_source_descriptor("public-shop:GSN-U-1") == {
+        "source_type": "public_shop",
+        "source_id": None,
+    }
+
+    demand = MarketplaceRequest(
+        id=42,
+        user_id=9,
+        title="Need shelves",
+        visibility_scope=VISIBILITY_SCOPE_PUBLIC,
+        external_publication_authorized=True,
+        status="open",
+        expires_at=None,
+    )
+    schedule = SimpleNamespace(source_reference="demand-box:42", user_id=9)
+    assert _scheduled_source_is_eligible(_DemandDb(demand), schedule) is True
+
+    demand.external_publication_authorized = False
+    assert _scheduled_source_is_eligible(_DemandDb(demand), schedule) is False

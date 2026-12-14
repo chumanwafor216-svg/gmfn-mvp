@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import json
 import os
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -29,6 +29,7 @@ from app.services.social_publication_service import (
     record_data_deletion_request,
     provider_status,
     revoke_connection,
+    schedule_source_descriptor,
     select_oauth_destination,
 )
 
@@ -61,6 +62,8 @@ class ScheduleIn(BaseModel):
     frequency_minutes: int = Field(..., ge=60, le=10080)
     next_run_at: datetime
     enabled: bool = False
+    source_type: Literal["public_shop", "shop_diary", "demand_box"] = "public_shop"
+    source_id: int | None = Field(default=None, ge=1)
 
 
 class ScheduleUpdateIn(BaseModel):
@@ -309,17 +312,38 @@ def social_data_deletion_status(confirmation_code: str, db: Session = Depends(ge
 def create_publication_schedule(payload: ScheduleIn, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> dict[str, Any]:
     gmfn_id = _user_gmfn_id(current_user)
     try:
-        source = _preview_payload(db, gmfn_id=gmfn_id, product_id=None)
-        row = create_schedule(db, user_id=int(current_user.id), frequency_minutes=payload.frequency_minutes, connection_ids=payload.connection_ids, next_run_at=payload.next_run_at, source_reference=f"public-shop:{gmfn_id}", canonical_url=_share_page_url(request, gmfn_id), title=source.get("title") or "My GSN Shop", message=source.get("description") or "Open my GSN Shop", enabled=payload.enabled)
+        source_reference = f"public-shop:{gmfn_id}"
+        if payload.source_type == "shop_diary":
+            if payload.source_id is None:
+                raise ValueError("A Shop Diary entry is required")
+            entry = db.query(ShopDiaryEntry).filter(ShopDiaryEntry.id == int(payload.source_id), ShopDiaryEntry.owner_user_id == int(current_user.id)).first()
+            if entry is None:
+                raise ValueError("Shop Diary entry not found")
+            source = _shop_update_payload(db, entry_id=int(entry.id))
+            source_reference = f"shop-diary:{int(entry.id)}"
+            canonical_url = _shop_update_page_url(request, int(entry.id), gsn_share="social_publication", utm_source="gsn_social")
+        elif payload.source_type == "demand_box":
+            if payload.source_id is None:
+                raise ValueError("A Public DemandBox request is required")
+            demand = db.query(MarketplaceRequest).filter(MarketplaceRequest.id == int(payload.source_id), MarketplaceRequest.user_id == int(current_user.id)).first()
+            if demand is None:
+                raise ValueError("DemandBox request not found")
+            source = _demand_share_payload(db, request_id=int(demand.id))
+            source_reference = f"demand-box:{int(demand.id)}"
+            canonical_url = _demand_share_page_url(request, int(demand.id))
+        else:
+            source = _preview_payload(db, gmfn_id=gmfn_id, product_id=None)
+            canonical_url = _share_page_url(request, gmfn_id)
+        row = create_schedule(db, user_id=int(current_user.id), frequency_minutes=payload.frequency_minutes, connection_ids=payload.connection_ids, next_run_at=payload.next_run_at, source_reference=source_reference, canonical_url=canonical_url, title=source.get("title") or "My GSN Shop", message=source.get("description") or "Open this GSN share", enabled=payload.enabled)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat()}
+    return {"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat(), **schedule_source_descriptor(row.source_reference)}
 
 
 @router.get("/schedules")
 def list_publication_schedules(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> dict[str, Any]:
     rows = db.query(SocialPublicationSchedule).filter(SocialPublicationSchedule.user_id == int(current_user.id)).order_by(SocialPublicationSchedule.id.desc()).all()
-    return {"schedules": [{"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat(), "last_run_at": row.last_run_at.isoformat() if row.last_run_at else None} for row in rows]}
+    return {"schedules": [{"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat(), "last_run_at": row.last_run_at.isoformat() if row.last_run_at else None, **schedule_source_descriptor(row.source_reference)} for row in rows]}
 
 
 @router.patch("/schedules/{schedule_id}")
