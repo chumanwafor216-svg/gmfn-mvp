@@ -3,6 +3,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from urllib.parse import unquote
 
+import pytest
+
 from app.main import app
 from app.core.auth import get_current_user
 from app.api.routes import marketplace_public_discovery as public_discovery_routes
@@ -41,6 +43,16 @@ from app.services.public_guest_continuity_service import (
 
 DISCOVERY_FLAG = "GSN_PUBLIC_MERCHANT_DISCOVERY_V1_ENABLED"
 PRIVACY_FLAG = "GSN_SHOP_PRIVACY_AUTHORITY_V1_ENABLED"
+PILOT_RESTRICTION_FLAG = "GSN_PUBLIC_DISCOVERY_PILOT_RESTRICTION_ENABLED"
+PILOT_MERCHANTS = "GSN_PUBLIC_DISCOVERY_PILOT_MERCHANT_IDS"
+PILOT_LISTINGS = "GSN_PUBLIC_DISCOVERY_PILOT_LISTING_IDS"
+
+
+@pytest.fixture(autouse=True)
+def _approved_discovery_pilot_scope(monkeypatch):
+    monkeypatch.setenv(PILOT_RESTRICTION_FLAG, "true")
+    monkeypatch.setenv(PILOT_MERCHANTS, "1")
+    monkeypatch.setenv(PILOT_LISTINGS, "1,2,3,4,5,6")
 
 
 def _seed_discovery_case() -> None:
@@ -252,6 +264,20 @@ def test_discovery_fails_closed_without_both_authorities(client, monkeypatch) ->
     assert response.status_code == 503
 
 
+def test_discovery_fails_closed_without_valid_pilot_scope(client, monkeypatch) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    monkeypatch.setenv(PILOT_RESTRICTION_FLAG, "true")
+    monkeypatch.setenv(PILOT_MERCHANTS, "1,invalid")
+    monkeypatch.setenv(PILOT_LISTINGS, "1")
+
+    response = client.get("/marketplace/public-discovery")
+
+    assert response.status_code == 503
+    assert response.json()["code"] == "PUBLIC_DISCOVERY_NOT_READY"
+    assert response.headers["cache-control"].startswith("private, no-store")
+
+
 def test_anonymous_search_only_projects_eligible_publications(client, monkeypatch) -> None:
     monkeypatch.setenv(DISCOVERY_FLAG, "true")
     monkeypatch.setenv(PRIVACY_FLAG, "true")
@@ -295,6 +321,23 @@ def test_anonymous_search_only_projects_eligible_publications(client, monkeypatc
         assert event.coverage_complete is True
         assert event.scan_limit_reached is False
         assert event.scanned_publication_count == 3
+
+
+def test_public_pilot_excludes_unapproved_listing_from_search_and_enquiry(
+    client,
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    monkeypatch.setenv(PILOT_LISTINGS, "2")
+    _seed_discovery_case()
+
+    search = client.get(
+        "/marketplace/public-discovery",
+        params={"q": "repair", "category": "phone", "area": "scotland"},
+    )
+    assert search.status_code == 200
+    assert search.json()["total"] == 0
 
 
 def test_guest_enquiry_reaches_the_selected_seller_without_account(

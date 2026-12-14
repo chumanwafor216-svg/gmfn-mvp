@@ -34,6 +34,18 @@ services:
         value: "0"
       - key: GSN_PHONE_VERIFICATION_PROVIDER
         value: twilio_verify
+      - key: GSN_PUBLIC_MERCHANT_DISCOVERY_V1_ENABLED
+        value: "0"
+      - key: GSN_SHOP_PRIVACY_AUTHORITY_V1_ENABLED
+        value: "0"
+      - key: GSN_PUBLIC_DISCOVERY_PILOT_RESTRICTION_ENABLED
+        value: "0"
+      - key: GSN_PUBLIC_DISCOVERY_PILOT_MERCHANT_IDS
+        sync: false
+      - key: GSN_PUBLIC_DISCOVERY_PILOT_LISTING_IDS
+        sync: false
+      - key: GSN_PUBLIC_GUEST_CONTINUITY_RETENTION_ENABLED
+        value: "0"
       - key: TWILIO_ACCOUNT_SID
         sync: false
       - key: TWILIO_AUTH_TOKEN

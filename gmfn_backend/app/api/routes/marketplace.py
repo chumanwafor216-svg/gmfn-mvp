@@ -88,6 +88,14 @@ from app.services.marketplace_shop_privacy_service import (
     project_spotlight_shop_contact_fields,
     resolve_shop_privacy_decision,
 )
+from app.services.marketplace_public_discovery_service import (
+    public_discovery_enabled,
+    public_discovery_pilot_allows,
+    public_discovery_pilot_listing_ids,
+    public_discovery_pilot_merchant_ids,
+    public_discovery_pilot_restriction_enabled,
+    public_discovery_pilot_scope_ready,
+)
 from app.services.spotlight_retention_service import (
     compact_spotlight_payloads_for_deleted_product,
 )
@@ -5540,6 +5548,13 @@ def get_public_marketplace_shop_by_gmfn_id(
     owner_is_current_user = bool(
         current_user is not None and int(current_user.id) == int(owner.id)
     )
+    pilot_restricted = (
+        public_discovery_enabled()
+        or public_discovery_pilot_restriction_enabled()
+    )
+    if pilot_restricted and not owner_is_current_user:
+        if not public_discovery_pilot_scope_ready() or int(owner.id) not in public_discovery_pilot_merchant_ids():
+            raise HTTPException(status_code=404, detail="Shop not found")
     privacy_scope = (
         ShopPrivacyScope.OWNER_MANAGEMENT
         if owner_is_current_user
@@ -5589,6 +5604,16 @@ def get_public_marketplace_shop_by_gmfn_id(
             )
             .first()
         )
+        if (
+            pilot_restricted
+            and not owner_is_current_user
+            and requested_product is not None
+            and not public_discovery_pilot_allows(
+                merchant_id=int(owner.id),
+                listing_id=int(requested_product.id),
+            )
+        ):
+            raise HTTPException(status_code=404, detail="Product not found")
         if requested_product is not None:
             requested_shop_id = int(getattr(requested_product, "shop_id", 0) or 0)
             product_shop = next(
@@ -5647,6 +5672,10 @@ def get_public_marketplace_shop_by_gmfn_id(
             )
         )
     )
+    if pilot_restricted and not owner_is_current_user:
+        product_query = product_query.filter(
+            MarketplaceProduct.id.in_(public_discovery_pilot_listing_ids())
+        )
 
     product_context_rows = (
         product_query.order_by(
@@ -5662,6 +5691,12 @@ def get_public_marketplace_shop_by_gmfn_id(
         int(getattr(row, "id", 0) or 0) != requested_product_id
         for row in product_rows
     ):
+        if (
+            pilot_restricted
+            and not owner_is_current_user
+            and requested_product_id not in public_discovery_pilot_listing_ids()
+        ):
+            raise HTTPException(status_code=404, detail="Product not found")
         requested_product = (
             db.query(MarketplaceProduct)
             .filter(MarketplaceProduct.id == int(requested_product_id))
@@ -5699,6 +5734,13 @@ def get_public_marketplace_shop_by_gmfn_id(
         clan_ids=spotlight_clan_ids,
         limit=int(broadcast_limit),
     )
+    if pilot_restricted and not owner_is_current_user:
+        approved_merchants = public_discovery_pilot_merchant_ids()
+        broadcast_rows = [
+            row
+            for row in broadcast_rows
+            if int(getattr(row, "author_user_id", 0) or 0) in approved_merchants
+        ]
     public_broadcasts = [
         _public_shop_broadcast_out(db, broadcast=row)
         for row in broadcast_rows

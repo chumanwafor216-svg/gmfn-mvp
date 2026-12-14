@@ -59,6 +59,13 @@ public listings and 8-10 independent external buyers. Keep the two authority
 flags disabled globally; activate only the approved pilot scope after release
 authorization. ASP-01 and external social publication remain disabled.
 
+The backend pilot guard uses `GSN_PUBLIC_DISCOVERY_PILOT_RESTRICTION_ENABLED=1`,
+`GSN_PUBLIC_DISCOVERY_PILOT_MERCHANT_IDS` as comma-separated existing `User.id`
+values, and `GSN_PUBLIC_DISCOVERY_PILOT_LISTING_IDS` as comma-separated existing
+`MarketplaceProduct.id` values. An invalid or incomplete scope fails closed.
+The same scope bounds direct public-shop products and public Spotlight authors;
+authenticated owners retain their existing management view.
+
 ## Release-only notification and pilot checklist
 
 The existing Web Push path uses the backend VAPID configuration and service

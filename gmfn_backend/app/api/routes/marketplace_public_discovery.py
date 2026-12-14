@@ -34,6 +34,7 @@ from app.services.marketplace_public_discovery_service import (
     normalized_text,
     project_publication,
     public_discovery_enabled,
+    public_discovery_pilot_allows,
     public_discovery_ready,
     search_query_hash,
 )
@@ -172,6 +173,11 @@ def _eligible_publication_rows(db: Session) -> tuple[list[dict], int, bool, int,
     rows: list[dict] = []
     excluded_unavailable_count = 0
     for publication in publications:
+        if not public_discovery_pilot_allows(
+            merchant_id=int(publication.owner_user_id),
+            listing_id=int(publication.product_id),
+        ):
+            continue
         projection = project_publication(db, publication=publication)
         if projection.item is None:
             if projection.unavailable:
@@ -501,6 +507,10 @@ def owner_publication_preview(
                     and product.visibility_mode != "vault_private"
                     and privacy.shop_visible
                     and public_discovery_ready()
+                    and public_discovery_pilot_allows(
+                        merchant_id=int(current_user.id),
+                        listing_id=int(product.id),
+                    )
                 ),
             }
         )
@@ -571,6 +581,14 @@ def update_owner_publication(
             raise HTTPException(
                 status_code=409,
                 detail="Public discovery and shop privacy authorities must both be enabled.",
+            )
+        if not public_discovery_pilot_allows(
+            merchant_id=int(current_user.id),
+            listing_id=int(product.id),
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="This merchant or listing is not included in the active public pilot.",
             )
         if expires_at is not None and expires_at <= now:
             raise HTTPException(status_code=409, detail="Publication expiry must be in the future.")
@@ -675,6 +693,11 @@ def create_public_discovery_enquiry(
     projection = project_publication(db, publication=publication)
     if projection.item is None:
         raise HTTPException(status_code=409, detail="This public offer is no longer available.")
+    if not public_discovery_pilot_allows(
+        merchant_id=int(publication.owner_user_id),
+        listing_id=int(publication.product_id),
+    ):
+        raise HTTPException(status_code=404, detail="This public offer is no longer available.")
 
     buyer_name = _clean_enquiry_text(payload.buyer_name)
     buyer_contact = _clean_enquiry_text(payload.buyer_contact)
