@@ -38,4 +38,9 @@ assert.match(panel, /if \(!paymentRequestPreview\)[\s\S]*await prepareSellerPaym
 assert.match(panel, /paymentRequestPreview \? "Send payment request" : "Review payment request"/);
 assert.match(panel, /paymentRequestPreview && !attachmentsOpen[\s\S]*data-gsn-demand-account-details="seller-direct-reference"/);
 
-console.log("protected trade correction source audit passed: 5 findings covered");
+
+// 6. Owner-side attachment actions retain the selected recipient during the
+// participant-selection render transition instead of posting with recipient 0.
+assert.match(panel, /target\\.recipientUserId[\\s\\S]*activePeerUserId[\\s\\S]*selectedParticipant\\?\\.id[\\s\\S]*preferredRecipientUserId/);
+
+console.log("protected trade correction source audit passed: 6 findings covered");
