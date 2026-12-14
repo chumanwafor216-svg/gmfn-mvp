@@ -2969,3 +2969,24 @@ runtime authorities for a consenting pilot, physical two-device acceptance,
 and explicit migration/deployment/release approval. ASP-01 and external social
 publication remain disabled. The original 220-item Master Reconciliation
 Register remains an unresolved evidence gap, not a completed requirement.
+
+53. Final validation and release boundary — 14 December 2026
+
+Decision status: Candidate code validation is complete; production release is
+not authorised.
+
+Render production remains live at `2face105eaae2134c7863b662809e095eb664526`.
+Candidate code `18e1b742d361ea528f6f3c8a83043cdb8d451da9` passed the exact-SHA
+Backend Tests run `49393304891`, including the PostgreSQL 18 role-separated
+rehearsal at `20261214_public_guest_notifications`, ownership/grants,
+repeat-run checks, twelve concurrency tests and the full backend suite. The
+three VAPID variable names are present on the Render API service, but values
+are masked and real-device delivery remains unverified. Public-discovery
+authority flags are not present at service level and were not activated.
+
+The 14-day link, 90-day unclaimed-message retention, verified-phone claim,
+browser polling fallback and non-compulsory installation policy remain
+consistent. Physical acceptance, pilot merchant/listing/buyer evidence and
+founder migration/deployment/release approval remain required. ASP-01 and
+external social publication remain disabled. The original 220-item register
+remains an unresolved evidence gap.
