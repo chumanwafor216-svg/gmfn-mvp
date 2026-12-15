@@ -126,8 +126,10 @@ def _create_roles(admin_url: URL, database_name: str) -> dict[str, str]:
                 sql.Identifier(database_name)
             )
         )
-        connection.execute("ALTER SCHEMA public OWNER TO gsn_migrator")
-        connection.execute("GRANT USAGE, CREATE ON SCHEMA public TO gsn_migrator")
+        connection.execute("ALTER SCHEMA public OWNER TO gmfn")
+        connection.execute(
+            "GRANT USAGE, CREATE ON SCHEMA public TO gsn_migrator, gmfn"
+        )
         connection.execute(
             "GRANT USAGE ON SCHEMA public TO gsn_runtime, gsn_taxonomy_authority, gmfn"
         )
@@ -293,6 +295,13 @@ def _exercise_application_identity(application_url: URL) -> tuple[int, int]:
 
 def _assert_migration_contract(admin_url: URL) -> None:
     with psycopg.connect(_psycopg_dsn(admin_url)) as connection:
+        assert connection.execute(
+            """
+            SELECT pg_get_userbyid(n.nspowner)
+            FROM pg_namespace n
+            WHERE n.nspname = 'public'
+            """
+        ).fetchone()[0] == "gmfn"
         roles = {
             row[0]: row[1:]
             for row in connection.execute(
