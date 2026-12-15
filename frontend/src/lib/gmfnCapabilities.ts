@@ -173,7 +173,7 @@ export const GMFN_CAPABILITIES: readonly GmfnCapability[] = [
     whatItIs:
       "A marketplace and public shop layer for goods, services, seller identity, and contact paths.",
     howItWorks:
-      "Public shop pages, shelf items, media, Spotlight, WhatsApp or phone contact paths, and trust entry points stay tied to one shop identity.",
+      "Permitted Shop visitors see the merchant identity, products, services, media and contact paths together. The owner-controlled Shop introduction does not autoplay; a separate Vault introduction remains behind protected Vault access, while Spotlight remains a distinct surface without a merchant voice introduction.",
     whyItMatters:
       "Buyers need to see item, owner, contact route, community context, and evidence boundaries together.",
     decisionGuideLine:
@@ -278,7 +278,7 @@ export const GMFN_CAPABILITY_RELEASE_STATES: Readonly<Record<number, GmfnCapabil
   4: { implemented: "yes", deployed: "yes", enabled: "enabled", operationalAcceptance: "not-applicable", note: "Official notices and response evidence are available within their existing community boundaries." },
   5: { implemented: "yes", deployed: "yes", enabled: "enabled", operationalAcceptance: "not-applicable", note: "Meeting and decision records are available where the member's community role permits them." },
   6: { implemented: "yes", deployed: "yes", enabled: "enabled", operationalAcceptance: "not-applicable", note: "Trust evidence remains bounded evidence, not automatic proof or a universal score." },
-  7: { implemented: "yes", deployed: "yes", enabled: "restricted", operationalAcceptance: "not-accepted", note: "The Products & Services enhancement is deployed for permitted authenticated Shop users; public discovery and the commercial pilot remain restricted pending provider, allowlist, and physical acceptance gates." },
+  7: { implemented: "yes", deployed: "yes", enabled: "restricted", operationalAcceptance: "not-accepted", note: "The Products & Services and Shop/Vault voice enhancements are deployed for permitted users; public discovery and the commercial pilot remain restricted pending provider, allowlist, and physical acceptance gates. Recorded Product Inspection remains authentic and unenhanced." },
   8: { implemented: "yes", deployed: "yes", enabled: "restricted", operationalAcceptance: "not-accepted", note: "Authenticated and community-scoped DemandBox remains available; public guest continuity is restricted to the approved pilot and is not generally enabled." },
   9: { implemented: "yes", deployed: "yes", enabled: "enabled", operationalAcceptance: "not-applicable", note: "Support and contribution records help communities review responsibility; GSN is not a bank or payment rail." },
   10: { implemented: "yes", deployed: "yes", enabled: "enabled", operationalAcceptance: "not-applicable", note: "Analytics expose bounded activity signals and must not be read as guaranteed sales, approval, or outcome." },

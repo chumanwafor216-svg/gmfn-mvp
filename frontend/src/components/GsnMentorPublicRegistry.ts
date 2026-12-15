@@ -174,13 +174,13 @@ const APPROVED_OVERRIDES: Record<string, Partial<GsnFeatureGuideEntry>> = {
   },
   shop: {
     answer:
-      "Your GSN Shop is one place to show genuine products, services, useful details and contact choices. Shop Control can prepare a conservative media finish for your review while keeping the original picture available.",
+      "Your GSN Shop is one place to show genuine products, services, useful details and contact choices. Permitted Shop visitors can hear the merchant's approved Shop introduction without autoplay; a separate owner-controlled Vault introduction stays protected by Vault access. Shop Control can prepare a conservative media finish for your review while keeping the original picture available.",
     whyItMatters:
       "A customer can understand what you offer without asking you to repeat the whole business in every message.",
     example:
       "A shoe maker can show one pair with its real price, size, condition and collection or delivery choices.",
     nextStep:
-      "Next step: open Shop Control and improve one product, service or contact detail. Approve a prepared picture only after comparing it with the original; public discovery and external social publication remain restricted.",
+      "Next step: open Shop Control and improve one product, service or contact detail. Approve a prepared picture only after comparing it with the original; use Vault only through its protected access route. Spotlight has no merchant voice introduction, and public discovery and external social publication remain restricted.",
     connectsTo:
       "products and services, Shop Diary, Shop Reel, Vault, Spotlight, Marketplace and sharing",
   },
@@ -587,7 +587,7 @@ const ADDITIONAL_PUBLIC_FEATURES: Array<
     capabilityLayer: "direct",
     availableTo: "authenticated-member",
     answer:
-      "Supported GSN workflows let you record, send and replay a voice note when speaking is easier than typing.",
+      "Supported GSN workflows let you record, send and replay a voice note when speaking is easier than typing. Shop and Vault merchant introductions are separate owner-controlled recordings; Shop playback does not autoplay and Vault playback requires protected access.",
     whyItMatters:
       "A person can explain a need, product or reply in their own voice and the intended recipient can listen later.",
     example:
@@ -597,7 +597,7 @@ const ADDITIONAL_PUBLIC_FEATURES: Array<
     connectsTo: "General Chat, Demand Box protected conversations, Shop updates and device microphone permission",
     completionSignal: "the saved voice note appears in the intended workflow and can be replayed",
     boundary:
-      "voice-note availability depends on the specific workflow, device permission and successful upload; it is not a general audio broadcast",
+      "voice-note availability depends on the specific workflow, device permission and successful upload; Shop and Vault introductions do not make Spotlight a voice surface, and this is not a general audio broadcast",
     sourceAuthority: ["live-product"],
     componentFeatureIds: ["demand-box", "shop", "shop-diary"],
     keywords: [
