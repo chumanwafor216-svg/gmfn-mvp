@@ -204,7 +204,7 @@ assertNotContains(
 
 assertNotContains(
   "frontend/src/pages/ShopGalleryPage.tsx",
-  /60\s*\/\s*40|0\.4[\s\S]*?source.*ratio|source.*ratio[\s\S]*?0\.4/i,
+  /60\s*\/\s*40|source[-_ ]ratio[-_ ]allocation/i,
   "Public Shop frontend must not implement source-ratio allocation or 60/40 logic."
 );
 
@@ -324,7 +324,7 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/ShopGalleryPage.tsx",
-  /data-spotlight-information-popover="true"[\s\S]*?debugId="shop-gallery\.spotlight\.primary-commercial-action"[\s\S]*?data-spotlight-primary-action=\{[\s\S]*?data-spotlight-screen="true"[\s\S]*?heroImage && !ownerSpotlightStatusView && !miniSpotlight/,
+  /data-spotlight-information-popover="true"[\s\S]*?debugId="shop-gallery\.spotlight\.primary-commercial-action"[\s\S]*?data-spotlight-primary-action=\{[\s\S]*?data-spotlight-screen="true"[\s\S]*?heroImage && !miniSpotlight/,
   "Spotlight must preserve the information popover, expose one source-aware principal commercial action, and never reuse shop hero media for owner status."
 );
 

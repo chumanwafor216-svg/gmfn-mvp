@@ -10110,3 +10110,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Shop neon activation and the hero's neon boundary/glow are removed. Product/service cards retain authentic media on white surfaces, restrained borders, the clean two-column layout, names, prices, descriptions, and the existing red `Shop now` presentation.
 - Protected commercial intent remains independent of incomplete taxonomy: fixed-price listings retain `buy_now`, while service, hybrid, unconfirmed, or conflicting-price listings retain the protected request path behind the shared `Shop now` label.
 - Existing merchant voice controls, original/enhanced media lineage, Mentor disclosure, and GSN capability synchronization are reused; no backend, schema, taxonomy, media, or messaging engine was added by this candidate.
+
+## 2026-12-15 - Protocol 111 final verification audit reconciliation
+
+- Reconciled the Universal Shop Hero, Shop Diary Phase 1, and Shop Gallery action audits to the approved neutral Shop framing and current 51-action inventory. Retired neon activation markers and obsolete pre-redesign layout assertions are now guarded by negative or current-contract checks rather than deleted without replacement.
+- Reconciled the Spotlight presentation audit's false-positive 60/40 matcher and current unified-stage hero fallback without changing Spotlight runtime behaviour.
+- Focused evidence confirms the frontend blocks an owner self-purchase and the backend rejects the same identity as seller and buyer with HTTP 400; the existing backend regression covers the rejection. No correction to purchase behaviour was required.
+- No genuine merchant photographic before/after pair exists in the repository or evidence directory. The generated `protocol111-media-evidence` pair is a synthetic processing fixture and must not be presented as founder photographic evidence; live before/after files are UI captures only.
+- Candidate build, repository preflight, focused Shop/Vault/media/Spotlight/capability audits, and the focused protected-purchase regression passed. The isolated full pytest rerun could not create its per-run SQLite file because the `C:\tmp` worktree is read-only to the test process; the writable-path focused purchase test passed. Mentor browser smoke remains blocked by Node `EPERM` resolving the repository path containing a space.

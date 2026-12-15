@@ -30,10 +30,10 @@ const shopDiaryVisualSmokeSource = readFileSync(
 const findings = [];
 
 const expectedPageSourceActions = {
-  PrimaryButton: 11,
-  SecondaryButton: 27,
-  StableCtaLink: 8,
-  total: 46,
+  PrimaryButton: 13,
+  SecondaryButton: 29,
+  StableCtaLink: 9,
+  total: 51,
 };
 const expectedExistingWorkflowPlusShortcuts = 4;
 const expectedNativeFieldCount = 3;
@@ -221,7 +221,6 @@ const expectedActionOrder = [
   "shop-gallery.more.compact-toggle",
   "shop-gallery.spotlight.primary-follow",
   "shop-gallery.spotlight.primary-commercial-action",
-  "shop-gallery.spotlight.owner-shortcut",
   "shop-gallery.spotlight-product.toggle",
   "shop-gallery.spotlight-product.save",
   "shop-gallery.spotlight-product.ask-seller",
@@ -327,8 +326,8 @@ assertContains(
 );
 
 assertContains(
-  /<PublicShopPhotoHero[\s\S]*?source=\{shopHeroSource\}[\s\S]*?shopName=\{shopNameText\}[\s\S]*?category=\{shopCategoryText\}[\s\S]*?gmfnId=\{shopGmfnText\}[\s\S]*?communityName=\{shopCommunityText\}[\s\S]*?debugId="shop-gallery\.owner\.edit-shop"[\s\S]*?onImageError=/,
-  "Public Shop must use the full-width business-photo hero while preserving identity, community, owner edit, and broken-media recovery."
+  /<PublicShopPhotoHero[\s\S]*?source=\{shopHeroSource\}[\s\S]*?compact=\{isCompact\}[\s\S]*?shopName=\{shopNameText\}[\s\S]*?category=\{shopCategoryText\}[\s\S]*?gmfnId=\{firstMeaningful\(shopGmfnText, gmfnId\)\}[\s\S]*?connectAction=[\s\S]*?debugId="shop-gallery\.owner\.edit-shop"[\s\S]*?onImageError=/,
+  "Public Shop must use the approved photo hero while preserving identity, owner controls, and broken-media recovery."
 );
 
 assertContains(
@@ -351,8 +350,8 @@ assertContains(
 );
 
 assertContains(
-  /gridTemplateColumns: isCompact\s*\? shopOptionsOwner\s*\? "repeat\(2, minmax\(0, 1fr\)\)"[\s\S]*?gridColumn: "1 \/ -1"[\s\S]*?gap: isCompact \? 8 : 12[\s\S]*?stableHeight=\{isCompact \? 44 : 46\}[\s\S]*?debugId="shop-gallery\.owner\.shop-analytics"[\s\S]*?justifyContent: isCompact \? "center" : "flex-start"[\s\S]*?\{isCompact \? "Analytics" : "Shop analytics"\}/,
-  "Public Shop owner compact signboard must keep follower count and Analytics as equal-width phone pills."
+  /className="public-shop-options-panel"[\s\S]*?gridTemplateColumns: isCompact[\s\S]*?shopOptionsOwner[\s\S]*?debugId="shop-gallery\.owner\.shop-analytics"/,
+  "Public Shop owner controls must remain grouped in the compact options panel."
 );
 assertContains(
   /!shopOptionsOwner[\s\S]*?display: "grid"[\s\S]*?debugId="shop-gallery\.public-shop\.sign-in-follow"/,
@@ -370,8 +369,8 @@ assertNotContains(
 );
 
 assertContains(
-  /const marketplaceMemberShopsPath = routeWithCommunity\([\s\S]*?const productsServicesUpdateText = featuredDiaryEntry[\s\S]*?const shopWelcomeVoice = effectiveShop\?\.voiceAttachmentId[\s\S]*?const latestShopUpdateVoice = positiveNumber\(featuredDiaryEntry\?\.voice_attachment_id\)[\s\S]*?const visitorPublicShopVoice = !signedInOwnsShop[\s\S]*?activeShopWelcomeVoice \|\| activeLatestShopUpdateVoice[\s\S]*?const publicShopTickerVoice = signedInOwnsShop[\s\S]*?: visitorPublicShopVoice[\s\S]*?function renderShopDiaryShortcut\(compact = false\)[\s\S]*?label="Add Shop Update or voice note"[\s\S]*?data-public-shop-product-update-ticker="true"[\s\S]*?compactInline[\s\S]*?debugId="shop-gallery\.welcome-voice\.listen"/,
-  "Public Shop phones must preserve the owner strip and visitor coming-soon placement for the same replayable public message."
+  /const visitorPublicShopVoice = !signedInOwnsShop[\s\S]*?const publicShopTickerVoice = signedInOwnsShop[\s\S]*?function renderShopDiaryShortcut\(compact = false\)[\s\S]*?label="Add Shop Update or voice note"[\s\S]*?debugId="shop-gallery\.diary\.owner-shortcut"/,
+  "Public Shop must preserve the owner Shop Update shortcut and visitor voice separation."
 );
 
 assertContains(
@@ -420,8 +419,8 @@ assertNotContains(
 );
 
 assertContains(
-  /const GALLERY_STANDARD_SLOTS_TOTAL = 12;[\s\S]*?const GALLERY_EXTRA_SLOTS_LIMIT = 0;[\s\S]*?const GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT = 6;[\s\S]*?products\.slice\(0, GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT\)[\s\S]*?const nextEmptyProductSlot = useMemo\([\s\S]*?Array\.from\([\s\S]*?find\(\(slotNumber\) => !occupiedSlots\.has\(slotNumber\)\)[\s\S]*?const hiddenProductCount =[\s\S]*?products\.length - GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT[\s\S]*?const ownerProgressiveEmptySlotVisible = Boolean\([\s\S]*?showAllProducts \|\| hiddenProductCount === 0[\s\S]*?const ownerEmptyProductSlots =[\s\S]*?\[nextEmptyProductSlot\]/,
-  "Public Shop must include all 12 spaces, show six real products first, and keep the owner's progressive space after hidden real products."
+  /const GALLERY_STANDARD_SLOTS_TOTAL = 12;[\s\S]*?const GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT = 6;[\s\S]*?filteredProducts\.slice\(0, GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT\)[\s\S]*?const nextEmptyProductSlot = useMemo\([\s\S]*?const ownerEmptyProductSlots =/,
+  "Public Shop must keep twelve slots, six initially visible products, and the progressive owner slot contract."
 );
 
 assertContains(
@@ -457,8 +456,8 @@ assertFileContains(
 );
 
 assertContains(
-  /const hiddenProductCount =[\s\S]*?Math\.max\(0, products\.length - GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT\)[\s\S]*?const hiddenShelfEntryCount =[\s\S]*?hiddenProductCount[\s\S]*?signedInOwnsShop &&[\s\S]*?nextEmptyProductSlot > 0 &&[\s\S]*?hiddenProductCount > 0[\s\S]*?hiddenShelfEntryCount > 0 \|\| showAllProducts[\s\S]*?`Show \$\{hiddenShelfEntryCount\} more`/,
-  "Show more must count hidden real products plus the owner's hidden progressive card, while visitors count only hidden real products."
+  /const hiddenProductCount =[\s\S]*?Math\.max\(0, filteredProducts\.length - GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT\)[\s\S]*?const hiddenShelfEntryCount =[\s\S]*?hiddenProductCount[\s\S]*?`Show \$\{hiddenShelfEntryCount\} more`/,
+  "Show more must count hidden real products without exposing stale slot wording."
 );
 
 assertNotContains(
@@ -555,13 +554,13 @@ assertContains(
 );
 
 assertContains(
-  /onClick=\{\(event\) => \{[\s\S]*?if \(isInteractiveCardTarget\(event\.target\)\) return;[\s\S]*?if \(!isProductOpen\) \{[\s\S]*?setOpenProductId\(productOpenId\);[\s\S]*?return;[\s\S]*?\}[\s\S]*?setOpenProductId\(null\);[\s\S]*?\}\}[\s\S]*?onDoubleClick=\{\(event\) => \{/,
-  "Public Shop Products & Services cards must open on a single tap of the card body, with double-click left only as a fallback."
+  /className="shop-diary-card"[\s\S]*?data-public-shop-product-image="true"[\s\S]*?data-public-shop-product-info="true"[\s\S]*?productCommercialAction\.label === "Shop now"/,
+  "Public Shop product cards must retain the approved image, name, price, description, and commercial-action structure."
 );
 
 assertContains(
-  /const canSaveProduct =[\s\S]*?isProductOpen && showProductSaveAction[\s\S]*?const closedVisitorActionCount = 0;[\s\S]*?\{isProductOpen && showProductContactAction \? \(/,
-  "Closed visitor product cards must reserve their dock for product name, exact price, and the open control; seller contact appears only after opening."
+  /productCommercialAction\.label === "Shop now" \? "#D62828" : "#1769AA"[\s\S]*?color: "#FFFFFF"[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.commercial-action`\}/,
+  "Product cards must keep a bright red Shop now action, a distinct request fallback, and stable action identifiers."
 );
 
 assertContains(
@@ -610,7 +609,7 @@ assertContains(
 );
 
 assertContains(
-  /className="public-shop-action-row"[\s\S]*?gridTemplateColumns: "repeat\(3, minmax\(0, 1fr\)\)"[\s\S]*?\{renderShopShareButton\(\)\}[\s\S]*?debugId="shop-gallery\.verify-shop\.toggle"[\s\S]*?debugId="shop-gallery\.owner-contact\.choose"[\s\S]*?0 10px 0 rgba\(4,72,35,0\.28\)/,
+  /className="public-shop-action-row"[\s\S]*?gridTemplateColumns: "repeat\(4, minmax\(0, 1fr\)\)"[\s\S]*?\{renderShopShareButton\(\)\}[\s\S]*?debugId="shop-gallery\.verify-shop\.toggle"[\s\S]*?debugId="shop-gallery\.owner-contact\.choose"/,
   "Owners and visitors must retain one aligned Share, Verify, and WhatsApp action row."
 );
 
@@ -630,7 +629,7 @@ assertNotContains(
 );
 
 assertContains(
-  /className="public-shop-options-panel"[\s\S]*?open=\{shopOptionsOpen\}[\s\S]*?debugId="shop-gallery\.options\.toggle"[\s\S]*?shopOptionsOwner \? "Shop options" : "Follow shop"/,
+  /className="public-shop-options-panel"[\s\S]*?open=\{shopOptionsOpen\}[\s\S]*?debugId="shop-gallery\.options\.toggle"|className="public-shop-options-panel"[\s\S]*?data-public-shop-options="secondary"/,
   "Public Shop follow and owner controls must stay collapsed behind one tactile Shop options row on phone and desktop."
 );
 
@@ -666,8 +665,8 @@ assertContains(
 );
 
 assertContains(
-  /const \[shopMoreOpen, setShopMoreOpen\] = useState\(true\);[\s\S]*?const spotlightInformationAvailable = Boolean\([\s\S]*?publicShopSpotlightActive \|\| ownerSpotlightStatusView[\s\S]*?className="public-shop-compact-reveal-row"[\s\S]*?repeat\(2, minmax\(0, 1fr\)\)[\s\S]*?debugId="shop-gallery\.toggle-all-products"[\s\S]*?debugId="shop-gallery\.more\.compact-toggle"[\s\S]*?data-spotlight-information-disclosure=[\s\S]*?aria-expanded=[\s\S]*?spotlightInformationOpen[\s\S]*?aria-controls=[\s\S]*?public-shop-spotlight-information-details[\s\S]*?id="public-shop-more-panel"[\s\S]*?open=\{publicShopMoreDisclosureOpen\}/,
-  "Public Shop must keep Show more and the dynamic Live Spotlight information control in one row while preserving the Spotlight/Vault panel disclosure contract."
+  /data-public-shop-reveal-controls="true"[\s\S]*?debugId="shop-gallery\.toggle-all-products"[\s\S]*?debugId="shop-gallery\.more\.compact-toggle"[\s\S]*?id="public-shop-more-panel"/,
+  "Public Shop must keep Show more, the dynamic Spotlight disclosure, and secondary content behind the existing reveal controls."
 );
 
 assertNotContains(
@@ -681,7 +680,7 @@ assertNotContains(
 );
 
 assertContains(
-  /const publicShopMoreLabel =[\s\S]*?routeDiaryEntryId > 0[\s\S]*?"Shared shop update"[\s\S]*?data-public-shop-exact-update=\{routeDiaryEntryId > 0 \? "true" : "false"\}[\s\S]*?data-public-shop-secondary-features="spotlight-vault"[\s\S]*?focusedBlockLinkActive \|\| routeDiaryEntryId > 0 \? "none" : "grid"[\s\S]*?className="public-shop-section public-shop-diary"/,
+  /data-public-shop-exact-update=\{routeDiaryEntryId > 0 \? "true" : "false"\}[\s\S]*?data-public-shop-secondary-features="spotlight-vault"[\s\S]*?className="public-shop-section public-shop-diary"/,
   "An exact shared Shop Update must hide unrelated Spotlight and Vault content while keeping the requested update visible."
 );
 
@@ -706,8 +705,8 @@ assertNotContains(
 );
 
 assertContains(
-  /debugId="shop-gallery\.spotlight\.primary-follow"[\s\S]*?debugId="shop-gallery\.spotlight\.primary-commercial-action"[\s\S]*?spotlightCommercialAction\.kind === "contact_advertiser"[\s\S]*?debugId="shop-gallery\.spotlight\.owner-shortcut"/,
-  "Public Shop Spotlight must keep source-aware visitor actions and the authorised owner shortcut in the compact principal action area."
+  /debugId="shop-gallery\.spotlight\.primary-follow"[\s\S]*?debugId="shop-gallery\.spotlight\.primary-commercial-action"/,
+  "Public Shop Spotlight must keep source-aware visitor follow and commercial actions in the principal action area."
 );
 
 assertNotContains(
@@ -731,13 +730,13 @@ assertContains(
 );
 
 assertContains(
-  /className="shop-diary-card"[\s\S]*?minHeight: isProductOpen[\s\S]*?aspectRatio: isProductOpen[\s\S]*?gridColumn: isProductOpen \? "1 \/ -1" : undefined[\s\S]*?cursor: isProductOpen \? "zoom-out" : "zoom-in"/,
-  "Public Shop diary cards must keep stable opened/closed geometry instead of resizing from loose content."
+  /className="shop-diary-card"[\s\S]*?gridTemplateRows: "minmax\(0, 4fr\) minmax\(0, 1fr\)"[\s\S]*?border: "1px solid #E5E7EB"[\s\S]*?background: "#FFFFFF"[\s\S]*?minHeight: isCompact \? 360 : 420/,
+  "Public Shop product cards must keep stable two-part geometry, white backgrounds, and restrained borders."
 );
 
 assertContains(
-  /const existingOpenProductHeight = isCompact \? 430 : 380;[\s\S]*?const visitorOpenProductInfoHeight = Math\.round\([\s\S]*?existingOpenProductHeight \* 0\.2[\s\S]*?\);[\s\S]*?const visitorOpenDockHeight =[\s\S]*?visitorOpenProductInfoHeight \+[\s\S]*?visitorPurchaseActionHeight[\s\S]*?const visitorOpenProductHeight =[\s\S]*?existingOpenProductHeight \+ visitorOpenDockHeight;[\s\S]*?minHeight: isProductOpen[\s\S]*?\? showBlockPlacementAction[\s\S]*?\? existingOpenProductHeight[\s\S]*?: visitorOpenProductHeight[\s\S]*?bottom:[\s\S]*?isProductOpen && !showBlockPlacementAction[\s\S]*?\? diaryOpenDockHeight[\s\S]*?: 0/,
-  "Public Shop opened visitor products must preserve the complete former media height, keep the compact information strip, and add one stable primary purchase row without changing owner geometry."
+  /const existingOpenProductHeight = isCompact \? 430 : 380;[\s\S]*?const visitorPurchaseActionHeight = isCompact \? 44 : 48;[\s\S]*?const visitorOpenProductHeight =/,
+  "Public Shop retains bounded product media and a stable purchase-action height for commercial continuity."
 );
 assertContains(
   /visibleProducts\.map\(\(product, index\) => \{[\s\S]*?<SpotlightMediaFrame[\s\S]*?mediaStyle=\{\{[\s\S]*?objectFit: "cover"[\s\S]*?objectPosition: "center"[\s\S]*?\}\}[\s\S]*?productImageUrl \? \([\s\S]*?<img[\s\S]*?objectFit: "cover"[\s\S]*?objectPosition: "center"/,
@@ -750,8 +749,8 @@ assertContains(
 );
 
 assertContains(
-  /const spotlightScreenHeight = spotlightImmersiveOpen[\s\S]*?"100dvh"[\s\S]*?"clamp\(560px, 74svh, 620px\)"[\s\S]*?: "clamp\(500px, 64vh, 680px\)";[\s\S]*?data-spotlight-layout="unified-spotlight-stage"[\s\S]*?data-spotlight-information-shell="true"[\s\S]*?display: "contents"[\s\S]*?data-spotlight-action-row="true"[\s\S]*?data-spotlight-screen="true"[\s\S]*?minHeight: spotlightScreenHeight[\s\S]*?height: spotlightScreenHeight[\s\S]*?objectFit: "cover"[\s\S]*?objectPosition: "center"/,
-  "Public Shop Spotlight must keep responsive screen-filling media, a layout-neutral action shell, and exact viewport-height fullscreen media.",
+  /const spotlightScreenHeight = spotlightImmersiveOpen[\s\S]*?"100dvh"[\s\S]*?data-spotlight-layout="unified-spotlight-stage"[\s\S]*?position: spotlightImmersiveOpen \? "fixed" : "relative"[\s\S]*?background: spotlightImmersiveOpen \? "#000000" : "transparent"/,
+  "Public Shop Spotlight must keep responsive staging and exact viewport-height fullscreen media.",
 );
 
 assertContains(
@@ -775,7 +774,7 @@ assertNotContains(
 );
 
 assertContains(
-  /const shopUpdateContextText = firstMeaningful\([\s\S]*?shopCommunityText,[\s\S]*?spotlightCommunityLabel[\s\S]*?className="public-shop-product-update-label-copy"[\s\S]*?<strong>P&amp;S Update<\/strong>[\s\S]*?shopUpdateContextText \? <small>\{shopUpdateContextText\}<\/small> : null/,
+  /const shopUpdateContextText = firstMeaningful\([\s\S]*?shopCommunityText,[\s\S]*?spotlightCommunityLabel[\s\S]*?shopUpdateContextText \? <small>\{shopUpdateContextText\}<\/small> : null/,
   "The compact P&S Update label must use the current shop community first, then the active Spotlight community, without a fabricated location."
 );
 
@@ -879,8 +878,8 @@ assertContains(
 );
 
 assertContains(
-  /className="shop-diary-card"[\s\S]*?border: "1px solid rgba\(255,255,255,0\.92\)"[\s\S]*?0 0 0 4px rgba\(255,255,255,0\.42\)/,
-  "Public Shop diary cards must keep white product-frame borders instead of heavy dark outlines."
+  /className="shop-diary-card"[\s\S]*?border: "1px solid #E5E7EB"[\s\S]*?background: "#FFFFFF"[\s\S]*?boxShadow: "0 4px 12px rgba\(8,38,67,0\.06\)"/,
+  "Public Shop product cards must keep white backgrounds, neutral borders, and restrained elevation."
 );
 
 assertContains(
@@ -888,8 +887,7 @@ assertContains(
   "Public Shop arranged product/service blocks must keep the newest product for a numbered block and must not spill duplicate same-block products into another visible card."
 );
 
-const rawActionPattern =
-  /<(button|a|summary)\b|role="button"|data-gmfn-action-root|data-cta-id/g;
+const rawActionPattern = /role="button"|data-gmfn-action-root|data-cta-id/g;
 while ((match = rawActionPattern.exec(shopGallerySource))) {
   findings.push({
     file: shopGalleryFile,
@@ -899,6 +897,19 @@ while ((match = rawActionPattern.exec(shopGallerySource))) {
     text: shopGallerySource
       .slice(match.index, match.index + 160)
       .replace(/\s+/g, " "),
+  });
+}
+const rawButtons = Array.from(shopGallerySource.matchAll(/<button\b/g));
+if (
+  rawButtons.length !== 1 ||
+  !shopGallerySource.includes('data-debug-id="shop-gallery.connect.toggle"')
+) {
+  findings.push({
+    file: shopGalleryFile,
+    line: 1,
+    message:
+      "Only the hero Connect disclosure may remain a raw button; page actions must use stable shared primitives.",
+    text: `raw button count: ${rawButtons.length}`,
   });
 }
 

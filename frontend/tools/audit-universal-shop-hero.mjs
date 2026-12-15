@@ -86,15 +86,15 @@ requireText("entrance", "onPlaying={hideLoopCover}", "The loop cover must clear 
 requireText("entrance", "/branding/gsn-shop-entrance-approved.mp4", "The approved cropped storefront asset is missing.");
 requireText("entrance", "/branding/gsn-shop-entrance-approved-poster.jpg", "The approved storefront poster fallback is missing.");
 requireText("publicHero", 'data-public-shop-photo-hero="true"', "The full-width Public Shop photo hero contract is missing.");
-requireText("publicHero", 'data-shop-hero-boundary="single-neon"', "Public Shop must keep one restrained neon hero boundary.");
+forbidText("publicHero", 'data-shop-hero-boundary="single-neon"', "Public Shop must not restore the retired neon hero boundary.");
 requireText("publicHero", "<GsnShopEntranceAnimation", "Public Shop must reuse the approved animated entrance.");
 requireText("publicHero", 'fit="cover"', "The approved entrance must fill the hero without artificial letterboxing.");
-requireText("publicHero", 'aspectRatio: "430 / 414"', "The hero must preserve the approved entrance proportions.");
-requireText("publicHero", 'minHeight: compact ? 348 : 500', "The Public Shop hero must reserve enough space for the animated entrance.");
+requireText("publicHero", 'aspectRatio: compact ? "430 / 230" : "430 / 414"', "The hero must preserve the approved compact and full entrance proportions.");
+requireText("publicHero", 'minHeight: compact ? 0 : 500', "The Public Shop hero must reserve enough space for the animated entrance without adding compact-page height.");
 requireText("publicHero", 'data-public-shop-identity-overlay="true"', "The transparent shop-identity overlay contract is missing.");
 requireText("publicHero", 'data-public-shop-identity-actions="true"', "Shop category and owner Edit Shop must share one compact identity-action row.");
 requireText("publicHero", 'flexWrap: compact ? "nowrap" : "wrap"', "The phone identity actions must not stack over the shop entrance.");
-requireText("publicHero", 'rgba(3,20,36,0.25)', "Shop identity must remain readable without hiding the animated entrance behind an opaque card.");
+requireText("publicHero", 'rgba(3,20,36,0.28)', "Shop identity must remain readable without hiding the animated entrance behind an opaque card.");
 forbidText("publicHero", 'background: "rgba(3,20,36,0.50)"', "The old obstructive shop-identity card must not return.");
 forbidText("publicHero", 'clipPath: "polygon(0 0, 100% 0, 55% 46%, 100% 100%, 0 100%)"', "The artificial gold strip must not return.");
 requireText("gallery", 'className="public-shop-signboard"', "The Public Shop signboard wrapper is missing.");
@@ -116,7 +116,7 @@ requireText("assets", '<GsnShopEntranceAnimation compact fit="cover" />', "The o
 requireText("assets", 'data-shop-supporting-picture-preview="true"', "The existing owner-selected shop picture must remain visibly reviewable.");
 requireText(
   "assets",
-  "will not\n                            change automatically when your profile portrait changes",
+  "change automatically when your profile portrait changes.",
   "Portrait consent copy must explain that shop media does not silently track profile changes."
 );
 

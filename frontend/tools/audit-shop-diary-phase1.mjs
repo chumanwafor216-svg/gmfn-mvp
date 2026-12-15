@@ -87,13 +87,12 @@ assertNotContains(files.gallery, "The shop owner says this happened", "Public Sh
 assertNotContains(files.gallery, "Visible for 24 hours on this shop face", "Public Shop diary must not explain internal expiry mechanics to visitors.");
 assertNotContains(files.gallery, "Show first 12 blocks", "Public Shop must not keep stale 12-block product wording.");
 assertNotContains(files.assets, "inside the Shop Diaries", "Product share feedback must not call product blocks Shop Diaries.");
-assertContains(files.gallery, 'data-public-shop-neon-environment="approved-soft"', "Public Shop must expose the approved scoped neon presentation marker.");
-assertContains(files.presentation, ".public-shop-shell.public-shop-neon-environment", "The approved neon environment must stay scoped to Public Shop.");
-assertContains(files.presentation, "--shop-neon-blue", "The approved neon environment must retain its controlled blue illumination token.");
-assertContains(files.presentation, ".public-shop-neon-environment .shop-diary-card", "Existing product cards must receive only the scoped neon frame.");
-assertNotContains(files.presentation, ".public-shop-neon-environment .public-shop-inner::before", "The corrected showroom must not restore full-height neon side rails.");
-assertContains(files.presentation, "pointer-events: none", "Decorative neon layers must never intercept shop interactions.");
-assertContains(files.presentation, ".public-shop-neon-environment .public-shop-vault-ad", "Private Vault must remain inside the scoped neon environment.");
+assertNotContains(files.gallery, "public-shop-neon-environment", "Public Shop must not activate the retired neon environment marker.");
+assertNotContains(files.gallery, 'className="public-shop-neon-environment"', "Public Shop must not activate retired neon card framing.");
+assertContains(files.presentation, ".public-shop-section {", "Shop sections must retain the neutral shared section contract.");
+assertContains(files.presentation, "border-color: #e5e7eb !important", "Shop sections must retain neutral light borders.");
+assertContains(files.presentation, "box-shadow: 0 8px 22px rgba(8, 38, 67, 0.08) !important", "Shop sections must retain restrained neutral elevation.");
+assertContains(files.presentation, "pointer-events: none", "Decorative layers must never intercept shop interactions.");
 assertNotContains(files.presentation, /public-shop-product-update-ticker:hover/, "The compact Shop Update ticker must not pause from sticky phone hover after voice playback.");
 const presentationSource = read(files.presentation);
 const approvedAnimationNames = new Set([
