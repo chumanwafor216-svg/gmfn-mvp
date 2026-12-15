@@ -322,9 +322,12 @@ function shopProductCommercialAction(product: ShopProduct): {
 } {
   const hasListedPrice =
     Boolean(firstMeaningful(product.priceText)) &&
-    product.priceText.toLowerCase() !== "price on request";
+    !/^price (on request|needs confirmation)$/i.test(product.priceText);
   if (product.listingKind === "service" || product.listingKind === "hybrid") {
     return { intentType: "request_quote", label: "Request service" };
+  }
+  if (product.listingKind === "unclassified") {
+    return { intentType: "request_quote", label: "Request quote" };
   }
   return hasListedPrice
     ? { intentType: "buy_now", label: "Buy now" }
@@ -847,11 +850,38 @@ function rowsOf<T = any>(input: any): T[] {
 }
 
 function moneyText(value: any, currency: any): string {
-  const amount = cleanText(value);
-  const unit = cleanText(currency || "NGN") || "NGN";
+  const rawAmount = cleanText(value);
+  const unit = (cleanText(currency || "NGN") || "NGN").toUpperCase();
 
-  if (!amount) return "Price on request";
-  return `${amount} ${unit}`.trim();
+  if (!rawAmount) return "Price on request";
+
+  const symbolCodes: Record<string, string> = {
+    "₦": "NGN",
+    "£": "GBP",
+    "$": "USD",
+    "€": "EUR",
+    "₵": "GHS",
+  };
+  const symbol = rawAmount.match(/^[₦£$€₵]/)?.[0] || "";
+  const symbolCode = symbol ? symbolCodes[symbol] : "";
+  const amountWithoutSymbol = rawAmount
+    .replace(/^[₦£$€₵]\s*/, "")
+    .replace(/\s+(NGN|GBP|USD|EUR|GHS)$/i, "")
+    .trim();
+
+  if (symbolCode && symbolCode !== unit) return "Price needs confirmation";
+
+  const numericAmount = Number(amountWithoutSymbol.replace(/,/g, ""));
+  if (/^[+-]?\d+(?:\.\d+)?$/.test(amountWithoutSymbol) && Number.isFinite(numericAmount)) {
+    const formattedAmount = numericAmount.toLocaleString(undefined, {
+      maximumFractionDigits: 2,
+    });
+    return symbolCode
+      ? `${symbol}${formattedAmount}`
+      : `${formattedAmount} ${unit}`;
+  }
+
+  return `${rawAmount} ${unit}`.trim();
 }
 
 function isCodeLikeProductName(value: string): boolean {
@@ -5677,9 +5707,7 @@ export default function ShopGalleryPage() {
     : ownerSpotlightStatusView
     ? ownerSpotlightStatusView.title
     : "Discover what's new";
-  const spotlightInformationAvailable = Boolean(
-    publicShopSpotlightActive || ownerSpotlightStatusView
-  );
+  const spotlightInformationAvailable = false;
   const publicShopMoreHashOpen = [
     `#${PUBLIC_SHOP_SPOTLIGHT_ANCHOR}`,
     `#${PUBLIC_SHOP_VAULT_ANCHOR}`,
@@ -5690,8 +5718,6 @@ export default function ShopGalleryPage() {
   const publicShopMoreLabel =
     routeDiaryEntryId > 0
       ? "Shared shop update"
-      : ownerSpotlightStatusView
-      ? ownerSpotlightStatusView.label
       : publicShopSpotlightActive
       ? "Live Spotlight"
       : "More from this shop";
@@ -5750,16 +5776,10 @@ export default function ShopGalleryPage() {
     `${APP_ROUTES.SHOP_ME}#shop-assets-diary`,
     ownerSurfaceCommunityId
   );
-  const ownerSpotlightShortcutPath = routeWithCommunity(
-    APP_ROUTES.FREE_SPOTLIGHT,
-    ownerSurfaceCommunityId
-  );
   const ownerVaultControlPath = routeWithCommunity(
     APP_ROUTES.VAULT_CONTROL,
     ownerSurfaceCommunityId
   );
-  const ownerSpotlightShortcutMode =
-    ownerSpotlightStatusView?.state === 'none' ? 'create' : 'manage';
   const signedInOwnsShop = Boolean(
     ownerSessionPresent &&
       (signedInRouteIsOwner ||
@@ -7980,6 +8000,7 @@ export default function ShopGalleryPage() {
         refreshKey={shopReconnectRetryKey}
         requireOwnerMatch={true}
         collapseOnCompact={true}
+        quiet
       />
 
       <section
@@ -8110,6 +8131,9 @@ export default function ShopGalleryPage() {
                 data-debug-id="shop-gallery.connect.toggle"
                 style={{
                   width: isCompact ? "min(142px, 40vw)" : "min(220px, 34vw)",
+                  maxWidth: "100%",
+                  boxSizing: "border-box",
+                  flexShrink: 1,
                   minHeight: isCompact ? 34 : 44,
                   display: "inline-flex",
                   alignItems: "center",
@@ -8119,8 +8143,8 @@ export default function ShopGalleryPage() {
                   borderRadius: 999,
                   color: "#FFFFFF",
                   background: "linear-gradient(100deg, #075ED7 0%, #0D8EFF 52%, #9B2CFF 100%)",
-                  border: "2px solid rgba(255,255,255,0.78)",
-                  boxShadow: "0 0 0 2px rgba(52,151,255,0.42), 0 10px 22px rgba(2,33,106,0.34), inset 0 2px 0 rgba(255,255,255,0.46)",
+                  border: "1px solid rgba(255,255,255,0.76)",
+                  boxShadow: "0 6px 16px rgba(2,33,106,0.22), inset 0 1px 0 rgba(255,255,255,0.42)",
                   fontSize: isCompact ? 11.5 : 14,
                   fontWeight: 950,
                   letterSpacing: 0.1,
@@ -9755,10 +9779,7 @@ export default function ShopGalleryPage() {
         ) : null}
 
         {!focusedBlockLinkActive &&
-        (hiddenShelfEntryCount > 0 ||
-          showAllProducts ||
-          ((isCompact || spotlightInformationAvailable) &&
-            routeDiaryEntryId <= 0)) ? (
+        (hiddenShelfEntryCount > 0 || showAllProducts) ? (
           <div
             className="public-shop-compact-reveal-row"
             data-public-shop-reveal-controls="true"
@@ -9767,12 +9788,7 @@ export default function ShopGalleryPage() {
               position: "relative",
               zIndex: 20,
               display: shopDiaryEnvironment === 0 ? "grid" : "none",
-              gridTemplateColumns:
-                (hiddenShelfEntryCount > 0 || showAllProducts) &&
-                ((isCompact || spotlightInformationAvailable) &&
-                  routeDiaryEntryId <= 0)
-                  ? "repeat(2, minmax(0, 1fr))"
-                  : "minmax(0, 1fr)",
+              gridTemplateColumns: "minmax(0, 1fr)",
               gap: isCompact ? 7 : 10,
               alignItems: "stretch",
             }}
@@ -9802,7 +9818,7 @@ export default function ShopGalleryPage() {
                 {showAllProducts ? "Show less" : `Show ${hiddenShelfEntryCount} more`}
               </SecondaryButton>
             ) : null}
-            {(isCompact || spotlightInformationAvailable) &&
+            {spotlightInformationAvailable &&
             routeDiaryEntryId <= 0 ? (
               <SecondaryButton
                 onClick={() => {
@@ -9937,6 +9953,24 @@ export default function ShopGalleryPage() {
           </div>
         ) : null}
 
+        {!focusedBlockLinkActive && activeShopWelcomeVoice ? (
+          <div
+            data-public-shop-merchant-voice="true"
+            style={{ margin: "10px 0 0", order: routeDiaryEntryId > 0 ? 4 : 3 }}
+          >
+            <ShopVoiceNotePlayer
+              attachmentId={activeShopWelcomeVoice.attachmentId}
+              durationSeconds={activeShopWelcomeVoice.durationSeconds}
+              speakerName={activeShopWelcomeVoice.speakerName}
+              speakerGmfnId={activeShopWelcomeVoice.speakerGmfnId}
+              shopName={shopNameText}
+              publicAccess
+              debugId="shop-gallery.merchant-introduction.listen"
+              label="Listen to merchant audio introduction"
+            />
+          </div>
+        ) : null}
+
         <ShopDiaryEnvironmentNav
           activeIndex={shopDiaryEnvironment}
           onChange={selectShopDiaryEnvironment}
@@ -10019,9 +10053,7 @@ export default function ShopGalleryPage() {
                 : 'none'
             }
             data-spotlight-queue-size={communitySpotlights.length}
-            data-owner-spotlight-inspection={
-              ownerSpotlightStatusView?.state || "visitor"
-            }
+            data-owner-spotlight-inspection="visitor"
             data-spotlight-layout="unified-spotlight-stage"
             data-spotlight-transition={spotlightTransition?.phase || "settled"}
             data-spotlight-immersive={spotlightImmersiveOpen ? "true" : "false"}
@@ -10263,17 +10295,6 @@ export default function ShopGalleryPage() {
                     </PrimaryButton>
                     </>
                   )) : null}
-                  {signedInOwnsShop ? (
-                    <ExistingWorkflowPlusLink
-                      to={ownerSpotlightShortcutPath}
-                      label="Add Spotlight"
-                      debugId="shop-gallery.spotlight.owner-shortcut"
-                      shortcut="spotlight"
-                      data-public-shop-neon-action="true"
-                      data-spotlight-shortcut-mode={ownerSpotlightShortcutMode}
-                      style={{ gridColumn: "-2 / -1", justifySelf: "center" }}
-                    />
-                  ) : null}
                 </div>
               </div>
               <div
@@ -10561,7 +10582,7 @@ export default function ShopGalleryPage() {
                     />
                   ) : null}
                   </>
-                ) : heroImage && !ownerSpotlightStatusView && !miniSpotlight ? (
+                ) : heroImage && !miniSpotlight ? (
                   <img
                     src={heroImage}
                     alt={shopNameText}
@@ -11452,24 +11473,6 @@ export default function ShopGalleryPage() {
             </span>
           </div>
 
-          {!isCompact &&
-          signedInOwnsShop &&
-          (effectiveShop?.voiceAttachmentId || effectiveShop?.voiceDeletedAt) ? (
-            <div style={{ marginBottom: isCompact ? 10 : 12 }}>
-              <ShopVoiceNotePlayer
-                attachmentId={effectiveShop.voiceAttachmentId}
-                durationSeconds={effectiveShop.voiceDurationSeconds}
-                deletedAt={effectiveShop.voiceDeletedAt}
-                speakerName={effectiveShop.voiceSpeakerName}
-                speakerGmfnId={effectiveShop.voiceSpeakerGmfnId}
-                shopName={shopNameText}
-                publicAccess
-                debugId="shop-gallery.welcome-voice.listen"
-                label="Shop welcome"
-              />
-            </div>
-          ) : null}
-
           {!focusedBlockLinkActive && productCategories.length > 0 ? (
             <div
               data-public-shop-taxonomy-filters="true"
@@ -11658,15 +11661,17 @@ export default function ShopGalleryPage() {
                   (showPublicProductShareAction ? 1 : 0) +
                   (showSimilarProductsAction ? 1 : 0) +
                   (showVisitorProductVoiceAction ? 1 : 0);
-                const closedVisitorActionCount = 0;
+                const closedVisitorActionCount = showProductContactAction ? 1 : 0;
+                const closedCommercialActionWidth = isCompact ? 88 : 104;
                 const productOpenActionRailWidth = showBlockPlacementAction
                   ? isProductOpen
                     ? diaryActionWidth * 4 + (isCompact ? 6 : 8) * 3
                     : diaryActionWidth
                   : openVisitorActionCount > 0
-                  ? isProductOpen
+                    ? isProductOpen
                     ? diaryActionWidth
-                    : diaryActionWidth * (1 + closedVisitorActionCount) +
+                    : diaryActionWidth +
+                      closedCommercialActionWidth * closedVisitorActionCount +
                       (isCompact ? 6 : 8) * closedVisitorActionCount
                   : diaryActionWidth;
                 const productOpenActionColumns = showBlockPlacementAction
@@ -11674,20 +11679,25 @@ export default function ShopGalleryPage() {
                     ? `repeat(4, ${diaryActionWidth}px)`
                     : `${diaryActionWidth}px`
                   : openVisitorActionCount > 0
-                  ? isProductOpen
+                    ? isProductOpen
                     ? "1fr"
-                    : `repeat(${1 + closedVisitorActionCount}, ${diaryActionWidth}px)`
+                    : closedVisitorActionCount > 0
+                    ? `${closedCommercialActionWidth}px ${diaryActionWidth}px`
+                    : `${diaryActionWidth}px`
                   : `${diaryActionWidth}px`;
                 const productClosedActionRailWidth = showBlockPlacementAction
                   ? diaryActionWidth
                   : closedVisitorActionCount > 0
-                  ? diaryActionWidth * (1 + closedVisitorActionCount) +
+                  ? diaryActionWidth +
+                    closedCommercialActionWidth * closedVisitorActionCount +
                     (isCompact ? 6 : 8) * closedVisitorActionCount
                   : diaryActionWidth;
                 const productClosedActionColumns = showBlockPlacementAction
                   ? `${diaryActionWidth}px`
                   : closedVisitorActionCount > 0
-                  ? `repeat(${1 + closedVisitorActionCount}, ${diaryActionWidth}px)`
+                  ? closedVisitorActionCount > 0
+                    ? `${closedCommercialActionWidth}px ${diaryActionWidth}px`
+                    : `${diaryActionWidth}px`
                   : `${diaryActionWidth}px`;
                 const diaryMediaControlHeight = isCompact ? 34 : 38;
                 const diaryClosedDockHeight = isCompact ? 78 : 88;
@@ -11735,12 +11745,11 @@ export default function ShopGalleryPage() {
                       order: positiveNumber(product.slotNumber) || index + 1,
                       position: "relative",
                       borderRadius: isCompact ? 18 : 20,
-                      border: "1px solid rgba(255,255,255,0.92)",
+                      border: "1px solid rgba(13,95,168,0.12)",
                       background:
                         "linear-gradient(135deg, #FFFFFF 0%, #F8FBFF 100%)",
                       overflow: "hidden",
-                      boxShadow:
-                        "0 20px 34px rgba(8,38,67,0.17), 0 0 0 1px rgba(13,95,168,0.10), 0 0 0 4px rgba(255,255,255,0.42), inset 0 1px 0 rgba(255,255,255,0.96)",
+                      boxShadow: "0 10px 24px rgba(8,38,67,0.10)",
                       width: "100%",
                       maxWidth: "100%",
                       boxSizing: "border-box",
@@ -12212,6 +12221,32 @@ export default function ShopGalleryPage() {
                             : {}),
                         }}
                       >
+                        {!isProductOpen && showProductContactAction ? (
+                          <PrimaryButton
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openShopProductPurchase(product);
+                            }}
+                            minWidth={0}
+                            stableHeight={diaryActionHeight}
+                            debugId={`shop-gallery.product.${productOpenId}.commercial-action`}
+                            aria-label={`${productCommercialAction.label} for ${displayTitle}`}
+                            style={{
+                              ...primaryBtn(false),
+                              width: closedCommercialActionWidth,
+                              minWidth: closedCommercialActionWidth,
+                              minHeight: diaryActionHeight,
+                              padding: isCompact ? "3px 5px" : "4px 8px",
+                              borderRadius: 12,
+                              fontSize: isCompact ? 9.5 : 10.5,
+                              lineHeight: 1.05,
+                              whiteSpace: "normal",
+                              textAlign: "center",
+                            }}
+                          >
+                            {productCommercialAction.label}
+                          </PrimaryButton>
+                        ) : null}
                         <SecondaryButton
                           onClick={() => {
                             setOpenProductId((current) =>
@@ -12252,12 +12287,15 @@ export default function ShopGalleryPage() {
                               placeItems: "center",
                               width: "100%",
                               height: "100%",
-                              fontSize: isCompact ? 25 : 28,
+                              fontSize: 0,
                               fontWeight: 760,
                               lineHeight: 1,
                               transform: isProductOpen ? "translateY(-1px)" : "none",
                             }}
                           >
+                            <span style={{ fontSize: isCompact ? 9.5 : 10.5, fontWeight: 900 }}>
+                              {isProductOpen ? "Close" : "Details"}
+                            </span>
                             {isProductOpen ? "×" : "+"}
                           </span>
                         </SecondaryButton>

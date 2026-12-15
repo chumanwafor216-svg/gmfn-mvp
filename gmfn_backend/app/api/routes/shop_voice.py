@@ -22,6 +22,7 @@ from app.services.marketplace_media_cleanup_service import (
 )
 from app.services.shop_voice_service import (
     SHOP_VOICE_PRODUCT,
+    SHOP_VOICE_VAULT_WELCOME,
     SHOP_VOICE_UPDATE,
     SHOP_VOICE_WELCOME,
     require_exact_shop_owner,
@@ -30,6 +31,7 @@ from app.services.shop_voice_service import (
     shop_voice_payload,
 )
 from app.services.trust_events_services import log_trust_event
+from app.services.vault_access_service import vault_access_allows_shop_voice
 from app.api.routes.shop_diary import (
     CONFIRMED_TRADE_STATES,
     _active_membership,
@@ -162,6 +164,22 @@ async def replace_shop_welcome_voice(
 ):
     return await _replace_voice(
         parent_kind=SHOP_VOICE_WELCOME,
+        parent_id=shop_id,
+        audio=audio,
+        db=db,
+        current_user=current_user,
+    )
+
+
+@router.post("/shops/{shop_id}/vault-welcome")
+async def replace_vault_welcome_voice(
+    shop_id: int,
+    audio: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return await _replace_voice(
+        parent_kind=SHOP_VOICE_VAULT_WELCOME,
         parent_id=shop_id,
         audio=audio,
         db=db,
@@ -346,6 +364,34 @@ def play_protected_shop_voice(
         parent_id=int(attachment.parent_id),
     )
     require_exact_shop_owner(shop, current_user)
+    path = shop_voice_path(attachment.storage_key)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Voice note not found")
+    return FileResponse(
+        path,
+        media_type=attachment.mime_type,
+        headers={"Cache-Control": "no-store, private"},
+    )
+
+
+@router.get("/vault/{token}/{attachment_id}")
+def play_vault_shop_voice(
+    token: str,
+    attachment_id: int,
+    db: Session = Depends(get_db),
+):
+    attachment = db.get(ShopVoiceAttachment, int(attachment_id))
+    if (
+        attachment is None
+        or attachment.deleted_at is not None
+        or attachment.parent_kind != SHOP_VOICE_VAULT_WELCOME
+        or not vault_access_allows_shop_voice(
+            db,
+            token=token,
+            shop_id=int(attachment.shop_id),
+        )
+    ):
+        raise HTTPException(status_code=404, detail="Voice note not found")
     path = shop_voice_path(attachment.storage_key)
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Voice note not found")

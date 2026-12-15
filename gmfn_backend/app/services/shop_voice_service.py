@@ -16,10 +16,12 @@ from app.db.models import (
 
 
 SHOP_VOICE_WELCOME = "shop_welcome"
+SHOP_VOICE_VAULT_WELCOME = "vault_welcome"
 SHOP_VOICE_UPDATE = "shop_update"
 SHOP_VOICE_PRODUCT = "product"
 SHOP_VOICE_PARENT_KINDS = {
     SHOP_VOICE_WELCOME,
+    SHOP_VOICE_VAULT_WELCOME,
     SHOP_VOICE_UPDATE,
     SHOP_VOICE_PRODUCT,
 }
@@ -100,6 +102,11 @@ def resolve_shop_voice_parent(
         if shop is None:
             raise HTTPException(status_code=404, detail="Shop not found")
         return shop, shop
+    if parent_kind == SHOP_VOICE_VAULT_WELCOME:
+        shop = db.get(MarketplaceShop, int(parent_id))
+        if shop is None:
+            raise HTTPException(status_code=404, detail="Shop not found")
+        return shop, shop
     if parent_kind == SHOP_VOICE_PRODUCT:
         product = db.get(MarketplaceProduct, int(parent_id))
         if product is None:
@@ -145,6 +152,8 @@ def shop_voice_is_public(
         return False
     if attachment.parent_kind == SHOP_VOICE_WELCOME:
         return True
+    if attachment.parent_kind == SHOP_VOICE_VAULT_WELCOME:
+        return False
     if attachment.parent_kind == SHOP_VOICE_PRODUCT:
         return bool(getattr(parent, "is_active", True)) and _safe_text(
             getattr(parent, "visibility_mode", None)

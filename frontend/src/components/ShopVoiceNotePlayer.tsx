@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { deleteShopVoice, fetchShopVoiceBlob } from "../lib/api";
+import {
+  deleteShopVoice,
+  fetchShopVoiceBlob,
+  fetchVaultShopVoiceBlob,
+} from "../lib/api";
 import AudioWavePlayer, { AudioWaveSignal } from "./AudioWavePlayer";
 import { GsnLegacyIcon } from "./GsnLegacyIcon";
 import {
@@ -16,6 +20,7 @@ type ShopVoiceNotePlayerProps = {
   speakerGmfnId?: string | null;
   shopName?: string | null;
   publicAccess?: boolean;
+  vaultToken?: string | null;
   canDelete?: boolean;
   onDeleted?: () => void | Promise<void>;
   debugId: string;
@@ -34,6 +39,7 @@ export default function ShopVoiceNotePlayer({
   speakerGmfnId,
   shopName,
   publicAccess = false,
+  vaultToken = null,
   canDelete = false,
   onDeleted,
   debugId,
@@ -94,7 +100,9 @@ export default function ShopVoiceNotePlayer({
     setLoading(true);
     setError("");
     try {
-      const blob = await fetchShopVoiceBlob(attachmentId, publicAccess);
+      const blob = vaultToken
+        ? await fetchVaultShopVoiceBlob(vaultToken, attachmentId)
+        : await fetchShopVoiceBlob(attachmentId, publicAccess);
       setAudioUrl(URL.createObjectURL(blob));
     } catch (err: any) {
       setError(String(err?.message || "Voice note could not be opened."));

@@ -11,6 +11,7 @@ import VideoSoundEditor from "../components/VideoSoundEditor";
 import SocialTagShareButton from "../components/SocialTagShareButton";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import PrivateVaultEverydayItems from "../components/PrivateVaultEverydayItems";
+import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import {
   createVaultShopAccessLink,
   createPipelineCreditServiceQuote,
@@ -30,6 +31,7 @@ import {
   spendPipelineCreditServiceQuote,
   uploadMarketplaceImageFile,
   uploadMarketplaceVideoFile,
+  uploadVaultWelcomeVoice,
   type VaultLinkItem,
   type VaultShopStatus,
   type MarketplaceVideoSoundOptions,
@@ -925,6 +927,8 @@ export default function VaultControlPage() {
   const [videoUrlInput, setVideoUrlInput] = useState("");
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
   const [selectedVideoFile, setSelectedVideoFile] = useState<File | null>(null);
+  const [vaultVoiceFile, setVaultVoiceFile] = useState<File | null>(null);
+  const [savingVaultVoice, setSavingVaultVoice] = useState(false);
   const [videoSound, setVideoSound] = useState<MarketplaceVideoSoundOptions | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState("");
   const [videoPreviewUrl, setVideoPreviewUrl] = useState("");
@@ -938,6 +942,16 @@ export default function VaultControlPage() {
   const imagePrepJobRef = useRef(0);
   const videoPrepJobRef = useRef(0);
   const initialPhoneGuidanceAppliedRef = useRef(false);
+  const vaultVoicePreviewUrl = useMemo(
+    () => (vaultVoiceFile ? URL.createObjectURL(vaultVoiceFile) : ""),
+    [vaultVoiceFile]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (vaultVoicePreviewUrl) URL.revokeObjectURL(vaultVoicePreviewUrl);
+    };
+  }, [vaultVoicePreviewUrl]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -1775,6 +1789,25 @@ export default function VaultControlPage() {
     }
     await completeVaultActivation(vaultCreditQuote, false);
   }
+
+  async function saveVaultVoiceIntroduction() {
+    if (!shop?.id || !vaultVoiceFile) {
+      showNotice("error", "Choose or record a Vault introduction first.");
+      return;
+    }
+    setSavingVaultVoice(true);
+    try {
+      await uploadVaultWelcomeVoice(Number(shop.id), vaultVoiceFile);
+      setVaultVoiceFile(null);
+      await loadPage();
+      showNotice("success", "Vault introduction published. Existing Vault access rules still apply.");
+    } catch (err: any) {
+      showNotice("error", structuredErrorMessage(err, "Vault introduction could not be published."));
+    } finally {
+      setSavingVaultVoice(false);
+    }
+  }
+
   async function submitProduct() {
     if (preparingImage || preparingVideo) {
       setFormNotice({
@@ -2176,8 +2209,59 @@ export default function VaultControlPage() {
       </section>
 
       <section
+        data-vault-merchant-introduction="true"
+        style={{ ...vaultLightPanel(), order: 1 }}
+      >
+        <div style={{ display: "grid", gap: 8 }}>
+          <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink }}>
+            Merchant voice introduction
+          </div>
+          <div style={{ ...helperText(), maxWidth: 720 }}>
+            Record a short welcome for authorised Vault visitors. It is separate from Shop and Spotlight, does not autoplay, and follows each Vault access link's privacy rules.
+          </div>
+          {vaultStatus?.voice?.voice_attachment_id ? (
+            <ShopVoiceNotePlayer
+              attachmentId={Number(vaultStatus.voice.voice_attachment_id)}
+              durationSeconds={vaultStatus.voice.voice_duration_seconds}
+              speakerName={vaultStatus.voice.voice_speaker_name}
+              speakerGmfnId={vaultStatus.voice.voice_speaker_gmfn_id}
+              shopName={shopName}
+              canDelete
+              debugId="vault-control.merchant-introduction.listen"
+              label="Vault merchant introduction"
+              onDeleted={() => void loadPage()}
+            />
+          ) : null}
+          <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.ink, fontWeight: 850 }}>
+            <span>{vaultStatus?.voice?.voice_attachment_id ? "Replace recording" : "Record or choose recording"}</span>
+            <input
+              type="file"
+              accept="audio/*"
+              capture="user"
+              onChange={(event) => setVaultVoiceFile(event.target.files?.[0] || null)}
+            />
+          </label>
+          {vaultVoicePreviewUrl ? (
+            <audio controls preload="metadata" src={vaultVoicePreviewUrl} aria-label="Preview Vault merchant introduction" />
+          ) : null}
+          <PrimaryButton
+            onClick={() => void saveVaultVoiceIntroduction()}
+            disabled={!vaultVoiceFile || savingVaultVoice || vaultFeatureOff}
+            stableHeight={46}
+            debugId="vault-control.merchant-introduction.publish"
+          >
+            {savingVaultVoice
+              ? "Publishing..."
+              : vaultStatus?.voice?.voice_attachment_id
+              ? "Publish replacement"
+              : "Publish introduction"}
+          </PrimaryButton>
+        </div>
+      </section>
+
+      <section
         data-vault-activation-panel="true"
-        style={{ ...vaultLightPanel(), order: vaultPhonePanelOrder("activation") }}
+        style={{ ...vaultLightPanel(), order: (vaultPhonePanelOrder("activation") || 0) + 1 }}
       >
         {panelHeader(
           "activation",

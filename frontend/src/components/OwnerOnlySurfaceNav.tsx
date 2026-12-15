@@ -21,6 +21,7 @@ type OwnerOnlySurfaceNavProps = {
   refreshKey?: string | number;
   requireOwnerMatch?: boolean;
   collapseOnCompact?: boolean;
+  quiet?: boolean;
 };
 
 const DEFAULT_OWNER_SURFACE_LINKS: OwnerSurfaceNavLink[] = [
@@ -50,6 +51,7 @@ export default function OwnerOnlySurfaceNav({
   refreshKey = "",
   requireOwnerMatch = true,
   collapseOnCompact = false,
+  quiet = false,
 }: OwnerOnlySurfaceNavProps) {
   const [signedInGmfnId, setSignedInGmfnId] = useState<string>(
     () => getStoredGmfnId() || ""
@@ -149,11 +151,15 @@ export default function OwnerOnlySurfaceNav({
         alignItems: "center",
         borderRadius: compact ? 14 : 22,
         padding: canCollapse ? "6px 7px" : compact ? "7px 8px" : 12,
-        border: "1px solid rgba(246,196,83,0.34)",
-        background:
-          "linear-gradient(135deg, rgba(8,35,61,0.96) 0%, rgba(7,58,107,0.94) 100%)",
-        boxShadow:
-          "0 16px 34px rgba(2,12,27,0.18), inset 0 1px 0 rgba(255,255,255,0.12)",
+        border: quiet
+          ? "1px solid rgba(13,95,168,0.14)"
+          : "1px solid rgba(246,196,83,0.34)",
+        background: quiet
+          ? "linear-gradient(180deg, #FFFFFF 0%, #F7FAFF 100%)"
+          : "linear-gradient(135deg, rgba(8,35,61,0.96) 0%, rgba(7,58,107,0.94) 100%)",
+        boxShadow: quiet
+          ? "0 8px 18px rgba(8,38,67,0.08)"
+          : "0 16px 34px rgba(2,12,27,0.18), inset 0 1px 0 rgba(255,255,255,0.12)",
       }}
     >
       {canCollapse ? (
@@ -170,9 +176,11 @@ export default function OwnerOnlySurfaceNav({
             minWidth: 0,
             borderRadius: 11,
             padding: "6px 9px",
-            color: "#F6D77A",
-            border: "1px solid rgba(246,196,83,0.22)",
-            background: "rgba(255,255,255,0.08)",
+            color: quiet ? "#0B4D78" : "#F6D77A",
+            border: quiet
+              ? "1px solid rgba(13,95,168,0.12)"
+              : "1px solid rgba(246,196,83,0.22)",
+            background: quiet ? "rgba(13,95,168,0.04)" : "rgba(255,255,255,0.08)",
             fontSize: 10.5,
             fontWeight: 950,
             textTransform: "uppercase",
@@ -182,14 +190,14 @@ export default function OwnerOnlySurfaceNav({
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {label}
           </span>
-          <span aria-hidden="true" style={{ color: "#FFFFFF", fontSize: 13, lineHeight: 1 }}>
+          <span aria-hidden="true" style={{ color: quiet ? "#0B4D78" : "#FFFFFF", fontSize: 13, lineHeight: 1 }}>
             {shortcutsOpen ? "Close" : "Open"}
           </span>
         </StableButton>
       ) : (
         <div
           style={{
-            color: "#F6D77A",
+            color: quiet ? "#0B4D78" : "#F6D77A",
             fontWeight: 950,
             fontSize: compact ? 10 : 13,
             textTransform: "uppercase",

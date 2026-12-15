@@ -9,6 +9,7 @@ from app.core.auth import get_current_user
 from app.db.database import get_db
 from app.db.models import MarketplaceShop, User
 from app.services.vault_domain_service import vault_status_for_shop
+from app.services.shop_voice_service import SHOP_VOICE_VAULT_WELCOME, shop_voice_payload
 
 
 router = APIRouter(prefix="/vault", tags=["vault"])
@@ -42,6 +43,11 @@ def get_vault_shop_status(
         db,
         shop_id=int(shop.id),
         owner_user_id=int(shop.owner_user_id),
+    )
+    out["voice"] = shop_voice_payload(
+        db,
+        parent_kind=SHOP_VOICE_VAULT_WELCOME,
+        parent_id=int(shop.id),
     )
     db.commit()
     return out

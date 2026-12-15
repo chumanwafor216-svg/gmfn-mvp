@@ -338,7 +338,9 @@ def project_publication(
     if not privacy.enforcement_enabled or not privacy.shop_visible:
         return DiscoveryProjection(item=None, unavailable=False)
 
-    categories, concept_ids = _taxonomy_labels(db, int(product.id))
+    taxonomy = product_taxonomy_projection(db, int(product.id))
+    categories = taxonomy["categories"]
+    concept_ids = set(taxonomy["taxonomy_concept_ids"])
     capability_terms, service_areas, remote_available, availability = _capability_projection(
         db,
         shop_id=int(shop.id),
@@ -363,6 +365,8 @@ def project_publication(
         "offer_description": str(product.description or "").strip() or None,
         "price": str(product.price or "").strip() or None,
         "currency": str(product.currency or "").strip() or None,
+        "listing_kind": taxonomy["listing_kind"],
+        "taxonomy_concept_ids": taxonomy["taxonomy_concept_ids"],
         "image_url": str(product.image_url or "").strip() or None,
         "video_url": str(product.video_url or "").strip() or None,
         "categories": categories,
