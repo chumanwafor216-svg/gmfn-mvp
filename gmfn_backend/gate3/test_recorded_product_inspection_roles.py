@@ -516,9 +516,9 @@ def test_recorded_product_inspection_role_separation() -> None:
         expected_current_revision=EXPECTED_MIGRATION_HEAD,
     )
     assert downgraded.returncode == 0, downgraded.stdout + downgraded.stderr
-    with psycopg.connect(_psycopg_dsn(application_url)) as connection:
+    with psycopg.connect(_psycopg_dsn(migrator_url)) as connection:
         assert connection.execute(
-            "SELECT version_num FROM alembic_version"
+            "SELECT version_num FROM public.alembic_version"
         ).fetchone()[0] == "20261214_public_guest_notifications"
         columns = {
             row[0]
@@ -532,6 +532,7 @@ def test_recorded_product_inspection_role_separation() -> None:
             )
         }
         assert not MEDIA_LINEAGE_COLUMNS & columns
+    with psycopg.connect(_psycopg_dsn(application_url)) as connection:
         assert connection.execute(
             "SELECT count(*) FROM recorded_product_inspections WHERE id = %s",
             (inspection_id,),
