@@ -1,4 +1,4 @@
-from __future__ import annotations
+­r‡^Ñf¥–Ø¦{NìyÊ'vÃ®¶›­from __future__ import annotations
 
 import os
 from pathlib import Path
@@ -184,6 +184,9 @@ def _prepare_parent_ownership_and_references(admin_url: URL) -> None:
     with psycopg.connect(_psycopg_dsn(admin_url), autocommit=True) as connection:
         connection.execute("ALTER SCHEMA public OWNER TO gmfn")
         connection.execute("GRANT USAGE, CREATE ON SCHEMA public TO gmfn")
+        connection.execute(
+            "GRANT USAGE, CREATE ON SCHEMA public TO gsn_migrator"
+        )
         for table_name in (*PARENT_TABLES, *OWNER_CONTROLLED_EXISTING_TABLES):
             connection.execute(
                 sql.SQL("ALTER TABLE public.{} OWNER TO gmfn").format(
