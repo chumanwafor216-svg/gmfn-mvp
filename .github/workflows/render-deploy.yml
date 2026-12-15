@@ -55,6 +55,8 @@ jobs:
       GSN_WEB_PUSH_PUBLIC_KEY: ${{ secrets.GSN_WEB_PUSH_PUBLIC_KEY }}
       GSN_WEB_PUSH_PRIVATE_KEY: ${{ secrets.GSN_WEB_PUSH_PRIVATE_KEY }}
       GSN_WEB_PUSH_SUBJECT: ${{ secrets.GSN_WEB_PUSH_SUBJECT }}
+      GSN_MIGRATION_EXPECTED_CURRENT_REVISION: 20261215_shop_vault_voice_introductions
+      GSN_MIGRATION_EXPECTED_HEAD: 20261215_product_media_gallery
       GMFN_AI_OPENAI_API_KEY: ${{ secrets.GMFN_AI_OPENAI_API_KEY }}
       GSN_AI_PUBLIC_ENABLED: ${{ vars.GSN_AI_PUBLIC_ENABLED || 'false' }}
       DEPLOY_API_INPUT: ${{ github.event.inputs.deploy_api || 'false' }}
@@ -444,6 +446,30 @@ jobs:
             --data '{"value":"0"}' \
             -o /dev/null
           echo "GSN real-provider kill switch is disabled for this API deploy."
+        env:
+          API_SERVICE_ID: ${{ steps.api_service.outputs.api_service_id }}
+
+      - name: Sync API migration contract
+        if: ${{ steps.backend.outputs.should_deploy_api == 'true' && env.RENDER_API_KEY != '' && steps.api_service.outputs.api_service_id != '' }}
+        run: |
+          set -euo pipefail
+
+          sync_env_var() {
+            key="$1"
+            value="$2"
+            encoded_key="$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$key")"
+            payload="$(ENV_VALUE="$value" node -e 'process.stdout.write(JSON.stringify({ value: process.env.ENV_VALUE || "" }))')"
+            curl -fsS -X PUT "https://api.render.com/v1/services/${API_SERVICE_ID}/env-vars/${encoded_key}" \
+              -H "accept: application/json" \
+              -H "authorization: Bearer ${RENDER_API_KEY}" \
+              -H "content-type: application/json" \
+              --data "$payload" \
+              -o /dev/null
+            echo "Synced ${key} to gmfn-api."
+          }
+
+          sync_env_var "GSN_MIGRATION_EXPECTED_CURRENT_REVISION" "$GSN_MIGRATION_EXPECTED_CURRENT_REVISION"
+          sync_env_var "GSN_MIGRATION_EXPECTED_HEAD" "$GSN_MIGRATION_EXPECTED_HEAD"
         env:
           API_SERVICE_ID: ${{ steps.api_service.outputs.api_service_id }}
 

@@ -179,6 +179,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
         "20261215_repair_commerce_taxonomy_schema",
         "20261215_repair_commerce_taxonomy_runtime_access",
         "20261215_shop_vault_voice_introductions",
+        "20261215_product_media_gallery",
     }:
         application_role = _configured_application_role()
         if application_role == expected_role:
