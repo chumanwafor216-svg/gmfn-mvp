@@ -28,8 +28,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate-production-ref:
+    name: Enforce main production ref
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require main branch
+        shell: bash
+        run: |
+          test "${GITHUB_REF}" = "refs/heads/main" || {
+            echo "::error::Production deployment is permitted only from refs/heads/main."
+            exit 1
+          }
+
   trigger-render:
     name: Trigger Render deploy
+    needs: validate-production-ref
+    if: ${{ needs.validate-production-ref.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     env:
       RENDER_FRONTEND_DEPLOY_HOOK_URL: ${{ secrets.RENDER_FRONTEND_DEPLOY_HOOK_URL }}
