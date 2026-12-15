@@ -10,6 +10,48 @@
   overflow-x: hidden;
 }
 
+.public-shop-shell {
+  background: #07172c;
+}
+
+.public-shop-inner {
+  background: #07172c;
+}
+
+.shop-diary-environment-nav {
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: none;
+}
+
+.shop-diary-environment-tabs button {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.shop-diary-environment-tabs button::before,
+.shop-diary-environment-tabs button::after {
+  display: none !important;
+  content: none !important;
+}
+
+.public-shop-section {
+  border-color: #e5e7eb !important;
+  box-shadow: 0 8px 22px rgba(8, 38, 67, 0.08) !important;
+}
+
+.shop-diary-card {
+  border-color: #e5e7eb !important;
+  box-shadow: 0 4px 12px rgba(8, 38, 67, 0.06) !important;
+}
+
+.public-shop-product-continuation {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+}
+
 .public-shop-shell.public-shop-neon-environment {
   --shop-neon-blue: rgba(58, 151, 255, 0.62);
   --shop-neon-violet: rgba(142, 72, 255, 0.42);

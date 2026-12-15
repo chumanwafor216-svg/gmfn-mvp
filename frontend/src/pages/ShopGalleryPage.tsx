@@ -320,16 +320,33 @@ function shopProductCommercialAction(product: ShopProduct): {
   intentType: "buy_now" | "request_quote";
   label: "Buy now" | "Request service" | "Request quote";
 } {
-  const hasListedPrice =
-    Boolean(firstMeaningful(product.priceText)) &&
-    !/^price (on request|needs confirmation)$/i.test(product.priceText);
+  const priceText = cleanText(product.priceText);
+  const currencyText = cleanText(product.currency).toUpperCase();
+  const displayedPriceMatch = priceText.match(
+    /^(?:([\u20A6\u00A3$\u20AC\u20B5])\s*)?([0-9][0-9,]*(?:\.\d{1,2})?)(?:\s+([A-Z]{3,8}))?$/
+  );
+  const displayedCurrency = displayedPriceMatch?.[3] || "";
+  const currencySymbol = displayedPriceMatch?.[1] || "";
+  const currencySymbolMap: Record<string, string> = {
+    "\u20A6": "NGN",
+    "\u00A3": "GBP",
+    "$": "USD",
+    "\u20AC": "EUR",
+    "\u20B5": "GHS",
+  };
+  const normalizedCurrency = currencySymbolMap[currencyText] || currencyText;
+  const hasConfirmedFixedPrice = Boolean(
+    displayedPriceMatch &&
+      (displayedCurrency
+        ? displayedCurrency === normalizedCurrency
+        : currencySymbol
+        ? currencySymbolMap[currencySymbol] === normalizedCurrency
+        : false)
+  );
   if (product.listingKind === "service" || product.listingKind === "hybrid") {
     return { intentType: "request_quote", label: "Request service" };
   }
-  if (product.listingKind === "unclassified") {
-    return { intentType: "request_quote", label: "Request quote" };
-  }
-  return hasListedPrice
+  return hasConfirmedFixedPrice
     ? { intentType: "buy_now", label: "Buy now" }
     : { intentType: "request_quote", label: "Request quote" };
 }
@@ -1769,8 +1786,7 @@ function publicProductCollectionsMatch(
   );
 }
 
-const SHOP_GALLERY_INNER_SURFACE =
-  "radial-gradient(circle at 8% 0%, rgba(47,128,237,0.105) 0%, transparent 34%), radial-gradient(circle at 100% 6%, rgba(246,196,83,0.075) 0%, transparent 30%), linear-gradient(135deg, #FFFFFF 0%, #F7FBFF 56%, #EEF6FF 100%)";
+const SHOP_GALLERY_INNER_SURFACE = "#FFFFFF";
 
 function innerCard(bg = "#FFFFFF"): React.CSSProperties {
   return {
@@ -7993,8 +8009,7 @@ export default function ShopGalleryPage() {
 
   return (
     <main
-      className="public-shop-shell theme-public-shop public-shop-neon-environment"
-      data-public-shop-neon-environment="approved-soft"
+      className="public-shop-shell theme-public-shop"
       data-shop-diary-environment={shopDiaryEnvironment}
       onPointerDown={handleShopDiaryPointerDown}
       onPointerUp={handleShopDiaryPointerUp}
@@ -11390,11 +11405,11 @@ export default function ShopGalleryPage() {
                   : shopDiaryEnvironment !== 0
                   ? "none"
                   : "block",
-              borderRadius: isCompact ? 24 : 28,
+              borderRadius: isCompact ? 18 : 22,
               padding: isCompact ? 10 : 18,
-              border: "1px solid rgba(255,255,255,0.92)",
-              background: "linear-gradient(135deg, #FFFFFF 0%, #F8FBFF 58%, #EEF6FF 100%)",
-              boxShadow: "0 24px 52px rgba(8,38,67,0.12), 0 0 0 1px rgba(13,95,168,0.07), inset 0 1px 0 rgba(255,255,255,0.96)",
+              border: "1px solid #E5E7EB",
+              background: "#FFFFFF",
+              boxShadow: "0 8px 22px rgba(8,38,67,0.08)",
               scrollMarginTop: 12,
             }}
           >
@@ -11453,13 +11468,11 @@ export default function ShopGalleryPage() {
           style={{
             display: shopDiaryEnvironment === 0 ? "block" : "none",
             order: routeDiaryEntryId > 0 ? 2 : 1,
-            borderRadius: isCompact ? 24 : 28,
+            borderRadius: isCompact ? 18 : 22,
             padding: isCompact ? 9 : 18,
-            border: "1px solid rgba(255,255,255,0.92)",
-            background:
-              "radial-gradient(circle at 6% 0%, rgba(47,128,237,0.12) 0%, transparent 34%), linear-gradient(135deg, #FFFFFF 0%, #F7FBFF 56%, #EEF6FF 100%)",
-            boxShadow:
-              "0 26px 56px rgba(8,38,67,0.13), 0 0 0 1px rgba(13,95,168,0.08), inset 0 1px 0 rgba(255,255,255,0.96)",
+            border: "1px solid #E5E7EB",
+            background: "#FFFFFF",
+            boxShadow: "0 8px 22px rgba(8,38,67,0.08)",
             scrollMarginTop: 12,
           }}
         >
@@ -11481,8 +11494,7 @@ export default function ShopGalleryPage() {
                   fontSize: isCompact ? 15 : 17,
                   fontWeight: 950,
                   textTransform: "uppercase",
-                  textShadow:
-                    "0 1px 0 rgba(255,255,255,0.94), 0 10px 18px rgba(8,38,67,0.10)",
+                    textShadow: "none",
                 }}
               >
                 {labelWithShopIcon("cart", "Products & Services")}
@@ -11758,65 +11770,161 @@ export default function ShopGalleryPage() {
                   : visitorOpenDockHeight;
 
                 return (
+                  <React.Fragment key={`public-diary-${product.id || index}`}>
                   <article
-                    key={`public-diary-${product.id || index}`}
                     className="shop-diary-card"
                     id={publicShopBlockAnchorId(product)}
-                    aria-expanded={isProductOpen}
+                    aria-label={displayTitle}
                     data-product-media-attention-id={
                       positiveNumber(product.id) || undefined
                     }
-                    onClick={(event) => {
-                      if (isInteractiveCardTarget(event.target)) return;
-                      if (!isProductOpen) {
-                        setOpenProductId(productOpenId);
-                        return;
-                      }
-                      setOpenProductId(null);
-                    }}
-                    onDoubleClick={(event) => {
-                      if (isInteractiveCardTarget(event.target)) return;
-                      event.preventDefault();
-                      setOpenProductId(productOpenId);
-                    }}
                     style={{
                       order: positiveNumber(product.slotNumber) || index + 1,
-                      position: "relative",
-                      borderRadius: isCompact ? 18 : 20,
-                      border: "1px solid rgba(148,163,184,0.22)",
+                      display: "grid",
+                      gridTemplateRows: "minmax(0, 1fr) auto auto minmax(2.8em, auto) auto",
+                      gap: 0,
+                      borderRadius: 12,
+                      border: "1px solid #E5E7EB",
                       background: "#FFFFFF",
                       overflow: "hidden",
-                      boxShadow: "0 8px 18px rgba(8,38,67,0.08)",
+                      boxShadow: "0 4px 12px rgba(8,38,67,0.06)",
                       width: "100%",
                       maxWidth: "100%",
                       boxSizing: "border-box",
-                      isolation: "isolate",
-                      overflowAnchor: "none",
-                      minHeight: isProductOpen
-                        ? showBlockPlacementAction
-                          ? existingOpenProductHeight
-                          : visitorOpenProductHeight
-                        : isCompact
-                        ? 258
-                        : 300,
-                      height:
-                        isProductOpen && !showBlockPlacementAction
-                          ? visitorOpenProductHeight
-                          : undefined,
-                      aspectRatio: isProductOpen
-                        ? showBlockPlacementAction
-                          ? isCompact
-                            ? "1 / 1.16"
-                            : "1.65 / 1"
-                          : "auto"
-                        : isCompact
-                        ? "0.72 / 1"
-                        : "1.22 / 1",
-                      gridColumn: isProductOpen ? "1 / -1" : undefined,
-                      cursor: isProductOpen ? "zoom-out" : "zoom-in",
-                      scrollMarginTop: 18,
+                      minHeight: isCompact ? 310 : 350,
                     }}
                   >
+                    <div
+                      data-public-shop-product-image="true"
+                      style={{
+                        minHeight: isCompact ? 174 : 214,
+                        aspectRatio: "1 / 1",
+                        display: "grid",
+                        placeItems: "center",
+                        padding: 8,
+                        boxSizing: "border-box",
+                        background: "#FFFFFF",
+                      }}
+                    >
+                      {productImageUrl ? (
+                        <img
+                          src={productImageUrl}
+                          alt={displayTitle}
+                          loading="lazy"
+                          decoding="async"
+                          onError={() => {
+                            setBrokenProductMediaUrls((current) => ({
+                              ...current,
+                              [productImageUrl]: true,
+                            }));
+                          }}
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                            objectFit: "contain",
+                            objectPosition: "center",
+                            display: "block",
+                          }}
+                        />
+                      ) : (
+                        <span
+                          style={{
+                            color: "#6B7280",
+                            fontSize: 12,
+                            fontWeight: 700,
+                            textAlign: "center",
+                          }}
+                        >
+                          Image unavailable
+                        </span>
+                      )}
+                    </div>
+                    <h3
+                      style={{
+                        margin: 0,
+                        padding: "12px 12px 0",
+                        color: "#07172C",
+                        fontSize: isCompact ? 15 : 17,
+                        lineHeight: 1.12,
+                        fontWeight: 900,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {displayTitle}
+                    </h3>
+                    <div
+                      style={{
+                        padding: "8px 12px 0",
+                        color: "#07172C",
+                        fontSize: isCompact ? 14 : 16,
+                        lineHeight: 1.1,
+                        fontWeight: 900,
+                      }}
+                    >
+                      {product.priceText}
+                    </div>
+                    <p
+                      style={{
+                        margin: 0,
+                        padding: "8px 12px 12px",
+                        color: "#526C84",
+                        fontSize: isCompact ? 11.5 : 12.5,
+                        lineHeight: 1.3,
+                        display: "-webkit-box",
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: "vertical" as const,
+                        overflow: "hidden",
+                      }}
+                    >
+                      {firstMeaningful(product.description, "Description not provided")}
+                    </p>
+                    {showProductContactAction ? (
+                      <PrimaryButton
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openShopProductPurchase(product);
+                        }}
+                        minWidth={0}
+                        fullWidth
+                        stableHeight={44}
+                        debugId={`shop-gallery.product.${productOpenId}.commercial-action`}
+                        aria-label={`${productCommercialAction.label} for ${displayTitle}`}
+                        style={{
+                          ...primaryBtn(false, productCommercialAction.intentType === "buy_now" ? "buy" : "request"),
+                          width: "calc(100% - 24px)",
+                          minHeight: 44,
+                          margin: "0 12px 12px",
+                          borderRadius: 8,
+                          background: productCommercialAction.intentType === "buy_now" ? "#D62828" : "#1769AA",
+                          color: "#FFFFFF",
+                          border: 0,
+                          boxShadow: "none",
+                          fontSize: 14,
+                          fontWeight: 900,
+                        }}
+                      >
+                        {productCommercialAction.intentType === "buy_now"
+                          ? "Shop now"
+                          : productCommercialAction.label}
+                      </PrimaryButton>
+                    ) : (
+                      <ExistingWorkflowPlusLink
+                        to={ownerProductManagePath(product)}
+                        label={`Manage ${displayTitle}`}
+                        debugId={`shop-gallery.product.${productOpenId}.owner-manage`}
+                        shortcut="shop-product"
+                        preserveOrigin={false}
+                        data-owner-product-id={positiveNumber(product.id)}
+                        style={{
+                          width: "calc(100% - 24px)",
+                          margin: "0 12px 12px",
+                          justifyContent: "center",
+                        }}
+                      />
+                    )}
+                    <div aria-hidden="true" style={{ display: "none" }}>
                     <div
                       style={{
                         position: "absolute",
@@ -12594,7 +12702,18 @@ export default function ShopGalleryPage() {
 
                       </div>
                     </div>
+                    </div>
                   </article>
+                  {productEnquiryCardOpen ? (
+                    <div className="public-shop-product-continuation">
+                      {renderShopEnquiryContinuation(product)}
+                    </div>
+                  ) : productPurchaseCardOpen ? (
+                    <div className="public-shop-product-continuation">
+                      {renderShopPurchaseConfirmation(product)}
+                    </div>
+                  ) : null}
+                  </React.Fragment>
                 );
               })}
               {visitorOpeningSoonSlot ? (
