@@ -126,7 +126,7 @@ def _create_roles(admin_url: URL, database_name: str) -> dict[str, str]:
                 sql.Identifier(database_name)
             )
         )
-        connection.execute("ALTER SCHEMA public OWNER TO gmfn")
+        connection.execute("ALTER SCHEMA public OWNER TO gsn_migrator")
         connection.execute(
             "GRANT USAGE, CREATE ON SCHEMA public TO gsn_migrator, gmfn"
         )
@@ -182,6 +182,8 @@ def _run_alembic(
 
 def _prepare_parent_ownership_and_references(admin_url: URL) -> None:
     with psycopg.connect(_psycopg_dsn(admin_url), autocommit=True) as connection:
+        connection.execute("ALTER SCHEMA public OWNER TO gmfn")
+        connection.execute("GRANT USAGE, CREATE ON SCHEMA public TO gmfn")
         for table_name in (*PARENT_TABLES, *OWNER_CONTROLLED_EXISTING_TABLES):
             connection.execute(
                 sql.SQL("ALTER TABLE public.{} OWNER TO gmfn").format(
@@ -434,7 +436,7 @@ def test_recorded_product_inspection_role_separation() -> None:
         backend_root,
         runtime_url=application_url,
         migrator_url=migrator_url,
-        target="20261212_message_response_reactions",
+        target="20261214_asp01_sources",
         bootstrap=True,
     )
     assert base.returncode == 0, base.stdout + base.stderr
