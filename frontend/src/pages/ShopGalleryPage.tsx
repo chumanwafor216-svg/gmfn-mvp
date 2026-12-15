@@ -1994,7 +1994,12 @@ function labelWithShopIcon(
   );
 }
 
-function primaryBtn(disabled = false): React.CSSProperties {
+function primaryBtn(
+  disabled = false,
+  tone: "buy" | "request" = "request"
+): React.CSSProperties {
+  const isBuyAction = tone === "buy";
+
   return {
     display: "inline-flex",
     alignItems: "center",
@@ -2004,9 +2009,13 @@ function primaryBtn(disabled = false): React.CSSProperties {
     borderRadius: 14,
     border: disabled
       ? "1px solid rgba(148,163,184,0.28)"
+      : isBuyAction
+      ? "1px solid rgba(180,35,52,0.42)"
       : "1px solid rgba(13,64,123,0.24)",
     background: disabled
       ? "linear-gradient(180deg, #E2E8F0 0%, #CBD5E1 100%)"
+      : isBuyAction
+      ? "linear-gradient(180deg, #E5484D 0%, #B42335 100%)"
       : "linear-gradient(180deg, #1F5FB7 0%, #174C91 100%)",
     color: "#FFFFFF",
     fontWeight: 900,
@@ -2020,6 +2029,8 @@ function primaryBtn(disabled = false): React.CSSProperties {
     hyphens: "none",
     boxShadow: disabled
       ? "none"
+      : isBuyAction
+      ? "0 10px 20px rgba(180,35,52,0.22), inset 0 1px 0 rgba(255,255,255,0.26)"
       : "0 10px 20px rgba(14,73,138,0.18), inset 0 1px 0 rgba(255,255,255,0.26)",
   };
 }
@@ -12164,7 +12175,12 @@ export default function ShopGalleryPage() {
                           debugId={`shop-gallery.product.${productOpenId}.purchase`}
                           data-product-purchase-action="true"
                           style={{
-                            ...primaryBtn(false),
+                            ...primaryBtn(
+                              false,
+                              productCommercialAction.intentType === "buy_now"
+                                ? "buy"
+                                : "request"
+                            ),
                             gridColumn: "1 / -1",
                             gridRow: "4",
                             width: "100%",
@@ -12232,7 +12248,12 @@ export default function ShopGalleryPage() {
                             debugId={`shop-gallery.product.${productOpenId}.commercial-action`}
                             aria-label={`${productCommercialAction.label} for ${displayTitle}`}
                             style={{
-                              ...primaryBtn(false),
+                              ...primaryBtn(
+                                false,
+                                productCommercialAction.intentType === "buy_now"
+                                  ? "buy"
+                                  : "request"
+                              ),
                               width: closedCommercialActionWidth,
                               minWidth: closedCommercialActionWidth,
                               minHeight: diaryActionHeight,
