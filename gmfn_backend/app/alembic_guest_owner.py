@@ -341,6 +341,11 @@ def prepare_product_media_lineage() -> None:
                 "ADD COLUMN IF NOT EXISTS media_enhancement_approved_at TIMESTAMPTZ",
                 "ALTER TABLE public.marketplace_products "
                 "ADD COLUMN IF NOT EXISTS media_enhancement_reverted_at TIMESTAMPTZ",
+                "ALTER TABLE public.marketplace_products "
+                "ADD COLUMN IF NOT EXISTS image_urls_json TEXT",
+                "UPDATE public.marketplace_products "
+                "SET image_urls_json = json_build_array(image_url)::text "
+                "WHERE image_url IS NOT NULL AND image_urls_json IS NULL",
             ):
                 connection.execute(sa.text(statement))
     finally:

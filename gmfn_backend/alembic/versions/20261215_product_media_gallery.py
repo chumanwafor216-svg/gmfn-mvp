@@ -5,18 +5,18 @@ import json
 from alembic import op
 import sqlalchemy as sa
 
+from app.alembic_execution import migration_preflight_enabled
 
 revision = "20261215_product_media_gallery"
-down_revision = (
-    "20261215_repair_commerce_taxonomy_runtime_access",
-    "20261215_shop_vault_voice_introductions",
-)
+down_revision = "20261215_shop_vault_voice_introductions"
 branch_labels = None
 depends_on = None
 
 
 def upgrade() -> None:
     bind = op.get_bind()
+    if bind.dialect.name == "postgresql" and migration_preflight_enabled():
+        return
     columns = {
         column["name"]
         for column in sa.inspect(bind).get_columns("marketplace_products")
