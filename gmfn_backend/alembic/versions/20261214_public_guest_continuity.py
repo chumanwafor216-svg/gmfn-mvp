@@ -8,10 +8,6 @@ import sqlalchemy as sa
 from sqlalchemy.engine import make_url
 
 from app.alembic_execution import migration_preflight_enabled
-from app.alembic_guest_owner import (
-    prepare_existing_enquiry,
-    prepare_guest_messages,
-)
 
 
 revision = "20261214_public_guest_continuity"
@@ -48,10 +44,10 @@ def _grant_application_access() -> None:
 
 
 def upgrade() -> None:
-    if op.get_bind().dialect.name == "postgresql":
-        if not migration_preflight_enabled():
-            prepare_existing_enquiry()
-            prepare_guest_messages()
+    if (
+        op.get_bind().dialect.name == "postgresql"
+        and migration_preflight_enabled()
+    ):
         return
 
     op.add_column(
