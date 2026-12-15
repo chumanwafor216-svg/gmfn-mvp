@@ -3,6 +3,8 @@
 from alembic import op
 import sqlalchemy as sa
 
+from app.alembic_guest_owner import drop_product_media_lineage
+
 
 revision = "20261215_public_shop_media_lineage"
 down_revision = "20261214_public_guest_notifications"
@@ -11,34 +13,48 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "marketplace_products",
-        sa.Column("original_image_url", sa.Text(), nullable=True),
-    )
-    op.add_column(
-        "marketplace_products",
-        sa.Column("enhanced_image_url", sa.Text(), nullable=True),
-    )
-    op.add_column(
-        "marketplace_products",
-        sa.Column(
+    bind = op.get_bind()
+    existing_columns = {
+        column["name"] for column in sa.inspect(bind).get_columns("marketplace_products")
+    }
+    columns = (
+        ("original_image_url", sa.Column("original_image_url", sa.Text(), nullable=True)),
+        ("enhanced_image_url", sa.Column("enhanced_image_url", sa.Text(), nullable=True)),
+        (
             "media_enhancement_status",
-            sa.String(length=24),
-            nullable=False,
-            server_default="not_requested",
+            sa.Column(
+                "media_enhancement_status",
+                sa.String(length=24),
+                nullable=False,
+                server_default="not_requested",
+            ),
+        ),
+        (
+            "media_enhancement_approved_at",
+            sa.Column(
+                "media_enhancement_approved_at",
+                sa.DateTime(timezone=True),
+                nullable=True,
+            ),
+        ),
+        (
+            "media_enhancement_reverted_at",
+            sa.Column(
+                "media_enhancement_reverted_at",
+                sa.DateTime(timezone=True),
+                nullable=True,
+            ),
         ),
     )
-    op.add_column(
-        "marketplace_products",
-        sa.Column("media_enhancement_approved_at", sa.DateTime(timezone=True), nullable=True),
-    )
-    op.add_column(
-        "marketplace_products",
-        sa.Column("media_enhancement_reverted_at", sa.DateTime(timezone=True), nullable=True),
-    )
+    for name, column in columns:
+        if name not in existing_columns:
+            op.add_column("marketplace_products", column)
 
 
 def downgrade() -> None:
+    if op.get_bind().dialect.name == "postgresql":
+        drop_product_media_lineage()
+        return
     op.drop_column("marketplace_products", "media_enhancement_reverted_at")
     op.drop_column("marketplace_products", "media_enhancement_approved_at")
     op.drop_column("marketplace_products", "media_enhancement_status")

@@ -172,7 +172,10 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
     if not all(bool(privileges[name]) for name in required_privileges):
         raise _preflight_failure("required migration or taxonomy-owner grants are missing")
 
-    if expected_head == "20261214_public_guest_notifications":
+    if expected_head in {
+        "20261214_public_guest_notifications",
+        "20261215_public_shop_media_lineage",
+    }:
         application_role = _configured_application_role()
         if application_role == expected_role:
             raise _preflight_failure(

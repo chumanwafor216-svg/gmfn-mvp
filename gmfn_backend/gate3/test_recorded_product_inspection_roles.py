@@ -12,7 +12,14 @@ from sqlalchemy.engine import URL, make_url
 
 
 DATABASE_PREFIX = "gsn_rpi_role_rehearsal_"
-EXPECTED_MIGRATION_HEAD = "20261214_public_guest_notifications"
+EXPECTED_MIGRATION_HEAD = "20261215_public_shop_media_lineage"
+MEDIA_LINEAGE_COLUMNS = {
+    "original_image_url",
+    "enhanced_image_url",
+    "media_enhancement_status",
+    "media_enhancement_approved_at",
+    "media_enhancement_reverted_at",
+}
 PARENT_TABLES = (
     "marketplace_requests",
     "marketplace_request_responses",
@@ -145,6 +152,7 @@ def _run_alembic(
     application_role: str | None = None,
     bootstrap: bool = False,
     expected_current_revision: str | None = None,
+    operation: str = "upgrade",
 ) -> subprocess.CompletedProcess[str]:
     environment = os.environ.copy()
     environment.update({
@@ -170,7 +178,7 @@ def _run_alembic(
     else:
         environment.pop("GSN_APPLICATION_DATABASE_ROLE", None)
     return subprocess.run(
-        [sys.executable, "-m", "alembic", "upgrade", target],
+        [sys.executable, "-m", "alembic", operation, target],
         cwd=backend_root,
         env=environment,
         text=True,
@@ -345,6 +353,7 @@ def _assert_migration_contract(admin_url: URL) -> None:
                 WHERE n.nspname = 'public'
                   AND c.relname IN (
                       'marketplace_public_discovery_enquiries',
+                      'marketplace_products',
                       'recorded_product_inspections',
                       'recorded_product_inspection_events',
                       'social_oauth_sessions',
@@ -361,6 +370,7 @@ def _assert_migration_contract(admin_url: URL) -> None:
         }
         assert owners == {
             "marketplace_public_discovery_enquiries": "gmfn",
+            "marketplace_products": "gmfn",
             "recorded_product_inspections": "gsn_taxonomy_owner",
             "recorded_product_inspection_events": "gsn_taxonomy_owner",
             **{table_name: "gsn_migrator" for table_name in SOCIAL_TABLES},
@@ -417,6 +427,25 @@ def _assert_role_boundaries(migrator_url: str, application_url: str) -> None:
             connection.execute("SET ROLE gsn_migrator")
 
 
+def _assert_media_lineage_contract(application_url: URL) -> None:
+    with psycopg.connect(_psycopg_dsn(application_url)) as connection:
+        columns = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'marketplace_products'
+                """
+            )
+        }
+        assert MEDIA_LINEAGE_COLUMNS <= columns
+        assert connection.execute(
+            "SELECT has_table_privilege('gmfn', 'public.marketplace_products', 'SELECT,INSERT,UPDATE')"
+        ).fetchone()[0]
+
+
 def test_recorded_product_inspection_role_separation() -> None:
     raw_admin_url = str(os.getenv("GSN_RPI_ROLE_ADMIN_URL", "") or "").strip()
     if not raw_admin_url:
@@ -457,6 +486,7 @@ def test_recorded_product_inspection_role_separation() -> None:
     assert migrated.returncode == 0, migrated.stdout + migrated.stderr
     _assert_migration_contract(admin_url)
     _assert_role_boundaries(migrator_url, application_url)
+    _assert_media_lineage_contract(application_url)
     inspection_id, event_id = _exercise_application_identity(application_url)
 
     repeated = _run_alembic(
@@ -476,4 +506,44 @@ def test_recorded_product_inspection_role_separation() -> None:
             "SELECT count(*) FROM recorded_product_inspection_events WHERE id = %s",
             (event_id,),
         ).fetchone()[0] == 1
+
+    downgraded = _run_alembic(
+        backend_root,
+        runtime_url=application_url,
+        migrator_url=migrator_url,
+        target="20261214_public_guest_notifications",
+        operation="downgrade",
+        expected_current_revision=EXPECTED_MIGRATION_HEAD,
+    )
+    assert downgraded.returncode == 0, downgraded.stdout + downgraded.stderr
+    with psycopg.connect(_psycopg_dsn(application_url)) as connection:
+        assert connection.execute(
+            "SELECT version_num FROM alembic_version"
+        ).fetchone()[0] == "20261214_public_guest_notifications"
+        columns = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'marketplace_products'
+                """
+            )
+        }
+        assert not MEDIA_LINEAGE_COLUMNS & columns
+        assert connection.execute(
+            "SELECT count(*) FROM recorded_product_inspections WHERE id = %s",
+            (inspection_id,),
+        ).fetchone()[0] == 1
+
+    restored = _run_alembic(
+        backend_root,
+        runtime_url=application_url,
+        migrator_url=migrator_url,
+        target="head",
+        expected_current_revision="20261214_public_guest_notifications",
+    )
+    assert restored.returncode == 0, restored.stdout + restored.stderr
+    _assert_media_lineage_contract(application_url)
 

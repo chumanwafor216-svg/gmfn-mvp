@@ -22,9 +22,11 @@ from app.alembic_execution import (
     run_migration_preflight,
 )
 from app.alembic_guest_owner import (
+    drop_product_media_lineage,
     prepare_existing_enquiry,
     prepare_guest_messages,
     prepare_guest_notifications,
+    prepare_product_media_lineage,
 )
 
 
@@ -42,6 +44,9 @@ OWNER_MEDIATED_GUEST_REVISIONS = frozenset(
         "20261214_public_guest_continuity",
         "20261214_public_guest_notifications",
     }
+)
+OWNER_MEDIATED_SHOP_REVISIONS = frozenset(
+    {"20261215_public_shop_media_lineage"}
 )
 
 
@@ -71,6 +76,8 @@ def _run_migration_preflight(connection) -> None:
             prepare_existing_enquiry()
             prepare_guest_messages()
             prepare_guest_notifications()
+        if preflight["pending_revision"] in OWNER_MEDIATED_SHOP_REVISIONS:
+            prepare_product_media_lineage()
 
 
 def run_migrations_offline() -> None:

@@ -8,6 +8,14 @@ from sqlalchemy.engine import Engine, make_url
 
 
 ENQUIRY_TABLE = "marketplace_public_discovery_enquiries"
+PRODUCT_TABLE = "marketplace_products"
+PRODUCT_MEDIA_COLUMNS = (
+    "original_image_url",
+    "enhanced_image_url",
+    "media_enhancement_status",
+    "media_enhancement_approved_at",
+    "media_enhancement_reverted_at",
+)
 
 
 def _quoted_role(role: str) -> str:
@@ -99,6 +107,27 @@ def _verify_owner_connection(connection: sa.Connection, owner_role: str) -> None
         raise RuntimeError(
             "Public guest continuity owner-controlled path requires "
             f"{ENQUIRY_TABLE} to remain owned by {owner_role}"
+        )
+
+
+def _verify_table_owner(
+    connection: sa.Connection, owner_role: str, table_name: str
+) -> None:
+    table_owner = connection.execute(
+        sa.text(
+            """
+            SELECT pg_get_userbyid(c.relowner)
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relname = :table_name
+            """
+        ),
+        {"table_name": table_name},
+    ).scalar_one_or_none()
+    if table_owner != owner_role:
+        raise RuntimeError(
+            "Public guest continuity owner-controlled path requires "
+            f"{table_name} to remain owned by {owner_role}"
         )
 
 
@@ -303,6 +332,47 @@ def prepare_guest_notifications() -> None:
                 "public_guest_web_push_subscriptions",
                 "public_guest_web_push_subscriptions_id_seq",
             )
+    finally:
+        engine.dispose()
+
+
+def prepare_product_media_lineage() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(connection, owner_role)
+            _verify_table_owner(connection, owner_role, PRODUCT_TABLE)
+            for statement in (
+                "ALTER TABLE public.marketplace_products "
+                "ADD COLUMN IF NOT EXISTS original_image_url TEXT",
+                "ALTER TABLE public.marketplace_products "
+                "ADD COLUMN IF NOT EXISTS enhanced_image_url TEXT",
+                "ALTER TABLE public.marketplace_products "
+                "ADD COLUMN IF NOT EXISTS media_enhancement_status "
+                "VARCHAR(24) DEFAULT 'not_requested' NOT NULL",
+                "ALTER TABLE public.marketplace_products "
+                "ADD COLUMN IF NOT EXISTS media_enhancement_approved_at TIMESTAMPTZ",
+                "ALTER TABLE public.marketplace_products "
+                "ADD COLUMN IF NOT EXISTS media_enhancement_reverted_at TIMESTAMPTZ",
+            ):
+                connection.execute(sa.text(statement))
+    finally:
+        engine.dispose()
+
+
+def drop_product_media_lineage() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(connection, owner_role)
+            _verify_table_owner(connection, owner_role, PRODUCT_TABLE)
+            for column_name in reversed(PRODUCT_MEDIA_COLUMNS):
+                connection.execute(
+                    sa.text(
+                        "ALTER TABLE public.marketplace_products "
+                        f"DROP COLUMN IF EXISTS {column_name}"
+                    )
+                )
     finally:
         engine.dispose()
 
