@@ -10052,10 +10052,12 @@ export async function uploadMarketplaceFileToR2(
 export async function uploadMarketplaceImageFile(
   file: File,
   clanId?: number | null,
-  deliveryProfile?: "marketplace" | "spotlight"
+  deliveryProfile?: "marketplace" | "spotlight",
+  originalFile?: File | null
 ): Promise<any> {
   const fd = new FormData();
   fd.append("file", file);
+  if (originalFile) fd.append("original_file", originalFile);
   if (deliveryProfile) fd.append("delivery_profile", deliveryProfile);
 
   const effectiveClanId = Number(clanId ?? getSelectedClanId() ?? 0);

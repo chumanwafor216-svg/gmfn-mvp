@@ -174,13 +174,13 @@ const APPROVED_OVERRIDES: Record<string, Partial<GsnFeatureGuideEntry>> = {
   },
   shop: {
     answer:
-      "Your GSN Shop is one place to show genuine products, services, useful details and contact choices.",
+      "Your GSN Shop is one place to show genuine products, services, useful details and contact choices. Shop Control can prepare a conservative media finish for your review while keeping the original picture available.",
     whyItMatters:
       "A customer can understand what you offer without asking you to repeat the whole business in every message.",
     example:
       "A shoe maker can show one pair with its real price, size, condition and collection or delivery choices.",
     nextStep:
-      "Next step: open Shop Control and improve one product, service or contact detail.",
+      "Next step: open Shop Control and improve one product, service or contact detail. Approve a prepared picture only after comparing it with the original; public discovery and external social publication remain restricted.",
     connectsTo:
       "products and services, Shop Diary, Shop Reel, Vault, Spotlight, Marketplace and sharing",
   },
@@ -377,6 +377,13 @@ const RELEASE_STATES: Record<string, GsnMentorReleaseState> = {
     enabled: "enabled",
     operationalAcceptance: "not-accepted",
     note: "The owner route is available; public presentation remains subject to the Shop owner's visibility controls.",
+  },
+  shop: {
+    implemented: "yes",
+    deployed: "yes",
+    enabled: "enabled",
+    operationalAcceptance: "not-accepted",
+    note: "The existing Shop is deployed and available to permitted users; the Products & Services enhancement candidate is implemented locally but not deployed or physically accepted.",
   },
   "public-discovery": {
     implemented: "yes",

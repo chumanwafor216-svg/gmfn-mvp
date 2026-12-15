@@ -500,6 +500,7 @@ async def upload_marketplace_file_direct(
 @router.post("/image")
 async def upload_marketplace_image(
     file: UploadFile = File(...),
+    original_file: Optional[UploadFile] = File(default=None),
     clan_id: Optional[int] = Form(default=None),
     delivery_profile: str = Form(default="marketplace"),
     current_user: User = Depends(get_current_user),
@@ -517,6 +518,18 @@ async def upload_marketplace_image(
         raise HTTPException(status_code=400, detail="Image file is empty.")
 
     _validate_decodable_image(data, ext=ext)
+
+    original_data = data
+    original_ext = ext
+    if original_file is not None:
+        original_ext = _safe_ext(original_file.filename)
+        original_content_type = _normalize_content_type(original_file.content_type)
+        _validate_ext("image", original_ext)
+        _validate_content_type("image", original_content_type, original_ext)
+        original_data = await _read_limited_bytes(original_file, MAX_IMAGE_BYTES)
+        if not original_data:
+            raise HTTPException(status_code=400, detail="Original image file is empty.")
+        _validate_decodable_image(original_data, ext=original_ext)
 
     temporary_path = _image_upload_dir() / f".{_random_name('.processing')}"
     try:
@@ -541,6 +554,9 @@ async def upload_marketplace_image(
     filename = f"qi1_{_random_name(normalized.extension)}"
     filepath = _image_upload_dir() / filename
     temporary_path.replace(filepath)
+    original_filename = f"qo1_{_random_name(original_ext)}"
+    original_filepath = _image_upload_dir() / original_filename
+    original_filepath.write_bytes(original_data)
 
     return {
         "ok": True,
@@ -549,6 +565,8 @@ async def upload_marketplace_image(
         "content_type": normalized.content_type,
         "size_bytes": normalized.size_bytes,
         "url": _public_url_for("images", filename),
+        "enhanced_url": _public_url_for("images", filename),
+        "original_url": _public_url_for("images", original_filename),
         "clan_id": clan_id,
         "quality_verified": True,
         "delivery_profile": selected_delivery_profile,

@@ -147,7 +147,10 @@ def test_marketplace_image_upload_writes_verified_image(
 
     response = client.post(
         "/marketplace/media/image",
-        files={"file": ("ready.png", _png_bytes(), "image/png")},
+        files={
+            "file": ("prepared.png", _png_bytes(), "image/png"),
+            "original_file": ("source.png", _png_bytes(), "image/png"),
+        },
     )
 
     assert response.status_code == 200, response.text
@@ -159,9 +162,14 @@ def test_marketplace_image_upload_writes_verified_image(
     assert body["preparation"]["source_format"] == "PNG"
     assert body["preparation"]["output_format"] == "JPEG"
     assert body["url"].endswith(".jpg")
+    assert body["enhanced_url"] == body["url"]
+    assert body["original_url"].endswith(".png")
     assert body["size_bytes"] <= 4 * 1024 * 1024
     assert len(
         list((upload_root / "marketplace" / "images").glob("qi1_*.jpg"))
+    ) == 1
+    assert len(
+        list((upload_root / "marketplace" / "images").glob("qo1_*.png"))
     ) == 1
 
     shutil.rmtree(upload_root, ignore_errors=True)

@@ -30,11 +30,15 @@ from app.db.models import (
     MarketplaceAttentionEvent,
     MarketplaceBroadcast,
     MarketplaceProduct,
+    MarketplaceProductCapability,
     MarketplaceProductLike,
     MarketplaceProductRepost,
     MarketplaceProductSave,
     MarketplaceReview,
     MarketplaceShop,
+    CommerceTaxonomyConcept,
+    CommerceTaxonomyConceptVersion,
+    CommerceTaxonomyRelease,
     ProtectedTradeRecord,
     ShopDiaryEntry,
     ShopFollower,
@@ -95,6 +99,7 @@ from app.services.marketplace_public_discovery_service import (
     public_discovery_pilot_merchant_ids,
     public_discovery_pilot_restriction_enabled,
     public_discovery_pilot_scope_ready,
+    product_taxonomy_projection,
 )
 from app.services.spotlight_retention_service import (
     compact_spotlight_payloads_for_deleted_product,
@@ -2119,6 +2124,16 @@ def _publish_marketplace_product_submission(
         price=_safe_str(payload.get("price")) or None,
         currency=_safe_str(payload.get("currency"), "NGN") or "NGN",
         image_url=_safe_str(payload.get("image_url")) or None,
+        original_image_url=_safe_str(payload.get("original_image_url")) or None,
+        enhanced_image_url=_safe_str(payload.get("enhanced_image_url")) or None,
+        media_enhancement_status=_safe_str(
+            payload.get("media_enhancement_status"), "not_requested"
+        ),
+        media_enhancement_approved_at=(
+            _now_utc()
+            if _safe_str(payload.get("media_enhancement_status")) == "approved"
+            else None
+        ),
         visibility_mode=visibility_mode,
         is_active=True,
         created_at=_now_utc(),
@@ -2129,6 +2144,12 @@ def _publish_marketplace_product_submission(
     try:
         db.add(product)
         db.flush()
+        _set_product_taxonomy(
+            db,
+            product_id=int(product.id),
+            concept_public_ids=payload.get("taxonomy_concept_public_ids"),
+            mapped_by_user_id=int(reviewer_user_id),
+        )
         if visibility_mode == VISIBILITY_COMMUNITY and public_block_number is not None:
             (
                 replaced_public_block_products,
@@ -4242,8 +4263,14 @@ class MarketplaceProductCreateIn(BaseModel):
     currency: Optional[str] = Field(default="NGN", max_length=8)
     image_url: Optional[str] = Field(default=None, max_length=4000)
     video_url: Optional[str] = Field(default=None, max_length=4000)
+    original_image_url: Optional[str] = Field(default=None, max_length=4000)
+    enhanced_image_url: Optional[str] = Field(default=None, max_length=4000)
+    media_enhancement_status: Literal[
+        "not_requested", "pending_approval", "approved", "reverted"
+    ] = "not_requested"
     visibility_mode: Optional[str] = Field(default=VISIBILITY_COMMUNITY, max_length=32)
     vault_slot_number: Optional[int] = Field(default=None, ge=1, le=2)
+    taxonomy_concept_public_ids: Optional[list[str]] = Field(default=None, max_length=12)
 
 
 class MarketplaceProductUpdateIn(BaseModel):
@@ -4255,6 +4282,11 @@ class MarketplaceProductUpdateIn(BaseModel):
     currency: Optional[str] = Field(default=None, max_length=8)
     image_url: Optional[str] = Field(default=None, max_length=4000)
     video_url: Optional[str] = Field(default=None, max_length=4000)
+    original_image_url: Optional[str] = Field(default=None, max_length=4000)
+    enhanced_image_url: Optional[str] = Field(default=None, max_length=4000)
+    media_enhancement_status: Optional[
+        Literal["not_requested", "pending_approval", "approved", "reverted"]
+    ] = None
     visibility_mode: Optional[str] = Field(default=None, max_length=32)
     vault_slot_number: Optional[int] = Field(default=None, ge=1, le=2)
     clear_image: Optional[bool] = False
@@ -4263,6 +4295,7 @@ class MarketplaceProductUpdateIn(BaseModel):
     archived: Optional[bool] = None
     is_active: Optional[bool] = None
     status: Optional[str] = Field(default=None, max_length=40)
+    taxonomy_concept_public_ids: Optional[list[str]] = Field(default=None, max_length=12)
 
 
 class MarketplaceListingReviewDecisionIn(BaseModel):
@@ -4520,6 +4553,70 @@ def _shop_out(
     return project_shop_contact_fields(payload, decision=decision)
 
 
+def _set_product_taxonomy(
+    db: Session,
+    *,
+    product_id: int,
+    concept_public_ids: Optional[list[str]],
+    mapped_by_user_id: int,
+) -> None:
+    if concept_public_ids is None:
+        return
+    normalized_ids = list(dict.fromkeys(_safe_str(value) for value in concept_public_ids if _safe_str(value)))
+    if len(normalized_ids) > 12:
+        raise HTTPException(status_code=422, detail="A listing can have at most 12 categories.")
+    release = (
+        db.query(CommerceTaxonomyRelease)
+        .filter(CommerceTaxonomyRelease.status == "published")
+        .order_by(CommerceTaxonomyRelease.version_number.desc())
+        .first()
+    )
+    if release is None and normalized_ids:
+        raise HTTPException(status_code=409, detail="No published commerce taxonomy is available.")
+    if release is not None:
+        concepts = (
+            db.query(CommerceTaxonomyConcept, CommerceTaxonomyConceptVersion)
+            .join(
+                CommerceTaxonomyConceptVersion,
+                (CommerceTaxonomyConceptVersion.concept_id == CommerceTaxonomyConcept.id)
+                & (CommerceTaxonomyConceptVersion.release_id == int(release.id)),
+            )
+            .filter(CommerceTaxonomyConcept.public_id.in_(normalized_ids))
+            .filter(CommerceTaxonomyConceptVersion.lifecycle_status == "active")
+            .all()
+        )
+        by_public_id = {
+            str(concept.public_id): (concept, version) for concept, version in concepts
+        }
+        missing = [public_id for public_id in normalized_ids if public_id not in by_public_id]
+        if missing:
+            raise HTTPException(status_code=422, detail="One or more listing categories are not published.")
+        db.query(MarketplaceProductCapability).filter(
+            MarketplaceProductCapability.product_id == int(product_id),
+            MarketplaceProductCapability.mapping_status == "owner_selected",
+        ).delete(synchronize_session=False)
+        existing_admin_ids = {
+            int(row.concept_id)
+            for row in db.query(MarketplaceProductCapability)
+            .filter(MarketplaceProductCapability.product_id == int(product_id))
+            .filter(MarketplaceProductCapability.mapping_status == "admin_approved")
+            .all()
+        }
+        for public_id in normalized_ids:
+            concept, version = by_public_id[public_id]
+            if int(concept.id) in existing_admin_ids:
+                continue
+            db.add(
+                MarketplaceProductCapability(
+                    product_id=int(product_id),
+                    concept_id=int(concept.id),
+                    taxonomy_release_id=int(release.id),
+                    mapping_status="owner_selected",
+                    mapped_by_user_id=int(mapped_by_user_id),
+                )
+            )
+
+
 def _product_out(
     db: Session,
     product: MarketplaceProduct,
@@ -4542,6 +4639,7 @@ def _product_out(
     )
     image_url = _stored_media_url(getattr(product, "image_url", None))
     video_url = _stored_media_url(getattr(product, "video_url", None))
+    taxonomy = product_taxonomy_projection(db, int(product.id))
     public_block_number = _public_product_block_number(
         getattr(product, "description", None)
     )
@@ -4577,6 +4675,21 @@ def _product_out(
         "video_url": video_url,
         "image_url_available": _media_url_available(image_url),
         "video_url_available": _media_url_available(video_url),
+        "categories": taxonomy["categories"],
+        "listing_kind": taxonomy["listing_kind"],
+        "taxonomy_concept_ids": taxonomy["taxonomy_concept_ids"],
+        "media_enhancement": {
+            "status": _safe_str(
+                getattr(product, "media_enhancement_status", None),
+                "not_requested",
+            ),
+            "original_image_url_available": bool(
+                _stored_media_url(getattr(product, "original_image_url", None))
+            ),
+            "enhanced_image_url_available": bool(
+                _stored_media_url(getattr(product, "enhanced_image_url", None))
+            ),
+        },
         "visibility_mode": visibility_mode,
         "public_block_number": output_block_number,
         "slot_number": output_block_number,
@@ -6921,6 +7034,14 @@ def create_marketplace_product(
     if not _safe_str(payload.image_url):
         raise HTTPException(status_code=400, detail="Product image is required")
 
+    if payload.media_enhancement_status == "approved" and not _safe_str(
+        payload.enhanced_image_url or payload.image_url
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="An approved media enhancement must include the enhanced image.",
+        )
+
     verified_video_url = _require_verified_marketplace_video(payload.video_url)
     visibility_mode = _resolve_visibility_mode(payload.visibility_mode)
     if visibility_mode == VISIBILITY_VAULT:
@@ -6951,9 +7072,13 @@ def create_marketplace_product(
                 "price": _safe_str(payload.price) or None,
                 "currency": _safe_str(payload.currency, "NGN") or "NGN",
                 "image_url": _safe_str(payload.image_url) or None,
+                "original_image_url": _safe_str(payload.original_image_url) or None,
+                "enhanced_image_url": _safe_str(payload.enhanced_image_url) or None,
+                "media_enhancement_status": payload.media_enhancement_status,
                 "video_url": verified_video_url,
                 "visibility_mode": visibility_mode,
                 "vault_slot_number": int(payload.vault_slot_number) if payload.vault_slot_number is not None else None,
+                "taxonomy_concept_public_ids": payload.taxonomy_concept_public_ids,
             },
             policy=marketplace_governance_policy,
         )
@@ -7040,6 +7165,12 @@ def create_marketplace_product(
         price=_safe_str(payload.price) or None,
         currency=_safe_str(payload.currency, "NGN") or "NGN",
         image_url=_safe_str(payload.image_url) or None,
+        original_image_url=_safe_str(payload.original_image_url) or None,
+        enhanced_image_url=_safe_str(payload.enhanced_image_url) or None,
+        media_enhancement_status=payload.media_enhancement_status,
+        media_enhancement_approved_at=(
+            _now_utc() if payload.media_enhancement_status == "approved" else None
+        ),
         visibility_mode=visibility_mode,
         is_active=True,
         created_at=_now_utc(),
@@ -7051,6 +7182,12 @@ def create_marketplace_product(
     try:
         db.add(product)
         db.flush()
+        _set_product_taxonomy(
+            db,
+            product_id=int(product.id),
+            concept_public_ids=payload.taxonomy_concept_public_ids,
+            mapped_by_user_id=int(current_user.id),
+        )
         replaced_public_block_products = 0
         replaced_public_block_reposts = 0
         if visibility_mode == VISIBILITY_COMMUNITY and public_block_number is not None:
@@ -7444,6 +7581,51 @@ def update_marketplace_product(
             product.image_url = new_image
             changed = True
 
+    if "original_image_url" in provided:
+        new_original = _safe_str(payload.original_image_url) or None
+        if getattr(product, "original_image_url", None) != new_original:
+            product.original_image_url = new_original
+            changed = True
+
+    if "enhanced_image_url" in provided:
+        new_enhanced = _safe_str(payload.enhanced_image_url) or None
+        if getattr(product, "enhanced_image_url", None) != new_enhanced:
+            product.enhanced_image_url = new_enhanced
+            changed = True
+
+    if "media_enhancement_status" in provided and payload.media_enhancement_status:
+        next_media_status = payload.media_enhancement_status
+        if next_media_status == "approved":
+            approved_image = _safe_str(
+                payload.enhanced_image_url or getattr(product, "enhanced_image_url", None)
+            )
+            if not approved_image:
+                raise HTTPException(
+                    status_code=422,
+                    detail="An approved media enhancement must include the enhanced image.",
+                )
+            if getattr(product, "image_url", None) != approved_image:
+                product.image_url = approved_image
+                changed = True
+            product.media_enhancement_approved_at = _now_utc()
+        elif next_media_status == "reverted":
+            original_image = _safe_str(getattr(product, "original_image_url", None))
+            if not original_image:
+                raise HTTPException(
+                    status_code=409,
+                    detail="This listing has no retained original media to restore.",
+                )
+            if getattr(product, "image_url", None) != original_image:
+                product.image_url = original_image
+                changed = True
+            product.media_enhancement_reverted_at = _now_utc()
+        if getattr(product, "media_enhancement_status", None) != next_media_status:
+            product.media_enhancement_status = next_media_status
+            changed = True
+
+    if "taxonomy_concept_public_ids" in provided:
+        changed = True
+
     if hasattr(product, "video_url") and "video_url" in provided:
         new_video = _safe_str(payload.video_url) or None
         if getattr(product, "video_url", None) != new_video:
@@ -7597,6 +7779,12 @@ def update_marketplace_product(
         try:
             db.add(product)
             db.flush()
+            _set_product_taxonomy(
+                db,
+                product_id=int(product.id),
+                concept_public_ids=payload.taxonomy_concept_public_ids,
+                mapped_by_user_id=int(current_user.id),
+            )
 
             if target_visibility == VISIBILITY_VAULT and bool(getattr(product, "is_active", True)):
                 attach_product_to_vault_block(
@@ -7815,6 +8003,8 @@ def delete_marketplace_product(
             value
             for value in (
                 _safe_str(getattr(product, "image_url", None)),
+                _safe_str(getattr(product, "original_image_url", None)),
+                _safe_str(getattr(product, "enhanced_image_url", None)),
                 _safe_str(getattr(product, "video_url", None)),
                 product_voice_url,
                 *vault_media_urls,

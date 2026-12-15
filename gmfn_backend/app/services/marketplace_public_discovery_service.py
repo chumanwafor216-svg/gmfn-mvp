@@ -166,6 +166,52 @@ def _taxonomy_labels(db: Session, product_id: int) -> tuple[list[str], set[int]]
     return labels, {int(concept_id) for concept_id, _ in rows}
 
 
+def product_taxonomy_projection(db: Session, product_id: int) -> dict[str, Any]:
+    """Project only published, owner/admin-approved taxonomy onto a listing."""
+    rows = (
+        db.query(
+            MarketplaceProductCapability.concept_id,
+            CommerceTaxonomyConceptVersion.canonical_label,
+            CommerceTaxonomyConceptVersion.concept_kind,
+        )
+        .join(
+            CommerceTaxonomyRelease,
+            CommerceTaxonomyRelease.id == MarketplaceProductCapability.taxonomy_release_id,
+        )
+        .join(
+            CommerceTaxonomyConceptVersion,
+            (CommerceTaxonomyConceptVersion.release_id == MarketplaceProductCapability.taxonomy_release_id)
+            & (CommerceTaxonomyConceptVersion.concept_id == MarketplaceProductCapability.concept_id),
+        )
+        .filter(
+            MarketplaceProductCapability.product_id == int(product_id),
+            MarketplaceProductCapability.mapping_status.in_(
+                ["owner_selected", "admin_approved"]
+            ),
+            CommerceTaxonomyRelease.status == "published",
+            CommerceTaxonomyConceptVersion.lifecycle_status == "active",
+        )
+        .all()
+    )
+    labels = sorted(
+        {str(label or "").strip() for _, label, _ in rows if str(label or "").strip()},
+        key=str.lower,
+    )
+    kinds = {str(kind or "").strip().lower() for _, _, kind in rows}
+    kinds.discard("")
+    if "hybrid" in kinds or len(kinds) > 1:
+        listing_kind = "hybrid"
+    elif kinds:
+        listing_kind = next(iter(kinds))
+    else:
+        listing_kind = "unclassified"
+    return {
+        "categories": labels,
+        "listing_kind": listing_kind,
+        "taxonomy_concept_ids": sorted({int(concept_id) for concept_id, _, _ in rows}),
+    }
+
+
 def _capability_projection(
     db: Session,
     *,

@@ -130,6 +130,8 @@ def canonical_marketplace_media_target(media_url: object) -> Optional[dict[str, 
 def _reference_columns():
     return (
         MarketplaceProduct.image_url,
+        MarketplaceProduct.original_image_url,
+        MarketplaceProduct.enhanced_image_url,
         MarketplaceProduct.video_url,
         MarketplaceShop.image_url,
         ShopDiaryEntry.image_url,

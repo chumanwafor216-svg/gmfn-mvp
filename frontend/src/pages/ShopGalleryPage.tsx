@@ -190,6 +190,8 @@ type ShopProduct = {
   description: string;
   priceText: string;
   currency: string;
+  listingKind: "product" | "service" | "hybrid" | "unclassified";
+  categories: string[];
   imageUrl: string;
   imageAvailable: boolean;
   isActive: boolean;
@@ -316,13 +318,16 @@ function newShopEnquiryRequestId(
 
 function shopProductCommercialAction(product: ShopProduct): {
   intentType: "buy_now" | "request_quote";
-  label: "Request to buy" | "Request quote";
+  label: "Buy now" | "Request service" | "Request quote";
 } {
   const hasListedPrice =
     Boolean(firstMeaningful(product.priceText)) &&
     product.priceText.toLowerCase() !== "price on request";
+  if (product.listingKind === "service" || product.listingKind === "hybrid") {
+    return { intentType: "request_quote", label: "Request service" };
+  }
   return hasListedPrice
-    ? { intentType: "buy_now", label: "Request to buy" }
+    ? { intentType: "buy_now", label: "Buy now" }
     : { intentType: "request_quote", label: "Request quote" };
 }
 
@@ -1619,6 +1624,11 @@ function normalizeProduct(raw: any, slotNumber: number): ShopProduct | null {
       src?.currency || src?.currency_code || "NGN"
     ),
     currency: firstMeaningful(src?.currency, src?.currency_code, "NGN") || "NGN",
+    listingKind: (firstMeaningful(src?.listing_kind, "unclassified") ||
+      "unclassified") as ShopProduct["listingKind"],
+    categories: Array.isArray(src?.categories)
+      ? src.categories.map((category: any) => cleanText(category)).filter(Boolean)
+      : [],
     imageUrl,
     imageAvailable,
     isActive: src?.is_active !== false,
@@ -2223,6 +2233,7 @@ export default function ShopGalleryPage() {
     Record<string, boolean>
   >({});
   const [showAllProducts, setShowAllProducts] = useState(false);
+  const [selectedProductCategory, setSelectedProductCategory] = useState("all");
   const [currentClan, setCurrentClan] = useState<any>(null);
   const [publicShopVerification, setPublicShopVerification] = useState<
     Record<string, any> | null
@@ -4104,11 +4115,22 @@ export default function ShopGalleryPage() {
     );
   }, [focusedBlockLinkActive, location.hash, products, routeBlockNumber, routeProductId]);
 
+  const productCategories = useMemo(() => {
+    return Array.from(
+      new Set(products.flatMap((product) => product.categories))
+    ).sort((left, right) => left.localeCompare(right));
+  }, [products]);
+  const filteredProducts = useMemo(() => {
+    if (selectedProductCategory === "all") return products;
+    return products.filter((product) =>
+      product.categories.some((category) => category === selectedProductCategory)
+    );
+  }, [products, selectedProductCategory]);
   const visibleProducts = useMemo(() => {
     if (focusedBlockLinkActive) return focusedBlockProduct ? [focusedBlockProduct] : [];
-    if (showAllProducts) return products;
-    return products.slice(0, GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT);
-  }, [focusedBlockLinkActive, focusedBlockProduct, products, showAllProducts]);
+    if (showAllProducts) return filteredProducts;
+    return filteredProducts.slice(0, GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT);
+  }, [filteredProducts, focusedBlockLinkActive, focusedBlockProduct, showAllProducts]);
 
   const liveShopDiaryEntries = useMemo(() => {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
@@ -5809,7 +5831,7 @@ export default function ShopGalleryPage() {
   }, [focusedBlockLinkActive, gallerySlotsTotal, products]);
   const hiddenProductCount = focusedBlockLinkActive
     ? 0
-    : Math.max(0, products.length - GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT);
+    : Math.max(0, filteredProducts.length - GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT);
   const ownerProgressiveEmptySlotVisible = Boolean(
     nextEmptyProductSlot && (showAllProducts || hiddenProductCount === 0)
   );
@@ -5826,14 +5848,7 @@ export default function ShopGalleryPage() {
       : 0;
   const progressiveShelfCardOrder = gallerySlotsTotal + 1;
   const progressiveSlotSpansPair = visibleProducts.length % 2 === 0;
-  const hiddenShelfEntryCount = focusedBlockLinkActive
-    ? 0
-    : hiddenProductCount +
-      (signedInOwnsShop &&
-      nextEmptyProductSlot > 0 &&
-      hiddenProductCount > 0
-        ? 1
-        : 0);
+  const hiddenShelfEntryCount = focusedBlockLinkActive ? 0 : hiddenProductCount;
 
   useEffect(() => {
     if (hiddenShelfEntryCount === 0 && showAllProducts) {
@@ -11452,6 +11467,52 @@ export default function ShopGalleryPage() {
                 debugId="shop-gallery.welcome-voice.listen"
                 label="Shop welcome"
               />
+            </div>
+          ) : null}
+
+          {!focusedBlockLinkActive && productCategories.length > 0 ? (
+            <div
+              data-public-shop-taxonomy-filters="true"
+              aria-label="Filter products and services"
+              style={{
+                display: "flex",
+                gap: isCompact ? 6 : 8,
+                flexWrap: "wrap",
+                marginBottom: isCompact ? 10 : 12,
+              }}
+            >
+              {["all", ...productCategories].map((category) => {
+                const selected = selectedProductCategory === category;
+                return (
+                  <SecondaryButton
+                    key={category}
+                    onClick={() => {
+                      setSelectedProductCategory(category);
+                      setShowAllProducts(false);
+                    }}
+                    minWidth={0}
+                    stableHeight={34}
+                    debugId={`shop-gallery.category.${category}`}
+                    aria-pressed={selected}
+                    style={{
+                      ...secondaryBtn(!selected),
+                      minHeight: 34,
+                      padding: "5px 11px",
+                      borderRadius: 999,
+                      background: selected
+                        ? "linear-gradient(180deg, #0C5E9C 0%, #073B68 100%)"
+                        : "#FFFFFF",
+                      color: selected ? "#FFFFFF" : "#1D4ED8",
+                      border: selected
+                        ? "1px solid rgba(7,59,104,0.78)"
+                        : "1px solid rgba(13,95,168,0.18)",
+                      fontSize: isCompact ? 11 : 12,
+                    }}
+                  >
+                    {category === "all" ? "All" : category}
+                  </SecondaryButton>
+                );
+              })}
             </div>
           ) : null}
 

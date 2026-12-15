@@ -126,6 +126,14 @@ type ProductRecord = {
   price?: string | null;
   currency?: string | null;
   image_url?: string | null;
+  original_image_url?: string | null;
+  enhanced_image_url?: string | null;
+  media_enhancement_status?: string | null;
+  media_enhancement?: {
+    status?: string | null;
+    original_image_url_available?: boolean;
+    enhanced_image_url_available?: boolean;
+  } | null;
   video_url?: string | null;
   visibility_mode?: string | null;
   public_block_number?: number | string | null;
@@ -710,6 +718,25 @@ async function uploadMarketplaceImageFile(file: File, clanId?: number | null): P
   );
 }
 
+async function uploadMarketplaceImagePreparation(
+  file: File,
+  originalFile: File | null,
+  clanId?: number | null
+): Promise<{ url: string; originalUrl: string }> {
+  const data = await uploadMarketplaceImageFileApi(
+    file,
+    clanId ?? null,
+    "marketplace",
+    originalFile
+  );
+  const url = firstTruthy(data?.enhanced_url, data?.url, data?.public_url);
+  const originalUrl = firstTruthy(data?.original_url);
+  if (!url) {
+    throw new Error("We could not prepare an enhanced image for this shop item.");
+  }
+  return { url, originalUrl };
+}
+
 async function uploadMarketplaceVideoFile(
   file: File,
   durationSeconds?: number | null,
@@ -895,6 +922,7 @@ function normalizeProductRecord(raw: any): ProductRecord | null {
       src?.cover_image_url
     ),
     video_url: firstTruthy(src?.video_url),
+    media_enhancement: src?.media_enhancement || null,
     visibility_mode: firstTruthy(src?.visibility_mode, "community_visible"),
     public_block_number:
       publicBlockNumber >= 1 && publicBlockNumber <= PUBLIC_SHOP_MAX_SLOT_COUNT
@@ -1137,7 +1165,11 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
   const [productVisibility, setProductVisibility] = useState("community_visible");
   const [productImageUrlInput, setProductImageUrlInput] = useState("");
   const [productSelectedFile, setProductSelectedFile] = useState<File | null>(null);
+  const [productOriginalFile, setProductOriginalFile] = useState<File | null>(null);
   const [productPreviewUrl, setProductPreviewUrl] = useState("");
+  const [productOriginalPreviewUrl, setProductOriginalPreviewUrl] = useState("");
+  const [productMediaEnhancementApproved, setProductMediaEnhancementApproved] =
+    useState(false);
   const [productVideoUrlInput, setProductVideoUrlInput] = useState("");
   const [productSelectedVideoFile, setProductSelectedVideoFile] = useState<File | null>(null);
   const [productVideoSound, setProductVideoSound] = useState<MarketplaceVideoSoundOptions | null>(null);
@@ -2153,7 +2185,13 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
 
     if (!file) {
       setProductSelectedFile(null);
+      setProductOriginalFile(null);
       setProductPreviewUrl(firstTruthy(productImageUrlInput));
+      if (productOriginalPreviewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(productOriginalPreviewUrl);
+      }
+      setProductOriginalPreviewUrl("");
+      setProductMediaEnhancementApproved(false);
       return;
     }
 
@@ -2166,8 +2204,14 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
       if (productImagePrepJobRef.current !== prepJob) return;
 
       setProductSelectedFile(prepared.file);
+      setProductOriginalFile(file);
       const next = URL.createObjectURL(prepared.file);
       setProductPreviewUrl(next);
+      if (productOriginalPreviewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(productOriginalPreviewUrl);
+      }
+      setProductOriginalPreviewUrl(URL.createObjectURL(file));
+      setProductMediaEnhancementApproved(false);
       showProductFormNotice(
         "info",
         prepared.message ||
@@ -2176,7 +2220,10 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
     } catch (err: any) {
       if (productImagePrepJobRef.current !== prepJob) return;
       setProductSelectedFile(null);
+      setProductOriginalFile(null);
       setProductPreviewUrl(firstTruthy(productImageUrlInput));
+      setProductOriginalPreviewUrl("");
+      setProductMediaEnhancementApproved(false);
       showProductFormNotice(
         "error",
         safeStr(err?.message) || "This picture could not be prepared for the shop gallery."
@@ -2226,6 +2273,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
           const cover = await createShopGalleryCoverFromVideo(prepared.file);
           if (productVideoPrepJobRef.current !== prepJob) return;
           setProductSelectedFile(cover.file);
+          setProductOriginalFile(cover.file);
           const coverPreview = URL.createObjectURL(cover.file);
           setProductPreviewUrl(coverPreview);
           coverMessage = ` ${cover.message}`;
@@ -2386,6 +2434,9 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
     setProductVisibility("community_visible");
     setProductImageUrlInput("");
     setProductSelectedFile(null);
+    setProductOriginalFile(null);
+    setProductOriginalPreviewUrl("");
+    setProductMediaEnhancementApproved(false);
     setProductVideoUrlInput("");
     setProductSelectedVideoFile(null);
     setProductVideoSound(null);
@@ -2414,6 +2465,9 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
     setProductVisibility(firstTruthy(item?.visibility_mode, "community_visible"));
     setProductImageUrlInput(firstTruthy(item?.image_url));
     setProductSelectedFile(null);
+    setProductOriginalFile(null);
+    setProductOriginalPreviewUrl(firstTruthy(item?.original_image_url));
+    setProductMediaEnhancementApproved(false);
     setProductVideoUrlInput(firstTruthy(item?.video_url));
     setProductSelectedVideoFile(null);
     setProductVideoSound(null);
@@ -2663,13 +2717,30 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
 
       const wasEditingProduct = Boolean(editingProductId);
       let nextImageUrl = safeStr(productImageUrlInput) || null;
+      let nextOriginalImageUrl = safeStr(editingProduct?.original_image_url) || null;
+      let nextEnhancedImageUrl = safeStr(editingProduct?.enhanced_image_url) || null;
       let nextVideoUrl = safeStr(productVideoUrlInput) || null;
       const editingImageUrl = safeStr(editingProduct?.image_url);
       const editingVideoUrl = safeStr(editingProduct?.video_url);
 
       if (productSelectedFile) {
-        nextImageUrl = await uploadMarketplaceImageFile(productSelectedFile);
+        const prepared = await uploadMarketplaceImagePreparation(
+          productSelectedFile,
+          productOriginalFile
+        );
+        nextImageUrl = prepared.url;
+        nextEnhancedImageUrl = prepared.url;
+        nextOriginalImageUrl = prepared.originalUrl || null;
         if (!mountedRef.current) return;
+      }
+
+      if (productSelectedFile && !productMediaEnhancementApproved) {
+        showProductFormNotice(
+          "error",
+          "Compare the original and prepared picture, then approve the enhancement before posting."
+        );
+        setSavingProduct(false);
+        return;
       }
 
       if (productSelectedVideoFile) {
@@ -2734,6 +2805,13 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
         price: safeStr(productPrice),
         currency: safeStr(productCurrency || "NGN"),
         image_url: nextImageUrl,
+        original_image_url: nextOriginalImageUrl,
+        enhanced_image_url: nextEnhancedImageUrl,
+        media_enhancement_status: productSelectedFile
+          ? productMediaEnhancementApproved
+            ? "approved"
+            : "pending_approval"
+          : undefined,
         video_url: nextVideoUrl,
         visibility_mode: targetVisibility,
       };
@@ -2860,6 +2938,29 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
       );
       showProductFormNotice("error", message);
       showGalleryActionNotice("error", message, selectedPublicSlot);
+    } finally {
+      if (mountedRef.current) setSavingProduct(false);
+    }
+  }
+
+  async function revertProductMedia() {
+    const product = products.find((item) => Number(item.id) === Number(editingProductId));
+    if (!editingProductId || product?.media_enhancement?.original_image_url_available !== true) return;
+    setSavingProduct(true);
+    try {
+      await apiJson<any>(`/api/marketplace/products/${editingProductId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          media_enhancement_status: "reverted",
+        }),
+      });
+      await loadPage();
+      if (mountedRef.current) {
+        setProductMediaEnhancementApproved(false);
+        showProductFormNotice("success", "The original listing picture is live again. The prepared version was retained.");
+      }
+    } catch (error: any) {
+      showProductFormNotice("error", safeStr(error?.message) || "The original picture could not be restored.");
     } finally {
       if (mountedRef.current) setSavingProduct(false);
     }
@@ -5094,6 +5195,82 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                   </div>
                 )}
               </div>
+
+              {productSelectedFile && productOriginalPreviewUrl ? (
+                <div
+                  data-shop-media-enhancement-review="true"
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                    gap: 8,
+                    marginTop: 10,
+                  }}
+                >
+                  {[
+                    ["Original", productOriginalPreviewUrl],
+                    ["Prepared", productPreviewUrl],
+                  ].map(([label, source]) => (
+                    <div key={label} style={{ display: "grid", gap: 5 }}>
+                      <div style={{ color: "#D7E3F1", fontSize: 11, fontWeight: 900 }}>
+                        {label}
+                      </div>
+                      <img
+                        src={resolveAssetSrc(source)}
+                        alt={`${label} media preview`}
+                        style={{
+                          width: "100%",
+                          height: 96,
+                          objectFit: "cover",
+                          borderRadius: 12,
+                          display: "block",
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {productSelectedFile ? (
+                <label
+                  data-shop-media-enhancement-approval="true"
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: 8,
+                    marginTop: 10,
+                    color: "#F8FBFF",
+                    fontSize: 12,
+                    fontWeight: 800,
+                    lineHeight: 1.35,
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={productMediaEnhancementApproved}
+                    onChange={(event) =>
+                      setProductMediaEnhancementApproved(event.target.checked)
+                    }
+                    style={{ marginTop: 2 }}
+                  />
+                  <span>
+                    I approve this conservative prepared image for my listing. GSN keeps the original and lets me revert it later.
+                  </span>
+                </label>
+              ) : null}
+
+              {editingProductId &&
+              products.find((item) => Number(item.id) === Number(editingProductId))
+                ?.media_enhancement?.original_image_url_available === true ? (
+                <SecondaryButton
+                  onClick={() => void revertProductMedia()}
+                  fullWidth
+                  stableHeight={42}
+                  debugId="shop-assets.product.media-revert-original"
+                  style={{ marginTop: 10 }}
+                >
+                  Revert to original picture
+                </SecondaryButton>
+              ) : null}
 
               {safeStr(productVideoPreviewUrl || productVideoUrlInput) ? (
                 <div style={{ marginTop: 10 }}>
