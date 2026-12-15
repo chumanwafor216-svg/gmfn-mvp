@@ -350,7 +350,7 @@ def _assert_migration_contract(admin_url: URL) -> None:
             "recorded_product_inspections": "gsn_taxonomy_owner",
             "recorded_product_inspection_events": "gsn_taxonomy_owner",
             **{table_name: "gsn_migrator" for table_name in SOCIAL_TABLES},
-            **{table_name: "gsn_migrator" for table_name in GUEST_TABLE_PRIVILEGES},
+            **{table_name: "gmfn" for table_name in GUEST_TABLE_PRIVILEGES},
         }
         assert not connection.execute(
             """

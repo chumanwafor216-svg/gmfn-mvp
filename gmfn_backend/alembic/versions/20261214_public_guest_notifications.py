@@ -8,7 +8,7 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.engine import make_url
 
-from app.alembic_guest_owner import temporary_enquiry_references
+from app.alembic_guest_owner import prepare_guest_notifications
 
 
 revision = "20261214_public_guest_notifications"
@@ -43,11 +43,11 @@ def _grant_application_access() -> None:
 
 
 def upgrade() -> None:
-    is_postgresql = op.get_bind().dialect.name == "postgresql"
-    reference_context = (
-        temporary_enquiry_references() if is_postgresql else nullcontext()
-    )
-    with reference_context:
+    if op.get_bind().dialect.name == "postgresql":
+        prepare_guest_notifications()
+        return
+
+    with nullcontext():
         op.create_table(
             "public_guest_web_push_subscriptions",
             sa.Column("id", sa.Integer(), primary_key=True),

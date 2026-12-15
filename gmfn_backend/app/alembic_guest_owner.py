@@ -1,9 +1,7 @@
 """Owner-mediated helpers for the public guest continuity migrations."""
 
-from contextlib import contextmanager
 import os
 import re
-from typing import Iterator
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Engine, make_url
@@ -26,14 +24,6 @@ def application_role() -> str:
         ).strip()
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", configured_role):
         raise RuntimeError("Public guest continuity application role is invalid")
-    return configured_role
-
-
-def migration_role() -> str:
-    configured_role = str(
-        os.getenv("GSN_MIGRATION_EXPECTED_ROLE", "gsn_migrator") or ""
-    ).strip()
-    _quoted_role(configured_role)
     return configured_role
 
 
@@ -110,6 +100,23 @@ def _verify_owner_connection(connection: sa.Connection, owner_role: str) -> None
             "Public guest continuity owner-controlled path requires "
             f"{ENQUIRY_TABLE} to remain owned by {owner_role}"
         )
+
+
+def _grant_application_access(
+    connection: sa.Connection, table_name: str, sequence_name: str
+) -> None:
+    role = _quoted_role(application_role())
+    connection.execute(
+        sa.text(
+            f"GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.{table_name} "
+            f"TO {role}"
+        )
+    )
+    connection.execute(
+        sa.text(
+            f"GRANT USAGE, SELECT ON SEQUENCE public.{sequence_name} TO {role}"
+        )
+    )
 
 
 def prepare_existing_enquiry() -> None:
@@ -193,30 +200,108 @@ def prepare_existing_enquiry() -> None:
         engine.dispose()
 
 
-@contextmanager
-def temporary_enquiry_references() -> Iterator[None]:
+def prepare_guest_messages() -> None:
     engine, owner_role = _owner_engine()
-    migration_role_name = migration_role()
     try:
         with engine.begin() as connection:
             _verify_owner_connection(connection, owner_role)
             connection.execute(
                 sa.text(
-                    "GRANT REFERENCES ON TABLE public.marketplace_public_discovery_enquiries "
-                    f"TO {_quoted_role(migration_role_name)}"
+                    """
+                    CREATE TABLE IF NOT EXISTS
+                        public.marketplace_public_discovery_guest_messages (
+                        id SERIAL PRIMARY KEY,
+                        enquiry_id INTEGER NOT NULL REFERENCES
+                            public.marketplace_public_discovery_enquiries(id)
+                            ON DELETE CASCADE,
+                        author_user_id INTEGER REFERENCES public.users(id)
+                            ON DELETE SET NULL,
+                        direction VARCHAR(16) NOT NULL,
+                        client_message_id VARCHAR(80) NOT NULL,
+                        text TEXT NOT NULL,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        CONSTRAINT uq_marketplace_public_guest_message_client_v1
+                            UNIQUE (enquiry_id, client_message_id)
+                    )
+                    """
                 )
             )
-        try:
-            yield
-        finally:
-            with engine.begin() as connection:
-                _verify_owner_connection(connection, owner_role)
-                connection.execute(
-                    sa.text(
-                        "REVOKE REFERENCES ON TABLE "
-                        "public.marketplace_public_discovery_enquiries "
-                        f"FROM {_quoted_role(migration_role_name)}"
-                    )
+            connection.execute(
+                sa.text(
+                    "CREATE INDEX IF NOT EXISTS "
+                    "ix_marketplace_public_guest_message_enquiry_v1 ON "
+                    "public.marketplace_public_discovery_guest_messages "
+                    "(enquiry_id, created_at)"
                 )
+            )
+            connection.execute(
+                sa.text(
+                    "CREATE INDEX IF NOT EXISTS "
+                    "ix_marketplace_public_guest_message_author_v1 ON "
+                    "public.marketplace_public_discovery_guest_messages "
+                    "(author_user_id)"
+                )
+            )
+            _grant_application_access(
+                connection,
+                "marketplace_public_discovery_guest_messages",
+                "marketplace_public_discovery_guest_messages_id_seq",
+            )
+    finally:
+        engine.dispose()
+
+
+def prepare_guest_notifications() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(connection, owner_role)
+            connection.execute(
+                sa.text(
+                    """
+                    CREATE TABLE IF NOT EXISTS
+                        public.public_guest_web_push_subscriptions (
+                        id SERIAL PRIMARY KEY,
+                        enquiry_id INTEGER NOT NULL REFERENCES
+                            public.marketplace_public_discovery_enquiries(id)
+                            ON DELETE CASCADE,
+                        guest_token_digest VARCHAR(64) NOT NULL,
+                        endpoint_hash VARCHAR(64) NOT NULL UNIQUE,
+                        endpoint TEXT NOT NULL,
+                        p256dh TEXT NOT NULL,
+                        auth TEXT NOT NULL,
+                        user_agent VARCHAR(255),
+                        permission_state VARCHAR(24),
+                        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+                        failure_count INTEGER NOT NULL DEFAULT 0,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        last_success_at TIMESTAMPTZ,
+                        last_failure_at TIMESTAMPTZ
+                    )
+                    """
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "CREATE INDEX IF NOT EXISTS "
+                    "ix_public_guest_web_push_enquiry_active_v1 ON "
+                    "public.public_guest_web_push_subscriptions "
+                    "(enquiry_id, is_active)"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "CREATE INDEX IF NOT EXISTS "
+                    "ix_public_guest_web_push_token_v1 ON "
+                    "public.public_guest_web_push_subscriptions "
+                    "(guest_token_digest, is_active)"
+                )
+            )
+            _grant_application_access(
+                connection,
+                "public_guest_web_push_subscriptions",
+                "public_guest_web_push_subscriptions_id_seq",
+            )
     finally:
         engine.dispose()
