@@ -10,6 +10,33 @@
   overflow-x: hidden;
 }
 
+/* Protocol 111: restore the approved neon showroom treatment without obscuring
+   authentic white media surfaces or the simplified five-element cards. */
+.public-shop-neon-environment .public-shop-section:not(.public-shop-spotlight) {
+  border-color: rgba(116, 188, 255, 0.78) !important;
+  box-shadow:
+    0 0 0 1px rgba(83, 189, 255, 0.34),
+    0 0 16px rgba(58, 151, 255, 0.28),
+    0 0 26px rgba(142, 72, 255, 0.16),
+    0 8px 22px rgba(8, 38, 67, 0.14) !important;
+}
+
+.public-shop-neon-environment .shop-diary-card {
+  border-color: rgba(83, 189, 255, 0.82) !important;
+  box-shadow:
+    0 0 0 1px rgba(142, 72, 255, 0.28),
+    0 0 12px rgba(58, 151, 255, 0.28),
+    0 0 20px rgba(235, 68, 211, 0.14),
+    0 8px 18px rgba(8, 38, 67, 0.12) !important;
+}
+
+.public-shop-neon-environment .shop-diary-environment-nav {
+  border: 1px solid rgba(83, 189, 255, 0.72) !important;
+  box-shadow:
+    0 0 0 1px rgba(142, 72, 255, 0.22),
+    0 0 16px rgba(58, 151, 255, 0.24) !important;
+}
+
 .public-shop-shell {
   background: #07172c;
 }

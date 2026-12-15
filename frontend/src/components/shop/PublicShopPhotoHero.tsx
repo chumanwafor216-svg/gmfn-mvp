@@ -33,7 +33,7 @@ export default function PublicShopPhotoHero({
   return (
     <section
       data-public-shop-photo-hero="true"
-      data-shop-hero-boundary="single-neutral"
+      data-shop-hero-boundary="single-neon"
       data-shop-hero-source={source.kind}
       aria-label={`${shopName} shop identity`}
       style={{
@@ -46,8 +46,9 @@ export default function PublicShopPhotoHero({
         borderRadius: compact ? 18 : 22,
         color: "#FFFFFF",
         background: "#041425",
-        border: "1px solid rgba(255,255,255,0.28)",
-        boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
+        border: "1px solid rgba(83,189,255,0.86)",
+        boxShadow:
+          "0 0 18px rgba(58,151,255,0.42), 0 0 30px rgba(142,72,255,0.24), 0 8px 24px rgba(0,0,0,0.18)",
       }}
     >
       <div
@@ -281,7 +282,15 @@ export default function PublicShopPhotoHero({
               </span>
             ) : null}
             {connectAction ? (
-              <div style={{ marginLeft: "auto", flex: "0 0 auto" }}>{connectAction}</div>
+              <div
+                style={{
+                  marginLeft: "auto",
+                  marginBottom: compact ? 12 : 6,
+                  flex: "0 0 auto",
+                }}
+              >
+                {connectAction}
+              </div>
             ) : null}
           </div>
         </div>

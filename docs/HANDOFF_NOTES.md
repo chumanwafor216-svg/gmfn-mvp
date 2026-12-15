@@ -10066,3 +10066,26 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Genuine before/after evidence for `GMFN-U-63655DE6` at 390px: `C:\tmp\gsn-shop-before-390.png` (canonical live page) and `C:\tmp\gsn-shop-after-390.png` (isolated candidate using read-only live API data). The after capture shows six real listings, a clean two-column layout, white cards, no product neon cages, and no plus/details rail. This is visual implementation evidence, not operational acceptance.
 - Verification: frontend `npm run build` passed (`375 modules transformed`); root repository preflight passed; `audit:public-buyer-continuity`, `audit:shop-assets-slots`, `audit:vault-access-integrity`, and `audit:private-vault-visual-language` passed; `git diff --check` passed. Existing unrelated audit failures remain recorded: brittle Spotlight owner-action, audio waveform, and PWA shortcut contracts. No tests were weakened.
 - The candidate is not yet merged to `main`, deployed, or physically accepted. Production deployment remains gated on branch CI and the established controlled release workflow. The suspended legacy host/PWA issue remains a separate operational limitation: the canonical host guard exists, but an already-installed stale app on the suspended origin cannot be repaired from the canonical origin alone.
+
+## 2026-12-15 - Protocol 111 neon treatment restored locally
+
+- The founder requested restoration of the Shop neon lighting after the previous neutral refinement. The isolated worktree now re-enables the existing `public-shop-neon-environment` treatment, restores the neon hero boundary, and adds scoped neon framing to Shop sections, merchant navigation, and product cards.
+- White product media surfaces, the simplified five visible card elements, red `Shop now` behavior, protected request paths, Shop/Spotlight/Vault separation, voice permissions, and original-media safeguards remain unchanged. Spotlight remains excluded from the restored Shop-only section glow.
+- This is an un-deployed local implementation change only. No merge, push, production migration, Render deployment, feature activation, or operational/physical acceptance claim has been made.
+
+## 2026-12-15 - Protocol 111 Connect control clipping correction
+
+- The Shop hero Connect control was clipped at the lower edge because the bottom-aligned identity action row placed it too close to the hero's `overflow: hidden` boundary. The existing action is now lifted within that row using responsive bottom spacing; billboard artwork, Connect behavior, and existing hero structure are unchanged.
+- This remains an isolated, un-deployed local correction. No merge, push, production migration, Render deployment, or operational/physical acceptance claim has been made.
+
+## 2026-12-15 - Protocol 111 unified Shop now presentation
+
+- All customer-facing public listing actions now display the red `Shop now` label, including service, hybrid, and listings with incomplete or conflicting classification. The existing backend intent classification remains intact: fixed-price listings retain `buy_now`, while service, unconfirmed, or conflicting listings retain the protected `request_quote` path. All actions continue into the protected DemandBox commercial conversation.
+- The existing owner-only Shop voice-management shortcut remains in the Show-more row and now uses the same red treatment as the customer Shop action. No new voice, transaction, payment, or messaging infrastructure was added.
+- This change is local and un-deployed. No commit, push, merge, migration, production deployment, or operational acceptance has occurred.
+
+## 2026-12-15 - Protocol 111 product card height correction
+
+- Public product cards now use a two-region layout: image-dominant media with a compact information panel. The information panel contains only the product name, price, short description, and the red `Shop now` action for visitors; owners retain the existing management shortcut instead.
+- The previous independent grid rows that created the oversized white lower area and exposed the legacy visitor action rail have been removed from the visible card presentation. Authentic media remains contained without cropping, and the existing protected commercial flow is unchanged.
+- Focused buyer-continuity, Shop Assets, TypeScript, and diff checks passed. This remains local and undeployed; no commit, push, merge, migration, production deployment, or operational acceptance has occurred.

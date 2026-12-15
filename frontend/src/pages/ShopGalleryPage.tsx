@@ -318,7 +318,7 @@ function newShopEnquiryRequestId(
 
 function shopProductCommercialAction(product: ShopProduct): {
   intentType: "buy_now" | "request_quote";
-  label: "Buy now" | "Request service" | "Request quote";
+  label: "Shop now";
 } {
   const priceText = cleanText(product.priceText);
   const currencyText = cleanText(product.currency).toUpperCase();
@@ -344,11 +344,11 @@ function shopProductCommercialAction(product: ShopProduct): {
         : false)
   );
   if (product.listingKind === "service" || product.listingKind === "hybrid") {
-    return { intentType: "request_quote", label: "Request service" };
+    return { intentType: "request_quote", label: "Shop now" };
   }
   return hasConfirmedFixedPrice
-    ? { intentType: "buy_now", label: "Buy now" }
-    : { intentType: "request_quote", label: "Request quote" };
+    ? { intentType: "buy_now", label: "Shop now" }
+    : { intentType: "request_quote", label: "Shop now" };
 }
 
 type LegacyShopIconName =
@@ -8009,7 +8009,8 @@ export default function ShopGalleryPage() {
 
   return (
     <main
-      className="public-shop-shell theme-public-shop"
+      className="public-shop-shell theme-public-shop public-shop-neon-environment"
+      data-public-shop-neon-environment="approved-soft"
       data-shop-diary-environment={shopDiaryEnvironment}
       onPointerDown={handleShopDiaryPointerDown}
       onPointerUp={handleShopDiaryPointerUp}
@@ -11781,7 +11782,7 @@ export default function ShopGalleryPage() {
                     style={{
                       order: positiveNumber(product.slotNumber) || index + 1,
                       display: "grid",
-                      gridTemplateRows: "minmax(0, 1fr) auto auto minmax(2.8em, auto) auto",
+                      gridTemplateRows: "minmax(0, 4fr) minmax(0, 1fr)",
                       gap: 0,
                       borderRadius: 12,
                       border: "1px solid #E5E7EB",
@@ -11791,14 +11792,15 @@ export default function ShopGalleryPage() {
                       width: "100%",
                       maxWidth: "100%",
                       boxSizing: "border-box",
-                      minHeight: isCompact ? 310 : 350,
+                      minHeight: isCompact ? 360 : 420,
                     }}
                   >
                     <div
                       data-public-shop-product-image="true"
                       style={{
-                        minHeight: isCompact ? 174 : 214,
-                        aspectRatio: "1 / 1",
+                        minHeight: 0,
+                        height: "100%",
+                        aspectRatio: "auto",
                         display: "grid",
                         placeItems: "center",
                         padding: 8,
@@ -11839,91 +11841,109 @@ export default function ShopGalleryPage() {
                         </span>
                       )}
                     </div>
-                    <h3
-                      style={{
-                        margin: 0,
-                        padding: "12px 12px 0",
-                        color: "#07172C",
-                        fontSize: isCompact ? 15 : 17,
-                        lineHeight: 1.12,
-                        fontWeight: 900,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {displayTitle}
-                    </h3>
                     <div
+                      data-public-shop-product-info="true"
                       style={{
-                        padding: "8px 12px 0",
-                        color: "#07172C",
-                        fontSize: isCompact ? 14 : 16,
-                        lineHeight: 1.1,
-                        fontWeight: 900,
+                        minHeight: 0,
+                        display: "grid",
+                        alignContent: "start",
+                        gap: 0,
+                        padding: isCompact ? "10px 10px 10px" : "12px 12px 12px",
+                        boxSizing: "border-box",
+                        background: "#FFFFFF",
                       }}
                     >
-                      {product.priceText}
-                    </div>
-                    <p
-                      style={{
-                        margin: 0,
-                        padding: "8px 12px 12px",
-                        color: "#526C84",
-                        fontSize: isCompact ? 11.5 : 12.5,
-                        lineHeight: 1.3,
-                        display: "-webkit-box",
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: "vertical" as const,
-                        overflow: "hidden",
-                      }}
-                    >
-                      {firstMeaningful(product.description, "Description not provided")}
-                    </p>
-                    {showProductContactAction ? (
-                      <PrimaryButton
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          openShopProductPurchase(product);
-                        }}
-                        minWidth={0}
-                        fullWidth
-                        stableHeight={44}
-                        debugId={`shop-gallery.product.${productOpenId}.commercial-action`}
-                        aria-label={`${productCommercialAction.label} for ${displayTitle}`}
+                      <h3
                         style={{
-                          ...primaryBtn(false, productCommercialAction.intentType === "buy_now" ? "buy" : "request"),
-                          width: "calc(100% - 24px)",
-                          minHeight: 44,
-                          margin: "0 12px 12px",
-                          borderRadius: 8,
-                          background: productCommercialAction.intentType === "buy_now" ? "#D62828" : "#1769AA",
-                          color: "#FFFFFF",
-                          border: 0,
-                          boxShadow: "none",
-                          fontSize: 14,
+                          margin: 0,
+                          padding: 0,
+                          color: "#07172C",
+                          fontSize: isCompact ? 14 : 16,
+                          lineHeight: 1.08,
                           fontWeight: 900,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
                         }}
                       >
-                        {productCommercialAction.intentType === "buy_now"
-                          ? "Shop now"
-                          : productCommercialAction.label}
-                      </PrimaryButton>
-                    ) : (
-                      <ExistingWorkflowPlusLink
-                        to={ownerProductManagePath(product)}
-                        label={`Manage ${displayTitle}`}
-                        debugId={`shop-gallery.product.${productOpenId}.owner-manage`}
-                        shortcut="shop-product"
-                        preserveOrigin={false}
-                        data-owner-product-id={positiveNumber(product.id)}
+                        {displayTitle}
+                      </h3>
+                      <div
                         style={{
-                          width: "calc(100% - 24px)",
-                          margin: "0 12px 12px",
-                          justifyContent: "center",
+                          paddingTop: 4,
+                          color: "#07172C",
+                          fontSize: isCompact ? 12.5 : 14,
+                          lineHeight: 1.05,
+                          fontWeight: 900,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
                         }}
-                      />
-                    )}
+                      >
+                        {product.priceText}
+                      </div>
+                      <p
+                        style={{
+                          margin: 0,
+                          paddingTop: 4,
+                          color: "#526C84",
+                          fontSize: isCompact ? 10.5 : 11.5,
+                          lineHeight: 1.15,
+                          display: "-webkit-box",
+                          WebkitLineClamp: 1,
+                          WebkitBoxOrient: "vertical" as const,
+                          overflow: "hidden",
+                        }}
+                      >
+                        {firstMeaningful(product.description, "Description not provided")}
+                      </p>
+                      {showProductContactAction ? (
+                        <PrimaryButton
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openShopProductPurchase(product);
+                          }}
+                          minWidth={0}
+                          fullWidth
+                          stableHeight={36}
+                          debugId={`shop-gallery.product.${productOpenId}.commercial-action`}
+                          aria-label={`${productCommercialAction.label} for ${displayTitle}`}
+                          style={{
+                            ...primaryBtn(false, productCommercialAction.label === "Shop now" ? "buy" : "request"),
+                            width: "100%",
+                            minHeight: 36,
+                            margin: "7px 0 0",
+                            borderRadius: 8,
+                            background: productCommercialAction.label === "Shop now" ? "#D62828" : "#1769AA",
+                            color: "#FFFFFF",
+                            border: 0,
+                            boxShadow: "none",
+                            fontSize: isCompact ? 12 : 13,
+                            fontWeight: 900,
+                          }}
+                        >
+                          {productCommercialAction.label}
+                        </PrimaryButton>
+                      ) : (
+                        <ExistingWorkflowPlusLink
+                          to={ownerProductManagePath(product)}
+                          label={`Manage ${displayTitle}`}
+                          debugId={`shop-gallery.product.${productOpenId}.owner-manage`}
+                          shortcut="shop-product"
+                          preserveOrigin={false}
+                          data-owner-product-id={positiveNumber(product.id)}
+                          style={{
+                            width: "100%",
+                            height: 36,
+                            minHeight: 36,
+                            maxHeight: 36,
+                            margin: "7px 0 0",
+                            borderRadius: 8,
+                            justifyContent: "center",
+                          }}
+                        />
+                      )}
+                    </div>
                     <div aria-hidden="true" style={{ display: "none" }}>
                     <div
                       style={{
@@ -12311,7 +12331,7 @@ export default function ShopGalleryPage() {
                           style={{
                             ...primaryBtn(
                               false,
-                              productCommercialAction.intentType === "buy_now"
+                              productCommercialAction.label === "Shop now"
                                 ? "buy"
                                 : "request"
                             ),
@@ -12384,7 +12404,7 @@ export default function ShopGalleryPage() {
                             style={{
                               ...primaryBtn(
                                 false,
-                                productCommercialAction.intentType === "buy_now"
+                                productCommercialAction.label === "Shop now"
                                   ? "buy"
                                   : "request"
                               ),
