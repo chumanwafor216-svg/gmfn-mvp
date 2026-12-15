@@ -10164,3 +10164,15 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Controlled workflow `49674475568` deployed the frontend checks successfully for commit `812c9069536f71472cf7089615a9c8c7fe4c8ea5` and created API deployment `dep-dcgssg40916s7395mepg`, but Render stopped at `pre_deploy_failed` before live API verification.
 - The repository-side migration graph was already corrected; the remaining release failure was the controlled preflight contract not recognizing the new owner-mediated head. The new head is now included in the existing owner check, declared in `render.yaml`, synchronized by the established Render workflow, and reflected in the PostgreSQL rehearsal environment. The expected current revision remains `20261215_shop_vault_voice_introductions`.
 - YAML parsing, repository preflight, and the focused Alembic execution tests (`9 passed`) pass. A new controlled deployment is required to verify the Render migration result; no second deployment has been started yet.
+
+## 2026-12-15 - Protocol 111 corrected release live
+
+- Controlled workflow `49675944511` passed for exact commit `115941b1dcab138e9a38ce6678e63dbfa8fb07a1`. Frontend Render deployment `dep-dcgsvmetlv9c73f6kuq0` reached `live`; API Render deployment `dep-dcgt0k1ksfps73fnj6mg` reached `live` after the migration pre-deploy.
+- The workflow synchronized `GSN_MIGRATION_EXPECTED_CURRENT_REVISION=20261215_shop_vault_voice_introductions` and `GSN_MIGRATION_EXPECTED_HEAD=20261215_product_media_gallery`, and the live API identity/public verification passed on attempt 1/18. No compute-plan change was requested.
+- Production shell and API deployment are verified. Authenticated owner/customer Shop screenshots and physical phone acceptance remain a separate evidence gate; a production `/app/shop` capture that redirects to sign-in is not Shop acceptance evidence.
+
+## 2026-12-16 - Protocol 111 expanded product acceptance correction
+
+- Founder phone evidence showed the focused product surface still exposed the legacy lower action rail (`Close`, `Share`, `Repost`, and the price badge) and omitted Like in the owner state. This was a real rendering defect, not a design disagreement.
+- The focused surface now keeps only product information, protected `Shop now`, and the approved media-surface controls. The existing owner plus remains on-media; existing Repost/editing/upload/rearrangement/removal functions remain reachable through the owner management workflow. Owners retain the same Like/Share display capability as customers.
+- The closed media container also now fills the product block with a bounded height while retaining centered `contain` fitting. Frontend build and repository preflight pass locally. This correction is not yet deployed; new production expanded-state screenshots are required before physical acceptance.

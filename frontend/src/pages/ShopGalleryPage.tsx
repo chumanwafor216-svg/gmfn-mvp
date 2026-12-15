@@ -11708,7 +11708,6 @@ export default function ShopGalleryPage() {
                   isProductOpen && !shopLoadFailed;
                 const showPublicProductLikeAction =
                   isProductOpen &&
-                  !showBlockPlacementAction &&
                   !shopLoadFailed &&
                   positiveNumber(product.id) > 0;
                 const isProductLiked = Boolean(
@@ -11825,9 +11824,9 @@ export default function ShopGalleryPage() {
                       aria-label={`View ${displayTitle}`}
                       style={{
                         display: isProductOpen ? "none" : "grid",
-                        minHeight: 0,
-                        height: "auto",
-                        aspectRatio: "4 / 5",
+                        width: "100%",
+                        height: isCompact ? 180 : 300,
+                        minHeight: isCompact ? 180 : 300,
                         placeItems: "center",
                         padding: 0,
                         boxSizing: "border-box",
@@ -12556,52 +12555,21 @@ export default function ShopGalleryPage() {
                       ) : null}
                       <span
                         style={{
-                          ...badge(true),
                           gridColumn: "1 / -1",
                           gridRow:
                             isProductOpen ? "4" : "2",
-                          justifyContent: "flex-start",
+                          display: "block",
+                          color: "#07172C",
+                          fontWeight: 900,
+                          lineHeight: 1.1,
                           overflow: "hidden",
                           textOverflow: "ellipsis",
                           width: "fit-content",
                           maxWidth: "100%",
-                          minHeight: isProductOpen
-                            ? showBlockPlacementAction
-                              ? isCompact
-                                ? 26
-                                : 28
-                              : isCompact
-                              ? 22
-                              : 24
-                            : isCompact
-                            ? 22
-                            : 26,
-                          padding: isProductOpen
-                            ? showBlockPlacementAction
-                              ? isCompact
-                                ? "4px 9px"
-                                : "5px 11px"
-                              : isCompact
-                              ? "3px 7px"
-                              : "4px 9px"
-                            : isCompact
-                            ? "3px 7px"
-                            : "4px 9px",
-                          fontSize: isProductOpen
-                            ? showBlockPlacementAction
-                              ? isCompact
-                                ? 12
-                                : 13
-                              : isCompact
-                              ? 11
-                              : 12
-                            : isCompact
-                            ? 10
-                            : 12,
+                          minHeight: 0,
+                          padding: 0,
+                          fontSize: isProductOpen ? (isCompact ? 13 : 14) : isCompact ? 10 : 12,
                           whiteSpace: "nowrap",
-                          background:
-                            "linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(234,243,255,0.96) 100%)",
-                          color: "#1D4ED8",
                         }}
                       >
                         {product.priceText}
@@ -12645,7 +12613,7 @@ export default function ShopGalleryPage() {
                               : isProductOpen
                               ? "4"
                               : "1 / span 2",
-                          display: "grid",
+                          display: "none",
                           gridTemplateColumns: isProductOpen
                             ? productOpenActionColumns
                             : productClosedActionColumns,
