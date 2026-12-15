@@ -72,7 +72,9 @@ def _run_migration_preflight(connection) -> None:
             expected_database=preflight["database"],
             migration_role=preflight["current_user"],
         )
-        if preflight["pending_revision"] in OWNER_MEDIATED_GUEST_REVISIONS:
+        if preflight["pending_revision"] in (
+            OWNER_MEDIATED_GUEST_REVISIONS | OWNER_MEDIATED_SHOP_REVISIONS
+        ):
             prepare_existing_enquiry()
             prepare_guest_messages()
             prepare_guest_notifications()

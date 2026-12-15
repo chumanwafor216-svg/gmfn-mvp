@@ -3,7 +3,11 @@
 from alembic import op
 import sqlalchemy as sa
 
-from app.alembic_guest_owner import drop_product_media_lineage
+from app.alembic_execution import migration_preflight_enabled
+from app.alembic_guest_owner import (
+    drop_product_media_lineage,
+    prepare_product_media_lineage,
+)
 
 
 revision = "20261215_public_shop_media_lineage"
@@ -14,6 +18,10 @@ depends_on = None
 
 def upgrade() -> None:
     bind = op.get_bind()
+    if bind.dialect.name == "postgresql":
+        if not migration_preflight_enabled():
+            prepare_product_media_lineage()
+        return
     existing_columns = {
         column["name"] for column in sa.inspect(bind).get_columns("marketplace_products")
     }
