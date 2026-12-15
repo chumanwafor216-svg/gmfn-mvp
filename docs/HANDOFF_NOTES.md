@@ -9891,3 +9891,9 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Final candidate for founder approval is `d5c8293ab053fa3545c70b89f56789abea0213fb`. Its production deploy workflow is fail-closed to `refs/heads/main`; no merge, migration, deployment, permission change, retention activation, or external publication has occurred.
 - The existing protected Render recovery workflow remains the required backup gate. It can create a 7-day logical export, verify PITR availability, create a protected recovery database, verify critical identity/community tables, clear external access, and suspend the recovery database. It was not dispatched in this cycle, so fresh export/PITR evidence remains a pre-deployment condition.
 - Controlled pilot configuration requires real provider-backed phone verification, existing Web Push VAPID configuration, discovery and privacy authorities enabled together, pilot restriction enabled, explicit 3-5 consenting merchant IDs and 6-10 approved listing IDs, while guest retention and external social publication remain disabled.
+
+## 2026-12-15 - Controlled release security and recovery gate closed
+
+- Founder confirmed that the previously exposed Render API deploy hook was regenerated and that the replacement was stored in the existing GitHub Actions secret `RENDER_API_DEPLOY_HOOK_URL`. No credential value is recorded or reproduced. The ordinary repository variable remains absent.
+- Protected recovery workflow `49482383530` completed successfully: export `dpg-d7h15li8qa3s73crpcr0-a/2026-12-15T06:48Z`, PITR recovery database `dpg-dcge5stbedkc73b42umg-a`, external access cleared before validation, all required identity/community tables present, and recovery database suspension completed.
+- Read-only production checks returned HTTP 200 for the existing frontend and API. Production remains on `2face105eaae2134c7863b662809e095eb664526` until the verified candidate is promoted.
