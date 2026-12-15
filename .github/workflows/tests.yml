@@ -206,7 +206,21 @@ jobs:
         env:
           GSN_RPI_ROLE_ADMIN_URL: ${{ env.POSTGRES_ADMIN_TEST_DATABASE_URL }}
         run: |
-          python -m pytest -q gate3/test_recorded_product_inspection_roles.py
+          set +e
+          python -m pytest -vv gate3/test_recorded_product_inspection_roles.py --junitxml=role-rehearsal.xml
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            cat role-rehearsal.xml
+          fi
+          exit "$status"
+
+      - name: Upload role rehearsal diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: role-rehearsal-diagnostics
+          path: gmfn_backend/role-rehearsal.xml
+          if-no-files-found: error
 
       - name: Restore PostgreSQL concurrency test credential
         run: |
