@@ -7535,6 +7535,16 @@ export async function uploadShopWelcomeVoice(
   );
 }
 
+export async function uploadVaultWelcomeVoice(
+  shopId: number,
+  audio: File
+): Promise<ShopVoiceMetadata> {
+  return uploadShopVoice(
+    `/shop-voice/shops/${encodeURIComponent(String(shopId))}/vault-welcome`,
+    audio
+  );
+}
+
 export async function uploadShopUpdateVoice(
   entryId: number,
   audio: File
@@ -7590,6 +7600,23 @@ export async function fetchShopVoiceBlob(
       `/shop-voice/${scope}/${encodeURIComponent(String(attachmentId))}`
     ),
     { method: "GET", headers },
+    DEFAULT_MULTIPART_TIMEOUT_MS
+  );
+  if (!response.ok) {
+    throw new HttpStatusError(response.status, await parseError(response));
+  }
+  return response.blob();
+}
+
+export async function fetchVaultShopVoiceBlob(
+  token: string,
+  attachmentId: number
+): Promise<Blob> {
+  const response = await fetchWithTimeout(
+    buildUrl(
+      `/shop-voice/vault/${encodeURIComponent(String(token))}/${encodeURIComponent(String(attachmentId))}`
+    ),
+    { method: "GET", headers: { Accept: "audio/*" } },
     DEFAULT_MULTIPART_TIMEOUT_MS
   );
   if (!response.ok) {
@@ -11874,6 +11901,7 @@ export type VaultShopStatus = {
   active_links_count?: number;
   blocks?: VaultBlockItem[];
   orders?: any[];
+  voice?: ShopVoiceMetadata | null;
 };
 
 export type VaultShopAccessView = {
@@ -11909,6 +11937,7 @@ export type VaultShopAccessView = {
   transaction_continuation_expires_at?: string | null;
   purchase_access_token?: string | null;
   purchase_access_expires_at?: string | null;
+  voice?: ShopVoiceMetadata | null;
   raw?: any;
 };
 
@@ -12269,6 +12298,7 @@ function normalizeVaultAccessView(raw: any): VaultShopAccessView {
       vaultFirstTruthy(src?.purchase_access_token) || null,
     purchase_access_expires_at:
       vaultFirstTruthy(src?.purchase_access_expires_at) || null,
+    voice: src?.voice || null,
     raw: raw,
   };
 }

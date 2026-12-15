@@ -4118,7 +4118,7 @@ class ShopVoiceAttachment(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "parent_kind IN ('shop_welcome', 'shop_update', 'product')",
+            "parent_kind IN ('shop_welcome', 'vault_welcome', 'shop_update', 'product')",
             name="ck_shop_voice_parent_kind_v1",
         ),
         UniqueConstraint("parent_kind", "parent_id", name="uq_shop_voice_parent_v1"),

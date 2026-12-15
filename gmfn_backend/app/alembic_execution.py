@@ -178,6 +178,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
         "20261215_public_shop_media_lineage",
         "20261215_repair_commerce_taxonomy_schema",
         "20261215_repair_commerce_taxonomy_runtime_access",
+        "20261215_shop_vault_voice_introductions",
     }:
         application_role = _configured_application_role()
         if application_role == expected_role:
@@ -297,4 +298,3 @@ def run_migration_preflight(connection: Any, script_directory: Any) -> dict[str,
     finally:
         if preflight_started_transaction and connection.in_transaction():
             connection.rollback()
-

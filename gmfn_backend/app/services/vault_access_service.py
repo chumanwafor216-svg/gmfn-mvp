@@ -19,6 +19,7 @@ from app.services.vault_domain_service import (
     find_vault_block_for_product,
     log_vault_access,
 )
+from app.services.shop_voice_service import SHOP_VOICE_VAULT_WELCOME, shop_voice_payload
 
 FEATURE_VAULT_SLOT = "vault_slot"
 VISIBILITY_VAULT = "vault_private"
@@ -195,6 +196,19 @@ def get_vault_link_by_token(
     return query.first()
 
 
+def vault_access_allows_shop_voice(
+    db: Session,
+    *,
+    token: str,
+    shop_id: int,
+) -> bool:
+    link = get_vault_link_by_token(db, token=_safe_str(token))
+    if link is None or int(link.shop_id) != int(shop_id):
+        return False
+    shop = db.get(MarketplaceShop, int(shop_id))
+    return _link_status(db, link=link, shop=shop) == "active"
+
+
 def list_vault_links_for_shop(
     db: Session,
     *,
@@ -320,6 +334,7 @@ def _vault_products_for_link(
 
 def _vault_access_payload(
     *,
+    db: Session,
     link: VaultAccessLink,
     shop: Optional[MarketplaceShop],
     products: List[MarketplaceProduct],
@@ -332,6 +347,15 @@ def _vault_access_payload(
         "product_id": int(link.product_id),
         "block_id": int(link.block_id),
         "shop": _shop_payload(shop) if shop else None,
+        "voice": (
+            shop_voice_payload(
+                db,
+                parent_kind=SHOP_VOICE_VAULT_WELCOME,
+                parent_id=int(link.shop_id),
+            )
+            if shop
+            else None
+        ),
         "products": [_product_payload(product) for product in products],
         "restrictions": {
             "allow_download": bool(getattr(link, "allow_download", False)),
@@ -404,7 +428,7 @@ def resume_vault_transaction_access(
         link=link,
         buyer_user_id=int(buyer_user_id),
     )
-    result = _vault_access_payload(link=link, shop=shop, products=products)
+    result = _vault_access_payload(db=db, link=link, shop=shop, products=products)
     result.update(
         {
             "purchase_access_token": purchase_token,
@@ -736,7 +760,7 @@ def resolve_vault_access_view(
         token_type=VAULT_OPEN_CONTINUATION_TOKEN_TYPE,
         link=link,
     )
-    result = _vault_access_payload(link=link, shop=shop, products=products)
+    result = _vault_access_payload(db=db, link=link, shop=shop, products=products)
     result.update(
         {
             "transaction_continuation_token": continuation_token,

@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import ExplainToggle from "../components/ExplainToggle";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import SpotlightMediaFrame from "../components/SpotlightMediaFrame";
+import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import { StableButton, StableCtaLink } from "../components/StableButton";
 import {
   TrustPaperAuthorityStrip,
@@ -817,6 +818,28 @@ export default function ShopAccessPage() {
             </div>
           </details>
         </section>
+        {view?.voice?.voice_attachment_id ? (
+          <section style={{ ...pageCard("#FFFFFF"), order: 4 }} data-vault-merchant-introduction="true">
+            <div style={sectionLabel()}>
+              {shopAccessIconText("audio", "Merchant introduction", 22)}
+            </div>
+            <div style={{ marginTop: 10, ...helperText(), maxWidth: 860 }}>
+              Listen when convenient. Playback is protected by this Vault link and never starts automatically.
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <ShopVoiceNotePlayer
+                attachmentId={Number(view.voice.voice_attachment_id)}
+                durationSeconds={view.voice.voice_duration_seconds}
+                speakerName={view.voice.voice_speaker_name}
+                speakerGmfnId={view.voice.voice_speaker_gmfn_id}
+                shopName={view.shop_name}
+                vaultToken={token}
+                debugId="shop-access.vault-merchant-introduction.listen"
+                label="Vault merchant introduction"
+              />
+            </div>
+          </section>
+        ) : null}
         <section style={{ ...pageCard("#FFFFFF"), order: 1 }}>
           <div style={sectionLabel()}>
             {shopAccessIconText("shop", "Private products", 22)}

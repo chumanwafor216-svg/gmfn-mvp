@@ -16,6 +16,7 @@ PRODUCT_MEDIA_COLUMNS = (
     "media_enhancement_approved_at",
     "media_enhancement_reverted_at",
 )
+SHOP_VOICE_PARENT_CONSTRAINT = "ck_shop_voice_parent_kind_v1"
 
 
 def _quoted_role(role: str) -> str:
@@ -346,6 +347,70 @@ def prepare_product_media_lineage() -> None:
         engine.dispose()
 
 
+def prepare_vault_shop_voice_parent_kind() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name="shop_voice_attachments",
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.shop_voice_attachments "
+                    f"DROP CONSTRAINT IF EXISTS {SHOP_VOICE_PARENT_CONSTRAINT}"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.shop_voice_attachments "
+                    f"ADD CONSTRAINT {SHOP_VOICE_PARENT_CONSTRAINT} "
+                    "CHECK (parent_kind IN "
+                    "('shop_welcome', 'vault_welcome', 'shop_update', 'product'))"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
+def drop_vault_shop_voice_parent_kind() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name="shop_voice_attachments",
+            )
+            remaining = connection.execute(
+                sa.text(
+                    "SELECT 1 FROM public.shop_voice_attachments "
+                    "WHERE parent_kind = 'vault_welcome' LIMIT 1"
+                )
+            ).first()
+            if remaining is not None:
+                raise RuntimeError(
+                    "Cannot downgrade while Vault voice introductions exist"
+                )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.shop_voice_attachments "
+                    f"DROP CONSTRAINT IF EXISTS {SHOP_VOICE_PARENT_CONSTRAINT}"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.shop_voice_attachments "
+                    f"ADD CONSTRAINT {SHOP_VOICE_PARENT_CONSTRAINT} "
+                    "CHECK (parent_kind IN "
+                    "('shop_welcome', 'shop_update', 'product'))"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
 def prepare_taxonomy_parent_references(migration_role: str) -> None:
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", migration_role):
         raise RuntimeError("Taxonomy migration role is invalid")
@@ -389,4 +454,3 @@ def drop_product_media_lineage() -> None:
                 )
     finally:
         engine.dispose()
-
