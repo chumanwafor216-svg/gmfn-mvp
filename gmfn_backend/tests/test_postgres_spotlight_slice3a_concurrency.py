@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import os
 from concurrent.futures import ThreadPoolExecutor
@@ -69,9 +69,23 @@ def postgres_engine():
         "script_location",
         str(Path(__file__).resolve().parents[1] / "alembic"),
     )
-    with engine.begin() as connection:
-        config.attributes["connection"] = connection
-        command.upgrade(config, "head")
+    previous_database_url = os.environ.get("DATABASE_URL")
+    previous_expected_database = os.environ.get("GSN_MIGRATION_EXPECTED_DATABASE")
+    os.environ["DATABASE_URL"] = POSTGRES_URL
+    os.environ["GSN_MIGRATION_EXPECTED_DATABASE"] = database_name
+    try:
+        with engine.begin() as connection:
+            config.attributes["connection"] = connection
+            command.upgrade(config, "head")
+    finally:
+        if previous_database_url is None:
+            os.environ.pop("DATABASE_URL", None)
+        else:
+            os.environ["DATABASE_URL"] = previous_database_url
+        if previous_expected_database is None:
+            os.environ.pop("GSN_MIGRATION_EXPECTED_DATABASE", None)
+        else:
+            os.environ["GSN_MIGRATION_EXPECTED_DATABASE"] = previous_expected_database
     return engine
 
 
@@ -523,3 +537,4 @@ def test_postgres_remedy_retry_creates_one_restoration_and_obligation(
         assert int(obligations) == 1
         assert remedy.status == "applied"
         assert pipeline_credit_balance(db, account_id=account_id) == Decimal("2.00")
+
