@@ -451,6 +451,7 @@ def test_recorded_product_inspection_role_separation() -> None:
         runtime_url=application_url,
         migrator_url=migrator_url,
         target="head",
+        expected_current_revision="20261214_asp01_sources",
     )
     assert migrated.returncode == 0, migrated.stdout + migrated.stderr
     _assert_migration_contract(admin_url)
