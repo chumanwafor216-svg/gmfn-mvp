@@ -73,6 +73,7 @@ def upgrade() -> None:
                 f"GRANT USAGE, SELECT ON SEQUENCE public.{table_name}_id_seq TO {role}"
             )
         )
+    bind.execute(sa.text("RESET ROLE"))
 
 
 def downgrade() -> None:
