@@ -298,6 +298,8 @@ def test_anonymous_search_only_projects_eligible_publications(client, monkeypatc
     assert item["publication_id"] == "pd_visible"
     assert item["offer_name"] == "Mobile phone repair"
     assert item["categories"] == ["Phone repairs"]
+    assert item["listing_kind"] == "service"
+    assert item["taxonomy_concept_ids"] == [1]
     assert item["service_areas"] == ["Scotland, GB"]
     assert item["availability"] == "available"
     assert item["contact_available"] is False

@@ -322,9 +322,12 @@ function shopProductCommercialAction(product: ShopProduct): {
 } {
   const hasListedPrice =
     Boolean(firstMeaningful(product.priceText)) &&
-    product.priceText.toLowerCase() !== "price on request";
+    !/^price (on request|needs confirmation)$/i.test(product.priceText);
   if (product.listingKind === "service" || product.listingKind === "hybrid") {
     return { intentType: "request_quote", label: "Request service" };
+  }
+  if (product.listingKind === "unclassified") {
+    return { intentType: "request_quote", label: "Request quote" };
   }
   return hasListedPrice
     ? { intentType: "buy_now", label: "Buy now" }
@@ -847,11 +850,38 @@ function rowsOf<T = any>(input: any): T[] {
 }
 
 function moneyText(value: any, currency: any): string {
-  const amount = cleanText(value);
-  const unit = cleanText(currency || "NGN") || "NGN";
+  const rawAmount = cleanText(value);
+  const unit = (cleanText(currency || "NGN") || "NGN").toUpperCase();
 
-  if (!amount) return "Price on request";
-  return `${amount} ${unit}`.trim();
+  if (!rawAmount) return "Price on request";
+
+  const symbolCodes: Record<string, string> = {
+    "₦": "NGN",
+    "£": "GBP",
+    "$": "USD",
+    "€": "EUR",
+    "₵": "GHS",
+  };
+  const symbol = rawAmount.match(/^[₦£$€₵]/)?.[0] || "";
+  const symbolCode = symbol ? symbolCodes[symbol] : "";
+  const amountWithoutSymbol = rawAmount
+    .replace(/^[₦£$€₵]\s*/, "")
+    .replace(/\s+(NGN|GBP|USD|EUR|GHS)$/i, "")
+    .trim();
+
+  if (symbolCode && symbolCode !== unit) return "Price needs confirmation";
+
+  const numericAmount = Number(amountWithoutSymbol.replace(/,/g, ""));
+  if (/^[+-]?\d+(?:\.\d+)?$/.test(amountWithoutSymbol) && Number.isFinite(numericAmount)) {
+    const formattedAmount = numericAmount.toLocaleString(undefined, {
+      maximumFractionDigits: 2,
+    });
+    return symbolCode
+      ? `${symbol}${formattedAmount}`
+      : `${formattedAmount} ${unit}`;
+  }
+
+  return `${rawAmount} ${unit}`.trim();
 }
 
 function isCodeLikeProductName(value: string): boolean {
