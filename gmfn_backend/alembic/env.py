@@ -21,6 +21,11 @@ from app.alembic_execution import (
     migration_preflight_enabled,
     run_migration_preflight,
 )
+from app.alembic_guest_owner import (
+    prepare_existing_enquiry,
+    prepare_guest_messages,
+    prepare_guest_notifications,
+)
 
 
 # Alembic Config object
@@ -56,6 +61,13 @@ def _run_migration_preflight(connection) -> None:
             expected_database=preflight["database"],
             migration_role=preflight["current_user"],
         )
+        if preflight["pending_revision"] in {
+            "20261214_public_guest_continuity",
+            "20261214_public_guest_notifications",
+        }:
+            prepare_existing_enquiry()
+            prepare_guest_messages()
+            prepare_guest_notifications()
 
 
 def run_migrations_offline() -> None:
