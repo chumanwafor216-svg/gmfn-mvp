@@ -8601,8 +8601,6 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Verification: Shop gallery inventory, share/tag actions, Shop Diary Phase 1/2 audits, `git diff --check`, and frontend production build pass.
 - Local only: no commit, push, main promotion, or deployment performed for this refinement.
 
-<<<<<<< HEAD
-
 # Public Shop opened-product 120% focus proportion - 2026-11-24
 
 - Opening one visitor product makes only that card span the complete Products & Services shelf width. Closed paired cards remain unchanged.
@@ -8617,7 +8615,7 @@ under `docs/` or `docs/archive/`, then link that file here.
 - No matching score, candidate eligibility, route, permission, privacy, Shop destination or Protected Trade behavior changed.
 - Verification: frontend production build passed; DemandBox phone smoke passed at 360, 390 and 430 pixels with match text widths of 258, 288 and 328 pixels and panel heights of 526, 526 and 490 pixels; DemandBox front-package and marketplace lane audits passed; git diff --check passed.
 - The broad protected-button audit still reports unrelated baseline raw-input findings and missing backend files in the frontend-only sparse checkout; this correction did not weaken those checks.
-=======
+
 # Native Shop seller conversation handoff - 2026-11-24
 
 - Product-level Ask seller now creates or reuses one protected buyer-to-Shop-owner DemandBox thread and opens that private conversation directly instead of returning the buyer to a second matching step.
@@ -8625,7 +8623,6 @@ under `docs/` or `docs/archive/`, then link that file here.
 - The DemandBox response payload now carries the authorised recipient display identity so the buyer sees the actual seller rather than a generic member label; a sole thread opens automatically.
 - City was not invented: current Shop/product records expose marketplace/community context but no owner-published public city field. Exact residential location remains prohibited, and taxonomy-dependent locality remains outside this fix.
 - Verification: marketplace request module `22 passed`; DemandBox front-package audit passed; DemandBox phone smoke passed at 360px, 390px and 430px; Shop gallery inventory passed; frontend production build passed. The broad protected-button suite still reports pre-existing raw-action violations untouched by this diff.
->>>>>>> c61d6fc9 (Connect shop enquiries to seller conversations)
 
 # Shop media stability and ten-second looping - 2026-11-24
 
@@ -9920,3 +9917,13 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The rotated Render deploy hook and updated GitHub secret remain remediated; no credential value is recorded here.
 - Feature restrictions remain in force. Public discovery enablement, pilot restriction, merchant/listing allowlists and guest-retention activation are absent from the live service environment and therefore remain disabled by the fail-closed defaults. Web Push configuration keys are present. The safe Render environment audit does not expose values; external social publication was not activated and remains disabled under the existing configuration.
 - Controlled pilot blocker: genuine provider configuration is still required for phone verification/identity claiming, plus 3–5 consenting merchants and 6–10 approved listings. No pilot IDs, provider credentials or customer consent were invented. Deployment is complete; operational acceptance and pilot activation are not.
+## 2026-12-15 - Mentor and GSN Capabilities synchronisation release candidate
+
+- The retained Mentor registry is version `2026-12-15.1`; its capability-status metadata, resolver precedence corrections, restricted-feature navigation safeguards, guest-continuity boundaries, Shop Diary guidance, and external-publication refusal remain in the candidate.
+- The existing `GMFN_CAPABILITIES` registry remains the source for the GSN Capabilities presentation. The signed-in decision guide now states who benefits, which GSN tools cooperate, and the verified implemented/deployed/enabled/operational-acceptance state for each core capability. Authenticated shop and community DemandBox use remains distinct from restricted public discovery and guest continuity.
+- Mentor and Capabilities use consistent terminology and current production truth: ordinary identity, membership, records, trust evidence, documents, continuity, support, and bounded analytics are deployed; commercial public discovery and guest continuity remain restricted pending pilot/provider/physical acceptance; external social publication remains disabled.
+- The missing assistant marker was a stale audit expectation: `data-gsn-assistant-primary-paths='true'` already existed in the deployed component, while the audit incorrectly required double-quoted JSX. The audit now accepts either quote style without weakening the structural contract.
+- Browser reset/clear failures were traced to the existing shared `StableButton` 360 ms click debounce and a smoke that immediately reused the same control after reset/drag. The smoke now waits for live DOM reset state, panel visibility, and the existing debounce window; no product debounce or interaction behavior changed.
+- `docs/PROJECT_PROTOCOL.md` now requires the lightweight Mentor/Capabilities reconciliation, consistency check, and accurate availability status for every consequential functionality or availability release. This is a release-record check, not a parallel knowledge engine.
+- Candidate-level verification passed: repository preflight, capability mirror audit, global personal assistant audit, Mentor phone smoke, and frontend production build with 375 modules transformed. No backend deployment or database migration is included in this candidate.
+- Release boundary: isolated candidate branch `mentor-capabilities-release-20261215`, rebased onto latest remote main after production evidence commit `a62f063a`; production deployment, operational acceptance, and physical two-device acceptance remain separate gates; restricted features and external social publication remain disabled.
