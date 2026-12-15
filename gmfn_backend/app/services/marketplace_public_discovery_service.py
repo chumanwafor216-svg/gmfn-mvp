@@ -29,6 +29,9 @@ from app.services.marketplace_shop_privacy_service import (
 
 
 PUBLIC_DISCOVERY_ENV = "GSN_PUBLIC_MERCHANT_DISCOVERY_V1_ENABLED"
+PUBLIC_DISCOVERY_PILOT_RESTRICTION_ENV = "GSN_PUBLIC_DISCOVERY_PILOT_RESTRICTION_ENABLED"
+PUBLIC_DISCOVERY_PILOT_MERCHANT_IDS_ENV = "GSN_PUBLIC_DISCOVERY_PILOT_MERCHANT_IDS"
+PUBLIC_DISCOVERY_PILOT_LISTING_IDS_ENV = "GSN_PUBLIC_DISCOVERY_PILOT_LISTING_IDS"
 PUBLIC_DISCOVERY_AUTHORITY_VERSION = "public-discovery-v1"
 PUBLIC_DISCOVERY_NOTICE_VERSION = "legacy-confirmation-v1"
 PUBLIC_DISCOVERY_SCAN_LIMIT = 500
@@ -43,8 +46,63 @@ def public_discovery_enabled() -> bool:
     }
 
 
+def public_discovery_pilot_restriction_enabled() -> bool:
+    return str(os.getenv(PUBLIC_DISCOVERY_PILOT_RESTRICTION_ENV, "") or "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
+def _pilot_id_set(env_name: str) -> Optional[set[int]]:
+    raw_value = str(os.getenv(env_name, "") or "")
+    if not raw_value.strip():
+        return set()
+    values: set[int] = set()
+    for raw_id in raw_value.split(","):
+        normalized = raw_id.strip()
+        if not normalized or not normalized.isdigit() or int(normalized) <= 0:
+            return None
+        if int(normalized) in values:
+            return None
+        values.add(int(normalized))
+    return values
+
+
+def public_discovery_pilot_merchant_ids() -> set[int]:
+    return _pilot_id_set(PUBLIC_DISCOVERY_PILOT_MERCHANT_IDS_ENV) or set()
+
+
+def public_discovery_pilot_listing_ids() -> set[int]:
+    return _pilot_id_set(PUBLIC_DISCOVERY_PILOT_LISTING_IDS_ENV) or set()
+
+
+def public_discovery_pilot_scope_ready() -> bool:
+    if not public_discovery_pilot_restriction_enabled():
+        return False
+    merchants = _pilot_id_set(PUBLIC_DISCOVERY_PILOT_MERCHANT_IDS_ENV)
+    listings = _pilot_id_set(PUBLIC_DISCOVERY_PILOT_LISTING_IDS_ENV)
+    return bool(merchants and listings)
+
+
+def public_discovery_pilot_allows(*, merchant_id: int, listing_id: int) -> bool:
+    if not public_discovery_pilot_restriction_enabled():
+        return True
+    if not public_discovery_pilot_scope_ready():
+        return False
+    return (
+        int(merchant_id) in public_discovery_pilot_merchant_ids()
+        and int(listing_id) in public_discovery_pilot_listing_ids()
+    )
+
+
 def public_discovery_ready() -> bool:
-    return public_discovery_enabled() and marketplace_shop_privacy_authority_enabled()
+    return (
+        public_discovery_enabled()
+        and marketplace_shop_privacy_authority_enabled()
+        and public_discovery_pilot_scope_ready()
+    )
 
 
 def normalized_text(value: Any) -> str:

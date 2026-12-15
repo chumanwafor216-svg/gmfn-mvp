@@ -8,7 +8,12 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.db.notification_models import Notification, WebPushSubscription
+from app.db.models import MarketplacePublicDiscoveryEnquiry
+from app.db.notification_models import (
+    Notification,
+    PublicGuestWebPushSubscription,
+    WebPushSubscription,
+)
 
 try:  # pragma: no cover - exercised through monkeypatchable wrapper in tests
     from pywebpush import WebPushException, webpush
@@ -93,6 +98,170 @@ def _subscription_payload(row: WebPushSubscription) -> dict[str, Any]:
             "auth": row.auth,
         },
     }
+
+
+def _guest_subscription_payload(row: PublicGuestWebPushSubscription) -> dict[str, Any]:
+    return {
+        "endpoint": row.endpoint,
+        "keys": {
+            "p256dh": row.p256dh,
+            "auth": row.auth,
+        },
+    }
+
+
+def upsert_public_guest_web_push_subscription(
+    db: Session,
+    *,
+    enquiry_id: int,
+    guest_token_digest: str,
+    endpoint: str,
+    p256dh: str,
+    auth: str,
+    user_agent: str | None = None,
+    permission_state: str | None = None,
+) -> PublicGuestWebPushSubscription:
+    endpoint = _safe_str(endpoint)
+    p256dh = _safe_str(p256dh)
+    auth = _safe_str(auth)
+    guest_token_digest = _safe_str(guest_token_digest)
+    if not endpoint.startswith(("https://", "http://")):
+        raise ValueError("A valid push endpoint is required.")
+    if not p256dh or not auth or len(guest_token_digest) != 64:
+        raise ValueError("Push subscription keys are required.")
+
+    endpoint_hash = _endpoint_hash(endpoint)
+    row = (
+        db.query(PublicGuestWebPushSubscription)
+        .filter(PublicGuestWebPushSubscription.endpoint_hash == endpoint_hash)
+        .first()
+    )
+    values = {
+        "enquiry_id": int(enquiry_id),
+        "guest_token_digest": guest_token_digest,
+        "endpoint": endpoint,
+        "p256dh": p256dh,
+        "auth": auth,
+        "user_agent": _safe_str(user_agent)[:255] or None,
+        "permission_state": _safe_str(permission_state)[:24] or None,
+        "is_active": True,
+        "failure_count": 0,
+        "updated_at": _now_utc(),
+    }
+    if row is None:
+        row = PublicGuestWebPushSubscription(
+            endpoint_hash=endpoint_hash,
+            created_at=_now_utc(),
+            **values,
+        )
+        db.add(row)
+    else:
+        for key, value in values.items():
+            setattr(row, key, value)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def deactivate_public_guest_web_push_subscription(
+    db: Session,
+    *,
+    enquiry_id: int,
+    endpoint: str,
+) -> bool:
+    row = (
+        db.query(PublicGuestWebPushSubscription)
+        .filter(PublicGuestWebPushSubscription.enquiry_id == int(enquiry_id))
+        .filter(PublicGuestWebPushSubscription.endpoint_hash == _endpoint_hash(_safe_str(endpoint)))
+        .first()
+    )
+    if row is None:
+        return False
+    row.is_active = False
+    row.updated_at = _now_utc()
+    db.commit()
+    return True
+
+
+def revoke_public_guest_web_push_subscriptions(db: Session, *, enquiry_id: int) -> int:
+    changed = (
+        db.query(PublicGuestWebPushSubscription)
+        .filter(PublicGuestWebPushSubscription.enquiry_id == int(enquiry_id))
+        .filter(PublicGuestWebPushSubscription.is_active.is_(True))
+        .update({"is_active": False, "updated_at": _now_utc()}, synchronize_session=False)
+    )
+    if changed:
+        db.commit()
+    return int(changed or 0)
+
+
+def dispatch_web_push_for_guest_enquiry(
+    db: Session,
+    *,
+    enquiry_id: int,
+    message_id: int,
+) -> dict[str, Any]:
+    enquiry = db.get(MarketplacePublicDiscoveryEnquiry, int(enquiry_id))
+    now = _now_utc()
+    expires_at = enquiry.guest_token_expires_at if enquiry is not None else None
+    if expires_at is not None and expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if (
+        enquiry is None
+        or enquiry.claimed_user_id is not None
+        or enquiry.guest_token_revoked_at is not None
+        or expires_at is None
+        or expires_at <= now
+    ):
+        return {"attempted": 0, "sent": 0, "skipped": "guest_access_unavailable"}
+    status = web_push_runtime_status()
+    if not status["configured"]:
+        return {"attempted": 0, "sent": 0, "skipped": "web_push_not_configured"}
+    rows = (
+        db.query(PublicGuestWebPushSubscription)
+        .filter(PublicGuestWebPushSubscription.enquiry_id == int(enquiry_id))
+        .filter(PublicGuestWebPushSubscription.guest_token_digest == enquiry.guest_token_digest)
+        .filter(PublicGuestWebPushSubscription.is_active.is_(True))
+        .order_by(PublicGuestWebPushSubscription.id.asc())
+        .all()
+    )
+    if not rows:
+        return {"attempted": 0, "sent": 0, "skipped": "no_active_subscription"}
+
+    payload = {
+        "source": "gsn-web-push",
+        "notification_id": f"guest-reply:{enquiry.public_id}:{int(message_id)}",
+        "kind": "public_guest_reply",
+        "title": "Merchant replied on GSN",
+        "body": "A merchant replied to your GSN enquiry.",
+        "action_url": f"/guest-enquiry/{enquiry.public_id}",
+        "action_label": "Open enquiry",
+        "unread_count": 1,
+    }
+    attempted = 0
+    sent = 0
+    deactivated = 0
+    for row in rows:
+        attempted += 1
+        try:
+            _send_web_push_payload(
+                subscription_info=_guest_subscription_payload(row),
+                payload=payload,
+            )
+            row.last_success_at = now
+            row.updated_at = now
+            row.failure_count = 0
+            sent += 1
+        except Exception as exc:
+            row.last_failure_at = now
+            row.updated_at = now
+            row.failure_count = int(row.failure_count or 0) + 1
+            status_code = _web_push_exception_status(exc)
+            if status_code in {404, 410} or row.failure_count >= 5:
+                row.is_active = False
+                deactivated += 1
+    db.commit()
+    return {"attempted": attempted, "sent": sent, "deactivated": deactivated}
 
 
 def upsert_web_push_subscription(

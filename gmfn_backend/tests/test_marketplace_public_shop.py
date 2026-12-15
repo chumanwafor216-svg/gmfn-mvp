@@ -2352,6 +2352,10 @@ def test_spotlight_capacity_pilot_override_ignores_stale_force_off_env(monkeypat
 
 def test_public_shop_face_returns_saved_products_and_spotlight(client, monkeypatch, tmp_path):
     monkeypatch.setenv("GMFN_UPLOADS_DIR", str(tmp_path))
+    monkeypatch.setenv("GSN_PUBLIC_MERCHANT_DISCOVERY_V1_ENABLED", "true")
+    monkeypatch.setenv("GSN_PUBLIC_DISCOVERY_PILOT_RESTRICTION_ENABLED", "true")
+    monkeypatch.setenv("GSN_PUBLIC_DISCOVERY_PILOT_MERCHANT_IDS", "1")
+    monkeypatch.setenv("GSN_PUBLIC_DISCOVERY_PILOT_LISTING_IDS", "1")
     _ensure_marketplace_tables()
 
     image_url = _write_upload(tmp_path, "marketplace/images/shop-public.jpg")

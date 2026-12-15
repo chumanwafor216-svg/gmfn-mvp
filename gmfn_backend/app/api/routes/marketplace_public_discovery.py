@@ -5,7 +5,7 @@ import re
 import secrets
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
@@ -16,10 +16,15 @@ from app.db.database import get_db
 from app.db.models import (
     MarketplaceProduct,
     MarketplacePublicDiscoveryEnquiry,
+    MarketplacePublicDiscoveryGuestMessage,
     MarketplacePublicDiscoveryPublication,
     MarketplacePublicDiscoverySearchEvent,
+    MarketplaceRequest,
+    MarketplaceRequestActivity,
+    MarketplaceRequestResponse,
     MarketplaceShop,
     User,
+    utcnow,
 )
 from app.services.marketplace_public_discovery_service import (
     PUBLIC_DISCOVERY_AUTHORITY_VERSION,
@@ -29,6 +34,7 @@ from app.services.marketplace_public_discovery_service import (
     normalized_text,
     project_publication,
     public_discovery_enabled,
+    public_discovery_pilot_allows,
     public_discovery_ready,
     search_query_hash,
 )
@@ -37,8 +43,22 @@ from app.services.marketplace_shop_privacy_service import (
     marketplace_shop_privacy_authority_enabled,
     resolve_shop_privacy_decision,
 )
+from app.services.public_guest_continuity_service import (
+    guest_access_path,
+    issue_guest_access,
+    require_guest_enquiry,
+    rotate_guest_access,
+    token_digest,
+    user_contact_matches_guest_enquiry,
+)
 from app.services.notification_service import create_notification
-from app.services.web_push_service import dispatch_web_push_for_notification
+from app.services.web_push_service import (
+    deactivate_public_guest_web_push_subscription,
+    dispatch_web_push_for_guest_enquiry,
+    dispatch_web_push_for_notification,
+    revoke_public_guest_web_push_subscriptions,
+    upsert_public_guest_web_push_subscription,
+)
 from app.services.whatsapp_notification_service import enqueue_whatsapp_fallback_for_notification
 from app.services.public_rate_limit_service import RateLimitRule, check_rate_limit
 
@@ -82,6 +102,37 @@ class PublicDiscoveryGuestDemandInput(BaseModel):
     message: Optional[str] = Field(default=None, max_length=500)
 
 
+class PublicGuestMessageInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    client_message_id: str = Field(min_length=8, max_length=80)
+    text: str = Field(min_length=1, max_length=1500)
+
+
+class PublicGuestWebPushInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    endpoint: str = Field(min_length=8, max_length=2000)
+    p256dh: str = Field(min_length=8, max_length=500)
+    auth: str = Field(min_length=4, max_length=500)
+    permission_state: Optional[str] = Field(default=None, max_length=24)
+
+
+class PublicGuestWebPushUnsubscribeInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    endpoint: str = Field(min_length=8, max_length=2000)
+
+
+def _guest_message_out(message: MarketplacePublicDiscoveryGuestMessage) -> dict:
+    return {
+        "id": int(message.id),
+        "direction": str(message.direction),
+        "text": str(message.text),
+        "created_at": message.created_at.isoformat() if message.created_at else None,
+    }
+
+
 def _clean_enquiry_text(value: Optional[str]) -> str:
     return ' '.join(str(value or '').strip().split())
 
@@ -100,6 +151,7 @@ def _serialize_enquiry(enquiry: MarketplacePublicDiscoveryEnquiry) -> dict:
         'buyer_area': enquiry.buyer_area,
         'message': enquiry.message,
         'status': enquiry.status,
+        'conversation_request_id': enquiry.conversation_request_id,
         'created_at': enquiry.created_at.isoformat() if enquiry.created_at else None,
         'updated_at': enquiry.updated_at.isoformat() if enquiry.updated_at else None,
     }
@@ -121,6 +173,11 @@ def _eligible_publication_rows(db: Session) -> tuple[list[dict], int, bool, int,
     rows: list[dict] = []
     excluded_unavailable_count = 0
     for publication in publications:
+        if not public_discovery_pilot_allows(
+            merchant_id=int(publication.owner_user_id),
+            listing_id=int(publication.product_id),
+        ):
+            continue
         projection = project_publication(db, publication=publication)
         if projection.item is None:
             if projection.unavailable:
@@ -450,6 +507,10 @@ def owner_publication_preview(
                     and product.visibility_mode != "vault_private"
                     and privacy.shop_visible
                     and public_discovery_ready()
+                    and public_discovery_pilot_allows(
+                        merchant_id=int(current_user.id),
+                        listing_id=int(product.id),
+                    )
                 ),
             }
         )
@@ -520,6 +581,14 @@ def update_owner_publication(
             raise HTTPException(
                 status_code=409,
                 detail="Public discovery and shop privacy authorities must both be enabled.",
+            )
+        if not public_discovery_pilot_allows(
+            merchant_id=int(current_user.id),
+            listing_id=int(product.id),
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="This merchant or listing is not included in the active public pilot.",
             )
         if expires_at is not None and expires_at <= now:
             raise HTTPException(status_code=409, detail="Publication expiry must be in the future.")
@@ -624,6 +693,11 @@ def create_public_discovery_enquiry(
     projection = project_publication(db, publication=publication)
     if projection.item is None:
         raise HTTPException(status_code=409, detail="This public offer is no longer available.")
+    if not public_discovery_pilot_allows(
+        merchant_id=int(publication.owner_user_id),
+        listing_id=int(publication.product_id),
+    ):
+        raise HTTPException(status_code=404, detail="This public offer is no longer available.")
 
     buyer_name = _clean_enquiry_text(payload.buyer_name)
     buyer_contact = _clean_enquiry_text(payload.buyer_contact)
@@ -651,6 +725,7 @@ def create_public_discovery_enquiry(
         message=message,
         status="new",
     )
+    guest_token = issue_guest_access(enquiry)
     db.add(enquiry)
     notification = create_notification(
         db,
@@ -692,6 +767,8 @@ def create_public_discovery_enquiry(
             "offer_name": enquiry.offer_name_snapshot,
             "quantity": enquiry.quantity,
             "buyer_area": enquiry.buyer_area,
+            "guest_access_url": guest_access_path(enquiry.public_id, guest_token),
+            "guest_access_expires_at": enquiry.guest_token_expires_at.isoformat(),
         },
         status_code=201,
     )
@@ -753,6 +830,7 @@ def create_public_discovery_demand(
         )
 
     enquiries: list[MarketplacePublicDiscoveryEnquiry] = []
+    guest_access: list[dict[str, str]] = []
     notifications = []
     for row in candidates:
         publication = row["publication"]
@@ -776,8 +854,16 @@ def create_public_discovery_demand(
             ),
             status="new",
         )
+        guest_token = issue_guest_access(enquiry)
         db.add(enquiry)
         enquiries.append(enquiry)
+        guest_access.append(
+            {
+                "enquiry_id": enquiry.public_id,
+                "guest_access_url": guest_access_path(enquiry.public_id, guest_token),
+                "guest_access_expires_at": enquiry.guest_token_expires_at.isoformat(),
+            }
+        )
         notifications.append(
             create_notification(
                 db,
@@ -817,6 +903,7 @@ def create_public_discovery_demand(
             "recipient_shops": [enquiry.shop_name_snapshot for enquiry in enquiries],
             "query": query,
             "buyer_area": buyer_area,
+            "guest_access": guest_access,
         },
         status_code=201,
     )
@@ -844,5 +931,357 @@ def owner_public_discovery_enquiries(
         {
             "items": [_serialize_enquiry(item) for item in items],
             "count": len(items),
+        }
+    )
+
+
+@router.get("/guest/{public_id}")
+def get_public_guest_enquiry(
+    public_id: str,
+    x_gsn_guest_token: str = Header(default="", alias="X-GSN-Guest-Token"),
+    db: Session = Depends(get_db),
+):
+    enquiry = require_guest_enquiry(
+        db,
+        public_id=public_id,
+        token=x_gsn_guest_token,
+    )
+    if enquiry.status == "new":
+        enquiry.status = "opened"
+        db.commit()
+    messages = (
+        db.query(MarketplacePublicDiscoveryGuestMessage)
+        .filter(MarketplacePublicDiscoveryGuestMessage.enquiry_id == int(enquiry.id))
+        .order_by(
+            MarketplacePublicDiscoveryGuestMessage.created_at.asc(),
+            MarketplacePublicDiscoveryGuestMessage.id.asc(),
+        )
+        .all()
+    )
+    return _no_store(
+        {
+            "enquiry_id": enquiry.public_id,
+            "shop_name": enquiry.shop_name_snapshot,
+            "offer_name": enquiry.offer_name_snapshot,
+            "quantity": enquiry.quantity,
+            "buyer_area": enquiry.buyer_area,
+            "message": enquiry.message,
+            "status": enquiry.status,
+            "claimed": enquiry.conversation_request_id is not None,
+            "guest_access_expires_at": (
+                enquiry.guest_token_expires_at.isoformat()
+                if enquiry.guest_token_expires_at
+                else None
+            ),
+            "messages": [_guest_message_out(item) for item in messages],
+        }
+    )
+
+
+@router.post("/guest/{public_id}/renew")
+def renew_public_guest_enquiry_access(
+    public_id: str,
+    request: Request,
+    x_gsn_guest_token: str = Header(default="", alias="X-GSN-Guest-Token"),
+    db: Session = Depends(get_db),
+):
+    enquiry = require_guest_enquiry(
+        db,
+        public_id=public_id,
+        token=x_gsn_guest_token,
+    )
+    if enquiry.conversation_request_id is not None:
+        raise HTTPException(status_code=409, detail="This enquiry has moved into protected GSN chat.")
+    ip = client_ip(dict(request.headers), request.client.host if request.client else "unknown")
+    if not check_rate_limit(
+        bucket="public_guest_access_renewal",
+        key=f"{ip}:{enquiry.public_id}",
+        rule=RateLimitRule(window_seconds=3600, max_requests=5),
+    ):
+        raise HTTPException(status_code=429, detail="Too many access renewals. Please try again later.")
+    token = rotate_guest_access(enquiry, db=db)
+    db.commit()
+    return _no_store(
+        {
+            "status": "renewed",
+            "enquiry_id": enquiry.public_id,
+            "guest_access_url": guest_access_path(enquiry.public_id, token),
+            "guest_access_expires_at": enquiry.guest_token_expires_at.isoformat(),
+        }
+    )
+
+
+@router.post("/guest/{public_id}/recover")
+def recover_public_guest_enquiry_access(
+    public_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    enquiry = (
+        db.query(MarketplacePublicDiscoveryEnquiry)
+        .filter(
+            MarketplacePublicDiscoveryEnquiry.public_id == str(public_id or "").strip(),
+            MarketplacePublicDiscoveryEnquiry.claimed_user_id.is_(None),
+            MarketplacePublicDiscoveryEnquiry.conversation_request_id.is_(None),
+        )
+        .first()
+    )
+    if enquiry is None or not user_contact_matches_guest_enquiry(current_user, enquiry):
+        raise HTTPException(status_code=404, detail="Guest enquiry recovery is not available.")
+    token = issue_guest_access(enquiry, db=db)
+    db.commit()
+    return _no_store(
+        {
+            "status": "recovered",
+            "enquiry_id": enquiry.public_id,
+            "guest_access_url": guest_access_path(enquiry.public_id, token),
+            "guest_access_expires_at": enquiry.guest_token_expires_at.isoformat(),
+        }
+    )
+
+
+@router.post("/guest/{public_id}/messages", status_code=201)
+def create_public_guest_message(
+    payload: PublicGuestMessageInput,
+    public_id: str,
+    request: Request,
+    x_gsn_guest_token: str = Header(default="", alias="X-GSN-Guest-Token"),
+    db: Session = Depends(get_db),
+):
+    enquiry = require_guest_enquiry(
+        db,
+        public_id=public_id,
+        token=x_gsn_guest_token,
+    )
+    if enquiry.conversation_request_id is not None:
+        raise HTTPException(status_code=409, detail="This enquiry has moved into protected GSN chat.")
+    ip = client_ip(dict(request.headers), request.client.host if request.client else "unknown")
+    if not check_rate_limit(
+        bucket="public_guest_message",
+        key=f"{ip}:{enquiry.public_id}",
+        rule=RateLimitRule(window_seconds=600, max_requests=20),
+    ):
+        raise HTTPException(status_code=429, detail="Too many messages. Please try again later.")
+    existing = (
+        db.query(MarketplacePublicDiscoveryGuestMessage)
+        .filter(
+            MarketplacePublicDiscoveryGuestMessage.enquiry_id == int(enquiry.id),
+            MarketplacePublicDiscoveryGuestMessage.client_message_id == payload.client_message_id,
+        )
+        .first()
+    )
+    if existing:
+        return _no_store(_guest_message_out(existing), status_code=200)
+    message = MarketplacePublicDiscoveryGuestMessage(
+        enquiry_id=int(enquiry.id),
+        author_user_id=None,
+        direction="guest",
+        client_message_id=payload.client_message_id,
+        text=_clean_enquiry_text(payload.text),
+    )
+    if not message.text:
+        raise HTTPException(status_code=422, detail="Message text is required.")
+    db.add(message)
+    if enquiry.status == "new":
+        enquiry.status = "opened"
+    db.commit()
+    db.refresh(message)
+    return _no_store(_guest_message_out(message), status_code=201)
+
+
+@router.post("/guest/{public_id}/notifications/web-push")
+def register_public_guest_web_push(
+    payload: PublicGuestWebPushInput,
+    public_id: str,
+    request: Request,
+    x_gsn_guest_token: str = Header(default="", alias="X-GSN-Guest-Token"),
+    db: Session = Depends(get_db),
+):
+    enquiry = require_guest_enquiry(db, public_id=public_id, token=x_gsn_guest_token)
+    ip = client_ip(dict(request.headers), request.client.host if request.client else "unknown")
+    if not check_rate_limit(
+        bucket="public_guest_web_push_registration",
+        key=f"{ip}:{enquiry.public_id}",
+        rule=RateLimitRule(window_seconds=3600, max_requests=5),
+    ):
+        raise HTTPException(status_code=429, detail="Too many notification registrations. Please try again later.")
+    try:
+        row = upsert_public_guest_web_push_subscription(
+            db,
+            enquiry_id=int(enquiry.id),
+            guest_token_digest=token_digest(x_gsn_guest_token),
+            endpoint=payload.endpoint,
+            p256dh=payload.p256dh,
+            auth=payload.auth,
+            user_agent=request.headers.get("user-agent"),
+            permission_state=payload.permission_state,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return _no_store(
+        {
+            "ok": True,
+            "subscription_id": int(row.id),
+            "message": "This browser is registered for private enquiry reply notifications.",
+        }
+    )
+
+
+@router.delete("/guest/{public_id}/notifications/web-push")
+def unregister_public_guest_web_push(
+    payload: PublicGuestWebPushUnsubscribeInput,
+    public_id: str,
+    x_gsn_guest_token: str = Header(default="", alias="X-GSN-Guest-Token"),
+    db: Session = Depends(get_db),
+):
+    enquiry = require_guest_enquiry(db, public_id=public_id, token=x_gsn_guest_token)
+    removed = deactivate_public_guest_web_push_subscription(
+        db,
+        enquiry_id=int(enquiry.id),
+        endpoint=payload.endpoint,
+    )
+    return _no_store({"ok": True, "removed": bool(removed)})
+
+
+@router.post("/owner/enquiries/{public_id}/messages", status_code=201)
+def create_owner_public_guest_message(
+    payload: PublicGuestMessageInput,
+    public_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    enquiry = (
+        db.query(MarketplacePublicDiscoveryEnquiry)
+        .filter(
+            MarketplacePublicDiscoveryEnquiry.public_id == str(public_id or "").strip(),
+            MarketplacePublicDiscoveryEnquiry.seller_user_id == int(current_user.id),
+        )
+        .first()
+    )
+    if enquiry is None:
+        raise HTTPException(status_code=404, detail="Public enquiry not found.")
+    if enquiry.conversation_request_id is not None:
+        raise HTTPException(status_code=409, detail="This enquiry has moved into protected GSN chat.")
+    existing = (
+        db.query(MarketplacePublicDiscoveryGuestMessage)
+        .filter(
+            MarketplacePublicDiscoveryGuestMessage.enquiry_id == int(enquiry.id),
+            MarketplacePublicDiscoveryGuestMessage.client_message_id == payload.client_message_id,
+        )
+        .first()
+    )
+    if existing:
+        return _no_store(_guest_message_out(existing), status_code=200)
+    message = MarketplacePublicDiscoveryGuestMessage(
+        enquiry_id=int(enquiry.id),
+        author_user_id=int(current_user.id),
+        direction="merchant",
+        client_message_id=payload.client_message_id,
+        text=_clean_enquiry_text(payload.text),
+    )
+    if not message.text:
+        raise HTTPException(status_code=422, detail="Message text is required.")
+    db.add(message)
+    enquiry.status = "replied"
+    db.commit()
+    db.refresh(message)
+    try:
+        dispatch_web_push_for_guest_enquiry(
+            db,
+            enquiry_id=int(enquiry.id),
+            message_id=int(message.id),
+        )
+    except Exception:
+        pass
+    return _no_store(_guest_message_out(message), status_code=201)
+
+
+@router.post("/guest/{public_id}/claim")
+def claim_public_guest_enquiry(
+    public_id: str,
+    x_gsn_guest_token: str = Header(default="", alias="X-GSN-Guest-Token"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    enquiry = require_guest_enquiry(
+        db,
+        public_id=public_id,
+        token=x_gsn_guest_token,
+    )
+    if enquiry.claimed_user_id is not None or enquiry.conversation_request_id is not None:
+        raise HTTPException(status_code=409, detail="This enquiry has already been claimed.")
+    if not user_contact_matches_guest_enquiry(current_user, enquiry):
+        raise HTTPException(
+            status_code=403,
+            detail="Sign in with an account whose verified phone matches the enquiry contact before claiming it.",
+        )
+    seller_id = int(enquiry.seller_user_id or 0)
+    seller = db.get(User, seller_id)
+    if seller is None or seller_id == int(current_user.id):
+        raise HTTPException(status_code=409, detail="This merchant conversation is no longer available.")
+
+    messages = (
+        db.query(MarketplacePublicDiscoveryGuestMessage)
+        .filter(MarketplacePublicDiscoveryGuestMessage.enquiry_id == int(enquiry.id))
+        .order_by(
+            MarketplacePublicDiscoveryGuestMessage.created_at.asc(),
+            MarketplacePublicDiscoveryGuestMessage.id.asc(),
+        )
+        .all()
+    )
+    product = db.get(MarketplaceProduct, int(enquiry.product_id or 0))
+    conversation = MarketplaceRequest(
+        clan_id=getattr(product, "clan_id", None),
+        user_id=int(current_user.id),
+        client_request_id=f"public-enquiry:{enquiry.public_id}",
+        conversation_kind="general_chat",
+        direct_recipient_user_id=seller_id,
+        direct_status=("accepted" if any(item.direction == "merchant" for item in messages) else "pending"),
+        title=f"Enquiry: {enquiry.offer_name_snapshot}",
+        description=(
+            f"Public enquiry for {enquiry.offer_name_snapshot}. "
+            f"Quantity: {enquiry.quantity}. Area: {enquiry.buyer_area}."
+        ),
+        category="public_discovery",
+        urgency="low",
+        status="open",
+        created_at=utcnow(),
+    )
+    db.add(conversation)
+    db.flush()
+    db.add(
+        MarketplaceRequestActivity(
+            marketplace_request_id=int(conversation.id),
+            actor_user_id=int(current_user.id),
+            event_type="public_guest_enquiry_claimed",
+            detail="Public guest enquiry claimed into protected GSN chat.",
+        )
+    )
+    for message in messages:
+        author_id = int(current_user.id) if message.direction == "guest" else seller_id
+        recipient_id = seller_id if message.direction == "guest" else int(current_user.id)
+        db.add(
+            MarketplaceRequestResponse(
+                marketplace_request_id=int(conversation.id),
+                author_user_id=author_id,
+                recipient_user_id=recipient_id,
+                client_response_id=f"guest-continuity:{enquiry.public_id}:{int(message.id)}",
+                text=message.text,
+                delivered_at=utcnow(),
+            )
+        )
+    enquiry.claimed_user_id = int(current_user.id)
+    enquiry.claimed_at = utcnow()
+    enquiry.conversation_request_id = int(conversation.id)
+    enquiry.guest_token_revoked_at = utcnow()
+    enquiry.status = "replied" if any(item.direction == "merchant" for item in messages) else "opened"
+    revoke_public_guest_web_push_subscriptions(db, enquiry_id=int(enquiry.id))
+    db.commit()
+    return _no_store(
+        {
+            "status": "claimed",
+            "enquiry_id": enquiry.public_id,
+            "conversation_request_id": int(conversation.id),
+            "conversation_path": f"/app/chat?chat_id={int(conversation.id)}",
         }
     )

@@ -44,6 +44,7 @@ No bottom navigation on these screens.
 
 1. ShopAccessPage (`/vault/:token`; bearer-link Vault content access that consumes an allowed view before rendering private content, then may preserve one exact product request through sign-in for explicit confirmation into the existing private Demand Box transaction)
 2. PublicMerchantDiscoveryPage (`/discover`; anonymous, privacy-filtered search of only owner-confirmed public product publications; no community membership, private evidence, exact location, or private contact disclosure)
+3. PublicGuestEnquiryPage (`/guest-enquiry/:publicId#token=...`; short-lived enquiry-scoped browser continuation for guest text replies and authenticated claim into the existing private chat; no anonymous DemandBox or Protected Sales access)
 
 ## Authenticated Screens
 

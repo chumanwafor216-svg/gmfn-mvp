@@ -240,8 +240,13 @@ function assertNotContains(file, pattern, message) {
   ],
   [
     "src/pages/ShopGalleryPage.tsx",
-    /preparePublicShopSharePosterFile[\s\S]*fetch\(sourceUrl[\s\S]*createImageBitmap[\s\S]*canvas\.toBlob[\s\S]*publicShopShareCaption[\s\S]*Open Shop: \$\{absoluteShopLink\}[\s\S]*statusLink: absoluteShopLink[\s\S]*mediaKind: "image"[\s\S]*label: "Share shop picture"[\s\S]*nativeFileShare=\{publicShopNativeFileShare\}/,
-    "Ordinary Public Shop Share must prefer the approved static storefront as a native image attachment with one clean shop caption.",
+    /const publicShopShareCaption = \[[\s\S]*Open Shop: \$\{absoluteShopLink\}[\s\S]*statusLink: absoluteShopLink[\s\S]*mediaKind: "image"[\s\S]*label: "Share shop picture"[\s\S]*nativeFileShare=\{publicShopNativeFileShare\}/,
+    "Ordinary Public Shop Share must carry one clean shop caption and the approved static storefront attachment.",
+  ],
+  [
+    "src/lib/publicShopShare.ts",
+    /export async function preparePublicShopSharePosterFile[\s\S]*fetch\(sourceUrl[\s\S]*createImageBitmap[\s\S]*canvas\.toBlob[\s\S]*return new File/,
+    "Ordinary Public Shop Share must prepare the approved static storefront as a native image attachment.",
   ],
   [
     "src/pages/ShopGalleryPage.tsx",

@@ -1,6 +1,9 @@
 import {
+  getPublicWebPushStatus,
   getWebPushStatus,
+  registerPublicGuestWebPushSubscription,
   registerWebPushSubscription,
+  unregisterPublicGuestWebPushSubscription,
   unregisterWebPushSubscription,
 } from "./api";
 
@@ -103,6 +106,83 @@ export async function syncGsnWebPushSubscription(options: {
       status: "failed",
       message: String(err?.message || "Web Push registration failed."),
     };
+  }
+}
+
+export async function syncPublicGuestWebPushSubscription(options: {
+  publicId: string;
+  guestToken: string;
+  requestPermission?: boolean;
+}): Promise<WebPushSyncResult> {
+  if (!isBrowser()) return { ok: false, status: "unsupported" };
+  if (!options.publicId || !options.guestToken) return { ok: false, status: "failed" };
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    return { ok: false, status: "unsupported" };
+  }
+  if (!("Notification" in window)) {
+    return { ok: false, status: "unsupported" };
+  }
+
+  let permission = Notification.permission;
+  if (permission === "default" && options.requestPermission) {
+    permission = await Notification.requestPermission().catch(() => "denied");
+  }
+  if (permission === "denied") return { ok: false, status: "permission-denied" };
+  if (permission !== "granted") return { ok: false, status: "permission-default" };
+
+  const status = await getPublicWebPushStatus().catch(() => null);
+  const publicKey = String(status?.public_key || "").trim();
+  if (!status?.configured || !publicKey) {
+    return { ok: false, status: "not-configured" };
+  }
+
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToArrayBuffer(publicKey),
+      });
+    }
+    const payload = subscriptionPayload(subscription);
+    if (!payload) return { ok: false, status: "failed" };
+    await registerPublicGuestWebPushSubscription(
+      options.publicId,
+      options.guestToken,
+      {
+        endpoint: payload.endpoint,
+        p256dh: payload.keys.p256dh,
+        auth: payload.keys.auth,
+        permission_state: payload.permission_state,
+      }
+    );
+    return { ok: true, status: "registered" };
+  } catch (err: any) {
+    return {
+      ok: false,
+      status: "failed",
+      message: String(err?.message || "Guest Web Push registration failed."),
+    };
+  }
+}
+
+export async function unregisterPublicGuestWebPushSubscriptionForCurrentBrowser(
+  publicId: string,
+  guestToken: string
+): Promise<boolean> {
+  if (!isBrowser()) return false;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    if (!subscription) return false;
+    await unregisterPublicGuestWebPushSubscription(publicId, guestToken, {
+      endpoint: subscription.endpoint,
+    }).catch(() => null);
+    return true;
+  } catch {
+    return false;
   }
 }
 

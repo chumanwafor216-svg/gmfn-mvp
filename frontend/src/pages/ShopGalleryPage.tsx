@@ -4401,6 +4401,12 @@ export default function ShopGalleryPage() {
   );
   const spotlightIsGsnHouse =
     safeStr(miniSpotlight?.campaignSourceKind).toLowerCase() === "gsn_house";
+  const spotlightSourceShopWhatsApp = normalizeWhatsAppRecipient(
+    miniSpotlightView.sourceShopWhatsApp
+  );
+  const spotlightAdvertiserCallUrl = buildPhoneCallUrl(
+    miniSpotlightView.advertiserContactPhone
+  );
   const spotlightHasShopNowOwner = Boolean(
     miniSpotlight?.id && miniSpotlight?.authorGmfnId
   );
@@ -4443,6 +4449,12 @@ export default function ShopGalleryPage() {
       };
     }
     if (spotlightIsGsnHouse) {
+      if (spotlightAdvertiserCallUrl) {
+        return {
+          kind: "contact_advertiser" as const,
+          label: "Contact advertiser",
+        };
+      }
       if (spotlightHasShopNowOwner) {
         return { kind: "shop_now" as const, label: "Shop now" };
       }
@@ -4457,9 +4469,11 @@ export default function ShopGalleryPage() {
     return { kind: "unavailable" as const, label: "Advert details only" };
   }, [
     miniSpotlight,
+    spotlightAdvertiserCallUrl,
     spotlightHasShopNowOwner,
     spotlightIsGsnHouse,
     spotlightProductLinked,
+    spotlightSourceShopWhatsApp,
     spotlightSourceShopId,
   ]);
   const spotlightPrimaryActionLabel = spotlightOwnershipPending
@@ -5421,6 +5435,7 @@ export default function ShopGalleryPage() {
             }
             spotlightQualifiedKeysRef.current.add(presentationKey);
             recordAcceptedAttention();
+            spotlightNextEmptyUntilRef.current = 0;
             if (communitySpotlightsRef.current.length <= 1) {
               void requestNextCanonicalSpotlight();
             }
@@ -5437,6 +5452,7 @@ export default function ShopGalleryPage() {
 
       spotlightQualifiedKeysRef.current.add(presentationKey);
       recordAcceptedAttention();
+      spotlightNextEmptyUntilRef.current = 0;
     }
 
     function evaluateQualification() {
@@ -7483,6 +7499,12 @@ export default function ShopGalleryPage() {
     }
     if (spotlightCommercialAction.kind === "shop_now") {
       void openSpotlightShopNow();
+      return;
+    }
+    if (spotlightCommercialAction.kind === "contact_advertiser") {
+      if (typeof window !== "undefined") {
+        window.location.assign(spotlightAdvertiserCallUrl);
+      }
       return;
     }
     if (spotlightCommercialAction.kind === "unavailable") {

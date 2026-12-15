@@ -5,6 +5,7 @@ import { StableButton } from "../components/StableButton";
 import {
   getPublicDiscoveryOwnerEnquiries,
   getPublicDiscoveryOwnerPreview,
+  sendPublicDiscoveryOwnerMessage,
   updatePublicDiscoveryPublication,
 } from "../lib/api";
 import {
@@ -31,6 +32,8 @@ export default function PublicDiscoveryControlPage() {
   const [success, setSuccess] = useState("");
   const [expiryByProduct, setExpiryByProduct] = useState<Record<number, string>>({});
   const [enquiries, setEnquiries] = useState<any[]>([]);
+  const [replyByEnquiry, setReplyByEnquiry] = useState<Record<string, string>>({});
+  const [replyBusyId, setReplyBusyId] = useState<string | null>(null);
   const [searchParams] = useSearchParams();
   const highlightedEnquiryId = searchParams.get("enquiry_id") || "";
 
@@ -116,6 +119,27 @@ export default function PublicDiscoveryControlPage() {
       setError(errorMessage(caught));
     } finally {
       setBusyProductId(null);
+    }
+  }
+
+  async function sendGuestReply(enquiryId: string) {
+    const text = String(replyByEnquiry[enquiryId] || "").trim();
+    if (!text) return;
+    setReplyBusyId(enquiryId);
+    setError("");
+    setSuccess("");
+    try {
+      await sendPublicDiscoveryOwnerMessage(enquiryId, {
+        client_message_id: `merchant-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        text,
+      });
+      setReplyByEnquiry((current) => ({ ...current, [enquiryId]: "" }));
+      setSuccess("Reply saved. The buyer can read it through their private enquiry link.");
+      await load();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setReplyBusyId(null);
     }
   }
 
@@ -220,6 +244,30 @@ export default function PublicDiscoveryControlPage() {
                     {enquiry.quantity} · {enquiry.buyer_area}
                   </div>
                   {enquiry.message ? <div style={{ color: gmfnBrand.colors.inkSoft }}>{enquiry.message}</div> : null}
+                  {!enquiry.conversation_request_id ? (
+                    <div style={{ display: "grid", gap: 7, marginTop: 6, paddingTop: 8, borderTop: `1px solid ${gmfnBrand.colors.line}` }}>
+                      <label style={{ color: gmfnBrand.colors.inkSoft, fontWeight: 800, fontSize: 12 }}>
+                        Reply inside GSN (buyer can read this without installing the app)
+                        <textarea
+                          value={replyByEnquiry[enquiry.enquiry_id] || ""}
+                          onChange={(event) => setReplyByEnquiry((current) => ({ ...current, [enquiry.enquiry_id]: event.target.value }))}
+                          rows={3}
+                          maxLength={1500}
+                          style={{ ...entryFieldStyle, marginTop: 5, resize: "vertical" }}
+                          placeholder="Confirm availability, timing, or the next safe step."
+                        />
+                      </label>
+                      <StableButton
+                        type="button"
+                        kind="primary"
+                        busy={replyBusyId === enquiry.enquiry_id}
+                        disabled={replyBusyId !== null || !String(replyByEnquiry[enquiry.enquiry_id] || "").trim()}
+                        onClick={() => void sendGuestReply(enquiry.enquiry_id)}
+                      >
+                        Send GSN reply
+                      </StableButton>
+                    </div>
+                  ) : null}
                   {whatsappUrl || phoneUrl ? (
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 4 }}>
                       {whatsappUrl ? (
