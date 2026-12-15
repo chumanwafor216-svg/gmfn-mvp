@@ -50,6 +50,7 @@ OWNER_MEDIATED_SHOP_REVISIONS = frozenset(
     {
         "20261215_public_shop_media_lineage",
         "20261215_repair_commerce_taxonomy_schema",
+        "20261215_repair_commerce_taxonomy_runtime_access",
     }
 )
 
