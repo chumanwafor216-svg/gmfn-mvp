@@ -20,6 +20,9 @@ PARENT_TABLES = (
     "protected_trade_records",
     "users",
 )
+OWNER_CONTROLLED_EXISTING_TABLES = (
+    "marketplace_public_discovery_enquiries",
+)
 RPI_TABLES = {
     "recorded_product_inspections": {"SELECT", "INSERT", "UPDATE"},
     "recorded_product_inspection_events": {"SELECT", "INSERT"},
@@ -177,17 +180,18 @@ def _run_alembic(
 
 def _prepare_parent_ownership_and_references(admin_url: URL) -> None:
     with psycopg.connect(_psycopg_dsn(admin_url), autocommit=True) as connection:
-        for table_name in PARENT_TABLES:
+        for table_name in (*PARENT_TABLES, *OWNER_CONTROLLED_EXISTING_TABLES):
             connection.execute(
                 sql.SQL("ALTER TABLE public.{} OWNER TO gmfn").format(
                     sql.Identifier(table_name)
                 )
             )
-            connection.execute(
-                sql.SQL("GRANT REFERENCES ON TABLE public.{} TO gsn_migrator").format(
-                    sql.Identifier(table_name)
+            if table_name in PARENT_TABLES:
+                connection.execute(
+                    sql.SQL("GRANT REFERENCES ON TABLE public.{} TO gsn_migrator").format(
+                        sql.Identifier(table_name)
+                    )
                 )
-            )
 
 
 def _seed_parent_rows(application_url: URL) -> None:
@@ -326,6 +330,7 @@ def _assert_migration_contract(admin_url: URL) -> None:
                 JOIN pg_namespace n ON n.oid = c.relnamespace
                 WHERE n.nspname = 'public'
                   AND c.relname IN (
+                      'marketplace_public_discovery_enquiries',
                       'recorded_product_inspections',
                       'recorded_product_inspection_events',
                       'social_oauth_sessions',
@@ -341,11 +346,21 @@ def _assert_migration_contract(admin_url: URL) -> None:
             )
         }
         assert owners == {
+            "marketplace_public_discovery_enquiries": "gmfn",
             "recorded_product_inspections": "gsn_taxonomy_owner",
             "recorded_product_inspection_events": "gsn_taxonomy_owner",
             **{table_name: "gsn_migrator" for table_name in SOCIAL_TABLES},
             **{table_name: "gsn_migrator" for table_name in GUEST_TABLE_PRIVILEGES},
         }
+        assert not connection.execute(
+            """
+            SELECT has_table_privilege(
+                'gsn_migrator',
+                'public.marketplace_public_discovery_enquiries',
+                'REFERENCES'
+            )
+            """
+        ).fetchone()[0]
 
         for table_name, privileges in SOCIAL_TABLE_PRIVILEGES.items():
             assert connection.execute(
