@@ -175,6 +175,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
     if expected_head in {
         "20261214_public_guest_notifications",
         "20261215_public_shop_media_lineage",
+        "20261215_repair_commerce_taxonomy_schema",
     }:
         application_role = _configured_application_role()
         if application_role == expected_role:
