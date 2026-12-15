@@ -139,6 +139,46 @@ assertContains(
   "The capability count must remain derived from the registry, not hardcoded."
 );
 
+for (const value of [
+  "GMFN_CAPABILITY_RELEASE_STATES",
+  'enabled: "restricted"',
+  'operationalAcceptance: "not-accepted"',
+  "public discovery and the commercial pilot remain restricted",
+  "public guest continuity is restricted",
+]) {
+  assertTextIncludes(
+    "frontend/src/lib/gmfnCapabilities.ts",
+    value,
+    "The shared capability registry must disclose current release restrictions without presenting pilot functionality as generally available."
+  );
+}
+
+for (const value of [
+  "Current status:",
+  "Who benefits",
+  "Which GSN tools cooperate",
+]) {
+  assertTextIncludes(
+    "frontend/src/pages/MyGMFNAndIPage.tsx",
+    value,
+    "The GSN Capabilities presentation must explain audience, cooperating tools, and current availability."
+  );
+}
+
+for (const value of [
+  "public-discovery",
+  "guest-identity-claiming",
+  "guest-reply-notifications",
+  "private-demand-privacy",
+  "external-social-publication",
+]) {
+  assertTextIncludes(
+    "frontend/src/components/GsnMentorPublicRegistry.ts",
+    value,
+    "Mentor and the GSN Capabilities release boundary must retain the same restricted-feature vocabulary."
+  );
+}
+
 assertContains(
   "frontend/src/lib/gmfnCapabilities.ts",
   /Recognised Community Identity[\s\S]*?Governed Membership and Roles[\s\S]*?Invite and QR Entry[\s\S]*?Continuity, Handover and Institutional Memory[\s\S]*?safeStr\(capability\.decisionGuideLine\)/,

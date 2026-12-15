@@ -10,6 +10,14 @@ export type GmfnCapabilityCategory =
 
 export type GmfnCapabilityTone = "calm" | "focus" | "alert" | "spotlight";
 
+export type GmfnCapabilityReleaseState = {
+  implemented: "yes" | "partial" | "no";
+  deployed: "yes" | "no" | "unknown";
+  enabled: "enabled" | "restricted" | "disabled" | "conditional";
+  operationalAcceptance: "accepted" | "not-accepted" | "not-applicable";
+  note: string;
+};
+
 export type GmfnCapability = {
   id: number;
   title: string;
@@ -262,6 +270,33 @@ export const GMFN_CAPABILITIES: readonly GmfnCapability[] = [
       "Before handover or upgrade, check the source pack, current routes, roles, documents, evidence limits, and live community state.",
   },
 ] as const;
+
+export const GMFN_CAPABILITY_RELEASE_STATES: Readonly<Record<number, GmfnCapabilityReleaseState>> = {
+  1: { implemented: "yes", deployed: "yes", enabled: "enabled", operationalAcceptance: "not-applicable", note: "Recognised community identity and its protected boundaries are available in the deployed product." },
+  2: { implemented: "yes", deployed: "yes", enabled: "enabled", operationalAcceptance: "not-applicable", note: "Membership and role controls remain the authority for access and actions." },
+  3: { implemented: "yes", deployed: "yes", enabled: "enabled", operationalAcceptance: "not-applicable", note: "Invite and QR entry remain audience-scoped; a link does not grant extra authority." },
+  4: { implemented: "yes", deployed: "yes", enabled: "enabled", operationalAcceptance: "not-applicable", note: "Official notices and response evidence are available within their existing community boundaries." },
+  5: { implemented: "yes", deployed: "yes", enabled: "enabled", operationalAcceptance: "not-applicable", note: "Meeting and decision records are available where the member's community role permits them." },
+  6: { implemented: "yes", deployed: "yes", enabled: "enabled", operationalAcceptance: "not-applicable", note: "Trust evidence remains bounded evidence, not automatic proof or a universal score." },
+  7: { implemented: "yes", deployed: "yes", enabled: "restricted", operationalAcceptance: "not-accepted", note: "Authenticated shops remain available; public discovery and the commercial pilot remain restricted pending provider, allowlist, and physical acceptance gates." },
+  8: { implemented: "yes", deployed: "yes", enabled: "restricted", operationalAcceptance: "not-accepted", note: "Authenticated and community-scoped DemandBox remains available; public guest continuity is restricted to the approved pilot and is not generally enabled." },
+  9: { implemented: "yes", deployed: "yes", enabled: "enabled", operationalAcceptance: "not-applicable", note: "Support and contribution records help communities review responsibility; GSN is not a bank or payment rail." },
+  10: { implemented: "yes", deployed: "yes", enabled: "enabled", operationalAcceptance: "not-applicable", note: "Analytics expose bounded activity signals and must not be read as guaranteed sales, approval, or outcome." },
+  11: { implemented: "yes", deployed: "yes", enabled: "enabled", operationalAcceptance: "not-applicable", note: "Documents and bridges retain their public, member, admin, and private audience boundaries." },
+  12: { implemented: "yes", deployed: "yes", enabled: "enabled", operationalAcceptance: "not-applicable", note: "Continuity and handover records are available without weakening existing identity or permission rules." },
+};
+
+export function getGmfnCapabilityReleaseState(id: any): GmfnCapabilityReleaseState {
+  return (
+    GMFN_CAPABILITY_RELEASE_STATES[positiveNumber(id)] || {
+      implemented: "no",
+      deployed: "unknown",
+      enabled: "conditional",
+      operationalAcceptance: "not-accepted",
+      note: "Current capability status has not been verified.",
+    }
+  );
+}
 
 export const GMFN_CAPABILITY_COUNT = GMFN_CAPABILITIES.length;
 

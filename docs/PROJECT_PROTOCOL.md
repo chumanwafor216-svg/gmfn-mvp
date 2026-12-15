@@ -1183,6 +1183,25 @@ The assistant should normally:
    plus the relevant privacy and accuracy checks. Founder visual approval is a
    release gate; do not deploy while it is pending.
 
+### 11.2 Mentor and capability release synchronisation
+
+For every consequential functionality or availability change, the same release
+batch must reconcile the existing Mentor registry and the GSN Capabilities
+surface. Keep this as a release-record check, not a separate knowledge system:
+
+- compare terminology, capability boundaries, enabled/restricted/disabled
+  state, and operational-acceptance state against the verified implementation;
+- run the existing Mentor and capability-focused checks for the affected
+  surface, including consistency of navigation safeguards;
+- record whether the change is implemented, deployed, enabled, restricted,
+  disabled, or operationally accepted; and
+- do not direct members to a route that is unavailable, restricted to another
+  audience, or awaiting operational acceptance.
+
+A build or static audit proves only source-level contracts. Production health,
+provider readiness, customer notification delivery, and physical acceptance
+must remain separately evidenced.
+
 ---
 
 ## 12. Definition of done

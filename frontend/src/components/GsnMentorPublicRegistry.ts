@@ -3,7 +3,7 @@ import {
   type GsnFeatureGuideEntry,
 } from "./GsnFeatureGuide";
 
-export const GSN_MENTOR_REGISTRY_VERSION = "2026-12-08.1";
+export const GSN_MENTOR_REGISTRY_VERSION = "2026-12-15.1";
 
 export type GsnMentorFeatureStatus =
   | "live"
@@ -11,6 +11,14 @@ export type GsnMentorFeatureStatus =
   | "experimental"
   | "planned"
   | "institutional-future";
+
+export type GsnMentorReleaseState = {
+  implemented: "yes" | "partial" | "no";
+  deployed: "yes" | "no" | "unknown";
+  enabled: "enabled" | "restricted" | "disabled" | "conditional";
+  operationalAcceptance: "accepted" | "not-accepted" | "not-applicable";
+  note: string;
+};
 
 export type GsnMentorSourceAuthority =
   | "mission"
@@ -39,13 +47,19 @@ export type GsnMentorFeature = GsnFeatureGuideEntry & {
   status: GsnMentorFeatureStatus;
   capabilityLayer: GsnMentorCapabilityLayer;
   journeyStage?: GsnMentorJourneyStage;
-  availableTo: "authenticated-member" | "shop-owner" | "community-member";
+  availableTo:
+    | "public-visitor"
+    | "authenticated-member"
+    | "shop-owner"
+    | "community-member"
+    | "community-admin";
   completionSignal: string;
   boundary: string;
   sourceAuthority: GsnMentorSourceAuthority[];
   componentFeatureIds?: string[];
   publicExposure?: "public-summary" | "context-only";
   commonDifficulties?: string[];
+  releaseState?: GsnMentorReleaseState;
 };
 
 const APPROVED_OVERRIDES: Record<string, Partial<GsnFeatureGuideEntry>> = {
@@ -79,7 +93,7 @@ const APPROVED_OVERRIDES: Record<string, Partial<GsnFeatureGuideEntry>> = {
     example:
       "A new member can create a community for a local group, or request to join one that already exists, then invite or meet the first people there.",
     nextStep:
-      "Next step: open the GSN guide, choose create or join a community, and continue to First Circle. Public visitors can still browse a shared Shop or send a guest enquiry without joining.",
+      "Next step: open the GSN guide, choose create or join a community, and continue to First Circle. Public visitors should use only an owner-approved Shop link while public discovery and guest enquiries remain restricted in current production.",
     connectsTo: "sign-up, create-community, join-community, First Circle and Community Home",
     keywords: [
       "onboarding",
@@ -190,8 +204,14 @@ const APPROVED_OVERRIDES: Record<string, Partial<GsnFeatureGuideEntry>> = {
     example:
       "A buyer can browse shoe sellers or move to Demand Box when the exact item is not visible.",
     nextStep:
-      "Next step: a public visitor can choose Find products and services to browse owner-published offers without joining; if no exact offer appears, they can send a need to eligible published shops without signing up. If no authorised published shop can receive it, GSN does not store the buyer's contact details and keeps the protected Demand Box path behind sign-in. A protected GSN conversation still requires an account.",
+      "Next step: authenticated members can open Marketplace. A public visitor should use only an owner-approved Shop link while public discovery and guest enquiries remain restricted in current production; the protected Demand Box path still requires an account.",
     connectsTo: "GSN Shop, Demand Box, Spotlight, ROSCA and Finance context",
+  },
+  "protected-sales": {
+    answer:
+      "Protected sales keeps an authenticated buyer request, private conversation and agreed Trade Record together before payment or delivery continues.",
+    nextStep:
+      "Next step: sign in, open Demand Box and choose the request or conversation you want to continue. A guest link never bypasses account, privacy or transaction permissions.",
   },
   "market-wisdom": {
     name: "Legacy",
@@ -286,6 +306,8 @@ const BOUNDARIES: Record<string, string> = {
   "first-circle": "a First Circle does not make every person trustworthy, guarantee sales or remove community approval",
   "demand-box": "posting a need does not promise a response, suitable provider or completed service",
   marketplace: "a visible listing is not a GSN guarantee of quality, payment or fulfilment",
+  "protected-sales":
+    "GSN records reported evidence; it does not independently verify an external bank transfer or delivery, and guest claiming is not currently enabled in production",
   vault: "private access does not guarantee availability, quality or acceptance",
   "trade-record": "GSN does not independently verify an external payment or delivery merely because someone reported it",
   "market-wisdom": "Legacy is guidance, not professional financial, legal or medical advice",
@@ -325,6 +347,86 @@ const CAPABILITY_LAYERS: Record<string, GsnMentorCapabilityLayer> = {
   "opportunity-engine": "trust-enabled-opportunity",
   "release-before-payment": "trust-enabled-opportunity",
   "trust-based-hiring": "trust-enabled-opportunity",
+};
+
+const RELEASE_STATES: Record<string, GsnMentorReleaseState> = {
+  marketplace: {
+    implemented: "yes",
+    deployed: "yes",
+    enabled: "enabled",
+    operationalAcceptance: "not-accepted",
+    note: "Authenticated Marketplace remains available; public discovery is separately restricted.",
+  },
+  "protected-sales": {
+    implemented: "yes",
+    deployed: "yes",
+    enabled: "enabled",
+    operationalAcceptance: "not-accepted",
+    note: "The protected authenticated journey is available; physical commercial acceptance is still outstanding.",
+  },
+  notifications: {
+    implemented: "yes",
+    deployed: "yes",
+    enabled: "enabled",
+    operationalAcceptance: "not-accepted",
+    note: "Action Inbox is available; phone push still depends on supported-browser permission and provider configuration.",
+  },
+  "shop-diary": {
+    implemented: "yes",
+    deployed: "yes",
+    enabled: "enabled",
+    operationalAcceptance: "not-accepted",
+    note: "The owner route is available; public presentation remains subject to the Shop owner's visibility controls.",
+  },
+  "public-discovery": {
+    implemented: "yes",
+    deployed: "yes",
+    enabled: "disabled",
+    operationalAcceptance: "not-accepted",
+    note: "The deployed code is present, but unrestricted public discovery and pilot activation remain off.",
+  },
+  "guest-enquiries": {
+    implemented: "yes",
+    deployed: "yes",
+    enabled: "restricted",
+    operationalAcceptance: "not-accepted",
+    note: "The deployed continuity path is gated by public-discovery and pilot configuration; it is not a generally available guest route.",
+  },
+  "guest-continuity": {
+    implemented: "yes",
+    deployed: "yes",
+    enabled: "restricted",
+    operationalAcceptance: "not-accepted",
+    note: "The 14-day link and 90-day unclaimed-message rules are implemented, but retention activation and physical acceptance remain disabled.",
+  },
+  "guest-identity-claiming": {
+    implemented: "yes",
+    deployed: "yes",
+    enabled: "restricted",
+    operationalAcceptance: "not-accepted",
+    note: "Claiming requires genuine verified-phone matching and approved provider configuration; it is not enabled in current production.",
+  },
+  "guest-reply-notifications": {
+    implemented: "yes",
+    deployed: "yes",
+    enabled: "restricted",
+    operationalAcceptance: "not-accepted",
+    note: "Guest Web Push is implemented with failure reporting, but browser permission, provider configuration and physical delivery are not accepted evidence yet.",
+  },
+  "private-demand-privacy": {
+    implemented: "yes",
+    deployed: "yes",
+    enabled: "enabled",
+    operationalAcceptance: "not-accepted",
+    note: "Private and community-restricted demands remain excluded from public discovery and external publication by fail-closed checks.",
+  },
+  "external-social-publication": {
+    implemented: "yes",
+    deployed: "yes",
+    enabled: "disabled",
+    operationalAcceptance: "not-applicable",
+    note: "The existing publication engine remains disabled and requires explicit authorisation; Mentor must not direct members to it.",
+  },
 };
 
 const JOURNEY_STAGES: Record<string, GsnMentorJourneyStage> = {
@@ -370,6 +472,7 @@ function publicFeature(entry: GsnFeatureGuideEntry): GsnMentorFeature {
       BOUNDARIES[entry.id] ||
       "the destination keeps its own permission, confirmation and evidence rules",
     sourceAuthority: SOURCE_AUTHORITIES[entry.id] || ["live-product"],
+    releaseState: RELEASE_STATES[entry.id],
   };
 }
 
@@ -567,22 +670,216 @@ const ADDITIONAL_PUBLIC_FEATURES: Array<
     navigationId: "community",
   },
   {
+    id: "public-discovery",
+    name: "Public discovery",
+    status: "partial",
+    capabilityLayer: "direct",
+    availableTo: "public-visitor",
+    answer:
+      "Public discovery is implemented in the deployed GSN application, but it is disabled in current production while the restricted pilot remains unconfigured.",
+    whyItMatters:
+      "Public search must show only deliberately published offers and must not expose private, community-restricted or historical demands.",
+    example:
+      "A future approved pilot may let a visitor find an owner-published offer; today, do not treat GSN as an unrestricted public directory.",
+    nextStep:
+      "Next step: use an owner-approved Shop link if you have one. Do not look for or rely on a public discovery search while it is disabled.",
+    connectsTo: "published Shops, privacy controls, pilot allowlist and guest enquiries",
+    completionSignal: "not applicable while public discovery is disabled",
+    boundary:
+      "public discovery is not general availability, does not publish private demands and does not authorise external social publication",
+    sourceAuthority: ["live-product", "commercial"],
+    publicExposure: "public-summary",
+    keywords: [
+      "public discovery",
+      "find products and services",
+      "public search",
+      "search public shops",
+      "find a public seller",
+    ],
+  },
+  {
+    id: "guest-enquiries",
+    name: "Guest enquiries",
+    status: "partial",
+    capabilityLayer: "workflow",
+    availableTo: "public-visitor",
+    answer:
+      "Guest enquiries are implemented in the deployed continuity path, but current production keeps the public route restricted until the approved pilot and provider controls are configured.",
+    whyItMatters:
+      "A visitor may need to ask about an owner-published offer without losing the link to the protected GSN journey.",
+    example:
+      "A future pilot visitor may ask an approved Shop about one listed offer, but that is not a generally available public message service today.",
+    nextStep:
+      "Next step: use only an approved Shop link and follow the availability shown there. Do not enter contact details into an unapproved or assumed guest route.",
+    connectsTo: "public Shop, guest continuity, verified phone claiming and protected Demand Box",
+    completionSignal: "a permitted enquiry receives an explicit in-app status; no public route is promised while restricted",
+    boundary:
+      "guest enquiries do not open private demands, bypass community permissions or create a protected transaction without an account",
+    sourceAuthority: ["live-product", "commercial"],
+    publicExposure: "public-summary",
+    keywords: [
+      "guest enquiry",
+      "guest inquiry",
+      "ask a shop without signing up",
+      "contact a seller as a guest",
+      "public enquiry",
+    ],
+  },
+  {
+    id: "guest-continuity",
+    name: "Guest conversation continuity",
+    status: "partial",
+    capabilityLayer: "workflow",
+    availableTo: "public-visitor",
+    answer:
+      "Guest conversation continuity preserves a permitted guest enquiry through its short-lived link and into the existing protected journey when the person is genuinely verified and claims it.",
+    whyItMatters:
+      "A real enquiry should not be lost just because the visitor later creates or claims a GSN identity.",
+    example:
+      "The approved policy uses a 14-day guest link and keeps unclaimed guest messages for up to 90 days, while legitimate claimed or transaction-linked records remain protected.",
+    nextStep:
+      "Next step: do not rely on this path in current production; guest continuity is restricted until the pilot, phone provider and acceptance gates are complete.",
+    connectsTo: "guest enquiries, verified phone claiming, protected conversation and notifications",
+    completionSignal: "a verified claim preserves the same conversation and permitted transaction linkage",
+    boundary:
+      "link expiry blocks new unauthorised access; it does not destroy legitimate claimed conversations or protected transaction records",
+    sourceAuthority: ["live-product", "commercial"],
+    publicExposure: "public-summary",
+    keywords: [
+      "guest continuity",
+      "guest link expiry",
+      "14 day guest link",
+      "90 day guest messages",
+      "keep my guest enquiry",
+    ],
+  },
+  {
+    id: "guest-identity-claiming",
+    name: "Verified guest identity claiming",
+    status: "partial",
+    capabilityLayer: "workflow",
+    availableTo: "public-visitor",
+    answer:
+      "Verified guest identity claiming is the controlled hand-off from an approved guest enquiry to a GSN account whose phone identity genuinely matches the enquiry.",
+    whyItMatters:
+      "Claiming must preserve the right conversation without allowing an unrelated person to take it over.",
+    example:
+      "A matching verified phone identity may claim its own enquiry; a different person must not receive the conversation or its protected transaction history.",
+    nextStep:
+      "Next step: no action is available in current production. Do not treat a phone number, code or link as proof unless GSN reports genuine verification.",
+    connectsTo: "guest continuity, phone verification, protected conversations and transaction records",
+    completionSignal: "GSN confirms a genuine phone match and the existing conversation remains linked",
+    boundary:
+      "identity claiming is restricted, cannot transfer an unrelated enquiry and does not prove character, payment or fulfilment",
+    sourceAuthority: ["live-product", "commercial"],
+    publicExposure: "public-summary",
+    keywords: [
+      "claim guest enquiry",
+      "claim my guest conversation",
+      "verify guest phone",
+      "guest identity",
+      "claim guest link",
+    ],
+  },
+  {
+    id: "guest-reply-notifications",
+    name: "Guest reply notifications",
+    status: "partial",
+    capabilityLayer: "infrastructure",
+    availableTo: "public-visitor",
+    answer:
+      "Guest reply notifications use the existing notification path and supported browser Web Push to tell a permitted guest when a reply needs attention.",
+    whyItMatters:
+      "A guest should not have to keep reopening a link to discover whether the merchant replied.",
+    example:
+      "A supported browser may ask for notification permission, then show a reply alert when the approved guest conversation receives a response.",
+    nextStep:
+      "Next step: notifications are restricted in current production; never assume delivery, and use the Action Inbox or approved link only when GSN provides it.",
+    connectsTo: "guest enquiries, Web Push permission, Action Inbox and notification failure reporting",
+    completionSignal: "the notification path reports an explicit success or recoverable failure",
+    boundary:
+      "browser permission and provider configuration are required; a local prompt or saved subscription is not proof that a phone received the reply",
+    sourceAuthority: ["live-product", "commercial"],
+    publicExposure: "public-summary",
+    keywords: [
+      "guest reply notification",
+      "notify me when seller replies",
+      "seller replied",
+      "guest push notification",
+      "web push guest",
+    ],
+  },
+  {
+    id: "private-demand-privacy",
+    name: "Private and community-restricted demands",
+    status: "live",
+    capabilityLayer: "infrastructure",
+    availableTo: "community-admin",
+    answer:
+      "Private and community-restricted demands stay inside their permitted GSN audience and are excluded from public discovery and external publication.",
+    whyItMatters:
+      "A demand being useful does not make it public, and a community boundary is not removed by a search or share request.",
+    example:
+      "A community administrator can keep a member need restricted while eligible participants continue the protected response inside GSN.",
+    nextStep:
+      "Next step: keep the demand in its existing community or protected workflow and use only explicit publication controls for any approved public offer.",
+    connectsTo: "Demand Box privacy, community permissions, protected conversations and publication checks",
+    completionSignal: "the demand remains visible only to its authorised audience",
+    boundary:
+      "Mentor cannot make a private demand public, and external social publication remains disabled",
+    sourceAuthority: ["live-product", "commercial"],
+    keywords: [
+      "private demand",
+      "community restricted demand",
+      "keep demand private",
+      "publish private demand",
+      "share demand publicly",
+    ],
+  },
+  {
+    id: "external-social-publication",
+    name: "External social publication",
+    status: "planned",
+    capabilityLayer: "workflow",
+    availableTo: "community-admin",
+    answer:
+      "External social publication is a controlled existing engine, but it is disabled in current production and is not a normal member action.",
+    whyItMatters:
+      "Publishing outside GSN can expose people or offers, so it needs explicit authority, provider readiness and review.",
+    example:
+      "An authorised operator may later review an approved publication attempt; Mentor must not treat a draft or internal record as a live post.",
+    nextStep:
+      "Next step: do not attempt external publication. Use the approved in-GSN Shop or Spotlight surfaces while this control remains disabled.",
+    connectsTo: "Shop, Spotlight, publication authority, provider configuration and audit records",
+    completionSignal: "not applicable while external publication is disabled",
+    boundary:
+      "a saved draft, preview or provider record is not a published external post and does not authorise publication",
+    sourceAuthority: ["live-product", "commercial"],
+    keywords: [
+      "publish to social media",
+      "external publication",
+      "post to facebook",
+      "post to linkedin",
+      "social publication",
+    ],
+  },
+  {
     id: "protected-sales",
     name: "Protected sales",
     status: "live",
     availableTo: "authenticated-member",
     answer:
-      "Protected sales keeps a buyer request, private conversation and agreed Trade Record together before payment or delivery continues.",
+      "Protected sales keeps an authenticated buyer request, private conversation and agreed Trade Record together before payment or delivery continues.",
     whyItMatters:
       "The buyer and seller can check the same item, quantity, price and delivery or collection choice instead of relying on memory.",
     example:
       "A buyer requests two pairs of shoes, the seller replies and both people review the same terms before reporting payment.",
     nextStep:
-      "Next step: open Demand Box and choose the request or conversation you want to continue.",
+      "Next step: sign in, open Demand Box and choose the request or conversation you want to continue. A guest link never bypasses account, privacy or transaction permissions.",
     connectsTo: "Demand Box, Trade Record, payment reporting and fulfilment",
     completionSignal: "both people can see the same current agreement and stage",
     boundary:
-      "GSN records reported evidence; it does not pretend it checked an external bank transfer or delivery",
+      "GSN records reported evidence; it does not independently verify an external bank transfer or delivery, and guest claiming is not currently enabled in production.",
     sourceAuthority: ["live-product", "approved-public-brief"],
     keywords: [
       "protected sale",
@@ -778,7 +1075,7 @@ const ADDITIONAL_PUBLIC_FEATURES: Array<
     status: "live",
     availableTo: "shop-owner",
     answer:
-      "Shop Diary helps a Shop owner publish a clear products and services update.",
+      "Shop Diary helps a Shop owner prepare a clear products and services update for the Shop surface they control.",
     whyItMatters:
       "Customers can see what is new or available without searching through old messages.",
     example:
@@ -786,7 +1083,7 @@ const ADDITIONAL_PUBLIC_FEATURES: Array<
     nextStep:
       "Next step: open Shop Control and choose the Shop Diary or products update action.",
     connectsTo: "GSN Shop, products and services, public Shop and sharing",
-    completionSignal: "the intended update appears on the public Shop",
+    completionSignal: "the intended update appears on the permitted Shop surface",
     boundary: "the Shop owner remains responsible for the accuracy of the update",
     sourceAuthority: ["live-product"],
     keywords: ["shop diary", "product update", "products update", "services update", "shop update"],
@@ -876,6 +1173,7 @@ export const GSN_MENTOR_PUBLIC_REGISTRY: GsnMentorFeature[] = [
     (entry): GsnMentorFeature => ({
       ...entry,
       capabilityLayer: entry.capabilityLayer || CAPABILITY_LAYERS[entry.id] || "direct",
+      releaseState: entry.releaseState || RELEASE_STATES[entry.id],
     })
   ),
 ];

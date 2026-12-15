@@ -16,6 +16,10 @@ function includes(source, expected) {
   assert.ok(source.includes(expected), `Missing expected text: ${expected}`);
 }
 
+function includesPattern(source, pattern, message) {
+  assert.match(source, pattern, message);
+}
+
 function excludes(source, unexpected) {
   assert.ok(!source.includes(unexpected), `Found forbidden text: ${unexpected}`);
 }
@@ -62,7 +66,11 @@ includes(assistant, 'data-gsn-assistant-logo="true"');
 includes(assistant, 'data-gsn-assistant-mentor-card="true"');
 includes(assistant, 'data-gsn-assistant-identity="mentor"');
 includes(assistant, 'data-gsn-assistant-identity-image="true"');
-includes(assistant, 'data-gsn-assistant-primary-paths="true"');
+includesPattern(
+  assistant,
+  /data-gsn-assistant-primary-paths=(['"])true\1/,
+  "The assistant must expose its existing primary-paths group regardless of JSX quote style."
+);
 includes(assistant, "Your GSN Mentor");
 includes(assistant, 'label: "Guide me"');
 includes(assistant, 'icon: "media-video"');
@@ -109,7 +117,7 @@ includes(mentorKnowledge, "You are done when");
 includes(mentorKnowledge, "Remember:");
 includes(mentorKnowledge, "For example:");
 includes(mentorKnowledge, "GSN_MENTOR_PUBLIC_REGISTRY");
-includes(mentorRegistry, 'GSN_MENTOR_REGISTRY_VERSION = "2026-12-01.2"');
+includes(mentorRegistry, 'GSN_MENTOR_REGISTRY_VERSION = "2026-12-15.1"');
 includes(mentorRegistry, "GSN means Global Support Network");
 includes(mentorRegistry, "Its flagship product is TrustSlip");
 includes(mentorRegistry, "completionSignal:");

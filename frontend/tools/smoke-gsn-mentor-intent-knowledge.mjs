@@ -53,26 +53,38 @@ async function installApiMocks(page) {
 
 async function ask(page, question) {
   const launcher = page.locator('[data-gsn-personal-assistant-launcher="true"]');
-  if (!(await page.locator('[data-gsn-personal-assistant-panel="true"]').isVisible().catch(() => false))) {
-    await launcher.click();
-  }
   const panel = page.locator('[data-gsn-personal-assistant-panel="true"]');
+  if (!(await panel.isVisible().catch(() => false))) {
+    await launcher.click();
+    await panel.waitFor({ state: "visible", timeout: 10_000 });
+  }
   const composer = panel.getByLabel("Tell the GSN assistant what you want to do");
   await composer.fill(question);
-  await page.waitForTimeout(250);
-  await panel.getByLabel("Send to GSN").click();
+  const sendButton = panel.getByLabel("Send to GSN");
+  await sendButton.click();
+  await page.waitForFunction(
+    () => document.querySelectorAll('[data-gsn-personal-assistant-panel="true"] [data-gsn-assistant-message-role]').length === 2,
+    undefined,
+    { timeout: 10_000 }
+  );
   return panel;
 }
 
 async function clear(page) {
   const panel = page.locator('[data-gsn-personal-assistant-panel="true"]');
   await panel.getByRole("button", { name: "Finish and clear", exact: true }).click();
-  const panelElement = await panel.elementHandle();
-  assert(panelElement, "The active GSN Mentor panel was not available after reset.");
   await page.waitForFunction(
-    (element) => element.querySelectorAll('[data-gsn-assistant-message-role]').length === 0,
-    panelElement
+    () => {
+      const panel = document.querySelector('[data-gsn-personal-assistant-panel="true"]');
+      return Boolean(
+        panel &&
+        !panel.querySelector('[data-gsn-assistant-message-role]')
+      );
+    },
+    undefined,
+    { timeout: 10_000 }
   );
+  await page.waitForTimeout(400);
 }
 
 async function expectText(panel, expected, label) {
@@ -180,7 +192,7 @@ async function run() {
     await page.mouse.down();
     await page.mouse.move(348, 360, { steps: 5 });
     await page.mouse.up();
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(400);
     const secondDragBox = await launcher.boundingBox();
     assert(secondDragBox, "Assistant launcher disappeared after the second drag.");
     assert(secondDragBox.x >= 321, `Assistant did not remain flexible on the second drag: ${secondDragBox.x}.`);
@@ -257,6 +269,52 @@ async function run() {
     await expectText(panel, "Tell me what you want to achieve", "broad capability next question");
     await expectNoText(panel, "Current status:", "broad capability compact status");
     await expectNoText(panel, "TrustGraph", "broad capability register disclosure");
+    await clear(page);
+
+    panel = await ask(page, "Is public discovery available?");
+    await expectText(panel, "disabled in current production", "public discovery release status");
+    await expectText(panel, "Do not look for or rely on a public discovery search", "public discovery disabled guidance");
+    assert(
+      (await panel.getByRole("button", { name: "Take me there", exact: true }).count()) === 0,
+      "Disabled public discovery guidance exposed a misleading navigation action."
+    );
+    await clear(page);
+
+    panel = await ask(page, "Can I claim my guest enquiry with my phone?");
+    await expectText(panel, "genuine verified-phone matching", "guest identity release status");
+    await expectText(panel, "not enabled in current production", "guest identity disabled guidance");
+    assert(
+      (await panel.getByRole("button", { name: "Take me there", exact: true }).count()) === 0,
+      "Restricted guest identity guidance exposed a misleading navigation action."
+    );
+    await clear(page);
+
+    panel = await ask(page, "Will I get a notification when a guest seller replies?");
+    await expectText(panel, "Guest reply notifications use the existing notification path", "guest notification knowledge");
+    await expectText(panel, "restricted in current production", "guest notification restriction");
+    assert(
+      (await panel.getByRole("button", { name: "Take me there", exact: true }).count()) === 0,
+      "Restricted guest notification guidance exposed a misleading navigation action."
+    );
+    await clear(page);
+
+    panel = await ask(page, "How do I keep a private demand private?");
+    await expectText(panel, "stay inside their permitted GSN audience", "private-demand boundary");
+    await expectText(panel, "external social publication remains disabled", "private-demand publication boundary");
+    assert(
+      (await panel.getByRole("button", { name: "Take me there", exact: true }).count()) === 0,
+      "Private-demand guidance exposed a misleading navigation action."
+    );
+    await clear(page);
+
+    panel = await ask(page, "How do I continue a protected sale from a guest link?");
+    await expectText(panel, "A guest link never bypasses account", "protected continuity boundary");
+    await expectText(panel, "Release evidence: implemented yes; deployed yes; enabled enabled", "protected release state");
+    await clear(page);
+
+    panel = await ask(page, "How do I use Shop Diary?");
+    await expectText(panel, "Shop Diary helps a Shop owner", "Shop Diary knowledge");
+    await expectText(panel, "Shop Control", "Shop Diary route");
     await clear(page);
 
     panel = await ask(page, "Can I chat with a member in GSN?");
