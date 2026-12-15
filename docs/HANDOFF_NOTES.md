@@ -9883,3 +9883,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Exact candidate frontend dependency installation and `npm run build` passed in the isolated worktree. GitHub repository preflight passed for the guard commit.
 - The production `public.alembic_version` remains unverified because the existing authorised Render status channel exposes service/deploy metadata only. No production migration, deployment, permission change, retention activation, or external publication occurred.
 - Founder/operator action required before release: use the authorised Render PostgreSQL console or secure administrative session, execute `SELECT version_num FROM public.alembic_version;`, and return only the revision string. Do not share connection strings or credentials.
+
+## 2026-12-15 - Production revision evidence and controlled deployment approval package
+
+- Direct authorised production SQL evidence confirms `public.alembic_version = 20261214_asp01_sources` on the active `gmfn-postgres` database. This is production database evidence, not an inference from Render deployment metadata.
+- The exact pending candidate migrations are `20261214_public_guest_continuity` followed by `20261214_public_guest_notifications`; the candidate chain is additive and the PostgreSQL 18 role-separated rehearsal already passed.
+- Final candidate for founder approval is `d5c8293ab053fa3545c70b89f56789abea0213fb`. Its production deploy workflow is fail-closed to `refs/heads/main`; no merge, migration, deployment, permission change, retention activation, or external publication has occurred.
+- The existing protected Render recovery workflow remains the required backup gate. It can create a 7-day logical export, verify PITR availability, create a protected recovery database, verify critical identity/community tables, clear external access, and suspend the recovery database. It was not dispatched in this cycle, so fresh export/PITR evidence remains a pre-deployment condition.
+- Controlled pilot configuration requires real provider-backed phone verification, existing Web Push VAPID configuration, discovery and privacy authorities enabled together, pilot restriction enabled, explicit 3-5 consenting merchant IDs and 6-10 approved listing IDs, while guest retention and external social publication remain disabled.
