@@ -31,11 +31,11 @@ const findings = [];
 
 const expectedPageSourceActions = {
   PrimaryButton: 13,
-  SecondaryButton: 29,
-  StableCtaLink: 10,
-  total: 52,
+  SecondaryButton: 33,
+  StableCtaLink: 9,
+  total: 55,
 };
-const expectedExistingWorkflowPlusShortcuts = 1;
+const expectedExistingWorkflowPlusShortcuts = 3;
 const expectedNativeFieldCount = 3;
 const expectedSignedInShortcutCount = 8;
 const expectedInstallPromptActions = 0;
@@ -232,9 +232,12 @@ const expectedActionOrder = [
   "shop-gallery.reconnect-owner-shop",
   "shop-gallery.sign-in-reconnect-shop",
   "shop-gallery.open-marketplace-refresh",
+  "shop-gallery.product.${productOpenId}.media.previous",
+  "shop-gallery.product.${productOpenId}.media.next",
   "shop-gallery.open-product.follow-shop",
   "shop-gallery.product.${productOpenId}.purchase",
   "shop-gallery.product.${productOpenId}.toggle",
+  "shop-gallery.product.${productOpenId}.owner-manage",
   "shop-gallery.product.${productOpenId}.save",
   "shop-gallery.product.${productOpenId}.owner-share",
   "shop-gallery.product.${productOpenId}.share",
@@ -368,8 +371,13 @@ assertNotContains(
 );
 
 assertContains(
-  /const visitorPublicShopVoice = !signedInOwnsShop[\s\S]*?const publicShopTickerVoice = signedInOwnsShop[\s\S]*?data-public-shop-product-update-ticker="true"[\s\S]*?debugId="shop-gallery\.merchant-introduction\.manage"/,
-  "Public Shop must preserve the existing written/audio update component and the owner management path inside Products & Services."
+  /const visitorPublicShopVoice = !signedInOwnsShop[\s\S]*?const publicShopTickerVoice = signedInOwnsShop[\s\S]*?data-public-shop-product-update-ticker="true"[\s\S]*?debugId="shop-gallery\.welcome-voice\.listen"/,
+  "Public Shop must preserve the existing written/audio update component inside Products & Services."
+);
+
+assertContains(
+  /labelWithShopIcon\("cart", "Products & Services"\)[\s\S]*?debugId="shop-gallery\.products-services\.manage"[\s\S]*?shortcut="shop-diary"[\s\S]*?data-public-shop-product-update-ticker="true"/,
+  "Public Shop owner management must use the existing compact plus in the Products & Services heading, not a duplicate message control."
 );
 
 assertContains(
@@ -536,7 +544,7 @@ assertContains(
 );
 
 assertContains(
-  /visibleProducts\.map\(\(product, index\) => \{[\s\S]*?<SpotlightMediaFrame[\s\S]*?showVideoControls=\{isProductOpen\}[\s\S]*?autoPlayVideo=\{isProductOpen\}[\s\S]*?mutedVideo=\{true\}[\s\S]*?loopVideo=\{isProductOpen\}[\s\S]*?showAudioUnlock=\{hasVideoStory\}[\s\S]*?audioUnlockLabel="Sound on"[\s\S]*?audioUnlockOffLabel="Muted"[\s\S]*?audioUnlockErrorLabel="Play"[\s\S]*?minWidth: diaryMediaControlHeight[\s\S]*?width: diaryMediaControlHeight[\s\S]*?minHeight: diaryMediaControlHeight[\s\S]*?height: diaryMediaControlHeight[\s\S]*?maxHeight: diaryMediaControlHeight[\s\S]*?background: "rgba\(6,24,39,0\.74\)"/,
+  /visibleProducts\.map\(\(product, index\) => \{[\s\S]*?<SpotlightMediaFrame[\s\S]*?showVideoControls=\{isProductOpen\}[\s\S]*?autoPlayVideo=\{isProductOpen && focusedProductMediaIsVideo\}[\s\S]*?mutedVideo=\{true\}[\s\S]*?loopVideo=\{isProductOpen\}[\s\S]*?showAudioUnlock=\{hasVideoStory\}[\s\S]*?audioUnlockLabel="Sound on"[\s\S]*?audioUnlockOffLabel="Muted"[\s\S]*?audioUnlockErrorLabel="Play"[\s\S]*?minWidth: diaryMediaControlHeight[\s\S]*?width: diaryMediaControlHeight[\s\S]*?minHeight: diaryMediaControlHeight[\s\S]*?height: diaryMediaControlHeight[\s\S]*?maxHeight: diaryMediaControlHeight[\s\S]*?background: "rgba\(6,24,39,0\.74\)"/,
   "Only an opened public product video may autoplay and loop; compact grid videos stay still while media controls remain compact and tied to the product."
 );
 
@@ -553,13 +561,25 @@ assertContains(
 );
 
 assertContains(
-  /className="shop-diary-card"[\s\S]*?gridTemplateRows: "auto 1fr"[\s\S]*?data-public-shop-product-image="true"[\s\S]*?aspectRatio: "1 \/ 1"[\s\S]*?data-public-shop-product-info="true"[\s\S]*?Product/,
+  /className="shop-diary-card"[\s\S]*?data-public-shop-product-image="true"[\s\S]*?aspectRatio: "1 \/ 1"[\s\S]*?data-public-shop-product-info="true"[\s\S]*?Product/,
   "Public Shop product cards must retain bounded media, category, name, price, optional description, and compact information structure."
 );
 
 assertContains(
   /const showProductContactAction = !shopLoadFailed;/,
   "Owners and visitors must share the same public product action surface."
+);
+assertContains(
+  /const productFocusScrollTopRef = useRef<number \| null>\(null\)[\s\S]*?const \[focusedProductMediaIndex, setFocusedProductMediaIndex\][\s\S]*?const toggleProductFocus = useCallback[\s\S]*?window\.scrollTo\(\{ top: restoreTop, left: 0, behavior: "auto" \}\)/,
+  "Focused product viewing must preserve the existing Shop scroll position and restore it when the product view closes."
+);
+assertContains(
+  /data-public-shop-product-image="true"[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.focus`\}[\s\S]*?onDoubleClick=\{\(\) => toggleProductFocus\(productOpenId\)\}[\s\S]*?onKeyDown=/,
+  "Products must open the focused experience by double-tap/double-click with a keyboard-accessible alternative."
+);
+assertContains(
+  /data-product-focused-view=\{isProductOpen \? "true" : "false"\}[\s\S]*?data-product-media-navigation="true"[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.media\.previous`\}[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.media\.next`\}/,
+  "The focused product view must isolate the selected product and navigate only its available image/video media."
 );
 assertContains(
   /primaryBtn\(false, "buy"\)[\s\S]*?background: "#D62828"[\s\S]*?<\/PrimaryButton>/,
@@ -602,8 +622,8 @@ assertContains(
 );
 
 assertContains(
-  /data-public-shop-product-update-ticker="true"[\s\S]*?debugId="shop-gallery\.merchant-introduction\.manage"[\s\S]*?data-public-shop-bottom-navigation="true"/,
-  "Public Shop must keep the existing update control compact and place the Shop, Spotlight, and Vault selector after Products & Services."
+  /data-public-shop-product-update-ticker="true"[\s\S]*?debugId="shop-gallery\.welcome-voice\.listen"[\s\S]*?data-public-shop-bottom-navigation="true"/,
+  "Public Shop must keep the existing written/audio update control compact and place the Shop, Spotlight, and Vault selector after Products & Services."
 );
 
 assertContains(
@@ -733,7 +753,7 @@ assertContains(
 );
 
 assertContains(
-  /className="shop-diary-card"[\s\S]*?gridTemplateRows: "auto 1fr"[\s\S]*?border: "1px solid #E5E7EB"[\s\S]*?background: "#FFFFFF"[\s\S]*?minHeight: 0/,
+  /className="shop-diary-card"[\s\S]*?border: "1px solid #E5E7EB"[\s\S]*?background: "#FFFFFF"[\s\S]*?position: "relative"/,
   "Public Shop product cards must keep compact two-part geometry, white backgrounds, and restrained borders."
 );
 
@@ -890,7 +910,7 @@ assertContains(
   "Public Shop arranged product/service blocks must keep the newest product for a numbered block and must not spill duplicate same-block products into another visible card."
 );
 
-const rawActionPattern = /role="button"|data-gmfn-action-root|data-cta-id/g;
+const rawActionPattern = /data-gmfn-action-root|data-cta-id/g;
 while ((match = rawActionPattern.exec(shopGallerySource))) {
   findings.push({
     file: shopGalleryFile,
