@@ -1075,7 +1075,7 @@
   }
 
   .shop-diary-environment-nav {
-    order: 20 !important;
+    order: 1 !important;
     position: sticky;
     top: auto !important;
     bottom: max(8px, env(safe-area-inset-bottom));

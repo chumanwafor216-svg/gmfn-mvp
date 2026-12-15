@@ -4528,14 +4528,14 @@ export default function ShopGalleryPage() {
       };
     }
     if (spotlightIsGsnHouse) {
+      if (spotlightHasShopNowOwner) {
+        return { kind: "shop_now" as const, label: "Shop now" };
+      }
       if (spotlightAdvertiserCallUrl) {
         return {
           kind: "contact_advertiser" as const,
           label: "Contact advertiser",
         };
-      }
-      if (spotlightHasShopNowOwner) {
-        return { kind: "shop_now" as const, label: "Shop now" };
       }
       return {
         kind: "unavailable" as const,
@@ -6274,16 +6274,22 @@ export default function ShopGalleryPage() {
         label: "Shop welcome voice",
       }
     : null;
-  const latestShopUpdateVoice = positiveNumber(featuredDiaryEntry?.voice_attachment_id)
-    || positiveNumber(latestPublicShopUpdateVoiceEntry?.voice_attachment_id)
+  const latestShopUpdateVoiceSource =
+    positiveNumber(featuredDiaryEntry?.voice_attachment_id) > 0 &&
+    featuredDiaryEntry?.is_public !== false &&
+    featuredDiaryEntry?.is_active !== false &&
+    !featuredDiaryEntry?.voice_deleted_at
+      ? featuredDiaryEntry
+      : latestPublicShopUpdateVoiceEntry;
+  const latestShopUpdateVoice = latestShopUpdateVoiceSource
     ? {
         attachmentId: positiveNumber(
-          latestPublicShopUpdateVoiceEntry?.voice_attachment_id
+          latestShopUpdateVoiceSource.voice_attachment_id
         ),
-        durationSeconds: latestPublicShopUpdateVoiceEntry?.voice_duration_seconds,
-        deletedAt: latestPublicShopUpdateVoiceEntry?.voice_deleted_at,
-        speakerName: latestPublicShopUpdateVoiceEntry?.voice_speaker_name,
-        speakerGmfnId: latestPublicShopUpdateVoiceEntry?.voice_speaker_gmfn_id,
+        durationSeconds: latestShopUpdateVoiceSource.voice_duration_seconds,
+        deletedAt: latestShopUpdateVoiceSource.voice_deleted_at,
+        speakerName: latestShopUpdateVoiceSource.voice_speaker_name,
+        speakerGmfnId: latestShopUpdateVoiceSource.voice_speaker_gmfn_id,
         label: "Latest Shop Update voice",
       }
     : null;
@@ -6293,9 +6299,11 @@ export default function ShopGalleryPage() {
     latestShopUpdateVoice && !latestShopUpdateVoice.deletedAt
       ? latestShopUpdateVoice
       : null;
+  const activePublicShopVoice =
+    activeShopWelcomeVoice || activeLatestShopUpdateVoice;
   const showShopVoiceRowAction =
     !shopLoadFailed &&
-    (signedInOwnsShop || Boolean(activeShopWelcomeVoice));
+    (signedInOwnsShop || Boolean(activePublicShopVoice));
   const visitorPublicShopVoice = !signedInOwnsShop
     ? activeShopWelcomeVoice || activeLatestShopUpdateVoice
     : null;
@@ -7986,7 +7994,7 @@ export default function ShopGalleryPage() {
     return (
       <ExistingWorkflowPlusLink
         to={ownerShopDiaryPath}
-        label="Add Shop voice message or update"
+        label="Add Shop Update or voice note"
         debugId="shop-gallery.diary.owner-shortcut"
         shortcut="shop-diary"
         style={compact ? {
@@ -8009,8 +8017,7 @@ export default function ShopGalleryPage() {
 
   return (
     <main
-      className="public-shop-shell theme-public-shop public-shop-neon-environment"
-      data-public-shop-neon-environment="approved-soft"
+        className="public-shop-shell theme-public-shop"
       data-shop-diary-environment={shopDiaryEnvironment}
       onPointerDown={handleShopDiaryPointerDown}
       onPointerUp={handleShopDiaryPointerUp}
@@ -9858,18 +9865,18 @@ export default function ShopGalleryPage() {
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
                   {renderShopDiaryShortcut(true)}
                 </div>
-              ) : activeShopWelcomeVoice ? (
+              ) : activePublicShopVoice ? (
                 <div style={{ width: isCompact ? 116 : 164, minWidth: 0 }}>
                   <ShopVoiceNotePlayer
-                    attachmentId={activeShopWelcomeVoice.attachmentId}
-                    durationSeconds={activeShopWelcomeVoice.durationSeconds}
-                    speakerName={activeShopWelcomeVoice.speakerName}
-                    speakerGmfnId={activeShopWelcomeVoice.speakerGmfnId}
+                    attachmentId={activePublicShopVoice.attachmentId}
+                    durationSeconds={activePublicShopVoice.durationSeconds}
+                    speakerName={activePublicShopVoice.speakerName}
+                    speakerGmfnId={activePublicShopVoice.speakerGmfnId}
                     shopName={shopNameText}
                     publicAccess
                     compactInline
                     debugId="shop-gallery.shop-voice.listen-row"
-                    label="Shop voice message"
+                    label={activePublicShopVoice.label}
                   />
                 </div>
               ) : null
@@ -10009,29 +10016,69 @@ export default function ShopGalleryPage() {
           </div>
         ) : null}
 
-        {!focusedBlockLinkActive && activeShopWelcomeVoice ? (
-          <div
-            data-public-shop-merchant-voice="true"
-            style={{ margin: "10px 0 0", order: routeDiaryEntryId > 0 ? 4 : 3 }}
-          >
-            <ShopVoiceNotePlayer
-              attachmentId={activeShopWelcomeVoice.attachmentId}
-              durationSeconds={activeShopWelcomeVoice.durationSeconds}
-              speakerName={activeShopWelcomeVoice.speakerName}
-              speakerGmfnId={activeShopWelcomeVoice.speakerGmfnId}
-              shopName={shopNameText}
-              publicAccess
-              debugId="shop-gallery.merchant-introduction.listen"
-              label="Listen to merchant audio introduction"
-            />
-          </div>
-        ) : null}
-
         <ShopDiaryEnvironmentNav
           activeIndex={shopDiaryEnvironment}
           onChange={selectShopDiaryEnvironment}
           onSwipe={moveShopDiaryEnvironment}
         />
+
+        {!focusedBlockLinkActive && !shopLoadFailed ? (
+          <div
+            data-public-shop-merchant-voice="true"
+            style={{
+              order: routeDiaryEntryId > 0 ? 2 : 1,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+              minWidth: 0,
+              padding: isCompact ? "4px 8px" : "6px 10px",
+              borderRadius: 14,
+              background: "rgba(255,255,255,0.94)",
+              border: "1px solid rgba(212,175,55,0.34)",
+            }}
+          >
+            <span
+              style={{
+                minWidth: 0,
+                color: "#0B1F33",
+                fontSize: isCompact ? 11 : 12,
+                fontWeight: 850,
+              }}
+            >
+              Merchant message
+            </span>
+            {activePublicShopVoice ? (
+              <ShopVoiceNotePlayer
+                attachmentId={activePublicShopVoice.attachmentId}
+                durationSeconds={activePublicShopVoice.durationSeconds}
+                speakerName={activePublicShopVoice.speakerName}
+                speakerGmfnId={activePublicShopVoice.speakerGmfnId}
+                shopName={shopNameText}
+                publicAccess
+                symbolOnly
+                symbolSize={isCompact ? 46 : 50}
+                symbolVariant="microphone"
+                debugId="shop-gallery.merchant-introduction.listen"
+                label="Listen to merchant audio introduction"
+              />
+            ) : signedInOwnsShop ? (
+              renderShopDiaryShortcut(true)
+            ) : (
+              <span
+                data-public-shop-voice-unavailable="true"
+                style={{
+                  color: "#64748B",
+                  fontSize: isCompact ? 10.5 : 11.5,
+                  fontWeight: 700,
+                  textAlign: "right",
+                }}
+              >
+                Not published
+              </span>
+            )}
+          </div>
+        ) : null}
 
         <details
           id="public-shop-more-panel"
@@ -10370,49 +10417,40 @@ export default function ShopGalleryPage() {
                   boxShadow: "none",
                 }}
               >
-                {isCompact ? (
+                {miniSpotlight ? (
                   <div
-                    className="public-shop-product-update-ticker"
-                    data-public-shop-product-update-ticker="true"
+                    data-public-shop-spotlight-update="true"
                     role="note"
-                    aria-label={`Shop Update: ${productsServicesUpdateText}${publicShopTickerVoice ? ". Voice note available." : ""}`}
+                    aria-label={`Spotlight update: ${spotlightInformationTitle}`}
+                    style={{
+                      position: "absolute",
+                      top: isCompact ? 8 : 14,
+                      left: isCompact ? 8 : 14,
+                      right: isCompact ? 8 : 14,
+                      zIndex: 4,
+                      display: "grid",
+                      gap: 2,
+                      padding: isCompact ? "6px 9px" : "8px 12px",
+                      borderRadius: 12,
+                      color: "#FFFFFF",
+                      background: "rgba(5,7,10,0.72)",
+                      backdropFilter: "blur(8px)",
+                    }}
                   >
-                    <span className="public-shop-product-update-label">
-                      <span aria-hidden="true">{inlineShopIcon("cart", "#8C6829", 12)}</span>
-                      <span className="public-shop-product-update-label-copy">
-                        <strong>P&amp;S Update</strong>
-                        {shopUpdateContextText ? <small>{shopUpdateContextText}</small> : null}
-                      </span>
-                    </span>
+                    <strong style={{ fontSize: isCompact ? 10 : 12 }}>
+                      Spotlight update
+                    </strong>
                     <span
-                      className="public-shop-product-update-viewport"
-                      aria-hidden="true"
+                      style={{
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                        fontSize: isCompact ? 11 : 13,
+                        fontWeight: 760,
+                      }}
                     >
-                      <span className="public-shop-product-update-track">
-                        <span className="public-shop-product-update-message">
-                          {productsServicesUpdateText}
-                          <span className="public-shop-product-update-separator">•</span>
-                        </span>
-                        <span className="public-shop-product-update-message">
-                          {productsServicesUpdateText}
-                          <span className="public-shop-product-update-separator">•</span>
-                        </span>
-                      </span>
+                      {spotlightInformationTitle}
                     </span>
-                    {publicShopTickerVoice ? (
-                      <ShopVoiceNotePlayer
-                        attachmentId={publicShopTickerVoice.attachmentId}
-                        durationSeconds={publicShopTickerVoice.durationSeconds}
-                        deletedAt={publicShopTickerVoice.deletedAt}
-                        speakerName={publicShopTickerVoice.speakerName}
-                        speakerGmfnId={publicShopTickerVoice.speakerGmfnId}
-                        shopName={shopNameText}
-                        publicAccess
-                        compactInline
-                        debugId="shop-gallery.welcome-voice.listen"
-                        label={publicShopTickerVoice.label}
-                      />
-                    ) : null}
                   </div>
                 ) : null}
                 {miniSpotlightView.imageUrl || miniSpotlightView.videoUrl ? (
@@ -11523,6 +11561,52 @@ export default function ShopGalleryPage() {
                 : shopDiaryCounterText}
             </span>
           </div>
+
+          {!focusedBlockLinkActive && isCompact ? (
+            <div
+              className="public-shop-product-update-ticker"
+              data-public-shop-product-update-ticker="true"
+              role="note"
+              aria-label={`Products & Services update: ${productsServicesUpdateText}${publicShopTickerVoice ? ". Voice note available." : ""}`}
+            >
+              <span className="public-shop-product-update-label">
+                <span aria-hidden="true">{inlineShopIcon("cart", "#8C6829", 12)}</span>
+                <span className="public-shop-product-update-label-copy">
+                  <strong>Products &amp; Services update</strong>
+                  {shopUpdateContextText ? <small>{shopUpdateContextText}</small> : null}
+                </span>
+              </span>
+              <span
+                className="public-shop-product-update-viewport"
+                aria-hidden="true"
+              >
+                <span className="public-shop-product-update-track">
+                  <span className="public-shop-product-update-message">
+                    {productsServicesUpdateText}
+                    <span className="public-shop-product-update-separator">•</span>
+                  </span>
+                  <span className="public-shop-product-update-message">
+                    {productsServicesUpdateText}
+                    <span className="public-shop-product-update-separator">•</span>
+                  </span>
+                </span>
+              </span>
+              {publicShopTickerVoice ? (
+                <ShopVoiceNotePlayer
+                  attachmentId={publicShopTickerVoice.attachmentId}
+                  durationSeconds={publicShopTickerVoice.durationSeconds}
+                  deletedAt={publicShopTickerVoice.deletedAt}
+                  speakerName={publicShopTickerVoice.speakerName}
+                  speakerGmfnId={publicShopTickerVoice.speakerGmfnId}
+                  shopName={shopNameText}
+                  publicAccess
+                  compactInline
+                  debugId="shop-gallery.welcome-voice.listen"
+                  label={publicShopTickerVoice.label}
+                />
+              ) : null}
+            </div>
+          ) : null}
 
           {!focusedBlockLinkActive && productCategories.length > 0 ? (
             <div

@@ -10095,3 +10095,18 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The deployed phone recording showed the hero Connect control still extending below the clipped billboard boundary. The control is now anchored inside the hero safe area, with responsive bottom spacing reserved in the identity overlay so the full control remains visible without changing Connect behavior.
 - The same recording showed pale media letterboxing from the legacy Shop card image rule. The current card media surface now removes internal padding and explicitly uses a white background while retaining `contain`, preserving the complete authentic image rather than cropping it.
 - Focused verification passed: frontend TypeScript, `audit:public-buyer-continuity`, `audit:shop-assets-slots`, and `git diff --check`. This correction is committed only in the isolated worktree and is not pushed, merged, deployed, or physically accepted.
+
+## 2026-12-15 - Shop voice and environment placement correction
+
+- The isolated local correction keeps the existing Shop Voice player and protected Vault route. It fixes the public Shop Update voice selection so a current public diary entry's attachment is not discarded when it is the featured entry.
+- The compact merchant-message control is now placed immediately after the Shop/Spotlight/Vault selector on mobile. Visitors receive a small explicit play icon only for an approved published Shop or current public Shop Update voice; owners retain the existing Shop Diary management shortcut; visitors see `Not published` when no public recording exists rather than a fake playable control.
+- The mobile environment selector is no longer ordered below the product grid, so Shop, Spotlight and protected Vault navigation is visible near the merchant message and before the main Shop content. Vault playback remains restricted to `ShopAccessPage` with an owner-issued access token; no public Vault audio is exposed.
+- The Products & Services update ticker and its voice player were moved out of the Spotlight media surface into the Products & Services section. Spotlight now has a separate text `Spotlight update` label, and GSN House Spotlight prefers the existing protected `Shop now` route whenever a real Shop destination exists; advertiser contact remains only as the fallback when no Shop destination is available.
+- Focused verification passed: TypeScript no-emit, Shop Diary Phase 1, Shop Diary navigation, Vault access integrity, Private Vault visual language, public buyer continuity, Shop Assets slots, and `git diff --check`. Vite/standard production build remains blocked locally by the known Windows `EPERM` writes to `frontend/tsconfig.tsbuildinfo` and `frontend/node_modules/.vite-temp`; no deployment or push was attempted.
+
+## 2026-12-15 - Protocol 111 release candidate neutral Shop framing
+
+- The isolated release candidate is based on current `origin/main` and carries only the previously established Shop correction plus the relevant isolated voice/navigation follow-ups.
+- Shop neon activation and the hero's neon boundary/glow are removed. Product/service cards retain authentic media on white surfaces, restrained borders, the clean two-column layout, names, prices, descriptions, and the existing red `Shop now` presentation.
+- Protected commercial intent remains independent of incomplete taxonomy: fixed-price listings retain `buy_now`, while service, hybrid, unconfirmed, or conflicting-price listings retain the protected request path behind the shared `Shop now` label.
+- Existing merchant voice controls, original/enhanced media lineage, Mentor disclosure, and GSN capability synchronization are reused; no backend, schema, taxonomy, media, or messaging engine was added by this candidate.
