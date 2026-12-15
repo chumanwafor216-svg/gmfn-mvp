@@ -195,7 +195,7 @@ export default function PublicShopPhotoHero({
             alignSelf: "end",
             width: "100%",
             maxWidth: "none",
-            padding: compact ? "24px 10px 9px" : "46px 14px 13px",
+            padding: compact ? "24px 10px 54px" : "46px 14px 58px",
             borderRadius: 0,
             background: "transparent",
             border: 0,
@@ -284,8 +284,10 @@ export default function PublicShopPhotoHero({
             {connectAction ? (
               <div
                 style={{
-                  marginLeft: "auto",
-                  marginBottom: compact ? 12 : 6,
+                  position: "absolute",
+                  right: compact ? 12 : 24,
+                  bottom: compact ? 9 : 14,
+                  zIndex: 3,
                   flex: "0 0 auto",
                 }}
               >

@@ -10089,3 +10089,9 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Public product cards now use a two-region layout: image-dominant media with a compact information panel. The information panel contains only the product name, price, short description, and the red `Shop now` action for visitors; owners retain the existing management shortcut instead.
 - The previous independent grid rows that created the oversized white lower area and exposed the legacy visitor action rail have been removed from the visible card presentation. Authentic media remains contained without cropping, and the existing protected commercial flow is unchanged.
 - Focused buyer-continuity, Shop Assets, TypeScript, and diff checks passed. This remains local and undeployed; no commit, push, merge, migration, production deployment, or operational acceptance has occurred.
+
+## 2026-12-15 - Protocol 111 physical acceptance correction
+
+- The deployed phone recording showed the hero Connect control still extending below the clipped billboard boundary. The control is now anchored inside the hero safe area, with responsive bottom spacing reserved in the identity overlay so the full control remains visible without changing Connect behavior.
+- The same recording showed pale media letterboxing from the legacy Shop card image rule. The current card media surface now removes internal padding and explicitly uses a white background while retaining `contain`, preserving the complete authentic image rather than cropping it.
+- Focused verification passed: frontend TypeScript, `audit:public-buyer-continuity`, `audit:shop-assets-slots`, and `git diff --check`. This correction is committed only in the isolated worktree and is not pushed, merged, deployed, or physically accepted.

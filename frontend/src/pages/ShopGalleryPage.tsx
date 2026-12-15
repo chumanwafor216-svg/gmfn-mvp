@@ -11803,7 +11803,7 @@ export default function ShopGalleryPage() {
                         aspectRatio: "auto",
                         display: "grid",
                         placeItems: "center",
-                        padding: 8,
+                        padding: 0,
                         boxSizing: "border-box",
                         background: "#FFFFFF",
                       }}
@@ -11826,6 +11826,7 @@ export default function ShopGalleryPage() {
                             objectFit: "contain",
                             objectPosition: "center",
                             display: "block",
+                            background: "#FFFFFF",
                           }}
                         />
                       ) : (
