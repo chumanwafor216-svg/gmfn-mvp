@@ -42,9 +42,23 @@ def postgres_engine():
     engine = create_engine(POSTGRES_URL, pool_pre_ping=True)
     config = Config(str(ROOT / "alembic.ini"))
     config.set_main_option("script_location", str(ROOT / "alembic"))
-    with engine.begin() as connection:
-        config.attributes["connection"] = connection
-        command.upgrade(config, "head")
+    previous_database_url = os.environ.get("DATABASE_URL")
+    previous_expected_database = os.environ.get("GSN_MIGRATION_EXPECTED_DATABASE")
+    os.environ["DATABASE_URL"] = POSTGRES_URL
+    os.environ["GSN_MIGRATION_EXPECTED_DATABASE"] = database_name
+    try:
+        with engine.begin() as connection:
+            config.attributes["connection"] = connection
+            command.upgrade(config, "head")
+    finally:
+        if previous_database_url is None:
+            os.environ.pop("DATABASE_URL", None)
+        else:
+            os.environ["DATABASE_URL"] = previous_database_url
+        if previous_expected_database is None:
+            os.environ.pop("GSN_MIGRATION_EXPECTED_DATABASE", None)
+        else:
+            os.environ["GSN_MIGRATION_EXPECTED_DATABASE"] = previous_expected_database
     yield engine
     engine.dispose()
 
@@ -255,3 +269,4 @@ def test_postgres_duplicate_community_creation_reuses_one_result(
         assert db.query(Clan).one().creation_request_key == (
             "pg-create-11111111-2222-4333-8444-555555555555"
         )
+

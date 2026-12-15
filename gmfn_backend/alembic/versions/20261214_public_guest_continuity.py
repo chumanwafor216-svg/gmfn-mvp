@@ -7,6 +7,8 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.engine import make_url
 
+from app.alembic_execution import migration_preflight_enabled
+
 
 revision = "20261214_public_guest_continuity"
 down_revision = "20261214_asp01_sources"
@@ -42,7 +44,12 @@ def _grant_application_access() -> None:
 
 
 def upgrade() -> None:
-    is_sqlite = op.get_bind().dialect.name == "sqlite"
+    if (
+        op.get_bind().dialect.name == "postgresql"
+        and migration_preflight_enabled()
+    ):
+        return
+
     op.add_column(
         "marketplace_public_discovery_enquiries",
         sa.Column("guest_token_digest", sa.String(length=64), nullable=True),
@@ -57,12 +64,7 @@ def upgrade() -> None:
     )
     op.add_column(
         "marketplace_public_discovery_enquiries",
-        sa.Column(
-            "claimed_user_id",
-            sa.Integer(),
-            *([] if is_sqlite else [sa.ForeignKey("users.id", ondelete="SET NULL")]),
-            nullable=True,
-        ),
+        sa.Column("claimed_user_id", sa.Integer(), nullable=True),
     )
     op.add_column(
         "marketplace_public_discovery_enquiries",
@@ -70,16 +72,7 @@ def upgrade() -> None:
     )
     op.add_column(
         "marketplace_public_discovery_enquiries",
-        sa.Column(
-            "conversation_request_id",
-            sa.Integer(),
-            *(
-                []
-                if is_sqlite
-                else [sa.ForeignKey("marketplace_requests.id", ondelete="SET NULL")]
-            ),
-            nullable=True,
-        ),
+        sa.Column("conversation_request_id", sa.Integer(), nullable=True),
     )
     op.create_index(
         "ix_marketplace_public_discovery_enquiry_guest_token_v1",
@@ -180,3 +173,4 @@ def downgrade() -> None:
         "guest_token_digest",
     ):
         op.drop_column("marketplace_public_discovery_enquiries", column)
+

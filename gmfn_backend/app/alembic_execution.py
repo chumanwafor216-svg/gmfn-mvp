@@ -5,6 +5,7 @@ import re
 from typing import Any
 
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 
 
 EXPECTED_PARENT_TABLES = (
@@ -37,6 +38,17 @@ def _quote_identifier(value: str, label: str) -> str:
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value):
         raise RuntimeError(f"{label} is invalid")
     return '"' + value.replace('"', '""') + '"'
+
+
+def _configured_application_role() -> str:
+    configured_role = str(os.getenv("GSN_APPLICATION_DATABASE_ROLE", "") or "").strip()
+    if not configured_role:
+        runtime_url = str(os.getenv("DATABASE_URL", "") or "").strip()
+        if runtime_url:
+            configured_role = str(make_url(runtime_url).username or "").strip()
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", configured_role):
+        raise _preflight_failure("the application owner role is invalid or missing")
+    return configured_role
 
 
 def database_url_from_environment() -> str:
@@ -160,6 +172,29 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
     if not all(bool(privileges[name]) for name in required_privileges):
         raise _preflight_failure("required migration or taxonomy-owner grants are missing")
 
+    if expected_head == "20261214_public_guest_notifications":
+        application_role = _configured_application_role()
+        if application_role == expected_role:
+            raise _preflight_failure(
+                "the public guest owner-mediated path requires a distinct application owner"
+            )
+        owner_row = connection.execute(
+            text(
+                """
+                SELECT pg_get_userbyid(c.relowner) AS table_owner
+                FROM pg_class c
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public'
+                  AND c.relname = 'marketplace_public_discovery_enquiries'
+                """
+            )
+        ).mappings().one_or_none()
+        if owner_row is None or owner_row["table_owner"] != application_role:
+            raise _preflight_failure(
+                "marketplace_public_discovery_enquiries is not owned by the configured "
+                "application owner for the owner-mediated migration path"
+            )
+
     for table_name in EXPECTED_PARENT_TABLES:
         has_reference = connection.execute(
             text(
@@ -256,3 +291,4 @@ def run_migration_preflight(connection: Any, script_directory: Any) -> dict[str,
     finally:
         if preflight_started_transaction and connection.in_transaction():
             connection.rollback()
+

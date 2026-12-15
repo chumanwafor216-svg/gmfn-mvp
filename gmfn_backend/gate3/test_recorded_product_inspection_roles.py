@@ -20,6 +20,9 @@ PARENT_TABLES = (
     "protected_trade_records",
     "users",
 )
+OWNER_CONTROLLED_EXISTING_TABLES = (
+    "marketplace_public_discovery_enquiries",
+)
 RPI_TABLES = {
     "recorded_product_inspections": {"SELECT", "INSERT", "UPDATE"},
     "recorded_product_inspection_events": {"SELECT", "INSERT"},
@@ -124,7 +127,9 @@ def _create_roles(admin_url: URL, database_name: str) -> dict[str, str]:
             )
         )
         connection.execute("ALTER SCHEMA public OWNER TO gsn_migrator")
-        connection.execute("GRANT USAGE, CREATE ON SCHEMA public TO gsn_migrator")
+        connection.execute(
+            "GRANT USAGE, CREATE ON SCHEMA public TO gsn_migrator, gmfn"
+        )
         connection.execute(
             "GRANT USAGE ON SCHEMA public TO gsn_runtime, gsn_taxonomy_authority, gmfn"
         )
@@ -177,17 +182,23 @@ def _run_alembic(
 
 def _prepare_parent_ownership_and_references(admin_url: URL) -> None:
     with psycopg.connect(_psycopg_dsn(admin_url), autocommit=True) as connection:
-        for table_name in PARENT_TABLES:
+        connection.execute("ALTER SCHEMA public OWNER TO gmfn")
+        connection.execute("GRANT USAGE, CREATE ON SCHEMA public TO gmfn")
+        connection.execute(
+            "GRANT USAGE, CREATE ON SCHEMA public TO gsn_migrator"
+        )
+        for table_name in (*PARENT_TABLES, *OWNER_CONTROLLED_EXISTING_TABLES):
             connection.execute(
                 sql.SQL("ALTER TABLE public.{} OWNER TO gmfn").format(
                     sql.Identifier(table_name)
                 )
             )
-            connection.execute(
-                sql.SQL("GRANT REFERENCES ON TABLE public.{} TO gsn_migrator").format(
-                    sql.Identifier(table_name)
+            if table_name in PARENT_TABLES:
+                connection.execute(
+                    sql.SQL("GRANT REFERENCES ON TABLE public.{} TO gsn_migrator").format(
+                        sql.Identifier(table_name)
+                    )
                 )
-            )
 
 
 def _seed_parent_rows(application_url: URL) -> None:
@@ -289,6 +300,13 @@ def _exercise_application_identity(application_url: URL) -> tuple[int, int]:
 
 def _assert_migration_contract(admin_url: URL) -> None:
     with psycopg.connect(_psycopg_dsn(admin_url)) as connection:
+        assert connection.execute(
+            """
+            SELECT pg_get_userbyid(n.nspowner)
+            FROM pg_namespace n
+            WHERE n.nspname = 'public'
+            """
+        ).fetchone()[0] == "gmfn"
         roles = {
             row[0]: row[1:]
             for row in connection.execute(
@@ -326,6 +344,7 @@ def _assert_migration_contract(admin_url: URL) -> None:
                 JOIN pg_namespace n ON n.oid = c.relnamespace
                 WHERE n.nspname = 'public'
                   AND c.relname IN (
+                      'marketplace_public_discovery_enquiries',
                       'recorded_product_inspections',
                       'recorded_product_inspection_events',
                       'social_oauth_sessions',
@@ -341,11 +360,21 @@ def _assert_migration_contract(admin_url: URL) -> None:
             )
         }
         assert owners == {
+            "marketplace_public_discovery_enquiries": "gmfn",
             "recorded_product_inspections": "gsn_taxonomy_owner",
             "recorded_product_inspection_events": "gsn_taxonomy_owner",
             **{table_name: "gsn_migrator" for table_name in SOCIAL_TABLES},
-            **{table_name: "gsn_migrator" for table_name in GUEST_TABLE_PRIVILEGES},
+            **{table_name: "gmfn" for table_name in GUEST_TABLE_PRIVILEGES},
         }
+        assert not connection.execute(
+            """
+            SELECT has_table_privilege(
+                'gsn_migrator',
+                'public.marketplace_public_discovery_enquiries',
+                'REFERENCES'
+            )
+            """
+        ).fetchone()[0]
 
         for table_name, privileges in SOCIAL_TABLE_PRIVILEGES.items():
             assert connection.execute(
@@ -410,7 +439,8 @@ def test_recorded_product_inspection_role_separation() -> None:
         backend_root,
         runtime_url=application_url,
         migrator_url=migrator_url,
-        target="20261212_message_response_reactions",
+        target="20261214_asp01_sources",
+        application_role="gmfn",
         bootstrap=True,
     )
     assert base.returncode == 0, base.stdout + base.stderr
@@ -422,6 +452,7 @@ def test_recorded_product_inspection_role_separation() -> None:
         runtime_url=application_url,
         migrator_url=migrator_url,
         target="head",
+        expected_current_revision="20261214_asp01_sources",
     )
     assert migrated.returncode == 0, migrated.stdout + migrated.stderr
     _assert_migration_contract(admin_url)
@@ -445,3 +476,4 @@ def test_recorded_product_inspection_role_separation() -> None:
             "SELECT count(*) FROM recorded_product_inspection_events WHERE id = %s",
             (event_id,),
         ).fetchone()[0] == 1
+

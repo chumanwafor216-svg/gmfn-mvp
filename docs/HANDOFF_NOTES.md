@@ -9897,3 +9897,14 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Founder confirmed that the previously exposed Render API deploy hook was regenerated and that the replacement was stored in the existing GitHub Actions secret `RENDER_API_DEPLOY_HOOK_URL`. No credential value is recorded or reproduced. The ordinary repository variable remains absent.
 - Protected recovery workflow `49482383530` completed successfully: export `dpg-d7h15li8qa3s73crpcr0-a/2026-12-15T06:48Z`, PITR recovery database `dpg-dcge5stbedkc73b42umg-a`, external access cleared before validation, all required identity/community tables present, and recovery database suspension completed.
 - Read-only production checks returned HTTP 200 for the existing frontend and API. Production remains on `2face105eaae2134c7863b662809e095eb664526` until the verified candidate is promoted.
+
+
+## Public Commercial Continuity ownership resolution — 2026-12-15
+
+- Production evidence remains `20261214_asp01_sources`; no production migration, permission change, deployment, retention activation, public-discovery activation or external publication was performed in this verification cycle.
+- The ownership blocker is specific: production owns `marketplace_public_discovery_enquiries` as `gmfn`, while the migration executor is `gsn_migrator`; the executor has parent-table `REFERENCES` and taxonomy-owner `SET ROLE`, but is not the enquiry-table owner.
+- The candidate uses the existing owner-mediated route for controlled migrations. It validates database identity, TLS, PostgreSQL 18, owner session identity and affected-table ownership before DDL; no superuser, runtime-role elevation or permanent temporary grant is introduced.
+- The rehearsal now models production ownership for the affected enquiry table and verifies owner/runtime/migrator separation, grants, fresh-connection persistence and repeat-safe migration behavior. The ordinary disposable PostgreSQL concurrency fixtures retain their direct test migration path without inheriting production ownership assumptions.
+- Candidate runtime commit `7b4b6ec3421686ad4cdf492c884855384d03d069`: repository preflight passed, full backend tests passed, ASP-01 role-separated rehearsal passed, and PostgreSQL concurrency verification passed with 12 tests, zero skips, zero failures and zero errors.
+- Recovery evidence remains the protected backup/PITR checkpoint previously recorded as `49482383530`; the recovery database was validated and suspended. Credential remediation was founder-confirmed without recording the secret value.
+- Remaining release gate: an authorised owner-mediated production execution channel must apply the two pending migrations and then verify production ownership, migration head, service health and rollback readiness. The available Render database channel is read-only for this session.
