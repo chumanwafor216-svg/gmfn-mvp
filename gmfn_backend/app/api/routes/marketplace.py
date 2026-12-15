@@ -308,6 +308,35 @@ def _safe_str(value: Any, default: str = "") -> str:
     return s if s else default
 
 
+def _product_image_urls(value: Any, fallback: Any = None) -> list[str]:
+    values: Any = value
+    if isinstance(value, str):
+        try:
+            values = json.loads(value)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            values = [value]
+    if not isinstance(values, list):
+        values = []
+
+    normalized: list[str] = []
+    for item in values:
+        url = _safe_str(item)
+        if url and url not in normalized:
+            normalized.append(url[:4000])
+        if len(normalized) >= 8:
+            break
+
+    fallback_url = _safe_str(fallback)
+    if fallback_url and fallback_url not in normalized:
+        normalized.insert(0, fallback_url[:4000])
+    return normalized[:8]
+
+
+def _product_image_urls_json(value: Any, fallback: Any = None) -> Optional[str]:
+    urls = _product_image_urls(value, fallback)
+    return json.dumps(urls, separators=(",", ":")) if urls else None
+
+
 
 def _public_trust_posture(user: User | None) -> tuple[Any | None, str | None]:
     if not user or not getattr(user, "trust_score_updated_at", None):
@@ -2036,7 +2065,11 @@ def _publish_marketplace_product_submission(
         raise HTTPException(status_code=422, detail="Product name is required")
     if not _safe_str(payload.get("price")):
         raise HTTPException(status_code=422, detail="Product price is required")
-    if not _safe_str(payload.get("image_url")):
+    normalized_image_urls = _product_image_urls(
+        payload.get("image_urls"),
+        payload.get("image_url"),
+    )
+    if not normalized_image_urls:
         raise HTTPException(status_code=422, detail="Product image is required")
 
     visibility_mode = _resolve_visibility_mode(payload.get("visibility_mode"))
@@ -2123,7 +2156,8 @@ def _publish_marketplace_product_submission(
         description=_safe_str(payload.get("description")) or None,
         price=_safe_str(payload.get("price")) or None,
         currency=_safe_str(payload.get("currency"), "NGN") or "NGN",
-        image_url=_safe_str(payload.get("image_url")) or None,
+        image_url=normalized_image_urls[0],
+        image_urls_json=_product_image_urls_json(normalized_image_urls),
         original_image_url=_safe_str(payload.get("original_image_url")) or None,
         enhanced_image_url=_safe_str(payload.get("enhanced_image_url")) or None,
         media_enhancement_status=_safe_str(
@@ -4262,6 +4296,7 @@ class MarketplaceProductCreateIn(BaseModel):
     price: Optional[str] = Field(default=None, max_length=32)
     currency: Optional[str] = Field(default="NGN", max_length=8)
     image_url: Optional[str] = Field(default=None, max_length=4000)
+    image_urls: Optional[list[str]] = Field(default=None, max_length=8)
     video_url: Optional[str] = Field(default=None, max_length=4000)
     original_image_url: Optional[str] = Field(default=None, max_length=4000)
     enhanced_image_url: Optional[str] = Field(default=None, max_length=4000)
@@ -4281,6 +4316,7 @@ class MarketplaceProductUpdateIn(BaseModel):
     price: Optional[str] = Field(default=None, max_length=32)
     currency: Optional[str] = Field(default=None, max_length=8)
     image_url: Optional[str] = Field(default=None, max_length=4000)
+    image_urls: Optional[list[str]] = Field(default=None, max_length=8)
     video_url: Optional[str] = Field(default=None, max_length=4000)
     original_image_url: Optional[str] = Field(default=None, max_length=4000)
     enhanced_image_url: Optional[str] = Field(default=None, max_length=4000)
@@ -4638,6 +4674,16 @@ def _product_out(
         VISIBILITY_COMMUNITY,
     )
     image_url = _stored_media_url(getattr(product, "image_url", None))
+    image_urls = [
+        _stored_media_url(value)
+        for value in _product_image_urls(
+            getattr(product, "image_urls_json", None),
+            image_url,
+        )
+    ]
+    image_urls = [value for value in image_urls if value]
+    if image_url and not image_urls:
+        image_urls = [image_url]
     video_url = _stored_media_url(getattr(product, "video_url", None))
     taxonomy = product_taxonomy_projection(db, int(product.id))
     public_block_number = _public_product_block_number(
@@ -4672,6 +4718,7 @@ def _product_out(
         "price": product.price,
         "currency": product.currency,
         "image_url": image_url,
+        "image_urls": image_urls,
         "video_url": video_url,
         "image_url_available": _media_url_available(image_url),
         "video_url_available": _media_url_available(video_url),
@@ -7031,11 +7078,12 @@ def create_marketplace_product(
     if not _safe_str(payload.price):
         raise HTTPException(status_code=400, detail="Product price is required")
 
-    if not _safe_str(payload.image_url):
+    normalized_image_urls = _product_image_urls(payload.image_urls, payload.image_url)
+    if not normalized_image_urls:
         raise HTTPException(status_code=400, detail="Product image is required")
 
     if payload.media_enhancement_status == "approved" and not _safe_str(
-        payload.enhanced_image_url or payload.image_url
+        payload.enhanced_image_url or payload.image_url or normalized_image_urls[0]
     ):
         raise HTTPException(
             status_code=422,
@@ -7071,7 +7119,8 @@ def create_marketplace_product(
                 "description": _safe_str(payload.description) or None,
                 "price": _safe_str(payload.price) or None,
                 "currency": _safe_str(payload.currency, "NGN") or "NGN",
-                "image_url": _safe_str(payload.image_url) or None,
+                "image_url": normalized_image_urls[0],
+                "image_urls": normalized_image_urls,
                 "original_image_url": _safe_str(payload.original_image_url) or None,
                 "enhanced_image_url": _safe_str(payload.enhanced_image_url) or None,
                 "media_enhancement_status": payload.media_enhancement_status,
@@ -7164,7 +7213,8 @@ def create_marketplace_product(
         description=_safe_str(payload.description) or None,
         price=_safe_str(payload.price) or None,
         currency=_safe_str(payload.currency, "NGN") or "NGN",
-        image_url=_safe_str(payload.image_url) or None,
+        image_url=normalized_image_urls[0],
+        image_urls_json=_product_image_urls_json(normalized_image_urls),
         original_image_url=_safe_str(payload.original_image_url) or None,
         enhanced_image_url=_safe_str(payload.enhanced_image_url) or None,
         media_enhancement_status=payload.media_enhancement_status,
@@ -7575,10 +7625,34 @@ def update_marketplace_product(
         if getattr(product, "image_url", None) is not None:
             product.image_url = None
             changed = True
+        if getattr(product, "image_urls_json", None) is not None:
+            product.image_urls_json = None
+            changed = True
+    elif "image_urls" in provided:
+        next_image_urls = _product_image_urls(payload.image_urls, payload.image_url)
+        if not next_image_urls:
+            raise HTTPException(status_code=400, detail="Product image is required")
+        next_image_url = next_image_urls[0]
+        next_image_urls_json = _product_image_urls_json(next_image_urls)
+        if getattr(product, "image_url", None) != next_image_url:
+            product.image_url = next_image_url
+            changed = True
+        if getattr(product, "image_urls_json", None) != next_image_urls_json:
+            product.image_urls_json = next_image_urls_json
+            changed = True
     elif "image_url" in provided:
         new_image = _safe_str(payload.image_url) or None
         if getattr(product, "image_url", None) != new_image:
             product.image_url = new_image
+            changed = True
+        existing_image_urls = _product_image_urls(
+            getattr(product, "image_urls_json", None),
+            getattr(product, "image_url", None),
+        )
+        next_image_urls = ([new_image] + existing_image_urls[1:]) if new_image else []
+        next_image_urls_json = _product_image_urls_json(next_image_urls)
+        if getattr(product, "image_urls_json", None) != next_image_urls_json:
+            product.image_urls_json = next_image_urls_json
             changed = True
 
     if "original_image_url" in provided:
@@ -8003,6 +8077,7 @@ def delete_marketplace_product(
             value
             for value in (
                 _safe_str(getattr(product, "image_url", None)),
+                *_product_image_urls(getattr(product, "image_urls_json", None)),
                 _safe_str(getattr(product, "original_image_url", None)),
                 _safe_str(getattr(product, "enhanced_image_url", None)),
                 _safe_str(getattr(product, "video_url", None)),

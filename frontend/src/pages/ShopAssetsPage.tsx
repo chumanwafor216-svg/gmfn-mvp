@@ -126,6 +126,7 @@ type ProductRecord = {
   price?: string | null;
   currency?: string | null;
   image_url?: string | null;
+  image_urls?: string[] | null;
   original_image_url?: string | null;
   enhanced_image_url?: string | null;
   media_enhancement_status?: string | null;
@@ -921,6 +922,14 @@ function normalizeProductRecord(raw: any): ProductRecord | null {
       src?.photo_url,
       src?.cover_image_url
     ),
+    image_urls: Array.from(
+      new Set(
+        (Array.isArray(src?.image_urls) ? src.image_urls : [])
+          .map((value: any) => firstTruthy(value))
+          .filter(Boolean)
+          .concat(firstTruthy(src?.image_url))
+      )
+    ).slice(0, 8),
     video_url: firstTruthy(src?.video_url),
     media_enhancement: src?.media_enhancement || null,
     visibility_mode: firstTruthy(src?.visibility_mode, "community_visible"),
@@ -1164,6 +1173,8 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
   const [productCurrency, setProductCurrency] = useState("NGN");
   const [productVisibility, setProductVisibility] = useState("community_visible");
   const [productImageUrlInput, setProductImageUrlInput] = useState("");
+  const [productImageUrls, setProductImageUrls] = useState<string[]>([]);
+  const [productImageUploadMode, setProductImageUploadMode] = useState<"replace" | "append">("replace");
   const [productSelectedFile, setProductSelectedFile] = useState<File | null>(null);
   const [productOriginalFile, setProductOriginalFile] = useState<File | null>(null);
   const [productPreviewUrl, setProductPreviewUrl] = useState("");
@@ -2433,6 +2444,8 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
     setProductCurrency("NGN");
     setProductVisibility("community_visible");
     setProductImageUrlInput("");
+    setProductImageUrls([]);
+    setProductImageUploadMode("replace");
     setProductSelectedFile(null);
     setProductOriginalFile(null);
     setProductOriginalPreviewUrl("");
@@ -2464,6 +2477,17 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
     setProductCurrency(firstTruthy(item?.currency, "NGN"));
     setProductVisibility(firstTruthy(item?.visibility_mode, "community_visible"));
     setProductImageUrlInput(firstTruthy(item?.image_url));
+    setProductImageUrls(
+      Array.from(
+        new Set(
+          (Array.isArray(item?.image_urls) ? item.image_urls : [])
+            .map((value) => firstTruthy(value))
+            .filter(Boolean)
+            .concat(firstTruthy(item?.image_url))
+        )
+      ).slice(0, 8)
+    );
+    setProductImageUploadMode("replace");
     setProductSelectedFile(null);
     setProductOriginalFile(null);
     setProductOriginalPreviewUrl(firstTruthy(item?.original_image_url));
@@ -2722,6 +2746,13 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
       let nextVideoUrl = safeStr(productVideoUrlInput) || null;
       const editingImageUrl = safeStr(editingProduct?.image_url);
       const editingVideoUrl = safeStr(editingProduct?.video_url);
+      let nextImageUrls = Array.from(
+        new Set(
+          (productImageUrls.length ? productImageUrls : [editingImageUrl])
+            .map((value) => safeStr(value))
+            .filter(Boolean)
+        )
+      ).slice(0, 8);
 
       if (productSelectedFile) {
         const prepared = await uploadMarketplaceImagePreparation(
@@ -2731,8 +2762,19 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
         nextImageUrl = prepared.url;
         nextEnhancedImageUrl = prepared.url;
         nextOriginalImageUrl = prepared.originalUrl || null;
+        nextImageUrls =
+          productImageUploadMode === "append" && nextImageUrls.length
+            ? [...nextImageUrls, prepared.url].slice(0, 8)
+            : [prepared.url, ...nextImageUrls.slice(1)].slice(0, 8);
         if (!mountedRef.current) return;
       }
+
+      if (!productSelectedFile && nextImageUrls.length && nextImageUrl !== nextImageUrls[0]) {
+        nextImageUrls = [nextImageUrl, ...nextImageUrls.slice(1)].filter(
+          (value): value is string => Boolean(value)
+        ).slice(0, 8);
+      }
+      nextImageUrl = nextImageUrls[0] || nextImageUrl;
 
       if (productSelectedFile && !productMediaEnhancementApproved) {
         showProductFormNotice(
@@ -2805,6 +2847,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
         price: safeStr(productPrice),
         currency: safeStr(productCurrency || "NGN"),
         image_url: nextImageUrl,
+        image_urls: nextImageUrls,
         original_image_url: nextOriginalImageUrl,
         enhanced_image_url: nextEnhancedImageUrl,
         media_enhancement_status: productSelectedFile
@@ -2875,6 +2918,9 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
             ? {
                 ...item,
                 image_url: firstTruthy(item?.image_url, nextImageUrl),
+                image_urls: Array.isArray(item?.image_urls) && item.image_urls.length
+                  ? item.image_urls
+                  : nextImageUrls,
                 video_url: firstTruthy(item?.video_url, nextVideoUrl),
               }
             : item
@@ -4822,7 +4868,10 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                 <div style={{ marginTop: 12, ...ownerActionGrid(isCompact) }}>
                   <StableButton
                     type="button"
-                    onClick={() => productImageInputRef.current?.click()}
+                    onClick={() => {
+                      setProductImageUploadMode("replace");
+                      productImageInputRef.current?.click();
+                    }}
                     fullWidth
                     stableHeight={isCompact ? 56 : 48}
                     debugId="shop-assets.product.pick-picture"
@@ -4833,6 +4882,19 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                         ? "Change picture"
                         : "Add picture"
                     )}
+                  </StableButton>
+                  <StableButton
+                    type="button"
+                    onClick={() => {
+                      setProductImageUploadMode("append");
+                      productImageInputRef.current?.click();
+                    }}
+                    fullWidth
+                    stableHeight={isCompact ? 56 : 48}
+                    debugId="shop-assets.product.add-gallery-picture"
+                    disabled={!editingProductId || productImageUrls.length >= 8}
+                  >
+                    Add another picture
                   </StableButton>
                   <StableButton
                     type="button"
@@ -4877,6 +4939,81 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                       placeholder="Paste item image URL"
                       style={inputStyle()}
                     />
+                    {productImageUrls.length > 0 ? (
+                      <div
+                        data-shop-product-gallery-manager="true"
+                        style={{ display: "grid", gap: 7 }}
+                      >
+                        <div style={{ color: "#31506D", fontSize: 12, fontWeight: 900 }}>
+                          Product photographs ({productImageUrls.length}/8)
+                        </div>
+                        {productImageUrls.map((url, imageIndex) => (
+                          <div
+                            key={`${url}-${imageIndex}`}
+                            style={{
+                              display: "grid",
+                              gridTemplateColumns: "46px minmax(0, 1fr) auto auto auto",
+                              alignItems: "center",
+                              gap: 6,
+                            }}
+                          >
+                            <img
+                              src={resolveAssetSrc(url)}
+                              alt={`Product photograph ${imageIndex + 1}`}
+                              style={{ width: 46, height: 40, objectFit: "contain", background: "#FFFFFF", borderRadius: 7 }}
+                            />
+                            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 11 }}>
+                              Photograph {imageIndex + 1}
+                            </span>
+                            <SubtleButton
+                              type="button"
+                              onClick={() => {
+                                if (imageIndex === 0) return;
+                                setProductImageUrls((current) => {
+                                  const next = [...current];
+                                  [next[imageIndex - 1], next[imageIndex]] = [next[imageIndex], next[imageIndex - 1]];
+                                  setProductImageUrlInput(next[0] || "");
+                                  return next;
+                                });
+                              }}
+                              disabled={imageIndex === 0}
+                              debugId={`shop-assets.product.gallery.${imageIndex}.up`}
+                              aria-label="Move photograph earlier"
+                            >↑</SubtleButton>
+                            <SubtleButton
+                              type="button"
+                              onClick={() => {
+                                if (imageIndex >= productImageUrls.length - 1) return;
+                                setProductImageUrls((current) => {
+                                  const next = [...current];
+                                  [next[imageIndex], next[imageIndex + 1]] = [next[imageIndex + 1], next[imageIndex]];
+                                  setProductImageUrlInput(next[0] || "");
+                                  return next;
+                                });
+                              }}
+                              disabled={imageIndex >= productImageUrls.length - 1}
+                              debugId={`shop-assets.product.gallery.${imageIndex}.down`}
+                              aria-label="Move photograph later"
+                            >↓</SubtleButton>
+                            <SubtleButton
+                              type="button"
+                              onClick={() => {
+                                setProductImageUrls((current) => {
+                                  const next = current.filter((_, currentIndex) => currentIndex !== imageIndex);
+                                  setProductImageUrlInput(next[0] || "");
+                                  return next;
+                                });
+                              }}
+                              disabled={productImageUrls.length <= 1}
+                              debugId={`shop-assets.product.gallery.${imageIndex}.remove`}
+                              aria-label={`Remove photograph ${imageIndex + 1}`}
+                            >
+                              Remove
+                            </SubtleButton>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
                     {productSelectedVideoFile || safeStr(productVideoUrlInput) ? (
                       <SecondaryButton
                         type="button"

@@ -133,6 +133,7 @@ class MarketplaceProduct(Base):
     )
 
     image_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    image_urls_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     is_active: Mapped[bool] = mapped_column(
         Boolean,

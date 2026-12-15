@@ -3678,6 +3678,7 @@ class MarketplaceProduct(Base):
     )
 
     image_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    image_urls_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     video_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     original_image_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
