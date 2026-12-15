@@ -475,3 +475,4 @@ def test_recorded_product_inspection_role_separation() -> None:
             "SELECT count(*) FROM recorded_product_inspection_events WHERE id = %s",
             (event_id,),
         ).fetchone()[0] == 1
+
