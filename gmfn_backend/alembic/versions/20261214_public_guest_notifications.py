@@ -8,6 +8,7 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.engine import make_url
 
+from app.alembic_execution import migration_preflight_enabled
 from app.alembic_guest_owner import prepare_guest_notifications
 
 
@@ -44,7 +45,8 @@ def _grant_application_access() -> None:
 
 def upgrade() -> None:
     if op.get_bind().dialect.name == "postgresql":
-        prepare_guest_notifications()
+        if not migration_preflight_enabled():
+            prepare_guest_notifications()
         return
 
     with nullcontext():

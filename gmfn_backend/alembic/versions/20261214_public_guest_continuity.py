@@ -7,6 +7,7 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.engine import make_url
 
+from app.alembic_execution import migration_preflight_enabled
 from app.alembic_guest_owner import (
     prepare_existing_enquiry,
     prepare_guest_messages,
@@ -48,8 +49,9 @@ def _grant_application_access() -> None:
 
 def upgrade() -> None:
     if op.get_bind().dialect.name == "postgresql":
-        prepare_existing_enquiry()
-        prepare_guest_messages()
+        if not migration_preflight_enabled():
+            prepare_existing_enquiry()
+            prepare_guest_messages()
         return
 
     op.add_column(
