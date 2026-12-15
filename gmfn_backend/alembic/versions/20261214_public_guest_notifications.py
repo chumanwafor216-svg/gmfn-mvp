@@ -9,7 +9,6 @@ import sqlalchemy as sa
 from sqlalchemy.engine import make_url
 
 from app.alembic_execution import migration_preflight_enabled
-from app.alembic_guest_owner import prepare_guest_notifications
 
 
 revision = "20261214_public_guest_notifications"
@@ -44,9 +43,10 @@ def _grant_application_access() -> None:
 
 
 def upgrade() -> None:
-    if op.get_bind().dialect.name == "postgresql":
-        if not migration_preflight_enabled():
-            prepare_guest_notifications()
+    if (
+        op.get_bind().dialect.name == "postgresql"
+        and migration_preflight_enabled()
+    ):
         return
 
     with nullcontext():
