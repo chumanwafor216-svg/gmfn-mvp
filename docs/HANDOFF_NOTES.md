@@ -9875,3 +9875,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Updated the Public Shop Vault screen specification and its focused visual-language audit. Vault Control's existing everyday-item management workflow remains unchanged.
 - Validation passed in the isolated worktree: Vault access-integrity audit, Private Vault visual-language audit, targeted backend compilation, frontend TypeScript/Vite production build, and `git diff --check`.
 - No commit, push, merge, Render deployment, or external publication was performed. Local preview remains `http://localhost:5173/shop/GMFN-U-63655DE6`.
+
+## 2026-12-15 - Public Commercial Continuity controlled-release candidate
+
+- Candidate branch `codex/public-commercial-continuity-ci-20261215` contains the approved continuity implementation from `326db409`; the follow-up guard commit is `be7a15a35981e33ea22c41bab5a0762746d88c96`.
+- The Render deployment workflow now fails closed unless dispatched from `refs/heads/main`; Render read-only status confirmed the frontend and API services target `main` with auto-deploy disabled.
+- Exact candidate frontend dependency installation and `npm run build` passed in the isolated worktree. GitHub repository preflight passed for the guard commit.
+- The production `public.alembic_version` remains unverified because the existing authorised Render status channel exposes service/deploy metadata only. No production migration, deployment, permission change, retention activation, or external publication occurred.
+- Founder/operator action required before release: use the authorised Render PostgreSQL console or secure administrative session, execute `SELECT version_num FROM public.alembic_version;`, and return only the revision string. Do not share connection strings or credentials.
