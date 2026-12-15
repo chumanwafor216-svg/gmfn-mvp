@@ -6277,6 +6277,9 @@ export default function ShopGalleryPage() {
     latestShopUpdateVoice && !latestShopUpdateVoice.deletedAt
       ? latestShopUpdateVoice
       : null;
+  const showShopVoiceRowAction =
+    !shopLoadFailed &&
+    (signedInOwnsShop || Boolean(activeShopWelcomeVoice));
   const visitorPublicShopVoice = !signedInOwnsShop
     ? activeShopWelcomeVoice || activeLatestShopUpdateVoice
     : null;
@@ -7967,7 +7970,7 @@ export default function ShopGalleryPage() {
     return (
       <ExistingWorkflowPlusLink
         to={ownerShopDiaryPath}
-        label="Add Shop Update or voice note"
+        label="Add Shop voice message or update"
         debugId="shop-gallery.diary.owner-shortcut"
         shortcut="shop-diary"
         style={compact ? {
@@ -9790,7 +9793,7 @@ export default function ShopGalleryPage() {
         ) : null}
 
         {!focusedBlockLinkActive &&
-        (hiddenShelfEntryCount > 0 || showAllProducts) ? (
+        (hiddenShelfEntryCount > 0 || showAllProducts || showShopVoiceRowAction) ? (
           <div
             className="public-shop-compact-reveal-row"
             data-public-shop-reveal-controls="true"
@@ -9799,7 +9802,12 @@ export default function ShopGalleryPage() {
               position: "relative",
               zIndex: 20,
               display: shopDiaryEnvironment === 0 ? "grid" : "none",
-              gridTemplateColumns: "minmax(0, 1fr)",
+              gridTemplateColumns:
+                hiddenShelfEntryCount > 0 || showAllProducts
+                  ? showShopVoiceRowAction
+                    ? "minmax(0, 1fr) auto"
+                    : "minmax(0, 1fr)"
+                  : "minmax(0, 1fr)",
               gap: isCompact ? 7 : 10,
               alignItems: "stretch",
             }}
@@ -9828,6 +9836,27 @@ export default function ShopGalleryPage() {
               >
                 {showAllProducts ? "Show less" : `Show ${hiddenShelfEntryCount} more`}
               </SecondaryButton>
+            ) : null}
+            {showShopVoiceRowAction ? (
+              signedInOwnsShop ? (
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
+                  {renderShopDiaryShortcut(true)}
+                </div>
+              ) : activeShopWelcomeVoice ? (
+                <div style={{ width: isCompact ? 116 : 164, minWidth: 0 }}>
+                  <ShopVoiceNotePlayer
+                    attachmentId={activeShopWelcomeVoice.attachmentId}
+                    durationSeconds={activeShopWelcomeVoice.durationSeconds}
+                    speakerName={activeShopWelcomeVoice.speakerName}
+                    speakerGmfnId={activeShopWelcomeVoice.speakerGmfnId}
+                    shopName={shopNameText}
+                    publicAccess
+                    compactInline
+                    debugId="shop-gallery.shop-voice.listen-row"
+                    label="Shop voice message"
+                  />
+                </div>
+              ) : null
             ) : null}
             {spotlightInformationAvailable &&
             routeDiaryEntryId <= 0 ? (
@@ -10333,9 +10362,7 @@ export default function ShopGalleryPage() {
                     aria-label={`Shop Update: ${productsServicesUpdateText}${publicShopTickerVoice ? ". Voice note available." : ""}`}
                   >
                     <span className="public-shop-product-update-label">
-                      {signedInOwnsShop
-                        ? renderShopDiaryShortcut(true)
-                        : <span aria-hidden="true">{inlineShopIcon("cart", "#8C6829", 12)}</span>}
+                      <span aria-hidden="true">{inlineShopIcon("cart", "#8C6829", 12)}</span>
                       <span className="public-shop-product-update-label-copy">
                         <strong>P&amp;S Update</strong>
                         {shopUpdateContextText ? <small>{shopUpdateContextText}</small> : null}
@@ -11756,11 +11783,10 @@ export default function ShopGalleryPage() {
                       order: positiveNumber(product.slotNumber) || index + 1,
                       position: "relative",
                       borderRadius: isCompact ? 18 : 20,
-                      border: "1px solid rgba(13,95,168,0.12)",
-                      background:
-                        "linear-gradient(135deg, #FFFFFF 0%, #F8FBFF 100%)",
+                      border: "1px solid rgba(148,163,184,0.22)",
+                      background: "#FFFFFF",
                       overflow: "hidden",
-                      boxShadow: "0 10px 24px rgba(8,38,67,0.10)",
+                      boxShadow: "0 8px 18px rgba(8,38,67,0.08)",
                       width: "100%",
                       maxWidth: "100%",
                       boxSizing: "border-box",

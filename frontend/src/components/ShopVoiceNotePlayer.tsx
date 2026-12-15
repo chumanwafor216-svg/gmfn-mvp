@@ -338,7 +338,7 @@ export default function ShopVoiceNotePlayer({
             padding: "3px 7px",
             borderRadius: 10,
             display: "grid",
-            gridTemplateColumns: "22px minmax(0, 1fr)",
+            gridTemplateColumns: "22px auto minmax(0, 1fr)",
             alignItems: "center",
             gap: 5,
             fontSize: 10,
@@ -354,6 +354,9 @@ export default function ShopVoiceNotePlayer({
             ) : (
               <span style={{ width: 0, height: 0, marginLeft: 2, borderTop: "6px solid transparent", borderBottom: "6px solid transparent", borderLeft: "10px solid currentColor" }} />
             )}
+          </span>
+          <span style={{ color: "#0B4EA2", fontWeight: 900, whiteSpace: "nowrap" }}>
+            {playing ? "Pause" : "Play"}
           </span>
           <AudioWaveSignal mode="inline" playing={playing} />
         </SecondaryButton>
