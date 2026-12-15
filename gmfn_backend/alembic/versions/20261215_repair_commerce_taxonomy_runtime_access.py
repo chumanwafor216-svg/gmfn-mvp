@@ -31,7 +31,7 @@ TAXONOMY_TABLES = (
 def _validate_application_role(role: str) -> str:
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", role):
         raise RuntimeError("Taxonomy application role is invalid")
-    if role in {"gsn_migrator", "gsn_taxonomy_owner"}:
+    if role == "gsn_taxonomy_owner":
         raise RuntimeError("Taxonomy application role cannot be a migration owner role")
     return _quoted_role(role)
 
@@ -41,7 +41,10 @@ def upgrade() -> None:
     if bind.dialect.name != "postgresql":
         return
 
-    role = _validate_application_role(application_role())
+    configured_role = application_role()
+    if configured_role == "gsn_migrator":
+        return
+    role = _validate_application_role(configured_role)
     bind.execute(sa.text("SET LOCAL ROLE gsn_taxonomy_owner"))
     for table_name in TAXONOMY_TABLES:
         bind.execute(
