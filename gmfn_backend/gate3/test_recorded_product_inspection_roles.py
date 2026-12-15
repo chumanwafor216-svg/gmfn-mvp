@@ -440,6 +440,7 @@ def test_recorded_product_inspection_role_separation() -> None:
         runtime_url=application_url,
         migrator_url=migrator_url,
         target="20261214_asp01_sources",
+        application_role="gmfn",
         bootstrap=True,
     )
     assert base.returncode == 0, base.stdout + base.stderr
