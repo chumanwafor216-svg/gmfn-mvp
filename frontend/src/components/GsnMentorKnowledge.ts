@@ -9,6 +9,7 @@ export type {
   GsnMentorFeature,
   GsnMentorFeatureStatus,
   GsnMentorJourneyStage,
+  GsnMentorReleaseState,
   GsnMentorSourceAuthority,
 } from "./GsnMentorPublicRegistry";
 
@@ -332,6 +333,27 @@ export function resolveGsnMentorQuery(
   }
 
   if (
+    (value.includes("claim") || value.includes("take ownership")) &&
+    (value.includes("guest") || value.includes("enquiry") || value.includes("conversation"))
+  ) {
+    return directFeatureResolution("guest-identity-claiming");
+  }
+
+  if (
+    (value.includes("guest") || value.includes("visitor")) &&
+    (value.includes("notification") || value.includes("notify") || value.includes("repl"))
+  ) {
+    return directFeatureResolution("guest-reply-notifications");
+  }
+
+  if (
+    (value.includes("private") || value.includes("restricted")) &&
+    value.includes("demand")
+  ) {
+    return directFeatureResolution("private-demand-privacy");
+  }
+
+  if (
     phraseMatches(value, "post a short video") ||
     phraseMatches(value, "show people what i sell") ||
     phraseMatches(value, "people see what i sell")
@@ -379,6 +401,20 @@ export function resolveGsnMentorQuery(
 }
 
 function mentorStatusSentence(feature: GsnMentorFeature): string {
+  const releaseState = feature.releaseState;
+  if (releaseState) {
+    const acceptance =
+      releaseState.operationalAcceptance === "accepted"
+        ? "accepted"
+        : releaseState.operationalAcceptance === "not-applicable"
+        ? "not applicable"
+        : "not operationally accepted";
+    return [
+      `Current status: ${feature.status === "live" ? "available in the product" : "limited or conditional"}.`,
+      `Release evidence: implemented ${releaseState.implemented}; deployed ${releaseState.deployed}; enabled ${releaseState.enabled}; operational acceptance ${acceptance}.`,
+      releaseState.note,
+    ].join(" ");
+  }
   if (feature.status === "live") return "Current status: available now.";
   if (feature.status === "partial") {
     return "Current status: available in a limited form, so the page may depend on your role, community or device.";

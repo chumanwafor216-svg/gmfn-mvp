@@ -33,7 +33,10 @@ import {
   brandSoftCard,
   gmfnBrand,
 } from "../styles/gmfnBrand";
-import { GMFN_CAPABILITIES } from "../lib/gmfnCapabilities";
+import {
+  GMFN_CAPABILITIES,
+  getGmfnCapabilityReleaseState,
+} from "../lib/gmfnCapabilities";
 import { buildIdentityEvidenceCompletion } from "../lib/identityEvidenceCompletion";
 import { buildTrustPassportViewModel } from "../lib/trustPassportViewModel";
 import { resolveSharedProfileImage } from "../lib/profileImage";
@@ -75,6 +78,21 @@ type CapabilityMapDetail = {
   where: string;
   evidence: string;
   summary: string;
+};
+
+const CAPABILITY_BENEFICIARIES: Record<number, string> = {
+  1: "Community founders, leaders, members, and public readers who need to know which group they are dealing with.",
+  2: "Owners, admins, members, visitors, and community administrators who need access to follow responsibility.",
+  3: "New members, guests, leaders, and setup teams who need a reliable route into the intended surface.",
+  4: "Community leaders and members who need official notices and follow-up to remain distinguishable from ordinary chat.",
+  5: "Leaders, meeting participants, action owners, and future administrators who depend on decision memory.",
+  6: "Members, communities, and people reviewing bounded identity or trust evidence before acting.",
+  7: "Shop owners, sellers, service providers, and buyers using the authenticated marketplace and protected commercial paths.",
+  8: "People making or answering community needs, with public guest access remaining restricted to the approved pilot boundary.",
+  9: "Members, supporters, welfare teams, and community administrators reviewing support and contribution responsibility.",
+  10: "Community and shop operators who need to interpret activity signals without treating them as guaranteed outcomes.",
+  11: "Owners, admins, members, and approved recipients who need the correct document or bridge without opening a private door.",
+  12: "Current and future leaders, administrators, members, and handover teams preserving institutional memory.",
 };
 
 type DemandSummaryRow = {
@@ -1347,6 +1365,7 @@ function PublicCapabilitiesGuidePage({
           >
             {PUBLIC_GSN_CAPABILITIES.map((item) => {
               const line = publicCapabilityLine(item);
+              const releaseState = getGmfnCapabilityReleaseState(item.id);
 
               return (
                 <article
@@ -1409,6 +1428,17 @@ function PublicCapabilitiesGuidePage({
                         }}
                       >
                         {line}
+                      </div>
+                      <div
+                        style={{
+                          marginTop: 9,
+                          color: releaseState.enabled === "enabled" ? "#35624A" : "#76591D",
+                          fontSize: 11,
+                          lineHeight: 1.35,
+                          fontWeight: 900,
+                        }}
+                      >
+                        Current status: {releaseState.enabled}. {releaseState.note}
                       </div>
                     </div>
                   </div>
@@ -4294,6 +4324,24 @@ export default function MyGMFNAndIPage() {
                     </span>
                   </div>
                   <div style={{ minWidth: 0 }}>
+                    {(() => {
+                      const releaseState = getGmfnCapabilityReleaseState(selectedCapability.id);
+                      return (
+                        <div
+                          style={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            gap: 7,
+                            alignItems: "center",
+                          }}
+                        >
+                          <span style={publicKeyChip("category")}>Current status: {releaseState.enabled}</span>
+                          <span style={{ color: "#64748B", fontSize: 11.5, fontWeight: 800 }}>
+                            {releaseState.note}
+                          </span>
+                        </div>
+                      );
+                    })()}
                     <span style={publicKeyChip("category")}>
                       {selectedCapabilityDetail.category}
                     </span>
@@ -4333,6 +4381,7 @@ export default function MyGMFNAndIPage() {
                   }}
                 >
                   {[
+                    ["Who benefits", CAPABILITY_BENEFICIARIES[selectedCapability.id]],
                     ["The real-world problem", selectedCapabilityDetail.realWorld],
                     ["Why it is dangerous", selectedCapabilityDetail.danger],
                     ["How GSN changes the decision", selectedCapabilityDetail.decision],
@@ -5025,7 +5074,7 @@ export default function MyGMFNAndIPage() {
               </StableDisclosureSummary>
 
               <div style={{ padding: isCompact ? "0 13px 13px" : "0 15px 15px", display: "grid", gap: 12 }}>
-                {[
+                  {[
                   "Read the real-world decision.",
                   "Check the GSN evidence path.",
                   "Open the page that creates or reviews evidence.",
