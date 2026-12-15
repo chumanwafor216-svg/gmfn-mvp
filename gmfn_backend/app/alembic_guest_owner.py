@@ -56,7 +56,12 @@ def _owner_engine() -> tuple[Engine, str]:
     )
 
 
-def _verify_owner_connection(connection: sa.Connection, owner_role: str) -> None:
+def _verify_owner_connection(
+    connection: sa.Connection,
+    owner_role: str,
+    *,
+    table_name: str = ENQUIRY_TABLE,
+) -> None:
     identity = connection.execute(
         sa.text(
             """
@@ -101,27 +106,6 @@ def _verify_owner_connection(connection: sa.Connection, owner_role: str) -> None
             WHERE n.nspname = 'public' AND c.relname = :table_name
             """
         ),
-        {"table_name": ENQUIRY_TABLE},
-    ).scalar_one_or_none()
-    if table_owner != owner_role:
-        raise RuntimeError(
-            "Public guest continuity owner-controlled path requires "
-            f"{ENQUIRY_TABLE} to remain owned by {owner_role}"
-        )
-
-
-def _verify_table_owner(
-    connection: sa.Connection, owner_role: str, table_name: str
-) -> None:
-    table_owner = connection.execute(
-        sa.text(
-            """
-            SELECT pg_get_userbyid(c.relowner)
-            FROM pg_class c
-            JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE n.nspname = 'public' AND c.relname = :table_name
-            """
-        ),
         {"table_name": table_name},
     ).scalar_one_or_none()
     if table_owner != owner_role:
@@ -129,7 +113,6 @@ def _verify_table_owner(
             "Public guest continuity owner-controlled path requires "
             f"{table_name} to remain owned by {owner_role}"
         )
-
 
 def _grant_application_access(
     connection: sa.Connection, table_name: str, sequence_name: str
@@ -340,8 +323,11 @@ def prepare_product_media_lineage() -> None:
     engine, owner_role = _owner_engine()
     try:
         with engine.begin() as connection:
-            _verify_owner_connection(connection, owner_role)
-            _verify_table_owner(connection, owner_role, PRODUCT_TABLE)
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name=PRODUCT_TABLE,
+            )
             for statement in (
                 "ALTER TABLE public.marketplace_products "
                 "ADD COLUMN IF NOT EXISTS original_image_url TEXT",
@@ -364,8 +350,11 @@ def drop_product_media_lineage() -> None:
     engine, owner_role = _owner_engine()
     try:
         with engine.begin() as connection:
-            _verify_owner_connection(connection, owner_role)
-            _verify_table_owner(connection, owner_role, PRODUCT_TABLE)
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name=PRODUCT_TABLE,
+            )
             for column_name in reversed(PRODUCT_MEDIA_COLUMNS):
                 connection.execute(
                     sa.text(
