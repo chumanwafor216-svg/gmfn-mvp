@@ -32,10 +32,10 @@ const findings = [];
 const expectedPageSourceActions = {
   PrimaryButton: 13,
   SecondaryButton: 29,
-  StableCtaLink: 9,
-  total: 51,
+  StableCtaLink: 10,
+  total: 52,
 };
-const expectedExistingWorkflowPlusShortcuts = 4;
+const expectedExistingWorkflowPlusShortcuts = 1;
 const expectedNativeFieldCount = 3;
 const expectedSignedInShortcutCount = 8;
 const expectedInstallPromptActions = 0;
@@ -241,7 +241,6 @@ const expectedActionOrder = [
   "shop-gallery.product.${productOpenId}.similar-products",
   "shop-gallery.product.${productOpenId}.voice.listen",
   "shop-gallery.product.${productOpenId}.paid-placement",
-  "shop-gallery.product.${productOpenId}.owner-manage",
 ];
 let cursor = -1;
 
@@ -369,20 +368,20 @@ assertNotContains(
 );
 
 assertContains(
-  /const visitorPublicShopVoice = !signedInOwnsShop[\s\S]*?const publicShopTickerVoice = signedInOwnsShop[\s\S]*?function renderShopDiaryShortcut\(compact = false\)[\s\S]*?label="Add Shop Update or voice note"[\s\S]*?debugId="shop-gallery\.diary\.owner-shortcut"/,
-  "Public Shop must preserve the owner Shop Update shortcut and visitor voice separation."
+  /const visitorPublicShopVoice = !signedInOwnsShop[\s\S]*?const publicShopTickerVoice = signedInOwnsShop[\s\S]*?data-public-shop-product-update-ticker="true"[\s\S]*?debugId="shop-gallery\.merchant-introduction\.manage"/,
+  "Public Shop must preserve the existing written/audio update component and the owner management path inside Products & Services."
 );
 
 assertContains(
-  /focusedBlockLinkActive \|\| \(isCompact && routeDiaryEntryId <= 0\)[\s\S]*?!isCompact && signedInOwnsShop \? renderShopDiaryShortcut\(\) : null/,
-  "Ordinary phone shops must hide the duplicate lower Shop Update card while an exact shared update and desktop retain the full card."
+  /labelWithShopIcon\("cart", "Products & Services"\)[\s\S]*?id=\{PUBLIC_SHOP_DIARIES_ANCHOR\}[\s\S]*?className="public-shop-product-update-ticker"/,
+  "The existing Shop Update anchor must remain inside Products & Services immediately below its heading."
 );
 
 assertFileContains(
   publicShopStylesFile,
   publicShopStylesSource,
-  /\.public-shop-product-update-ticker \{[\s\S]*?grid-template-columns: minmax\(116px, 42%\) minmax\(0, 1fr\) auto;[\s\S]*?height: 44px;[\s\S]*?data-existing-workflow-plus="shop-diary"\][\s\S]*?width: 30px;[\s\S]*?\.public-shop-inline-voice \{[\s\S]*?width: min\(100px, 27vw\);[\s\S]*?\.public-shop-product-update-track \{[\s\S]*?animation: public-shop-product-update-scroll 20s linear infinite;[\s\S]*?@keyframes public-shop-product-update-scroll[\s\S]*?@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.public-shop-product-update-track \{[\s\S]*?animation: none !important;/,
-  "The combined Shop Update sticker must keep a readable label, 30px visual owner plus, 100px maximum voice pill, phone-safe continuous rotation, and reduced-motion support inside its compact 44px height."
+  /\.public-shop-product-update-ticker \{[\s\S]*?position: relative;[\s\S]*?grid-template-columns: auto minmax\(0, 1fr\) auto;[\s\S]*?background: transparent;[\s\S]*?\.public-shop-product-update-track \{[\s\S]*?animation: public-shop-product-update-scroll 20s linear infinite;[\s\S]*?@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.public-shop-product-update-track \{[\s\S]*?animation: none !important;/,
+  "The combined Shop Update component must remain transparent, compact, readable, and reduced-motion safe without a decorative container."
 );
 
 assertFileContains(
@@ -554,13 +553,17 @@ assertContains(
 );
 
 assertContains(
-  /className="shop-diary-card"[\s\S]*?data-public-shop-product-image="true"[\s\S]*?data-public-shop-product-info="true"[\s\S]*?productCommercialAction\.label === "Shop now"/,
-  "Public Shop product cards must retain the approved image, name, price, description, and commercial-action structure."
+  /className="shop-diary-card"[\s\S]*?gridTemplateRows: "auto 1fr"[\s\S]*?data-public-shop-product-image="true"[\s\S]*?aspectRatio: "1 \/ 1"[\s\S]*?data-public-shop-product-info="true"[\s\S]*?Product/,
+  "Public Shop product cards must retain bounded media, category, name, price, optional description, and compact information structure."
 );
 
 assertContains(
-  /productCommercialAction\.label === "Shop now" \? "#D62828" : "#1769AA"[\s\S]*?color: "#FFFFFF"[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.commercial-action`\}/,
-  "Product cards must keep a bright red Shop now action, a distinct request fallback, and stable action identifiers."
+  /const showProductContactAction = !shopLoadFailed;/,
+  "Owners and visitors must share the same public product action surface."
+);
+assertContains(
+  /primaryBtn\(false, "buy"\)[\s\S]*?background: "#D62828"[\s\S]*?<\/PrimaryButton>/,
+  "Product cards must keep a bright red Shop now action while the commercial helper preserves request-quote safety."
 );
 
 assertContains(
@@ -599,8 +602,8 @@ assertContains(
 );
 
 assertContains(
-  /const productOpenActionRailWidth = showBlockPlacementAction[\s\S]*?diaryActionWidth \* 4[\s\S]*?const productOpenActionColumns = showBlockPlacementAction[\s\S]*?repeat\(4,[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.toggle`\}[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.owner-share`\}[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.paid-placement`\}[\s\S]*?label=\{`Manage media for \$\{displayTitle\}`\}[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.owner-manage`\}[\s\S]*?display: isProductOpen \? "inline-flex" : "none"/,
-  "Expanded owner product cards must keep four fixed actions in order: close, Share, Repost, and the owner-only manage-media plus."
+  /data-public-shop-product-update-ticker="true"[\s\S]*?debugId="shop-gallery\.merchant-introduction\.manage"[\s\S]*?data-public-shop-bottom-navigation="true"/,
+  "Public Shop must keep the existing update control compact and place the Shop, Spotlight, and Vault selector after Products & Services."
 );
 
 assertContains(
@@ -660,7 +663,7 @@ assertNotContains(
 );
 
 assertContains(
-  /data-public-shop-reveal-controls="true"[\s\S]*?order: routeDiaryEntryId > 0 \? 3 : 2[\s\S]*?data-public-shop-more="secondary"[\s\S]*?order: routeDiaryEntryId > 0 \? 1 : 3[\s\S]*?className="public-shop-section public-shop-spotlight"[\s\S]*?className="public-shop-section public-shop-diary"[\s\S]*?className="public-shop-section"[\s\S]*?order: routeDiaryEntryId > 0 \? 2 : 1/,
+  /data-public-shop-reveal-controls="true"[\s\S]*?order: routeDiaryEntryId > 0 \? 3 : 2[\s\S]*?data-public-shop-more="secondary"[\s\S]*?order: routeDiaryEntryId > 0 \? 1 : 3[\s\S]*?className="public-shop-section public-shop-spotlight"[\s\S]*?className="public-shop-section"[\s\S]*?order: routeDiaryEntryId > 0 \? 2 : 1/,
   "Public Shop must keep Products first, the compact reveal controls second, and Spotlight content third, while exact shared Shop Updates retain focused priority."
 );
 
@@ -680,13 +683,13 @@ assertNotContains(
 );
 
 assertContains(
-  /data-public-shop-exact-update=\{routeDiaryEntryId > 0 \? "true" : "false"\}[\s\S]*?data-public-shop-secondary-features="spotlight-vault"[\s\S]*?className="public-shop-section public-shop-diary"/,
+  /data-public-shop-exact-update=\{routeDiaryEntryId > 0 \? "true" : "false"\}[\s\S]*?data-public-shop-secondary-features="spotlight-vault"/,
   "An exact shared Shop Update must hide unrelated Spotlight and Vault content while keeping the requested update visible."
 );
 
 assertContains(
-  /routeDiaryEntryId > 0 \? "This update is no longer available\."[\s\S]*?It may have expired or been made private\. You can still browse this shop\./,
-  "An unavailable exact Shop Update link must explain the expiry or privacy boundary without pretending the row still exists."
+  /const productsServicesUpdateText = featuredDiaryEntry[\s\S]*?No products or services update right now\./,
+  "Products & Services must preserve the existing written update fallback when no live message exists."
 );
 
 assertContains(
@@ -730,8 +733,8 @@ assertContains(
 );
 
 assertContains(
-  /className="shop-diary-card"[\s\S]*?gridTemplateRows: "minmax\(0, 4fr\) minmax\(0, 1fr\)"[\s\S]*?border: "1px solid #E5E7EB"[\s\S]*?background: "#FFFFFF"[\s\S]*?minHeight: isCompact \? 360 : 420/,
-  "Public Shop product cards must keep stable two-part geometry, white backgrounds, and restrained borders."
+  /className="shop-diary-card"[\s\S]*?gridTemplateRows: "auto 1fr"[\s\S]*?border: "1px solid #E5E7EB"[\s\S]*?background: "#FFFFFF"[\s\S]*?minHeight: 0/,
+  "Public Shop product cards must keep compact two-part geometry, white backgrounds, and restrained borders."
 );
 
 assertContains(
@@ -786,8 +789,8 @@ assertNotContains(
 assertFileContains(
   publicShopStylesFile,
   publicShopStylesSource,
-  /\.public-shop-product-update-ticker \{[\s\S]*?position: absolute;[\s\S]*?inset: 10px 10px auto;[\s\S]*?z-index: 8;[\s\S]*?background: transparent;[\s\S]*?\.public-shop-spotlight-stage[\s\S]*?border: 0;[\s\S]*?border-radius: 20px;[\s\S]*?background: #000000;[\s\S]*?box-shadow: none;[\s\S]*?\.public-shop-spotlight\[data-spotlight-immersive="true"\][\s\S]*?background: #000000;[\s\S]*?\.public-shop-spotlight\[data-spotlight-immersive="true"\] \.public-shop-spotlight-stage[\s\S]*?border: 0;[\s\S]*?box-shadow: none;[\s\S]*?\.public-shop-spotlight-action-row[\s\S]*?border: 0;[\s\S]*?background: #05070a;/,
-  "The P&S ticker must float over a borderless neutral Spotlight stage, immersive view must not restore cyan inset rails, and the joined action row must avoid a blue gutter."
+  /\.public-shop-product-update-ticker \{[\s\S]*?position: relative;[\s\S]*?background: transparent;[\s\S]*?\.public-shop-spotlight-stage[\s\S]*?border: 0;[\s\S]*?border-radius: 20px;[\s\S]*?background: #000000;[\s\S]*?box-shadow: none;/,
+  "The integrated P&S update must be a borderless transparent row and must not restore Spotlight framing."
 );
 
 assertFileContains(
@@ -851,8 +854,8 @@ assertFileContains(
 );
 
 assertContains(
-  /data-spotlight-screen="true"[\s\S]*?position: "relative"[\s\S]*?className="public-shop-product-update-ticker"[\s\S]*?data-public-shop-product-update-ticker="true"[\s\S]*?<SpotlightMediaFrame/,
-  "The compact P&S Update must be rendered inside the positioned Spotlight media screen so media extends behind the overlay."
+  /labelWithShopIcon\("cart", "Products & Services"\)[\s\S]*?id=\{PUBLIC_SHOP_DIARIES_ANCHOR\}[\s\S]*?data-public-shop-product-update-ticker="true"[\s\S]*?Products &amp; Services update/,
+  "The compact P&S Update must be rendered directly inside the Products & Services section rather than the Spotlight media surface."
 );
 
 assertFileContains(
@@ -873,8 +876,8 @@ assertNotContains(
 
 
 assertContains(
-  /id=\{PUBLIC_SHOP_DIARIES_ANCHOR\}[\s\S]*?className="public-shop-section public-shop-diary"[\s\S]*?Shop Update[\s\S]*?public-shop-diary-featured/,
-  "Public Shop Diary section must keep a dedicated activity-story anchor and premium framing."
+  /id=\{PUBLIC_SHOP_DIARIES_ANCHOR\}[\s\S]*?className="public-shop-product-update-ticker"[\s\S]*?data-public-shop-product-update-ticker="true"/,
+  "Public Shop must keep the existing Shop Update anchor on the integrated Products & Services component."
 );
 
 assertContains(

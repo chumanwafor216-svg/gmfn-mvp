@@ -11,12 +11,12 @@ import SocialTagShareButton from "../components/SocialTagShareButton";
 import ShopDiaryEnvironmentNav, {
   type ShopDiaryEnvironmentIndex,
 } from "../components/ShopDiaryEnvironmentNav";
+import ExistingWorkflowPlusLink from "../components/ExistingWorkflowPlusLink";
 import SpotlightMediaFrame, {
   type SpotlightMediaReadyDetails,
   type SpotlightPlaybackStateDetails,
 } from "../components/SpotlightMediaFrame";
 import { PrimaryButton, SecondaryButton, StableButton, StableCtaLink, StableDisclosureSummary, SubtleButton } from "../components/StableButton";
-import ExistingWorkflowPlusLink from '../components/ExistingWorkflowPlusLink';
 import {
   acknowledgeSpotlightPresentationSupply,
   createMarketplaceShop,
@@ -886,7 +886,7 @@ function moneyText(value: any, currency: any): string {
     .replace(/\s+(NGN|GBP|USD|EUR|GHS)$/i, "")
     .trim();
 
-  if (symbolCode && symbolCode !== unit) return "Price needs confirmation";
+  if (symbolCode && symbolCode !== unit) return "Price on request";
 
   const numericAmount = Number(amountWithoutSymbol.replace(/,/g, ""));
   if (/^[+-]?\d+(?:\.\d+)?$/.test(amountWithoutSymbol) && Number.isFinite(numericAmount)) {
@@ -5903,7 +5903,7 @@ export default function ShopGalleryPage() {
     }
   }, [hiddenShelfEntryCount, showAllProducts]);
   const showBlockPlacementAction = signedInOwnsShop && !shopLoadFailed;
-  const showProductContactAction = !signedInOwnsShop && !shopLoadFailed;
+  const showProductContactAction = !shopLoadFailed;
   const showProductSaveAction = !signedInOwnsShop && !shopLoadFailed;
   function blockPlacementPath(product: ShopProduct): string {
     const params = new URLSearchParams();
@@ -5915,20 +5915,6 @@ export default function ShopGalleryPage() {
 
     return routeWithCommunity(
       `${APP_ROUTES.MARKETPLACE}?${params.toString()}#marketplace-paid-network-placement`,
-      ownerSurfaceCommunityId
-    );
-  }
-
-  function ownerProductManagePath(product: ShopProduct): string {
-    const params = new URLSearchParams();
-    const productId = positiveNumber(product.id);
-    const blockNumber = positiveNumber(product.slotNumber);
-    if (productId) params.set("manage_product_id", String(productId));
-    if (blockNumber) params.set("manage_block", String(blockNumber));
-    params.set("source", "public-shop-product");
-
-    return routeWithCommunity(
-      `${APP_ROUTES.SHOP_ME}?${params.toString()}#shop-control-gallery-tools`,
       ownerSurfaceCommunityId
     );
   }
@@ -6301,9 +6287,6 @@ export default function ShopGalleryPage() {
       : null;
   const activePublicShopVoice =
     activeShopWelcomeVoice || activeLatestShopUpdateVoice;
-  const showShopVoiceRowAction =
-    !shopLoadFailed &&
-    (signedInOwnsShop || Boolean(activePublicShopVoice));
   const visitorPublicShopVoice = !signedInOwnsShop
     ? activeShopWelcomeVoice || activeLatestShopUpdateVoice
     : null;
@@ -7986,31 +7969,6 @@ export default function ShopGalleryPage() {
           }
           setNotice({ tone, text });
         }}
-      />
-    );
-  }
-
-  function renderShopDiaryShortcut(compact = false) {
-    return (
-      <ExistingWorkflowPlusLink
-        to={ownerShopDiaryPath}
-        label="Add Shop Update or voice note"
-        debugId="shop-gallery.diary.owner-shortcut"
-        shortcut="shop-diary"
-        style={compact ? {
-          width: 42,
-          height: 42,
-          minWidth: 42,
-          minHeight: 42,
-          maxWidth: 42,
-          maxHeight: 42,
-          borderRadius: 10,
-          padding: 0,
-          border: "none",
-          outline: "none",
-          background: "transparent",
-          boxShadow: "none",
-        } : undefined}
       />
     );
   }
@@ -9816,7 +9774,7 @@ export default function ShopGalleryPage() {
         ) : null}
 
         {!focusedBlockLinkActive &&
-        (hiddenShelfEntryCount > 0 || showAllProducts || showShopVoiceRowAction) ? (
+        (hiddenShelfEntryCount > 0 || showAllProducts) ? (
           <div
             className="public-shop-compact-reveal-row"
             data-public-shop-reveal-controls="true"
@@ -9825,12 +9783,7 @@ export default function ShopGalleryPage() {
               position: "relative",
               zIndex: 20,
               display: shopDiaryEnvironment === 0 ? "grid" : "none",
-              gridTemplateColumns:
-                hiddenShelfEntryCount > 0 || showAllProducts
-                  ? showShopVoiceRowAction
-                    ? "minmax(0, 1fr) auto"
-                    : "minmax(0, 1fr)"
-                  : "minmax(0, 1fr)",
+              gridTemplateColumns: "minmax(0, 1fr)",
               gap: isCompact ? 7 : 10,
               alignItems: "stretch",
             }}
@@ -9859,27 +9812,6 @@ export default function ShopGalleryPage() {
               >
                 {showAllProducts ? "Show less" : `Show ${hiddenShelfEntryCount} more`}
               </SecondaryButton>
-            ) : null}
-            {showShopVoiceRowAction ? (
-              signedInOwnsShop ? (
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
-                  {renderShopDiaryShortcut(true)}
-                </div>
-              ) : activePublicShopVoice ? (
-                <div style={{ width: isCompact ? 116 : 164, minWidth: 0 }}>
-                  <ShopVoiceNotePlayer
-                    attachmentId={activePublicShopVoice.attachmentId}
-                    durationSeconds={activePublicShopVoice.durationSeconds}
-                    speakerName={activePublicShopVoice.speakerName}
-                    speakerGmfnId={activePublicShopVoice.speakerGmfnId}
-                    shopName={shopNameText}
-                    publicAccess
-                    compactInline
-                    debugId="shop-gallery.shop-voice.listen-row"
-                    label={activePublicShopVoice.label}
-                  />
-                </div>
-              ) : null
             ) : null}
             {spotlightInformationAvailable &&
             routeDiaryEntryId <= 0 ? (
@@ -10013,70 +9945,6 @@ export default function ShopGalleryPage() {
                 ) : null}
               </div>
             ) : null}
-          </div>
-        ) : null}
-
-        <ShopDiaryEnvironmentNav
-          activeIndex={shopDiaryEnvironment}
-          onChange={selectShopDiaryEnvironment}
-          onSwipe={moveShopDiaryEnvironment}
-        />
-
-        {!focusedBlockLinkActive && !shopLoadFailed ? (
-          <div
-            data-public-shop-merchant-voice="true"
-            style={{
-              order: routeDiaryEntryId > 0 ? 2 : 1,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-              minWidth: 0,
-              padding: isCompact ? "4px 8px" : "6px 10px",
-              borderRadius: 14,
-              background: "rgba(255,255,255,0.94)",
-              border: "1px solid rgba(212,175,55,0.34)",
-            }}
-          >
-            <span
-              style={{
-                minWidth: 0,
-                color: "#0B1F33",
-                fontSize: isCompact ? 11 : 12,
-                fontWeight: 850,
-              }}
-            >
-              Merchant message
-            </span>
-            {activePublicShopVoice ? (
-              <ShopVoiceNotePlayer
-                attachmentId={activePublicShopVoice.attachmentId}
-                durationSeconds={activePublicShopVoice.durationSeconds}
-                speakerName={activePublicShopVoice.speakerName}
-                speakerGmfnId={activePublicShopVoice.speakerGmfnId}
-                shopName={shopNameText}
-                publicAccess
-                symbolOnly
-                symbolSize={isCompact ? 46 : 50}
-                symbolVariant="microphone"
-                debugId="shop-gallery.merchant-introduction.listen"
-                label="Listen to merchant audio introduction"
-              />
-            ) : signedInOwnsShop ? (
-              renderShopDiaryShortcut(true)
-            ) : (
-              <span
-                data-public-shop-voice-unavailable="true"
-                style={{
-                  color: "#64748B",
-                  fontSize: isCompact ? 10.5 : 11.5,
-                  fontWeight: 700,
-                  textAlign: "right",
-                }}
-              >
-                Not published
-              </span>
-            )}
           </div>
         ) : null}
 
@@ -11433,73 +11301,8 @@ export default function ShopGalleryPage() {
             </div>
           </section>
         </div>
+        </div>
 
-        <section
-            id={PUBLIC_SHOP_DIARIES_ANCHOR}
-            className="public-shop-section public-shop-diary"
-            style={{
-              display:
-                focusedBlockLinkActive || (isCompact && routeDiaryEntryId <= 0)
-                  ? "none"
-                  : shopDiaryEnvironment !== 0
-                  ? "none"
-                  : "block",
-              borderRadius: isCompact ? 18 : 22,
-              padding: isCompact ? 10 : 18,
-              border: "1px solid #E5E7EB",
-              background: "#FFFFFF",
-              boxShadow: "0 8px 22px rgba(8,38,67,0.08)",
-              scrollMarginTop: 12,
-            }}
-          >
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "center", gap: isCompact ? 8 : 12, marginBottom: isCompact ? 10 : 14 }}>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ ...sectionLabel(), color: "#07172C", fontSize: isCompact ? 15 : 17, fontWeight: 950, textTransform: "uppercase" }}>Shop Update</div>
-              <div style={{ marginTop: 4, color: "#526C84", fontSize: isCompact ? 11.5 : 13, lineHeight: 1.3, fontWeight: 700 }}>Latest message from this shop.</div>
-            </div>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-              {!isCompact && signedInOwnsShop ? renderShopDiaryShortcut() : null}
-              <span style={badge(Boolean(featuredDiaryEntry))}>{featuredDiaryEntry ? "Live now" : "No live update"}</span>
-            </span>
-          </div>
-
-          {featuredDiaryEntry ? (
-            <div style={{ display: "grid", gap: 12 }}>
-              <article className="public-shop-diary-featured" style={{ borderRadius: isCompact ? 20 : 24, overflow: "hidden", border: "1px solid rgba(184,137,45,0.42)", background: "#FFFFFF", boxShadow: "0 18px 36px rgba(6,24,39,0.12)" }}>
-                <div style={{ padding: isCompact ? "12px 12px 14px" : "15px 16px 17px", background: "#FFFFFF" }}>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                    <span style={badge(true)}>{featuredDiaryEntry.activity_label || "Other update"}</span>
-                  </div>
-                  <div style={{ marginTop: 8, color: "#07172C", fontSize: isCompact ? 19 : 22, fontWeight: 950, lineHeight: 1.12 }}>{featuredDiaryEntry.note}</div>
-                  <div style={{ marginTop: 8, color: "#526C84", fontSize: isCompact ? 12.5 : 13.5, fontWeight: 700, lineHeight: 1.35 }}>
-                    {new Date(featuredDiaryEntry.occurred_at || featuredDiaryEntry.created_at || Date.now()).toLocaleDateString()}
-                    {featuredDiaryEntry.product_name ? ` - Related to ${featuredDiaryEntry.product_name}` : ""}
-                  </div>
-                  <div style={{ marginTop: 12 }}>
-                    <ShopVoiceNotePlayer
-                      attachmentId={featuredDiaryEntry.voice_attachment_id}
-                      durationSeconds={featuredDiaryEntry.voice_duration_seconds}
-                      deletedAt={featuredDiaryEntry.voice_deleted_at}
-                      speakerName={featuredDiaryEntry.voice_speaker_name}
-                      speakerGmfnId={featuredDiaryEntry.voice_speaker_gmfn_id}
-                      shopName={shopNameText}
-                      publicAccess
-                      debugId="shop-gallery.update-voice.listen"
-                      label="Voice message - tap Listen to hear it"
-                    />
-                  </div>
-                </div>
-              </article>
-
-            </div>
-          ) : (
-            <div style={{ ...innerCard("#F8FBFF") }}>
-              <div style={{ color: "#0B1F33", fontWeight: 900, fontSize: 18 }}>{routeDiaryEntryId > 0 ? "This update is no longer available." : "No live update right now."}</div>
-              <div style={{ marginTop: 8, ...helperText() }}>{routeDiaryEntryId > 0 ? "It may have expired or been made private. You can still browse this shop." : "Browse the products and services above, or contact the owner to ask what is available today."}</div>
-            </div>
-          )}
-          </section>
-          </div>
         </details>
         <section
           id={PUBLIC_SHOP_PRODUCTS_ANCHOR}
@@ -11562,8 +11365,9 @@ export default function ShopGalleryPage() {
             </span>
           </div>
 
-          {!focusedBlockLinkActive && isCompact ? (
+          {!focusedBlockLinkActive ? (
             <div
+              id={PUBLIC_SHOP_DIARIES_ANCHOR}
               className="public-shop-product-update-ticker"
               data-public-shop-product-update-ticker="true"
               role="note"
@@ -11575,6 +11379,26 @@ export default function ShopGalleryPage() {
                   <strong>Products &amp; Services update</strong>
                   {shopUpdateContextText ? <small>{shopUpdateContextText}</small> : null}
                 </span>
+                {signedInOwnsShop ? (
+                  <StableCtaLink
+                    to={ownerShopDiaryPath}
+                    stableHeight={34}
+                    debugId="shop-gallery.merchant-introduction.manage"
+                    aria-label="Manage merchant audio and written updates"
+                    style={{
+                      ...secondaryBtn(false),
+                      minHeight: 30,
+                      padding: "3px 8px",
+                      borderRadius: 8,
+                      color: "#0B3D68",
+                      fontSize: 10,
+                      fontWeight: 900,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    Manage updates
+                  </StableCtaLink>
+                ) : null}
               </span>
               <span
                 className="public-shop-product-update-viewport"
@@ -11734,6 +11558,11 @@ export default function ShopGalleryPage() {
                   product,
                   firstMeaningful(product.originShopName, shopNameText)
                 );
+                const productCategory = firstMeaningful(
+                  product.categories[0],
+                  product.listingKind === "service" ? "Service" : "Product"
+                );
+                const productDescription = firstMeaningful(product.description);
                 const productOpenId = product.id ?? product.slotNumber;
                 const isProductOpen = openProductId === productOpenId;
                 const productCommercialAction =
@@ -11866,7 +11695,7 @@ export default function ShopGalleryPage() {
                     style={{
                       order: positiveNumber(product.slotNumber) || index + 1,
                       display: "grid",
-                      gridTemplateRows: "minmax(0, 4fr) minmax(0, 1fr)",
+                      gridTemplateRows: "auto 1fr",
                       gap: 0,
                       borderRadius: 12,
                       border: "1px solid #E5E7EB",
@@ -11876,15 +11705,15 @@ export default function ShopGalleryPage() {
                       width: "100%",
                       maxWidth: "100%",
                       boxSizing: "border-box",
-                      minHeight: isCompact ? 360 : 420,
+                      minHeight: 0,
                     }}
                   >
                     <div
                       data-public-shop-product-image="true"
                       style={{
                         minHeight: 0,
-                        height: "100%",
-                        aspectRatio: "auto",
+                        height: "auto",
+                        aspectRatio: "1 / 1",
                         display: "grid",
                         placeItems: "center",
                         padding: 0,
@@ -11907,7 +11736,7 @@ export default function ShopGalleryPage() {
                           style={{
                             width: "100%",
                             height: "100%",
-                            objectFit: "contain",
+                            objectFit: "cover",
                             objectPosition: "center",
                             display: "block",
                             background: "#FFFFFF",
@@ -11933,7 +11762,7 @@ export default function ShopGalleryPage() {
                         display: "grid",
                         alignContent: "start",
                         gap: 0,
-                        padding: isCompact ? "10px 10px 10px" : "12px 12px 12px",
+                        padding: isCompact ? "8px 9px 9px" : "10px 11px 11px",
                         boxSizing: "border-box",
                         background: "#FFFFFF",
                       }}
@@ -11955,7 +11784,21 @@ export default function ShopGalleryPage() {
                       </h3>
                       <div
                         style={{
-                          paddingTop: 4,
+                          marginTop: 3,
+                          color: "#526C84",
+                          fontSize: isCompact ? 10 : 11,
+                          lineHeight: 1.1,
+                          fontWeight: 800,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {productCategory}
+                      </div>
+                      <div
+                        style={{
+                          paddingTop: 3,
                           color: "#07172C",
                           fontSize: isCompact ? 12.5 : 14,
                           lineHeight: 1.05,
@@ -11967,21 +11810,23 @@ export default function ShopGalleryPage() {
                       >
                         {product.priceText}
                       </div>
-                      <p
-                        style={{
-                          margin: 0,
-                          paddingTop: 4,
-                          color: "#526C84",
-                          fontSize: isCompact ? 10.5 : 11.5,
-                          lineHeight: 1.15,
-                          display: "-webkit-box",
-                          WebkitLineClamp: 1,
-                          WebkitBoxOrient: "vertical" as const,
-                          overflow: "hidden",
-                        }}
-                      >
-                        {firstMeaningful(product.description, "Description not provided")}
-                      </p>
+                      {productDescription ? (
+                        <p
+                          style={{
+                            margin: 0,
+                            paddingTop: 3,
+                            color: "#526C84",
+                            fontSize: isCompact ? 10.5 : 11.5,
+                            lineHeight: 1.15,
+                            display: "-webkit-box",
+                            WebkitLineClamp: 1,
+                            WebkitBoxOrient: "vertical" as const,
+                            overflow: "hidden",
+                          }}
+                        >
+                          {productDescription}
+                        </p>
+                      ) : null}
                       {showProductContactAction ? (
                         <PrimaryButton
                           onClick={(event) => {
@@ -11990,44 +11835,26 @@ export default function ShopGalleryPage() {
                           }}
                           minWidth={0}
                           fullWidth
-                          stableHeight={36}
+                          stableHeight={34}
                           debugId={`shop-gallery.product.${productOpenId}.commercial-action`}
                           aria-label={`${productCommercialAction.label} for ${displayTitle}`}
                           style={{
-                            ...primaryBtn(false, productCommercialAction.label === "Shop now" ? "buy" : "request"),
+                            ...primaryBtn(false, "buy"),
                             width: "100%",
-                            minHeight: 36,
-                            margin: "7px 0 0",
+                            minHeight: 34,
+                            margin: "6px 0 0",
                             borderRadius: 8,
-                            background: productCommercialAction.label === "Shop now" ? "#D62828" : "#1769AA",
+                            background: "#D62828",
                             color: "#FFFFFF",
                             border: 0,
                             boxShadow: "none",
-                            fontSize: isCompact ? 12 : 13,
+                            fontSize: isCompact ? 11.5 : 12.5,
                             fontWeight: 900,
                           }}
                         >
-                          {productCommercialAction.label}
+                          Shop now
                         </PrimaryButton>
-                      ) : (
-                        <ExistingWorkflowPlusLink
-                          to={ownerProductManagePath(product)}
-                          label={`Manage ${displayTitle}`}
-                          debugId={`shop-gallery.product.${productOpenId}.owner-manage`}
-                          shortcut="shop-product"
-                          preserveOrigin={false}
-                          data-owner-product-id={positiveNumber(product.id)}
-                          style={{
-                            width: "100%",
-                            height: 36,
-                            minHeight: 36,
-                            maxHeight: 36,
-                            margin: "7px 0 0",
-                            borderRadius: 8,
-                            justifyContent: "center",
-                          }}
-                        />
-                      )}
+                      ) : null}
                     </div>
                     <div aria-hidden="true" style={{ display: "none" }}>
                     <div
@@ -12787,24 +12614,6 @@ export default function ShopGalleryPage() {
                           </StableCtaLink>
                         ) : null}
 
-                        {showBlockPlacementAction && positiveNumber(product.id) ? (
-                          <ExistingWorkflowPlusLink
-                            to={ownerProductManagePath(product)}
-                            label={`Manage media for ${displayTitle}`}
-                            debugId={`shop-gallery.product.${productOpenId}.owner-manage`}
-                            shortcut="shop-product"
-                            preserveOrigin={false}
-                            data-owner-product-id={positiveNumber(product.id)}
-                            data-owner-product-block={positiveNumber(product.slotNumber)}
-                            style={{
-                              display: isProductOpen ? "inline-flex" : "none",
-                              alignSelf: "center",
-                              justifySelf: "start",
-                              overflowAnchor: "none",
-                            }}
-                          />
-                        ) : null}
-
                       </div>
                     </div>
                     </div>
@@ -13072,7 +12881,17 @@ export default function ShopGalleryPage() {
           )}
 
 
-        </section>
+      </section>
+      <div
+        data-public-shop-bottom-navigation="true"
+        style={{ order: 4, minWidth: 0 }}
+      >
+        <ShopDiaryEnvironmentNav
+          activeIndex={shopDiaryEnvironment}
+          onChange={selectShopDiaryEnvironment}
+          onSwipe={moveShopDiaryEnvironment}
+        />
+      </div>
       </section>
       </div>
     </main>
