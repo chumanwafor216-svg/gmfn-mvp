@@ -383,7 +383,7 @@ const RELEASE_STATES: Record<string, GsnMentorReleaseState> = {
     deployed: "yes",
     enabled: "enabled",
     operationalAcceptance: "not-accepted",
-    note: "The existing Shop is deployed and available to permitted users; the Products & Services enhancement candidate is implemented locally but not deployed or physically accepted.",
+    note: "The existing Shop and Products & Services enhancement are deployed for permitted users; physical acceptance remains outstanding and public discovery stays restricted.",
   },
   "public-discovery": {
     implemented: "yes",
