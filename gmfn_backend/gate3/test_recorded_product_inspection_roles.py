@@ -30,6 +30,7 @@ PARENT_TABLES = (
 )
 OWNER_CONTROLLED_EXISTING_TABLES = (
     "marketplace_public_discovery_enquiries",
+    "shop_voice_attachments",
 )
 RPI_TABLES = {
     "recorded_product_inspections": {"SELECT", "INSERT", "UPDATE"},
