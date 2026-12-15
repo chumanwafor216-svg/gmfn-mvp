@@ -144,6 +144,10 @@ def test_marketplace_image_upload_writes_verified_image(
 ):
     upload_root = _upload_root()
     monkeypatch.setenv("GMFN_UPLOADS_DIR", str(upload_root))
+    monkeypatch.setattr(
+        "app.api.routes.marketplace_media.shutil.disk_usage",
+        lambda _path: type("Usage", (), {"total": 1_000_000_000, "used": 100_000_000, "free": 900_000_000})(),
+    )
 
     response = client.post(
         "/marketplace/media/image",
@@ -171,6 +175,64 @@ def test_marketplace_image_upload_writes_verified_image(
     assert len(
         list((upload_root / "marketplace" / "images").glob("qo1_*.png"))
     ) == 1
+
+    shutil.rmtree(upload_root, ignore_errors=True)
+
+
+def test_marketplace_enhancement_upload_rejects_projected_capacity_before_writing(
+    client,
+    monkeypatch,
+    override_current_user,
+):
+    upload_root = _upload_root()
+    monkeypatch.setenv("GMFN_UPLOADS_DIR", str(upload_root))
+    monkeypatch.setattr(
+        "app.api.routes.marketplace_media.shutil.disk_usage",
+        lambda _path: type("Usage", (), {"total": 100, "used": 84, "free": 16})(),
+    )
+
+    response = client.post(
+        "/marketplace/media/image",
+        files={
+            "file": ("prepared.png", _png_bytes(), "image/png"),
+            "original_file": ("source.png", _png_bytes(), "image/png"),
+        },
+    )
+
+    assert response.status_code == 507, response.text
+    assert response.json()["detail"]["code"] == "media_storage_capacity_reached"
+    assert list((upload_root / "marketplace" / "images").glob("*")) == []
+
+    shutil.rmtree(upload_root, ignore_errors=True)
+
+
+def test_marketplace_enhancement_upload_warns_at_projected_seventy_percent(
+    client,
+    monkeypatch,
+    override_current_user,
+):
+    upload_root = _upload_root()
+    monkeypatch.setenv("GMFN_UPLOADS_DIR", str(upload_root))
+    monkeypatch.setattr(
+        "app.api.routes.marketplace_media.shutil.disk_usage",
+        lambda _path: type("Usage", (), {"total": 1_000_000_000, "used": 700_000_000, "free": 300_000_000})(),
+    )
+    warnings = []
+    monkeypatch.setattr(
+        "app.api.routes.marketplace_media.logger.warning",
+        lambda message, utilization: warnings.append((message, utilization)),
+    )
+
+    response = client.post(
+        "/marketplace/media/image",
+        files={
+            "file": ("prepared.png", _png_bytes(), "image/png"),
+            "original_file": ("source.png", _png_bytes(), "image/png"),
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    assert warnings and warnings[0][0] == "Marketplace enhancement storage is at %.1f%% projected utilization."
 
     shutil.rmtree(upload_root, ignore_errors=True)
 

@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import os
+import logging
 import secrets
 import shutil
+import threading
+from contextlib import contextmanager, nullcontext
 from io import BytesIO
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,6 +22,7 @@ from app.core.auth import get_current_user
 from app.db.database import get_db
 from app.db.models import ClanMembership, MarketplaceShop, User
 from app.services.marketplace_media_quality_service import (
+    MAX_NORMALIZED_IMAGE_BYTES,
     MAX_NORMALIZED_VIDEO_BYTES,
     MAX_GSN_NATURAL_FINISH_BYTES,
     MAX_SOURCE_VIDEO_BYTES,
@@ -39,10 +43,25 @@ from app.services.storage_service import StorageServiceError, create_presigned_u
 
 router = APIRouter(prefix="/marketplace/media", tags=["marketplace-media"])
 
+logger = logging.getLogger(__name__)
+
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_VIDEO_BYTES = MAX_NORMALIZED_VIDEO_BYTES
 MAX_VIDEO_DURATION_SECONDS = QUALITY_MAX_VIDEO_DURATION_SECONDS
 MAX_SOURCE_AUDIO_BYTES = 15 * 1024 * 1024
+ENHANCEMENT_STORAGE_WARNING_UTILIZATION = 0.70
+ENHANCEMENT_STORAGE_RESTRICT_UTILIZATION = 0.85
+ENHANCEMENT_STORAGE_TEMPORARY_BYTES = MAX_NORMALIZED_IMAGE_BYTES
+ENHANCEMENT_STORAGE_PERSISTENT_BYTES = MAX_NORMALIZED_IMAGE_BYTES + MAX_IMAGE_BYTES
+ENHANCEMENT_STORAGE_PROJECTED_BYTES = (
+    ENHANCEMENT_STORAGE_TEMPORARY_BYTES + ENHANCEMENT_STORAGE_PERSISTENT_BYTES
+)
+_ENHANCEMENT_STORAGE_LOCK = threading.Lock()
+
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".webm", ".mov"}
@@ -134,6 +153,51 @@ def _video_upload_dir() -> Path:
 
 def _video_processing_dir() -> Path:
     return _video_upload_dir() / ".processing"
+
+
+def _raise_if_enhancement_storage_is_full(required_bytes: int) -> None:
+    usage = shutil.disk_usage(_uploads_root())
+    if usage.total <= 0:
+        raise HTTPException(
+            status_code=507,
+            detail={
+                "code": "media_storage_unavailable",
+                "message": "GSN cannot verify safe storage capacity for this prepared picture.",
+            },
+        )
+
+    projected_utilization = (usage.used + required_bytes) / usage.total
+    if projected_utilization >= ENHANCEMENT_STORAGE_WARNING_UTILIZATION:
+        logger.warning(
+            "Marketplace enhancement storage is at %.1f%% projected utilization.",
+            projected_utilization * 100,
+        )
+    if projected_utilization >= ENHANCEMENT_STORAGE_RESTRICT_UTILIZATION:
+        raise HTTPException(
+            status_code=507,
+            detail={
+                "code": "media_storage_capacity_reached",
+                "message": "This prepared picture is temporarily unavailable because GSN is protecting media storage capacity.",
+            },
+        )
+
+
+@contextmanager
+def _enhancement_storage_capacity_guard():
+    with _ENHANCEMENT_STORAGE_LOCK:
+        lock_handle = None
+        try:
+            lock_path = _uploads_root() / ".gsn-enhancement-capacity.lock"
+            lock_handle = lock_path.open("a+")
+            if fcntl is not None:
+                fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX)
+            _raise_if_enhancement_storage_is_full(ENHANCEMENT_STORAGE_PROJECTED_BYTES)
+            yield
+        finally:
+            if lock_handle is not None:
+                if fcntl is not None:
+                    fcntl.flock(lock_handle.fileno(), fcntl.LOCK_UN)
+                lock_handle.close()
 
 
 def _ensure_dirs() -> None:
@@ -531,32 +595,38 @@ async def upload_marketplace_image(
             raise HTTPException(status_code=400, detail="Original image file is empty.")
         _validate_decodable_image(original_data, ext=original_ext)
 
-    temporary_path = _image_upload_dir() / f".{_random_name('.processing')}"
-    try:
-        normalized = normalize_marketplace_image(data, temporary_path)
-        selected_delivery_profile = str(delivery_profile or "marketplace").strip().lower()
-        if selected_delivery_profile not in {"marketplace", "spotlight"}:
-            raise MediaQualityError("image_delivery_profile_invalid", "Choose a supported GSN media delivery profile.")
-        if (
-            selected_delivery_profile == "spotlight"
-            and min(normalized.output_width, normalized.output_height) < 720
-        ):
-            raise MediaQualityError(
-                "image_resolution_too_low",
-                "Spotlight pictures must be at least 720 pixels on their short edge for a sharp full-screen presentation.",
-            )
-    except MediaQualityError as exc:
-        temporary_path.unlink(missing_ok=True)
-        raise HTTPException(
-            status_code=400,
-            detail={"code": exc.code, "message": str(exc)},
-        ) from exc
-    filename = f"qi1_{_random_name(normalized.extension)}"
-    filepath = _image_upload_dir() / filename
-    temporary_path.replace(filepath)
-    original_filename = f"qo1_{_random_name(original_ext)}"
-    original_filepath = _image_upload_dir() / original_filename
-    original_filepath.write_bytes(original_data)
+    capacity_guard = (
+        _enhancement_storage_capacity_guard()
+        if original_file is not None
+        else nullcontext()
+    )
+    with capacity_guard:
+        temporary_path = _image_upload_dir() / f".{_random_name('.processing')}"
+        try:
+            normalized = normalize_marketplace_image(data, temporary_path)
+            selected_delivery_profile = str(delivery_profile or "marketplace").strip().lower()
+            if selected_delivery_profile not in {"marketplace", "spotlight"}:
+                raise MediaQualityError("image_delivery_profile_invalid", "Choose a supported GSN media delivery profile.")
+            if (
+                selected_delivery_profile == "spotlight"
+                and min(normalized.output_width, normalized.output_height) < 720
+            ):
+                raise MediaQualityError(
+                    "image_resolution_too_low",
+                    "Spotlight pictures must be at least 720 pixels on their short edge for a sharp full-screen presentation.",
+                )
+        except MediaQualityError as exc:
+            temporary_path.unlink(missing_ok=True)
+            raise HTTPException(
+                status_code=400,
+                detail={"code": exc.code, "message": str(exc)},
+            ) from exc
+        filename = f"qi1_{_random_name(normalized.extension)}"
+        filepath = _image_upload_dir() / filename
+        temporary_path.replace(filepath)
+        original_filename = f"qo1_{_random_name(original_ext)}"
+        original_filepath = _image_upload_dir() / original_filename
+        original_filepath.write_bytes(original_data)
 
     return {
         "ok": True,
