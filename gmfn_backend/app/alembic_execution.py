@@ -12,6 +12,7 @@ EXPECTED_PARENT_TABLES = (
     "marketplace_products",
     "marketplace_request_responses",
     "marketplace_requests",
+    "marketplace_shops",
     "protected_trade_records",
     "users",
 )

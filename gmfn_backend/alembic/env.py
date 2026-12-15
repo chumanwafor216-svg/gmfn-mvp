@@ -27,6 +27,7 @@ from app.alembic_guest_owner import (
     prepare_guest_messages,
     prepare_guest_notifications,
     prepare_product_media_lineage,
+    prepare_taxonomy_parent_references,
 )
 
 
@@ -59,6 +60,16 @@ def _database_url_from_env() -> str:
 
 def _run_migration_preflight(connection) -> None:
     if migration_preflight_enabled():
+        expected_head = str(
+            os.getenv("GSN_MIGRATION_EXPECTED_HEAD", "") or ""
+        ).strip()
+        if expected_head == "20261215_repair_commerce_taxonomy_schema":
+            prepare_taxonomy_parent_references(
+                migration_role=str(
+                    os.getenv("GSN_MIGRATION_EXPECTED_ROLE", "gsn_migrator")
+                    or "gsn_migrator"
+                ).strip()
+            )
         script_directory = ScriptDirectory.from_config(config)
         preflight = run_migration_preflight(connection, script_directory)
         asp_revision = script_directory.get_revision("20261214_asp01_sources")

@@ -24,6 +24,7 @@ PARENT_TABLES = (
     "marketplace_requests",
     "marketplace_request_responses",
     "marketplace_products",
+    "marketplace_shops",
     "protected_trade_records",
     "users",
 )

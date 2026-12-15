@@ -1,3 +1,10 @@
+## 2026-12-15 - Production Shop schema-drift repair blocked by missing parent reference grant
+
+- Protected Render workflow `49548273980` verified the exact main commit `d51905c374ec8aba5cda9cb6497fa5fd03c7696f`; frontend deployment and cache/build checks passed, but the API deploy `dep-dcgjqtmgekts73f8djqg` ended `pre_deploy_failed` during the existing pre-deploy migration.
+- Render migration logs show the repair migration reached `20261215_repair_commerce_taxonomy_schema` and failed with `permission denied for table marketplace_shops` while replaying the existing taxonomy foundation. Production read-only evidence shows `gsn_migrator` already has `REFERENCES` on `users`, `marketplace_products`, `marketplace_requests`, `marketplace_request_responses` and `protected_trade_records`; only `marketplace_shops` was missing. No customer data or migration revision changed.
+- The isolated correction adds the missing `marketplace_shops` parent to the role rehearsal contract and routes the single required `REFERENCES` grant through the existing `gmfn` owner-mediated preflight path. It does not elevate `gsn_runtime`, grant access to `alembic_version`, or add broad permissions. Focused migration and public-Shop regressions pass (`77 passed`); local PostgreSQL role tests are skipped because this workstation has no usable Docker/PostgreSQL runner.
+- The protected workflow must be rerun after this correction and must pass the PostgreSQL 18 role-separated rehearsal before the API deploy is retried. Production remains at `20261215_public_shop_media_lineage` with taxonomy tables absent and the public Shop endpoint not yet recovered. Restricted discovery, retention and external publication remain disabled.
+
 ## 2026-12-14 - Founder-authorized controlled discovery pilot safeguard
 
 - The isolated recovery branch remains based on production `2face105eaae2134c7863b662809e095eb664526`; the primary dirty worktree remains untouched. No production migration, deployment, Public Discovery activation, ASP-01 publication or external social publication occurred during this correction.

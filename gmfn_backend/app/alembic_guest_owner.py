@@ -346,6 +346,31 @@ def prepare_product_media_lineage() -> None:
         engine.dispose()
 
 
+def prepare_taxonomy_parent_references(migration_role: str) -> None:
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", migration_role):
+        raise RuntimeError("Taxonomy migration role is invalid")
+    if migration_role == application_role():
+        raise RuntimeError(
+            "Taxonomy parent reference preparation requires a distinct migration role"
+        )
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name="marketplace_shops",
+            )
+            connection.execute(
+                sa.text(
+                    "GRANT REFERENCES ON TABLE public.marketplace_shops TO "
+                    f"{_quoted_role(migration_role)}"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
 def drop_product_media_lineage() -> None:
     engine, owner_role = _owner_engine()
     try:
