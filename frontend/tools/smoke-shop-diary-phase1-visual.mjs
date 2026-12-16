@@ -582,6 +582,9 @@ async function collectMetrics(page) {
       neonInnerBackground: neonInner
         ? getComputedStyle(neonInner).backgroundImage
         : null,
+      neonInnerBackgroundColor: neonInner
+        ? getComputedStyle(neonInner).backgroundColor
+        : null,
       neonProductOutline: productCard
         ? getComputedStyle(productCard).outlineColor
         : null,
@@ -1087,7 +1090,10 @@ async function run() {
         if (
           !metrics.neonEnvironmentPresent ||
           !String(metrics.neonShellBackground || "").includes("radial-gradient") ||
-          !String(metrics.neonInnerBackground || "").includes("linear-gradient") ||
+          (!String(metrics.neonInnerBackground || "").includes("linear-gradient") &&
+            !["rgb(2, 8, 26)", "rgba(2, 8, 26, 0.78)"].includes(
+              metrics.neonInnerBackgroundColor
+            )) ||
           !String(metrics.neonProductOutline || "").startsWith("rgb")
         ) {
           throw new Error(

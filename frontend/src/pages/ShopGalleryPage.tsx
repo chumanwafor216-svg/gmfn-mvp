@@ -176,6 +176,7 @@ type ShopProduct = {
   slotNumber: number;
   publicBlockNumber?: number;
   name: string;
+  category?: string;
   description: string;
   priceText: string;
   currency: string;
@@ -360,6 +361,15 @@ const GALLERY_STANDARD_SLOTS_TOTAL = 12;
 const GALLERY_EXTRA_SLOTS_LIMIT = 0;
 const GALLERY_SLOTS_TOTAL = GALLERY_STANDARD_SLOTS_TOTAL + GALLERY_EXTRA_SLOTS_LIMIT;
 const GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT = 6;
+const SHOP_PRODUCT_CATEGORY_OPTIONS = [
+  "All",
+  "Fashion",
+  "Electronics",
+  "Home",
+  "Business",
+  "More",
+] as const;
+type ShopProductCategory = (typeof SHOP_PRODUCT_CATEGORY_OPTIONS)[number];
 const PAID_REPOST_HANDOFF_STORAGE_KEY = "gmfn_paid_repost_handoff_v1";
 const PLACEHOLDER_TEXTS = new Set([
   "string",
@@ -386,6 +396,29 @@ function firstMeaningful(...values: any[]): string {
     if (text) return text;
   }
   return "";
+}
+
+function shopProductCategory(value: any): Exclude<ShopProductCategory, "All"> {
+  const normalized = cleanText(value).toLowerCase();
+  if (/fashion|clothing|jewell?ery|shoe|slipper|beauty|hair|bag/.test(normalized)) {
+    return "Fashion";
+  }
+  if (/electronic|phone|laptop|computer|television|tv|camera|audio|charger/.test(normalized)) {
+    return "Electronics";
+  }
+  if (/home|house|toilet|bathroom|kitchen|furniture|appliance|decor/.test(normalized)) {
+    return "Home";
+  }
+  if (/business|industrial|machine|advert|service|wholesale|consult|office|trade/.test(normalized)) {
+    return "Business";
+  }
+  return "More";
+}
+
+function productCategoryLabel(product: ShopProduct): Exclude<ShopProductCategory, "All"> {
+  return shopProductCategory(
+    firstMeaningful(product.category, product.name, product.description)
+  );
 }
 
 function stripPublicBlockMetadata(description: any): string {
@@ -1667,6 +1700,12 @@ function normalizeProduct(raw: any, slotNumber: number): ShopProduct | null {
     slotNumber: resolvedSlotNumber,
     publicBlockNumber: explicitSlotNumber || undefined,
     name,
+    category: firstMeaningful(
+      src?.category,
+      src?.product_category,
+      src?.productCategory,
+      Array.isArray(src?.categories) ? src.categories[0] : ""
+    ),
     description,
     priceText: moneyText(
       src?.price,
@@ -2244,6 +2283,8 @@ export default function ShopGalleryPage() {
     Record<string, boolean>
   >({});
   const [showAllProducts, setShowAllProducts] = useState(false);
+  const [selectedProductCategory, setSelectedProductCategory] =
+    useState<ShopProductCategory>("All");
   const [currentClan, setCurrentClan] = useState<any>(null);
   const [publicShopVerification, setPublicShopVerification] = useState<
     Record<string, any> | null
@@ -2623,11 +2664,7 @@ export default function ShopGalleryPage() {
       setCurrentClan(clanRes || null);
       setShop(normalizedShop);
       setPublicShopVerification(publicShopRes?.verification || null);
-      setProducts((currentProducts) =>
-        publicProductCollectionsMatch(currentProducts, arrangedProducts)
-          ? currentProducts
-          : arrangedProducts
-      );
+      setProducts(arrangedProducts);
       setShopDiaryEntries(
         Array.isArray(publicDiaryRows)
           ? publicDiaryRows
@@ -4042,11 +4079,23 @@ export default function ShopGalleryPage() {
     );
   }, [focusedBlockLinkActive, location.hash, products, routeBlockNumber, routeProductId]);
 
+  const categoryFilteredProducts = useMemo(() => {
+    if (selectedProductCategory === "All") return products;
+    return products.filter(
+      (product) => productCategoryLabel(product) === selectedProductCategory
+    );
+  }, [products, selectedProductCategory]);
+
   const visibleProducts = useMemo(() => {
     if (focusedBlockLinkActive) return focusedBlockProduct ? [focusedBlockProduct] : [];
-    if (showAllProducts) return products;
-    return products.slice(0, GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT);
-  }, [focusedBlockLinkActive, focusedBlockProduct, products, showAllProducts]);
+    if (showAllProducts) return categoryFilteredProducts;
+    return categoryFilteredProducts.slice(0, GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT);
+  }, [
+    categoryFilteredProducts,
+    focusedBlockLinkActive,
+    focusedBlockProduct,
+    showAllProducts,
+  ]);
 
   const liveShopDiaryEntries = useMemo(() => {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
@@ -5360,7 +5409,6 @@ export default function ShopGalleryPage() {
             spotlightQualifiedKeysRef.current.add(presentationKey);
             recordAcceptedAttention();
             if (communitySpotlightsRef.current.length <= 1) {
-              spotlightNextEmptyUntilRef.current = 0;
               void requestNextCanonicalSpotlight();
             }
           })
@@ -5730,14 +5778,22 @@ export default function ShopGalleryPage() {
       ).find((slotNumber) => !occupiedSlots.has(slotNumber)) || 0
     );
   }, [focusedBlockLinkActive, gallerySlotsTotal, products]);
+  const categoryFilterActive = selectedProductCategory !== "All";
   const hiddenProductCount = focusedBlockLinkActive
     ? 0
-    : Math.max(0, products.length - GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT);
+    : Math.max(
+        0,
+        categoryFilteredProducts.length - GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT
+      );
   const ownerProgressiveEmptySlotVisible = Boolean(
-    nextEmptyProductSlot && (showAllProducts || hiddenProductCount === 0)
+    !categoryFilterActive &&
+      nextEmptyProductSlot &&
+      (showAllProducts || hiddenProductCount === 0)
   );
   const visitorProgressiveEmptySlotVisible = Boolean(
-    nextEmptyProductSlot && (showAllProducts || hiddenProductCount === 0)
+    !categoryFilterActive &&
+      nextEmptyProductSlot &&
+      (showAllProducts || hiddenProductCount === 0)
   );
   const ownerEmptyProductSlots =
     signedInOwnsShop && ownerProgressiveEmptySlotVisible
@@ -5754,7 +5810,8 @@ export default function ShopGalleryPage() {
     : hiddenProductCount +
       (signedInOwnsShop &&
       nextEmptyProductSlot > 0 &&
-      hiddenProductCount > 0
+      hiddenProductCount > 0 &&
+      !categoryFilterActive
         ? 1
         : 0);
 
@@ -6125,6 +6182,17 @@ export default function ShopGalleryPage() {
     : publicBlockCount > 0
     ? `${shopDiaryCounterText} currently listed. Ask the owner about availability.`
     : "No products or services update right now.";
+  const productsServicesTickerText = featuredDiaryEntry
+    ? firstMeaningful(
+        featuredDiaryEntry.note,
+        featuredDiaryEntry.activity_label,
+        "New shop update available."
+      )
+    : loading
+    ? "Loading products and services."
+    : publicBlockCount > 0
+    ? `${shopDiaryCounterText} listed · ask about availability`
+    : "No products or services update.";
   const shopWelcomeVoice = effectiveShop?.voiceAttachmentId
     ? {
         attachmentId: effectiveShop.voiceAttachmentId,
@@ -8148,7 +8216,7 @@ export default function ShopGalleryPage() {
                   display: "grid",
                   gridTemplateColumns: isCompact
                     ? shopOptionsOwner
-                      ? "repeat(3, minmax(0, 1fr))"
+                      ? "repeat(2, minmax(0, 1fr))"
                       : "minmax(0, 1fr)"
                     : shopOptionsOwner
                     ? "repeat(3, minmax(0, 1fr))"
@@ -8210,6 +8278,7 @@ export default function ShopGalleryPage() {
                     width: "100%",
                     maxWidth: "100%",
                     justifySelf: "start",
+                    gridColumn: isCompact && shopOptionsOwner ? "1" : undefined,
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: shopOptionsOwner ? "center" : "flex-start",
@@ -8240,7 +8309,8 @@ export default function ShopGalleryPage() {
                     stableHeight={isCompact ? 44 : 46}
                     debugId="shop-gallery.owner.shop-visibility"
                     style={{
-                      gridColumn: isCompact ? "auto" : undefined,
+                      gridColumn: isCompact && shopOptionsOwner ? "1 / -1" : undefined,
+                      gridRow: isCompact && shopOptionsOwner ? 3 : undefined,
                       borderRadius: isCompact ? 14 : 16,
                       background: shopVisibilityEnabled
                         ? "linear-gradient(180deg, #276E4A 0%, #174F37 100%)"
@@ -8426,7 +8496,7 @@ export default function ShopGalleryPage() {
                   debugId="shop-gallery.owner.shop-analytics"
                   aria-label="Open owner shop analytics"
                   style={{
-                    gridColumn: isCompact ? "auto" : undefined,
+                    gridColumn: isCompact ? (shopOptionsOwner ? "2" : undefined) : undefined,
                     borderRadius: isCompact ? 14 : 16,
                     background: "linear-gradient(180deg, #08233A 0%, #0B2D4A 100%)",
                     color: "#FFFFFF",
@@ -10085,11 +10155,11 @@ export default function ShopGalleryPage() {
                     >
                       <span className="public-shop-product-update-track">
                         <span className="public-shop-product-update-message">
-                          {productsServicesUpdateText}
+                          {productsServicesTickerText}
                           <span className="public-shop-product-update-separator">•</span>
                         </span>
                         <span className="public-shop-product-update-message">
-                          {productsServicesUpdateText}
+                          {productsServicesTickerText}
                           <span className="public-shop-product-update-separator">•</span>
                         </span>
                       </span>
@@ -11092,13 +11162,13 @@ export default function ShopGalleryPage() {
           className="public-shop-section"
           style={{
             order: routeDiaryEntryId > 0 ? 2 : 1,
-            borderRadius: isCompact ? 24 : 28,
-            padding: isCompact ? 9 : 18,
-            border: "1px solid rgba(255,255,255,0.92)",
+            borderRadius: isCompact ? 18 : 22,
+            padding: isCompact ? 6 : 12,
+            border: "1px solid rgba(13,95,168,0.14)",
             background:
-              "radial-gradient(circle at 6% 0%, rgba(47,128,237,0.12) 0%, transparent 34%), linear-gradient(135deg, #FFFFFF 0%, #F7FBFF 56%, #EEF6FF 100%)",
+              "linear-gradient(135deg, rgba(255,255,255,0.96) 0%, rgba(247,251,255,0.86) 100%)",
             boxShadow:
-              "0 26px 56px rgba(8,38,67,0.13), 0 0 0 1px rgba(13,95,168,0.08), inset 0 1px 0 rgba(255,255,255,0.96)",
+              "0 10px 24px rgba(8,38,67,0.07), inset 0 1px 0 rgba(255,255,255,0.94)",
             scrollMarginTop: 12,
           }}
         >
@@ -11149,6 +11219,61 @@ export default function ShopGalleryPage() {
                 : shopDiaryCounterText}
             </span>
           </div>
+
+          {!focusedBlockLinkActive ? (
+            <div
+              aria-label="Product categories"
+              role="tablist"
+              style={{
+                display: "flex",
+                gap: isCompact ? 6 : 8,
+                overflowX: "auto",
+                padding: isCompact ? "0 0 4px" : "0 0 6px",
+                marginBottom: isCompact ? 8 : 12,
+                scrollbarWidth: "none",
+              }}
+            >
+              {SHOP_PRODUCT_CATEGORY_OPTIONS.map((category) => {
+                const isSelected = selectedProductCategory === category;
+                return (
+                  <SecondaryButton
+                    key={category}
+                    onClick={() => {
+                      setSelectedProductCategory(category);
+                      setShowAllProducts(false);
+                      setOpenProductId(null);
+                    }}
+                    minWidth={0}
+                    stableHeight={isCompact ? 36 : 40}
+                    debugId={`shop-gallery.category.${category.toLowerCase()}`}
+                    role="tab"
+                    aria-selected={isSelected}
+                    style={{
+                      ...secondaryBtn(!isSelected),
+                      flex: "0 0 auto",
+                      minHeight: isCompact ? 36 : 40,
+                      padding: isCompact ? "5px 12px" : "7px 15px",
+                      borderRadius: 999,
+                      border: isSelected
+                        ? "1px solid rgba(31,95,183,0.72)"
+                        : "1px solid rgba(13,95,168,0.16)",
+                      background: isSelected
+                        ? "linear-gradient(180deg, #1F78D1 0%, #1453A2 100%)"
+                        : "rgba(255,255,255,0.86)",
+                      color: isSelected ? "#FFFFFF" : "#173B63",
+                      fontSize: isCompact ? 11.5 : 13,
+                      fontWeight: 900,
+                      boxShadow: isSelected
+                        ? "0 7px 14px rgba(31,95,183,0.18)"
+                        : "none",
+                    }}
+                  >
+                    {category}
+                  </SecondaryButton>
+                );
+              })}
+            </div>
+          ) : null}
 
           {!isCompact &&
           signedInOwnsShop &&
@@ -11342,7 +11467,7 @@ export default function ShopGalleryPage() {
                   ? `repeat(${1 + closedVisitorActionCount}, ${diaryActionWidth}px)`
                   : `${diaryActionWidth}px`;
                 const diaryMediaControlHeight = isCompact ? 34 : 38;
-                const diaryClosedDockHeight = isCompact ? 78 : 88;
+                const diaryClosedDockHeight = isCompact ? 64 : 76;
                 const existingOpenProductHeight = isCompact ? 430 : 380;
                 const visitorOpenProductInfoHeight = Math.round(
                   existingOpenProductHeight * 0.2
@@ -11386,13 +11511,13 @@ export default function ShopGalleryPage() {
                     style={{
                       order: positiveNumber(product.slotNumber) || index + 1,
                       position: "relative",
-                      borderRadius: isCompact ? 18 : 20,
-                      border: "1px solid rgba(255,255,255,0.92)",
+                      borderRadius: isCompact ? 14 : 16,
+                      border: "1px solid rgba(13,95,168,0.16)",
                       background:
                         "linear-gradient(135deg, #FFFFFF 0%, #F8FBFF 100%)",
                       overflow: "hidden",
                       boxShadow:
-                        "0 20px 34px rgba(8,38,67,0.17), 0 0 0 1px rgba(13,95,168,0.10), 0 0 0 4px rgba(255,255,255,0.42), inset 0 1px 0 rgba(255,255,255,0.96)",
+                        "0 8px 18px rgba(8,38,67,0.10), inset 0 1px 0 rgba(255,255,255,0.96)",
                       width: "100%",
                       maxWidth: "100%",
                       boxSizing: "border-box",
@@ -11403,8 +11528,8 @@ export default function ShopGalleryPage() {
                           ? existingOpenProductHeight
                           : visitorOpenProductHeight
                         : isCompact
-                        ? 258
-                        : 300,
+                          ? 252
+                          : 300,
                       height:
                         isProductOpen && !showBlockPlacementAction
                           ? visitorOpenProductHeight
@@ -11416,7 +11541,7 @@ export default function ShopGalleryPage() {
                             : "1.65 / 1"
                           : "auto"
                         : isCompact
-                        ? "0.72 / 1"
+                        ? "0.86 / 1"
                         : "1.22 / 1",
                       gridColumn: isProductOpen ? "1 / -1" : undefined,
                       cursor: isProductOpen ? "zoom-out" : "zoom-in",
@@ -11424,6 +11549,7 @@ export default function ShopGalleryPage() {
                     }}
                   >
                     <div
+                      className="shop-diary-media-surface"
                       style={{
                         position: "absolute",
                         top: 0,
@@ -11501,6 +11627,7 @@ export default function ShopGalleryPage() {
                             objectFit: "cover",
                             objectPosition: "center",
                             display: "block",
+                            transform: "scale(1.04)",
                           }}
                         />
                       ) : (
@@ -11844,7 +11971,7 @@ export default function ShopGalleryPage() {
                           justifyContent: "start",
                           justifyItems: "start",
                           alignItems: "center",
-                          alignSelf: "center",
+                          alignSelf: isProductOpen ? "center" : "end",
                           boxSizing: "border-box",
                           overflow: "hidden",
                           overflowAnchor: "none",
