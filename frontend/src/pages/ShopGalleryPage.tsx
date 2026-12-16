@@ -11449,23 +11449,6 @@ export default function ShopGalleryPage() {
                 gap: isCompact ? 6 : 8,
               }}
             >
-              {signedInOwnsShop ? (
-                <ExistingWorkflowPlusLink
-                  to={ownerShopDiaryPath}
-                  label="Manage Products & Services"
-                  debugId="shop-gallery.products-services.manage"
-                  shortcut="shop-diary"
-                  style={{
-                    width: isCompact ? 34 : 36,
-                    height: isCompact ? 34 : 36,
-                    minWidth: isCompact ? 34 : 36,
-                    minHeight: isCompact ? 34 : 36,
-                    maxWidth: isCompact ? 34 : 36,
-                    maxHeight: isCompact ? 34 : 36,
-                    fontSize: isCompact ? 20 : 22,
-                  }}
-                />
-              ) : null}
               <span style={badge(true)}>
                 {focusedBlockProduct
                   ? publicShopBlockLabel(focusedBlockProduct)
@@ -11485,7 +11468,25 @@ export default function ShopGalleryPage() {
               aria-label={`Products & Services update: ${productsServicesUpdateText}${publicShopTickerVoice ? ". Voice note available." : ""}`}
             >
               <span className="public-shop-product-update-label">
-                <span aria-hidden="true">{inlineShopIcon("cart", "#8C6829", 12)}</span>
+                {signedInOwnsShop ? (
+                  <ExistingWorkflowPlusLink
+                    to={ownerShopDiaryPath}
+                    label="Manage Products & Services"
+                    debugId="shop-gallery.products-services.manage"
+                    shortcut="shop-diary"
+                    style={{
+                      width: isCompact ? 34 : 36,
+                      height: isCompact ? 34 : 36,
+                      minWidth: isCompact ? 34 : 36,
+                      minHeight: isCompact ? 34 : 36,
+                      maxWidth: isCompact ? 34 : 36,
+                      maxHeight: isCompact ? 34 : 36,
+                      fontSize: isCompact ? 20 : 22,
+                    }}
+                  />
+                ) : (
+                  <span aria-hidden="true">{inlineShopIcon("cart", "#8C6829", 12)}</span>
+                )}
                 <span className="public-shop-product-update-label-copy">
                   <strong>Products &amp; Services update</strong>
                   {shopUpdateContextText ? <small>{shopUpdateContextText}</small> : null}
@@ -11967,6 +11968,7 @@ export default function ShopGalleryPage() {
                           minWidth={0}
                           fullWidth
                           stableHeight={34}
+                          className="shop-diary-purchase-button"
                           debugId={`shop-gallery.product.${productOpenId}.commercial-action`}
                           aria-label={`${productCommercialAction.label} for ${displayTitle}`}
                           style={{
@@ -11977,10 +11979,7 @@ export default function ShopGalleryPage() {
                             gridColumn: isCompact ? "1 / -1" : undefined,
                             gridRow: isCompact ? "2" : undefined,
                             borderRadius: 8,
-                            background: "#D62828",
                             color: "#FFFFFF",
-                            border: 0,
-                            boxShadow: "none",
                             fontSize: isCompact ? 11.5 : 12.5,
                             fontWeight: 900,
                           }}
@@ -12609,6 +12608,11 @@ export default function ShopGalleryPage() {
                           minWidth={0}
                           fullWidth
                           stableHeight={visitorPurchaseActionHeight}
+                          className={
+                            productCommercialAction.label === "Shop now"
+                              ? "shop-diary-purchase-button"
+                              : undefined
+                          }
                           debugId={`shop-gallery.product.${productOpenId}.purchase`}
                           data-product-purchase-action="true"
                           style={{

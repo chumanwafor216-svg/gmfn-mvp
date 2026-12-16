@@ -376,8 +376,8 @@ assertContains(
 );
 
 assertContains(
-  /labelWithShopIcon\("cart", "Products & Services"\)[\s\S]*?debugId="shop-gallery\.products-services\.manage"[\s\S]*?shortcut="shop-diary"[\s\S]*?data-public-shop-product-update-ticker="true"/,
-  "Public Shop owner management must use the existing compact plus in the Products & Services heading, not a duplicate message control."
+  /data-public-shop-product-update-ticker="true"[\s\S]*?className="public-shop-product-update-label"[\s\S]*?debugId="shop-gallery\.products-services\.manage"[\s\S]*?shortcut="shop-diary"/,
+  "Public Shop owner management must keep the existing compact plus in the Products & Services update row, not duplicate the workflow control."
 );
 
 assertContains(
@@ -582,8 +582,14 @@ assertContains(
   "The focused product view must isolate the selected product and navigate only its available image/video media."
 );
 assertContains(
-  /primaryBtn\(false, "buy"\)[\s\S]*?background: "#D62828"[\s\S]*?<\/PrimaryButton>/,
-  "Product cards must keep a bright red Shop now action while the commercial helper preserves request-quote safety."
+  /className="shop-diary-purchase-button"[\s\S]*?Shop now[\s\S]*?<\/PrimaryButton>/,
+  "Product cards must keep a raised red Shop now action while the commercial helper preserves request-quote safety."
+);
+assertFileContains(
+  publicShopStylesFile,
+  publicShopStylesSource,
+  /\.shop-diary-purchase-button \{[\s\S]*?linear-gradient\(180deg, #f24a4f 0%, #d62828 52%, #b91f2a 100%\)[\s\S]*?inset 0 1px 0[\s\S]*?\.shop-diary-purchase-button:focus-visible/,
+  "Shop now must use a restrained raised red treatment with a preserved visible focus state."
 );
 
 assertContains(
