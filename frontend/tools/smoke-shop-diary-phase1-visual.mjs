@@ -169,7 +169,7 @@ const shop = {
   owner_display_name: "Diary Owner",
   name: "Diary Kitchen",
   shop_name: "Diary Kitchen",
-  description: "A community food shop used for the Shop Diary Phase 1 visual check.",
+  description: "Welcome to Diary Kitchen. New community food orders are now open.",
   whatsapp_number: "+447900000001",
   image_url: imageDataUrl,
   is_active: true,
@@ -245,6 +245,13 @@ const textOnlyDiary = {
   occurred_at: recentIso(1),
 };
 
+const expiredDiary = {
+  ...textOnlyDiary,
+  id: 707,
+  note: "This update is outside the public Shop Diary window.",
+  occurred_at: new Date(Date.now() - 26 * 60 * 60 * 1000).toISOString(),
+};
+
 const voiceOnlyDiary = {
   ...imageDiary,
   id: 706,
@@ -282,6 +289,7 @@ const scenarios = {
   image: [imageDiary, confirmedDiary],
   video: [videoDiary, imageDiary],
   text: [textOnlyDiary, imageDiary],
+  expired: [expiredDiary],
   "voice-only": [voiceOnlyDiary],
   confirmed: [confirmedDiary, imageDiary],
   weak: [weakDataDiary, textOnlyDiary],
@@ -290,18 +298,24 @@ let activeScenario = "image";
 let activeAuthenticated = true;
 let activeSpotlight = false;
 let activeShopName = shop.name;
+let activeShopDescription = shop.description;
+let activeShopVoiceAttachmentId = shop.voice_attachment_id;
 let activeViewerGmfnId = "GMFN-U-DIARY";
 
 export function configureShopDiaryVisualFixture({
   scenario = "image",
   spotlight = false,
   shopName = shop.name,
+  shopDescription = shop.description,
+  shopVoiceAttachmentId = shop.voice_attachment_id,
   viewerGmfnId = "GMFN-U-DIARY",
   authenticated = true,
 } = {}) {
   activeScenario = scenario;
   activeSpotlight = Boolean(spotlight);
   activeShopName = shopName;
+  activeShopDescription = shopDescription;
+  activeShopVoiceAttachmentId = shopVoiceAttachmentId;
   activeViewerGmfnId = viewerGmfnId;
   activeAuthenticated = authenticated;
 }
@@ -311,10 +325,12 @@ function currentShop() {
     ...shop,
     name: activeShopName,
     shop_name: activeShopName,
-    description:
-      activeScenario === "voice-only"
-        ? ""
-        : shop.description,
+    description: activeShopDescription,
+    voice_attachment_id: activeShopVoiceAttachmentId,
+    voice_duration_seconds: activeShopVoiceAttachmentId ? shop.voice_duration_seconds : null,
+    voice_deleted_at: activeShopVoiceAttachmentId ? shop.voice_deleted_at : null,
+    voice_speaker_name: activeShopVoiceAttachmentId ? shop.voice_speaker_name : null,
+    voice_speaker_gmfn_id: activeShopVoiceAttachmentId ? shop.voice_speaker_gmfn_id : null,
   };
 }
 
@@ -770,6 +786,7 @@ async function collectMetrics(page) {
       revealActionWidths: [productRevealActionRect?.width, spotlightRevealActionRect?.width]
         .map((value) => typeof value === "number" ? Math.round(value) : null),
       productUpdateTickerPresent: Boolean(productUpdateTicker),
+      productUpdateTrackPresent: Boolean(productUpdateTrack),
       productUpdateTickerTop: productUpdateTickerRect
         ? Math.round(productUpdateTickerRect.top)
         : null,
@@ -929,8 +946,10 @@ async function run() {
       { name: "21-public-shop-verify-compact-390", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Products & Services", authenticated: false, openVerify: true },
       { name: "22-public-shop-signed-in-visitor-return-390", scenario: "image", route: "/shop/GMFN-U-DIARY?clan_id=44#shop-diaries", width: 390, expect: "Back to Marketplace", viewerGmfnId: "GMFN-U-VISITOR" },
       { name: "23-public-shop-horizontal-environments-390", scenario: "image", route: "/shop/GMFN-U-DIARY#public-shop-spotlight", width: 390, expect: "Spotlight", authenticated: false, environmentNavigation: true },
-      { name: "26-public-shop-permanent-welcome-360", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 360, expect: "A community food shop used for the Shop Diary Phase 1 visual check.", authenticated: false },
-      { name: "27-public-shop-voice-only-390", scenario: "voice-only", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Recorded message", authenticated: false },
+      { name: "26-public-shop-empty-generic-description-360", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 360, expect: "Products & Services update", shopDescription: "Public GSN shop face for visible product records.", shopVoiceAttachmentId: null, authenticated: false },
+      { name: "27-public-shop-permanent-welcome-360", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 360, expect: "Welcome to Diary Kitchen", shopDescription: "Welcome to Diary Kitchen. New community food orders are now open.", authenticated: false },
+      { name: "28-public-shop-expired-update-360", scenario: "expired", route: "/shop/GMFN-U-DIARY", width: 360, expect: "Products & Services update", shopDescription: "Public GSN shop face for visible product records.", shopVoiceAttachmentId: null, authenticated: false },
+      { name: "29-public-shop-voice-only-390", scenario: "voice-only", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Recorded message", shopDescription: "", shopVoiceAttachmentId: null, authenticated: false },
     ];
     const requestedCases = String(process.env.GSN_SHOP_VISUAL_CASES || "")
       .split(",")
@@ -944,6 +963,12 @@ async function run() {
       activeScenario = item.scenario;
       activeSpotlight = Boolean(item.spotlight);
       activeShopName = item.shopName || shop.name;
+      activeShopDescription = Object.prototype.hasOwnProperty.call(item, "shopDescription")
+        ? item.shopDescription
+        : shop.description;
+      activeShopVoiceAttachmentId = Object.prototype.hasOwnProperty.call(item, "shopVoiceAttachmentId")
+        ? item.shopVoiceAttachmentId
+        : shop.voice_attachment_id;
       const page = await preparePage(
         browser,
         item.width,
@@ -1588,10 +1613,26 @@ async function run() {
           throw new Error(`${item.name} restored the large white speaker background.`);
         }
       }
-      if (item.name === "26-public-shop-permanent-welcome-360") {
+      if (item.name === "26-public-shop-empty-generic-description-360") {
+        if (
+          metrics.productUpdateTickerAriaLabel !== "Products & Services update" ||
+          metrics.productUpdateTrackPresent ||
+          metrics.inlineWelcomeVoicePresent
+        ) {
+          throw new Error(
+            `${item.name} exposed a technical description as a merchant message: ` +
+              JSON.stringify({
+                ariaLabel: metrics.productUpdateTickerAriaLabel,
+                track: metrics.productUpdateTrackPresent,
+                voice: metrics.inlineWelcomeVoicePresent,
+              })
+          );
+        }
+      }
+      if (item.name === "27-public-shop-permanent-welcome-360") {
         if (
           !String(metrics.productUpdateTickerAriaLabel || "").includes(
-            "A community food shop used for the Shop Diary Phase 1 visual check."
+            "Welcome to Diary Kitchen"
           ) ||
           !metrics.inlineWelcomeVoicePresent
         ) {
@@ -1604,7 +1645,23 @@ async function run() {
           );
         }
       }
-      if (item.name === "27-public-shop-voice-only-390") {
+      if (item.name === "28-public-shop-expired-update-360") {
+        if (
+          metrics.productUpdateTickerAriaLabel !== "Products & Services update" ||
+          metrics.productUpdateTrackPresent ||
+          metrics.inlineWelcomeVoicePresent
+        ) {
+          throw new Error(
+            `${item.name} allowed an expired update into the public message surface: ` +
+              JSON.stringify({
+                ariaLabel: metrics.productUpdateTickerAriaLabel,
+                track: metrics.productUpdateTrackPresent,
+                voice: metrics.inlineWelcomeVoicePresent,
+              })
+          );
+        }
+      }
+      if (item.name === "29-public-shop-voice-only-390") {
         if (
           !String(metrics.productUpdateTickerAriaLabel || "").includes(
             "recorded message"

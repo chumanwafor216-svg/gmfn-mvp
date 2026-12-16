@@ -206,7 +206,7 @@ export default function PublicShopPhotoHero({
             maxWidth: "none",
             padding: compact
               ? ownerIdentityAction
-                ? "4px 10px 3px"
+                ? "4px 10px 0"
                 : "8px 10px 24px"
               : "46px 14px 58px",
             borderRadius: 0,

@@ -426,6 +426,22 @@ function firstMeaningful(...values: any[]): string {
   return "";
 }
 
+const NON_MERCHANT_SHOP_DESCRIPTION_PATTERNS = [
+  /^public gsn shop face for visible product records\.?$/i,
+  /^products and services shown by this shop\./i,
+  /^this public shop link (?:is reconnecting|opened),/i,
+  /^prepared by gsn steward setup\./i,
+];
+
+function merchantAuthoredShopWelcome(value: any): string {
+  const text = firstMeaningful(value);
+  if (!text) return "";
+  if (NON_MERCHANT_SHOP_DESCRIPTION_PATTERNS.some((pattern) => pattern.test(text))) {
+    return "";
+  }
+  return text;
+}
+
 function stripPublicBlockMetadata(description: any): string {
   return safeStr(description)
     .replace(/\[BLOCK:\s*\d+\]/gi, "")
@@ -6367,7 +6383,7 @@ export default function ShopGalleryPage() {
     })
     .filter(Boolean);
   if (productsServicesTickerMessages.length === 0) {
-    const permanentWelcome = firstMeaningful(effectiveShop?.description);
+    const permanentWelcome = merchantAuthoredShopWelcome(effectiveShop?.description);
     if (permanentWelcome) productsServicesTickerMessages.push(permanentWelcome);
   }
   const productsServicesUpdateText =
@@ -10376,10 +10392,18 @@ export default function ShopGalleryPage() {
                         padding: isCompact ? "7px 8px" : "9px 14px",
                         fontSize: isCompact ? 11.5 : 14,
                         whiteSpace: "nowrap",
-                        background: "linear-gradient(180deg, #1676E8 0%, #0757BC 100%)",
-                        border: "1px solid rgba(85,232,255,0.48)",
+                        background:
+                          spotlightCommercialAction.kind === "shop_now"
+                            ? "linear-gradient(180deg, #f24a4f 0%, #d62828 52%, #b91f2a 100%)"
+                            : "linear-gradient(180deg, #1676E8 0%, #0757BC 100%)",
+                        border:
+                          spotlightCommercialAction.kind === "shop_now"
+                            ? "1px solid rgba(255,255,255,0.62)"
+                            : "1px solid rgba(85,232,255,0.48)",
                         boxShadow: isCompact
-                          ? "0 8px 14px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.18)"
+                          ? spotlightCommercialAction.kind === "shop_now"
+                            ? "0 0 0 1px rgba(255,74,92,0.42), 0 0 13px rgba(255,63,92,0.42), 0 6px 12px rgba(166,31,31,0.28), inset 0 1px 0 rgba(255,255,255,0.42)"
+                            : "0 8px 14px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.18)"
                           : undefined,
                       }}
                     >
@@ -10437,8 +10461,9 @@ export default function ShopGalleryPage() {
                       padding: isCompact ? "6px 9px" : "8px 12px",
                       borderRadius: 12,
                       color: "#FFFFFF",
-                      background: "rgba(5,7,10,0.72)",
-                      backdropFilter: "blur(8px)",
+                      background: "rgba(5,7,10,0.38)",
+                      border: "1px solid rgba(255,255,255,0.18)",
+                      backdropFilter: "blur(5px)",
                     }}
                   >
                     <strong style={{ fontSize: isCompact ? 10 : 12 }}>

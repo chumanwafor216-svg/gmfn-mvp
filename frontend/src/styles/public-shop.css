@@ -166,7 +166,42 @@
 .shop-diary-environment-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.shop-diary-environment-tabs button {
+  position: relative;
+  border-radius: 0 !important;
+  background: #ffffff !important;
+  color: #07172c !important;
+  box-shadow: none !important;
+}
+
+.shop-diary-environment-tabs button + button {
+  border-left: 1px solid rgba(83, 108, 132, 0.18) !important;
+}
+
+.shop-diary-environment-tabs button:first-child {
+  border-radius: 14px 0 0 14px !important;
+}
+
+.shop-diary-environment-tabs button:last-child {
+  border-radius: 0 14px 14px 0 !important;
+}
+
+.shop-diary-environment-tabs button[aria-selected="true"] {
+  background: linear-gradient(180deg, #1676e8 0%, #0757bc 100%) !important;
+  color: #ffffff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 0 14px rgba(58, 151, 255, 0.3) !important;
+}
+
+.shop-diary-environment-tabs button[aria-selected="true"] small {
+  color: rgba(255, 255, 255, 0.78) !important;
 }
 
 .public-shop-neon-environment .shop-diary-environment-tabs button {
@@ -1239,15 +1274,28 @@
   }
 
   .shop-diary-environment-tabs {
-    gap: 5px;
+    gap: 0;
+    border-radius: 14px;
   }
 
   .shop-diary-environment-tabs button {
     min-height: 54px !important;
     height: 54px !important;
     padding: 6px 4px !important;
-    border-radius: 12px !important;
+    border-radius: 0 !important;
     font-size: 12px;
+  }
+
+  .shop-diary-environment-tabs button:first-child {
+    border-radius: 14px 0 0 14px !important;
+  }
+
+  .shop-diary-environment-tabs button:last-child {
+    border-radius: 0 14px 14px 0 !important;
+  }
+
+  .public-shop-neon-environment .shop-diary-environment-tabs button + button {
+    border-left: 1px solid rgba(83, 108, 132, 0.18) !important;
   }
 
   .shop-diary-environment-tabs button[aria-selected="true"] {
