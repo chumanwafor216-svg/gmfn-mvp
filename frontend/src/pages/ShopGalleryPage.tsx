@@ -11890,6 +11890,7 @@ export default function ShopGalleryPage() {
                       )}
                       {hasProductAudio ? (
                         <span
+                          className="shop-diary-audio-badge"
                           aria-label="Audio available"
                           title="Audio available"
                           style={{
@@ -11903,7 +11904,7 @@ export default function ShopGalleryPage() {
                             width: 24,
                             height: 20,
                             borderRadius: 999,
-                            color: "#FFFFFF",
+                          color: "#FFFFFF",
                             background: "rgba(6,24,39,0.64)",
                             fontSize: 13,
                             letterSpacing: 1,
@@ -11936,7 +11937,7 @@ export default function ShopGalleryPage() {
                           margin: 0,
                           padding: 0,
                           color: "#07172C",
-                          fontSize: isCompact ? 14 : 16,
+                          fontSize: isCompact ? 13 : 16,
                           lineHeight: 1.08,
                           fontWeight: 900,
                           gridColumn: isCompact ? "1" : undefined,
@@ -11952,7 +11953,7 @@ export default function ShopGalleryPage() {
                         style={{
                           paddingTop: 2,
                           color: "#07172C",
-                          fontSize: isCompact ? 12.5 : 14,
+                          fontSize: isCompact ? 11.2 : 14,
                           lineHeight: 1.05,
                           fontWeight: 900,
                           gridColumn: isCompact ? "2" : undefined,
@@ -11960,6 +11961,7 @@ export default function ShopGalleryPage() {
                           overflow: "hidden",
                           textOverflow: "ellipsis",
                           whiteSpace: "nowrap",
+                          maxWidth: isCompact ? 104 : undefined,
                         }}
                       >
                         {product.priceText}

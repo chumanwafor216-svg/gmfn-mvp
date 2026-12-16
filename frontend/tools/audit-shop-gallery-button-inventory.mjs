@@ -772,6 +772,16 @@ assertFileContains(
   /\.shop-diary-card\[data-product-open="false"\] \{[\s\S]*?border: 0 !important;[\s\S]*?background: transparent !important;[\s\S]*?box-shadow: none !important;[\s\S]*?\.shop-diary-card\[data-product-open="false"\] \[data-public-shop-product-image="true"\][\s\S]*?border: 0 !important;[\s\S]*?\.shop-diary-card\[data-product-open="false"\] \[data-public-shop-product-info="true"\][\s\S]*?border-radius: 0 0 14px 14px;/,
   "Closed Shop product cards must remove the outer casing while keeping a joined full-bleed media and information composition."
 );
+assertContains(
+  /className="shop-diary-audio-badge"[\s\S]*?aria-label="Audio available"/,
+  "Closed Shop media must keep audio availability discoverable as a compact overlay instead of a separate media strip."
+);
+assertFileContains(
+  publicShopStylesFile,
+  publicShopStylesSource,
+  /\.shop-diary-audio-badge \{[\s\S]*?border: 1px solid rgba\(255, 255, 255, 0\.68\)[\s\S]*?backdrop-filter: blur\(5px\);/,
+  "Shop media audio availability must use a restrained overlay treatment."
+);
 
 assertContains(
   /const existingOpenProductHeight = isCompact \? 430 : 380;[\s\S]*?const visitorPurchaseActionHeight = isCompact \? 44 : 48;[\s\S]*?const visitorOpenProductHeight =/,
