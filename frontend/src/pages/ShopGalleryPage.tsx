@@ -6297,6 +6297,13 @@ export default function ShopGalleryPage() {
     : publicBlockCount > 0
     ? `${shopDiaryCounterText} currently listed. Ask the owner about availability.`
     : "No products or services update right now.";
+  const productsServicesTickerText = featuredDiaryEntry
+    ? `${shopDiaryCounterText} listed · update available`
+    : loading
+    ? "Loading products and services."
+    : publicBlockCount > 0
+    ? `${shopDiaryCounterText} listed · ask about availability`
+    : "No products or services update.";
   const shopWelcomeVoice = effectiveShop?.voiceAttachmentId
     ? {
         attachmentId: effectiveShop.voiceAttachmentId,
@@ -8181,7 +8188,7 @@ export default function ShopGalleryPage() {
             borderRadius: 0,
             padding: 0,
             border: 0,
-            outline: "none",
+            outline: 0,
             background: "transparent",
             boxShadow: "none",
           }}
@@ -11490,11 +11497,11 @@ export default function ShopGalleryPage() {
               >
                 <span className="public-shop-product-update-track">
                   <span className="public-shop-product-update-message">
-                    {productsServicesUpdateText}
+                    {productsServicesTickerText}
                     <span className="public-shop-product-update-separator">•</span>
                   </span>
                   <span className="public-shop-product-update-message">
-                    {productsServicesUpdateText}
+                    {productsServicesTickerText}
                     <span className="public-shop-product-update-separator">•</span>
                   </span>
                 </span>
@@ -11763,7 +11770,8 @@ export default function ShopGalleryPage() {
                     : `${diaryActionWidth}px`
                   : `${diaryActionWidth}px`;
                 const diaryMediaControlHeight = isCompact ? 34 : 38;
-                const diaryClosedDockHeight = isCompact ? 78 : 88;
+                const diaryClosedDockHeight = isCompact ? 60 : 88;
+                const diaryClosedCardHeight = isCompact ? 252 : 300;
                 const existingOpenProductHeight = isCompact ? 430 : 380;
                 const visitorOpenProductInfoHeight = Math.round(
                   existingOpenProductHeight * 0.2
@@ -11794,6 +11802,8 @@ export default function ShopGalleryPage() {
                       gridColumn: isProductOpen ? "1 / -1" : undefined,
                       gridTemplateRows: isProductOpen
                         ? "1fr"
+                        : isCompact
+                        ? `minmax(0, 1fr) ${diaryClosedDockHeight}px`
                         : "auto auto",
                       gap: 0,
                       borderRadius: 12,
@@ -11806,7 +11816,10 @@ export default function ShopGalleryPage() {
                       boxSizing: "border-box",
                       minHeight: isProductOpen
                         ? existingOpenProductHeight + diaryOpenDockHeight
-                        : 0,
+                        : diaryClosedCardHeight,
+                      height: isProductOpen
+                        ? existingOpenProductHeight + diaryOpenDockHeight
+                        : diaryClosedCardHeight,
                       position: "relative",
                     }}
                   >
@@ -11821,13 +11834,13 @@ export default function ShopGalleryPage() {
                         }
                       }}
                       minWidth={0}
-                      stableHeight={isCompact ? 180 : 220}
+                      stableHeight={isCompact ? 190 : 220}
                       aria-label={`View ${displayTitle}`}
                       style={{
                         display: isProductOpen ? "none" : "grid",
                         width: "100%",
-                        height: isCompact ? 180 : 300,
-                        minHeight: isCompact ? 180 : 300,
+                        height: isCompact ? "100%" : 300,
+                        minHeight: isCompact ? 0 : 300,
                         placeItems: "center",
                         padding: 0,
                         boxSizing: "border-box",
@@ -11851,7 +11864,7 @@ export default function ShopGalleryPage() {
                           style={{
                             width: "100%",
                             height: "100%",
-                            objectFit: "contain",
+                            objectFit: "cover",
                             objectPosition: "center",
                             display: "block",
                             background: "#FFFFFF",
@@ -11899,10 +11912,15 @@ export default function ShopGalleryPage() {
                       data-public-shop-product-info="true"
                       style={{
                         display: isProductOpen ? "none" : "grid",
-                        minHeight: isCompact ? 78 : 84,
+                        minHeight: diaryClosedDockHeight,
+                        height: isCompact ? diaryClosedDockHeight : undefined,
                         alignContent: "center",
                         gap: 0,
-                        padding: isCompact ? "7px 8px 8px" : "8px 10px 9px",
+                        gridTemplateColumns: isCompact
+                          ? "minmax(0, 1fr) auto"
+                          : undefined,
+                        gridTemplateRows: isCompact ? "auto auto" : undefined,
+                        padding: isCompact ? "4px 8px 5px" : "8px 10px 9px",
                         boxSizing: "border-box",
                         background: "#FFFFFF",
                       }}
@@ -11915,6 +11933,8 @@ export default function ShopGalleryPage() {
                           fontSize: isCompact ? 14 : 16,
                           lineHeight: 1.08,
                           fontWeight: 900,
+                          gridColumn: isCompact ? "1" : undefined,
+                          gridRow: isCompact ? "1" : undefined,
                           overflow: "hidden",
                           textOverflow: "ellipsis",
                           whiteSpace: "nowrap",
@@ -11929,6 +11949,8 @@ export default function ShopGalleryPage() {
                           fontSize: isCompact ? 12.5 : 14,
                           lineHeight: 1.05,
                           fontWeight: 900,
+                          gridColumn: isCompact ? "2" : undefined,
+                          gridRow: isCompact ? "1" : undefined,
                           overflow: "hidden",
                           textOverflow: "ellipsis",
                           whiteSpace: "nowrap",
@@ -11951,7 +11973,9 @@ export default function ShopGalleryPage() {
                             ...primaryBtn(false, "buy"),
                             width: "100%",
                             minHeight: 34,
-                            margin: "4px 0 0",
+                            margin: isCompact ? "2px 0 0" : "4px 0 0",
+                            gridColumn: isCompact ? "1 / -1" : undefined,
+                            gridRow: isCompact ? "2" : undefined,
                             borderRadius: 8,
                             background: "#D62828",
                             color: "#FFFFFF",
@@ -11966,6 +11990,7 @@ export default function ShopGalleryPage() {
                       ) : null}
                     </div>
                     <div
+                      className="shop-diary-media-surface"
                       data-product-focused-view={isProductOpen ? "true" : "false"}
                       aria-hidden={!isProductOpen}
                       style={{
@@ -12028,7 +12053,7 @@ export default function ShopGalleryPage() {
                           mediaStyle={{
                             width: "100%",
                             height: "100%",
-                            objectFit: "contain",
+                            objectFit: "cover",
                             objectPosition: "center",
                             background: "#0B1F33",
                           }}
@@ -12047,7 +12072,7 @@ export default function ShopGalleryPage() {
                           style={{
                             width: "100%",
                             height: "100%",
-                            objectFit: "contain",
+                            objectFit: "cover",
                             objectPosition: "center",
                             display: "block",
                             background: "#FFFFFF",

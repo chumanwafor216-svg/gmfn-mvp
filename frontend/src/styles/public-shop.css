@@ -520,10 +520,18 @@
   color: #526c84;
   font-size: 10.5px;
   font-weight: 820;
-  line-height: 1;
+  line-height: 1.12;
   text-shadow: none;
-  white-space: nowrap;
+  white-space: normal;
   text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.public-shop-product-update-message + .public-shop-product-update-message {
+  display: none;
 }
 
 .public-shop-product-update-separator {
@@ -976,6 +984,25 @@
   aspect-ratio: 1.15 / 1;
   object-fit: cover;
   background: #dce7f3;
+}
+
+.shop-diary-media-surface {
+  display: grid;
+  place-items: center;
+  background: #0b1f33;
+}
+
+.shop-diary-media-surface [data-spotlight-media-frame="true"] {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.shop-diary-media-surface [data-spotlight-media-frame="true"] img,
+.shop-diary-media-surface [data-spotlight-media-frame="true"] video {
+  object-fit: cover;
+  object-position: center;
 }
 
 .shop-diary-body {

@@ -31,9 +31,9 @@ const findings = [];
 
 const expectedPageSourceActions = {
   PrimaryButton: 13,
-  SecondaryButton: 33,
+  SecondaryButton: 36,
   StableCtaLink: 9,
-  total: 55,
+  total: 58,
 };
 const expectedExistingWorkflowPlusShortcuts = 3;
 const expectedNativeFieldCount = 3;
@@ -232,12 +232,12 @@ const expectedActionOrder = [
   "shop-gallery.reconnect-owner-shop",
   "shop-gallery.sign-in-reconnect-shop",
   "shop-gallery.open-marketplace-refresh",
+  "shop-gallery.product.${productOpenId}.owner-manage",
   "shop-gallery.product.${productOpenId}.media.previous",
   "shop-gallery.product.${productOpenId}.media.next",
   "shop-gallery.open-product.follow-shop",
   "shop-gallery.product.${productOpenId}.purchase",
   "shop-gallery.product.${productOpenId}.toggle",
-  "shop-gallery.product.${productOpenId}.owner-manage",
   "shop-gallery.product.${productOpenId}.save",
   "shop-gallery.product.${productOpenId}.owner-share",
   "shop-gallery.product.${productOpenId}.share",
@@ -388,7 +388,7 @@ assertContains(
 assertFileContains(
   publicShopStylesFile,
   publicShopStylesSource,
-  /\.public-shop-product-update-ticker \{[\s\S]*?position: relative;[\s\S]*?grid-template-columns: auto minmax\(0, 1fr\) auto;[\s\S]*?background: transparent;[\s\S]*?\.public-shop-product-update-track \{[\s\S]*?animation: public-shop-product-update-scroll 20s linear infinite;[\s\S]*?@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.public-shop-product-update-track \{[\s\S]*?animation: none !important;/,
+  /\.public-shop-product-update-ticker \{[\s\S]*?position: relative;[\s\S]*?grid-template-columns: auto minmax\(0, 1fr\) auto;[\s\S]*?background: transparent;[\s\S]*?\.public-shop-product-update-track \{[\s\S]*?width: 100%;[\s\S]*?min-width: 0;[\s\S]*?animation: none;[\s\S]*?@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.public-shop-product-update-track \{[\s\S]*?animation: none !important;/,
   "The combined Shop Update component must remain transparent, compact, readable, and reduced-motion safe without a decorative container."
 );
 
@@ -561,7 +561,7 @@ assertContains(
 );
 
 assertContains(
-  /className="shop-diary-card"[\s\S]*?data-public-shop-product-image="true"[\s\S]*?aspectRatio: "1 \/ 1"[\s\S]*?data-public-shop-product-info="true"[\s\S]*?Product/,
+  /className="shop-diary-card"[\s\S]*?gridTemplateRows: isProductOpen[\s\S]*?diaryClosedCardHeight[\s\S]*?data-public-shop-product-image="true"[\s\S]*?objectFit: "cover"[\s\S]*?data-public-shop-product-info="true"[\s\S]*?gridTemplateColumns: isCompact[\s\S]*?Shop now/,
   "Public Shop product cards must retain bounded media, category, name, price, optional description, and compact information structure."
 );
 
@@ -607,13 +607,13 @@ assertContains(
 );
 
 assertContains(
-  /const hasActiveProductVoice =[\s\S]*?positiveNumber\(product\.voiceAttachmentId\) > 0[\s\S]*?!product\.voiceDeletedAt[\s\S]*?const showVisitorProductVoiceAction =[\s\S]*?\{showVisitorProductVoiceAction \? \([\s\S]*?<ShopVoiceNotePlayer[\s\S]*?publicAccess[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.voice\.listen`\}[\s\S]*?symbolOnly[\s\S]*?symbolSize=\{diaryActionWidth\}[\s\S]*?symbolVariant="microphone"/,
+  /const hasProductVoice =[\s\S]*?positiveNumber\(product\.voiceAttachmentId\) > 0[\s\S]*?!product\.voiceDeletedAt[\s\S]*?const showProductVoiceAction =[\s\S]*?\{showProductVoiceAction \? \([\s\S]*?<ShopVoiceNotePlayer[\s\S]*?publicAccess[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.voice\.listen`\}[\s\S]*?symbolOnly[\s\S]*?symbolSize=\{diaryActionWidth\}[\s\S]*?symbolVariant="microphone"/,
   "An active product voice note must appear as a compact, deliberate visitor microphone action and never expose a deleted note."
 );
 
 assertContains(
-  /\{showOwnerProductVoiceAction \? \([\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.voice\.owner-listen`\}[\s\S]*?symbolOnly[\s\S]*?symbolVariant="microphone"/,
-  "Owners must retain a compact product voice-note playback action without restoring the large overlay."
+  /const showProductVoiceAction =[\s\S]*?\{showProductVoiceAction \? \([\s\S]*?<ShopVoiceNotePlayer[\s\S]*?publicAccess[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.voice\.listen`\}[\s\S]*?symbolOnly[\s\S]*?symbolVariant="microphone"/,
+  "Owners and visitors must retain one compact product voice-note playback action without restoring the large overlay."
 );
 
 assertContains(

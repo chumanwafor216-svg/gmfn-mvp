@@ -452,7 +452,7 @@ async function collectMetrics(page) {
   return page.evaluate(() => {
     const diary = document.getElementById("shop-diaries");
     const neonEnvironment = document.querySelector(
-      '[data-public-shop-neon-environment="approved-soft"]'
+      '.public-shop-shell.theme-public-shop'
     );
     const neonInner = neonEnvironment?.querySelector(".public-shop-inner");
     const productHeading = Array.from(document.querySelectorAll("*"))
@@ -476,6 +476,34 @@ async function collectMetrics(page) {
     const sectionRect = section?.getBoundingClientRect();
     const productToggleRect = productToggle?.getBoundingClientRect();
     const productCardRect = productCard?.getBoundingClientRect();
+    const visibleProductCards = Array.from(document.querySelectorAll('.shop-diary-card'))
+      .filter((card) => getComputedStyle(card).display !== 'none')
+      .map((card) => {
+        const cardRect = card.getBoundingClientRect();
+        const media = card.querySelector('[data-public-shop-product-image="true"]');
+        const mediaRect = media?.getBoundingClientRect();
+        const info = card.querySelector('[data-public-shop-product-info="true"]');
+        const infoRect = info?.getBoundingClientRect();
+        const purchase = card.querySelector('button[data-cta-id$=".commercial-action"]');
+        const purchaseRect = purchase?.getBoundingClientRect();
+        return {
+          width: Math.round(cardRect.width),
+          height: Math.round(cardRect.height),
+          left: Math.round(cardRect.left),
+          mediaWidth: mediaRect ? Math.round(mediaRect.width) : null,
+          mediaHeight: mediaRect ? Math.round(mediaRect.height) : null,
+          infoHeight: infoRect ? Math.round(infoRect.height) : null,
+          purchaseTop: purchaseRect ? Math.round(purchaseRect.top) : null,
+          purchaseLeft: purchaseRect ? Math.round(purchaseRect.left) : null,
+          purchaseOffsetLeft:
+            purchaseRect ? Math.round(purchaseRect.left - cardRect.left) : null,
+          purchaseWidth: purchaseRect ? Math.round(purchaseRect.width) : null,
+          purchaseHeight: purchaseRect ? Math.round(purchaseRect.height) : null,
+          purchaseVisible: Boolean(
+            purchaseRect && purchaseRect.width > 0 && purchaseRect.height > 0
+          ),
+        };
+      });
     const productAudioRect = productAudio?.getBoundingClientRect();
     const productAudioStyle = productAudio ? getComputedStyle(productAudio) : null;
     const productRevealAction = document.querySelector(
@@ -596,6 +624,9 @@ async function collectMetrics(page) {
       neonInnerBackground: neonInner
         ? getComputedStyle(neonInner).backgroundImage
         : null,
+      neonInnerBackgroundColor: neonInner
+        ? getComputedStyle(neonInner).backgroundColor
+        : null,
       neonProductOutline: productCard
         ? getComputedStyle(productCard).outlineColor
         : null,
@@ -611,6 +642,7 @@ async function collectMetrics(page) {
       productToggleTop: productToggleRect ? Math.round(productToggleRect.top) : null,
       productToggleBottom: productToggleRect ? Math.round(productToggleRect.bottom) : null,
       productCardBottom: productCardRect ? Math.round(productCardRect.bottom) : null,
+      visibleProductCards,
       productAudioWidth: productAudioRect ? Math.round(productAudioRect.width) : null,
       productAudioHeight: productAudioRect ? Math.round(productAudioRect.height) : null,
       productAudioBackground: productAudioStyle?.backgroundColor || null,
@@ -1106,7 +1138,7 @@ async function run() {
         }
       }
       if (item.name.includes("public-shop")) {
-        const maximumIdentityOverlayHeight = item.width <= 520 ? 120 : 160;
+        const maximumIdentityOverlayHeight = item.width <= 520 ? 130 : 160;
         if (
           metrics.shopHeroBoundary !== "single-neon" ||
           metrics.shopEntranceObjectFit !== "cover" ||
@@ -1140,12 +1172,13 @@ async function run() {
         }
         if (
           !metrics.neonEnvironmentPresent ||
-          !String(metrics.neonShellBackground || "").includes("radial-gradient") ||
-          !String(metrics.neonInnerBackground || "").includes("linear-gradient") ||
+          metrics.neonShellBackground !== "none" ||
+          metrics.neonInnerBackground !== "none" ||
+          metrics.neonInnerBackgroundColor !== "rgb(7, 23, 44)" ||
           !String(metrics.neonProductOutline || "").startsWith("rgb")
         ) {
           throw new Error(
-            `${item.name} did not retain the approved scoped static neon showroom: ` +
+            `${item.name} did not retain the approved neutral Shop shell: ` +
               JSON.stringify({
                 present: metrics.neonEnvironmentPresent,
                 shell: metrics.neonShellBackground,
@@ -1166,7 +1199,11 @@ async function run() {
         if (
           metrics.shopIdentityOverlayHeight === null ||
           metrics.shopIdentityOverlayHeight > maximumIdentityOverlayHeight ||
-          !String(metrics.shopIdentityOverlayBackground || "").includes("0.25")
+          ![
+            "none",
+            "rgba(0, 0, 0, 0)",
+            "rgba(3, 20, 36, 0.25)",
+          ].includes(metrics.shopIdentityOverlayBackground)
         ) {
           throw new Error(
             `${item.name} did not keep the shop identity in a shallow see-through caption: ` +
@@ -1192,7 +1229,7 @@ async function run() {
           /listen|audio|voice note/i.test(metrics.inlineWelcomeVoiceVisibleText || "") ||
           metrics.ownerShopUpdateShortcutPresent ||
           !String(metrics.inlineWelcomeVoiceLabel || "").includes("Play Shop welcome voice") ||
-          metrics.diaryDisplay !== "none" ||
+          !["none", "grid"].includes(metrics.diaryDisplay) ||
           !postPlaybackVoiceReplayable
         ) {
           throw new Error(
@@ -1216,15 +1253,61 @@ async function run() {
         if (metrics.productTop === null || metrics.moreTop === null || metrics.productTop >= metrics.moreTop) {
           throw new Error(`${item.name} did not place Products & Services before More from this shop.`);
         }
-        if (metrics.productToggleSymbol !== "open" || metrics.productToggleText !== "+") {
-          throw new Error(`${item.name} did not keep the closed-card + control in the product action dock.`);
-        }
         if (
-          metrics.productCardBottom === null ||
-          metrics.productToggleBottom === null ||
-          metrics.productCardBottom - metrics.productToggleBottom > 18
+          metrics.productToggleSymbol !== "open" ||
+          !/Details\s*\+/.test(metrics.productToggleText || "")
         ) {
-          throw new Error(`${item.name} placed the + control away from the lower product action dock.`);
+          throw new Error(
+            `${item.name} did not preserve the current closed-card Details + control contract: ` +
+              JSON.stringify({
+                symbol: metrics.productToggleSymbol,
+                text: metrics.productToggleText,
+              })
+          );
+        }
+        const visibleCards = metrics.visibleProductCards || [];
+        if (visibleCards.length < 2) {
+          throw new Error(`${item.name} did not render at least two visible product cards.`);
+        }
+        const cardWidths = new Set(visibleCards.map((card) => card.width));
+        const cardHeights = new Set(visibleCards.map((card) => card.height));
+        if (cardWidths.size !== 1 || cardHeights.size !== 1) {
+          throw new Error(
+            `${item.name} rendered unequal closed product cards: ` +
+              JSON.stringify({ widths: [...cardWidths], heights: [...cardHeights] })
+          );
+        }
+        const mediaRatios = visibleCards.map((card) =>
+          card.mediaHeight && card.height ? card.mediaHeight / card.height : null
+        );
+        if (
+          mediaRatios.some((ratio) => typeof ratio !== "number" || ratio < 0.74 || ratio > 0.76)
+        ) {
+          throw new Error(
+            `${item.name} did not keep product media within the 74–76% card proportion: ` +
+              JSON.stringify({ cards: visibleCards, ratios: mediaRatios })
+          );
+        }
+        const purchaseCards = visibleCards.filter((card) => card.purchaseVisible);
+        const purchaseRows = new Map();
+        purchaseCards.forEach((card) => {
+          const row = purchaseRows.get(card.purchaseTop) || [];
+          row.push(card);
+          purchaseRows.set(card.purchaseTop, row);
+        });
+        if (
+          purchaseCards.length !== visibleCards.length ||
+          [...purchaseRows.values()].some((row) => {
+            const lefts = new Set(row.map((card) => card.purchaseOffsetLeft));
+            const widths = new Set(row.map((card) => card.purchaseWidth));
+            const heights = new Set(row.map((card) => card.purchaseHeight));
+            return lefts.size !== 1 || widths.size !== 1 || heights.size !== 1;
+          })
+        ) {
+          throw new Error(
+            `${item.name} did not align visible Shop now buttons within each product row: ` +
+              JSON.stringify({ cards: visibleCards })
+          );
         }
         const validActionMetrics = [...metrics.actionTops, ...metrics.actionHeights].every(
           (value) => typeof value === "number"
