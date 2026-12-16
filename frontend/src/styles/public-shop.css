@@ -434,6 +434,7 @@
   box-sizing: border-box;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto;
   align-items: center;
   width: auto;
   min-height: 32px;
@@ -443,6 +444,19 @@
   border: 0;
   background: transparent;
   box-shadow: none;
+}
+
+.public-shop-product-update-heading {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.public-shop-product-update-heading > [data-existing-workflow-plus="shop-diary"] {
+  flex: 0 0 auto;
 }
 
 .public-shop-product-update-label {
@@ -489,13 +503,13 @@
   text-transform: none;
 }
 
-.public-shop-product-update-label [data-existing-workflow-plus="shop-diary"]::after {
+.public-shop-product-update-heading [data-existing-workflow-plus="shop-diary"]::after {
   inset: 5px;
   padding: 1px;
   border-radius: 10px;
 }
 
-.public-shop-product-update-label [data-existing-workflow-plus="shop-diary"] > span {
+.public-shop-product-update-heading [data-existing-workflow-plus="shop-diary"] > span {
   display: grid;
   place-items: center;
   width: 30px;
@@ -548,6 +562,9 @@
 
 .public-shop-inline-voice {
   box-sizing: border-box;
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
   display: block;
   width: min(100px, 27vw);
   min-width: 74px;
@@ -556,11 +573,25 @@
   background: rgba(238, 247, 255, 0.92);
 }
 
+.public-shop-product-update-voice-only {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #526c84;
+  font-size: 10.5px;
+  font-weight: 820;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .public-shop-inline-voice audio {
   display: none;
 }
 
 .public-shop-product-update-viewport {
+  grid-column: 2;
+  grid-row: 1;
   align-self: stretch;
   display: flex;
   align-items: center;
@@ -577,38 +608,29 @@
 
 .public-shop-product-update-track {
   display: flex;
-  width: 100%;
-  min-width: 0;
+  width: max-content;
+  min-width: 100%;
   align-items: center;
-  animation: none;
+  animation: public-shop-product-update-scroll 20s linear infinite;
 }
 
 .public-shop-product-update-message {
-  display: block;
-  width: 100%;
-  min-width: 0;
+  display: inline-flex;
   flex: 0 0 auto;
-  overflow: hidden;
-  padding-right: 0;
+  align-items: center;
+  padding-right: 42px;
   color: #526c84;
   font-size: 10.5px;
   font-weight: 820;
-  line-height: 1.12;
+  line-height: 1.25;
   text-shadow: none;
-  white-space: normal;
-  text-overflow: ellipsis;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.public-shop-product-update-message + .public-shop-product-update-message {
-  display: none;
+  white-space: nowrap;
 }
 
 .public-shop-product-update-separator {
-  display: none;
+  margin-left: 42px;
+  color: #b57d16;
+  font-size: 12px;
 }
 
 @keyframes public-shop-product-update-scroll {

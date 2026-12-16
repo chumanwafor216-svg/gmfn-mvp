@@ -389,8 +389,8 @@ assertContains(
 assertFileContains(
   publicShopStylesFile,
   publicShopStylesSource,
-  /\.public-shop-product-update-ticker \{[\s\S]*?position: relative;[\s\S]*?grid-template-columns: auto minmax\(0, 1fr\) auto;[\s\S]*?background: transparent;[\s\S]*?\.public-shop-product-update-track \{[\s\S]*?width: 100%;[\s\S]*?min-width: 0;[\s\S]*?animation: none;[\s\S]*?@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.public-shop-product-update-track \{[\s\S]*?animation: none !important;/,
-  "The combined Shop Update component must remain transparent, compact, readable, and reduced-motion safe without a decorative container."
+  /\.public-shop-product-update-ticker \{[\s\S]*?position: relative;[\s\S]*?grid-template-columns: auto minmax\(0, 1fr\) auto;[\s\S]*?background: transparent;[\s\S]*?\.public-shop-product-update-track \{[\s\S]*?width: max-content;[\s\S]*?min-width: 100%;[\s\S]*?animation: public-shop-product-update-scroll 20s linear infinite;[\s\S]*?@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.public-shop-product-update-track \{[\s\S]*?animation: none !important;/,
+  "The recovered Shop Update component must remain transparent, compact, readable, flowing, and reduced-motion safe without a decorative container."
 );
 
 assertFileContains(
@@ -715,8 +715,8 @@ assertContains(
 );
 
 assertContains(
-  /const productsServicesUpdateTextBase = featuredDiaryEntry[\s\S]*?const ownerWrittenMessage =[\s\S]*?const productsServicesUpdateText = ownerWrittenMessage[\s\S]*?productsServicesUpdateTextBase/,
-  "Products & Services must preserve the existing written update fallback when no live message exists."
+  /const productsServicesTickerMessages = liveShopDiaryEntries[\s\S]*?firstMeaningful\(entry\.note\)[\s\S]*?formatShopUpdateAge\(entry\.occurred_at \|\| entry\.created_at\)[\s\S]*?const productsServicesUpdateText =/,
+  "Products & Services must use genuine published diary text and its recorded elapsed time, without a fabricated count or message fallback."
 );
 
 assertContains(
@@ -824,8 +824,8 @@ assertNotContains(
 );
 
 assertContains(
-  /const shopUpdateContextText = firstMeaningful\([\s\S]*?shopCommunityText,[\s\S]*?spotlightCommunityLabel[\s\S]*?shopUpdateContextText \? <small>\{shopUpdateContextText\}<\/small> : null/,
-  "The compact P&S Update label must use the current shop community first, then the active Spotlight community, without a fabricated location."
+  /data-public-shop-product-update-ticker="true"[\s\S]*?Products &amp; Services update[\s\S]*?signedInOwnsShop \? \([\s\S]*?debugId="shop-gallery\.products-services\.manage"[\s\S]*?shortcut="shop-diary"/,
+  "The Products & Services update surface must keep one clean heading and the existing owner management destination at the heading row."
 );
 
 assertNotContains(

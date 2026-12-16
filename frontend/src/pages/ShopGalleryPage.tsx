@@ -471,6 +471,27 @@ function formatShopFollowerCount(count: any): string {
   return value === 1 ? "1 follower" : `${value} followers`;
 }
 
+function formatShopUpdateAge(value: unknown): string {
+  const timestamp = Date.parse(String(value || ""));
+  if (!Number.isFinite(timestamp)) return "";
+
+  const elapsedMs = Math.max(0, Date.now() - timestamp);
+  const elapsedMinutes = Math.floor(elapsedMs / 60000);
+  if (elapsedMinutes < 1) return "just now";
+  if (elapsedMinutes < 60) {
+    return `${elapsedMinutes} ${elapsedMinutes === 1 ? "minute" : "minutes"} ago`;
+  }
+
+  const elapsedHours = Math.floor(elapsedMinutes / 60);
+  if (elapsedHours < 24) {
+    return `${elapsedHours} ${elapsedHours === 1 ? "hour" : "hours"} ago`;
+  }
+
+  const elapsedDays = Math.floor(elapsedHours / 24);
+  if (elapsedDays === 1) return "yesterday";
+  return `${elapsedDays} days ago`;
+}
+
 function buildPhoneCallUrl(value: any): string {
   const raw = cleanText(value);
   if (!raw) return "";
@@ -4239,7 +4260,7 @@ export default function ShopGalleryPage() {
           timestamp >= cutoff
         );
       })
-      .slice(0, 1);
+      .slice();
   }, [shopDiaryEntries]);
   const featuredDiaryEntry = liveShopDiaryEntries[0] || null;
   const latestPublicShopUpdateVoiceEntry = useMemo(() => {
@@ -6281,7 +6302,6 @@ export default function ShopGalleryPage() {
     shopCommunityText,
     spotlightCommunityLabel
   );
-  const shopWelcomeText = firstMeaningful(effectiveShop?.description);
   const publicBlockCount = Math.min(products.length, GALLERY_SLOTS_TOTAL);
   const publicBlockText = autoRefreshingShop
     ? "Reconnecting shop"
@@ -6295,24 +6315,6 @@ export default function ShopGalleryPage() {
     : shopLoadFailed
     ? "Needs refresh"
     : `${publicBlockCount} ${publicBlockCount === 1 ? "item" : "items"}`;
-  const productsServicesUpdateTextBase = featuredDiaryEntry
-    ? firstMeaningful(
-        featuredDiaryEntry.note,
-        featuredDiaryEntry.activity_label,
-        "A new shop update is available."
-      )
-    : loading
-    ? "Loading the latest products and services."
-    : publicBlockCount > 0
-    ? `${shopDiaryCounterText} currently listed. Ask the owner about availability.`
-    : "No products or services update right now.";
-  const productsServicesTickerTextBase = featuredDiaryEntry
-    ? `${shopDiaryCounterText} listed · update available`
-    : loading
-    ? "Loading products and services."
-    : publicBlockCount > 0
-    ? `${shopDiaryCounterText} listed · ask about availability`
-    : "No products or services update.";
   const shopWelcomeVoice = effectiveShop?.voiceAttachmentId
     ? {
         attachmentId: effectiveShop.voiceAttachmentId,
@@ -6356,27 +6358,20 @@ export default function ShopGalleryPage() {
   const publicShopTickerVoice = signedInOwnsShop
     ? activeLatestShopUpdateVoice || activeShopWelcomeVoice
     : visitorPublicShopVoice;
-  const temporaryShopUpdateText = featuredDiaryEntry
-    ? firstMeaningful(
-        featuredDiaryEntry.note,
-        featuredDiaryEntry.activity_label
-      )
-    : "";
-  const ownerWrittenMessage =
-    temporaryShopUpdateText && !/^voice update$/i.test(temporaryShopUpdateText)
-      ? temporaryShopUpdateText
-      : shopWelcomeText;
-  const productsServicesUpdateText = ownerWrittenMessage
-    ? ownerWrittenMessage
-    : publicShopTickerVoice
-    ? "The shop owner has a recorded message for visitors."
-    : productsServicesUpdateTextBase;
-  const productsServicesTickerText = ownerWrittenMessage
-      ? ownerWrittenMessage
-      : publicShopTickerVoice
-      ? "Recorded message available"
-      : productsServicesTickerTextBase;
-  const productsServicesTickerDisplayText = productsServicesTickerText;
+  const productsServicesTickerMessages = liveShopDiaryEntries
+    .map((entry) => {
+      const message = firstMeaningful(entry.note);
+      if (!message || /^voice update$/i.test(message)) return "";
+      const age = formatShopUpdateAge(entry.occurred_at || entry.created_at);
+      return age ? `${message} · ${age}` : message;
+    })
+    .filter(Boolean);
+  if (productsServicesTickerMessages.length === 0) {
+    const permanentWelcome = firstMeaningful(effectiveShop?.description);
+    if (permanentWelcome) productsServicesTickerMessages.push(permanentWelcome);
+  }
+  const productsServicesUpdateText =
+    productsServicesTickerMessages[0] || "Products & Services update";
   const visitorOpeningSoonVoice =
     visitorOpeningSoonSlot && visitorPublicShopVoice
       ? visitorPublicShopVoice
@@ -11521,9 +11516,15 @@ export default function ShopGalleryPage() {
               className="public-shop-product-update-ticker"
               data-public-shop-product-update-ticker="true"
               role="note"
-              aria-label={`Products & Services update: ${productsServicesUpdateText}${publicShopTickerVoice ? ". Voice note available." : ""}`}
+              aria-label={`Products & Services update${productsServicesTickerMessages.length > 0 ? `: ${productsServicesUpdateText}` : publicShopTickerVoice ? ": recorded message" : ""}`}
             >
-              <span className="public-shop-product-update-label">
+              <span className="public-shop-product-update-heading">
+                <span className="public-shop-product-update-label">
+                  <span aria-hidden="true">{inlineShopIcon("cart", "#8C6829", 12)}</span>
+                  <span className="public-shop-product-update-label-copy">
+                    <strong>Products &amp; Services update</strong>
+                  </span>
+                </span>
                 {signedInOwnsShop ? (
                   <ExistingWorkflowPlusLink
                     to={ownerShopDiaryPath}
@@ -11540,30 +11541,26 @@ export default function ShopGalleryPage() {
                       fontSize: isCompact ? 20 : 22,
                     }}
                   />
-                ) : (
-                  <span aria-hidden="true">{inlineShopIcon("cart", "#8C6829", 12)}</span>
-                )}
-                <span className="public-shop-product-update-label-copy">
-                  <strong>Products &amp; Services update</strong>
-                  {shopUpdateContextText ? <small>{shopUpdateContextText}</small> : null}
-                  <small>Shop Update</small>
-                </span>
+                ) : null}
               </span>
-              <span
-                className="public-shop-product-update-viewport"
-                aria-hidden="true"
-              >
-                <span className="public-shop-product-update-track">
-                  <span className="public-shop-product-update-message">
-                    {productsServicesTickerDisplayText}
-                    <span className="public-shop-product-update-separator">•</span>
-                  </span>
-                  <span className="public-shop-product-update-message">
-                    {productsServicesTickerDisplayText}
-                    <span className="public-shop-product-update-separator">•</span>
+              {productsServicesTickerMessages.length > 0 ? (
+                <span
+                  className="public-shop-product-update-viewport"
+                  aria-label={productsServicesUpdateText}
+                >
+                  <span className="public-shop-product-update-track">
+                    {[...productsServicesTickerMessages, ...productsServicesTickerMessages].map((message, index) => (
+                      <span className="public-shop-product-update-message" key={`${message}-${index}`}>
+                        {message}
+                        <span className="public-shop-product-update-separator">•</span>
+                      </span>
+                    ))}
                   </span>
                 </span>
-              </span>
+              ) : null}
+              {productsServicesTickerMessages.length === 0 && publicShopTickerVoice ? (
+                <span className="public-shop-product-update-voice-only">Recorded message</span>
+              ) : null}
               {publicShopTickerVoice ? (
                 <ShopVoiceNotePlayer
                   attachmentId={publicShopTickerVoice.attachmentId}

@@ -485,11 +485,23 @@ async function preparePage(
 ) {
   activeAuthenticated = authenticated;
   activeViewerGmfnId = viewerGmfnId;
-  const page = await browser.newPage({
-    viewport: { width, height },
+  const viewport = { width, height };
+  const pageOptions = {
+    viewport,
     deviceScaleFactor: width <= 520 ? 2 : 1,
     isMobile: width <= 520,
-  });
+  };
+  const recordingDirectory = process.env.GSN_SHOP_RECORD_VIDEO_DIR;
+  const recordingContext = recordingDirectory
+    ? await browser.newContext({
+        ...pageOptions,
+        recordVideo: { dir: recordingDirectory, size: { width, height } },
+      })
+    : null;
+  const page = recordingContext
+    ? await recordingContext.newPage()
+    : await browser.newPage(pageOptions);
+  page.__gsnRecordingContext = recordingContext;
   await installApiMocks(page);
   await page.addInitScript(({ isAuthenticated, viewerGmfnId }) => {
     if (isAuthenticated) {
@@ -892,7 +904,7 @@ async function run() {
     const cases = [
       { name: "01-shop-control-no-diary-360", scenario: "none", route: "/app/shop-control#shop-assets-diary", width: 360, expect: "No shop updates yet" },
       { name: "02-shop-control-image-diary-390", scenario: "image", route: "/app/shop-control#shop-assets-diary", width: 390, expect: "Delivered a weekend food tray" },
-      { name: "03-public-shop-image-diary-360", scenario: "image", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 360, expect: "Shop Update", authenticated: false },
+      { name: "03-public-shop-image-diary-360", scenario: "image", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 360, expect: "Products & Services update", authenticated: false },
       { name: "04-public-shop-video-diary-390", scenario: "video", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 390, expect: "Shared a short video update", authenticated: false },
       { name: "05-public-shop-normal-visitor-430", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 430, expect: "Products & Services", authenticated: false },
       { name: "06-public-shop-focused-product-390", scenario: "image", route: "/shop/GMFN-U-DIARY?product_id=2#product-2", width: 390, expect: "Shared item." },
@@ -913,7 +925,7 @@ async function run() {
       { name: "25-public-shop-long-owner-430", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 430, expect: "Ardent Ebony Uplift LTD", shopName: "Ardent Ebony Uplift LTD" },
       { name: "18-shop-picture-entrance-390", scenario: "image", route: "/app/shop-control#shop-assets-picture", width: 390, expect: "Every public shop uses the approved My GSN Shop entrance." },
       { name: "19-public-shop-alternate-owner-360", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 360, expect: "Ardent Ebony Uplift LTD", shopName: "Ardent Ebony Uplift LTD" },
-      { name: "20-public-shop-desktop-1024", scenario: "image", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 1024, height: 900, expect: "Shop Update", authenticated: false },
+      { name: "20-public-shop-desktop-1024", scenario: "image", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 1024, height: 900, expect: "Products & Services update", authenticated: false },
       { name: "21-public-shop-verify-compact-390", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Products & Services", authenticated: false, openVerify: true },
       { name: "22-public-shop-signed-in-visitor-return-390", scenario: "image", route: "/shop/GMFN-U-DIARY?clan_id=44#shop-diaries", width: 390, expect: "Back to Marketplace", viewerGmfnId: "GMFN-U-VISITOR" },
       { name: "23-public-shop-horizontal-environments-390", scenario: "image", route: "/shop/GMFN-U-DIARY#public-shop-spotlight", width: 390, expect: "Spotlight", authenticated: false, environmentNavigation: true },
@@ -1184,6 +1196,9 @@ async function run() {
         returnMarketplaceUrl = page.url();
       }
       await page.close();
+      if (page.__gsnRecordingContext) {
+        await page.__gsnRecordingContext.close();
+      }
       if (!metrics.body.includes(item.expect)) {
         throw new Error(`${item.name} did not render expected text: ${item.expect}. Body: ${metrics.body}`);
       }
@@ -1455,7 +1470,6 @@ async function run() {
         if (
           !metrics.productUpdateTickerPresent ||
           !String(metrics.productUpdateTickerLabel || "").includes("Products & Services update") ||
-          !String(metrics.productUpdateTickerLabel || "").includes("Shop Update") ||
           !String(metrics.productUpdateTickerAriaLabel || "").includes("Delivered a weekend food tray") ||
           !metrics.ownerShopUpdateShortcutPresent
         ) {

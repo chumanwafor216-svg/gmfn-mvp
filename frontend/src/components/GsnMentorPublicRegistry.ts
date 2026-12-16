@@ -1082,16 +1082,16 @@ const ADDITIONAL_PUBLIC_FEATURES: Array<
     status: "live",
     availableTo: "shop-owner",
     answer:
-      "Shop Diary helps a Shop owner prepare a clear products and services update for the Shop surface they control.",
+      "Shop Diary lets a Shop owner publish a genuine written update or recorded voice message. The public Products & Services surface shows one shared flowing update using the existing Shop Diary publication rules.",
     whyItMatters:
-      "Customers can see what is new or available without searching through old messages.",
+      "Customers can see what the owner actually published, listen when a recording exists, and understand when a temporary update was published without confusing it with the shop's permanent welcome message.",
     example:
-      "A basket maker can post a new stock update with a picture and short explanation.",
+      "A basket maker can post a new stock update with a picture and short explanation, or record the same message for customers to play on request.",
     nextStep:
       "Next step: open Shop Control and choose the Shop Diary or products update action.",
     connectsTo: "GSN Shop, products and services, public Shop and sharing",
     completionSignal: "the intended update appears on the permitted Shop surface",
-    boundary: "the Shop owner remains responsible for the accuracy of the update",
+    boundary: "temporary Shop Diary updates remain subject to the existing 24-hour public window; a permanent shop welcome remains separate. Private, deleted, inactive, and non-public recordings must not appear to customers.",
     sourceAuthority: ["live-product"],
     keywords: ["shop diary", "product update", "products update", "services update", "shop update"],
     navigationId: "shop",
