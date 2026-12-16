@@ -9859,7 +9859,8 @@ export default function ShopGalleryPage() {
               order: routeDiaryEntryId > 0 ? 3 : 2,
               position: "relative",
               zIndex: 20,
-              display: shopDiaryEnvironment === 0 ? "grid" : "none",
+              display:
+                shopDiaryEnvironment === 0 && openProductId === null ? "grid" : "none",
               gridTemplateColumns: "minmax(0, 1fr)",
               gap: isCompact ? 7 : 10,
               alignItems: "stretch",
@@ -12488,7 +12489,7 @@ export default function ShopGalleryPage() {
                             gridColumn: "1 / -1",
                             gridRow: "3",
                             minWidth: 0,
-                            display: "flex",
+                            display: "none",
                             alignItems: "center",
                             gap: isCompact ? 6 : 8,
                             overflow: "hidden",

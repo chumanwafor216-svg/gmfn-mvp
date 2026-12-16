@@ -10176,3 +10176,9 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Founder phone evidence showed the focused product surface still exposed the legacy lower action rail (`Close`, `Share`, `Repost`, and the price badge) and omitted Like in the owner state. This was a real rendering defect, not a design disagreement.
 - The focused surface now keeps only product information, protected `Shop now`, and the approved media-surface controls. The existing owner plus remains on-media; existing Repost/editing/upload/rearrangement/removal functions remain reachable through the owner management workflow. Owners retain the same Like/Share display capability as customers.
 - The closed media container also now fills the product block with a bounded height while retaining centered `contain` fitting. Frontend build and repository preflight pass locally. This correction is not yet deployed; new production expanded-state screenshots are required before physical acceptance.
+
+## 2026-12-16 - Protocol 111 focused-state acceptance polish
+
+- Fresh production expanded evidence confirmed the duplicate action rail was gone and owner Like was present, but `Show 4 more` remained visible below the focused product and the integrated update ticker visibly truncated its message while animating.
+- The reveal control is now hidden whenever a product is focused. The existing written/audio update component remains directly below Products & Services, but its text is now a compact single-line ellipsis without marquee clipping; the storage, audio player, owner management route, and update data remain unchanged.
+- Frontend build, repository preflight, and diff checks pass locally. This final frontend-only correction is awaiting controlled deployment and fresh expanded screenshots.

@@ -504,29 +504,30 @@
 
 .public-shop-product-update-track {
   display: flex;
-  width: max-content;
-  min-width: 100%;
+  width: 100%;
+  min-width: 0;
   align-items: center;
-  animation: public-shop-product-update-scroll 20s linear infinite;
+  animation: none;
 }
 
 .public-shop-product-update-message {
-  display: inline-flex;
+  display: block;
+  width: 100%;
+  min-width: 0;
   flex: 0 0 auto;
-  align-items: center;
-  padding-right: 28px;
+  overflow: hidden;
+  padding-right: 0;
   color: #526c84;
   font-size: 10.5px;
   font-weight: 820;
   line-height: 1;
   text-shadow: none;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .public-shop-product-update-separator {
-  margin-left: 42px;
-  color: #b57d16;
-  font-size: 12px;
+  display: none;
 }
 
 @keyframes public-shop-product-update-scroll {
