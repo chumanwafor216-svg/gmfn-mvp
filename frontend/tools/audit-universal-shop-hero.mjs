@@ -89,8 +89,10 @@ requireText("publicHero", 'data-public-shop-photo-hero="true"', "The full-width 
 forbidText("publicHero", 'data-shop-hero-boundary="single-neon"', "Public Shop must not restore the retired neon hero boundary.");
 requireText("publicHero", "<GsnShopEntranceAnimation", "Public Shop must reuse the approved animated entrance.");
 requireText("publicHero", 'fit="cover"', "The approved entrance must fill the hero without artificial letterboxing.");
-requireText("publicHero", 'aspectRatio: compact ? "430 / 230" : "430 / 414"', "The hero must preserve the approved compact and full entrance proportions.");
-requireText("publicHero", 'minHeight: compact ? 0 : 500', "The Public Shop hero must reserve enough space for the animated entrance without adding compact-page height.");
+requireText("publicHero", 'gridTemplateRows: "minmax(0, 1fr)"', "The hero must use a content-safe grid row for its dynamic signboard height.");
+requireText("publicHero", 'aspectRatio: "auto"', "The hero must allow its signboard content to determine height without clipping.");
+requireText("publicHero", 'minHeight: compact ? 230 : 500', "The Public Shop hero must reserve enough space for the animated entrance at every viewport size.");
+requireText("publicHero", 'height: "auto"', "The Public Shop hero must grow with its identity and action content.");
 requireText("publicHero", 'data-public-shop-identity-overlay="true"', "The transparent shop-identity overlay contract is missing.");
 requireText("publicHero", 'data-public-shop-identity-actions="true"', "Shop category and owner Edit Shop must share one compact identity-action row.");
 requireText("publicHero", 'flexWrap: compact ? "nowrap" : "wrap"', "The phone identity actions must not stack over the shop entrance.");

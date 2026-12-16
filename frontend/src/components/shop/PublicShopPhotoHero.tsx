@@ -40,10 +40,13 @@ export default function PublicShopPhotoHero({
       aria-label={`${shopName} shop identity`}
       style={{
         position: "relative",
+        display: "grid",
+        gridTemplateRows: "minmax(0, 1fr)",
         width: "100%",
-        aspectRatio: compact ? "430 / 230" : "430 / 414",
-        minHeight: compact ? 0 : 500,
-        overflow: "hidden",
+        aspectRatio: "auto",
+        minHeight: compact ? 230 : 500,
+        height: "auto",
+        overflow: "visible",
         isolation: "isolate",
         borderRadius: compact ? 18 : 22,
         color: "#FFFFFF",
@@ -54,7 +57,12 @@ export default function PublicShopPhotoHero({
     >
       <div
         data-previous-shop-hero-source={source.kind}
-        style={{ position: "absolute", inset: 0 }}
+        style={{
+          position: "absolute",
+          inset: 0,
+          overflow: "hidden",
+          borderRadius: "inherit",
+        }}
       >
         <GsnShopEntranceAnimation
           compact={compact}
@@ -75,13 +83,14 @@ export default function PublicShopPhotoHero({
       />
       <div
         style={{
-          position: "absolute",
-          inset: 0,
+          position: "relative",
           zIndex: 2,
           display: "grid",
           alignContent: "space-between",
           gap: compact ? 14 : 28,
           padding: compact ? "14px 14px 12px" : "22px 24px 20px",
+          minHeight: compact ? 230 : 500,
+          boxSizing: "border-box",
         }}
       >
         <div

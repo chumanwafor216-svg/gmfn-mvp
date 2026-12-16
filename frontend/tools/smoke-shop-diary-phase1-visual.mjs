@@ -116,6 +116,11 @@ function product(id, block, title) {
     slot_number: block,
     is_active: true,
     created_at: `2026-10-0${Math.min(block, 9)}T09:00:00Z`,
+    voice_attachment_id: id === 1 ? 901 : null,
+    voice_duration_seconds: id === 1 ? 8 : null,
+    voice_deleted_at: null,
+    voice_speaker_name: id === 1 ? "Diary Owner" : null,
+    voice_speaker_gmfn_id: id === 1 ? "GMFN-U-DIARY" : null,
   };
 }
 
@@ -240,6 +245,23 @@ const textOnlyDiary = {
   occurred_at: recentIso(1),
 };
 
+const voiceOnlyDiary = {
+  ...imageDiary,
+  id: 706,
+  activity_type: "other_update",
+  activity_label: "Voice update",
+  note: "Voice update",
+  image_url: null,
+  video_url: null,
+  product_id: null,
+  product_name: null,
+  voice_attachment_id: 901,
+  voice_duration_seconds: 8,
+  voice_speaker_name: "Diary Owner",
+  voice_speaker_gmfn_id: "GMFN-U-DIARY",
+  occurred_at: recentIso(1),
+};
+
 const weakDataDiary = {
   ...imageDiary,
   id: 705,
@@ -260,6 +282,7 @@ const scenarios = {
   image: [imageDiary, confirmedDiary],
   video: [videoDiary, imageDiary],
   text: [textOnlyDiary, imageDiary],
+  "voice-only": [voiceOnlyDiary],
   confirmed: [confirmedDiary, imageDiary],
   weak: [weakDataDiary, textOnlyDiary],
 };
@@ -284,7 +307,15 @@ export function configureShopDiaryVisualFixture({
 }
 
 function currentShop() {
-  return { ...shop, name: activeShopName, shop_name: activeShopName };
+  return {
+    ...shop,
+    name: activeShopName,
+    shop_name: activeShopName,
+    description:
+      activeScenario === "voice-only"
+        ? ""
+        : shop.description,
+  };
 }
 
 function serveDist() {
@@ -502,6 +533,8 @@ async function collectMetrics(page) {
     const secondaryFeatures = document.querySelector('[data-public-shop-secondary-features="spotlight-vault"]');
     const productToggle = document.querySelector('[data-product-card-toggle-symbol]');
     const productCard = productToggle?.closest('.shop-diary-card');
+    const productSurface =
+      productCard || document.querySelector('#products-services.public-shop-section');
     const productAudio = document.querySelector('.shop-diary-card button[data-cta-id="spotlight-media-frame.toggle-audio"]');
     const moreRect = more?.getBoundingClientRect();
     const optionsRect = options?.getBoundingClientRect();
@@ -530,6 +563,13 @@ async function collectMetrics(page) {
           mediaImagePresent: Boolean(media?.querySelector("img")),
           mediaImageSource: media?.querySelector("img")?.getAttribute("src") || null,
           mediaUnavailable: (media?.textContent || "").includes("Image unavailable"),
+          mediaIndicatorKinds: Array.from(
+            media?.querySelectorAll('[data-product-media-symbol]') || []
+          ).map((node) => node.getAttribute("data-product-media-symbol")),
+          mediaHasSpeaker: Boolean(media?.querySelector('[data-cta-id="spotlight-media-frame.toggle-audio"]')),
+          mediaHasLike: Boolean(media?.querySelector('[data-cta-id$=".like"]')),
+          mediaHasShare: Boolean(media?.querySelector('[data-cta-id$=".share"]')),
+          mediaHasOwnerPlus: Boolean(media?.querySelector('[data-existing-workflow-plus]')),
           infoHeight: infoRect ? Math.round(infoRect.height) : null,
           purchaseTop: purchaseRect ? Math.round(purchaseRect.top) : null,
           purchaseLeft: purchaseRect ? Math.round(purchaseRect.left) : null,
@@ -670,8 +710,8 @@ async function collectMetrics(page) {
       neonInnerBackgroundColor: neonInner
         ? getComputedStyle(neonInner).backgroundColor
         : null,
-      neonProductOutline: productCard
-        ? getComputedStyle(productCard).outlineColor
+      neonProductOutline: productSurface
+        ? getComputedStyle(productSurface).outlineColor
         : null,
       moreTop: moreRect ? Math.round(moreRect.top) : null,
       moreOpen: more instanceof HTMLDetailsElement ? more.open : null,
@@ -798,6 +838,7 @@ async function collectMetrics(page) {
       shopHeroBoundary: shopHero?.getAttribute("data-shop-hero-boundary") || null,
       shopHeroWidth: shopHeroRect ? Math.round(shopHeroRect.width) : null,
       shopHeroHeight: shopHeroRect ? Math.round(shopHeroRect.height) : null,
+      shopHeroTop: shopHeroRect ? Math.round(shopHeroRect.top) : null,
       shopHeroBorderLeftWidth: shopHeroStyle?.borderLeftWidth || null,
       shopHeroBorderRightWidth: shopHeroStyle?.borderRightWidth || null,
       shopHeroBorderTopWidth: shopHeroStyle?.borderTopWidth || null,
@@ -868,12 +909,16 @@ async function run() {
       { name: "17-public-shop-live-spotlight-360", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 360, height: 780, expect: "Baby skin care set.", spotlight: true },
       { name: "17-public-shop-live-spotlight-390", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 390, height: 844, expect: "Baby skin care set.", spotlight: true },
       { name: "17-public-shop-live-spotlight-430", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 430, height: 932, expect: "Baby skin care set.", spotlight: true },
+      { name: "24-public-shop-long-owner-390", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Ardent Ebony Uplift LTD", shopName: "Ardent Ebony Uplift LTD" },
+      { name: "25-public-shop-long-owner-430", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 430, expect: "Ardent Ebony Uplift LTD", shopName: "Ardent Ebony Uplift LTD" },
       { name: "18-shop-picture-entrance-390", scenario: "image", route: "/app/shop-control#shop-assets-picture", width: 390, expect: "Every public shop uses the approved My GSN Shop entrance." },
       { name: "19-public-shop-alternate-owner-360", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 360, expect: "Ardent Ebony Uplift LTD", shopName: "Ardent Ebony Uplift LTD" },
       { name: "20-public-shop-desktop-1024", scenario: "image", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 1024, height: 900, expect: "Shop Update", authenticated: false },
       { name: "21-public-shop-verify-compact-390", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Products & Services", authenticated: false, openVerify: true },
       { name: "22-public-shop-signed-in-visitor-return-390", scenario: "image", route: "/shop/GMFN-U-DIARY?clan_id=44#shop-diaries", width: 390, expect: "Back to Marketplace", viewerGmfnId: "GMFN-U-VISITOR" },
       { name: "23-public-shop-horizontal-environments-390", scenario: "image", route: "/shop/GMFN-U-DIARY#public-shop-spotlight", width: 390, expect: "Spotlight", authenticated: false, environmentNavigation: true },
+      { name: "26-public-shop-permanent-welcome-360", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 360, expect: "A community food shop used for the Shop Diary Phase 1 visual check.", authenticated: false },
+      { name: "27-public-shop-voice-only-390", scenario: "voice-only", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Recorded message", authenticated: false },
     ];
     const requestedCases = String(process.env.GSN_SHOP_VISUAL_CASES || "")
       .split(",")
@@ -1120,6 +1165,18 @@ async function run() {
         );
       }
       const screenshot = await capture(page, item.name);
+      if (item.route.startsWith("/shop/")) {
+        const connect = page.locator(
+          '[data-public-shop-photo-hero="true"] button[data-debug-id="shop-gallery.connect.toggle"]'
+        );
+        if ((await connect.count()) !== 1) {
+          throw new Error(`${item.name} did not render exactly one Connect control.`);
+        }
+        await connect.click();
+        if ((await connect.getAttribute("aria-expanded")) !== "true") {
+          throw new Error(`${item.name} rendered Connect but it did not open its existing panel.`);
+        }
+      }
       let returnMarketplaceUrl = null;
       if (item.name === "22-public-shop-signed-in-visitor-return-390") {
         await page.locator('a[data-cta-id="shop-gallery.return-marketplace"]').click();
@@ -1166,6 +1223,24 @@ async function run() {
       }
       if (item.name.includes("public-shop")) {
         const maximumIdentityOverlayHeight = item.width <= 520 ? 130 : 240;
+        if (
+          metrics.shopConnectButtonTop === null ||
+          metrics.shopConnectButtonBottom === null ||
+          metrics.shopHeroTop === null ||
+          metrics.shopHeroBottom === null ||
+          metrics.shopConnectButtonTop < metrics.shopHeroTop ||
+          metrics.shopConnectButtonBottom > metrics.shopHeroBottom
+        ) {
+          throw new Error(
+            `${item.name} clipped or displaced the Connect control outside the dynamic signboard: ` +
+              JSON.stringify({
+                heroTop: metrics.shopHeroTop,
+                heroBottom: metrics.shopHeroBottom,
+                connectTop: metrics.shopConnectButtonTop,
+                connectBottom: metrics.shopConnectButtonBottom,
+              })
+          );
+        }
         if (
           metrics.shopHeroBoundary !== null ||
           metrics.shopEntranceObjectFit !== "cover" ||
@@ -1462,6 +1537,25 @@ async function run() {
               JSON.stringify(metrics.visibleProductCards)
           );
         }
+        const firstClosedCard = metrics.visibleProductCards[0];
+        const secondClosedCard = metrics.visibleProductCards[1];
+        if (
+          !firstClosedCard?.mediaIndicatorKinds?.includes("audio") ||
+          firstClosedCard.mediaHasSpeaker ||
+          firstClosedCard.mediaHasLike ||
+          firstClosedCard.mediaHasShare ||
+          firstClosedCard.mediaHasOwnerPlus ||
+          !secondClosedCard?.mediaIndicatorKinds?.includes("video") ||
+          secondClosedCard.mediaHasSpeaker ||
+          secondClosedCard.mediaHasLike ||
+          secondClosedCard.mediaHasShare ||
+          secondClosedCard.mediaHasOwnerPlus
+        ) {
+          throw new Error(
+            `${item.name} did not keep closed media indicators conditional and discreet: ` +
+              JSON.stringify({ firstClosedCard, secondClosedCard })
+          );
+        }
       }
       if (item.name === "06-public-shop-focused-product-390") {
         if (metrics.productToggleSymbol !== "close" || metrics.productToggleText !== "×") {
@@ -1478,6 +1572,41 @@ async function run() {
         }
         if (!String(metrics.productAudioBackground || "").includes("6, 24, 39")) {
           throw new Error(`${item.name} restored the large white speaker background.`);
+        }
+      }
+      if (item.name === "26-public-shop-permanent-welcome-360") {
+        if (
+          !String(metrics.productUpdateTickerAriaLabel || "").includes(
+            "A community food shop used for the Shop Diary Phase 1 visual check."
+          ) ||
+          !metrics.inlineWelcomeVoicePresent
+        ) {
+          throw new Error(
+            `${item.name} allowed the 24-hour Diary window to hide the permanent shop message: ` +
+              JSON.stringify({
+                ariaLabel: metrics.productUpdateTickerAriaLabel,
+                voice: metrics.inlineWelcomeVoicePresent,
+              })
+          );
+        }
+      }
+      if (item.name === "27-public-shop-voice-only-390") {
+        if (
+          !String(metrics.productUpdateTickerAriaLabel || "").includes(
+            "recorded message"
+          ) ||
+          !metrics.inlineWelcomeVoicePresent ||
+          String(metrics.productUpdateTickerAriaLabel || "").includes(
+            "currently listed"
+          )
+        ) {
+          throw new Error(
+            `${item.name} did not render the voice-only owner message without a misleading generic availability override: ` +
+              JSON.stringify({
+                ariaLabel: metrics.productUpdateTickerAriaLabel,
+                voice: metrics.inlineWelcomeVoicePresent,
+              })
+          );
         }
       }
       if (item.name === "16-public-shop-exact-update-390") {

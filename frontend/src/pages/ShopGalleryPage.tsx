@@ -3,6 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import GSNBrandMark from "../components/GSNBrandMark";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
+import { AudioWaveSignal } from "../components/AudioWavePlayer";
 
 import { GsnRealisticIcon, type Gsn3DIconKey } from "../components/GsnRealisticIcon";
 import PublicShopPhotoHero from "../components/shop/PublicShopPhotoHero";
@@ -4230,7 +4231,13 @@ export default function ShopGalleryPage() {
     return shopDiaryEntries
       .filter((entry) => {
         const timestamp = Date.parse(String(entry.occurred_at || entry.created_at || ""));
-        return Number.isFinite(timestamp) && timestamp >= cutoff;
+        return (
+          entry.is_public !== false &&
+          entry.is_active !== false &&
+          safeStr(entry.evidence_class).toLowerCase() !== "gsn_insight" &&
+          Number.isFinite(timestamp) &&
+          timestamp >= cutoff
+        );
       })
       .slice(0, 1);
   }, [shopDiaryEntries]);
@@ -4245,6 +4252,7 @@ export default function ShopGalleryPage() {
           timestamp >= cutoff &&
           entry.is_public !== false &&
           entry.is_active !== false &&
+          safeStr(entry.evidence_class).toLowerCase() !== "gsn_insight" &&
           positiveNumber(entry.voice_attachment_id) > 0 &&
           !entry.voice_deleted_at
         );
@@ -6273,6 +6281,7 @@ export default function ShopGalleryPage() {
     shopCommunityText,
     spotlightCommunityLabel
   );
+  const shopWelcomeText = firstMeaningful(effectiveShop?.description);
   const publicBlockCount = Math.min(products.length, GALLERY_SLOTS_TOTAL);
   const publicBlockText = autoRefreshingShop
     ? "Reconnecting shop"
@@ -6286,7 +6295,7 @@ export default function ShopGalleryPage() {
     : shopLoadFailed
     ? "Needs refresh"
     : `${publicBlockCount} ${publicBlockCount === 1 ? "item" : "items"}`;
-  const productsServicesUpdateText = featuredDiaryEntry
+  const productsServicesUpdateTextBase = featuredDiaryEntry
     ? firstMeaningful(
         featuredDiaryEntry.note,
         featuredDiaryEntry.activity_label,
@@ -6297,16 +6306,13 @@ export default function ShopGalleryPage() {
     : publicBlockCount > 0
     ? `${shopDiaryCounterText} currently listed. Ask the owner about availability.`
     : "No products or services update right now.";
-  const productsServicesTickerText = featuredDiaryEntry
+  const productsServicesTickerTextBase = featuredDiaryEntry
     ? `${shopDiaryCounterText} listed · update available`
     : loading
     ? "Loading products and services."
     : publicBlockCount > 0
     ? `${shopDiaryCounterText} listed · ask about availability`
     : "No products or services update.";
-  const productsServicesTickerDisplayText = featuredDiaryEntry
-    ? productsServicesUpdateText
-    : productsServicesTickerText;
   const shopWelcomeVoice = effectiveShop?.voiceAttachmentId
     ? {
         attachmentId: effectiveShop.voiceAttachmentId,
@@ -6343,13 +6349,34 @@ export default function ShopGalleryPage() {
       ? latestShopUpdateVoice
       : null;
   const activePublicShopVoice =
-    activeShopWelcomeVoice || activeLatestShopUpdateVoice;
+    activeLatestShopUpdateVoice || activeShopWelcomeVoice;
   const visitorPublicShopVoice = !signedInOwnsShop
-    ? activeShopWelcomeVoice || activeLatestShopUpdateVoice
+    ? activeLatestShopUpdateVoice || activeShopWelcomeVoice
     : null;
   const publicShopTickerVoice = signedInOwnsShop
-    ? activeShopWelcomeVoice || activeLatestShopUpdateVoice
+    ? activeLatestShopUpdateVoice || activeShopWelcomeVoice
     : visitorPublicShopVoice;
+  const temporaryShopUpdateText = featuredDiaryEntry
+    ? firstMeaningful(
+        featuredDiaryEntry.note,
+        featuredDiaryEntry.activity_label
+      )
+    : "";
+  const ownerWrittenMessage =
+    temporaryShopUpdateText && !/^voice update$/i.test(temporaryShopUpdateText)
+      ? temporaryShopUpdateText
+      : shopWelcomeText;
+  const productsServicesUpdateText = ownerWrittenMessage
+    ? ownerWrittenMessage
+    : publicShopTickerVoice
+    ? "The shop owner has a recorded message for visitors."
+    : productsServicesUpdateTextBase;
+  const productsServicesTickerText = ownerWrittenMessage
+      ? ownerWrittenMessage
+      : publicShopTickerVoice
+      ? "Recorded message available"
+      : productsServicesTickerTextBase;
+  const productsServicesTickerDisplayText = productsServicesTickerText;
   const visitorOpeningSoonVoice =
     visitorOpeningSoonSlot && visitorPublicShopVoice
       ? visitorPublicShopVoice
@@ -11699,7 +11726,13 @@ export default function ShopGalleryPage() {
                 const hasProductVoice =
                   positiveNumber(product.voiceAttachmentId) > 0 &&
                   !product.voiceDeletedAt;
-                const hasProductAudio = hasProductVoice || Boolean(productVideoUrl);
+                const productMediaAvailabilityLabel = [
+                  `View ${displayTitle}`,
+                  hasVideoStory ? "video available" : "",
+                  hasProductVoice ? "audio recording available" : "",
+                ]
+                  .filter(Boolean)
+                  .join("; ");
                 const productCommercialAction =
                   shopProductCommercialAction(product);
                 const productPurchaseCardOpen =
@@ -11867,7 +11900,7 @@ export default function ShopGalleryPage() {
                       }}
                       minWidth={0}
                       stableHeight={isCompact ? 190 : 220}
-                      aria-label={`View ${displayTitle}`}
+                      aria-label={productMediaAvailabilityLabel}
                       style={{
                         display: isProductOpen ? "none" : "grid",
                         width: "100%",
@@ -11918,30 +11951,47 @@ export default function ShopGalleryPage() {
                           Image unavailable
                         </span>
                       )}
-                      {hasProductAudio ? (
+                      {hasVideoStory || hasProductVoice ? (
                         <span
-                          className="shop-diary-audio-badge"
-                          aria-label="Audio available"
-                          title="Audio available"
+                          data-product-media-indicators="closed"
+                          aria-hidden="true"
                           style={{
                             position: "absolute",
-                            left: 8,
-                            bottom: 8,
+                            top: 8,
+                            right: 8,
                             zIndex: 2,
                             display: "inline-flex",
                             alignItems: "center",
-                            justifyContent: "center",
-                            width: 24,
-                            height: 20,
+                            gap: 6,
+                            padding: "3px 5px",
                             borderRadius: 999,
-                          color: "#FFFFFF",
-                            background: "rgba(6,24,39,0.64)",
-                            fontSize: 13,
-                            letterSpacing: 1,
+                            color: "#FFFFFF",
+                            background: "rgba(6,24,39,0.42)",
+                            backdropFilter: "blur(4px)",
                             lineHeight: 1,
                           }}
                         >
-                          〰
+                          {hasVideoStory ? (
+                            <span
+                              data-product-media-symbol="video"
+                              title="Video available"
+                              style={{
+                                fontSize: 13,
+                                textShadow: "0 1px 3px rgba(0,0,0,0.42)",
+                              }}
+                            >
+                              ▶
+                            </span>
+                          ) : null}
+                          {hasProductVoice ? (
+                            <span
+                              data-product-media-symbol="audio"
+                              title="Audio recording available"
+                              style={{ width: 29, height: 20, display: "inline-grid", placeItems: "center" }}
+                            >
+                              <AudioWaveSignal mode="symbol" />
+                            </span>
+                          ) : null}
                         </span>
                       ) : null}
                     </SecondaryButton>
@@ -12344,7 +12394,7 @@ export default function ShopGalleryPage() {
                             label="Product or service voice note"
                             symbolOnly
                             symbolSize={diaryMediaControlHeight}
-                            symbolVariant="microphone"
+                            symbolVariant="player"
                           />
                         </div>
                       ) : null}
@@ -13005,7 +13055,7 @@ export default function ShopGalleryPage() {
                             label="Product or service voice note"
                             symbolOnly
                             symbolSize={diaryActionWidth}
-                            symbolVariant="microphone"
+                            symbolVariant="player"
                           />
                         ) : null}
                         {showBlockPlacementAction ? (

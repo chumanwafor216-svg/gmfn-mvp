@@ -10199,6 +10199,14 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Fresh production-build smoke passed for visitor 430px, expanded product 390px, and owner 360px. Closed cards measured 75.4% media height; owner and visitor media loaded from existing repository/archive fixtures with no unavailable-image placeholders. Repository preflight, universal hero, Shop Diary, Shop Gallery action inventory, horizontal navigation, tap stability, diff checks, and frontend build passed.
 - This remains a frontend-only local candidate. No backend files changed; no push, promotion, or deployment is claimed.
 
+## 2026-12-16 - Shop signboard, owner-message, and media-symbol correction
+
+- Made the shared Public Shop signboard content-driven: the entrance animation remains clipped inside its own media layer, while the identity overlay can grow without clipping `Connect`, the owner menu, `Edit shop`, or the shop identity at 360/390/430px.
+- Reconnected the existing message sources without a new contract: live public Shop Diary text remains subject to the existing 24-hour/public/active filter; persistent written fallback reuses the existing `MarketplaceShop.description` / Short shop note; permanent shop welcome voice remains available until replaced or deleted. Generic availability copy is used only when neither written nor valid recorded content exists.
+- Closed media now exposes only transparent video `▶` and/or shared audio waveform indicators. Speaker, Like, Share, and owner `+` remain expanded-only; video playback and photograph swiping stay independent. Expanded voice controls use the shared player/waveform component.
+- Updated only stale Shop audit contracts to describe the accepted dynamic hero and indicator/player architecture. No backend file, retention rule, storage contract, permission rule, or owner management workflow changed.
+- Validation: both legacy smoke batches passed, including owner and visitor states at 360/390/430px, long shop names, genuine archive photographs/video, Connect activation, permanent welcome, voice-only message, expanded product, Spotlight, and aligned-card checks. Shop Gallery, Universal Shop Hero, Shop Diary, horizontal navigation, tap stability, assets, repository preflight, production build, and `git diff --check` pass. The unrelated legacy Audio Wave Player audit still fails two pre-existing `ProtectedVoiceNotePlayer` patterns; no unrelated component was changed. Live API block-count check remains environment-data dependent (10/12 visible blocks).
+
 ## 2026-12-16 - Shop owner message and legacy audit completion
 
 - Restored the real latest owner Shop Diary message to the existing Products & Services ticker display. The ticker now keeps the community context and visibly includes `Shop Update`; the existing Plus management route remains the owner action. `Connect` remains unchanged and continues to open its existing connect/share function.

@@ -447,7 +447,7 @@ assertContains(
 );
 
 assertContains(
-  /const visitorPublicShopVoice = !signedInOwnsShop[\s\S]*?activeShopWelcomeVoice \|\| activeLatestShopUpdateVoice[\s\S]*?const visitorOpeningSoonVoice =[\s\S]*?visitorOpeningSoonSlot && visitorPublicShopVoice[\s\S]*?data-visitor-opening-soon-space=\{visitorOpeningSoonSlot\}[\s\S]*?gridColumn: progressiveSlotSpansPair \? "1 \/ -1" : undefined[\s\S]*?gridTemplateRows: visitorOpeningSoonVoice \? "1fr 1fr" : "1fr"[\s\S]*?data-visitor-opening-soon-message="true"[\s\S]*?Product coming soon[\s\S]*?data-visitor-opening-soon-audio="true"[\s\S]*?symbolOnly[\s\S]*?debugId="shop-gallery\.visitor-shop-message\.play"[\s\S]*?ownerEmptyProductSlots\.map/,
+  /const visitorPublicShopVoice = !signedInOwnsShop[\s\S]*?activeLatestShopUpdateVoice \|\| activeShopWelcomeVoice[\s\S]*?const visitorOpeningSoonVoice =[\s\S]*?visitorOpeningSoonSlot && visitorPublicShopVoice[\s\S]*?data-visitor-opening-soon-space=\{visitorOpeningSoonSlot\}[\s\S]*?gridColumn: progressiveSlotSpansPair \? "1 \/ -1" : undefined[\s\S]*?gridTemplateRows: visitorOpeningSoonVoice \? "1fr 1fr" : "1fr"[\s\S]*?data-visitor-opening-soon-message="true"[\s\S]*?Product coming soon[\s\S]*?data-visitor-opening-soon-audio="true"[\s\S]*?symbolOnly[\s\S]*?debugId="shop-gallery\.visitor-shop-message\.play"[\s\S]*?ownerEmptyProductSlots\.map/,
   "A visitor with a current persistent or live-update shop message must receive the same replayable message in the two-half coming-soon card, while owner creation remains a separate untouched control."
 );
 
@@ -614,12 +614,12 @@ assertContains(
 );
 
 assertContains(
-  /const hasProductVoice =[\s\S]*?positiveNumber\(product\.voiceAttachmentId\) > 0[\s\S]*?!product\.voiceDeletedAt[\s\S]*?const showProductVoiceAction =[\s\S]*?\{showProductVoiceAction \? \([\s\S]*?<ShopVoiceNotePlayer[\s\S]*?publicAccess[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.voice\.listen`\}[\s\S]*?symbolOnly[\s\S]*?symbolSize=\{diaryActionWidth\}[\s\S]*?symbolVariant="microphone"/,
+  /const hasProductVoice =[\s\S]*?positiveNumber\(product\.voiceAttachmentId\) > 0[\s\S]*?!product\.voiceDeletedAt[\s\S]*?const showProductVoiceAction =[\s\S]*?\{showProductVoiceAction \? \([\s\S]*?<ShopVoiceNotePlayer[\s\S]*?publicAccess[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.voice\.listen`\}[\s\S]*?symbolOnly[\s\S]*?symbolSize=\{diaryActionWidth\}[\s\S]*?symbolVariant="player"/,
   "An active product voice note must appear as a compact, deliberate visitor microphone action and never expose a deleted note."
 );
 
 assertContains(
-  /const showProductVoiceAction =[\s\S]*?\{showProductVoiceAction \? \([\s\S]*?<ShopVoiceNotePlayer[\s\S]*?publicAccess[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.voice\.listen`\}[\s\S]*?symbolOnly[\s\S]*?symbolVariant="microphone"/,
+  /const showProductVoiceAction =[\s\S]*?\{showProductVoiceAction \? \([\s\S]*?<ShopVoiceNotePlayer[\s\S]*?publicAccess[\s\S]*?debugId=\{`shop-gallery\.product\.\$\{productOpenId\}\.voice\.listen`\}[\s\S]*?symbolOnly[\s\S]*?symbolVariant="player"/,
   "Owners and visitors must retain one compact product voice-note playback action without restoring the large overlay."
 );
 
@@ -715,7 +715,7 @@ assertContains(
 );
 
 assertContains(
-  /const productsServicesUpdateText = featuredDiaryEntry[\s\S]*?No products or services update right now\./,
+  /const productsServicesUpdateTextBase = featuredDiaryEntry[\s\S]*?const ownerWrittenMessage =[\s\S]*?const productsServicesUpdateText = ownerWrittenMessage[\s\S]*?productsServicesUpdateTextBase/,
   "Products & Services must preserve the existing written update fallback when no live message exists."
 );
 
@@ -774,7 +774,7 @@ assertFileContains(
   "Closed Shop product cards must remove the outer casing while keeping a joined full-bleed media and information composition."
 );
 assertContains(
-  /className="shop-diary-audio-badge"[\s\S]*?aria-label="Audio available"/,
+  /data-product-media-indicators="closed"[\s\S]*?data-product-media-symbol="video"[\s\S]*?data-product-media-symbol="audio"/,
   "Closed Shop media must keep audio availability discoverable as a compact overlay instead of a separate media strip."
 );
 assertFileContains(
