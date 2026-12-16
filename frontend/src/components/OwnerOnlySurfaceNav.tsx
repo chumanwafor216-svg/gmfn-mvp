@@ -22,6 +22,7 @@ type OwnerOnlySurfaceNavProps = {
   requireOwnerMatch?: boolean;
   collapseOnCompact?: boolean;
   quiet?: boolean;
+  className?: string;
 };
 
 const DEFAULT_OWNER_SURFACE_LINKS: OwnerSurfaceNavLink[] = [
@@ -52,6 +53,7 @@ export default function OwnerOnlySurfaceNav({
   requireOwnerMatch = true,
   collapseOnCompact = false,
   quiet = false,
+  className,
 }: OwnerOnlySurfaceNavProps) {
   const [signedInGmfnId, setSignedInGmfnId] = useState<string>(
     () => getStoredGmfnId() || ""
@@ -144,6 +146,7 @@ export default function OwnerOnlySurfaceNav({
   return (
     <nav
       aria-label={ariaLabel}
+      className={className}
       style={{
         display: "grid",
         gridTemplateColumns: compact ? "1fr" : "auto minmax(0, 1fr)",

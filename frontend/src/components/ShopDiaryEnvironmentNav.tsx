@@ -8,6 +8,7 @@ type ShopDiaryEnvironmentNavProps = {
   activeIndex: ShopDiaryEnvironmentIndex;
   onChange: (index: ShopDiaryEnvironmentIndex) => void;
   onSwipe: (direction: -1 | 1) => void;
+  ownerView?: boolean;
 };
 
 const ENVIRONMENTS: Array<{
@@ -46,6 +47,7 @@ export default function ShopDiaryEnvironmentNav({
   activeIndex,
   onChange,
   onSwipe,
+  ownerView = false,
 }: ShopDiaryEnvironmentNavProps) {
   const pointerStartRef = useRef<{ x: number; y: number; interactive: boolean } | null>(null);
   const swipeConsumedRef = useRef(false);
@@ -85,11 +87,16 @@ export default function ShopDiaryEnvironmentNav({
     onChange(index);
   }
 
+  const labels = ownerView
+    ? ["My Shop", "My Spotlight", "My Vault"]
+    : ENVIRONMENTS.map((environment) => environment.label);
+
   return (
     <nav
       className="shop-diary-environment-nav"
       aria-label="Shop Diary sections"
       data-shop-diary-environment-nav="true"
+      data-owner-shop-environment={ownerView ? "true" : undefined}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       onPointerCancel={() => {
@@ -130,7 +137,7 @@ export default function ShopDiaryEnvironmentNav({
                 decorative
                 className="shop-diary-environment-icon"
               />
-              <span>{environment.label}</span>
+              <span>{labels[index]}</span>
               <small>{environment.description}</small>
             </StableButton>
           );

@@ -1189,7 +1189,7 @@ async function run() {
       if (item.name.includes("public-shop")) {
         const maximumIdentityOverlayHeight = item.width <= 520 ? 130 : 160;
         if (
-          metrics.shopHeroBoundary !== "single-neon" ||
+          metrics.shopHeroBoundary !== null ||
           metrics.shopEntranceObjectFit !== "cover" ||
           metrics.shopSignboardPadding !== "0px" ||
           metrics.shopSignboardBorderWidth !== "0px" ||

@@ -8080,6 +8080,7 @@ export default function ShopGalleryPage() {
         requireOwnerMatch={true}
         collapseOnCompact={true}
         quiet
+        className="public-shop-owner-shortcuts"
       />
 
       <section
@@ -11949,10 +11950,10 @@ export default function ShopGalleryPage() {
                         alignContent: "center",
                         gap: 0,
                         gridTemplateColumns: isCompact
-                          ? "minmax(0, 1fr) auto"
+                          ? "minmax(0, 1fr)"
                           : undefined,
-                        gridTemplateRows: isCompact ? "auto auto" : undefined,
-                        padding: isCompact ? "4px 8px 5px" : "8px 10px 9px",
+                        gridTemplateRows: isCompact ? "13px 12px 34px" : undefined,
+                        padding: isCompact ? "2px 8px 4px" : "8px 10px 9px",
                         boxSizing: "border-box",
                         background: "#FFFFFF",
                       }}
@@ -11981,12 +11982,13 @@ export default function ShopGalleryPage() {
                           fontSize: isCompact ? 11.2 : 14,
                           lineHeight: 1.05,
                           fontWeight: 900,
-                          gridColumn: isCompact ? "2" : undefined,
-                          gridRow: isCompact ? "1" : undefined,
+                          gridColumn: isCompact ? "1" : undefined,
+                          gridRow: isCompact ? "2" : undefined,
                           overflow: "hidden",
                           textOverflow: "ellipsis",
                           whiteSpace: "nowrap",
-                          maxWidth: isCompact ? 104 : undefined,
+                          maxWidth: isCompact ? "100%" : undefined,
+                          textAlign: isCompact ? "left" : undefined,
                         }}
                       >
                         {product.priceText}
@@ -12007,9 +12009,9 @@ export default function ShopGalleryPage() {
                             ...primaryBtn(false, "buy"),
                             width: "100%",
                             minHeight: 34,
-                            margin: isCompact ? "2px 0 0" : "4px 0 0",
+                            margin: isCompact ? 0 : "4px 0 0",
                             gridColumn: isCompact ? "1 / -1" : undefined,
-                            gridRow: isCompact ? "2" : undefined,
+                            gridRow: isCompact ? "3" : undefined,
                             borderRadius: 8,
                             color: "#FFFFFF",
                             fontSize: isCompact ? 11.5 : 12.5,
@@ -13295,6 +13297,7 @@ export default function ShopGalleryPage() {
           activeIndex={shopDiaryEnvironment}
           onChange={selectShopDiaryEnvironment}
           onSwipe={moveShopDiaryEnvironment}
+          ownerView={signedInOwnsShop}
         />
       </div>
       </section>

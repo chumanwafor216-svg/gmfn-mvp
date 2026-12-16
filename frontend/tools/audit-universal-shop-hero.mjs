@@ -98,7 +98,12 @@ requireText("publicHero", 'rgba(3,20,36,0.28)', "Shop identity must remain reada
 forbidText("publicHero", 'background: "rgba(3,20,36,0.50)"', "The old obstructive shop-identity card must not return.");
 forbidText("publicHero", 'clipPath: "polygon(0 0, 100% 0, 55% 46%, 100% 100%, 0 100%)"', "The artificial gold strip must not return.");
 requireText("gallery", 'className="public-shop-signboard"', "The Public Shop signboard wrapper is missing.");
-requireText("gallery", 'outline: "none"', "The signboard wrapper must not add a second boundary around the hero.");
+if (!/className="public-shop-signboard"[\s\S]*?outline:\s*(?:"none"|0)/.test(source.gallery)) {
+  findings.push({
+    file: files.gallery,
+    message: "The signboard wrapper must not add a second boundary around the hero.",
+  });
+}
 requireText("gallery", 'background: "transparent"', "The heavy white signboard frame must remain removed.");
 forbidText("gallery", 'repeating-linear-gradient(135deg, transparent 0 34px', "The redundant signboard decoration must not return.");
 

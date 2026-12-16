@@ -35,8 +35,8 @@ export default function PublicShopPhotoHero({
   return (
     <section
       data-public-shop-photo-hero="true"
-      data-shop-hero-boundary="single-neon"
       data-shop-hero-source={source.kind}
+      data-shop-hero-owner={ownerIdentityAction ? "true" : undefined}
       aria-label={`${shopName} shop identity`}
       style={{
         position: "relative",
