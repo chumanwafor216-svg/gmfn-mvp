@@ -762,6 +762,16 @@ assertContains(
   /className="shop-diary-card"[\s\S]*?border: "1px solid #E5E7EB"[\s\S]*?background: "#FFFFFF"[\s\S]*?position: "relative"/,
   "Public Shop product cards must keep compact two-part geometry, white backgrounds, and restrained borders."
 );
+assertContains(
+  /className="shop-diary-card"[\s\S]*?data-product-open=\{isProductOpen \? "true" : "false"\}/,
+  "Public Shop product cards must expose their open state so closed-only framing cannot alter the opened product presentation."
+);
+assertFileContains(
+  publicShopStylesFile,
+  publicShopStylesSource,
+  /\.shop-diary-card\[data-product-open="false"\] \{[\s\S]*?border: 0 !important;[\s\S]*?background: transparent !important;[\s\S]*?box-shadow: none !important;[\s\S]*?\.shop-diary-card\[data-product-open="false"\] \[data-public-shop-product-image="true"\][\s\S]*?border: 0 !important;[\s\S]*?\.shop-diary-card\[data-product-open="false"\] \[data-public-shop-product-info="true"\][\s\S]*?border-radius: 0 0 14px 14px;/,
+  "Closed Shop product cards must remove the outer casing while keeping a joined full-bleed media and information composition."
+);
 
 assertContains(
   /const existingOpenProductHeight = isCompact \? 430 : 380;[\s\S]*?const visitorPurchaseActionHeight = isCompact \? 44 : 48;[\s\S]*?const visitorOpenProductHeight =/,

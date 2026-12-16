@@ -11793,6 +11793,7 @@ export default function ShopGalleryPage() {
                     className="shop-diary-card"
                     id={publicShopBlockAnchorId(product)}
                     aria-label={displayTitle}
+                    data-product-open={isProductOpen ? "true" : "false"}
                     data-product-media-attention-id={
                       positiveNumber(product.id) || undefined
                     }
@@ -11846,6 +11847,10 @@ export default function ShopGalleryPage() {
                         padding: 0,
                         boxSizing: "border-box",
                         background: "#FFFFFF",
+                        border: 0,
+                        borderRadius: isProductOpen ? 0 : "14px 14px 0 0",
+                        boxShadow: "none",
+                        overflow: "hidden",
                         cursor: "zoom-in",
                         position: "relative",
                       }}

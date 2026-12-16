@@ -1017,6 +1017,24 @@
   color: var(--gsn-text-main);
 }
 
+.shop-diary-card[data-product-open="false"] {
+  border: 0 !important;
+  border-radius: 14px;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.shop-diary-card[data-product-open="false"] [data-public-shop-product-image="true"] {
+  border: 0 !important;
+  border-radius: 14px 14px 0 0 !important;
+  box-shadow: none !important;
+}
+
+.shop-diary-card[data-product-open="false"] [data-public-shop-product-info="true"] {
+  border-radius: 0 0 14px 14px;
+  box-shadow: 0 5px 14px rgba(8, 38, 67, 0.08);
+}
+
 .shop-diary-card img {
   width: 100%;
   aspect-ratio: 1.15 / 1;
