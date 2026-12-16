@@ -8201,6 +8201,31 @@ export default function ShopGalleryPage() {
             description={showShopHeroDescription ? shopDescriptionText : undefined}
             gmfnId={firstMeaningful(shopGmfnText, gmfnId)}
             showIdentityMeta={false}
+            ownerIdentityAction={
+              signedInOwnsShop ? (
+                <StableCtaLink
+                  to={ownerShopEditPath}
+                  stableHeight={isCompact ? 28 : 38}
+                  debugId="shop-gallery.owner.identity-edit-shop"
+                  aria-label="Edit shop"
+                  style={{
+                    minWidth: isCompact ? 86 : 104,
+                    borderRadius: 999,
+                    color: "#FFFFFF",
+                    background: "rgba(3,20,36,0.72)",
+                    border: "1px solid rgba(255,255,255,0.46)",
+                    boxShadow: "0 8px 18px rgba(0,0,0,0.20)",
+                    fontSize: isCompact ? 10.5 : 12.5,
+                    fontWeight: 900,
+                    padding: isCompact ? "3px 8px" : "7px 12px",
+                    gap: isCompact ? 4 : 6,
+                  }}
+                >
+                  {inlineShopIcon("pen", "#F6D77A", isCompact ? 12 : 15)}
+                  <span>Edit shop</span>
+                </StableCtaLink>
+              ) : null
+            }
             connectAction={
               <button
                 type="button"
@@ -8213,7 +8238,7 @@ export default function ShopGalleryPage() {
                   maxWidth: "100%",
                   boxSizing: "border-box",
                   flexShrink: 1,
-                  minHeight: isCompact ? 34 : 44,
+                  minHeight: signedInOwnsShop && isCompact ? 30 : isCompact ? 34 : 44,
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",

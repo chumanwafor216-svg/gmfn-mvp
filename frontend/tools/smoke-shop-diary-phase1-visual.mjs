@@ -1,7 +1,7 @@
 /* global console, process, localStorage, document, window, URL, getComputedStyle, HTMLDetailsElement, HTMLAudioElement, Buffer */
 
 import { chromium } from "@playwright/test";
-import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { dirname } from "node:path";
@@ -10,6 +10,29 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const frontendRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const distRoot = join(frontendRoot, "dist");
 const screenshotDir = join(frontendRoot, "screenshots", "shop-diary-phase1");
+const realProductPhotoRoot = join(
+  frontendRoot,
+  "..",
+  "gmfn_backend_FREEZE_20260321_211413",
+  "uploads",
+  "marketplace",
+  "images"
+);
+const realProductPhotoFiles = [
+  "20260315160503_33ab1a18b4705989.jpg",
+  "20260316065450_c201ff04e777e47e.jpg",
+  "20260316065549_8eca7a53473a9c25.jpg",
+  "20260316065730_f0cc4b8b487efab3.jpg",
+].map((fileName) => join(realProductPhotoRoot, fileName));
+const realProductPhotoBodies = realProductPhotoFiles.map((filePath) => {
+  if (!existsSync(filePath)) {
+    throw new Error(`Real Shop product photo is missing: ${filePath}`);
+  }
+  return readFileSync(filePath);
+});
+const approvedShopEntranceVideo = readFileSync(
+  join(frontendRoot, "public", "branding", "gsn-shop-entrance-approved.mp4")
+);
 
 const mimeTypes = new Map([
   [".html", "text/html; charset=utf-8"],
@@ -86,7 +109,7 @@ function product(id, block, title) {
     description: `[BLOCK:${block}] ${title}`,
     price: String(2500 + id),
     currency: "NGN",
-    image_url: imageDataUrl,
+    image_url: `/test-product-photo-${((id - 1) % realProductPhotoBodies.length) + 1}.jpg`,
     video_url: id === 2 ? "/test-product-video.mp4" : null,
     visibility_mode: "community_visible",
     public_block_number: block,
@@ -291,9 +314,21 @@ async function installApiMocks(page) {
       await route.fulfill({
         status: 200,
         contentType: "video/mp4",
-        body: Buffer.from(videoDataUrl.split(",")[1], "base64"),
+        body: approvedShopEntranceVideo,
       });
       return;
+    }
+    const productPhotoMatch = path.match(/^\/test-product-photo-(\d+)\.jpg$/);
+    if (productPhotoMatch) {
+      const photoIndex = Number(productPhotoMatch[1]) - 1;
+      if (photoIndex >= 0 && photoIndex < realProductPhotoBodies.length) {
+        await route.fulfill({
+          status: 200,
+          contentType: "image/jpeg",
+          body: realProductPhotoBodies[photoIndex],
+        });
+        return;
+      }
     }
     if (path === "/shop-voice/public/901") {
       await route.fulfill({
@@ -492,6 +527,9 @@ async function collectMetrics(page) {
           left: Math.round(cardRect.left),
           mediaWidth: mediaRect ? Math.round(mediaRect.width) : null,
           mediaHeight: mediaRect ? Math.round(mediaRect.height) : null,
+          mediaImagePresent: Boolean(media?.querySelector("img")),
+          mediaImageSource: media?.querySelector("img")?.getAttribute("src") || null,
+          mediaUnavailable: (media?.textContent || "").includes("Image unavailable"),
           infoHeight: infoRect ? Math.round(infoRect.height) : null,
           purchaseTop: purchaseRect ? Math.round(purchaseRect.top) : null,
           purchaseLeft: purchaseRect ? Math.round(purchaseRect.left) : null,
@@ -563,6 +601,10 @@ async function collectMetrics(page) {
     });
     const shopIdentityName = shopIdentityOverlay?.querySelector("h1");
     const shopIdentityNameRect = shopIdentityName?.getBoundingClientRect();
+    const shopConnectButton = document.querySelector(
+      '[data-public-shop-photo-hero="true"] button[data-debug-id="shop-gallery.connect.toggle"]'
+    );
+    const shopConnectButtonRect = shopConnectButton?.getBoundingClientRect();
     const shopCategoryText = document.querySelector(
       '[data-public-shop-category-text="true"]'
     );
@@ -771,6 +813,13 @@ async function collectMetrics(page) {
       shopIdentityNameBottom: shopIdentityNameRect
         ? Math.round(shopIdentityNameRect.bottom)
         : null,
+      shopConnectButtonTop: shopConnectButtonRect
+        ? Math.round(shopConnectButtonRect.top)
+        : null,
+      shopConnectButtonBottom: shopConnectButtonRect
+        ? Math.round(shopConnectButtonRect.bottom)
+        : null,
+      shopHeroBottom: shopHeroRect ? Math.round(shopHeroRect.bottom) : null,
       shopCategoryClientWidth:
         shopCategoryText instanceof HTMLElement ? shopCategoryText.clientWidth : null,
       shopCategoryScrollWidth:
@@ -1400,6 +1449,22 @@ async function run() {
           throw new Error(
             `${item.name} did not cover the decoder gap without remounting the approved video: ` +
               JSON.stringify(loopStability)
+          );
+        }
+      }
+      if (item.name === "05-public-shop-normal-visitor-430") {
+        const closedCardsUseRealPhotos = metrics.visibleProductCards
+          .filter((card) => card.mediaHeight > 0)
+          .every(
+            (card) =>
+              card.mediaImagePresent &&
+              !card.mediaUnavailable &&
+              String(card.mediaImageSource || "").includes("/test-product-photo-")
+          );
+        if (!closedCardsUseRealPhotos) {
+          throw new Error(
+            `${item.name} rendered an unavailable or non-archive product photo: ` +
+              JSON.stringify(metrics.visibleProductCards)
           );
         }
       }

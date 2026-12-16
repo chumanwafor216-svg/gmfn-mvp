@@ -15,6 +15,7 @@ type PublicShopPhotoHeroProps = {
   showIdentityMeta?: boolean;
   ownerMenu?: React.ReactNode;
   connectAction?: React.ReactNode;
+  ownerIdentityAction?: React.ReactNode;
   onImageError?: (imageUrl: string) => void;
 };
 
@@ -29,6 +30,7 @@ export default function PublicShopPhotoHero({
   showIdentityMeta = false,
   ownerMenu,
   connectAction,
+  ownerIdentityAction,
 }: PublicShopPhotoHeroProps) {
   return (
     <section
@@ -58,7 +60,6 @@ export default function PublicShopPhotoHero({
           compact={compact}
           fit="cover"
           objectPosition={compact ? "center 18%" : "center 24%"}
-          posterOnly
         />
       </div>
 
@@ -190,11 +191,15 @@ export default function PublicShopPhotoHero({
           data-public-shop-identity-overlay="true"
           style={{
             display: "grid",
-            gap: compact ? 7 : 11,
+            gap: compact ? (ownerIdentityAction ? 5 : 7) : 11,
             alignSelf: "end",
             width: "100%",
             maxWidth: "none",
-            padding: compact ? "24px 10px 54px" : "46px 14px 58px",
+            padding: compact
+              ? ownerIdentityAction
+                ? "4px 10px 3px"
+                : "8px 10px 24px"
+              : "46px 14px 58px",
             borderRadius: 0,
             background: "transparent",
             border: 0,
@@ -268,6 +273,48 @@ export default function PublicShopPhotoHero({
               paddingTop: compact ? 0 : 2,
             }}
           >
+            {ownerIdentityAction ? (
+              <>
+                <span
+                  style={{
+                    maxWidth: compact ? 168 : 250,
+                    minHeight: compact ? (ownerIdentityAction ? 28 : 34) : 38,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: compact ? 5 : 7,
+                    minWidth: 0,
+                    padding: compact
+                      ? ownerIdentityAction
+                        ? "3px 8px"
+                        : "5px 9px"
+                      : "7px 12px",
+                    borderRadius: 999,
+                    color: "#FFFFFF",
+                    background: "rgba(3,20,36,0.72)",
+                    border: "1px solid rgba(255,255,255,0.36)",
+                    boxShadow: "0 8px 18px rgba(0,0,0,0.20)",
+                    fontSize: compact ? 10.5 : 12.5,
+                    fontWeight: 850,
+                    lineHeight: 1.15,
+                    overflow: "hidden",
+                  }}
+                >
+                  <GsnRealisticIcon name="market-stall" size={compact ? 16 : 20} decorative />
+                  <span
+                    data-public-shop-category-text="true"
+                    style={{
+                      minWidth: 0,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {category}
+                  </span>
+                </span>
+                {ownerIdentityAction}
+              </>
+            ) : null}
             {showIdentityMeta && gmfnId ? (
               <span style={metaPillStyle(compact)}>
                 <GsnRealisticIcon name="identity-card" size={compact ? 18 : 22} decorative />
@@ -280,20 +327,21 @@ export default function PublicShopPhotoHero({
                 <span>{communityName}</span>
               </span>
             ) : null}
-            {connectAction ? (
-              <div
-                style={{
-                  position: "absolute",
-                  right: compact ? 12 : 24,
-                  bottom: compact ? 9 : 14,
-                  zIndex: 3,
-                  flex: "0 0 auto",
-                }}
-              >
-                {connectAction}
-              </div>
-            ) : null}
           </div>
+          {connectAction ? (
+            <div
+              style={{
+                position: ownerIdentityAction && compact ? "relative" : "absolute",
+                right: ownerIdentityAction && compact ? "auto" : compact ? 12 : 24,
+                bottom: ownerIdentityAction && compact ? "auto" : compact ? 9 : 14,
+                zIndex: 3,
+                flex: "0 0 auto",
+                justifySelf: ownerIdentityAction && compact ? "end" : undefined,
+              }}
+            >
+              {connectAction}
+            </div>
+          ) : null}
         </div>
       </div>
     </section>

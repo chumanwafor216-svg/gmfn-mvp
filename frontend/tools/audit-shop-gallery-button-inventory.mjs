@@ -32,8 +32,8 @@ const findings = [];
 const expectedPageSourceActions = {
   PrimaryButton: 13,
   SecondaryButton: 36,
-  StableCtaLink: 9,
-  total: 58,
+  StableCtaLink: 10,
+  total: 59,
 };
 const expectedExistingWorkflowPlusShortcuts = 3;
 const expectedNativeFieldCount = 3;
@@ -204,6 +204,7 @@ for (const action of actions) {
 
 const expectedActionOrder = [
   "shop-gallery.return-marketplace",
+  "shop-gallery.owner.identity-edit-shop",
   "shop-gallery.public-shop.sign-in-follow",
   "shop-gallery.public-shop.following",
   "shop-gallery.public-shop.unfollow",

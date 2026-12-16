@@ -10182,3 +10182,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Fresh production expanded evidence confirmed the duplicate action rail was gone and owner Like was present, but `Show 4 more` remained visible below the focused product and the integrated update ticker visibly truncated its message while animating.
 - The reveal control is now hidden whenever a product is focused. The existing written/audio update component remains directly below Products & Services, but its text is now a compact single-line ellipsis without marquee clipping; the storage, audio player, owner management route, and update data remain unchanged.
 - Frontend build, repository preflight, and diff checks pass locally. This final frontend-only correction is awaiting controlled deployment and fresh expanded screenshots.
+
+## 2026-12-16 - Shop owner smoke and real-media card verification candidate
+
+- Owner hero smoke now keeps `General merchandise`, `Edit shop`, and `Connect` visible and non-overlapping at 360px. The owner identity lane is compact and the approved GSN entrance video handoff is restored; the existing owner menu, edit route, connect panel, and expanded product behavior remain intact.
+- Shop visual smoke now serves four genuine product photographs from the repository's existing marketplace upload archive and the approved GSN entrance video for the product-video path. It fails if a closed card renders `Image unavailable` or lacks a loaded product image.
+- Focused 430px visitor, 390px expanded-product, and 360px owner screenshots pass. Closed cards measure 75.4% media height, equal `189x252` / `154x252` dimensions, aligned 34px purchase buttons, readable titles, and the discreet audio badge. The expanded product remains media-dominant and functional.
+- Repository preflight, Shop Diary audit, and Shop Gallery button inventory pass at 59 stable page action templates after explicitly recording the reviewed owner identity edit action. No backend files changed.
+- The complete legacy visual suite still stops at case `03-public-shop-image-diary-360` because it expects the removed `Shop Update` copy; this unrelated assertion was not weakened or changed. No push, promotion, or deployment is claimed until the approved focused batch is accepted.
