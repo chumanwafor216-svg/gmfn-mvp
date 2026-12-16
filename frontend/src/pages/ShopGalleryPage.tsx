@@ -11982,7 +11982,7 @@ export default function ShopGalleryPage() {
                             top: 8,
                             right: 8,
                             zIndex: 2,
-                            display: "inline-flex",
+                            display: "none",
                             alignItems: "center",
                             gap: 6,
                             padding: "3px 5px",

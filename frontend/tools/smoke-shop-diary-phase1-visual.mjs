@@ -591,6 +591,12 @@ async function collectMetrics(page) {
           mediaImagePresent: Boolean(media?.querySelector("img")),
           mediaImageSource: media?.querySelector("img")?.getAttribute("src") || null,
           mediaUnavailable: (media?.textContent || "").includes("Image unavailable"),
+          mediaIndicatorVisible: (() => {
+            const indicator = media?.querySelector('[data-product-media-indicators="closed"]');
+            if (!indicator) return false;
+            const style = getComputedStyle(indicator);
+            return style.display !== "none" && style.visibility !== "hidden" && style.opacity !== "0";
+          })(),
           mediaIndicatorKinds: Array.from(
             media?.querySelectorAll('[data-product-media-symbol]') || []
           ).map((node) => node.getAttribute("data-product-media-symbol")),
@@ -1579,19 +1585,19 @@ async function run() {
         const firstClosedCard = metrics.visibleProductCards[0];
         const secondClosedCard = metrics.visibleProductCards[1];
         if (
-          !firstClosedCard?.mediaIndicatorKinds?.includes("audio") ||
-          firstClosedCard.mediaHasSpeaker ||
-          firstClosedCard.mediaHasLike ||
-          firstClosedCard.mediaHasShare ||
-          firstClosedCard.mediaHasOwnerPlus ||
-          !secondClosedCard?.mediaIndicatorKinds?.includes("video") ||
-          secondClosedCard.mediaHasSpeaker ||
-          secondClosedCard.mediaHasLike ||
-          secondClosedCard.mediaHasShare ||
-          secondClosedCard.mediaHasOwnerPlus
+          firstClosedCard?.mediaIndicatorVisible ||
+          secondClosedCard?.mediaIndicatorVisible ||
+          firstClosedCard?.mediaHasSpeaker ||
+          firstClosedCard?.mediaHasLike ||
+          firstClosedCard?.mediaHasShare ||
+          firstClosedCard?.mediaHasOwnerPlus ||
+          secondClosedCard?.mediaHasSpeaker ||
+          secondClosedCard?.mediaHasLike ||
+          secondClosedCard?.mediaHasShare ||
+          secondClosedCard?.mediaHasOwnerPlus
         ) {
           throw new Error(
-            `${item.name} did not keep closed media indicators conditional and discreet: ` +
+            `${item.name} exposed a closed-card media or owner control: ` +
               JSON.stringify({ firstClosedCard, secondClosedCard })
           );
         }
