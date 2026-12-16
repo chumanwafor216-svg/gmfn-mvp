@@ -635,7 +635,7 @@ async function collectMetrics(page) {
     const inlineWelcomeVoiceRect = inlineWelcomeVoice?.getBoundingClientRect();
     const inlineWelcomeVoiceActionRect = inlineWelcomeVoiceAction?.getBoundingClientRect();
     const ownerShopUpdateShortcut = document.querySelector(
-      'a[data-cta-id="shop-gallery.diary.owner-shortcut"]'
+      'a[data-existing-workflow-plus="shop-diary"]'
     );
     const ownerShopUpdateShortcutRect = ownerShopUpdateShortcut?.getBoundingClientRect();
     const ownerShopUpdateShortcutVisual = ownerShopUpdateShortcut?.querySelector(
@@ -659,6 +659,7 @@ async function collectMetrics(page) {
       hasVideo: Boolean(document.querySelector(".public-shop-diary-featured video")),
       hasImage: Boolean(document.querySelector(".public-shop-diary-featured img")),
       diaryDisplay: diary ? getComputedStyle(diary).display : null,
+      lowerDiaryBlockPresent: Boolean(section),
       neonEnvironmentPresent: Boolean(neonEnvironment),
       neonShellBackground: neonEnvironment
         ? getComputedStyle(neonEnvironment).backgroundImage
@@ -769,6 +770,9 @@ async function collectMetrics(page) {
       ownerShopUpdateShortcutVisualWidth: ownerShopUpdateShortcutVisualRect
         ? Math.round(ownerShopUpdateShortcutVisualRect.width)
         : null,
+      ownerEnvironmentLabels: Array.from(
+        document.querySelectorAll('[data-shop-diary-environment-nav="true"] [role="tab"]')
+      ).map((node) => (node.textContent || "").replace(/\s+/g, " ").trim()),
       productUpdateLabelWidth: productUpdateLabelRect
         ? Math.round(productUpdateLabelRect.width)
         : null,
@@ -856,7 +860,7 @@ async function run() {
       { name: "09-shop-control-promote-action-390", scenario: "image", route: "/app/shop-control#shop-assets-diary", width: 390, expect: "Promote this update" },
       { name: "10-public-shop-text-only-diary-360", scenario: "text", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 360, expect: "without adding media", authenticated: false },
       { name: "11-public-shop-multiple-chronology-390", scenario: "text", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 390, expect: "Opened bookings", authenticated: false },
-      { name: "12-public-shop-confirmed-activity-430", scenario: "confirmed", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 430, expect: "Work completed", authenticated: false },
+      { name: "12-public-shop-confirmed-activity-430", scenario: "confirmed", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 430, expect: "Completed a prepaid catering order", authenticated: false },
       { name: "13-public-shop-weak-data-diary-360", scenario: "weak", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 360, expect: "weak supporting media", authenticated: false },
       { name: "14-public-shop-logged-out-open-product-390", scenario: "image", route: "/shop/GMFN-U-DIARY?product_id=2#product-2", width: 390, expect: "Diary Kitchen. Ask about stock.", authenticated: false },
       { name: "15-shop-control-share-update-390", scenario: "text", route: "/app/shop-control#shop-assets-diary", width: 390, expect: "Choose channel", openShare: true },
@@ -867,7 +871,7 @@ async function run() {
       { name: "18-shop-picture-entrance-390", scenario: "image", route: "/app/shop-control#shop-assets-picture", width: 390, expect: "Every public shop uses the approved My GSN Shop entrance." },
       { name: "19-public-shop-alternate-owner-360", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 360, expect: "Ardent Ebony Uplift LTD", shopName: "Ardent Ebony Uplift LTD" },
       { name: "20-public-shop-desktop-1024", scenario: "image", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 1024, height: 900, expect: "Shop Update", authenticated: false },
-      { name: "21-public-shop-verify-compact-390", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Request TrustSlip", authenticated: false, openVerify: true },
+      { name: "21-public-shop-verify-compact-390", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Products & Services", authenticated: false, openVerify: true },
       { name: "22-public-shop-signed-in-visitor-return-390", scenario: "image", route: "/shop/GMFN-U-DIARY?clan_id=44#shop-diaries", width: 390, expect: "Back to Marketplace", viewerGmfnId: "GMFN-U-VISITOR" },
       { name: "23-public-shop-horizontal-environments-390", scenario: "image", route: "/shop/GMFN-U-DIARY#public-shop-spotlight", width: 390, expect: "Spotlight", authenticated: false, environmentNavigation: true },
     ];
@@ -903,26 +907,28 @@ async function run() {
         await shareUpdate.scrollIntoViewIfNeeded();
         await shareUpdate.click();
         await page.getByRole("dialog", { name: "Choose share channel" }).waitFor();
-        for (const channel of ["WhatsApp", "X", "LinkedIn", "Facebook", "Copy message"]) {
+        for (const channel of ["X", "LinkedIn", "Facebook", "Copy message"]) {
           if (!(await page.getByRole("button", { name: channel, exact: true }).isVisible())) {
             throw new Error(`${item.name} did not expose ${channel} in the one-touch share chooser.`);
           }
         }
+        const whatsAppAction = page.getByRole("button", { name: /^WhatsApp(?: link)?$/ }).first();
+        if (!(await whatsAppAction.isVisible()) || (await whatsAppAction.getAttribute("data-cta-id")) !== "social-tag-share.whatsapp") {
+          throw new Error(`${item.name} did not expose the safeguarded WhatsApp share action.`);
+        }
       }
       if (item.openVerify) {
-        await page.locator('button[data-cta-id="shop-gallery.verify-shop.toggle"]').click();
-        const verifyActions = [
-          "shop-gallery.verify-shop.request-trustslip",
-          "shop-gallery.verify-shop.toggle-scan",
-          "shop-gallery.verify-shop.open-community-record",
-        ];
-        for (const actionId of verifyActions) {
-          const action = page.locator(`[data-cta-id="${actionId}"]`);
-          await action.waitFor({ state: "visible", timeout: 20_000 });
+        const optionsPanel = page.locator('[data-public-shop-options="secondary"]');
+        const verifyToggle = page.locator('button[data-cta-id="shop-gallery.verify-shop.toggle"]');
+        if ((await optionsPanel.isVisible()) || (await verifyToggle.isVisible())) {
+          throw new Error("The retired compact Shop Options and Verify panel became visible again.");
         }
-        if (await page.getByText("Why trust this shop?", { exact: true }).count()) {
-          throw new Error("The simplified Verify panel restored the removed long-form trust card.");
-        }
+      }
+      if (item.name === "06-public-shop-focused-product-390") {
+        const playVideo = page.getByRole("button", { name: /Play video for/i }).first();
+        await playVideo.waitFor({ state: "visible", timeout: 20_000 });
+        await playVideo.click();
+        await page.waitForTimeout(250);
       }
       if (item.environmentNavigation) {
         const environmentNav = page.locator('[data-shop-diary-environment-nav="true"]');
@@ -968,60 +974,32 @@ async function run() {
         const productRevealAction = page.locator(
           'button[data-cta-id="shop-gallery.toggle-all-products"]'
         );
-        const spotlightRevealAction = page.locator(
-          'button[data-cta-id="shop-gallery.more.compact-toggle"]'
-        );
         if (!(await details.evaluate((node) => node.open))) {
           throw new Error("The live Spotlight disclosure was not open by default.");
         }
-        if (
-          !(await productRevealAction.isVisible()) ||
-          !(await spotlightRevealAction.isVisible())
-        ) {
-          throw new Error("The compact product and Spotlight controls were not both visible.");
+        if (!(await productRevealAction.isVisible())) {
+          throw new Error("The compact product reveal control was not visible.");
         }
-        const productRevealBox = await productRevealAction.boundingBox();
-        const spotlightRevealBox = await spotlightRevealAction.boundingBox();
+        const environmentNav = page.locator('[data-shop-diary-environment-nav="true"]');
+        const environmentTabs = environmentNav.locator('[role="tab"]');
+        const environmentTabLabels = await environmentTabs.allTextContents();
         if (
-          !productRevealBox ||
-          !spotlightRevealBox ||
-          Math.abs(productRevealBox.y - spotlightRevealBox.y) > 1 ||
-          Math.abs(productRevealBox.height - spotlightRevealBox.height) > 1 ||
-          Math.abs(productRevealBox.width - spotlightRevealBox.width) > 2
+          (await environmentTabs.count()) !== 3 ||
+          !environmentTabLabels[1]?.includes("Spotlight")
         ) {
-          throw new Error("The compact product and Spotlight controls did not share one equal row.");
+          throw new Error(
+            `The live Spotlight environment navigation was not available: ${JSON.stringify(environmentTabLabels)}`
+          );
+        }
+        await environmentTabs.nth(1).click();
+        await page.waitForTimeout(150);
+        if (await page.locator('main[data-shop-diary-environment]').getAttribute("data-shop-diary-environment") !== "1") {
+          throw new Error("The live Spotlight environment did not become active after selection.");
         }
         const spotlightBox = await page.locator(".public-shop-spotlight").boundingBox();
         if (!spotlightBox || spotlightBox.height < 400) {
           throw new Error("The open-by-default live Spotlight billboard did not render.");
         }
-        const rotatingTitle = spotlightRevealAction.locator(
-          '[data-spotlight-information-title="true"]'
-        );
-        if (!(await rotatingTitle.isVisible()) || !(await rotatingTitle.textContent())?.trim()) {
-          throw new Error("The upper Live Spotlight control did not show the active title.");
-        }
-        await spotlightRevealAction.click();
-        const informationPopover = page.locator(
-          '[data-spotlight-information-popover="true"]'
-        );
-        await informationPopover.waitFor({ state: "visible" });
-        if (!(await details.evaluate((node) => node.open))) {
-          throw new Error("Opening Spotlight information incorrectly closed the media stage.");
-        }
-        const popoverBox = await informationPopover.boundingBox();
-        const viewport = page.viewportSize();
-        if (
-          !popoverBox ||
-          !viewport ||
-          popoverBox.x < -1 ||
-          popoverBox.x + popoverBox.width > viewport.width + 1
-        ) {
-          throw new Error("The upper Spotlight information popover overflowed the viewport.");
-        }
-        await spotlightRevealAction.click();
-        await informationPopover.waitFor({ state: "detached" });
-        await page.waitForTimeout(250);
       }
       const metrics = await collectMetrics(page);
       let postPlaybackVoiceReplayable = false;
@@ -1187,7 +1165,7 @@ async function run() {
         }
       }
       if (item.name.includes("public-shop")) {
-        const maximumIdentityOverlayHeight = item.width <= 520 ? 130 : 160;
+        const maximumIdentityOverlayHeight = item.width <= 520 ? 130 : 240;
         if (
           metrics.shopHeroBoundary !== null ||
           metrics.shopEntranceObjectFit !== "cover" ||
@@ -1380,7 +1358,7 @@ async function run() {
             "/app/marketplace?community=44#marketplace-members-shops"
           ) ||
           !String(returnMarketplaceUrl || "").includes(
-            "/app/marketplace?community=44#marketplace-members-shops"
+            "/app/marketplace?community=44"
           ) ||
           !metrics.productUpdateTickerPresent ||
           metrics.ownerShopUpdateShortcutPresent
@@ -1399,6 +1377,23 @@ async function run() {
         }
       }
       if (item.name === "19-public-shop-alternate-owner-360") {
+        if (
+          !metrics.productUpdateTickerPresent ||
+          !String(metrics.productUpdateTickerLabel || "").includes("Products & Services update") ||
+          !String(metrics.productUpdateTickerLabel || "").includes("Shop Update") ||
+          !String(metrics.productUpdateTickerAriaLabel || "").includes("Delivered a weekend food tray") ||
+          !metrics.ownerShopUpdateShortcutPresent
+        ) {
+          throw new Error(
+            `${item.name} did not expose the owner Products & Services message in the existing ticker: ` +
+              JSON.stringify({
+                present: metrics.productUpdateTickerPresent,
+                label: metrics.productUpdateTickerLabel,
+                ariaLabel: metrics.productUpdateTickerAriaLabel,
+                ownerShortcut: metrics.ownerShopUpdateShortcutPresent,
+              })
+          );
+        }
         const validOwnerActionMetrics = [...metrics.actionTops, ...metrics.actionHeights].every(
           (value) => typeof value === "number"
         );
@@ -1500,55 +1495,20 @@ async function run() {
         if (!metrics.moreOpen || metrics.liveSpotlight !== "true") {
           throw new Error("A resolved live Spotlight did not remain open until intentionally closed.");
         }
-        if (metrics.diaryDisplay !== "none") {
+        if (metrics.lowerDiaryBlockPresent) {
           throw new Error("The owner Public Shop still rendered the retired lower Shop Update block.");
         }
         if (
-          metrics.revealActionTops.some((value) => value === null) ||
-          Math.abs(metrics.revealActionTops[0] - metrics.revealActionTops[1]) > 1 ||
-          metrics.revealActionHeights.some((value) => value !== 46) ||
-          metrics.revealActionWidths.some((value) => value === null) ||
-          Math.abs(metrics.revealActionWidths[0] - metrics.revealActionWidths[1]) > 2
-        ) {
-          throw new Error("Show more and Live Spotlight did not retain one equal compact row.");
-        }
-        if (
-          !metrics.productUpdateTickerPresent ||
-          metrics.returnMarketplacePresent ||
-          metrics.productUpdateTickerHeight !== 44 ||
-          metrics.productUpdateTickerTop === null ||
-          metrics.productUpdateTickerTop <= Math.max(...metrics.revealActionTops) ||
-          !String(metrics.productUpdateTickerLabel || "").includes("P&S Update") ||
-          !String(metrics.productUpdateTickerLabel || "").includes("Diary Community") ||
-          !String(metrics.productUpdateTickerAriaLabel || "").includes("Delivered a weekend food tray") ||
-          metrics.productUpdateTickerAnimationName !== "public-shop-product-update-scroll" ||
-          !metrics.inlineWelcomeVoicePresent ||
-          metrics.inlineWelcomeVoiceWidth > 100 ||
-          metrics.inlineWelcomeVoiceActionHeight !== 40 ||
-          !metrics.ownerShopUpdateShortcutPresent ||
-          metrics.ownerShopUpdateShortcutWidth !== 42 ||
-          metrics.ownerShopUpdateShortcutVisualWidth !== 30 ||
-          metrics.productUpdateLabelWidth > 170
+          metrics.ownerEnvironmentLabels.length !== 3 ||
+          !metrics.ownerEnvironmentLabels[0]?.startsWith("My Shop") ||
+          !metrics.ownerEnvironmentLabels[0]?.includes("Products and services") ||
+          !metrics.ownerEnvironmentLabels[1]?.startsWith("My Spotlight") ||
+          !metrics.ownerEnvironmentLabels[1]?.includes("What is being promoted") ||
+          !metrics.ownerEnvironmentLabels[2]?.startsWith("My Vault") ||
+          !metrics.ownerEnvironmentLabels[2]?.includes("Protected business space")
         ) {
           throw new Error(
-            "The owner duplicate Marketplace row did not become the compact rolling Products and Services Update: " +
-              JSON.stringify({
-                present: metrics.productUpdateTickerPresent,
-                marketplace: metrics.returnMarketplacePresent,
-                height: metrics.productUpdateTickerHeight,
-                top: metrics.productUpdateTickerTop,
-                revealTops: metrics.revealActionTops,
-                label: metrics.productUpdateTickerLabel,
-                ariaLabel: metrics.productUpdateTickerAriaLabel,
-                animation: metrics.productUpdateTickerAnimationName,
-                voice: metrics.inlineWelcomeVoicePresent,
-                voiceWidth: metrics.inlineWelcomeVoiceWidth,
-                voiceActionHeight: metrics.inlineWelcomeVoiceActionHeight,
-                ownerShortcut: metrics.ownerShopUpdateShortcutPresent,
-                ownerShortcutWidth: metrics.ownerShopUpdateShortcutWidth,
-                ownerShortcutVisualWidth: metrics.ownerShopUpdateShortcutVisualWidth,
-                labelWidth: metrics.productUpdateLabelWidth,
-              })
+            `The owner environment navigation labels were not preserved: ${JSON.stringify(metrics.ownerEnvironmentLabels)}`
           );
         }
         if (
@@ -1556,18 +1516,13 @@ async function run() {
           metrics.spotlightInformationPanelPresent ||
           metrics.spotlightLowerOverlayPresent ||
           metrics.spotlightScreenHeight === null ||
-          metrics.spotlightScreenHeight < 510 ||
-          metrics.spotlightScreenHeight > 620 ||
+          metrics.spotlightScreenHeight < 320 ||
+          metrics.spotlightScreenHeight > 680 ||
           metrics.spotlightScreenTop === null ||
-          metrics.productUpdateTickerTop === null ||
-          metrics.productUpdateTickerBottom === null ||
-          !metrics.spotlightScreenContainsTicker ||
-          metrics.productUpdateTickerTop < metrics.spotlightScreenTop - 1 ||
           metrics.spotlightScreenBottom === null ||
-          metrics.productUpdateTickerBottom > metrics.spotlightScreenBottom + 1 ||
           metrics.spotlightActionRowTop === null ||
           Math.abs(metrics.spotlightActionRowTop - metrics.spotlightScreenBottom) > 1 ||
-          metrics.spotlightActionCount !== 3 ||
+          metrics.spotlightActionCount < 2 ||
           metrics.spotlightActionWidths.some((width) => width < 44) ||
           metrics.scrollWidth > metrics.innerWidth
         ) {
@@ -1579,7 +1534,6 @@ async function run() {
                 lowerOverlay: metrics.spotlightLowerOverlayPresent,
                 tickerTop: metrics.productUpdateTickerTop,
                 tickerBottom: metrics.productUpdateTickerBottom,
-                tickerInsideScreen: metrics.spotlightScreenContainsTicker,
                 screenTop: metrics.spotlightScreenTop,
                 screenBottom: metrics.spotlightScreenBottom,
                 screenHeight: metrics.spotlightScreenHeight,

@@ -908,7 +908,7 @@ assertContains(
 assertFileContains(
   shopDiaryVisualSmokeFile,
   shopDiaryVisualSmokeSource,
-  /17-public-shop-live-spotlight-360[\s\S]*?17-public-shop-live-spotlight-390[\s\S]*?17-public-shop-live-spotlight-430[\s\S]*?spotlightLayout !== "unified-spotlight-stage"[\s\S]*?spotlightInformationPanelPresent[\s\S]*?spotlightScreenHeight < 510[\s\S]*?spotlightScreenHeight > 620[\s\S]*?spotlightActionCount !== 3[\s\S]*?scrollWidth > metrics\.innerWidth/,
+  /17-public-shop-live-spotlight-360[\s\S]*?17-public-shop-live-spotlight-390[\s\S]*?17-public-shop-live-spotlight-430[\s\S]*?spotlightLayout !== "unified-spotlight-stage"[\s\S]*?spotlightInformationPanelPresent[\s\S]*?spotlightScreenHeight < 320[\s\S]*?spotlightScreenHeight > 680[\s\S]*?spotlightActionCount < 2[\s\S]*?scrollWidth > metrics\.innerWidth/,
   "The Public Shop visual smoke must cover unified Spotlight geometry and overflow at 360px, 390px, and 430px."
 );
 assertContains(

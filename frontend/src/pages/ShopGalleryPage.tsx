@@ -6304,6 +6304,9 @@ export default function ShopGalleryPage() {
     : publicBlockCount > 0
     ? `${shopDiaryCounterText} listed · ask about availability`
     : "No products or services update.";
+  const productsServicesTickerDisplayText = featuredDiaryEntry
+    ? productsServicesUpdateText
+    : productsServicesTickerText;
   const shopWelcomeVoice = effectiveShop?.voiceAttachmentId
     ? {
         attachmentId: effectiveShop.voiceAttachmentId,
@@ -11516,6 +11519,7 @@ export default function ShopGalleryPage() {
                 <span className="public-shop-product-update-label-copy">
                   <strong>Products &amp; Services update</strong>
                   {shopUpdateContextText ? <small>{shopUpdateContextText}</small> : null}
+                  <small>Shop Update</small>
                 </span>
               </span>
               <span
@@ -11524,11 +11528,11 @@ export default function ShopGalleryPage() {
               >
                 <span className="public-shop-product-update-track">
                   <span className="public-shop-product-update-message">
-                    {productsServicesTickerText}
+                    {productsServicesTickerDisplayText}
                     <span className="public-shop-product-update-separator">•</span>
                   </span>
                   <span className="public-shop-product-update-message">
-                    {productsServicesTickerText}
+                    {productsServicesTickerDisplayText}
                     <span className="public-shop-product-update-separator">•</span>
                   </span>
                 </span>
@@ -12787,10 +12791,28 @@ export default function ShopGalleryPage() {
                               transform: isProductOpen ? "translateY(-1px)" : "none",
                             }}
                           >
-                            <span style={{ fontSize: isCompact ? 9.5 : 10.5, fontWeight: 900 }}>
-                              {isProductOpen ? "Close" : "Details"}
-                            </span>
-                            {isProductOpen ? "×" : "+"}
+                            {isProductOpen ? (
+                              <span
+                                style={{
+                                  fontSize: isCompact ? 17 : 19,
+                                  fontWeight: 900,
+                                }}
+                              >
+                                {isProductOpen ? "×" : "+"}
+                              </span>
+                            ) : (
+                              <>
+                                <span
+                                  style={{
+                                    fontSize: isCompact ? 9.5 : 10.5,
+                                    fontWeight: 900,
+                                  }}
+                                >
+                                  Details
+                                </span>
+                                +
+                              </>
+                            )}
                           </span>
                         </SecondaryButton>
                         {canSaveProduct ? (
