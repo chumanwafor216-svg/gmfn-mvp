@@ -1,0 +1,117 @@
+"""add one logical Vault container per merchant shop"""
+
+from alembic import op
+import sqlalchemy as sa
+
+
+revision = "20261217_vault_logical_container"
+down_revision = "20261215_product_media_gallery"
+branch_labels = None
+depends_on = None
+
+
+def _has_table(bind, table_name: str) -> bool:
+    return table_name in sa.inspect(bind).get_table_names()
+
+
+def _has_column(bind, table_name: str, column_name: str) -> bool:
+    return any(
+        column["name"] == column_name
+        for column in sa.inspect(bind).get_columns(table_name)
+    )
+
+
+def _has_index(bind, table_name: str, index_name: str) -> bool:
+    return any(
+        index["name"] == index_name
+        for index in sa.inspect(bind).get_indexes(table_name)
+    )
+
+
+def upgrade() -> None:
+    bind = op.get_bind()
+
+    if not _has_table(bind, "vault_containers"):
+        op.create_table(
+            "vault_containers",
+            sa.Column("id", sa.Integer(), primary_key=True),
+            sa.Column(
+                "shop_id",
+                sa.Integer(),
+                sa.ForeignKey("marketplace_shops.id", ondelete="CASCADE"),
+                nullable=False,
+            ),
+            sa.Column("designed_positions", sa.Integer(), nullable=False, server_default="5"),
+            sa.Column("released_pilot_positions", sa.Integer(), nullable=False, server_default="1"),
+            sa.Column("state", sa.String(length=20), nullable=False, server_default="active"),
+            sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+            sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+            sa.UniqueConstraint("shop_id", name="uq_vault_containers_shop_v1"),
+        )
+        op.create_index("ix_vault_containers_shop_id", "vault_containers", ["shop_id"], unique=False)
+        op.create_index("ix_vault_containers_state", "vault_containers", ["state"], unique=False)
+        op.create_index("ix_vault_containers_created_at", "vault_containers", ["created_at"], unique=False)
+
+    if _has_table(bind, "vault_blocks") and not _has_column(bind, "vault_blocks", "container_id"):
+        with op.batch_alter_table("vault_blocks") as batch_op:
+            batch_op.add_column(
+                sa.Column(
+                    "container_id",
+                    sa.Integer(),
+                    sa.ForeignKey(
+                        "vault_containers.id",
+                        name="fk_vault_blocks_container_id_vault_containers",
+                        ondelete="SET NULL",
+                    ),
+                    nullable=True,
+                )
+            )
+
+    if _has_table(bind, "vault_blocks") and not _has_index(bind, "vault_blocks", "ix_vault_blocks_container_id"):
+        op.create_index("ix_vault_blocks_container_id", "vault_blocks", ["container_id"], unique=False)
+
+    if _has_table(bind, "vault_blocks"):
+        op.execute(
+            sa.text(
+                """
+                INSERT INTO vault_containers (
+                    shop_id, designed_positions, released_pilot_positions, state
+                )
+                SELECT DISTINCT shop_id, 5, 1, 'active'
+                FROM vault_blocks
+                WHERE shop_id IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM vault_containers existing
+                      WHERE existing.shop_id = vault_blocks.shop_id
+                  )
+                """
+            )
+        )
+        op.execute(
+            sa.text(
+                """
+                UPDATE vault_blocks
+                SET container_id = (
+                    SELECT vault_containers.id
+                    FROM vault_containers
+                    WHERE vault_containers.shop_id = vault_blocks.shop_id
+                )
+                WHERE container_id IS NULL
+                """
+            )
+        )
+
+
+def downgrade() -> None:
+    bind = op.get_bind()
+    if _has_table(bind, "vault_blocks") and _has_index(bind, "vault_blocks", "ix_vault_blocks_container_id"):
+        op.drop_index("ix_vault_blocks_container_id", table_name="vault_blocks")
+    if _has_table(bind, "vault_blocks") and _has_column(bind, "vault_blocks", "container_id"):
+        with op.batch_alter_table("vault_blocks") as batch_op:
+            batch_op.drop_column("container_id")
+    if _has_table(bind, "vault_containers"):
+        op.drop_index("ix_vault_containers_created_at", table_name="vault_containers")
+        op.drop_index("ix_vault_containers_state", table_name="vault_containers")
+        op.drop_index("ix_vault_containers_shop_id", table_name="vault_containers")
+        op.drop_table("vault_containers")

@@ -10182,7 +10182,7 @@ export async function uploadMarketplaceVideoFile(
   clanId?: number | null,
   finish?: MarketplaceVideoFinishOptions | null,
   sound?: MarketplaceVideoSoundOptions | null,
-  deliveryProfile?: "marketplace" | "spotlight"
+  deliveryProfile?: "marketplace" | "spotlight" | "vault"
 ): Promise<any> {
   const fd = new FormData();
   fd.append("file", file);

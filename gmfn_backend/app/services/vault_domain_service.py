@@ -10,9 +10,11 @@ from sqlalchemy.orm import Session
 from app.db.bank_models import BankEvent, ExpectedPayment
 from app.db.models import (
     MarketplaceProduct,
+    ProtectedTradeRecord,
     VaultAccessLink,
     VaultAccessLog,
     VaultBlock,
+    VaultContainer,
     VaultOrder,
     VaultPrivateOffer,
 )
@@ -20,7 +22,10 @@ from app.services.feature_entitlements_service import get_active_entitlements, g
 from app.services.trust_events_services import log_trust_event
 
 
-MAX_VAULT_SLOTS = 2
+VAULT_DESIGNED_VIDEO_POSITIONS = 5
+VAULT_RELEASED_PILOT_POSITIONS = 1
+LEGACY_VAULT_MAX_SLOTS = 2
+MAX_VAULT_SLOTS = VAULT_DESIGNED_VIDEO_POSITIONS
 VAULT_SLOT_DURATION_DAYS = 30
 VAULT_PAYMENT_EXPIRY_DAYS = 7
 VISIBILITY_VAULT = "vault_private"
@@ -59,10 +64,10 @@ def _d(value: Any) -> Decimal:
     return Decimal(str(value))
 
 
-def _slot_count(value: Any) -> int:
+def _slot_count(value: Any, *, maximum: int = MAX_VAULT_SLOTS) -> int:
     count = _safe_int(value, 0)
-    if count < 1 or count > MAX_VAULT_SLOTS:
-        raise ValueError("Vault slot count must be between 1 and 2")
+    if count < 1 or count > int(maximum):
+        raise ValueError(f"Vault slot count must be between 1 and {int(maximum)}")
     return count
 
 
@@ -82,7 +87,35 @@ def _offer_media_url(product: MarketplaceProduct) -> Optional[str]:
     return _safe_str(getattr(product, "video_url", None)) or _safe_str(getattr(product, "image_url", None)) or None
 
 
+def ensure_vault_container(
+    db: Session,
+    *,
+    shop_id: int,
+    commit: bool = False,
+) -> VaultContainer:
+    """Return the one authoritative Vault container for a merchant shop."""
+
+    container = (
+        db.query(VaultContainer)
+        .filter(VaultContainer.shop_id == int(shop_id))
+        .first()
+    )
+    if container is None:
+        container = VaultContainer(
+            shop_id=int(shop_id),
+            designed_positions=VAULT_DESIGNED_VIDEO_POSITIONS,
+            released_pilot_positions=VAULT_RELEASED_PILOT_POSITIONS,
+            state="active",
+        )
+        db.add(container)
+        db.flush()
+    if commit:
+        db.commit()
+    return container
+
+
 def ensure_vault_blocks(db: Session, *, shop_id: int, commit: bool = False) -> List[VaultBlock]:
+    container = ensure_vault_container(db, shop_id=int(shop_id))
     rows = (
         db.query(VaultBlock)
         .filter(VaultBlock.shop_id == int(shop_id))
@@ -91,12 +124,19 @@ def ensure_vault_blocks(db: Session, *, shop_id: int, commit: bool = False) -> L
     )
     by_slot = {int(row.slot_number): row for row in rows}
 
-    created = False
+    changed = False
+    for row in rows:
+        if getattr(row, "container_id", None) != int(container.id):
+            row.container_id = int(container.id)
+            db.add(row)
+            changed = True
+
     for slot in range(1, MAX_VAULT_SLOTS + 1):
         if slot in by_slot:
             continue
         row = VaultBlock(
             shop_id=int(shop_id),
+            container_id=int(container.id),
             slot_number=slot,
             state="inactive",
             current_order_id=None,
@@ -106,9 +146,9 @@ def ensure_vault_blocks(db: Session, *, shop_id: int, commit: bool = False) -> L
         )
         db.add(row)
         by_slot[slot] = row
-        created = True
+        changed = True
 
-    if created:
+    if changed:
         db.flush()
         if commit:
             db.commit()
@@ -233,7 +273,7 @@ def create_vault_order_from_expected_payment(
     if existing:
         return existing
 
-    slots = _slot_count(slot_count)
+    slots = _slot_count(slot_count, maximum=LEGACY_VAULT_MAX_SLOTS)
     order = VaultOrder(
         shop_id=int(shop_id),
         owner_user_id=int(owner_user_id),
@@ -444,13 +484,14 @@ def activate_vault_order_from_pipeline_credit(
             "vault_order_id": int(existing.id),
         }
 
-    slots = _slot_count(slot_count)
+    slots = _slot_count(slot_count, maximum=VAULT_RELEASED_PILOT_POSITIONS)
     expire_vault_blocks(db, shop_id=int(shop_id))
     blocks = ensure_vault_blocks(db, shop_id=int(shop_id))
     candidates = [
         block
         for block in blocks
-        if _safe_str(block.state, "inactive") in {"inactive", "expired"}
+        if int(block.slot_number) <= VAULT_RELEASED_PILOT_POSITIONS
+        and _safe_str(block.state, "inactive") in {"inactive", "expired"}
     ]
     if len(candidates) < slots:
         raise ValueError(
@@ -545,6 +586,54 @@ def find_vault_block_for_product(db: Session, *, product_id: int) -> Optional[Va
         .filter(VaultBlock.product_id == int(product_id))
         .first()
     )
+
+
+def vault_media_replacement_obligations(
+    db: Session,
+    *,
+    product_id: int,
+    now: Optional[datetime] = None,
+) -> list[str]:
+    """Return active customer-rights signals that block destructive replacement."""
+
+    current = _to_aware(now) or _now_utc()
+    reasons: list[str] = []
+    terminal_trade_states = {
+        "cancelled", "canceled", "closed", "completed", "expired", "released", "withdrawn"
+    }
+    resolved_dispute_states = {"", "none", "closed", "resolved", "withdrawn"}
+    for trade in (
+        db.query(ProtectedTradeRecord)
+        .filter(ProtectedTradeRecord.product_id == int(product_id))
+        .all()
+    ):
+        expires_at = _to_aware(getattr(trade, "expires_at", None))
+        if expires_at is not None and expires_at <= current:
+            continue
+        trade_status = _safe_str(getattr(trade, "status", None)).lower()
+        dispute_status = _safe_str(getattr(trade, "dispute_status", None)).lower()
+        if trade_status not in terminal_trade_states or dispute_status not in resolved_dispute_states:
+            reasons.append("protected_trade")
+            break
+
+    for link in (
+        db.query(VaultAccessLink)
+        .filter(
+            VaultAccessLink.product_id == int(product_id),
+            VaultAccessLink.status == "active",
+            VaultAccessLink.revoked_at.is_(None),
+        )
+        .all()
+    ):
+        expires_at = _to_aware(getattr(link, "expires_at", None))
+        if expires_at is not None and expires_at <= current:
+            continue
+        max_views = getattr(link, "max_views", None)
+        if max_views is not None and int(getattr(link, "views_used", 0) or 0) >= int(max_views):
+            continue
+        reasons.append("active_access_link")
+        break
+    return reasons
 
 
 def attach_product_to_vault_block(
@@ -715,6 +804,7 @@ def vault_block_out(db: Session, block: VaultBlock) -> Dict[str, Any]:
     return {
         "id": int(block.id),
         "shop_id": int(block.shop_id),
+        "container_id": int(block.container_id) if getattr(block, "container_id", None) is not None else None,
         "slot_number": int(block.slot_number),
         "state": str(block.state),
         "current_order_id": int(block.current_order_id) if block.current_order_id is not None else None,
@@ -741,6 +831,7 @@ def vault_status_for_shop(db: Session, *, shop_id: int, owner_user_id: int) -> D
     expire_vault_blocks(db, shop_id=int(shop_id))
     sync_legacy_entitlements_to_blocks(db, shop_id=int(shop_id), owner_user_id=int(owner_user_id))
 
+    container = ensure_vault_container(db, shop_id=int(shop_id))
     blocks = ensure_vault_blocks(db, shop_id=int(shop_id))
     orders = (
         db.query(VaultOrder)
@@ -767,7 +858,13 @@ def vault_status_for_shop(db: Session, *, shop_id: int, owner_user_id: int) -> D
     return {
         "ok": True,
         "shop_id": int(shop_id),
+        "container_id": int(container.id),
+        "container_count": 1,
+        "position_count": len(blocks),
         "max_slots": MAX_VAULT_SLOTS,
+        "designed_positions": MAX_VAULT_SLOTS,
+        "released_pilot_positions": VAULT_RELEASED_PILOT_POSITIONS,
+        "locked_positions": list(range(VAULT_RELEASED_PILOT_POSITIONS + 1, MAX_VAULT_SLOTS + 1)),
         "active_paid_slots": len(active_blocks),
         "private_offers_count": len(private_offers),
         "active_links_count": len(active_links),

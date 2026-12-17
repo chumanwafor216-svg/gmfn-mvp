@@ -205,7 +205,11 @@ type PipelineCreditQuote = {
   expires_at?: string | null;
 };
 
-const VAULT_SLOT_LIMIT = 2;
+const VAULT_SLOT_LIMIT = 5;
+const VAULT_RELEASED_PILOT_POSITIONS = 1;
+const VAULT_MAX_VIDEO_SOURCE_BYTES = 200 * 1024 * 1024;
+const VAULT_MAX_VIDEO_OUTPUT_BYTES = 100 * 1024 * 1024;
+const VAULT_MAX_VIDEO_SECONDS = 600;
 const VAULT_PAYMENT_DUE_DAYS = 7;
 const VAULT_LINK_DEFAULT_HOURS = 72;
 const VAULT_SLOT_STORAGE_PREFIX = "gmfn.vaultControl.slotMap.v1";
@@ -1161,7 +1165,9 @@ export default function VaultControlPage() {
     return activeSlots;
   }, [vaultPayments, vaultStatus]);
   const confirmedVaultSlots = activeVaultSlotNumbers.size;
-  const availableVaultSlots = Math.max(0, VAULT_SLOT_LIMIT - confirmedVaultSlots);
+  const availableVaultSlots = activeVaultSlotNumbers.has(1)
+    ? 0
+    : VAULT_RELEASED_PILOT_POSITIONS;
 
   const latestVaultPayment = vaultPayments[0] || null;
   useEffect(() => {
@@ -1285,10 +1291,10 @@ export default function VaultControlPage() {
           : "Create the private link";
   const vaultNextStepDetail = vaultGuidedPanel === "activation"
     ? pipelinePilotWaived
-      ? "Choose one or two spaces. Continue free, then add your offer."
-      : "Choose one or two spaces, then review the exact credit cost."
+      ? "Open the released pilot position. Continue free, then add your offer."
+      : "Open the released pilot position, then review the exact credit cost."
     : vaultGuidedPanel === "payment"
-      ? "Review the exact debit and balance, agree, then let GSN unlock the selected spaces."
+      ? "Review the exact debit and balance, agree, then let GSN unlock the pilot position."
       : vaultGuidedPanel === "blocks"
         ? "Choose an active space and add the offer that invited customers should see."
         : selectedBlockHasUsableLink
@@ -1320,7 +1326,10 @@ export default function VaultControlPage() {
   const activeVaultPaymentAmount = firstTruthy(activeVaultPayment?.amount);
   const activeVaultPaymentCurrency = firstTruthy(activeVaultPayment?.currency, "GBP");
   const activeVaultPaymentDueAt = firstTruthy(activeVaultPayment?.due_at);
-  const selectedVaultSlotCount = Math.min(VAULT_SLOT_LIMIT, Math.max(1, Number(paymentSlots || 1)));
+  const selectedVaultSlotCount = Math.min(
+    VAULT_RELEASED_PILOT_POSITIONS,
+    Math.max(1, Number(paymentSlots || 1))
+  );
   const selectedVaultCreditCost = vaultCreditPriceConfigured
     ? (vaultUnitCreditCost * selectedVaultSlotCount).toFixed(2)
     : "";
@@ -1329,7 +1338,7 @@ export default function VaultControlPage() {
     : "Pipeline Credit price not configured";
   const selectedVaultBundleText =
     vaultCreditPriceConfigured
-      ? `The active operator version charges ${Number(vaultUnitCreditCost).toFixed(2)} Pipeline Credits per ${firstTruthy(vaultCreditService?.unit_label, "block")} for ${Number(vaultCreditService?.duration_days || 30)} days.`
+      ? `The active operator version charges ${Number(vaultUnitCreditCost).toFixed(2)} Pipeline Credits for the released Vault position for ${Number(vaultCreditService?.duration_days || 30)} days.`
       : "The GSN operator has left this price vacant. Vault cannot take credits until a version is configured in Command Centre.";
   const settlementMissingText = settlementValue(vaultSettlement, "missing_field_text") || "Payment setup is not ready for this region yet.";
   const vaultPaymentRegionCode = settlementValue(vaultSettlement, "region_code").toLowerCase();
@@ -1625,8 +1634,9 @@ export default function VaultControlPage() {
     try {
       setPreparingVideo(true);
       const prepared = await prepareSpotlightVideoFile(file, {
-        maxBytes: SPOTLIGHT_MAX_VIDEO_BYTES,
-        maxDurationSeconds: SPOTLIGHT_PILOT_MAX_VIDEO_SECONDS,
+        maxBytes: VAULT_MAX_VIDEO_OUTPUT_BYTES,
+        maxSourceBytes: VAULT_MAX_VIDEO_SOURCE_BYTES,
+        maxDurationSeconds: VAULT_MAX_VIDEO_SECONDS,
       });
       if (videoPrepJobRef.current !== job) return;
       setSelectedVideoFile(prepared.file);
@@ -1666,7 +1676,10 @@ export default function VaultControlPage() {
       showNotice("error", vaultFeatureOffText);
       return;
     }
-    const firstNewSlot = [1, 2].find((slotNumber) => !activeVaultSlotNumbers.has(slotNumber)) || 1;
+    const firstNewSlot = Array.from(
+      { length: VAULT_RELEASED_PILOT_POSITIONS },
+      (_, index) => index + 1
+    ).find((slotNumber) => !activeVaultSlotNumbers.has(slotNumber)) || 1;
     setSpendingPipelineCredits(true);
     try {
       const result = await spendPipelineCreditServiceQuote({
@@ -1722,7 +1735,10 @@ export default function VaultControlPage() {
       showNotice("error", vaultFeatureOffText);
       return;
     }
-    const safeQuantity = Math.min(VAULT_SLOT_LIMIT, Math.max(1, Number(quantityTotal || 1)));
+    const safeQuantity = Math.min(
+      VAULT_RELEASED_PILOT_POSITIONS,
+      Math.max(1, Number(quantityTotal || 1))
+    );
     if (availableVaultSlots <= 0 || safeQuantity > availableVaultSlots) {
       showNotice("info", `Vault has ${availableVaultSlots} available space${availableVaultSlots === 1 ? "" : "s"} right now.`);
       return;
@@ -1834,7 +1850,7 @@ export default function VaultControlPage() {
       return;
     }
     if (!firstTruthy(productName)) {
-      setFormNotice({ tone: "error", text: "Add the block name first." });
+      setFormNotice({ tone: "error", text: "Add the position name first." });
       return;
     }
     if (!firstTruthy(productPrice)) {
@@ -1864,7 +1880,8 @@ export default function VaultControlPage() {
           videoDurationSeconds,
           null,
           null,
-          videoSound
+          videoSound,
+          "vault"
         );
         if (!mountedRef.current) return;
       }
@@ -1877,7 +1894,7 @@ export default function VaultControlPage() {
         } else if (nextVideoUrl) {
           nextImageUrl = nextVideoUrl;
         } else {
-          setFormNotice({ tone: "error", text: "Add a picture or a short video for this Vault block." });
+          setFormNotice({ tone: "error", text: "Add a picture or a short video for this Vault position." });
           setSavingProduct(false);
           return;
         }
@@ -1921,10 +1938,10 @@ export default function VaultControlPage() {
       resetProductForm();
       setEditorOpen(false);
       setOpenVaultPanels((prev) => ({ ...prev, blocks: false, link: true }));
-      showNotice("success", nextVideoUrl ? "Vault block saved with video." : "Vault block saved.");
+      showNotice("success", nextVideoUrl ? "Vault position saved with video." : "Vault position saved.");
     } catch (err: any) {
       if (!mountedRef.current) return;
-      const text = safeStr(err?.message) || "Vault block could not be saved.";
+      const text = safeStr(err?.message) || "Vault position could not be saved.";
       setFormNotice({ tone: "error", text });
       showNotice("error", text);
     } finally {
@@ -2279,7 +2296,7 @@ export default function VaultControlPage() {
               aria-label="Spaces to activate"
               style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}
             >
-              {[1, 2].map((slot) => {
+              {Array.from({ length: VAULT_RELEASED_PILOT_POSITIONS }, (_, index) => index + 1).map((slot) => {
                 const selected = Number(paymentSlots) === slot;
                 const unavailable = slot > availableVaultSlots;
                 return (
@@ -2297,9 +2314,9 @@ export default function VaultControlPage() {
                     style={{ ...slotChoiceButton(selected, isCompact), opacity: unavailable ? 0.48 : 1 }}
                     debugId={`vault-control.payment-slot.${slot}`}
                   >
-                    <span>{slot}</span>
+                    <span>Position {slot}</span>
                     <span style={{ fontSize: 11, fontWeight: 900, opacity: 0.9 }}>
-                      {unavailable ? "not available" : `space${slot === 1 ? "" : "s"}`}
+                      {unavailable ? "not available" : "pilot release"}
                     </span>
                   </StableButton>
                 );

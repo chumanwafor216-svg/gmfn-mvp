@@ -26,10 +26,14 @@ from app.services.marketplace_media_quality_service import (
     MAX_NORMALIZED_VIDEO_BYTES,
     MAX_GSN_NATURAL_FINISH_BYTES,
     MAX_SOURCE_VIDEO_BYTES,
+    VAULT_MAX_NORMALIZED_VIDEO_BYTES,
+    VAULT_MAX_SOURCE_VIDEO_BYTES,
+    VAULT_MAX_VIDEO_DURATION_SECONDS,
     MAX_VIDEO_ASPECT_RATIO,
     MAX_VIDEO_DURATION_SECONDS as QUALITY_MAX_VIDEO_DURATION_SECONDS,
     MIN_VIDEO_FPS,
     MIN_VIDEO_SHORT_EDGE,
+    SPOTLIGHT_MAX_NORMALIZED_VIDEO_BYTES,
     SPOTLIGHT_MAX_VIDEO_DURATION_SECONDS,
     SPOTLIGHT_MIN_VIDEO_FPS,
     SPOTLIGHT_MIN_VIDEO_SHORT_EDGE,
@@ -842,7 +846,7 @@ async def upload_marketplace_video(
 
     selected_sound_mode = str(sound_mode or "").strip().lower() or None
     selected_delivery_profile = str(delivery_profile or "marketplace").strip().lower()
-    if selected_delivery_profile not in {"marketplace", "spotlight"}:
+    if selected_delivery_profile not in {"marketplace", "spotlight", "vault"}:
         raise HTTPException(status_code=400, detail="Unknown media delivery profile.")
     sound_ext = _safe_ext(sound_file.filename) if sound_file is not None else ""
     if sound_file is not None:
@@ -926,10 +930,15 @@ async def upload_marketplace_video(
     filepath = _video_upload_dir() / filename
 
     try:
+        source_size_limit = (
+            VAULT_MAX_SOURCE_VIDEO_BYTES
+            if selected_delivery_profile == "vault"
+            else MAX_SOURCE_VIDEO_BYTES
+        )
         source_size_bytes = await _write_limited_upload(
             file,
             input_path,
-            MAX_SOURCE_VIDEO_BYTES,
+            source_size_limit,
         )
         if source_size_bytes <= 0:
             raise HTTPException(status_code=400, detail="Video file is empty.")
@@ -972,7 +981,23 @@ async def upload_marketplace_video(
                     "maximum_public_seconds": int(
                         SPOTLIGHT_MAX_VIDEO_DURATION_SECONDS
                         if selected_delivery_profile == "spotlight"
+                        else VAULT_MAX_VIDEO_DURATION_SECONDS
+                        if selected_delivery_profile == "vault"
                         else MAX_VIDEO_DURATION_SECONDS
+                    ),
+                    "maximum_source_bytes": int(
+                        VAULT_MAX_SOURCE_VIDEO_BYTES
+                        if selected_delivery_profile == "vault"
+                        else MAX_SOURCE_VIDEO_BYTES
+                    ),
+                    "maximum_output_bytes": int(
+                        VAULT_MAX_NORMALIZED_VIDEO_BYTES
+                        if selected_delivery_profile == "vault"
+                        else (
+                            SPOTLIGHT_MAX_NORMALIZED_VIDEO_BYTES
+                            if selected_delivery_profile == "spotlight"
+                            else MAX_NORMALIZED_VIDEO_BYTES
+                        )
                     ),
                     "output_format": "MP4",
                 },
@@ -992,13 +1017,28 @@ async def upload_marketplace_video(
         "content_type": "video/mp4",
         "size_bytes": int(normalized.size_bytes),
         "source_size_bytes": source_size_bytes,
-        "max_source_bytes": MAX_SOURCE_VIDEO_BYTES,
+        "max_source_bytes": (
+            VAULT_MAX_SOURCE_VIDEO_BYTES
+            if selected_delivery_profile == "vault"
+            else MAX_SOURCE_VIDEO_BYTES
+        ),
         "duration_seconds": normalized.output.duration_seconds,
         "source_duration_seconds": normalized.source.duration_seconds,
         "max_video_seconds": (
             SPOTLIGHT_MAX_VIDEO_DURATION_SECONDS
             if selected_delivery_profile == "spotlight"
+            else VAULT_MAX_VIDEO_DURATION_SECONDS
+            if selected_delivery_profile == "vault"
             else MAX_VIDEO_DURATION_SECONDS
+        ),
+        "max_output_bytes": (
+            VAULT_MAX_NORMALIZED_VIDEO_BYTES
+            if selected_delivery_profile == "vault"
+            else (
+                SPOTLIGHT_MAX_NORMALIZED_VIDEO_BYTES
+                if selected_delivery_profile == "spotlight"
+                else MAX_NORMALIZED_VIDEO_BYTES
+            )
         ),
         "delivery_profile": selected_delivery_profile,
         "trimmed": normalized.trimmed,

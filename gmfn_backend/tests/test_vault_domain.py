@@ -8,23 +8,83 @@ from sqlalchemy import text
 
 from app.core.auth import get_current_user
 from app.db.database import engine
+from app.db.database import SessionLocal
 from app.db.models import (
     CommunityDomain,
     CommunityDomainPolicy,
     FeatureEntitlement,
     MarketplaceProduct,
     MarketplaceShop,
+    ProtectedTradeRecord,
     VaultAccessLink,
     VaultAccessLog,
     VaultBlock,
+    VaultContainer,
     VaultOrder,
     VaultPrivateOffer,
 )
 from app.main import app
+from app.services.vault_domain_service import vault_media_replacement_obligations
 
 
 def _future(days: int = 30) -> datetime:
     return datetime.now(timezone.utc) + timedelta(days=days)
+
+
+def test_vault_media_replacement_uses_existing_access_and_trade_obligations():
+    _seed_vault_owner(entitlement_quantity=1)
+    _seed_private_vault_product()
+
+    with SessionLocal() as db:
+        assert vault_media_replacement_obligations(db, product_id=1) == []
+        db.add(VaultAccessLink(
+            shop_id=1,
+            product_id=1,
+            block_id=1,
+            owner_user_id=1,
+            token="vault-replacement-active-link",
+            status="active",
+            expires_at=_future(),
+        ))
+        db.commit()
+        assert vault_media_replacement_obligations(db, product_id=1) == ["active_access_link"]
+
+        link = db.query(VaultAccessLink).filter(VaultAccessLink.product_id == 1).one()
+        link.max_views = 1
+        link.views_used = 1
+        db.commit()
+        assert vault_media_replacement_obligations(db, product_id=1) == []
+
+        link.max_views = None
+        link.views_used = 0
+        link.revoked_at = datetime.now(timezone.utc)
+        db.commit()
+        assert vault_media_replacement_obligations(db, product_id=1) == []
+
+        link.revoked_at = None
+        link.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        db.add(ProtectedTradeRecord(
+            trade_code="VAULT-REPLACEMENT-TRADE",
+            clan_id=1,
+            creator_user_id=1,
+            seller_user_id=1,
+            buyer_user_id=1,
+            shop_id=1,
+            product_id=1,
+            status="awaiting_buyer_acceptance",
+            payment_status="not_started",
+            release_status="not_requested",
+            receipt_status="not_confirmed",
+            dispute_status="none",
+        ))
+        db.commit()
+        assert vault_media_replacement_obligations(db, product_id=1) == ["protected_trade"]
+
+        trade = db.query(ProtectedTradeRecord).filter(ProtectedTradeRecord.product_id == 1).one()
+        trade.status = "closed"
+        trade.closed_at = datetime.now(timezone.utc)
+        db.commit()
+        assert vault_media_replacement_obligations(db, product_id=1) == []
 
 
 def _ensure_vault_tables() -> None:
@@ -34,6 +94,7 @@ def _ensure_vault_tables() -> None:
     MarketplaceProduct.__table__.create(bind=engine, checkfirst=True)
     FeatureEntitlement.__table__.create(bind=engine, checkfirst=True)
     VaultOrder.__table__.create(bind=engine, checkfirst=True)
+    VaultContainer.__table__.create(bind=engine, checkfirst=True)
     VaultBlock.__table__.create(bind=engine, checkfirst=True)
     VaultPrivateOffer.__table__.create(bind=engine, checkfirst=True)
     VaultAccessLink.__table__.create(bind=engine, checkfirst=True)
@@ -256,12 +317,19 @@ def test_vault_status_creates_blocks_and_syncs_legacy_entitlement(
     body = res.json()
     assert body["ok"] is True
     assert body["shop_id"] == 1
-    assert body["max_slots"] == 2
+    assert body["container_count"] == 1
+    assert body["position_count"] == 5
+    assert body["container_id"] > 0
+    assert body["max_slots"] == 5
+    assert body["designed_positions"] == 5
+    assert body["released_pilot_positions"] == 1
+    assert body["locked_positions"] == [2, 3, 4, 5]
     assert body["active_paid_slots"] == 2
-    assert len(body["blocks"]) == 2
-    assert [block["slot_number"] for block in body["blocks"]] == [1, 2]
+    assert len(body["blocks"]) == 5
+    assert [block["slot_number"] for block in body["blocks"]] == [1, 2, 3, 4, 5]
     assert [block["state"] for block in body["blocks"][:2]] == ["active", "active"]
-    assert body["blocks"][2:] == []
+    assert [block["state"] for block in body["blocks"][2:]] == ["inactive", "inactive", "inactive"]
+    assert {block["container_id"] for block in body["blocks"]} == {body["container_id"]}
 
 
 def test_vault_access_link_requires_and_returns_one_active_block_scope(

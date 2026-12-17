@@ -22,14 +22,14 @@ const mediaFrameSource = readFileSync(join(frontendRoot, mediaFrameFile), "utf8"
 const findings = [];
 
 const expectedSourceActions = {
-  PrimaryButton: 6,
+  PrimaryButton: 7,
   SecondaryButton: 8,
   SubtleButton: 3,
   StableButton: 4,
   StableCtaLink: 0,
-  total: 21,
+  total: 22,
 };
-const expectedNativeFieldCount = 7;
+const expectedNativeFieldCount = 8;
 const expectedFileInputActionRoots = 2;
 const expectedMediaFrameInvocations = 2;
 const expectedSharedMediaAudioActionTemplates = 1;
@@ -329,13 +329,13 @@ if (mediaFrameInvocationCount !== expectedMediaFrameInvocations) {
 }
 
 assertVaultContains(
-  /role="radiogroup"[\s\S]*?\[1, 2\]\.map\(\(slot\)[\s\S]*?role="radio"[\s\S]*?debugId=\{`vault-control\.payment-slot\.\$\{slot\}`\}/,
-  "Vault Control payment slot chooser must keep one audited radiogroup action family for slots 1-2."
+  /role="radiogroup"[\s\S]*?VAULT_RELEASED_PILOT_POSITIONS[\s\S]*?role="radio"[\s\S]*?debugId=\{`vault-control\.payment-slot\.\$\{slot\}`\}/,
+  "Vault Control payment slot chooser must keep one audited radiogroup action family for the released pilot position."
 );
 
 assertVaultContains(
   /vaultInnerSlots\.map\(\(item, index\)[\s\S]*?const slotNumber = index \+ 1[\s\S]*?debugId=\{`vault-control\.block-slot\.\$\{slotNumber\}\.select`\}/,
-  "Vault Control private block chooser must keep one audited action family for block slots 1-2."
+  "Vault Control private block chooser must keep one audited action family for the five designed positions."
 );
 
 assertVaultContains(

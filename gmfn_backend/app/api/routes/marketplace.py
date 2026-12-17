@@ -119,6 +119,7 @@ from app.services.vault_domain_service import (
     expire_vault_blocks,
     find_vault_block_for_product,
     sync_legacy_entitlements_to_blocks,
+    vault_media_replacement_obligations,
 )
 from app.services.spotlight_presentation_service import (
     SPOTLIGHT_PRESENTATION_MAX_ITEMS_PER_WINDOW,
@@ -181,6 +182,8 @@ MARKETPLACE_LISTING_REVIEW_PANEL_HASH = "marketplace-listing-review-panel"
 
 
 FREE_COMMUNITY_PRODUCT_SLOTS = 12
+SHOP_PILOT_RELEASED_PRODUCT_SLOTS = 1
+SHOP_PILOT_SHOP_IDS_ENV = "GSN_SHOP_PILOT_SHOP_IDS"
 MAX_EXTRA_PUBLIC_SHOP_BLOCKS = 0
 
 TOTAL_DISTRIBUTION_SLOTS = 10
@@ -4231,7 +4234,22 @@ def _shop_public_product_slots_total(
     *,
     shop: Optional[MarketplaceShop],
 ) -> int:
+    configured_ids = {
+        value.strip()
+        for value in os.getenv(SHOP_PILOT_SHOP_IDS_ENV, "").split(",")
+        if value.strip().isdigit()
+    }
+    if shop is not None and str(int(shop.id)) in configured_ids:
+        return SHOP_PILOT_RELEASED_PRODUCT_SLOTS
     return FREE_COMMUNITY_PRODUCT_SLOTS
+
+
+def _shop_public_product_slots_free(
+    db: Session,
+    *,
+    shop: Optional[MarketplaceShop],
+) -> int:
+    return min(FREE_COMMUNITY_PRODUCT_SLOTS, _shop_public_product_slots_total(db, shop=shop))
 
 
 def _public_product_capacity_allows_write(
@@ -4304,7 +4322,7 @@ class MarketplaceProductCreateIn(BaseModel):
         "not_requested", "pending_approval", "approved", "reverted"
     ] = "not_requested"
     visibility_mode: Optional[str] = Field(default=VISIBILITY_COMMUNITY, max_length=32)
-    vault_slot_number: Optional[int] = Field(default=None, ge=1, le=2)
+    vault_slot_number: Optional[int] = Field(default=None, ge=1, le=5)
     taxonomy_concept_public_ids: Optional[list[str]] = Field(default=None, max_length=12)
 
 
@@ -4324,7 +4342,7 @@ class MarketplaceProductUpdateIn(BaseModel):
         Literal["not_requested", "pending_approval", "approved", "reverted"]
     ] = None
     visibility_mode: Optional[str] = Field(default=None, max_length=32)
-    vault_slot_number: Optional[int] = Field(default=None, ge=1, le=2)
+    vault_slot_number: Optional[int] = Field(default=None, ge=1, le=5)
     clear_image: Optional[bool] = False
     remove_image: Optional[bool] = False
     delete_image: Optional[bool] = False
@@ -4568,7 +4586,7 @@ def _shop_out(
         "listing_review_due_at": listing_review_due_at,
         "listing_review_status": "review_scheduled" if listing_review_due_at else "not_required",
         "listing_expiry_enforced": bool(governance_policy.get("listing_expiry_enforced")),
-        "shop_product_slots_free": FREE_COMMUNITY_PRODUCT_SLOTS,
+        "shop_product_slots_free": _shop_public_product_slots_free(db, shop=shop),
         "shop_product_slots_extra": max(0, public_slots_total - FREE_COMMUNITY_PRODUCT_SLOTS),
         "shop_product_slots_total": public_slots_total,
         "follower_count": follower_count,
@@ -4770,7 +4788,7 @@ def _product_out(
         "distribution_slots_reserved_for_origin_spotlight": ORIGIN_SPOTLIGHT_RESERVED_SLOTS,
         "reposts_used": repost_count,
         "distribution_slots_remaining": remaining_slots,
-        "shop_product_slots_free": FREE_COMMUNITY_PRODUCT_SLOTS,
+        "shop_product_slots_free": _shop_public_product_slots_free(db, shop=shop),
         "shop_product_slots_extra": max(0, public_slots_total - FREE_COMMUNITY_PRODUCT_SLOTS),
         "shop_product_slots_total": public_slots_total,
         **shop_voice_payload(
@@ -7574,6 +7592,13 @@ def update_marketplace_product(
     previous_public_block_number = _public_product_block_number(
         getattr(product, "description", None)
     )
+    current_visibility = _safe_str(
+        getattr(product, "visibility_mode", None),
+        VISIBILITY_COMMUNITY,
+    )
+    target_visibility = current_visibility
+    if "visibility_mode" in provided and payload.visibility_mode is not None:
+        target_visibility = _resolve_visibility_mode(payload.visibility_mode)
 
     target_shop_id = int(product.shop_id)
     if "shop_id" in provided and payload.shop_id is not None and int(payload.shop_id) != int(product.shop_id):
@@ -7704,16 +7729,25 @@ def update_marketplace_product(
         new_video = _safe_str(payload.video_url) or None
         if getattr(product, "video_url", None) != new_video:
             new_video = _require_verified_marketplace_video(new_video)
+            if current_visibility == VISIBILITY_VAULT and target_visibility == VISIBILITY_VAULT:
+                obligations = vault_media_replacement_obligations(
+                    db,
+                    product_id=int(product.id),
+                )
+                if obligations:
+                    raise HTTPException(
+                        status_code=409,
+                        detail={
+                            "code": "vault_media_replacement_protected",
+                            "message": (
+                                "This Vault video has active customer access or an unresolved protected trade. "
+                                "Wait for the obligation to expire or use an approved rights-preserving replacement."
+                            ),
+                            "obligations": obligations,
+                        },
+                    )
             setattr(product, "video_url", new_video)
             changed = True
-
-    current_visibility = _safe_str(
-        getattr(product, "visibility_mode", None),
-        VISIBILITY_COMMUNITY,
-    )
-    target_visibility = current_visibility
-    if "visibility_mode" in provided and payload.visibility_mode is not None:
-        target_visibility = _resolve_visibility_mode(payload.visibility_mode)
 
     current_active = bool(getattr(product, "is_active", True))
     soft_remove_requested = (

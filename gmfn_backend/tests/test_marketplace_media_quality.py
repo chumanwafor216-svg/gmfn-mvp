@@ -25,6 +25,9 @@ from app.services.marketplace_media_quality_service import (
     MAX_VIDEO_DURATION_SECONDS,
     MIN_VIDEO_FPS,
     MIN_VIDEO_SHORT_EDGE,
+    VAULT_MAX_NORMALIZED_VIDEO_BYTES,
+    VAULT_MAX_SOURCE_VIDEO_BYTES,
+    VAULT_MAX_VIDEO_DURATION_SECONDS,
     SHOP_REEL_BRAND_SEGMENT_SECONDS,
     SPOTLIGHT_MAX_VIDEO_LONG_EDGE,
     SPOTLIGHT_MIN_VIDEO_SHORT_EDGE,
@@ -264,6 +267,24 @@ def test_quality_gate_accepts_reported_570x1280_spotlight_portrait(tmp_path: Pat
     assert result.source.height == 1280
     assert result.output.short_edge >= SPOTLIGHT_MIN_VIDEO_SHORT_EDGE
     assert result.output.long_edge <= SPOTLIGHT_MAX_VIDEO_LONG_EDGE
+
+
+def test_vault_profile_accepts_compliant_video_without_transcoding(tmp_path: Path):
+    source = _make_video(
+        tmp_path / "vault-compliant.mp4",
+        size="1280x720",
+        seconds=2,
+        with_audio=True,
+    )
+    output = tmp_path / "vault-compliant-output.mp4"
+
+    result = normalize_marketplace_video(source, output, delivery_profile="vault")
+
+    assert result.visual_preparation == "vault_passthrough"
+    assert output.read_bytes() == source.read_bytes()
+    assert result.size_bytes <= VAULT_MAX_NORMALIZED_VIDEO_BYTES
+    assert VAULT_MAX_SOURCE_VIDEO_BYTES == 200 * 1024 * 1024
+    assert VAULT_MAX_VIDEO_DURATION_SECONDS == 600.0
 
 
 def test_quality_gate_rejects_extra_wide_video(tmp_path: Path):

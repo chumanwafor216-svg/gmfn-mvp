@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import time
 from io import BytesIO
@@ -27,6 +28,8 @@ MIN_VIDEO_DURATION_SECONDS = 1.0
 MAX_VIDEO_ASPECT_RATIO = 2.4
 MAX_VIDEO_DURATION_SECONDS = 10.0
 MAX_VIDEO_LONG_EDGE = 1280
+VAULT_MAX_VIDEO_DURATION_SECONDS = 600.0
+VAULT_MAX_VIDEO_LONG_EDGE = 1280
 SPOTLIGHT_MIN_VIDEO_SHORT_EDGE = 540
 SPOTLIGHT_MIN_VIDEO_FPS = 24.0
 SPOTLIGHT_MAX_VIDEO_DURATION_SECONDS = 12.0
@@ -37,8 +40,11 @@ SPOTLIGHT_MAX_NORMALIZED_VIDEO_BYTES = 20 * 1024 * 1024
 # or encoded size; GSN then keeps and normalises only the opening public clip.
 MAX_SOURCE_VIDEO_BYTES = 100 * 1024 * 1024
 MAX_NORMALIZED_VIDEO_BYTES = 15 * 1024 * 1024
+VAULT_MAX_SOURCE_VIDEO_BYTES = 200 * 1024 * 1024
+VAULT_MAX_NORMALIZED_VIDEO_BYTES = 100 * 1024 * 1024
 MAX_GSN_NATURAL_FINISH_BYTES = 4 * 1024 * 1024
 VIDEO_PROCESS_TIMEOUT_SECONDS = 50
+VAULT_VIDEO_PROCESS_TIMEOUT_SECONDS = 600
 # The production API currently runs inside a 512 MiB Render instance. FFmpeg
 # otherwise sizes its decoder, filter, and encoder thread pools from the host
 # CPU count, which can create a short but fatal memory spike even for a useful
@@ -66,7 +72,11 @@ def _runtime_memory_logging_enabled() -> bool:
     }
 
 
-def _run_video_process(command: list[str]) -> subprocess.CompletedProcess[str]:
+def _run_video_process(
+    command: list[str],
+    *,
+    timeout_seconds: float = VIDEO_PROCESS_TIMEOUT_SECONDS,
+) -> subprocess.CompletedProcess[str]:
     """Run FFmpeg with a bounded timeout and capture its peak direct-child RSS."""
 
     started = time.monotonic()
@@ -80,13 +90,13 @@ def _run_video_process(command: list[str]) -> subprocess.CompletedProcess[str]:
     try:
         while True:
             elapsed = time.monotonic() - started
-            remaining = VIDEO_PROCESS_TIMEOUT_SECONDS - elapsed
+            remaining = float(timeout_seconds) - elapsed
             if remaining <= 0:
                 process.kill()
                 stdout, stderr = process.communicate()
                 raise subprocess.TimeoutExpired(
                     command,
-                    VIDEO_PROCESS_TIMEOUT_SECONDS,
+                    float(timeout_seconds),
                     output=stdout,
                     stderr=stderr,
                 )
@@ -777,6 +787,57 @@ def _source_has_audio(ffmpeg_exe: str, source_path: Path) -> bool:
     return bool(re.search(r"Stream #[^\r\n]+Audio:", probe.stderr or "", re.IGNORECASE))
 
 
+def _vault_passthrough_shape_is_eligible(
+    source_path: Path,
+    inspection: VideoInspection,
+    *,
+    maximum_duration_seconds: float,
+    maximum_long_edge: int,
+    minimum_fps: float,
+) -> bool:
+    return bool(
+        source_path.suffix.lower() == ".mp4"
+        and inspection.codec == "h264"
+        and inspection.long_edge <= maximum_long_edge
+        and inspection.fps >= minimum_fps
+        and inspection.fps <= 30.0
+        and inspection.duration_seconds >= MIN_VIDEO_DURATION_SECONDS
+        and inspection.duration_seconds <= maximum_duration_seconds + 0.05
+    )
+
+
+def _validate_vault_passthrough_source(
+    ffmpeg_exe: str,
+    source_path: Path,
+    *,
+    timeout_seconds: float,
+) -> None:
+    """Decode-check a compatible source without encoding it."""
+
+    try:
+        completed = subprocess.run(
+            [
+                ffmpeg_exe, "-hide_banner", "-nostdin", "-v", "error",
+                "-threads", str(FFMPEG_THREAD_LIMIT), "-i", str(source_path),
+                "-map", "0:v:0", "-map", "0:a:0?", "-f", "null", os.devnull,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=timeout_seconds,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise MediaQualityError(
+            "video_passthrough_validation_failed",
+            "GSN could not validate this Vault video without processing it.",
+        ) from exc
+    if completed.returncode != 0:
+        raise MediaQualityError(
+            "video_passthrough_validation_failed",
+            "GSN could not validate this Vault video without processing it.",
+        )
+
+
 def _normalized_dimensions(
     inspection: VideoInspection,
     *,
@@ -848,12 +909,13 @@ def normalize_marketplace_video(
     input_path = Path(source_path)
     destination = Path(output_path)
     selected_delivery_profile = str(delivery_profile or 'marketplace').strip().lower()
-    if selected_delivery_profile not in {'marketplace', 'spotlight'}:
+    if selected_delivery_profile not in {'marketplace', 'spotlight', 'vault'}:
         raise MediaQualityError(
             'video_delivery_profile_invalid',
             'Choose a supported GSN media delivery profile.',
         )
     is_spotlight_delivery = selected_delivery_profile == 'spotlight'
+    is_vault_delivery = selected_delivery_profile == 'vault'
     minimum_short_edge = (
         SPOTLIGHT_MIN_VIDEO_SHORT_EDGE if is_spotlight_delivery else MIN_VIDEO_SHORT_EDGE
     )
@@ -861,10 +923,21 @@ def normalize_marketplace_video(
     maximum_duration_seconds = (
         SPOTLIGHT_MAX_VIDEO_DURATION_SECONDS
         if is_spotlight_delivery
+        else VAULT_MAX_VIDEO_DURATION_SECONDS
+        if is_vault_delivery
         else MAX_VIDEO_DURATION_SECONDS
     )
     maximum_long_edge = (
-        SPOTLIGHT_MAX_VIDEO_LONG_EDGE if is_spotlight_delivery else MAX_VIDEO_LONG_EDGE
+        SPOTLIGHT_MAX_VIDEO_LONG_EDGE
+        if is_spotlight_delivery
+        else VAULT_MAX_VIDEO_LONG_EDGE
+        if is_vault_delivery
+        else MAX_VIDEO_LONG_EDGE
+    )
+    process_timeout_seconds = (
+        VAULT_VIDEO_PROCESS_TIMEOUT_SECONDS
+        if is_vault_delivery
+        else VIDEO_PROCESS_TIMEOUT_SECONDS
     )
     # Some otherwise playable phone/social-video containers expose a usable
     # picture stream but report zero source duration or frame rate to the
@@ -921,6 +994,48 @@ def normalize_marketplace_video(
     )
     if finish_profile is not None and finish_seconds not in {5, 10}:
         raise MediaQualityError('video_finish_duration_invalid', 'Choose a 5-second or 10-second GSN finish.')
+
+    if (
+        is_vault_delivery
+        and finish_profile is None
+        and added_sound_path is None
+        and _vault_passthrough_shape_is_eligible(
+            input_path,
+            inspection,
+            maximum_duration_seconds=maximum_duration_seconds,
+            maximum_long_edge=maximum_long_edge,
+            minimum_fps=minimum_fps,
+        )
+    ):
+        _validate_vault_passthrough_source(
+            ffmpeg_exe,
+            input_path,
+            timeout_seconds=process_timeout_seconds,
+        )
+        shutil.copyfile(input_path, destination)
+        output_size = destination.stat().st_size
+        if output_size <= 0 or output_size > VAULT_MAX_NORMALIZED_VIDEO_BYTES:
+            destination.unlink(missing_ok=True)
+            raise MediaQualityError(
+                "video_output_too_large",
+                "The prepared Vault video is still too large. Use a shorter or less complex recording.",
+            )
+        output_inspection = inspect_video(
+            destination,
+            min_short_edge=minimum_short_edge,
+            min_fps=minimum_fps,
+        )
+        return NormalizedVideo(
+            source=inspection,
+            output=output_inspection,
+            source_had_audio=has_audio,
+            trimmed=False,
+            kept_seconds=output_inspection.duration_seconds,
+            size_bytes=output_size,
+            visual_preparation="vault_passthrough",
+            output_has_audio=has_audio,
+        )
+
     branding_path: Path | None = None
     branding_seconds = 0.0
     content_seconds = float(finish_seconds)
@@ -1083,13 +1198,16 @@ def normalize_marketplace_video(
 
     try:
         if _runtime_memory_logging_enabled():
-            completed = _run_video_process(command)
+            completed = _run_video_process(
+                command,
+                timeout_seconds=process_timeout_seconds,
+            )
         else:
             completed = subprocess.run(
                 command,
                 capture_output=True,
                 text=True,
-                timeout=VIDEO_PROCESS_TIMEOUT_SECONDS,
+                timeout=process_timeout_seconds,
                 check=False,
             )
     except subprocess.TimeoutExpired as exc:
@@ -1117,6 +1235,8 @@ def normalize_marketplace_video(
         if finish_profile is not None
         else SPOTLIGHT_MAX_NORMALIZED_VIDEO_BYTES
         if is_spotlight_delivery
+        else VAULT_MAX_NORMALIZED_VIDEO_BYTES
+        if is_vault_delivery
         else MAX_NORMALIZED_VIDEO_BYTES
     )
     if output_size <= 0 or output_size > output_limit:

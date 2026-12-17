@@ -252,12 +252,12 @@ def test_vault_quote_spend_atomically_debits_and_unlocks_blocks(
         assert conn.execute(text("SELECT COUNT(*) FROM pipeline_credit_accounts")).scalar_one() == 0
 
     _fund_customer("50.00")
-    quoted = _quote(client, quantity=2, key="vault-two-block-quote")
+    quoted = _quote(client, quantity=1, key="vault-pilot-position-quote")
     assert quoted.status_code == 201, quoted.text
     quote = quoted.json()["quote"]
-    assert quote["total_credit_cost"] == "20.00"
+    assert quote["total_credit_cost"] == "10.00"
     assert quote["balance"] == "50.00"
-    assert quote["resulting_balance"] == "30.00"
+    assert quote["resulting_balance"] == "40.00"
     assert quote["has_sufficient_balance"] is True
 
     spent = client.post(
@@ -270,9 +270,9 @@ def test_vault_quote_spend_atomically_debits_and_unlocks_blocks(
     assert spent.status_code == 201, spent.text
     spend = spent.json()["spend"]
     assert spend["status"] == "completed"
-    assert spend["total_credit_cost"] == "20.00"
-    assert spend["balance"] == "30.00"
-    assert spend["result"]["activated"] == 2
+    assert spend["total_credit_cost"] == "10.00"
+    assert spend["balance"] == "40.00"
+    assert spend["result"]["activated"] == 1
 
     replay = client.post(
         "/pipeline-credits/service-spends",
@@ -296,13 +296,13 @@ def test_vault_quote_spend_atomically_debits_and_unlocks_blocks(
         ).mappings().one()
         assert account["account_purpose"] == "customer_service"
         assert account["currency"] == "PC"
-        assert Decimal(str(account["balance"])) == Decimal("30.00")
+        assert Decimal(str(account["balance"])) == Decimal("40.00")
         assert conn.execute(
             text("SELECT COUNT(*) FROM pipeline_credit_ledger_entries WHERE entry_type = 'debit'")
         ).scalar_one() == 1
         assert conn.execute(
             text("SELECT COUNT(*) FROM vault_blocks WHERE state = 'active'")
-        ).scalar_one() == 2
+        ).scalar_one() == 1
         order = conn.execute(
             text("SELECT payment_method, currency, status FROM vault_orders")
         ).mappings().one()
@@ -320,7 +320,7 @@ def test_vault_quote_spend_atomically_debits_and_unlocks_blocks(
                 """
             )
         ).mappings().one()
-        assert entitlement["quantity_total"] == 2
+        assert entitlement["quantity_total"] == 1
         assert entitlement["status"] == "active"
 
 

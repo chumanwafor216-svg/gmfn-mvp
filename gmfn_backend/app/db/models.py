@@ -5373,6 +5373,36 @@ class VaultOrder(Base):
     )
 
 
+class VaultContainer(Base):
+    __tablename__ = "vault_containers"
+
+    __table_args__ = (
+        UniqueConstraint("shop_id", name="uq_vault_containers_shop_v1"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    shop_id: Mapped[int] = mapped_column(
+        ForeignKey("marketplace_shops.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    designed_positions: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=5, server_default="5"
+    )
+    released_pilot_positions: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1"
+    )
+    state: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="active", server_default="active", index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
 class VaultBlock(Base):
     __tablename__ = "vault_blocks"
 
@@ -5386,6 +5416,11 @@ class VaultBlock(Base):
     shop_id: Mapped[int] = mapped_column(
         ForeignKey("marketplace_shops.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
+    )
+    container_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("vault_containers.id", ondelete="SET NULL"),
+        nullable=True,
         index=True,
     )
     slot_number: Mapped[int] = mapped_column(Integer, nullable=False)
