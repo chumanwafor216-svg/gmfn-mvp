@@ -20,6 +20,8 @@ SHOP_VOICE_PARENT_CONSTRAINT = "ck_shop_voice_parent_kind_v1"
 VAULT_BLOCK_TABLE = "vault_blocks"
 VAULT_CONTAINER_TABLE = "vault_containers"
 VAULT_WELCOME_TABLE = "marketplace_shops"
+VAULT_RESOURCE_TABLE = "vault_educational_resources"
+MARKETPLACE_REQUEST_TABLE = "marketplace_requests"
 
 
 def _quoted_role(role: str) -> str:
@@ -582,6 +584,85 @@ def drop_vault_welcome_message() -> None:
                 sa.text(
                     "ALTER TABLE public.marketplace_shops "
                     "DROP COLUMN IF EXISTS vault_welcome_message"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
+def prepare_vault_contextual_resources() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(connection, owner_role, table_name=VAULT_BLOCK_TABLE)
+            connection.execute(
+                sa.text(
+                    """
+                    CREATE TABLE IF NOT EXISTS public.vault_educational_resources (
+                        id SERIAL PRIMARY KEY,
+                        block_id INTEGER NOT NULL REFERENCES public.vault_blocks(id) ON DELETE CASCADE,
+                        shop_id INTEGER NOT NULL REFERENCES public.marketplace_shops(id) ON DELETE CASCADE,
+                        owner_user_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+                        title VARCHAR(180) NOT NULL,
+                        description TEXT,
+                        resource_kind VARCHAR(24) NOT NULL,
+                        access_mode VARCHAR(24) NOT NULL DEFAULT 'protected',
+                        status VARCHAR(24) NOT NULL DEFAULT 'published',
+                        external_url TEXT,
+                        storage_ref TEXT,
+                        original_filename VARCHAR(255),
+                        mime_type VARCHAR(120),
+                        byte_size INTEGER,
+                        allow_download BOOLEAN NOT NULL DEFAULT FALSE,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                    """
+                )
+            )
+            for statement in (
+                "CREATE INDEX IF NOT EXISTS ix_vault_educational_resources_id ON public.vault_educational_resources (id)",
+                "CREATE INDEX IF NOT EXISTS ix_vault_resources_block_status ON public.vault_educational_resources (block_id, status)",
+                "CREATE INDEX IF NOT EXISTS ix_vault_resources_shop_status ON public.vault_educational_resources (shop_id, status)",
+                "CREATE INDEX IF NOT EXISTS ix_vault_educational_resources_owner_user_id ON public.vault_educational_resources (owner_user_id)",
+                "CREATE INDEX IF NOT EXISTS ix_vault_educational_resources_resource_kind ON public.vault_educational_resources (resource_kind)",
+                "CREATE INDEX IF NOT EXISTS ix_vault_educational_resources_status ON public.vault_educational_resources (status)",
+                "CREATE INDEX IF NOT EXISTS ix_vault_educational_resources_created_at ON public.vault_educational_resources (created_at)",
+            ):
+                connection.execute(sa.text(statement))
+            _verify_owner_connection(connection, owner_role, table_name=VAULT_RESOURCE_TABLE)
+            _grant_application_access(
+                connection,
+                VAULT_RESOURCE_TABLE,
+                "vault_educational_resources_id_seq",
+            )
+    finally:
+        engine.dispose()
+
+
+def drop_vault_contextual_resources() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(connection, owner_role, table_name=VAULT_RESOURCE_TABLE)
+            connection.execute(sa.text("DROP TABLE IF EXISTS public.vault_educational_resources"))
+    finally:
+        engine.dispose()
+
+
+def prepare_vault_discussion_scope(migration_role: str) -> None:
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", migration_role):
+        raise RuntimeError("Vault discussion migration role is invalid")
+    if migration_role == application_role():
+        raise RuntimeError("Vault discussion scope requires a distinct migration role")
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(connection, owner_role, table_name=VAULT_BLOCK_TABLE)
+            connection.execute(
+                sa.text(
+                    "GRANT REFERENCES ON TABLE public.vault_blocks TO "
+                    f"{_quoted_role(migration_role)}"
                 )
             )
     finally:

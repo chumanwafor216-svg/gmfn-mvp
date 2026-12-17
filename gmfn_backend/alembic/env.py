@@ -30,6 +30,8 @@ from app.alembic_guest_owner import (
     prepare_product_media_lineage,
     prepare_vault_logical_container,
     prepare_vault_welcome_message,
+    prepare_vault_contextual_resources,
+    prepare_vault_discussion_scope,
     prepare_vault_shop_voice_parent_kind,
     prepare_taxonomy_parent_references,
 )
@@ -63,6 +65,8 @@ OWNER_MEDIATED_VAULT_REVISIONS = frozenset(
     {
         "20261217_vault_logical_container",
         "20261217_vault_welcome_message",
+        "20261217_vault_contextual_resources",
+        "20261217_vault_discussion_scope",
     }
 )
 
@@ -118,6 +122,12 @@ def _run_migration_preflight(connection) -> None:
             prepare_vault_logical_container()
         if "20261217_vault_welcome_message" in pending_revisions:
             prepare_vault_welcome_message()
+        if "20261217_vault_contextual_resources" in pending_revisions:
+            prepare_vault_contextual_resources()
+        if "20261217_vault_discussion_scope" in pending_revisions:
+            prepare_vault_discussion_scope(
+                migration_role=preflight["current_user"],
+            )
 
 
 def run_migrations_offline() -> None:

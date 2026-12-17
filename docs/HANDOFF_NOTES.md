@@ -10349,3 +10349,17 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
   remains failed on the stale contracts from the pre-correction commit; a new exact-commit CI
   run is required for the follow-up correction. No Render deployment or production migration
   was attempted.
+
+## 2026-12-17 - Vault contextual migration ownership correction
+
+- Fresh exact CI `50171803968` confirmed the head-contract correction and all ordinary tests, the
+  Vault PostgreSQL rehearsal, and twelve concurrency tests, but the ASP-01 role-separated
+  rehearsal failed when `gsn_migrator` attempted to create the contextual-resource table with a
+  foreign key to `gmfn`-owned `vault_blocks` (`psycopg.errors.InsufficientPrivilege`).
+- Reused the established owner-mediated Alembic path: contextual resources are created and
+  granted through the existing `gmfn` owner helper, while the discussion-scope migration receives
+  only the required REFERENCES privilege before applying its own `marketplace_requests` change.
+  No permissions were bypassed, and no production database was modified.
+- Local focused validation now passes `34 passed`, including migration-contract, Vault domain,
+  R2, logical-container, and rollback tests. A new exact-commit CI run is required before the
+  candidate can be returned for deployment approval.

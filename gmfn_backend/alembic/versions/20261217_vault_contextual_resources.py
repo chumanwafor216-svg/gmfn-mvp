@@ -3,6 +3,9 @@
 from alembic import op
 import sqlalchemy as sa
 
+from app.alembic_execution import migration_preflight_enabled
+from app.alembic_guest_owner import drop_vault_contextual_resources
+
 
 revision = "20261217_vault_contextual_resources"
 down_revision = "20261217_vault_welcome_message"
@@ -11,6 +14,9 @@ depends_on = None
 
 
 def upgrade() -> None:
+    bind = op.get_bind()
+    if bind.dialect.name == "postgresql" and migration_preflight_enabled():
+        return
     op.create_table(
         "vault_educational_resources",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -41,6 +47,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    bind = op.get_bind()
+    if bind.dialect.name == "postgresql" and migration_preflight_enabled():
+        drop_vault_contextual_resources()
+        return
     op.drop_index("ix_vault_educational_resources_created_at", table_name="vault_educational_resources")
     op.drop_index("ix_vault_educational_resources_status", table_name="vault_educational_resources")
     op.drop_index("ix_vault_educational_resources_resource_kind", table_name="vault_educational_resources")

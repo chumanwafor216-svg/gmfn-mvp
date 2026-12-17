@@ -7,7 +7,6 @@ Revises: 20261217_vault_contextual_resources
 from alembic import op
 import sqlalchemy as sa
 
-
 revision = "20261217_vault_discussion_scope"
 down_revision = "20261217_vault_contextual_resources"
 branch_labels = None
