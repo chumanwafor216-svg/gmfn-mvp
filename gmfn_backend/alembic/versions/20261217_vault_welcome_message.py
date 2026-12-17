@@ -3,6 +3,9 @@
 from alembic import op
 import sqlalchemy as sa
 
+from app.alembic_execution import migration_preflight_enabled
+from app.alembic_guest_owner import drop_vault_welcome_message
+
 
 revision = "20261217_vault_welcome_message"
 down_revision = "20261217_digital_appreciation"
@@ -12,6 +15,8 @@ depends_on = None
 
 def upgrade() -> None:
     bind = op.get_bind()
+    if bind.dialect.name == "postgresql" and migration_preflight_enabled():
+        return
     inspector = sa.inspect(bind)
     columns = {column["name"] for column in inspector.get_columns("marketplace_shops")}
     if "vault_welcome_message" not in columns:
@@ -23,6 +28,9 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     bind = op.get_bind()
+    if bind.dialect.name == "postgresql" and migration_preflight_enabled():
+        drop_vault_welcome_message()
+        return
     inspector = sa.inspect(bind)
     columns = {column["name"] for column in inspector.get_columns("marketplace_shops")}
     if "vault_welcome_message" in columns:

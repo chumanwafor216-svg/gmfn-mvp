@@ -166,9 +166,19 @@ def test_vault_migration_uses_existing_owner_mediated_render_path():
     ).read_text(encoding="utf-8")
 
     assert "prepare_vault_logical_container" in env_contents
+    assert "prepare_vault_welcome_message" in env_contents
     assert "OWNER_MEDIATED_VAULT_REVISIONS" in env_contents
     assert "migration_preflight_enabled()" in migration_contents
     assert "drop_vault_logical_container" in migration_contents
+    welcome_migration_contents = (
+        repository_root
+        / "gmfn_backend"
+        / "alembic"
+        / "versions"
+        / "20261217_vault_welcome_message.py"
+    ).read_text(encoding="utf-8")
+    assert "migration_preflight_enabled()" in welcome_migration_contents
+    assert "drop_vault_welcome_message" in welcome_migration_contents
     assert "_verify_owner_connection" in owner_contents
     assert "table_name=VAULT_BLOCK_TABLE" in owner_contents
     assert "ALTER TABLE public.vault_blocks" in owner_contents

@@ -19,6 +19,7 @@ PRODUCT_MEDIA_COLUMNS = (
 SHOP_VOICE_PARENT_CONSTRAINT = "ck_shop_voice_parent_kind_v1"
 VAULT_BLOCK_TABLE = "vault_blocks"
 VAULT_CONTAINER_TABLE = "vault_containers"
+VAULT_WELCOME_TABLE = "marketplace_shops"
 
 
 def _quoted_role(role: str) -> str:
@@ -544,6 +545,44 @@ def drop_vault_logical_container() -> None:
             )
             connection.execute(
                 sa.text("DROP TABLE IF EXISTS public.vault_containers")
+            )
+    finally:
+        engine.dispose()
+
+
+def prepare_vault_welcome_message() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name=VAULT_WELCOME_TABLE,
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.marketplace_shops "
+                    "ADD COLUMN IF NOT EXISTS vault_welcome_message TEXT"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
+def drop_vault_welcome_message() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name=VAULT_WELCOME_TABLE,
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.marketplace_shops "
+                    "DROP COLUMN IF EXISTS vault_welcome_message"
+                )
             )
     finally:
         engine.dispose()
