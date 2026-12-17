@@ -5459,6 +5459,55 @@ class VaultBlock(Base):
     )
 
 
+class VaultEducationalResource(Base):
+    __tablename__ = "vault_educational_resources"
+
+    __table_args__ = (
+        Index("ix_vault_resources_block_status", "block_id", "status"),
+        Index("ix_vault_resources_shop_status", "shop_id", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    block_id: Mapped[int] = mapped_column(
+        ForeignKey("vault_blocks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    shop_id: Mapped[int] = mapped_column(
+        ForeignKey("marketplace_shops.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    owner_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    resource_kind: Mapped[str] = mapped_column(String(24), nullable=False, index=True)
+    access_mode: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="protected", server_default="protected"
+    )
+    status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="published", server_default="published", index=True
+    )
+    external_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    storage_ref: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    original_filename: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    mime_type: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    byte_size: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    allow_download: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="0"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
 class VaultPrivateOffer(Base):
     __tablename__ = "vault_private_offers"
 
@@ -5733,6 +5782,11 @@ class MarketplaceRequest(Base):
     )
     direct_recipient_user_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    vault_block_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("vault_blocks.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )

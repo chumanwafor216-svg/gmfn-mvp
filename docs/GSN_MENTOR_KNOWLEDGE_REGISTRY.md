@@ -658,3 +658,23 @@ The registry is ready for runtime implementation only when:
 6. A future build-time or server-side generator is still desirable if this registry is to populate the public adapter automatically while keeping internal documents outside the browser.
 7. A complete native video-call, recording, transcript, decision and CRM-style follow-up workflow is not verified live.
 8. The internal capability register still needs a single structured source that records layer, components, status, permissions, route, evidence, privacy and public exposure for every entry.
+
+### Vault contextual integration truth - 2026-12-17
+
+The protected Vault visitor surface currently supports a zero-cost Like through
+the Vault reaction contract, authenticated Shop following when the existing
+visibility policy permits it, and private-link sharing only when the link allows
+resharing. Comment and Ask Creator are not yet a verified Vault workflow. The
+Community Meeting Pack remains community-member/admin scoped, and no native
+video-call, Zoom or Microsoft Teams integration is verified. Supplementary
+Vault attachment delivery and paid-resource rights are not yet connected.
+
+### Vault contextual integration correction - 2026-12-17
+
+The protected Vault journey now supports Comment and Ask Creator through the existing
+owner-targeted direct conversation contract. Owners can arrange an external meeting
+through the existing Meeting Pack without native GSN streaming. Free and protected
+supplementary educational resources use the contextual Vault resource contract and
+protected R2 delivery. Paid resource sales, cash gifting, provider synchronisation and
+production operational acceptance remain disabled or unverified; Mentor must not describe
+those as live capabilities.

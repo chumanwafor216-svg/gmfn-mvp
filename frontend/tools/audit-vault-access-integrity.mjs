@@ -9,6 +9,9 @@ const files = {
   api: "src/lib/api.ts",
   access: "src/pages/ShopAccessPage.tsx",
   control: "src/pages/VaultControlPage.tsx",
+  engagement: "src/components/VaultEngagementBar.tsx",
+  context: "src/components/VaultContextPanel.tsx",
+  ownerContext: "src/components/VaultOwnerContextPanel.tsx",
 };
 const source = Object.fromEntries(
   Object.entries(files).map(([key, file]) => [
@@ -114,6 +117,61 @@ assertNotContains(
   "access",
   /whatsapp|wa\.me/i,
   "Vault purchase recovery must not divert to WhatsApp"
+);
+assertContains(
+  "engagement",
+  /recordDigitalVaultReaction[\s\S]*reaction_code: "like"/,
+  "Vault Like must reuse the protected zero-cost Vault reaction contract"
+);
+assertContains(
+  "engagement",
+  /getMarketplaceShopFollowStatus[\s\S]*followMarketplaceShop[\s\S]*unfollowMarketplaceShop/,
+  "Vault Follow must reuse the existing shop-follow permission contract"
+);
+assertContains(
+  "engagement",
+  /allowReshare[\s\S]*navigator\.share|navigator\.share[\s\S]*allowReshare/,
+  "Vault sharing must remain gated by the access link reshare policy"
+);
+assertContains(
+  "access",
+  /<VaultEngagementBar[\s\S]*allowReshare=\{view\?\.policy\?\.allow_reshare === true\}/,
+  "Vault access must pass the backend reshare policy to contextual engagement controls"
+);
+assertContains(
+  "context",
+  /createVaultCreatorConversation[\s\S]*action[\s\S]*client_request_id/,
+  "Vault Comment and Ask Creator must use the contextual protected conversation API"
+);
+assertContains(
+  "context",
+  /listVaultComments[\s\S]*Learning discussion/,
+  "Vault shared learning comments must be loaded separately from private Ask Creator messages"
+);
+assertContains(
+  "api",
+  /export async function listVaultComments[\s\S]*\/comments/,
+  "Vault comments must have an explicit protected context read API"
+);
+assertContains(
+  "context",
+  /listVaultEducationalResources[\s\S]*access_mode/,
+  "Vault visitors must receive resource metadata through the protected context API"
+);
+assertContains(
+  "ownerContext",
+  /publishVaultEducationalResource[\s\S]*createVaultExternalMeeting/,
+  "Vault owner management must reuse the resource and external meeting contracts"
+);
+assertContains(
+  "ownerContext",
+  /Paid material sales remain disabled/,
+  "Unvalidated educational-resource charging must remain disabled"
+);
+assertContains(
+  "access",
+  /<VaultContextPanel[\s\S]*token=\{token\}/,
+  "Vault visitors must receive the contextual learning panel"
 );
 assertContains(
   "control",

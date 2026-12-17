@@ -166,3 +166,55 @@ work is meant to prevent.
 | VAULT-CORR-010 | The existing one-position pilot route is connected to the Pipeline Credit quote/spend infrastructure, but the client still required a displayed price and the server did not explicitly lock pilot quantity above one. | Corrected in code and verified by tests: the pilot path presents no customer payment step, charges `0.00`, creates no debit, and rejects pilot quantity above the released position. Operator service-version configuration remains required; no price or global activation was invented. |
 
 Engine reconciliation: no new engine added; existing Shop description, shop-voice, Vault access, Pipeline Credit, media and appreciation services were reused without conflating their content. A minimal nullable field and owner-scoped route were added to the existing Shop model because the approved written Vault message had no persisted contract; no parallel messaging engine was introduced. No engine was retired in code; obsolete two-block concepts were retired from active presentation only, with historical records and rights preserved. Classification: corrected = VAULT-CORR-001/002/003/004/009/010; verified = protected voice isolation, local media/access safeguards and focused audits; outstanding = live R2/provider evidence, operator pilot configuration, broad unrelated audit failures and physical acceptance; deliberately deferred = production deployment, charging, settlement and real-money gifting.
+
+## Vault live-teaching and attachment integration audit — 2026-12-17
+
+This section records investigation evidence only. It does not activate a provider,
+change commercial policy, or extend the current release candidate.
+
+| ID | Finding | Classification | Evidence / required decision |
+|---|---|---|---|
+| VAULT-LIVE-001 | The existing Community Meeting Pack is operational for community-admin meeting reminders, responses, attendance sessions, summaries, notifications and TrustEvent follow-up. It consumes `community_meeting_pack` entitlement units and sends WhatsApp as an external handoff. | Outstanding contextual connection | `community_meeting_service.py` and `community_meetings.py` require community membership/admin authority. No Vault-creator context, provider selector, Zoom integration, Microsoft Teams integration, or synchronized live-call engine was found. A contextual permission/entitlement adaptation is required before `Plus → Arrange live teaching` can be approved. |
+| VAULT-LIVE-002 | Existing meeting records do not represent a native or synchronized live video session. | Verified boundary | Current evidence explicitly records `whatsapp_linked_out` and `whatsapp_not_built_in`. Do not describe an external meeting link as embedded teaching infrastructure. |
+| VAULT-LIVE-003 | Free reactions and practice-only premium appreciation are connected to Vault access-token ownership; Gift Account and practice reconciliation endpoints exist. | Verified | `digital_appreciation.py` resolves the creator from the protected Vault token, keeps free reactions separate, and keeps cash redemption disabled. No live-money activation is authorised. |
+| VAULT-LIVE-004 | Shop following and owner sharing exist, but Vault-context Follow, Comment and Ask Creator are not surfaced as one connected visitor journey. Public guest messages and Marketplace enquiry/DemandBox routes exist independently. | Outstanding contextual connection | Reuse shop-follow, public guest-message, Marketplace enquiry and DemandBox routes only after defining the Vault access boundary and creator target. Do not accept arbitrary client-supplied recipients or expose protected content. |
+| VAULT-LIVE-005 | Attachments exist in separate contexts: DemandBox media/audio, Community Notice document/video/link/voice, Support Case attachments, and Shop voice attachments. | Partially implemented; not Vault-connected | No generic Vault supplementary-material attachment contract currently connects documents, spreadsheets, templates, links or paid delivery to Vault sessions. Reuse the existing protected media/access, Protected Sales, agreement, entitlement and delivery infrastructure; do not create a second attachment marketplace. |
+| VAULT-LIVE-006 | Purchased-right preservation is implemented for current Vault media/access paths, but supplementary attachment purchase/download rights are not yet represented in a Vault context. | Outstanding commercial-rights connection | Any future attachment connection must preserve purchased access after hosting expiry or replacement and must enforce creator distribution responsibility. This requires a scoped design and tests before implementation. |
+| VAULT-LIVE-007 | No duplicate Vault, meeting, attachment, payment or streaming engine was added or found necessary by this audit. | Verified architecture direction | Retain the existing Vault, Community Meeting Pack, DemandBox, Shop Voice, Protected Sales, entitlement and Digital Appreciation engines. Consolidate through contextual adapters only after approval. |
+
+### Release consequence
+
+The validated Vault candidate remains unchanged at its prior SHA. These findings do
+not authorise promotion or deployment. Physical owner/visitor acceptance of the
+existing Vault remains possible only after the previously identified R2 and pilot
+configuration gates pass; live teaching, Vault attachments, provider selection and
+Vault-context comments/following/Ask Creator remain outstanding rather than being
+silently represented as complete.
+
+## Vault contextual integration package - 2026-12-17
+
+| ID | Evidence | Classification | Current result |
+|---|---|---|---|
+| VAULT-CONTEXT-001 | `ShopAccessPage` receives an active protected Vault token and scoped shop/product identifiers. | Corrected, locally verified | Added `VaultEngagementBar`: Like reuses the Vault free-reaction endpoint with `0.00` credit cost and a session idempotency guard; Follow reuses the existing authenticated Shop follower API; Share is shown only when the returned access policy allows reshare. |
+| VAULT-CONTEXT-002 | Existing public guest messaging requires a `MarketplacePublicDiscoveryPublication`; existing product likes reject `vault_private`; no Vault comment or creator-target contract exists. | Outstanding | Comment and Ask Creator remain unsurfaced rather than being miswired to a public enquiry or protected purchase request. A Vault-context adapter requires an approved target and permission contract. |
+| VAULT-CONTEXT-003 | Community Meeting Pack routes require community membership and admin authority; service records external WhatsApp handoff and explicitly does not provide built-in video. | Outstanding | No individual Vault-creator meeting path or verified Zoom/Teams integration was added. No community-admin privilege is granted to creators. |
+| VAULT-CONTEXT-004 | Attachments exist in DemandBox, Community Notice, Support Case and Shop Voice contexts, but no generic Vault supplementary-material contract exists. | Outstanding | No duplicate attachment or digital-products engine was added. Paid/free Vault resource delivery remains deferred pending contextual permission, entitlement and rights-preservation design. |
+| VAULT-CONTEXT-005 | Frontend TypeScript/Vite build, Vault access integrity audit and whitespace check pass on the corrected worktree. | Verified locally | Build transformed `378` modules. This does not prove live R2, Render deployment, physical-phone acceptance or production provider configuration. |
+
+Engine reconciliation: one existing Vault engine, one existing Shop-follow engine,
+one existing free-reaction engine, one existing Community Meeting Pack and the
+existing attachment contexts were retained. No new backend engine, provider,
+charging path or settlement path was introduced.
+
+### Contextual integration correction - 2026-12-17
+
+The preceding `VAULT-CONTEXT-002` through `VAULT-CONTEXT-004` entries describe the
+pre-implementation state. Comment and Ask Creator are now locally connected through
+owner-derived protected Direct Chat records; Vault-owner meetings adapt the existing
+Meeting Pack/TrustEvent service for validated external links; and free/protected
+resources use the existing protected R2 and signed delivery path. Native streaming,
+provider synchronisation, automatic follower discovery and paid Protected Sales linkage
+remain absent or deliberately disabled. `VAULT-CONTEXT-005` is locally verified by
+focused backend/frontend checks, while live provider and physical acceptance remain
+outstanding. No duplicate messaging, attachment, meeting, payment, streaming or
+settlement engine was introduced.

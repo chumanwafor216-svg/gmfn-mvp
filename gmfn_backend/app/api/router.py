@@ -83,6 +83,7 @@ from app.api.routes.share_preview import router as share_preview_router
 from app.api.routes.social_publication import router as social_publication_router
 from app.api.routes.vault import router as vault_router
 from app.api.routes.vault_access import router as vault_access_router
+from app.api.routes.vault_context import router as vault_context_router
 
 # =========================
 # Admin
@@ -210,6 +211,7 @@ api_router.include_router(share_preview_router)
 api_router.include_router(social_publication_router)
 api_router.include_router(vault_router)
 api_router.include_router(vault_access_router)
+api_router.include_router(vault_context_router)
 
 # ADMIN
 api_router.include_router(admin_router)

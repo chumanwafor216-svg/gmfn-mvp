@@ -10274,3 +10274,62 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 ## 2026-12-17 - Vault ownership rehearsal alignment
 - Exact candidate CI initially reproduced the production ownership contract correctly in the application path but exposed that the ASP-01 role rehearsal fixture left `vault_blocks` owned by `gsn_migrator`; the fixture now explicitly transfers that existing table to `gmfn` before the owner-mediated Vault migration.
 - This is test-environment alignment only. The owner check remains fail-closed, and no production database or permissions were changed.
+
+## 2026-12-17 - Vault contextual integration package
+
+- On candidate worktree `codex/vault-stage3-origin-main-20261217`, derived from `a64941c8ca3795f6cd98156f598ad2cf2bb1da22`, the protected Vault visitor page now reuses existing zero-cost Vault reactions for `Like`, existing authenticated Shop following for `Follow shop`, and the Vault link's `allow_reshare` policy for `Share access`.
+- Added `frontend/src/components/VaultEngagementBar.tsx`; wired it into `frontend/src/pages/ShopAccessPage.tsx`; extended `frontend/tools/audit-vault-access-integrity.mjs`. No backend or migration changed. Existing dirty files remain untouched.
+- Validation: `npx tsc -b --pretty false`, `npx vite build` passed (`378` modules), `node tools/audit-vault-access-integrity.mjs` passed, and `git diff --check` passed.
+- Deliberately not claimed: Vault Comment/Ask Creator, individual-creator Community Meeting Pack access, Zoom/Teams integration, generic supplementary Vault attachments, paid resource delivery, live R2 verification, deployment, physical acceptance, or pilot activation. Existing contracts lack a safe Vault context for these without a further approved adapter.
+
+## 2026-12-17 - Vault contextual integration correction package
+
+- Preserved recovery baseline `a64941c8ca3795f6cd98156f598ad2cf2bb1da22` in the isolated
+  candidate worktree. The original dirty workspace and unrelated handoff/storage changes
+  were not edited.
+- Added `gmfn_backend/app/api/routes/vault_context.py`. Comment and Ask Creator derive the
+  recipient from the active Vault owner and reuse `MarketplaceRequest` and
+  `MarketplaceRequestResponse`, with idempotency, notification and rate limiting.
+- Added owner external-meeting organisation through the existing Community Meeting Pack
+  and `TrustEvent` service. Community membership, entitlement and notification checks are
+  preserved; provider links remain external and native streaming is explicitly false.
+- Added `VaultEducationalResource` and migration
+  `20261217_vault_contextual_resources`. Free/protected documents, spreadsheets, templates,
+  images, audio and video use bounded uploads, existing Vault video processing, protected
+  R2 and signed delivery. Paid resource sales are rejected rather than activated.
+- Added visitor and owner panels, API helpers, route registration and the focused migration
+  test. Existing engagement, welcome-message, appreciation, Shop and Spotlight paths remain
+  unchanged.
+- Local validation before the final rate-limit/documentation edits: focused backend Vault,
+  R2 and migration tests `19 passed`; backend compile/import passed; Alembic reported
+  `20261217_vault_contextual_resources` as head; frontend TypeScript/Vite build, Vault
+  integrity audit and diff check passed. Re-run the same checks after the final edits.
+- Remaining truth: live R2/Render upload and playback, physical-phone acceptance, production
+  migration/deployment, automatic follower discovery, native Zoom/Teams synchronisation and
+  paid Protected Sales linkage are not claimed. No commit, push, promotion or deployment
+  was performed by this package.
+
+## 2026-12-17 - Vault contextual discussion and release-gate reconciliation
+
+- Corrected the Vault conversation contract: `Comment` creates a block-scoped shared learning
+  discussion visible only through an active Vault access token, while `Ask Creator` remains a
+  private `general_chat` conversation addressed to the authoritative Vault owner. Idempotency
+  returns the correct result shape for either action, and private questions are excluded from
+  the shared discussion projection.
+- Reused `MarketplaceRequest`, `MarketplaceRequestResponse`, existing notifications and the
+  existing DemandBox response path; no chat or notification engine was added. The new
+  `vault_block_id` migration is Alembic-batch compatible for SQLite rehearsal and PostgreSQL.
+- Existing Shop publication paths notify `ShopFollower` records. Vault meeting scheduling reuses
+  the Community Meeting Pack and its notification service, but does not automatically discover
+  ShopFollower recipients; it currently uses explicit attendees or the meeting pack's existing
+  community-member default. This remains a deliberate integration boundary, not a second
+  notification system.
+- Pilot source contracts still require operator configuration of the existing `vault.slot`
+  service version and `pilot` commercial-control state for a zero-debit waiver; no live operator
+  or production configuration was changed. R2 remains fail-closed behind the existing four
+  Render variables and Pipeline Credit provider-spend gate; live credentials and upload/playback
+  evidence remain unavailable in this workspace.
+- The local Vault migration head is `20261217_vault_discussion_scope`, chained after the existing
+  welcome-message and contextual-resource revisions. Focused Vault tests pass `19 passed`; the
+  frontend build, Vault access audit, repository preflight, and diff check pass. No deployment
+  has been run.

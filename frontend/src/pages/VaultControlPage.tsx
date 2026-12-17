@@ -13,6 +13,7 @@ import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import PrivateVaultEverydayItems from "../components/PrivateVaultEverydayItems";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import CreatorGiftAccountCard from "../components/CreatorGiftAccountCard";
+import VaultOwnerContextPanel from "../components/VaultOwnerContextPanel";
 import {
   createVaultShopAccessLink,
   createPipelineCreditServiceQuote,
@@ -1124,6 +1125,14 @@ export default function VaultControlPage() {
           (!vaultStatus || activeBackendVaultProductIds.has(safeStr(item.id)))
       ),
     [activeBackendVaultProductIds, products, vaultStatus]
+  );
+
+  const activeVaultContextToken = useMemo(
+    () => {
+      const link = vaultLinks.find((item) => isUsableVaultLink(item));
+      return link?.token ? String(link.token) : null;
+    },
+    [vaultLinks]
   );
 
   const vaultPayments = useMemo(
@@ -2357,6 +2366,11 @@ export default function VaultControlPage() {
           </PrimaryButton>
         </div>
       </section>
+
+      <VaultOwnerContextPanel
+        token={activeVaultContextToken}
+        disabled={vaultFeatureOff || loading}
+      />
 
       <section
         data-vault-activation-panel="true"

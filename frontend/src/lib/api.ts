@@ -12598,6 +12598,125 @@ export async function updateVaultWelcomeMessage(
   );
 }
 
+export type VaultEducationalResource = {
+  id: number;
+  title: string;
+  description?: string | null;
+  resource_kind: string;
+  access_mode: "free" | "protected";
+  status: string;
+  original_filename?: string | null;
+  mime_type?: string | null;
+  byte_size?: number | null;
+  allow_download: boolean;
+  delivery_url?: string | null;
+  download_url?: string | null;
+  created_at?: string | null;
+};
+
+export type VaultComment = {
+  id: number;
+  message: string;
+  author_display_name: string;
+  created_at?: string | null;
+  responses: Array<{
+    id: number;
+    message: string;
+    author_display_name: string;
+    created_at?: string | null;
+  }>;
+};
+
+export async function createVaultCreatorConversation(input: {
+  token: string;
+  action: "comment" | "ask_creator";
+  message: string;
+  client_request_id: string;
+}): Promise<{
+  ok: boolean;
+  chat_id?: number;
+  comment_id?: number;
+  response_id?: number | null;
+  reused?: boolean;
+  shared?: boolean;
+}> {
+  return httpJson(
+    `/vault/${encodeURIComponent(vaultSafeStr(input.token))}/creator-conversations`,
+    "POST",
+    {
+      action: input.action,
+      message: input.message,
+      client_request_id: input.client_request_id,
+    },
+  );
+}
+
+export async function listVaultComments(
+  token: string,
+): Promise<{
+  ok: boolean;
+  comments: VaultComment[];
+  visibility: string;
+  private_ask_creator_is_excluded: boolean;
+}> {
+  return httpJson(
+    `/vault/${encodeURIComponent(vaultSafeStr(token))}/comments`,
+    "GET",
+    undefined,
+    { includeAuth: false },
+  );
+}
+
+export async function listVaultEducationalResources(
+  token: string,
+): Promise<{ ok: boolean; resources: VaultEducationalResource[]; paid_sales_enabled: boolean }> {
+  return httpJson(
+    `/vault/${encodeURIComponent(vaultSafeStr(token))}/resources`,
+    "GET",
+    undefined,
+    { includeAuth: false },
+  );
+}
+
+export async function publishVaultEducationalResource(input: {
+  token: string;
+  metadata: {
+    title: string;
+    description?: string;
+    resource_kind: string;
+    access_mode?: "free" | "protected";
+    external_url?: string;
+    allow_download?: boolean;
+  };
+  file?: File | null;
+}): Promise<{ ok: boolean; resource: VaultEducationalResource; paid_sales_enabled: boolean }> {
+  const form = new FormData();
+  form.set("payload_json", JSON.stringify(input.metadata));
+  if (input.file) form.set("file", input.file, input.file.name || "vault-resource");
+  return httpMultipart(
+    `/vault/${encodeURIComponent(vaultSafeStr(input.token))}/resources`,
+    form,
+  );
+}
+
+export async function createVaultExternalMeeting(input: {
+  token: string;
+  title: string;
+  scheduled_at?: string | null;
+  purpose?: string;
+  attendee_user_ids?: number[];
+  provider?: "external_link" | "zoom" | "microsoft_teams";
+  provider_url: string;
+  note?: string;
+}): Promise<any> {
+  const { token, ...body } = input;
+  return httpJson(
+    `/vault/${encodeURIComponent(vaultSafeStr(token))}/meetings`,
+    "POST",
+    body,
+  );
+}
+
 export type DigitalAppreciationEmblem = {
   code: string;
   label: string;

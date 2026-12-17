@@ -97,3 +97,31 @@ Do not expose these internal table names in user-facing copy.
 - Do not claim customer Pipeline Credit acquisition is connected merely because the service-spend balance exists.
 - Do not claim old browser-local slot memory is the source of truth. Backend `vault_blocks.slot_number` is now the cross-device block position.
 - Do not claim a legacy shop-scope Vault link is the final private-block link model.
+
+## Contextual Integration Audit - 2026-12-17
+
+- The protected visitor surface reuses Vault free reactions for a zero-cost `Like`, the existing Shop follower contract for authenticated `Follow shop`, and the private-link `allow_reshare` policy for `Share access`.
+- These controls do not expose private media, accept client-selected recipients, debit credits, or activate settlement. The current worktree is derived from `a64941c8ca3795f6cd98156f598ad2cf2bb1da22` and remains non-production.
+- Comment and Ask Creator are not claimed as connected: the existing guest-message path is tied to public Marketplace enquiries and has no Vault-context target. Live teaching remains community-member/admin scoped, with no verified Zoom or Teams provider adapter. Supplementary Vault attachments and purchased download rights have no generic Vault contract yet.
+
+## Contextual Integration Package - 2026-12-17
+
+For this candidate, the preceding audit sentence records the pre-implementation state.
+The scoped package now provides Comment and Ask Creator through protected Vault-token
+context and the existing `MarketplaceRequest`/`MarketplaceRequestResponse` contract;
+the owner is derived from the authoritative shop and rate limiting remains enabled.
+Owner external-meeting organisation uses the existing Community Meeting Pack and
+`TrustEvent` service with HTTPS provider links, existing membership and entitlement
+checks, and no native streaming or provider synchronisation. Free and protected
+supplementary resources use `vault_educational_resources`, the existing protected
+R2/provider-spend path, bounded uploads and signed delivery. Paid resource sales remain
+disabled. Live R2, Render, production migration, physical-phone acceptance and commercial
+activation remain unverified and unapproved.
+
+The final contextual discussion correction keeps the two customer actions distinct: `Comment`
+is a shared learning discussion scoped to the active Vault block and access token, while `Ask
+Creator` is a private creator conversation. Both reuse the existing Marketplace request and
+response infrastructure; private messages are not included in the shared discussion read path.
+The current local migration head is `20261217_vault_discussion_scope`, after the existing
+welcome-message and contextual-resource revisions. This remains a non-production candidate
+until exact-commit CI, live operator/R2 verification, and founder deployment approval pass.

@@ -5,6 +5,8 @@ import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import SpotlightMediaFrame from "../components/SpotlightMediaFrame";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import VaultAppreciationPanel from "../components/VaultAppreciationPanel";
+import VaultEngagementBar from "../components/VaultEngagementBar";
+import VaultContextPanel from "../components/VaultContextPanel";
 import { StableButton, StableCtaLink } from "../components/StableButton";
 import {
   TrustPaperAuthorityStrip,
@@ -752,6 +754,16 @@ export default function ShopAccessPage() {
             compact
             tone="dark"
             style={{ marginTop: 16 }}
+          />
+          <VaultEngagementBar
+            vaultAccessToken={token}
+            shopId={view?.shop_id}
+            allowReshare={view?.policy?.allow_reshare === true}
+            returnPath={location.pathname + location.search}
+          />
+          <VaultContextPanel
+            token={token}
+            returnPath={location.pathname + location.search}
           />
         </section>
 

@@ -178,3 +178,24 @@ The capability registry and Mentor are ready only when:
   and
 - the full product register remains available internally for maintenance and
   review.
+
+### Vault contextual integration status - 2026-12-17
+
+Reuse status: Vault free reactions, Shop following and protected-link sharing
+are connected through existing contracts on the protected Vault visitor page.
+Partial status: Vault comments, Ask Creator, individual-creator meeting
+organisation and supplementary educational attachments remain unconnected
+because their existing contracts are scoped to public Marketplace enquiries,
+community admins or other attachment contexts. They must not be described as
+live Vault capabilities until contextual permission and customer-rights tests
+exist. No duplicate engine or charging path is authorised.
+
+### Vault contextual correction status - 2026-12-17
+
+For the current non-production candidate, Comment and Ask Creator are connected to the
+existing protected direct-conversation infrastructure with owner-derived recipients.
+Vault owners can schedule an external meeting through the existing Meeting Pack using a
+validated provider link; this does not provide native or synchronized live video. Free and
+protected supplementary resources use existing protected storage and signed delivery.
+Paid resource sales, real-money gifting, provider-native integration and production
+acceptance remain disabled or unverified and must be described accordingly.
