@@ -10333,3 +10333,19 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
   welcome-message and contextual-resource revisions. Focused Vault tests pass `19 passed`; the
   frontend build, Vault access audit, repository preflight, and diff check pass. No deployment
   has been run.
+
+## 2026-12-17 - Vault migration contract correction after exact CI
+
+- Exact candidate `054ce83339ed4f012336a9ba4c0c01de9499e687` published successfully and its
+  Vault PostgreSQL rehearsal plus all twelve concurrency tests passed. Full Backend Tests then
+  exposed stale expected-head contracts: `render.yaml`, Render deployment workflow, PostgreSQL
+  test workflow, and the commerce taxonomy assertion still named
+  `20261217_vault_welcome_message`.
+- The failure was configuration/test drift, not a Vault migration failure. The authoritative
+  chain now ends at `20261217_vault_discussion_scope`; the verified current production baseline
+  remains `20261217_digital_appreciation`. The expected-head references were advanced without
+  changing published migration ancestry or production state.
+- Focused migration-contract validation passes `16 passed`. The exact CI run `50169673391`
+  remains failed on the stale contracts from the pre-correction commit; a new exact-commit CI
+  run is required for the follow-up correction. No Render deployment or production migration
+  was attempted.

@@ -139,13 +139,13 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
     ).group(1)
 
     assert current_revision == "20261217_digital_appreciation"
-    assert expected_head == "20261217_vault_welcome_message"
+    assert expected_head == "20261217_vault_discussion_scope"
     assert workflow_current_revision == current_revision
     assert workflow_expected_head == expected_head
     assert vault_parent == "20261215_product_media_gallery"
     assert appreciation_revision == "20261217_digital_appreciation"
     assert appreciation_parent == vault_revision
-    assert welcome_revision == expected_head
+    assert welcome_revision == "20261217_vault_welcome_message"
     assert welcome_parent == appreciation_revision
 
 
