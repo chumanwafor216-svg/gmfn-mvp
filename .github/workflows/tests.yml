@@ -209,6 +209,7 @@ jobs:
           python -m pytest -q gate3/test_recorded_product_inspection_roles.py
 
       - name: Run Vault PostgreSQL migration rehearsal
+        if: always()
         env:
           VAULT_POSTGRES_TEST_DATABASE_URL: ${{ env.SPOTLIGHT_POSTGRES_TEST_DATABASE_URL }}
         run: |
