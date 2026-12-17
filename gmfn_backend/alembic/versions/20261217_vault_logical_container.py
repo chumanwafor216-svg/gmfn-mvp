@@ -3,6 +3,8 @@
 from alembic import op
 import sqlalchemy as sa
 
+from app.alembic_execution import migration_preflight_enabled
+from app.alembic_guest_owner import drop_vault_logical_container
 
 revision = "20261217_vault_logical_container"
 down_revision = "20261215_product_media_gallery"
@@ -30,6 +32,9 @@ def _has_index(bind, table_name: str, index_name: str) -> bool:
 
 def upgrade() -> None:
     bind = op.get_bind()
+
+    if bind.dialect.name == "postgresql" and migration_preflight_enabled():
+        return
 
     if not _has_table(bind, "vault_containers"):
         op.create_table(
@@ -105,6 +110,10 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     bind = op.get_bind()
+
+    if bind.dialect.name == "postgresql" and migration_preflight_enabled():
+        drop_vault_logical_container()
+        return
     if _has_table(bind, "vault_blocks") and _has_index(bind, "vault_blocks", "ix_vault_blocks_container_id"):
         op.drop_index("ix_vault_blocks_container_id", table_name="vault_blocks")
     if _has_table(bind, "vault_blocks") and _has_column(bind, "vault_blocks", "container_id"):

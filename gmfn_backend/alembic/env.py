@@ -28,6 +28,7 @@ from app.alembic_guest_owner import (
     prepare_guest_messages,
     prepare_guest_notifications,
     prepare_product_media_lineage,
+    prepare_vault_logical_container,
     prepare_vault_shop_voice_parent_kind,
     prepare_taxonomy_parent_references,
 )
@@ -55,6 +56,11 @@ OWNER_MEDIATED_SHOP_REVISIONS = frozenset(
         "20261215_repair_commerce_taxonomy_runtime_access",
         "20261215_shop_vault_voice_introductions",
         "20261215_product_media_gallery",
+    }
+)
+OWNER_MEDIATED_VAULT_REVISIONS = frozenset(
+    {
+        "20261217_vault_logical_container",
     }
 )
 
@@ -106,6 +112,8 @@ def _run_migration_preflight(connection) -> None:
             prepare_product_media_lineage()
         if "20261215_shop_vault_voice_introductions" in pending_revisions:
             prepare_vault_shop_voice_parent_kind()
+        if pending_revisions & OWNER_MEDIATED_VAULT_REVISIONS:
+            prepare_vault_logical_container()
 
 
 def run_migrations_offline() -> None:

@@ -123,6 +123,31 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
     assert appreciation_revision == expected_head
 
 
+def test_vault_migration_uses_existing_owner_mediated_render_path():
+    repository_root = Path(__file__).resolve().parents[2]
+    env_contents = (repository_root / "gmfn_backend" / "alembic" / "env.py").read_text(
+        encoding="utf-8"
+    )
+    migration_contents = (
+        repository_root
+        / "gmfn_backend"
+        / "alembic"
+        / "versions"
+        / "20261217_vault_logical_container.py"
+    ).read_text(encoding="utf-8")
+    owner_contents = (
+        repository_root / "gmfn_backend" / "app" / "alembic_guest_owner.py"
+    ).read_text(encoding="utf-8")
+
+    assert "prepare_vault_logical_container" in env_contents
+    assert "OWNER_MEDIATED_VAULT_REVISIONS" in env_contents
+    assert "migration_preflight_enabled()" in migration_contents
+    assert "drop_vault_logical_container" in migration_contents
+    assert "_verify_owner_connection" in owner_contents
+    assert "table_name=VAULT_BLOCK_TABLE" in owner_contents
+    assert "ALTER TABLE public.vault_blocks" in owner_contents
+
+
 def test_required_migration_mode_enables_database_preflight(monkeypatch):
     monkeypatch.setenv("GSN_MIGRATION_REQUIRED", "1")
     assert migration_preflight_enabled() is True

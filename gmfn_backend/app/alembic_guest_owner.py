@@ -17,6 +17,8 @@ PRODUCT_MEDIA_COLUMNS = (
     "media_enhancement_reverted_at",
 )
 SHOP_VOICE_PARENT_CONSTRAINT = "ck_shop_voice_parent_kind_v1"
+VAULT_BLOCK_TABLE = "vault_blocks"
+VAULT_CONTAINER_TABLE = "vault_containers"
 
 
 def _quoted_role(role: str) -> str:
@@ -411,6 +413,137 @@ def drop_vault_shop_voice_parent_kind() -> None:
                     "CHECK (parent_kind IN "
                     "('shop_welcome', 'shop_update', 'product'))"
                 )
+            )
+    finally:
+        engine.dispose()
+
+
+def prepare_vault_logical_container() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name=VAULT_BLOCK_TABLE,
+            )
+            connection.execute(
+                sa.text(
+                    """
+                    CREATE TABLE IF NOT EXISTS public.vault_containers (
+                        id SERIAL PRIMARY KEY,
+                        shop_id INTEGER NOT NULL REFERENCES
+                            public.marketplace_shops(id) ON DELETE CASCADE,
+                        designed_positions INTEGER NOT NULL DEFAULT 5,
+                        released_pilot_positions INTEGER NOT NULL DEFAULT 1,
+                        state VARCHAR(20) NOT NULL DEFAULT 'active',
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        CONSTRAINT uq_vault_containers_shop_v1 UNIQUE (shop_id)
+                    )
+                    """
+                )
+            )
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name=VAULT_CONTAINER_TABLE,
+            )
+            for statement in (
+                "CREATE INDEX IF NOT EXISTS ix_vault_containers_shop_id "
+                "ON public.vault_containers (shop_id)",
+                "CREATE INDEX IF NOT EXISTS ix_vault_containers_state "
+                "ON public.vault_containers (state)",
+                "CREATE INDEX IF NOT EXISTS ix_vault_containers_created_at "
+                "ON public.vault_containers (created_at)",
+                "ALTER TABLE public.vault_blocks "
+                "ADD COLUMN IF NOT EXISTS container_id INTEGER",
+            ):
+                connection.execute(sa.text(statement))
+            connection.execute(
+                sa.text(
+                    """
+                    DO $$
+                    BEGIN
+                        IF NOT EXISTS (
+                            SELECT 1
+                            FROM pg_constraint
+                            WHERE conname = 'fk_vault_blocks_container_id_vault_containers'
+                              AND conrelid = 'public.vault_blocks'::regclass
+                        ) THEN
+                            ALTER TABLE public.vault_blocks
+                                ADD CONSTRAINT fk_vault_blocks_container_id_vault_containers
+                                FOREIGN KEY (container_id)
+                                REFERENCES public.vault_containers(id)
+                                ON DELETE SET NULL;
+                        END IF;
+                    END
+                    $$
+                    """
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "CREATE INDEX IF NOT EXISTS ix_vault_blocks_container_id "
+                    "ON public.vault_blocks (container_id)"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    """
+                    INSERT INTO public.vault_containers (
+                        shop_id, designed_positions, released_pilot_positions, state
+                    )
+                    SELECT DISTINCT shop_id, 5, 1, 'active'
+                    FROM public.vault_blocks
+                    WHERE shop_id IS NOT NULL
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM public.vault_containers existing
+                          WHERE existing.shop_id = vault_blocks.shop_id
+                      )
+                    """
+                )
+            )
+            connection.execute(
+                sa.text(
+                    """
+                    UPDATE public.vault_blocks
+                    SET container_id = (
+                        SELECT vault_containers.id
+                        FROM public.vault_containers
+                        WHERE vault_containers.shop_id = vault_blocks.shop_id
+                    )
+                    WHERE container_id IS NULL
+                    """
+                )
+            )
+    finally:
+        engine.dispose()
+
+
+def drop_vault_logical_container() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name=VAULT_BLOCK_TABLE,
+            )
+            connection.execute(
+                sa.text(
+                    "DROP INDEX IF EXISTS public.ix_vault_blocks_container_id"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.vault_blocks "
+                    "DROP COLUMN IF EXISTS container_id"
+                )
+            )
+            connection.execute(
+                sa.text("DROP TABLE IF EXISTS public.vault_containers")
             )
     finally:
         engine.dispose()
