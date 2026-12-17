@@ -1,3 +1,9 @@
+## 2026-12-17 - Vault production migration contract correction
+
+- Corrected `GSN_MIGRATION_EXPECTED_CURRENT_REVISION` from the stale `20261215_shop_vault_voice_introductions` baseline to the verified production revision `20261215_product_media_gallery` in both `render.yaml` and the established Render deployment workflow. The target head remains `20261217_digital_appreciation`.
+- Added a focused Alembic contract test that cross-checks Render blueprint values, deployment-workflow values, and the Vault migration ancestry. Focused migration tests pass (`11 passed`); repository preflight and diff checks pass. The unrelated `tools/local-acceptance/start.ps1` modification remains unstaged.
+- No production database, migration state, credentials, financial safeguards, or deployment was changed by this local correction. Production release remains subject to exact-candidate CI, controlled deployment, live migration/R2 verification, and physical-phone acceptance.
+
 ## 2026-12-17 - Vault controlled candidate release-gate closure
 
 - New corrective evidence: `GSN_MIGRATION_REQUIRED=1` skips the guest migration bodies by design, so the existing owner-mediated helpers must cover every owner migration anywhere between the current revision and the verified final head. The previous immediate-head check did not do that. The candidate now resolves the full migration path before invoking the existing idempotent owner helpers; no tables or permissions were fabricated and the guest/security contract remains unchanged. Record this release-continuity defect under Priority 6.

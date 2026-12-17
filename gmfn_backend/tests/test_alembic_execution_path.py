@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 
 import pytest
 
@@ -66,6 +67,60 @@ def test_render_predeploy_command_requires_migration_mode():
     assert 'key: VITE_RECORDED_PRODUCT_INSPECTION_ENABLED' in contents
     assert 'value: "0"' in contents
     assert 'value: "7"' in contents
+
+
+def test_render_and_workflow_migration_contract_matches_vault_graph():
+    repository_root = Path(__file__).resolve().parents[2]
+    render_contents = (repository_root / "render.yaml").read_text(encoding="utf-8")
+    workflow_contents = (
+        repository_root / ".github" / "workflows" / "render-deploy.yml"
+    ).read_text(encoding="utf-8")
+    vault_contents = (
+        repository_root
+        / "gmfn_backend"
+        / "alembic"
+        / "versions"
+        / "20261217_vault_logical_container.py"
+    ).read_text(encoding="utf-8")
+    appreciation_contents = (
+        repository_root
+        / "gmfn_backend"
+        / "alembic"
+        / "versions"
+        / "20261217_digital_appreciation.py"
+    ).read_text(encoding="utf-8")
+
+    current_revision = re.search(
+        r"key: GSN_MIGRATION_EXPECTED_CURRENT_REVISION\s*\n\s*value: ([^\s#]+)",
+        render_contents,
+    ).group(1)
+    expected_head = re.search(
+        r"key: GSN_MIGRATION_EXPECTED_HEAD\s*\n\s*value: ([^\s#]+)",
+        render_contents,
+    ).group(1)
+    workflow_current_revision = re.search(
+        r"GSN_MIGRATION_EXPECTED_CURRENT_REVISION:\s*([^\s#]+)",
+        workflow_contents,
+    ).group(1)
+    workflow_expected_head = re.search(
+        r"GSN_MIGRATION_EXPECTED_HEAD:\s*([^\s#]+)",
+        workflow_contents,
+    ).group(1)
+    vault_parent = re.search(
+        r"down_revision\s*=\s*[\"']([^\"']+)[\"']",
+        vault_contents,
+    ).group(1)
+    appreciation_revision = re.search(
+        r"revision\s*=\s*[\"']([^\"']+)[\"']",
+        appreciation_contents,
+    ).group(1)
+
+    assert current_revision == "20261215_product_media_gallery"
+    assert expected_head == "20261217_digital_appreciation"
+    assert workflow_current_revision == current_revision
+    assert workflow_expected_head == expected_head
+    assert vault_parent == current_revision
+    assert appreciation_revision == expected_head
 
 
 def test_required_migration_mode_enables_database_preflight(monkeypatch):

@@ -21,7 +21,7 @@ services:
       - key: GSN_MIGRATION_DATABASE_URL
         sync: false
       - key: GSN_MIGRATION_EXPECTED_CURRENT_REVISION
-        value: 20261215_shop_vault_voice_introductions
+        value: 20261215_product_media_gallery
       - key: GSN_MIGRATION_EXPECTED_HEAD
         value: 20261217_digital_appreciation
       - key: GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED
