@@ -13,7 +13,7 @@ From the repository root:
 .\tools\local-acceptance\reset.ps1 -ConfirmReset
 ```
 
-`start.ps1` pins the environment to accepted production baseline `2face105eaae2134c7863b662809e095eb664526`, creates or starts the persistent Docker volume, applies migrations, grants the local runtime role the required database access, seeds three synthetic accounts, one synthetic community, and one explicitly published synthetic seller offer idempotently, then starts the API and Vite frontend. Local public-discovery and shop-privacy authorities are enabled only for this synthetic fixture.
+`start.ps1` pins the environment to accepted production baseline `2face105eaae2134c7863b662809e095eb664526` by default, creates or starts the persistent Docker volume, applies migrations, grants the local runtime role the required database access, seeds three synthetic accounts, one synthetic community, and one explicitly published synthetic seller offer idempotently, then starts the API and Vite frontend. Local public-discovery and shop-privacy authorities are enabled only for this synthetic fixture. For a verified non-production candidate, pass `-RepositoryBaseline <40-character-commit-sha>`; the default remains the historical acceptance baseline.
 
 The generated state, credentials and logs are stored outside the repository under `%LOCALAPPDATA%\GSN\local-acceptance`. The PostgreSQL container binds only to `127.0.0.1`; the API and frontend bind to `0.0.0.0` so a phone on the same LAN can use the printed phone URL. No firewall rule is created or weakened.
 

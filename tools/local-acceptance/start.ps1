@@ -1,9 +1,17 @@
 param(
-    [switch]$SkipFrontend
+    [switch]$SkipFrontend,
+    [string]$RepositoryBaseline = ''
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
+
+if ([string]::IsNullOrWhiteSpace($RepositoryBaseline)) {
+    $RepositoryBaseline = $script:AcceptanceBaseline
+}
+if ($RepositoryBaseline -notmatch '^[0-9a-f]{40}$') {
+    throw "Repository baseline must be a 40-character commit SHA: $RepositoryBaseline"
+}
 
 $repoRoot = Get-AcceptanceRepoRoot
 $backendRoot = Join-Path $repoRoot 'gmfn_backend'
@@ -13,8 +21,8 @@ $containerId = Get-DockerContainerId
 $volumeExists = Test-DockerVolumeExists
 
 $head = (& git -C $repoRoot rev-parse HEAD).Trim()
-if ($head -ne $script:AcceptanceBaseline) {
-    throw "Refusing to start against $head. This environment is pinned to $script:AcceptanceBaseline."
+if ($head -ne $RepositoryBaseline) {
+    throw "Refusing to start against $head. This environment is pinned to $RepositoryBaseline."
 }
 
 if (-not $state) {
@@ -23,7 +31,7 @@ if (-not $state) {
     }
     $state = [ordered]@{
         schemaVersion = 1
-        repositoryBaseline = $script:AcceptanceBaseline
+        repositoryBaseline = $RepositoryBaseline
         container = $script:AcceptanceContainer
         volume = $script:AcceptanceVolume
         database = [ordered]@{
@@ -44,7 +52,7 @@ if (-not $state) {
     }
 }
 
-if ($state.repositoryBaseline -ne $script:AcceptanceBaseline) {
+if ($state.repositoryBaseline -ne $RepositoryBaseline) {
     throw 'The saved local acceptance state belongs to another repository baseline.'
 }
 

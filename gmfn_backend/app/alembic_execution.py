@@ -85,6 +85,35 @@ def _preflight_failure(message: str) -> RuntimeError:
     return RuntimeError(f"GSN migration preflight failed: {message}")
 
 
+def pending_migration_revisions(
+    script_directory: Any,
+    *,
+    current_revision: str,
+    head_revision: str,
+) -> frozenset[str]:
+    revisions: set[str] = set()
+    revision_id = head_revision
+    while revision_id != current_revision:
+        if revision_id in revisions:
+            raise _preflight_failure("the migration path contains a cycle")
+        revisions.add(revision_id)
+        revision = script_directory.get_revision(revision_id)
+        if revision is None:
+            raise _preflight_failure("the migration path is incomplete")
+        down_revision = revision.down_revision
+        if isinstance(down_revision, (tuple, list)):
+            if len(down_revision) != 1:
+                raise _preflight_failure("the migration path contains a branch")
+            revision_id = down_revision[0]
+        else:
+            revision_id = down_revision
+        if revision_id is None:
+            raise _preflight_failure(
+                "the migration path does not reach the current revision"
+            )
+    return frozenset(revisions)
+
+
 def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[str, str]:
     """Verify the selected migration connection before any schema mutation.
 

@@ -6,6 +6,7 @@ from app.alembic_execution import (
     alembic_config_url,
     database_url_from_environment,
     migration_preflight_enabled,
+    pending_migration_revisions,
     run_migration_preflight,
     verify_migration_preflight,
 )
@@ -175,6 +176,22 @@ def test_required_preflight_checks_identity_grants_and_pending_revision(monkeypa
         'SET ROLE "gsn_taxonomy_owner"',
         "RESET ROLE",
     ]
+
+
+def test_pending_migration_revisions_includes_owner_migrations_before_final_head():
+    script_directory = _FakeScriptDirectory()
+
+    assert pending_migration_revisions(
+        script_directory,
+        current_revision="20261212_message_response_reactions",
+        head_revision="20261214_asp01_sources",
+    ) == frozenset(
+        {
+            "20261214_asp01_sources",
+            "20261213_social_publication",
+            "20261212_recorded_product_inspection",
+        }
+    )
 
 
 class _PreflightTransactionConnection:

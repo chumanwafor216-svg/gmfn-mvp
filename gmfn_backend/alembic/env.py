@@ -19,6 +19,7 @@ from app.alembic_execution import (
     alembic_config_url,
     database_url_from_environment,
     migration_preflight_enabled,
+    pending_migration_revisions,
     run_migration_preflight,
 )
 from app.alembic_guest_owner import (
@@ -76,6 +77,11 @@ def _run_migration_preflight(connection) -> None:
             )
         script_directory = ScriptDirectory.from_config(config)
         preflight = run_migration_preflight(connection, script_directory)
+        pending_revisions = pending_migration_revisions(
+            script_directory,
+            current_revision=preflight["current_revision"],
+            head_revision=preflight["pending_revision"],
+        )
         asp_revision = script_directory.get_revision("20261214_asp01_sources")
         prepare_owner_columns = getattr(
             asp_revision.module,
@@ -90,15 +96,15 @@ def _run_migration_preflight(connection) -> None:
             expected_database=preflight["database"],
             migration_role=preflight["current_user"],
         )
-        if preflight["pending_revision"] in (
+        if pending_revisions & (
             OWNER_MEDIATED_GUEST_REVISIONS | OWNER_MEDIATED_SHOP_REVISIONS
         ):
             prepare_existing_enquiry()
             prepare_guest_messages()
             prepare_guest_notifications()
-        if preflight["pending_revision"] in OWNER_MEDIATED_SHOP_REVISIONS:
+        if pending_revisions & OWNER_MEDIATED_SHOP_REVISIONS:
             prepare_product_media_lineage()
-        if preflight["pending_revision"] == "20261215_shop_vault_voice_introductions":
+        if "20261215_shop_vault_voice_introductions" in pending_revisions:
             prepare_vault_shop_voice_parent_kind()
 
 

@@ -237,6 +237,7 @@ jobs:
           python -m pytest -q tests/test_vault_logical_container_postgres.py
 
       - name: Run PostgreSQL concurrency tests
+        if: always()
         run: |
           python -m pytest -q \
             tests/test_postgres_corrected_community_entry_concurrency.py \
@@ -245,6 +246,7 @@ jobs:
             --junitxml=postgres-concurrency.xml
 
       - name: Require twelve passing tests with none skipped
+        if: always()
         run: |
           python - <<'PY'
           import xml.etree.ElementTree as ET
