@@ -4,17 +4,19 @@ import io
 import json
 import wave
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import text
 
 from app.core.auth import get_current_user
 from app.db.database import SessionLocal, engine
-from app.db.models import ShopVoiceAttachment
+from app.db.models import MarketplaceShop, ShopVoiceAttachment
 from app.main import app
 from app.services.marketplace_media_cleanup_service import (
     process_marketplace_media_deletion_tasks,
 )
+from app.services.vault_access_service import _vault_access_payload
 
 
 class Obj:
@@ -215,6 +217,92 @@ def test_welcome_and_product_voice_follow_owner_and_parent_visibility(
     acting_shop_user(2)
     assert _upload(client, "/shop-voice/products/201").status_code == 403
     assert client.get(f"/shop-voice/protected/{product_id}").status_code == 403
+
+
+def test_vault_welcome_voice_does_not_replace_shop_welcome_voice(
+    client,
+    acting_shop_user,
+    monkeypatch,
+    tmp_path,
+):
+    monkeypatch.setenv("GMFN_UPLOADS_DIR", str(tmp_path))
+    _seed_shop_voice_context()
+
+    shop_welcome = _upload(client, "/shop-voice/shops/101/welcome", seconds=0.25)
+    assert shop_welcome.status_code == 200, shop_welcome.text
+    shop_welcome_id = shop_welcome.json()["voice_attachment_id"]
+
+    vault_welcome = _upload(client, "/shop-voice/shops/101/vault-welcome", seconds=0.5)
+    assert vault_welcome.status_code == 200, vault_welcome.text
+    vault_welcome_id = vault_welcome.json()["voice_attachment_id"]
+    assert vault_welcome_id != shop_welcome_id
+
+    with SessionLocal() as db:
+        attachments = {
+            attachment.parent_kind: attachment.id
+            for attachment in db.query(ShopVoiceAttachment)
+            .filter(ShopVoiceAttachment.shop_id == 101)
+            .filter(ShopVoiceAttachment.deleted_at.is_(None))
+            .all()
+        }
+        assert attachments["shop_welcome"] == shop_welcome_id
+        assert attachments["vault_welcome"] == vault_welcome_id
+
+    assert client.get(f"/shop-voice/public/{shop_welcome_id}").status_code == 200
+    assert client.get(f"/shop-voice/protected/{vault_welcome_id}").status_code == 200
+
+
+def test_written_vault_welcome_is_independent_from_shop_description(
+    client,
+    acting_shop_user,
+):
+    _seed_shop_voice_context()
+
+    updated = client.patch(
+        "/marketplace/shops/101/vault-welcome",
+        json={"message": "Welcome to my private Vault."},
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["vault_welcome_message"] == "Welcome to my private Vault."
+
+    with SessionLocal() as db:
+        shop = db.get(MarketplaceShop, 101)
+        assert shop.description == "Voice-enabled test shop"
+        assert shop.vault_welcome_message == "Welcome to my private Vault."
+
+    public_shop = client.get("/marketplace/public/shop/GSN-U-SHOP-OWNER")
+    assert public_shop.status_code == 200, public_shop.text
+    assert "vault_welcome_message" not in public_shop.json()["item"]
+
+    with SessionLocal() as db:
+        shop = db.get(MarketplaceShop, 101)
+        vault_view = _vault_access_payload(
+            db=db,
+            link=SimpleNamespace(
+                token="vault-message-token",
+                product_id=201,
+                block_id=301,
+                shop_id=101,
+                expires_at=None,
+                allow_download=False,
+                allow_print=False,
+                allow_reshare=False,
+                watermark_enabled=True,
+                max_views=None,
+                views_used=0,
+                last_opened_at=None,
+            ),
+            shop=shop,
+            products=[],
+        )
+        assert vault_view["vault_welcome_message"] == "Welcome to my private Vault."
+
+    cleared = client.patch(
+        "/marketplace/shops/101/vault-welcome",
+        json={"message": ""},
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["vault_welcome_message"] is None
 
 
 def test_voice_first_shop_update_expires_publicly_but_remains_in_owner_history(

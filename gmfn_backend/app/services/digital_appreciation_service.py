@@ -376,8 +376,6 @@ def record_free_reaction(
     session_key: Optional[str],
     idempotency_key: str,
 ) -> dict[str, Any]:
-    if not practice_enabled():
-        raise DigitalAppreciationError("practice_disabled", "Digital appreciation practice is not enabled.")
     from app.db.digital_appreciation_models import DigitalFreeReaction
 
     if int(sender_user_id) == int(recipient_user_id):
@@ -403,4 +401,3 @@ def record_free_reaction(
     db.add(row)
     db.commit()
     return {"reaction_reference": row.reaction_reference, "status": row.status, "credit_cost": "0.00"}
-

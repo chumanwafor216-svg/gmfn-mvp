@@ -11901,6 +11901,7 @@ export type VaultShopStatus = {
   active_links_count?: number;
   blocks?: VaultBlockItem[];
   orders?: any[];
+  vault_welcome_message?: string | null;
   voice?: ShopVoiceMetadata | null;
 };
 
@@ -11924,6 +11925,7 @@ export type VaultShopAccessView = {
   block_id?: number | string | null;
   shop_name?: string | null;
   shop_description?: string | null;
+  vault_welcome_message?: string | null;
   owner_name?: string | null;
   gmfn_id?: string | null;
   community_name?: string | null;
@@ -12251,6 +12253,10 @@ function normalizeVaultAccessView(raw: any): VaultShopAccessView {
       shop?.shop_description,
       src?.description
     ),
+    vault_welcome_message: vaultFirstTruthy(
+      shop?.vault_welcome_message,
+      src?.vault_welcome_message
+    ) || null,
     owner_name: vaultFirstTruthy(
       shop?.owner_name,
       shop?.owner_display_name,
@@ -12574,6 +12580,22 @@ export async function resumeVaultShopAccess(
     true
   );
   return normalizeVaultAccessView(res);
+}
+
+export async function updateVaultWelcomeMessage(
+  shopId: number | string,
+  message: string
+): Promise<{ ok: boolean; vault_welcome_message: string | null }> {
+  return vaultTryJson<{ ok: boolean; vault_welcome_message: string | null }>(
+    [
+      {
+        method: "PATCH",
+        path: `/marketplace/shops/${encodeURIComponent(String(shopId))}/vault-welcome`,
+        body: { message },
+      },
+    ],
+    true
+  );
 }
 
 export type DigitalAppreciationEmblem = {

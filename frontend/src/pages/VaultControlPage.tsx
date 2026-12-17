@@ -33,6 +33,7 @@ import {
   uploadMarketplaceImageFile,
   uploadMarketplaceVideoFile,
   uploadVaultWelcomeVoice,
+  updateVaultWelcomeMessage,
   type VaultLinkItem,
   type VaultShopStatus,
   type MarketplaceVideoSoundOptions,
@@ -935,6 +936,8 @@ export default function VaultControlPage() {
   const [selectedVideoFile, setSelectedVideoFile] = useState<File | null>(null);
   const [vaultVoiceFile, setVaultVoiceFile] = useState<File | null>(null);
   const [savingVaultVoice, setSavingVaultVoice] = useState(false);
+  const [vaultWelcomeMessage, setVaultWelcomeMessage] = useState("");
+  const [savingVaultWelcomeMessage, setSavingVaultWelcomeMessage] = useState(false);
   const [videoSound, setVideoSound] = useState<MarketplaceVideoSoundOptions | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState("");
   const [videoPreviewUrl, setVideoPreviewUrl] = useState("");
@@ -1089,6 +1092,7 @@ export default function VaultControlPage() {
 
       if (!canApplyLoad(loadSeq)) return;
       setVaultStatus(vaultStatusRes || null);
+      setVaultWelcomeMessage(firstTruthy(vaultStatusRes?.vault_welcome_message));
       setProducts(mergeVaultStatusProducts(rowsOf<ProductRecord>(productsRes), vaultStatusRes || null));
       setVaultLinks(Array.isArray(linksRes) ? linksRes : []);
       setExpectedPayments(rowsOf<ExpectedPaymentRecord>(expectedRes));
@@ -1226,18 +1230,18 @@ export default function VaultControlPage() {
       vaultProducts.find((item) => linkedProductId && firstTruthy(item.id) === linkedProductId) ||
       vaultProducts.find((item) => linkedBlockId && firstTruthy(item.vault_block_id) === linkedBlockId) ||
       selectedProduct;
-    const linkLabel = firstTruthy(link?.id) ? `Vault link #${firstTruthy(link?.id)}` : `Vault block #${selectedSlot}`;
+    const linkLabel = firstTruthy(link?.id) ? `Vault link #${firstTruthy(link?.id)}` : `Vault position #${selectedSlot}`;
 
     return buildGsnVaultInviteMessage({
       shopName,
       gsnId: firstTruthy(me?.gmfn_id, shop?.gmfn_id),
       blockLabel: linkLabel,
-      blockName: firstTruthy(linkedProduct?.name, linkedProduct?.description, `Vault block #${selectedSlot}`),
+      blockName: firstTruthy(linkedProduct?.name, linkedProduct?.description, `Vault position #${selectedSlot}`),
       vaultLink: linkUrl,
     });
   }
   function buildVaultSocialShareTarget() {
-    const blockLabel = `Vault block #${selectedSlot}`;
+    const blockLabel = `Vault position #${selectedSlot}`;
     const blockName = firstTruthy(selectedProduct?.name, blockLabel);
     return {
       title: `${blockLabel} - ${blockName}`,
@@ -1745,7 +1749,7 @@ export default function VaultControlPage() {
       showNotice("info", `Vault has ${availableVaultSlots} available space${availableVaultSlots === 1 ? "" : "s"} right now.`);
       return;
     }
-    if (!vaultCreditPriceConfigured) {
+    if (!vaultCreditPriceConfigured && !pipelinePilotWaived) {
       showNotice("info", "The GSN operator has not configured the future Vault credit price yet.");
       return;
     }
@@ -1823,6 +1827,34 @@ export default function VaultControlPage() {
       showNotice("error", structuredErrorMessage(err, "Vault introduction could not be published."));
     } finally {
       setSavingVaultVoice(false);
+    }
+  }
+
+  async function saveVaultWelcomeMessage() {
+    if (!shop?.id) {
+      showNotice("error", "Shop record is not ready.");
+      return;
+    }
+    setSavingVaultWelcomeMessage(true);
+    try {
+      const result = await updateVaultWelcomeMessage(
+        Number(shop.id),
+        vaultWelcomeMessage
+      );
+      setVaultWelcomeMessage(firstTruthy(result?.vault_welcome_message));
+      showNotice(
+        "success",
+        vaultWelcomeMessage.trim()
+          ? "Vault written welcome published. It remains separate from Shop content."
+          : "Vault written welcome removed. Shop content was not changed."
+      );
+    } catch (err: any) {
+      showNotice(
+        "error",
+        structuredErrorMessage(err, "Vault written welcome could not be saved.")
+      );
+    } finally {
+      setSavingVaultWelcomeMessage(false);
     }
   }
 
@@ -2052,7 +2084,7 @@ export default function VaultControlPage() {
     showNotice(
       copied ? "success" : "error",
       copied
-        ? `Vault block #${selectedSlot} link copied.`
+        ? `Vault position #${selectedSlot} link copied.`
         : "Clipboard copy was blocked. Use the private link shown in this panel."
     );
   }
@@ -2247,10 +2279,44 @@ export default function VaultControlPage() {
       >
         <div style={{ display: "grid", gap: 8 }}>
           <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink }}>
-            Merchant voice introduction
+            Vault welcome message
           </div>
           <div style={{ ...helperText(), maxWidth: 720 }}>
-            Record a short welcome for authorised Vault visitors. It is separate from Shop and Spotlight, does not autoplay, and follows each Vault access link's privacy rules.
+            Write a welcome and, separately, record audio for authorised Vault visitors. Both remain separate from the Shop welcome and Spotlight.
+          </div>
+          <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.ink, fontWeight: 850 }}>
+            <span>Written welcome</span>
+            <textarea
+              value={vaultWelcomeMessage}
+              onChange={(event) => setVaultWelcomeMessage(event.target.value)}
+              maxLength={4000}
+              rows={4}
+              placeholder="Welcome to my private Vault."
+              style={{
+                width: "100%",
+                boxSizing: "border-box",
+                borderRadius: 14,
+                border: "1px solid rgba(11,31,51,0.18)",
+                padding: "12px 14px",
+                color: gmfnBrand.colors.ink,
+                font: "inherit",
+                resize: "vertical",
+              }}
+            />
+          </label>
+          <PrimaryButton
+            onClick={() => void saveVaultWelcomeMessage()}
+            disabled={savingVaultWelcomeMessage || vaultFeatureOff}
+            stableHeight={46}
+            debugId="vault-control.written-welcome.publish"
+          >
+            {savingVaultWelcomeMessage ? "Saving..." : "Publish written welcome"}
+          </PrimaryButton>
+          <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink, marginTop: 10 }}>
+            Recorded welcome
+          </div>
+          <div style={{ ...helperText(), maxWidth: 720 }}>
+            Audio remains protected, does not autoplay, and is available only through an authorised Vault access link.
           </div>
           {vaultStatus?.voice?.voice_attachment_id ? (
             <ShopVoiceNotePlayer
@@ -2345,7 +2411,7 @@ export default function VaultControlPage() {
                 creatingPayment ||
                 spendingPipelineCredits ||
                 !shop?.id ||
-                !vaultCreditPriceConfigured ||
+                (!pipelinePilotWaived && !vaultCreditPriceConfigured) ||
                 availableVaultSlots <= 0 ||
                 !pipelineQuotesEnabled ||
                 !pipelineSpendsEnabled
@@ -2375,8 +2441,8 @@ export default function VaultControlPage() {
           2,
           "Confirm Pipeline Credit use",
           vaultCreditQuote
-            ? `${vaultCreditQuote.total_credit_cost} credits for ${vaultCreditQuote.quantity} block${vaultCreditQuote.quantity === 1 ? "" : "s"}`
-            : "Request the exact server quote after choosing one or two blocks."
+            ? `${vaultCreditQuote.total_credit_cost} credits for ${vaultCreditQuote.quantity} position${vaultCreditQuote.quantity === 1 ? "" : "s"}`
+            : "Request the exact server quote after choosing an available position."
         )}
         {openVaultPanels.payment ? vaultCreditQuote ? (
           <div style={{ marginTop: 14, display: "grid", gap: 14 }}>
@@ -2453,7 +2519,7 @@ export default function VaultControlPage() {
               disabled={spendingPipelineCredits}
               debugId="vault-control.change-credit-quote"
             >
-              Change block selection
+              Change position selection
             </SubtleButton>
           </div>
         ) : activeVaultPayment ? (
@@ -2505,7 +2571,7 @@ export default function VaultControlPage() {
           </>
         ) : (
           <div style={{ marginTop: 14, ...noticeCard("info") }}>
-            Choose one or two blocks above, then request the exact Pipeline Credit quote. No credits are taken until you review and agree to that server quote.
+            Choose an available position above, then request the exact Pipeline Credit quote. No credits are taken until you review and agree to that server quote.
           </div>
         ) : null}
       </section>
@@ -2520,13 +2586,13 @@ export default function VaultControlPage() {
         {panelHeader(
           "blocks",
           3,
-          isCompact ? "Your private spaces" : "Private Vault blocks",
+          isCompact ? "Your private spaces" : "Private Vault positions",
           `${confirmedVaultSlots} / ${VAULT_SLOT_LIMIT} active. Space #${selectedSlot} is selected.`
         )}
         {openVaultPanels.blocks ? (
           <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: isCompact ? "1fr" : "1fr 1fr", gap: 16 }}>
             <div style={{ ...innerCard("linear-gradient(180deg, #FFFFFF 0%, #F1F7FD 100%)"), border: "1px solid rgba(23,58,92,0.14)" }}>
-          <div style={stepTitle()}><span style={stepBadge()}>3</span>Choose a block</div>
+          <div style={stepTitle()}><span style={stepBadge()}>3</span>Choose a position</div>
           <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
             <span style={badge(true)}>Active position</span><span style={badge(false)}>Locked</span><span style={badge(false)}>Empty</span>
           </div>
@@ -2546,7 +2612,7 @@ export default function VaultControlPage() {
                   kind={selected ? "primary" : "secondary"}
                   onClick={() => {
                     setSelectedSlot(slotNumber);
-                    if (!active) showNotice("info", `Vault block #${slotNumber} is locked. Use Pipeline Credits to activate it before adding content.`);
+                    if (!active) showNotice("info", `Position #${slotNumber} is locked. Use Pipeline Credits to activate it before adding content.`);
                   }}
                   style={{
                     ...slotChoiceButton(selected),
@@ -2560,7 +2626,7 @@ export default function VaultControlPage() {
                   }}
                   debugId={`vault-control.block-slot.${slotNumber}.select`}
                 >
-                  <span>Block #{slotNumber}</span>
+                  <span>Position #{slotNumber}</span>
                   <span style={{ fontSize: 12, fontWeight: 900, opacity: 0.9 }}>{!active ? "Locked" : item ? "Private content" : "Empty"}</span>
                 </StableButton>
               );
@@ -2571,7 +2637,7 @@ export default function VaultControlPage() {
         <div style={{ ...innerCard("linear-gradient(180deg, #FFFFFF 0%, #F1F7FD 100%)"), border: "1px solid rgba(23,58,92,0.14)" }}>
           <div style={stepTitle()}>
             <span style={stepBadge()}>4</span>
-            {labelWithIcon("lock", "Selected private block")}
+            {labelWithIcon("lock", "Selected private position")}
           </div>
           <div style={{ marginTop: 14, borderRadius: 18, overflow: "hidden", minHeight: 160, background: gmfnBrand.gradients.hero }}>
             {selectedProduct ? (
@@ -2579,7 +2645,7 @@ export default function VaultControlPage() {
                 imageUrl={resolveAssetSrc(selectedProduct.image_url)}
                 videoUrl={resolveAssetSrc(selectedProduct.video_url)}
                 videoPoster={resolveAssetSrc(selectedProduct.image_url) || undefined}
-                alt={firstTruthy(selectedProduct.name, `Vault block #${selectedSlot}`)}
+                alt={firstTruthy(selectedProduct.name, `Vault position #${selectedSlot}`)}
                 frameStyle={{ width: "100%", height: "100%", minHeight: 160, borderRadius: 18, border: "none" }}
                 mediaStyle={{ width: "100%", height: "100%", objectFit: "cover" }}
                 autoPlayVideo={Boolean(selectedProduct.video_url)}
@@ -2589,22 +2655,22 @@ export default function VaultControlPage() {
                 audioUnlockLabel="Sound on"
               />
             ) : (
-              <div style={{ height: 160, display: "grid", placeItems: "center", color: "#FFFFFF", fontWeight: 950 }}>{selectedSeatIsActive ? `Block #${selectedSlot} is empty` : `Block #${selectedSlot} is locked`}</div>
+              <div style={{ height: 160, display: "grid", placeItems: "center", color: "#FFFFFF", fontWeight: 950 }}>{selectedSeatIsActive ? `Position #${selectedSlot} is empty` : `Position #${selectedSlot} is locked`}</div>
             )}
           </div>
-          <div style={{ marginTop: 14, color: gmfnBrand.colors.ink, fontSize: 24, fontWeight: 950 }}>Block #{selectedSlot}</div>
+          <div style={{ marginTop: 14, color: gmfnBrand.colors.ink, fontSize: 24, fontWeight: 950 }}>Position #{selectedSlot}</div>
           <div style={{ marginTop: 8, display: "flex", gap: 8, flexWrap: "wrap" }}>
             <span style={badge(selectedSeatIsActive)}>{selectedSeatIsActive ? "Active position" : "Locked"}</span>
             <span style={badge(Boolean(selectedProduct))}>{selectedProduct ? "In use" : "Empty"}</span>
             <span style={badge(false)}>Private Vault</span>
           </div>
           <div style={{ marginTop: 12, ...helperText() }}>
-            {selectedProduct ? firstTruthy(selectedProduct.description, "This private block has no note yet.") : selectedSeatIsActive ? "Add the private content for this block. Use a picture, a short video, or both." : "Activate this block with Pipeline Credits before adding private content."}
+            {selectedProduct ? firstTruthy(selectedProduct.description, "This private position has no note yet.") : selectedSeatIsActive ? "Add the private content for this position. Use a picture, a short video, or both." : "Activate this position with Pipeline Credits before adding content."}
           </div>
           <div style={{ marginTop: 14 }}>
             {!selectedSeatIsActive ? (
               <SecondaryButton
-                onClick={() => showNotice("info", `Activate Vault block #${selectedSlot} with Pipeline Credits above before adding content.`)}
+                onClick={() => showNotice("info", `Activate Vault position #${selectedSlot} with Pipeline Credits above before adding content.`)}
                 style={brandActionButton("secondary")}
                 debugId="vault-control.selected-block.locked"
               >
@@ -2618,7 +2684,7 @@ export default function VaultControlPage() {
                   style={brandActionButton("primary", vaultFeatureOff)}
                   debugId="vault-control.selected-block.edit"
                 >
-                  Edit block #{selectedSlot}
+                  Edit position #{selectedSlot}
                 </PrimaryButton>
                 <SecondaryButton
                   onClick={() => void deleteProduct(selectedProduct)}
@@ -2660,7 +2726,7 @@ export default function VaultControlPage() {
         {openVaultPanels.link ? (
         <>
         <div style={{ marginTop: 10, ...helperText() }}>
-          Share Block #{selectedSlot} only. The viewer sees this offer, your shop identity, and the link expiry. No other Vault block opens from this link.
+          Share Position #{selectedSlot} only. The viewer sees this offer, your shop identity, and the link expiry. No other Vault position opens from this link.
         </div>
         {vaultFeatureOff ? (
           <div style={{ marginTop: 12, ...noticeCard("error") }}>
@@ -2689,7 +2755,7 @@ export default function VaultControlPage() {
                 return;
               }
               if (!selectedSeatIsActive) {
-                showNotice("info", `Vault block #${selectedSlot} is locked. Activate it before creating a private link.`);
+                showNotice("info", `Position #${selectedSlot} is locked. Activate it before creating a private link.`);
                 return;
               }
               if (!selectedProduct) {

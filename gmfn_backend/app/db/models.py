@@ -3589,6 +3589,7 @@ class MarketplaceShop(Base):
 
     name: Mapped[str] = mapped_column("shop_name", String(120), nullable=False, index=True)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    vault_welcome_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     whatsapp_number: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     telegram_handle: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)

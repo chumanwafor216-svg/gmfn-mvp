@@ -122,7 +122,7 @@ def test_practice_gifting_is_atomic_idempotent_and_non_cashable(
 def test_free_reaction_does_not_create_a_credit_debit(client, override_current_user_user, monkeypatch):
     _seed_users()
     _fund_sender()
-    monkeypatch.setenv("GSN_DIGITAL_APPRECIATION_PRACTICE_ENABLED", "1")
+    monkeypatch.delenv("GSN_DIGITAL_APPRECIATION_PRACTICE_ENABLED", raising=False)
     monkeypatch.setattr(
         "app.api.routes.digital_appreciation._resolve_vault_recipient",
         lambda db, token: (2, "vault-product-2", "vault:block-2:vault-product-2", "Creator"),
@@ -168,4 +168,3 @@ def test_gift_route_does_not_accept_client_recipient_or_non_vault_context(
         },
     )
     assert response.status_code == 422, response.text
-

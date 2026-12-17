@@ -379,6 +379,20 @@ def test_pilot_waiver_activates_vault_without_debit(
         assert order["currency"] == "PC"
         assert order["status"] == "confirmed"
 
+
+def test_pilot_waiver_cannot_unlock_a_second_position(
+    client,
+    override_current_user_user,
+):
+    _seed_vault_owner()
+    _configure_vault_price()
+    _set_commercial_status("pilot")
+
+    rejected = _quote(client, quantity=2, key="vault-pilot-second-position")
+
+    assert rejected.status_code == 422, rejected.text
+    assert rejected.json()["detail"]["code"] == "vault_pilot_capacity_locked"
+
 def test_insufficient_balance_does_not_debit_or_unlock(
     client,
     override_current_user_user,

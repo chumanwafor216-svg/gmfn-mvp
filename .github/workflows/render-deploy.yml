@@ -55,8 +55,8 @@ jobs:
       GSN_WEB_PUSH_PUBLIC_KEY: ${{ secrets.GSN_WEB_PUSH_PUBLIC_KEY }}
       GSN_WEB_PUSH_PRIVATE_KEY: ${{ secrets.GSN_WEB_PUSH_PRIVATE_KEY }}
       GSN_WEB_PUSH_SUBJECT: ${{ secrets.GSN_WEB_PUSH_SUBJECT }}
-      GSN_MIGRATION_EXPECTED_CURRENT_REVISION: 20261215_product_media_gallery
-      GSN_MIGRATION_EXPECTED_HEAD: 20261217_digital_appreciation
+      GSN_MIGRATION_EXPECTED_CURRENT_REVISION: 20261217_digital_appreciation
+      GSN_MIGRATION_EXPECTED_HEAD: 20261217_vault_welcome_message
       GMFN_AI_OPENAI_API_KEY: ${{ secrets.GMFN_AI_OPENAI_API_KEY }}
       GSN_AI_PUBLIC_ENABLED: ${{ vars.GSN_AI_PUBLIC_ENABLED || 'false' }}
       DEPLOY_API_INPUT: ${{ github.event.inputs.deploy_api || 'false' }}

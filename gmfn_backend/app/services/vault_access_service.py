@@ -369,6 +369,9 @@ def _vault_access_payload(
         "product_id": int(link.product_id),
         "block_id": int(link.block_id),
         "shop": _shop_payload(shop) if shop else None,
+        "vault_welcome_message": (
+            getattr(shop, "vault_welcome_message", None) if shop else None
+        ),
         "voice": (
             shop_voice_payload(
                 db,

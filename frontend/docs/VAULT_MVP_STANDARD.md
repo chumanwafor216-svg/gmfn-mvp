@@ -18,7 +18,11 @@ The fixed two-slot rules below remain historical MVP and entitlement records. Th
 - Existing blocks, offers, links, orders, entitlements and customer rights remain preserved; no production migration or commercial activation has occurred.
 - Candidate commit `fcdc15c08fe632c074ecb0fda0a5ece0f185c6e9` passed its Vault PostgreSQL rehearsal, but release remains blocked by the pre-existing ASP-01 guest-table migration/validation mismatch recorded in the current handoff.
 
-## Fixed MVP Rules
+The active controlled-pilot owner journey is: owner Plus → Upload → Preview → Publish. The Vault welcome surface supports an independent persisted written message and the existing protected `vault_welcome` voice attachment; both are separately replaceable/removable and remain distinct from the Shop welcome and Shop description. Visitors receive the written message only through an active Vault access view, while audio remains protected and on-demand.
+
+The active pilot exposes one position through the existing Pipeline Credit pilot-waiver mechanism and keeps positions two through five server-locked, including a server-side rejection for pilot requests above position one. The legacy two-position payment and block wording below is retained for historical compatibility and entitlement interpretation only; it is not the active owner instruction. Pilot activation still requires an operator-configured `vault.slot` service version so the existing quote/entitlement path can create an auditable zero-charge pilot quote. No price is invented in the client and no customer credit is debited during the pilot.
+
+## Historical MVP Rules (retained for compatibility)
 
 - Maximum active paid Vault slots: 2.
 - Pricing is vacant until a GSN operator creates an active version in Command Centre. No user screen owns or hardcodes the amount.
@@ -33,7 +37,7 @@ The fixed two-slot rules below remain historical MVP and entitlement records. Th
 - Each new private link should open one private block only.
 - MVP link rule: one active link per block. Creating a new link for the same block revokes/replaces the previous active link.
 
-## Owner Flow
+## Historical Owner Flow (retained for compatibility)
 
 1. Owner opens `/app/vault-control`.
 2. The page shows the main shop hero and clearly labels the private layer as Vault.
@@ -54,7 +58,7 @@ The fixed two-slot rules below remain historical MVP and entitlement records. Th
 - Expired, revoked, inactive, or unavailable link: show a branded invalid-link page.
 - The viewer must not see sibling Vault blocks, owner controls, payment data, or internal admin data.
 
-## Current Implementation Truth
+## Historical MVP Implementation Truth and Compatibility
 
 The implementation now has dedicated Vault domain tables for the MVP lane:
 

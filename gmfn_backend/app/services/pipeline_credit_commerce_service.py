@@ -51,6 +51,7 @@ from app.services.spotlight_commercial_service import (
     validate_spotlight_quote_context,
 )
 from app.services.vault_domain_service import (
+    VAULT_RELEASED_PILOT_POSITIONS,
     activate_vault_order_from_pipeline_credit,
     ensure_vault_blocks,
     expire_vault_blocks,
@@ -689,6 +690,14 @@ def _validate_service_context(
                 f"{definition['label']} is catalogued but its credit-funded delivery is not connected yet",
             )
         return context
+
+    control_metadata = context.get("_pipeline_credit_control")
+    if isinstance(control_metadata, dict) and control_metadata.get("lifecycle_status") == "pilot":
+        if quantity > int(VAULT_RELEASED_PILOT_POSITIONS):
+            raise PipelineCreditCommerceError(
+                "vault_pilot_capacity_locked",
+                f"The Vault pilot releases only {int(VAULT_RELEASED_PILOT_POSITIONS)} position.",
+            )
 
     shop_id = int(context.get("shop_id") or 0)
     if shop_id <= 0:

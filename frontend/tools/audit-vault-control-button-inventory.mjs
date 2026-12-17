@@ -22,14 +22,14 @@ const mediaFrameSource = readFileSync(join(frontendRoot, mediaFrameFile), "utf8"
 const findings = [];
 
 const expectedSourceActions = {
-  PrimaryButton: 7,
+  PrimaryButton: 8,
   SecondaryButton: 8,
   SubtleButton: 3,
   StableButton: 4,
   StableCtaLink: 0,
-  total: 22,
+  total: 23,
 };
-const expectedNativeFieldCount = 8;
+const expectedNativeFieldCount = 9;
 const expectedFileInputActionRoots = 2;
 const expectedMediaFrameInvocations = 2;
 const expectedSharedMediaAudioActionTemplates = 1;
@@ -203,6 +203,8 @@ for (const action of actions) {
 
 const expectedActionOrder = [
   "vault-control.panel.${panel}.toggle",
+  "vault-control.written-welcome.publish",
+  "vault-control.merchant-introduction.publish",
   "vault-control.payment-slot.${slot}",
   "vault-control.request-credit-quote",
   "vault-control.agree-pipeline-credit-quote",
@@ -344,7 +346,7 @@ assertVaultContains(
 );
 
 assertVaultContains(
-  /<SpotlightMediaFrame[\s\S]*?alt=\{firstTruthy\(selectedProduct\.name, `Vault block #\$\{selectedSlot\}`\)\}[\s\S]*?showAudioUnlock=\{Boolean\(selectedProduct\.video_url\)\}[\s\S]*?<SpotlightMediaFrame[\s\S]*?alt=\{firstTruthy\(productName, "Vault preview"\)\}[\s\S]*?showVideoControls[\s\S]*?showAudioUnlock/,
+  /<SpotlightMediaFrame[\s\S]*?alt=\{firstTruthy\(selectedProduct\.name, `Vault (?:block|position) #\$\{selectedSlot\}`\)\}[\s\S]*?showAudioUnlock=\{Boolean\(selectedProduct\.video_url\)\}[\s\S]*?<SpotlightMediaFrame[\s\S]*?alt=\{firstTruthy\(productName, "Vault preview"\)\}[\s\S]*?showVideoControls[\s\S]*?showAudioUnlock/,
   "Vault Control must keep media frames for selected private block playback and editor preview playback."
 );
 

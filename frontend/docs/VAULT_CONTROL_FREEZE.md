@@ -18,6 +18,8 @@ The two-position and six-slot statements in this historical freeze remain preser
 
 The frozen owner structure is: Vault hero, Pipeline-Credit quote-gated slot activation, fixed two-position private block room, selected-block offer editor, selected-block private link controls, and compact collapsible supporting panels.
 
+For the current controlled candidate, active owner presentation is simplified to one logical Vault container with five designed positions, one pilot-released position and four server-locked positions. The owner message surface uses the independent persisted Vault written message together with the existing protected Vault welcome voice workflow; the Shop description remains Shop content. The intended task sequence is Plus → Upload → Preview → Publish. The fixed two-position wording above remains historical compatibility guidance only and must not be shown as the active owner journey. Premium gifting remains practice-gated; free reactions remain free; paid rental and settlement remain disabled.
+
 Future work may add real payment providers, stronger admin reporting, or production settlement configuration, but must not casually merge Vault back into Shop Gallery, Free Spotlight, Subscription Spotlight, or generic Shop Control.
 
 ## Route Ownership
@@ -28,7 +30,7 @@ Future work may add real payment providers, stronger admin reporting, or product
 
 `/app/vault-control` must not redirect into the mixed Shop Control section. It owns the focused owner-side Vault workflow.
 
-## Frozen Behavior
+## Historical Frozen Behavior (preserved records and rights)
 
 1. Vault inherits the main shop signboard/name/image automatically.
 2. The Vault hero must clearly identify the surface as `Vault`.

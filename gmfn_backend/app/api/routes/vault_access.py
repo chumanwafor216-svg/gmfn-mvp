@@ -21,6 +21,10 @@ from app.services.vault_access_service import (
     revoke_vault_access_link,
 )
 from app.services.vault_domain_service import vault_status_for_shop
+from app.services.shop_voice_service import (
+    SHOP_VOICE_VAULT_WELCOME,
+    shop_voice_payload,
+)
 
 
 router = APIRouter(prefix="/marketplace", tags=["marketplace-vault-access"])
@@ -80,6 +84,10 @@ class VaultAccessLinkExtendIn(BaseModel):
 
 class VaultAccessResumeIn(BaseModel):
     continuation_token: str = Field(..., min_length=20)
+
+
+class VaultWelcomeMessageUpdateIn(BaseModel):
+    message: str = Field(default="", max_length=4000)
 
 
 def _is_admin(user: Any) -> bool:
@@ -215,8 +223,34 @@ def get_shop_vault_status(
         shop_id=int(shop.id),
         owner_user_id=int(shop.owner_user_id),
     )
+    status["vault_welcome_message"] = getattr(shop, "vault_welcome_message", None)
+    status["voice"] = shop_voice_payload(
+        db,
+        parent_kind=SHOP_VOICE_VAULT_WELCOME,
+        parent_id=int(shop.id),
+    )
     db.commit()
     return status
+
+
+@router.patch("/shops/{shop_id}/vault-welcome")
+def update_shop_vault_welcome_message(
+    shop_id: int,
+    payload: VaultWelcomeMessageUpdateIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    shop = _require_shop_manager(db=db, shop_id=int(shop_id), current_user=current_user)
+    message = str(payload.message or "").strip() or None
+    if shop.vault_welcome_message != message:
+        shop.vault_welcome_message = message
+        db.add(shop)
+        db.commit()
+        db.refresh(shop)
+    return {
+        "ok": True,
+        "vault_welcome_message": shop.vault_welcome_message,
+    }
 
 
 @router.post("/vault-access-links/{link_id}/revoke")

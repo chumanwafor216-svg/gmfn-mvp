@@ -1293,3 +1293,12 @@
   - `npm run build` passed outside the sandbox after the known Vite/esbuild sandbox `spawn EPERM`.
 - Remaining risk:
   - No automated browser runner exists in the current frontend package. A real deployed click-through is still needed for the owner-reported Marketplace path.
+
+### Vault integration correction batch (2026-12-17)
+
+- Candidate: `.worktrees/vault-stage3-origin-main-20261217` at the verified origin/main baseline; the pre-existing `tools/local-acceptance/start.ps1` modification remains intentionally untouched.
+- Reused existing infrastructure: protected `vault_welcome` shop voice, Vault access scoping, Pipeline Credit pilot waiver, existing media/R2 path, and digital appreciation services. `MarketplaceShop.description` remains Shop content and is not reused for Vault.
+- Owner flow: Plus → Upload → Preview → Publish. Active presentation uses one logical Vault container with five designed positions, position one released and positions two through five locked. Legacy two-block records and identifiers remain compatibility history only.
+- Visitor flow: an authenticated link view shows the independent written Vault welcome plus the protected Vault voice introduction lazily; it never reuses the Shop description. Free reactions remain free when premium practice is disabled; premium emblems and reconciliation remain practice-only and non-cashable.
+- Verification: focused Vault/media/voice/appreciation tests passed (`46 passed`); the Shop/Vault written-and-voice welcome-isolation regression passed; the Vault Control inventory was re-baselined for the approved written-message editor, Vault access integrity, private Vault visual-language audits, frontend TypeScript/Vite build (`377` modules), and repository preflight passed; `git diff --check` passed.
+- Remaining gates: the broad protected-button freeze audit fails on pre-existing Dashboard, Community Home, raw-action, and browser-timeout findings outside this Vault batch; operator `vault.slot` service-version configuration, live R2 upload/playback, physical owner/visitor acceptance, and founder release approval remain outstanding. No deployment occurred.
