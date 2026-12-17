@@ -12,6 +12,10 @@ The fuller MVP product law is recorded in `docs/VAULT_MVP_STANDARD.md`.
 
 Frozen on 2026-05-04 after the final owner review pass. Payment behavior was explicitly amended by the product owner on 2026-11-12 to use the customer-service Pipeline Credit rail.
 
+## Controlled Candidate Reconciliation - 2026-12-17
+
+The two-position and six-slot statements in this historical freeze remain preserved as prior MVP records. The isolated candidate `fcdc15c08fe632c074ecb0fda0a5ece0f185c6e9` expresses the approved next architecture as one logical Vault container with five designed positions, one released pilot position and four server-locked positions. It is not deployed or commercially activated. Existing rights, links, offers and historical blocks remain protected.
+
 The frozen owner structure is: Vault hero, Pipeline-Credit quote-gated slot activation, fixed two-position private block room, selected-block offer editor, selected-block private link controls, and compact collapsible supporting panels.
 
 Future work may add real payment providers, stronger admin reporting, or production settlement configuration, but must not casually merge Vault back into Shop Gallery, Free Spotlight, Subscription Spotlight, or generic Shop Control.

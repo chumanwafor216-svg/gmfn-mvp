@@ -385,6 +385,7 @@ This is a relationship map, not a promise that every action automatically create
 - **Start:** Open Vault Control.
 - **Done means:** The private offer and intended access route are active.
 - **Boundary:** A Vault invitation does not guarantee availability, quality or acceptance.
+- **Current release truth:** Existing Vault remains available, but the controlled-capacity enhancement in candidate `fcdc15c08fe632c074ecb0fda0a5ece0f185c6e9` is not deployed or commercially active; physical acceptance and the unrelated ASP-01 CI contract correction remain outstanding.
 
 ### 8.19 Shop Reel, Shop Diary and voice
 

@@ -8,6 +8,16 @@ Vault is not a separate shop. Vault is a private paid layer under the owner's ex
 
 The public shop remains normal. Vault adds paid private blocks that are hidden from public browsing and normal community browsing. A private Vault block is visible only through an owner-created private link.
 
+## Controlled Candidate Reconciliation - 2026-12-17
+
+The fixed two-slot rules below remain historical MVP and entitlement records. The approved controlled-capacity candidate is a scoped architectural enhancement, not production truth:
+
+- One logical Vault container belongs to one merchant Shop.
+- Five video positions are designed; only position one is released for the pilot and positions two through five remain server-locked.
+- Each candidate video is limited to 600 seconds, with the separately validated source and processed-file ceilings enforced by the existing media path.
+- Existing blocks, offers, links, orders, entitlements and customer rights remain preserved; no production migration or commercial activation has occurred.
+- Candidate commit `fcdc15c08fe632c074ecb0fda0a5ece0f185c6e9` passed its Vault PostgreSQL rehearsal, but release remains blocked by the pre-existing ASP-01 guest-table migration/validation mismatch recorded in the current handoff.
+
 ## Fixed MVP Rules
 
 - Maximum active paid Vault slots: 2.

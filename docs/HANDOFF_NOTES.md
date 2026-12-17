@@ -1,3 +1,12 @@
+## 2026-12-17 - Vault controlled candidate release-gate closure
+
+- Candidate `fcdc15c08fe632c074ecb0fda0a5ece0f185c6e9` is isolated on `codex/vault-stage3-origin-main-20261217`, based on `origin/main` `ae80cb60a33a8275883f206dd7a4e85c3b5fa0ff`. The candidate worktree is clean; the unrelated dirty primary worktree remains untouched.
+- Backend workflow `50042437075` completed with the ordinary `test` job successful (`154267829299`), but the PostgreSQL job failed (`154267829447`). The Vault PostgreSQL rehearsal passed; the concurrency suite was skipped because the preceding ASP-01 rehearsal failed.
+- The ASP-01 failure is not two missing social-publication tables. The social tables, including `social_publication_connections`, were present. The exact owner-map diff contained two missing guest-continuity tables: `marketplace_public_discovery_guest_messages` and `public_guest_web_push_subscriptions`. The unchanged guest migrations return early when `GSN_MIGRATION_REQUIRED=1`, while the unchanged contract still requires those tables. This is a pre-existing ASP-01 migration/validation mismatch, not a Vault migration failure; no artificial tables or weakened assertions were introduced. Record under Priority 4 and Priority 6.
+- Render remains on the prior production state: frontend `ae80cb60a33a8275883f206dd7a4e85c3b5fa0ff` / `dep-dchg4a3l550s73f8e2mg`, API `115941b1dcab138e9a38ce6678e63dbfa8fb07a1` / `dep-dcgt0k1ksfps73fnj6mg`. No Vault candidate deployment, production migration, charging or pilot activation occurred.
+- Render read-only configuration confirms the API and frontend services and visible variable names. Linked environment-group variables are intentionally omitted by the connector; R2 presence, protected non-production upload/delivery and billing cannot be concluded from key names or the local blueprint alone.
+- The local phone harness remains pinned to accepted baseline `2face105eaae2134c7863b662809e095eb664526` and refuses the Vault candidate. Physical-phone acceptance therefore remains outstanding until the existing harness is aligned without replacing it.
+
 ## 2026-12-15 - Production Shop schema-drift repair blocked by missing parent reference grant
 
 - Protected Render workflow `49548273980` verified the exact main commit `d51905c374ec8aba5cda9cb6497fa5fd03c7696f`; frontend deployment and cache/build checks passed, but the API deploy `dep-dcgjqtmgekts73f8djqg` ended `pre_deploy_failed` during the existing pre-deploy migration.
