@@ -10363,3 +10363,15 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Local focused validation now passes `34 passed`, including migration-contract, Vault domain,
   R2, logical-container, and rollback tests. A new exact-commit CI run is required before the
   candidate can be returned for deployment approval.
+
+## 2026-12-17 - Vault discussion-scope role correction
+
+- The follow-up ASP-01 rehearsal showed that the discussion-scope revision still attempted to
+  alter `marketplace_requests` as `gsn_migrator`, which is intentionally not its owner.
+- Reused the existing owner-mediated migration path to add the nullable Vault scope column,
+  foreign key, and index through the configured application owner. The Alembic revision now
+  returns only in the established PostgreSQL preflight mode; ordinary local/non-preflight
+  execution retains the direct migration path, and owner-mediated downgrade removes the same
+  objects safely.
+- Focused validation passes `34 passed`. The candidate remains unpublished for deployment;
+  exact-commit CI must verify the role-separated rehearsal before release approval.

@@ -658,11 +658,70 @@ def prepare_vault_discussion_scope(migration_role: str) -> None:
     engine, owner_role = _owner_engine()
     try:
         with engine.begin() as connection:
-            _verify_owner_connection(connection, owner_role, table_name=VAULT_BLOCK_TABLE)
+            _verify_owner_connection(
+                connection, owner_role, table_name=MARKETPLACE_REQUEST_TABLE
+            )
             connection.execute(
                 sa.text(
-                    "GRANT REFERENCES ON TABLE public.vault_blocks TO "
-                    f"{_quoted_role(migration_role)}"
+                    "ALTER TABLE public.marketplace_requests "
+                    "ADD COLUMN IF NOT EXISTS vault_block_id INTEGER"
+                )
+            )
+            constraint_exists = connection.execute(
+                sa.text(
+                    """
+                    SELECT EXISTS (
+                        SELECT 1
+                        FROM pg_constraint
+                        WHERE conrelid = 'public.marketplace_requests'::regclass
+                          AND conname = 'fk_marketplace_requests_vault_block_id'
+                    )
+                    """
+                )
+            ).scalar_one()
+            if not constraint_exists:
+                connection.execute(
+                    sa.text(
+                        "ALTER TABLE public.marketplace_requests "
+                        "ADD CONSTRAINT fk_marketplace_requests_vault_block_id "
+                        "FOREIGN KEY (vault_block_id) REFERENCES public.vault_blocks(id) "
+                        "ON DELETE SET NULL"
+                    )
+                )
+            connection.execute(
+                sa.text(
+                    "CREATE INDEX IF NOT EXISTS "
+                    "ix_marketplace_requests_vault_block_id "
+                    "ON public.marketplace_requests (vault_block_id)"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
+def drop_vault_discussion_scope() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection, owner_role, table_name=MARKETPLACE_REQUEST_TABLE
+            )
+            connection.execute(
+                sa.text(
+                    "DROP INDEX IF EXISTS "
+                    "public.ix_marketplace_requests_vault_block_id"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.marketplace_requests "
+                    "DROP CONSTRAINT IF EXISTS fk_marketplace_requests_vault_block_id"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.marketplace_requests "
+                    "DROP COLUMN IF EXISTS vault_block_id"
                 )
             )
     finally:
