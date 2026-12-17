@@ -12,7 +12,10 @@ from sqlalchemy.engine import URL, make_url
 
 
 DATABASE_PREFIX = "gsn_rpi_role_rehearsal_"
-EXPECTED_MIGRATION_HEAD = "20261215_shop_vault_voice_introductions"
+EXPECTED_MIGRATION_HEAD = os.getenv(
+    "GSN_MIGRATION_EXPECTED_HEAD",
+    "20261217_vault_logical_container",
+)
 MEDIA_LINEAGE_COLUMNS = {
     "original_image_url",
     "enhanced_image_url",

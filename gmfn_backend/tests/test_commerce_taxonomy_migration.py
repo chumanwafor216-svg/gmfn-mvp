@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -12,7 +13,10 @@ from app.db.database import engine
 
 PREVIOUS_REVISION = "20261030_market_dir_scale"
 HEAD_REVISION = "20261212_message_response_reactions"
-CURRENT_HEAD_REVISION = "20261215_shop_vault_voice_introductions"
+CURRENT_HEAD_REVISION = os.getenv(
+    "GSN_MIGRATION_EXPECTED_HEAD",
+    "20261217_vault_logical_container",
+)
 
 
 EXPECTED_TABLES = {
