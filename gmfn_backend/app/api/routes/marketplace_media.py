@@ -43,7 +43,13 @@ from app.services.marketplace_media_quality_service import (
     normalize_marketplace_video,
     render_marketplace_image_reel,
 )
-from app.services.storage_service import StorageServiceError, create_presigned_upload
+from app.services.storage_service import (
+    VAULT_PRIVATE_VIDEO_PREFIX,
+    StorageServiceError,
+    create_presigned_upload,
+    r2_configured,
+    upload_file_to_r2,
+)
 
 router = APIRouter(prefix="/marketplace/media", tags=["marketplace-media"])
 
@@ -959,7 +965,31 @@ async def upload_marketplace_video(
             sound_mode=selected_sound_mode,
             delivery_profile=selected_delivery_profile,
         )
-        shutil.move(str(output_path), str(filepath))
+        vault_storage_ref = None
+        if selected_delivery_profile == "vault":
+            if not r2_configured():
+                raise StorageServiceError(
+                    "Protected Vault video storage is not configured; the video was not published."
+                )
+            object_key = f"{VAULT_PRIVATE_VIDEO_PREFIX}{filename}"
+            stored = upload_file_to_r2(
+                source_path=output_path,
+                object_key=object_key,
+                content_type="video/mp4",
+                db=db,
+                reference_type="vault_video_upload",
+                reference_id=f"vault-video:{int(current_user.id)}:{filename}",
+                clan_id=clan_id,
+                user_id=int(current_user.id),
+                meta={
+                    "delivery_profile": "vault",
+                    "duration_seconds": normalized.output.duration_seconds,
+                    "size_bytes": int(normalized.size_bytes),
+                },
+            )
+            vault_storage_ref = stored["storage_ref"]
+        else:
+            shutil.move(str(output_path), str(filepath))
     except MediaQualityError as exc:
         raise HTTPException(
             status_code=400,
@@ -1001,6 +1031,14 @@ async def upload_marketplace_video(
                     ),
                     "output_format": "MP4",
                 },
+            },
+        ) from exc
+    except StorageServiceError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "vault_protected_storage_unavailable",
+                "message": str(exc),
             },
         ) from exc
     finally:
@@ -1048,7 +1086,14 @@ async def upload_marketplace_video(
             "profile": normalized.visual_preparation,
             "truth_boundary": "Conservative non-generative preparation only; GSN does not invent detail or change product identity or condition.",
         },
-        "url": _public_url_for("videos", filename),
+        "url": (
+            None
+            if selected_delivery_profile == "vault"
+            else _public_url_for("videos", filename)
+        ),
+        "storage_ref": vault_storage_ref,
+        "storage_provider": "cloudflare_r2" if selected_delivery_profile == "vault" else "local",
+        "private": selected_delivery_profile == "vault",
         "clan_id": clan_id,
         "finish": (
             {

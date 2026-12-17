@@ -84,6 +84,7 @@ from app.services.marketplace_media_cleanup_service import (
 from app.services.marketplace_media_quality_service import (
     is_verified_marketplace_video_url,
 )
+from app.services.storage_service import is_vault_private_video_reference
 from app.services.marketplace_shop_privacy_service import (
     ShopPrivacyDecision,
     ShopPrivacyScope,
@@ -239,11 +240,14 @@ def _require_verified_marketplace_video(
     value: Any,
     *,
     allowed_legacy_values: tuple[Any, ...] = (),
+    allow_private_vault_video: bool = False,
 ) -> Optional[str]:
     video_url = _safe_str(value) or None
     if video_url is None:
         return None
     if any(video_url == _safe_str(existing) for existing in allowed_legacy_values):
+        return video_url
+    if allow_private_vault_video and is_vault_private_video_reference(video_url):
         return video_url
     if is_verified_marketplace_video_url(video_url):
         return video_url
@@ -4702,7 +4706,13 @@ def _product_out(
     image_urls = [value for value in image_urls if value]
     if image_url and not image_urls:
         image_urls = [image_url]
-    video_url = _stored_media_url(getattr(product, "video_url", None))
+    stored_video_url = _stored_media_url(getattr(product, "video_url", None))
+    video_url = (
+        None
+        if visibility_mode == VISIBILITY_VAULT
+        and is_vault_private_video_reference(stored_video_url)
+        else stored_video_url
+    )
     taxonomy = product_taxonomy_projection(db, int(product.id))
     public_block_number = _public_product_block_number(
         getattr(product, "description", None)
@@ -7108,8 +7118,11 @@ def create_marketplace_product(
             detail="An approved media enhancement must include the enhanced image.",
         )
 
-    verified_video_url = _require_verified_marketplace_video(payload.video_url)
     visibility_mode = _resolve_visibility_mode(payload.visibility_mode)
+    verified_video_url = _require_verified_marketplace_video(
+        payload.video_url,
+        allow_private_vault_video=visibility_mode == VISIBILITY_VAULT,
+    )
     if visibility_mode == VISIBILITY_VAULT:
         require_domain_vault_enabled(
             db,
@@ -7728,7 +7741,10 @@ def update_marketplace_product(
     if hasattr(product, "video_url") and "video_url" in provided:
         new_video = _safe_str(payload.video_url) or None
         if getattr(product, "video_url", None) != new_video:
-            new_video = _require_verified_marketplace_video(new_video)
+            new_video = _require_verified_marketplace_video(
+                new_video,
+                allow_private_vault_video=target_visibility == VISIBILITY_VAULT,
+            )
             if current_visibility == VISIBILITY_VAULT and target_visibility == VISIBILITY_VAULT:
                 obligations = vault_media_replacement_obligations(
                     db,

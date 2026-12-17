@@ -124,6 +124,7 @@ type ProductRecord = {
   currency?: string | null;
   image_url?: string | null;
   video_url?: string | null;
+  video_storage_ref?: string | null;
   visibility_mode?: string | null;
   vault_slot_number?: number | string | null;
   vault_block_id?: number | string | null;
@@ -1574,7 +1575,7 @@ export default function VaultControlPage() {
     setProductPrice(firstTruthy(item.price));
     setProductCurrency(firstTruthy(item.currency, "NGN"));
     setImageUrlInput(firstTruthy(item.image_url));
-    setVideoUrlInput(firstTruthy(item.video_url));
+    setVideoUrlInput(firstTruthy(item.video_storage_ref, item.video_url));
     setImagePreviewUrl(firstTruthy(item.image_url));
     setVideoPreviewUrl(firstTruthy(item.video_url));
     setSelectedImageFile(null);
@@ -1875,7 +1876,7 @@ export default function VaultControlPage() {
         if (!mountedRef.current) return;
       }
       if (selectedVideoFile) {
-        nextVideoUrl = await uploadMarketplaceVideoFile(
+        const uploadedVideo = await uploadMarketplaceVideoFile(
           selectedVideoFile,
           videoDurationSeconds,
           null,
@@ -1883,6 +1884,18 @@ export default function VaultControlPage() {
           videoSound,
           "vault"
         );
+        nextVideoUrl = firstTruthy(
+          uploadedVideo?.storage_ref,
+          uploadedVideo?.url,
+          uploadedVideo?.video_url,
+          uploadedVideo?.file_url,
+          uploadedVideo?.path,
+          uploadedVideo?.item?.video_url,
+          uploadedVideo?.data?.video_url,
+        ) || null;
+        if (!nextVideoUrl) {
+          throw new Error("Vault video preparation completed without a protected storage reference.");
+        }
         if (!mountedRef.current) return;
       }
       if (!nextImageUrl) {

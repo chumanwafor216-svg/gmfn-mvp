@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 import uuid
+from pathlib import Path
 from typing import Any, Dict, Optional
 from urllib.parse import unquote, urlparse
 
@@ -15,6 +16,9 @@ from app.services.pipeline_credit_spend_gate import debit_provider_spend
 
 class StorageServiceError(RuntimeError):
     pass
+
+
+VAULT_PRIVATE_VIDEO_PREFIX = "vault/private/videos/"
 
 
 def _safe_text(value: object) -> str:
@@ -192,10 +196,31 @@ def build_public_url(object_key: str) -> str:
     return f"{endpoint}/{bucket}/{key}"
 
 
+def build_storage_reference(object_key: str) -> str:
+    """Return an opaque application storage reference, never a public object URL."""
+
+    key = _safe_text(object_key).lstrip("/")
+    bucket = _r2_bucket_name()
+    return f"r2://{bucket}/{key}" if bucket and key else ""
+
+
 def r2_object_key_from_public_url(public_url: object) -> Optional[str]:
-    """Return a key only for URLs issued by this configured R2 bucket."""
+    """Return a key for a configured R2 URL or opaque r2:// reference."""
 
     value = _safe_text(public_url)
+    if value.lower().startswith("r2://"):
+        try:
+            parsed_reference = urlparse(value)
+        except ValueError:
+            return None
+        configured_bucket = _r2_bucket_name().lower()
+        if not parsed_reference.netloc or (
+            configured_bucket and parsed_reference.netloc.lower() != configured_bucket
+        ):
+            return None
+        key = unquote(parsed_reference.path).lstrip("/")
+        return key or None
+
     endpoint = r2_endpoint().rstrip("/")
     bucket = _r2_bucket_name().strip("/")
     if not value or not endpoint or not bucket:
@@ -219,6 +244,82 @@ def r2_object_key_from_public_url(public_url: object) -> Optional[str]:
 
     key = unquote(parsed_value.path[len(prefix) :]).lstrip("/")
     return key or None
+
+
+def is_vault_private_video_reference(value: object) -> bool:
+    key = r2_object_key_from_public_url(value)
+    return bool(key and key.startswith(VAULT_PRIVATE_VIDEO_PREFIX))
+
+
+def upload_file_to_r2(
+    *,
+    source_path: Path,
+    object_key: str,
+    content_type: str,
+    db: Session,
+    reference_type: str,
+    reference_id: str,
+    clan_id: Optional[int] = None,
+    user_id: Optional[int] = None,
+    meta: Optional[dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Upload one validated file through the existing provider-spend gate."""
+
+    path = Path(source_path)
+    if not path.is_file():
+        raise StorageServiceError("The validated media file is not available for protected storage.")
+    clean_key = _safe_text(object_key).lstrip("/")
+    clean_content_type = _safe_text(content_type) or "application/octet-stream"
+    if not clean_key:
+        raise StorageServiceError("object_key is required for protected R2 storage.")
+
+    pipeline_credit_gate = _debit_r2_presign_spend(
+        db,
+        object_key=clean_key,
+        content_type=clean_content_type,
+        reference_type=_safe_text(reference_type) or "r2_protected_upload",
+        reference_id=_safe_text(reference_id) or clean_key,
+        clan_id=clan_id,
+        user_id=user_id,
+        meta={"storage_operation": "server_side_upload", **(meta or {})},
+    )
+
+    try:
+        _r2_client().upload_file(
+            str(path),
+            _r2_bucket_name(),
+            clean_key,
+            ExtraArgs={"ContentType": clean_content_type},
+        )
+    except Exception as exc:
+        try:
+            delete_r2_object(object_key=clean_key)
+        except Exception:
+            pass
+        raise StorageServiceError("Protected R2 upload failed; no Vault media was published.") from exc
+
+    return {
+        "storage_ref": build_storage_reference(clean_key),
+        "object_key": clean_key,
+        "size_bytes": int(path.stat().st_size),
+        "pipeline_credit_gate": pipeline_credit_gate,
+    }
+
+
+def create_presigned_download(value: object, *, expires: int = 600) -> str:
+    """Create a short-lived GET URL only after access has been authorised."""
+
+    object_key = r2_object_key_from_public_url(value)
+    if not object_key:
+        raise StorageServiceError("The protected media reference is invalid.")
+    try:
+        return _r2_client().generate_presigned_url(
+            ClientMethod="get_object",
+            Params={"Bucket": _r2_bucket_name(), "Key": object_key},
+            ExpiresIn=max(1, min(int(expires or 600), 900)),
+        )
+    except Exception as exc:
+        raise StorageServiceError("Protected media playback could not be authorised.") from exc
 
 
 def delete_r2_object(*, object_key: str) -> None:

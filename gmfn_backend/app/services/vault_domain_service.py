@@ -19,6 +19,11 @@ from app.db.models import (
     VaultPrivateOffer,
 )
 from app.services.feature_entitlements_service import get_active_entitlements, grant_or_extend_entitlement
+from app.services.storage_service import (
+    StorageServiceError,
+    create_presigned_download,
+    is_vault_private_video_reference,
+)
 from app.services.trust_events_services import log_trust_event
 
 
@@ -787,6 +792,13 @@ def vault_block_out(db: Session, block: VaultBlock) -> Dict[str, Any]:
     )
     product_out: Optional[Dict[str, Any]] = None
     if product is not None:
+        product_video_reference = getattr(product, "video_url", None)
+        product_video_url = product_video_reference
+        if is_vault_private_video_reference(product_video_url):
+            try:
+                product_video_url = create_presigned_download(product_video_url)
+            except StorageServiceError:
+                product_video_url = None
         product_out = {
             "id": int(product.id),
             "shop_id": int(product.shop_id),
@@ -796,7 +808,12 @@ def vault_block_out(db: Session, block: VaultBlock) -> Dict[str, Any]:
             "price": getattr(product, "price", None),
             "currency": getattr(product, "currency", None),
             "image_url": getattr(product, "image_url", None),
-            "video_url": getattr(product, "video_url", None),
+            "video_url": product_video_url,
+            "video_storage_ref": (
+                product_video_reference
+                if is_vault_private_video_reference(product_video_reference)
+                else None
+            ),
             "visibility_mode": getattr(product, "visibility_mode", None),
             "is_active": bool(getattr(product, "is_active", True)),
             "created_at": product.created_at.isoformat() if getattr(product, "created_at", None) else None,

@@ -20,6 +20,11 @@ from app.services.vault_domain_service import (
     log_vault_access,
 )
 from app.services.shop_voice_service import SHOP_VOICE_VAULT_WELCOME, shop_voice_payload
+from app.services.storage_service import (
+    StorageServiceError,
+    create_presigned_download,
+    is_vault_private_video_reference,
+)
 
 FEATURE_VAULT_SLOT = "vault_slot"
 VISIBILITY_VAULT = "vault_private"
@@ -65,7 +70,20 @@ def _shop_payload(shop: MarketplaceShop) -> Dict[str, Any]:
     }
 
 
-def _product_payload(product: MarketplaceProduct) -> Dict[str, Any]:
+def _product_payload(
+    product: MarketplaceProduct,
+    *,
+    playback_expires_seconds: int = 600,
+) -> Dict[str, Any]:
+    video_url = getattr(product, "video_url", None)
+    if is_vault_private_video_reference(video_url):
+        try:
+            video_url = create_presigned_download(
+                video_url,
+                expires=playback_expires_seconds,
+            )
+        except StorageServiceError:
+            video_url = None
     return {
         "id": int(product.id),
         "shop_id": int(product.shop_id),
@@ -76,7 +94,7 @@ def _product_payload(product: MarketplaceProduct) -> Dict[str, Any]:
         "price": getattr(product, "price", None),
         "currency": getattr(product, "currency", None),
         "image_url": getattr(product, "image_url", None),
-        "video_url": getattr(product, "video_url", None),
+        "video_url": video_url,
         "visibility_mode": _safe_str(getattr(product, "visibility_mode", None), VISIBILITY_VAULT),
         "is_active": bool(getattr(product, "is_active", True)),
         "created_at": product.created_at.isoformat() if getattr(product, "created_at", None) else None,
@@ -339,6 +357,10 @@ def _vault_access_payload(
     shop: Optional[MarketplaceShop],
     products: List[MarketplaceProduct],
 ) -> Dict[str, Any]:
+    expires_at = _to_aware(getattr(link, "expires_at", None))
+    playback_expires_seconds = 600
+    if expires_at is not None:
+        playback_expires_seconds = max(1, min(600, int((expires_at - _now_utc()).total_seconds())))
     return {
         "ok": True,
         "status": "active",
@@ -356,7 +378,13 @@ def _vault_access_payload(
             if shop
             else None
         ),
-        "products": [_product_payload(product) for product in products],
+        "products": [
+            _product_payload(
+                product,
+                playback_expires_seconds=playback_expires_seconds,
+            )
+            for product in products
+        ],
         "restrictions": {
             "allow_download": bool(getattr(link, "allow_download", False)),
             "allow_print": bool(getattr(link, "allow_print", False)),
