@@ -4,6 +4,7 @@ import ExplainToggle from "../components/ExplainToggle";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import SpotlightMediaFrame from "../components/SpotlightMediaFrame";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
+import VaultAppreciationPanel from "../components/VaultAppreciationPanel";
 import { StableButton, StableCtaLink } from "../components/StableButton";
 import {
   TrustPaperAuthorityStrip,
@@ -1009,6 +1010,12 @@ export default function ShopAccessPage() {
                         {shopAccessIconText("cart", actionLabel, 22)}
                       </StableButton>
                     </div>
+
+                    <VaultAppreciationPanel
+                      vaultAccessToken={token}
+                      creatorName={firstTruthy(view?.owner_name, view?.gmfn_id, "the creator")}
+                      returnPath={location.pathname + location.search}
+                    />
 
                     {isDraftProduct && purchaseDraft ? (
                       <div

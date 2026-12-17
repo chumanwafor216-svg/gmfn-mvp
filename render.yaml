@@ -23,7 +23,7 @@ services:
       - key: GSN_MIGRATION_EXPECTED_CURRENT_REVISION
         value: 20261215_shop_vault_voice_introductions
       - key: GSN_MIGRATION_EXPECTED_HEAD
-        value: 20261215_product_media_gallery
+        value: 20261217_digital_appreciation
       - key: GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED
         value: "0"
       - key: GMFN_RECORDED_INSPECTION_RETENTION_DAYS

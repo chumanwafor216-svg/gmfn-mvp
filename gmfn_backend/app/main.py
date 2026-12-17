@@ -26,6 +26,7 @@ import app.db.identity_models  # noqa: F401
 import app.db.models  # noqa: F401
 import app.db.notification_models  # noqa: F401
 import app.db.pipeline_credit_models  # noqa: F401
+import app.db.digital_appreciation_models  # noqa: F401
 import app.db.spotlight_commercial_models  # noqa: F401
 import app.db.member_credit_models  # noqa: F401
 import app.db.verification_models  # noqa: F401

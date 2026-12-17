@@ -12,6 +12,7 @@ import SocialTagShareButton from "../components/SocialTagShareButton";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import PrivateVaultEverydayItems from "../components/PrivateVaultEverydayItems";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
+import CreatorGiftAccountCard from "../components/CreatorGiftAccountCard";
 import {
   createVaultShopAccessLink,
   createPipelineCreditServiceQuote,
@@ -2236,7 +2237,9 @@ export default function VaultControlPage() {
             </div>
           )}
         </div>
-      </section>
+        </section>
+
+      <CreatorGiftAccountCard />
 
       <section
         data-vault-merchant-introduction="true"

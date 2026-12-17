@@ -142,6 +142,7 @@ function Set-AcceptanceRuntimeEnvironment {
     $env:GSN_ENABLE_SOCIAL_PUBLICATION_LOOP = '0'
     $env:GSN_PUBLIC_MERCHANT_DISCOVERY_V1_ENABLED = '1'
     $env:GSN_SHOP_PRIVACY_AUTHORITY_V1_ENABLED = '1'
+    $env:GSN_DIGITAL_APPRECIATION_PRACTICE_ENABLED = '1'
 
     foreach ($name in @(
         'GSN_WHATSAPP_ACCESS_TOKEN', 'GSN_WHATSAPP_PHONE_NUMBER_ID',
@@ -161,6 +162,7 @@ function Set-AcceptanceRuntimeEnvironment {
             whatsappAutomaticDelivery = 'disabled'
             socialPublicationLoop = 'disabled'
             publicMerchantDiscovery = 'local synthetic fixture only'
+            digitalAppreciation = 'synthetic practice credits only'
             externalPayments = 'disabled'
         }
     if ($State -is [System.Collections.IDictionary]) {

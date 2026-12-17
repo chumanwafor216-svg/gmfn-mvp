@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from app.core.security import get_password_hash
 from app.db.database import SessionLocal
+from app.services.digital_appreciation_service import allocate_practice_credits
 from app.db.models import (
     Clan,
     ClanMembership,
@@ -150,6 +151,18 @@ def _ensure_settings(db, user: User, community_id: int) -> None:
         settings.preferred_community_id = community_id
 
 
+def _ensure_practice_credit_fixture(user: User) -> None:
+    with SessionLocal() as db:
+        os.environ.setdefault("GSN_DIGITAL_APPRECIATION_PRACTICE_ENABLED", "1")
+        allocate_practice_credits(
+            db,
+            owner_user_id=user.id,
+            amount="10.00",
+            idempotency_key="local-acceptance-digital-appreciation-buyer-v1",
+            reference_id="GSN-LOCAL-ACCEPT-buyer",
+        )
+
+
 def _ensure_public_shop_fixture(db, seller: User, community: Clan) -> None:
     shop = (
         db.query(MarketplaceShop)
@@ -250,6 +263,7 @@ def main() -> None:
         for user in users.values():
             _ensure_settings(db, user, community.id)
         _ensure_public_shop_fixture(db, users["seller"], community)
+        _ensure_practice_credit_fixture(users["buyer"])
         db.commit()
         print(
             "SEED_OK "

@@ -12575,3 +12575,79 @@ export async function resumeVaultShopAccess(
   );
   return normalizeVaultAccessView(res);
 }
+
+export type DigitalAppreciationEmblem = {
+  code: string;
+  label: string;
+  icon_key: string;
+  credit_price: string;
+  status: string;
+};
+
+export type DigitalAppreciationCatalogue = {
+  practice_enabled: boolean;
+  emblems: DigitalAppreciationEmblem[];
+  cash_redemption_enabled: boolean;
+};
+
+export type DigitalGiftAccount = {
+  owner_user_id: number;
+  status: string;
+  total_gifts: number;
+  gifts: Array<{ emblem_code: string; quantity: number }>;
+  history?: Array<{
+    emblem_code: string;
+    quantity: number;
+    context_id?: string | null;
+    session_key?: string | null;
+    historical_value: string;
+    reconciled_value?: string | null;
+    reconciliation_status: string;
+    created_at?: string | null;
+  }>;
+  reconciliation_status: string;
+  reconciled_value: string;
+  cash_redemption_enabled: boolean;
+};
+
+export async function getDigitalAppreciationCatalogue(): Promise<DigitalAppreciationCatalogue> {
+  return httpJson("/digital-appreciation/catalogue", "GET", undefined, { includeAuth: false });
+}
+
+export async function getDigitalPracticeBalance(): Promise<{ balance: string; practice_only: boolean }> {
+  return httpJson("/digital-appreciation/practice-balance", "GET");
+}
+
+export async function sendDigitalVaultAppreciationGift(input: {
+  vault_access_token: string;
+  emblem_code: string;
+  quantity?: number;
+  idempotency_key: string;
+}): Promise<any> {
+  return httpJson("/digital-appreciation/gifts", "POST", {
+    ...input,
+    quantity: input.quantity || 1,
+    context_type: "vault",
+  });
+}
+
+export async function recordDigitalVaultReaction(input: {
+  vault_access_token: string;
+  reaction_code: string;
+  idempotency_key: string;
+}): Promise<any> {
+  return httpJson("/digital-appreciation/reactions", "POST", {
+    ...input,
+    context_type: "vault",
+  });
+}
+
+export async function getMyDigitalGiftAccount(sessionKey?: string): Promise<{ account: DigitalGiftAccount }> {
+  const query = sessionKey ? `?session_key=${encodeURIComponent(sessionKey)}` : "";
+  return httpJson(`/digital-appreciation/gift-account${query}`, "GET");
+}
+
+export async function reconcileMyDigitalGiftAccount(sessionKey?: string): Promise<any> {
+  const query = sessionKey ? `?session_key=${encodeURIComponent(sessionKey)}` : "";
+  return httpJson(`/digital-appreciation/gift-account/reconcile${query}`, "POST");
+}
