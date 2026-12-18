@@ -2,6 +2,110 @@
 
 Date: 2026-05-04; payment amendment approved 2026-11-12
 
+## Current founder completion scope — 2026-12-18 (authoritative for the active pilot)
+
+This targeted amendment supersedes conflicting active wording in the historical
+sections below. Preserve the historical record, customer rights and existing
+security/payment safeguards. The founder reported coordinated deployment
+`b31e43c12a2f3502e0bf9f29b98cfbf1db17a4bd` live on both services with migration
+`20261218_vault_pilot_and_appreciation_access`; physical acceptance subsequently
+failed. The following is the required closure scope, not a claim of operation.
+
+### Commercial and presentation doctrine
+
+- Vault is the creator's protected practical-learning and valuable-content
+  surface within the existing single shop, distinct from Products & Services
+  (shopping) and Spotlight (discovery/promotions). Retain the shared merchant
+  signboard and original whole-shop Share entry; no new app or separate shop.
+  Platform/entrepreneur adverts belong in Spotlight, not a forced advertisement
+  within an owner's exclusive Vault.
+- Recover compatible previously approved practical production, mechanic,
+  chemistry, service and teaching imagery. Do not use generic merchandise or
+  warehouse/records art as the active educational presentation. Prioritise
+  actual entitled lesson content and concise empty states over oversized
+  decorative panels, redundant badges or a competing second signboard.
+- Surface owner-only Plus on the actual Shop Diary Vault tab, leading directly
+  into the existing focused owner flow. Visitors see only permitted actions.
+  The shared merchant-directed `What do you need?` entry must work from Vault,
+  Spotlight and Products & Services via the existing merchant-targeted DemandBox
+  path. Restore merchant-authored rotating Shop/Spotlight messages; do not start
+  the deferred general DemandBox, Social Media Bridge or notification project.
+- One independent Vault welcome authoring surface for written and recorded
+  audio, with preview, publish, edit, play and remove. Do not conflate the Shop
+  and Vault records or substitute Shop description. Surface the published welcome
+  in its intended visitor/owner context. Keep existing protected welcomes
+  protected and audio on demand; any introduction intended for unauthorised
+  public visitors must be explicitly published for that audience, never a
+  silent public exposure of an existing protected message.
+
+### Owner and visitor journey (mandatory end-to-end)
+
+1. From the owner's actual Vault tab, select Plus. Upload an existing video file
+   or use the existing permitted capture option, enter title/description and
+   cover, select the hosting duration, review the server-owned cost, preview,
+   and publish. No unnecessary detour into generic product/offer management.
+2. One logical container, five designed positions; only position 1 is released,
+   positions 2–5 remain visibly and server-side locked. The approved production
+   pilot covers shop 4 / owner 13, 30 days, nominal 20 PC and **zero actual
+   deduction** through the existing auditable `vault.slot` mechanism. No global
+   commercial activation, no invented quote or catalogue price. Ten-minute
+   maximum video and all established byte/processing bounds remain enforced.
+3. Four intended hosting periods: one day, one week, one month, one year.
+   Exercise their selection and pricing/expiry/renewal behaviour in controlled
+   tests with authorised test configuration. Production pilot releases only
+   one month; other periods and paid rental must not charge or appear falsely
+   usable until separately authorised. An expired hosting period closes new
+   access as governed while preserving existing protected customer rights.
+4. Manage the selected lesson: playback, replace or withdraw with customer-rights
+   checks, create/copy/share/open/extend/revoke the existing lesson-scoped link.
+   Verify failed upload/replacement preservation, valid access and expiry/revocation
+   denial. Do not confuse whole-shop Share with protected lesson-link sharing.
+5. As an independent visitor, complete authorised private playback and cover
+   access; verify no private original or sibling lesson exposure. Exercise free
+   Like, Follow/Keep me updated, shared Comment, private Ask Creator and permitted
+   reshare. The latter must preserve the access policy.
+6. Attach and share supporting materials against the explicitly selected lesson
+   or meeting. Reuse existing contextual attachments, protected delivery,
+   rights and bounded-media paths for documents, images, audio/video, spreadsheets,
+   templates and links. Test download permissions and denial. Paid supplementary
+   sales remain separately gated.
+7. Arrange a live teaching session using the existing creator-scoped Meeting
+   Pack/external HTTPS provider-link pathway. Test schedule, reschedule, cancel,
+   join, consented notifications, attendee interaction and supporting materials.
+   A public event invitation is not public access to protected content. Do not
+   claim native live streaming or Zoom/Teams synchronisation unless implemented
+   and verified. Do not grant community-admin authority to a creator.
+8. Free reactions remain free without a premium-practice flag. Practice premium
+   emblems must deduct only isolated synthetic credits, derive the recipient
+   from authoritative context, prevent duplicate debit, and create creator-only
+   Gift Account quantities, values and session records. Test appreciation,
+   insufficient balance, history, reconciliation and repeat-click handling during
+   permitted content/session interaction. No real credit transfer, cash redemption,
+   settlement or global paid activation. A separate approved bounded real-credit
+   purchase/usage/reconciliation test follows functional readiness.
+9. Restore the existing authenticated Dashboard Pipeline Credit balance
+   (`DashboardCompactIdentityHero`, `getMyPipelineCreditServiceBalance()`),
+   keep it clear and private to its owner, show genuine zero vs unavailable/retry,
+   and refresh after applicable transactions. Reuse the existing ledger,
+   catalogue, quotes and supported acquisition/history functionality; do not
+   invent a wallet, currency conversion, or acquisition provider.
+
+### Completion and evidence
+
+Reuse approved source, history, contextual adapters and existing engines before
+proposing anything new; no broad redesign or blind branch merge. Fix the named
+actual user journeys from the failed phone acceptance, use targeted regressions
+plus the established release checks, then deploy the approved cumulative batch.
+Perform authenticated owner and independent visitor R2 and phone checks;
+environment-name presence, a green build, and an accepted deploy are not proof
+of functional acceptance. Record pass/fail and actual unresolved defects in
+the existing Gap Register/handoff. Preserve unrelated workspace changes, privacy,
+customer rights, immutable quotes, atomicity, idempotency, access-denial safeguards
+and provider cost controls. Defer all other known work packages until Vault
+acceptance; see the existing Gap Register's 18 December execution queue.
+
+---
+
 ## Product Definition
 
 Vault is not a separate shop. Vault is a private paid layer under the owner's existing Shop Gallery shop.
