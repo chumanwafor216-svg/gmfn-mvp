@@ -218,6 +218,93 @@ and contextual product/booking continuation. Check actual phone behaviour
 with the external Zoom flow; report unsupported simultaneous video/interaction
 honestly. No automated external broadcasting or broad commercial rollout.
 
+### Live-start notifications and non-live educational bulletin
+
+Founder refinement, 2026-12-18: WhatsApp notifications are an explicit
+requirement, not merely an optional generic social-sharing task. Reuse the
+existing booking, follow, notification and intended WhatsApp Bridge contracts.
+Offer a separate consented reminder preference on booking and an appropriate
+opt-in for creator updates. A confirmed reservation generates its confirmation
+and configured pre-session reminders. When the authorised presenter actually
+starts the event, send a deduplicated event-specific "We are live now — Join
+session" notification to eligible opted-in booked participants and, where
+separately opted in to such creator announcements, eligible followers. A
+scheduled time alone must not declare a session live. Use the official
+WhatsApp Business integration and approved message templates where required;
+respect preferences, cancellation/rescheduling, opt-out, eligibility,
+provider cost controls and retry/idempotency. Links return to the existing
+GSN event entry and enforce joining/access rights; never broadcast private
+access tokens, contact lists or venue details to unauthorised recipients.
+Record queued/sent/delivered/failed status using actual provider evidence
+and fall back to the existing in-app notification route if unavailable.
+Test delivery on real opted-in phones and a non-consenting control. This
+moves the scoped Vault alert into the required journey, not unrelated
+automatic social publication. Until actual provider configuration and
+authorised end-to-end delivery are verified, label WhatsApp unavailable
+honestly; do not claim that reminders or live alerts have been sent.
+
+When no session is running, the same Vault becomes a compact educational
+bulletin, not an empty live studio or a generic billboard. Show creator
+welcome/notice, recorded lessons actually published for the relevant audience,
+titles, covers, concise descriptions and Watch actions, available previews,
+permitted locked content, supporting resources, announced upcoming sessions
+with booking, Keep me updated and whole-page Share. During an active session,
+promote that session and its interaction controls without hiding historical
+content permanently. End/cancel/reschedule replaces stale live indicators
+with accurate current state. Do not publish protected originals, draft
+lesson metadata, or unused owner capacity as customer-visible content.
+
+### Proposed paid full-lesson delivery and sustainable hosting economics
+
+Founder proposal, 2026-12-18: permit a creator to publish a separate short
+preview (for example one or two minutes) while reserving the full lesson
+for entitled customers. The buyer understands whether an offer is for
+protected viewing or an explicitly licensed download, sees the actual
+server-configured Pipeline Credit cost and terms, previews, confirms the
+exact transaction and receives the purchased access after successful payment.
+The preferred reliable delivery path is to let the creator prepare the
+full asset privately in the existing protected media mechanism before sale,
+then grant access through the existing order/entitlement and signed-media
+paths. Where a creator retains the full asset until payment and fulfils
+manually, do not label the order delivered until the promised content is
+actually made available; specify the delivery obligation, evidence and
+failure/refund handling. Do not require a direct buyer-to-creator money
+transfer for this model. Do not imply that a signed URL prevents copying
+or that a viewing entitlement is a perpetual download licence.
+
+This is a proposed commercial model, not authority to activate real
+charging, creator settlements or a global free-hosting programme:
+the customer purchases with authorised Pipeline Credits through GSN,
+GSN records the sale, purchased rights and platform economics in the
+existing governed transaction/ledger framework; the creator's compensation
+mechanism, share, settlement and refund rules require explicit founder
+approval and verification. Do not invent a split, credit purpose, direct
+transfer, tariff, cross-currency conversion, financial rail, or claim
+that existing gift/service credit balances can fund creator payouts.
+Keep earned creator payable/revenue records distinct from spend-only
+customer credits, practice appreciation and platform service fees. Review
+existing infrastructure and applicable compliance before authorising
+financial settlement. Preserve existing hosting pilot (shop 4, owner 13,
+one 30-day position, zero deduction), positions 2–5 locked, and present
+upload/size/time/access bounds; no expansion or permanent zero pricing
+by implication.
+
+Commercial hypothesis: eligible lesson sales, rather than compulsory
+creator hosting charges, may finance hosting and operations. Evaluate
+actual collected revenue net of creator compensation, payment/refund
+costs, R2 storage and operations, external meeting/notification costs,
+processing, support and allocated overhead. Do not mistake issued or
+practice credits for collected money or total sale value for GSN revenue.
+Measure contribution margin and the sales volume needed to cover
+active hosting and fixed overhead; compare subsidy with capped free
+hosting or paid hosting if the contribution is inadequate. Record measured
+pilot usage, sales, net revenue, costs, conversion and creator retention
+before deciding when and for whom hosting can sustainably be waived.
+No paid lesson or download entitlement is represented as operational
+until existing purchase, access, fulfilment, failure, refund and ledger
+reconciliation are verified end to end in a separately approved bounded
+test. No new independent wallet, payment, commerce or entitlement engine.
+
 ### Completion and evidence
 
 Reuse approved source, history, contextual adapters and existing engines before
