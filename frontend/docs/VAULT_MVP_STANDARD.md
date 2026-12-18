@@ -491,6 +491,66 @@ event destination, owner-only management, and approved-notice update/
 cancel. Do not expose dormant private metadata or advertise unavailable
 paid checkout; actual commercial test requires separate authorisation.
 
+### Founder refinement — contextual Buy now and unified community event promotion
+
+18 December 2026: each commercial lesson's public promotional clip
+ends with the existing familiar Buy now action, both at playback end
+and available in its focused viewer. Only the published preview is
+free. The merchant/lesson context and the creator's chosen commercial
+arrangement determine the destination server-side, not a client
+substitution or a generic marketplace route. For Independent Creator
+sales, open the existing direct General Chat with that creator and
+the selected lesson context; allow the normal protected business
+conversation and agreements. Do not imply GSN collected or guaranteed
+an independently arranged sale. For GSN Creator Partner sales, if
+the protected full asset and price are ready, open the existing
+Pipeline Credit quote and checkout directly; show actual required
+PC, customer's own available balance, purchased rights and consent
+before charging; confirm and release only after successful verified
+transaction. If unavailable, offer Request full lesson rather than
+take payment for undeliverable content. Preserve cost recovery and
+70:30 proposal and all existing financial activation gates.
+No creator self-chat or unrelated merchant redirection. The general
+What do you need? action inside an identified shop/Spotlight/Vault
+must now open the existing direct consent-protected General Chat with
+that merchant, carrying applicable context, rather than redirect to
+generic public DemandBox; this supersedes earlier instructions to route
+that particular shop action through public discovery. General public
+DemandBox remains a distinct discovery journey and its reported
+unavailable state is an independent defect, not solved by redirection.
+
+Use one authoritative existing creator meeting/event record and one
+event poster/notice for community promotion, interest, booking,
+rescheduling, cancellation and joining. The Community Home source
+contains existing community notice posting policy, post/review mode,
+meeting-notice rendering, availability and interest-summary handling,
+including recordCommunityMeetingInterest and recordCommunityNoticeAvailability.
+Reuse those supported controls and avoid an independent competing
+announcements or attendance engine. The creator can select their
+eligible communities, choose a permitted publication/request route,
+preview poster, title, date/time/time zone, public event link and
+attachments, and confirm. If a Community Bulletin permits member
+publication, publish through its existing post authority; if admin-only,
+use existing review/submission where supported or contact the authorised
+administrator; never circumvent a community's posting policy.
+Ask Community is a contextual participation/interest/question route
+where the existing contract permits, not a blanket promotional broadcast
+or authority override. Verify the actual Ask Community destination,
+audience, attachment capabilities and permissions before connecting it;
+if compatible, reuse it to gauge interest/availability or seek assistance.
+Do not silently reinterpret a demand/question channel as a mass
+advertising feed. Meeting interest (yes/maybe/no) and attendance counts
+derive from real responses; interest is not a confirmed seat or actual
+attendance. Distinguish confirmed booking from voluntary availability,
+show accurate aggregate totals, and preserve attendee privacy. The
+public link returns to the same public event and eligible booking flow
+rather than publishing protected join tokens. External Social Media
+Bridge is a separate authorised distribution channel for the same
+event, not a second event record. Reuse existing attachments and
+meeting lifecycle; test direct publication, admin-review path, denied
+posting, non-member access and actual interest and booking responses
+with independent phones before claiming delivery.
+
 ### Completion and evidence
 
 Reuse approved source, history, contextual adapters and existing engines before
