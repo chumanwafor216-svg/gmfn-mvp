@@ -31,7 +31,8 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
   const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
-  const ownerContext = Number(shopId || 0) > 0 && Number(blockId || 0) > 0;
+  const ownerContext = Number(shopId || 0) > 0;
+  const lessonContextReady = ownerContext && Number(blockId || 0) > 0 || Boolean(token);
   const contextToken = ownerContext ? "owner" : token;
   const context = { token: contextToken || "", shopId, blockId };
 
@@ -53,7 +54,7 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
 
   async function publishResource(event: React.FormEvent) {
     event.preventDefault();
-    if ((!ownerContext && !token) || disabled || !title.trim() || busy) return;
+    if (!lessonContextReady || disabled || !title.trim() || busy) return;
     setBusy("resource");
     setNotice("");
     try {
@@ -85,7 +86,7 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
 
   async function arrangeTeaching(event: React.FormEvent) {
     event.preventDefault();
-    if ((!ownerContext && !token) || disabled || !meetingTitle.trim() || !meetingUrl.trim() || busy) return;
+    if (!ownerContext && !token || disabled || !meetingTitle.trim() || !meetingUrl.trim() || busy) return;
     setBusy("meeting");
     setNotice("");
     try {
@@ -118,11 +119,13 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
       <div style={{ marginTop: 6, color: "#51657A", fontSize: 13, lineHeight: 1.45 }}>
         Use one Vault journey for lesson material and external live teaching. Paid material sales remain disabled until separately approved.
       </div>
-      {!ownerContext && !token ? (
+      {!lessonContextReady ? (
         <div style={{ marginTop: 12, color: "#8A4B08", fontWeight: 800, fontSize: 13 }}>
-        Publish the first Vault lesson before attaching contextual material.
+          Publish a Vault lesson before attaching lesson materials. You can still prepare a teaching session below.
         </div>
-      ) : (
+      ) : null}
+      <div>
+        {lessonContextReady ? (
         <>
           <form onSubmit={(event) => void publishResource(event)} style={{ display: "grid", gap: 8, marginTop: 14 }}>
             <strong style={{ color: "#0B1F33" }}>Attach material to {lessonLabel}</strong>
@@ -241,7 +244,23 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
             </div>
           ) : null}
         </>
-      )}
+        ) : (
+          <form onSubmit={(event) => void arrangeTeaching(event)} style={{ display: "grid", gap: 8, marginTop: 14 }}>
+            <strong style={{ color: "#0B1F33" }}>Prepare a teaching session</strong>
+            <input value={meetingTitle} onChange={(event) => setMeetingTitle(event.target.value)} placeholder="Session subject" maxLength={140} required style={{ padding: 10, borderRadius: 10, border: "1px solid #CBD5E1" }} />
+            <input value={meetingDate} onChange={(event) => setMeetingDate(event.target.value)} type="datetime-local" style={{ padding: 10, borderRadius: 10, border: "1px solid #CBD5E1" }} />
+            <select value={meetingProvider} onChange={(event) => setMeetingProvider(event.target.value as typeof meetingProvider)} style={{ padding: 10, borderRadius: 10, border: "1px solid #CBD5E1" }}>
+              <option value="external_link">External meeting link</option>
+              <option value="zoom">Zoom link</option>
+              <option value="microsoft_teams">Microsoft Teams link</option>
+            </select>
+            <input value={meetingUrl} onChange={(event) => setMeetingUrl(event.target.value)} placeholder="HTTPS Zoom, Teams or meeting link" type="url" required style={{ padding: 10, borderRadius: 10, border: "1px solid #CBD5E1" }} />
+            <StableButton kind="secondary" type="submit" stableHeight={44} busy={busy === "meeting"} disabled={disabled} debugId="vault-control.context.arrange-meeting-draft">
+              Save teaching draft
+            </StableButton>
+          </form>
+        )}
+      </div>
       {notice ? <div role="status" style={{ marginTop: 12, color: "#51657A", fontSize: 13, fontWeight: 800 }}>{notice}</div> : null}
     </section>
   );

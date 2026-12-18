@@ -1,18 +1,30 @@
 import React, { useEffect, useState } from "react";
-import { getMyDigitalGiftAccount, reconcileMyDigitalGiftAccount, type DigitalGiftAccount } from "../lib/api";
+import {
+  getDigitalAppreciationCatalogue,
+  getMyDigitalGiftAccount,
+  reconcileMyDigitalGiftAccount,
+  type DigitalAppreciationCatalogue,
+  type DigitalGiftAccount,
+} from "../lib/api";
 import { StableButton } from "./StableButton";
 
-const EMBLEM_SYMBOLS: Record<string, string> = { rose: "ðŸŒ¹", goat: "ðŸ", diamond: "ðŸ’Ž" };
+const EMBLEM_SYMBOLS: Record<string, string> = { rose: "🌹", goat: "🐐", diamond: "💎" };
 
 export default function CreatorGiftAccountCard() {
   const [account, setAccount] = useState<DigitalGiftAccount | null>(null);
+  const [catalogue, setCatalogue] = useState<DigitalAppreciationCatalogue | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
 
   async function load() {
     try {
-      const result = await getMyDigitalGiftAccount();
-      setAccount(result.account);
+      const [accountResult, catalogueResult] = await Promise.all([
+        getMyDigitalGiftAccount(),
+        getDigitalAppreciationCatalogue(),
+      ]);
+      setAccount(accountResult.account);
+      setCatalogue(catalogueResult);
+      setNotice("");
     } catch (error: any) {
       setNotice(error?.message || "Gift Account is not available right now.");
     }
@@ -38,6 +50,7 @@ export default function CreatorGiftAccountCard() {
 
   return (
     <section
+      id="vault-creator-gifts"
       aria-label="Creator Gift Account"
       style={{
         marginTop: 16,
@@ -48,14 +61,29 @@ export default function CreatorGiftAccountCard() {
         color: "#0B1F33",
       }}
     >
-      <div style={{ fontWeight: 950, fontSize: 17 }}>Creator Gift Account</div>
+      <div style={{ fontWeight: 950, fontSize: 17 }}>Creator Gifts</div>
       <div style={{ color: "#5F7287", fontSize: 13, marginTop: 4 }}>
-        Practice appreciation received through eligible Vault content.
+        Practice appreciation received through eligible Vault lessons.
+      </div>
+      <div
+        aria-label="Available appreciation emblems"
+        style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 8, marginTop: 12 }}
+      >
+        {(catalogue?.emblems || []).map((emblem) => (
+          <div
+            key={emblem.code}
+            style={{ padding: "10px 8px", borderRadius: 14, background: "#FFFFFF", border: "1px solid rgba(11,31,51,0.10)", textAlign: "center" }}
+          >
+            <div aria-hidden="true" style={{ fontSize: 25 }}>{EMBLEM_SYMBOLS[emblem.code] || "✨"}</div>
+            <div style={{ marginTop: 3, fontWeight: 900, fontSize: 12 }}>{emblem.label}</div>
+            <div style={{ marginTop: 2, color: "#5F7287", fontSize: 11 }}>{emblem.credit_price} PC · practice</div>
+          </div>
+        ))}
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
         {(account?.gifts || []).map((gift) => (
           <span key={gift.emblem_code} style={{ fontSize: 14, fontWeight: 900 }}>
-            {EMBLEM_SYMBOLS[gift.emblem_code] || "âœ¨"} {gift.quantity}
+            {EMBLEM_SYMBOLS[gift.emblem_code] || "✨"} {gift.quantity}
           </span>
         ))}
         {!account?.gifts?.length ? <span style={{ color: "#5F7287", fontSize: 13 }}>No gifts recorded yet.</span> : null}
@@ -67,11 +95,11 @@ export default function CreatorGiftAccountCard() {
       </div>
       {account?.history?.length ? (
         <details style={{ marginTop: 12 }}>
-          <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 900 }}>Session and content history</summary>
+          <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 900 }}>Gift history</summary>
           <div style={{ marginTop: 8, display: "grid", gap: 6 }}>
             {account.history.slice(-8).reverse().map((item, index) => (
               <div key={`${item.created_at || "gift"}-${index}`} style={{ fontSize: 12, color: "#51657A" }}>
-                {EMBLEM_SYMBOLS[item.emblem_code] || "âœ¨"} {item.quantity} Â· {item.context_id || "Vault content"} Â· {item.reconciliation_status}
+                {EMBLEM_SYMBOLS[item.emblem_code] || "✨"} {item.quantity} · {item.context_id || "Vault lesson"} · {item.reconciliation_status}
               </div>
             ))}
           </div>
@@ -92,4 +120,3 @@ export default function CreatorGiftAccountCard() {
     </section>
   );
 }
-

@@ -11,7 +11,6 @@ import SpotlightMediaFrame from "../components/SpotlightMediaFrame";
 import VideoSoundEditor from "../components/VideoSoundEditor";
 import SocialTagShareButton from "../components/SocialTagShareButton";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
-import PrivateVaultEverydayItems from "../components/PrivateVaultEverydayItems";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import CreatorGiftAccountCard from "../components/CreatorGiftAccountCard";
 import VaultOwnerContextPanel from "../components/VaultOwnerContextPanel";
@@ -1256,7 +1255,6 @@ export default function VaultControlPage() {
       url: selectedBlockLinkUrl,
     };
   }
-  const shopHeroImageUrl = resolveAssetSrc(shop?.image_url);
   const vaultCreditService = rowsOf<any>(pipelineCreditCatalogue?.services).find(
     (item) => firstTruthy(item?.service_code).toLowerCase() === "vault.slot"
   );
@@ -2198,130 +2196,58 @@ export default function VaultControlPage() {
         data-vault-private-first-view="true"
         data-vault-next-panel={vaultGuidedPanel}
         style={{
-          ...pageCard(
-            "radial-gradient(circle at 83% 12%, rgba(74,121,165,0.28), transparent 30%), linear-gradient(150deg, #06111F 0%, #082039 45%, #123E65 100%)"
-          ),
-          padding: isCompact ? 18 : 30,
-          border: "1px solid rgba(243,208,106,0.22)",
-          boxShadow:
-            "0 28px 62px rgba(2,12,27,0.30), inset 0 1px 0 rgba(255,255,255,0.08)",
+          ...pageCard("linear-gradient(145deg, #061827 0%, #0B2B4A 100%)"),
+          padding: isCompact ? 18 : 24,
+          border: "1px solid rgba(243,208,106,0.24)",
+          boxShadow: "0 18px 42px rgba(2,12,27,0.24), inset 0 1px 0 rgba(255,255,255,0.08)",
           order: 0,
         }}
       >
-        <div style={{ display: "grid", gridTemplateColumns: isCompact ? "1fr" : "minmax(0, 1fr) 330px", gap: 28, alignItems: "center" }}>
-          <div>
-            {isCompact ? (
-              <>
-                <div style={{ ...sectionLabel(), color: gmfnBrand.colors.gold, fontSize: 13 }}>
-                  Vault lessons
-                </div>
-                <h1 style={{ margin: "10px 0 0", color: "#FFFFFF", fontSize: 28, lineHeight: 1.08, fontWeight: 950, textShadow: "0 2px 18px rgba(0,0,0,0.28)" }}>
-                  Practical Skills &amp; Business Lessons
-                </h1>
-                <div style={{ marginTop: 8, color: "#E8F1FA", fontSize: 14, lineHeight: 1.45, fontWeight: 760 }}>
-                  Learn, explore and discover something valuable.
-                </div>
-                <div style={{ marginTop: 5, color: "#E8F1FA", fontSize: 14, lineHeight: 1.45, fontWeight: 760 }}>
-                  Step-by-step, real production, service and business lessons, with tools, materials and market guidance.
-                </div>
-                <PrivateVaultEverydayItems compact eager style={{ marginTop: 12 }} />
-                <div
-                  data-vault-next-step="true"
-                  style={{
-                    marginTop: 14,
-                    borderRadius: 18,
-                    border: "1px solid rgba(243,208,106,0.26)",
-                    background: "rgba(255,255,255,0.08)",
-                    padding: 14,
-                  }}
-                >
-                  <div style={{ color: gmfnBrand.colors.gold, fontSize: 11, fontWeight: 950, letterSpacing: 0.8, textTransform: "uppercase" }}>
-                    What to do next
-                  </div>
-                  <div style={{ marginTop: 5, color: "#FFFFFF", fontSize: 18, fontWeight: 950, lineHeight: 1.25 }}>
-                    {vaultNextStepTitle}
-                  </div>
-                  <div style={{ marginTop: 5, color: "#D9E7F4", fontSize: 13, fontWeight: 760, lineHeight: 1.4 }}>
-                    {vaultNextStepDetail}
-                  </div>
-                  <div style={{ marginTop: 9, color: "#F8E6A2", fontSize: 12, fontWeight: 900 }}>
-                    {confirmedVaultSlots} of {VAULT_SLOT_LIMIT} video positions active
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <div style={{ ...sectionLabel(), color: gmfnBrand.colors.gold, fontSize: 14 }}>
-                  Vault Control
-                </div>
-                <h1 style={{ margin: "18px 0 0", color: "#FFFFFF", fontSize: 38, lineHeight: 1.04, fontWeight: 950, textTransform: "uppercase", textShadow: "0 2px 18px rgba(0,0,0,0.28)" }}>
-                  {shopName}
-                </h1>
-                <div style={{ marginTop: 14, color: "#E8F1FA", fontSize: 18, lineHeight: 1.55, maxWidth: 600, fontWeight: 760 }}>
-                  Publish focused educational lessons, arrange live teaching and share protected learning materials through the existing access controls.
-                </div>
-                <div style={{ marginTop: 22, display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  <span style={vaultHeroBadge(true)}>Educational lessons</span>
-                  <span style={vaultHeroBadge(confirmedVaultSlots > 0)}>{confirmedVaultSlots} / {VAULT_SLOT_LIMIT} active Vault slots</span>
-                  <span style={vaultHeroBadge(false)}>One lesson position at a time</span>
-                </div>
-              </>
-            )}
-          </div>
-          {isCompact ? null : (
-            <div style={vaultGlassFrame()}>
-              {shopHeroImageUrl ? (
-                <img
-                  src={shopHeroImageUrl}
-                  alt=""
-                  aria-hidden="true"
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    opacity: 0.28,
-                    filter: "saturate(0.85) contrast(1.08)",
-                  }}
-                />
-              ) : null}
-              <div
-                aria-hidden="true"
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  background:
-                    "linear-gradient(120deg, rgba(5,17,31,0.72), rgba(9,27,46,0.34) 45%, rgba(5,17,31,0.80))",
-                }}
-              />
-              <PrivateVaultEverydayItems eager style={{ position: "relative", zIndex: 1, width: "100%" }} />
-              <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "radial-gradient(circle at 50% 20%, rgba(255,255,255,0.14), transparent 34%), linear-gradient(180deg, transparent 0%, rgba(8,27,45,0.52) 100%)" }} />
-              <div style={{ position: "absolute", left: 22, right: 22, bottom: 22, color: "#FFFFFF", fontWeight: 950, fontSize: 24, textAlign: "center" }}>
-                <div style={{ color: "#F3D06A", fontSize: 11, fontWeight: 950, letterSpacing: 1.2, textTransform: "uppercase" }}>
-                  Focused educational lessons
-                </div>
-                <div style={{ color: "#FFFFFF", fontWeight: 950, fontSize: 24, textShadow: "0 2px 14px rgba(0,0,0,0.42)" }}>Vault learning space</div>
-              </div>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "flex-start", flexWrap: "wrap" }}>
+          <div style={{ minWidth: 0, flex: "1 1 360px" }}>
+            <div style={{ ...sectionLabel(), color: gmfnBrand.colors.gold, fontSize: 13 }}>Vault lessons</div>
+            <h1 style={{ margin: "8px 0 0", color: "#FFFFFF", fontSize: isCompact ? 28 : 34, lineHeight: 1.08, fontWeight: 950 }}>
+              Practical Skills &amp; Business Lessons
+            </h1>
+            <div style={{ marginTop: 8, color: "#E8F1FA", fontSize: 15, lineHeight: 1.45, fontWeight: 760 }}>
+              {shopName} · Learn, explore and discover something valuable.
             </div>
-          )}
+            <div style={{ marginTop: 4, color: "#D9E7F4", fontSize: 13, lineHeight: 1.45, fontWeight: 700 }}>
+              Publish focused production, service and business lessons with protected learning materials.
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            <span style={vaultHeroBadge(confirmedVaultSlots > 0)}>{confirmedVaultSlots} / {VAULT_SLOT_LIMIT} positions</span>
+            <span style={vaultHeroBadge(pipelinePilotWaived)}>Position 1 pilot</span>
+          </div>
         </div>
-        </section>
+        <div
+          data-vault-next-step="true"
+          style={{ marginTop: 16, borderRadius: 16, border: "1px solid rgba(243,208,106,0.24)", background: "rgba(255,255,255,0.08)", padding: 14 }}
+        >
+          <div style={{ color: gmfnBrand.colors.gold, fontSize: 11, fontWeight: 950, letterSpacing: 0.8, textTransform: "uppercase" }}>What to do next</div>
+          <div style={{ marginTop: 5, color: "#FFFFFF", fontSize: 18, fontWeight: 950, lineHeight: 1.25 }}>{vaultNextStepTitle}</div>
+          <div style={{ marginTop: 5, color: "#D9E7F4", fontSize: 13, fontWeight: 760, lineHeight: 1.4 }}>{vaultNextStepDetail}</div>
+        </div>
+      </section>
+
+      <div data-vault-workspace-group="lesson-management" style={{ ...sectionLabel(), color: gmfnBrand.colors.ink, order: 1 }}>Lesson management</div>
 
       <CreatorGiftAccountCard />
 
       <section
         data-vault-account-shortcut="true"
+        data-vault-workspace-group="account"
         style={{ ...vaultLightPanel(), order: 1 }}
       >
         <div style={{ display: "grid", gap: 8 }}>
           <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink }}>View my account</div>
           <div style={{ ...helperText(), maxWidth: 720 }}>
-            Review your Pipeline Credits, credit acquisition options, Gift Account and applicable creator earnings through the existing account surfaces.
+            Pipeline Credits, Add Credit, transaction history, Gift Account and applicable creator earnings remain available through the existing account surfaces.
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <StableCtaLink to="/app/my-gmfn-and-i" kind="secondary" debugId="vault-control.account.pipeline-credits">
-              Pipeline Credits
+              View account · credits and transactions
             </StableCtaLink>
             <StableCtaLink to="/app/guarantor-earnings" kind="secondary" debugId="vault-control.account.creator-earnings">
               Creator earnings
@@ -2332,12 +2258,11 @@ export default function VaultControlPage() {
 
       <section
         data-vault-merchant-introduction="true"
+        data-vault-workspace-group="welcome"
         style={{ ...vaultLightPanel(), order: 1 }}
       >
         <div style={{ display: "grid", gap: 8 }}>
-          <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink }}>
-            Vault welcome message
-          </div>
+          <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink }}>Vault welcome</div>
           <div style={{ ...helperText(), maxWidth: 720 }}>
             Write a welcome and, separately, record audio for authorised Vault visitors. Both remain separate from the Shop welcome and Spotlight.
           </div>
@@ -2369,9 +2294,7 @@ export default function VaultControlPage() {
           >
             {savingVaultWelcomeMessage ? "Saving..." : "Publish written welcome"}
           </PrimaryButton>
-          <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink, marginTop: 10 }}>
-            Recorded welcome
-          </div>
+          <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink, marginTop: 10 }}>Audio welcome</div>
           <div style={{ ...helperText(), maxWidth: 720 }}>
             Audio remains protected, does not autoplay, and is available only through an authorised Vault access link.
           </div>
@@ -2415,16 +2338,20 @@ export default function VaultControlPage() {
         </div>
       </section>
 
-      <VaultOwnerContextPanel
-        token={activeVaultContextToken}
-        shopId={shop?.id ? Number(shop.id) : null}
-        blockId={selectedProduct?.vault_block_id ? Number(selectedProduct.vault_block_id) : null}
-        lessonLabel={firstTruthy(selectedProduct?.name, `Vault position #${selectedSlot}`)}
-        disabled={vaultFeatureOff || loading}
-      />
+      <div data-vault-workspace-group="teaching-and-seminars">
+        <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink, marginTop: 16, marginBottom: 8 }}>Teaching and seminars</div>
+        <VaultOwnerContextPanel
+          token={activeVaultContextToken}
+          shopId={shop?.id ? Number(shop.id) : null}
+          blockId={selectedProduct?.vault_block_id ? Number(selectedProduct.vault_block_id) : null}
+          lessonLabel={firstTruthy(selectedProduct?.name, `Vault position #${selectedSlot}`)}
+          disabled={vaultFeatureOff || loading}
+        />
+      </div>
 
       <section
         data-vault-activation-panel="true"
+        data-vault-workspace-group="lesson-management"
         style={{ ...vaultLightPanel(), order: (vaultPhonePanelOrder("activation") || 0) + 1 }}
       >
         {panelHeader(
@@ -2438,7 +2365,7 @@ export default function VaultControlPage() {
             <div style={{ color: gmfnBrand.colors.inkSoft, fontSize: 15, fontWeight: 800, lineHeight: 1.45 }}>
               {pipelineCommercialGuidance}
             </div>
-            <div aria-label="Vault hosting periods" role="list" style={{ display: "grid", gap: 8 }}>
+            {!pipelinePilotWaived ? <div aria-label="Vault hosting periods" role="list" style={{ display: "grid", gap: 8 }}>
               <div style={{ ...fieldLabelStyle(), marginBottom: 0 }}>Designed hosting periods</div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
                 {["One day", "One week", "One month · pilot", "One year"].map((period) => {
@@ -2463,7 +2390,12 @@ export default function VaultControlPage() {
                   );
                 })}
               </div>
-            </div>
+            </div> : (
+              <div style={{ ...vaultDisciplineCard(), ...helperText() }}>
+                <strong style={{ color: gmfnBrand.colors.ink }}>30-day pilot · position 1</strong>
+                <div style={{ marginTop: 4 }}>Pilot activation is free today. Positions 2–5 remain locked until separately approved.</div>
+              </div>
+            )}
             <div
               role="radiogroup"
               aria-label="Spaces to activate"
@@ -2940,11 +2872,21 @@ export default function VaultControlPage() {
                   <input value={imageUrlInput} onChange={(event) => { setImageUrlInput(event.target.value); if (!selectedImageFile) setImagePreviewUrl(event.target.value); }} placeholder="Paste image link" style={inputStyle()} />
                 </label>
                 <label style={fieldLabelStyle()}>
-                  Video (optional)
+                  Record video
                   <input
                     type="file"
                     data-gmfn-action-root="true"
                     data-cta-id="vault-control.editor.video-file"
+                    accept="video/*,.mp4,.webm,.mov"
+                    capture="environment"
+                    onChange={(event) => void prepareVideo(event.target.files?.[0] || null)}
+                    style={inputStyle()}
+                  />
+                </label>
+                <label style={fieldLabelStyle()}>
+                  Select video
+                  <input
+                    type="file"
                     accept="video/*,.mp4,.webm,.mov"
                     onChange={(event) => void prepareVideo(event.target.files?.[0] || null)}
                     style={inputStyle()}
@@ -2984,8 +2926,8 @@ export default function VaultControlPage() {
                   </div>
                 )}
                 <label style={fieldLabelStyle()}>
-                  Offer name
-                  <input value={productName} onChange={(event) => setProductName(event.target.value)} placeholder="Example: Private wholesale offer" style={inputStyle()} />
+                  Lesson title
+                  <input value={productName} onChange={(event) => setProductName(event.target.value)} placeholder="Example: Practical production lesson" style={inputStyle()} />
                 </label>
                 <label style={fieldLabelStyle()}>
                   Price

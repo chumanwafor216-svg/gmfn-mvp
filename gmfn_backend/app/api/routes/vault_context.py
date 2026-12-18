@@ -106,17 +106,19 @@ def _owner_vault_view(
         raise HTTPException(status_code=404, detail="Vault shop not found.")
     if int(shop.owner_user_id) != int(current_user.id):
         raise HTTPException(status_code=403, detail="Only the Vault shop owner can manage this item.")
-    block = (
-        db.query(VaultBlock)
-        .filter(VaultBlock.id == int(block_id))
-        .filter(VaultBlock.shop_id == int(shop.id))
-        .filter(VaultBlock.state == "active")
-        .first()
-    )
-    if not block:
-        raise HTTPException(status_code=409, detail="Select an active Vault position first.")
+    block = None
+    if block_id is not None:
+        block = (
+            db.query(VaultBlock)
+            .filter(VaultBlock.id == int(block_id))
+            .filter(VaultBlock.shop_id == int(shop.id))
+            .filter(VaultBlock.state == "active")
+            .first()
+        )
+        if not block:
+            raise HTTPException(status_code=409, detail="Select an active Vault position first.")
     return {
-        "block_id": int(block.id),
+        "block_id": int(block.id) if block is not None else None,
         "shop": {
             "id": int(shop.id),
             "owner_user_id": int(shop.owner_user_id),
@@ -135,8 +137,8 @@ def _context_view(
     block_id: Optional[int] = None,
 ) -> Dict[str, Any]:
     if _safe_text(token).lower() == "owner":
-        if shop_id is None or block_id is None:
-            raise HTTPException(status_code=400, detail="Owner Vault context requires a shop and active position.")
+        if shop_id is None:
+            raise HTTPException(status_code=400, detail="Owner Vault context requires a shop.")
         return _owner_vault_view(
             db,
             shop_id=int(shop_id),
@@ -280,7 +282,8 @@ def _vault_meeting_for_visitor(db: Session, view: Dict[str, Any], meeting_id: st
     meeting = next((item for item in meetings if str(item.get("meeting_id")) == str(meeting_id)), None)
     if not meeting:
         raise HTTPException(status_code=404, detail="Vault teaching session not found.")
-    if int(meeting.get("vault_shop_id") or 0) != int(view["shop"].get("id") or 0) or int(meeting.get("vault_block_id") or 0) != int(view["block_id"]):
+    view_block_id = int(view.get("block_id") or 0)
+    if int(meeting.get("vault_shop_id") or 0) != int(view["shop"].get("id") or 0) or (view_block_id and int(meeting.get("vault_block_id") or 0) != view_block_id):
         raise HTTPException(status_code=404, detail="Vault teaching session not found.")
     return meeting
 
@@ -325,7 +328,7 @@ def create_vault_creator_conversation(
             client_request_id=payload.client_request_id.strip(),
             conversation_kind="vault_discussion",
             direct_recipient_user_id=owner_user_id,
-            vault_block_id=int(view["block_id"]),
+            vault_block_id=int(view["block_id"]) if view.get("block_id") else None,
             direct_status="accepted",
             show_sender_photo=False,
             title=f"Vault learning comment: {_safe_text(view['shop'].get('name'), 'GSN Vault')}"[:180],
@@ -470,7 +473,7 @@ def create_vault_meeting(
             external_meeting_url=_https_url(payload.provider_url),
             source_context="vault_creator",
             vault_shop_id=int(view["shop"]["id"]),
-            vault_block_id=int(view["block_id"]),
+            vault_block_id=int(view["block_id"]) if view.get("block_id") else None,
         )
     except ValueError as exc:
         raise HTTPException(status_code=409 if "credit" in str(exc).lower() else 400, detail=str(exc)) from exc
@@ -483,7 +486,8 @@ def _vault_meeting_for_owner(db: Session, view: Dict[str, Any], current_user: Us
     meeting = next((item for item in meetings if str(item.get("meeting_id")) == str(meeting_id)), None)
     if not meeting:
         raise HTTPException(status_code=404, detail="Vault teaching session not found.")
-    if int(meeting.get("vault_shop_id") or 0) != int(view["shop"].get("id") or 0) or int(meeting.get("vault_block_id") or 0) != int(view["block_id"]):
+    view_block_id = int(view.get("block_id") or 0)
+    if int(meeting.get("vault_shop_id") or 0) != int(view["shop"].get("id") or 0) or (view_block_id and int(meeting.get("vault_block_id") or 0) != view_block_id):
         raise HTTPException(status_code=404, detail="Vault teaching session not found.")
     return meeting
 
@@ -505,7 +509,7 @@ def list_vault_meetings(
         item
         for item in list_community_meetings(db, clan_id=clan_id, limit=50, viewer_user_id=int(current_user.id))
         if int(item.get("vault_shop_id") or 0) == int(view["shop"].get("id") or 0)
-        and int(item.get("vault_block_id") or 0) == int(view["block_id"])
+        and (not int(view.get("block_id") or 0) or int(item.get("vault_block_id") or 0) == int(view["block_id"]))
     ]
     if not owner_view:
         visitor_meetings = []
