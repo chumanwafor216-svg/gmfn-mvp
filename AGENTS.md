@@ -320,6 +320,56 @@ For every coding task:
 
 ---
 
+## Delivery ownership and completion (founder-approved, 18 December 2026)
+This is an operational clarification of the existing repository workflow, CRDAP,
+Protocol 16, and freeze policy, not a replacement for their safeguards.
+
+- **One assignment, one accountable delivery cycle:** investigate (reuse first),
+  implement and test the connected customer journey, deploy the approved
+  validated batch, and obtain operational/physical acceptance. Do not treat
+  source code, passing tests, or deployment alone as completion.
+- **Use existing evidence:** carry forward verified decisions, migrations, tests,
+  configuration and architecture findings. Reinvestigate only where a changed
+  baseline, contradictory evidence, failed relevant check, or genuine unknown
+  warrants it. Keep the mandatory preflight proportionate; do not commission
+  repeated broad audits or create parallel engines to fix disconnected surfaces.
+- **Own routine corrections:** within the approved scope, resolve reversible
+  implementation, integration, fixture, test and release-preparation defects
+  autonomously. Preserve unrelated dirty work and existing approved behaviours.
+  A passing component test never substitutes for a realistic owner/visitor
+  journey. Do not weaken tests, permission checks, storage protection, or
+  financial controls merely to pass a release.
+- **Approval is scoped, not repetitive:** explicit founder approval of the
+  defined release authorizes that release through the established workflow,
+  including necessary routine corrections and revalidation within its approved
+  scope. Do not ask again for the same unchanged decision. Obtain separate
+  approval for material scope changes, unapproved expenditure, broader access,
+  real charging, customer-rights changes, irreversible actions, or frozen/
+  critical-contract changes not covered by existing authority.
+- **Complete deployment:** use the approved non-force promotion and single
+  `Trigger Render Deploy` workflow, preserving plan and safety settings.
+  Validate a changed candidate at its exact commit; do not claim an earlier
+  pass for changed executable code. Verify production frontend/API identities,
+  applicable migration state, and actual permitted user outcomes. Distinguish
+  release-blocking failures from acceptance checks that require deployed code;
+  keep unavailable or unsafe functionality fail-closed. Never bypass release
+  controls to accelerate delivery.
+- **Authentication is an execution dependency:** use the existing authorized
+  release identity and approved credential store. Do not expose, copy, commit,
+  or borrow secrets across security profiles. If the active execution profile
+  cannot dispatch the workflow, consolidate the required authenticated action
+  into one targeted handoff; do not partially promote or repeatedly request
+  the same ineffective login. Establish a reliable least-privilege release
+  mechanism as an explicitly authorized infrastructure task.
+- **Report outcomes, not activity:** provide (1) completed user journeys,
+  (2) exact deployment identity or explicit not-deployed status, (3) concise
+  physical acceptance steps, and (4) genuine unresolved blockers and their
+  next action. Preserve detailed evidence in existing handoff/decision records
+  rather than repeating it in chat. Operational acceptance remains open until
+  observed; founder/device participation is not simulated or claimed.
+
+---
+
 ## Core route map to keep in mind
 Use this mental model unless code proves otherwise:
 
