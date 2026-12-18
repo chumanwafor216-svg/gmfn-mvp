@@ -1224,7 +1224,7 @@ export default function App() {
           path="community-confirmation-inbox"
           element={<PreserveRedirect to={APP_ROUTES.COMMUNITY_CONFIRMATION_INBOX} />}
         />
-        <Route path="earnings" element={<PreserveRedirect to="/app/guarantor-earnings" />} />
+        <Route path="earnings" element={<PreserveRedirect to="/app/vault-control" />} />
 
         <Route path="marketplace" element={<MarketplacePage />} />
         <Route path="market" element={<PreserveRedirect to={APP_ROUTES.MARKETPLACE} />} />

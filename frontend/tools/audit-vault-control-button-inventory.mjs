@@ -22,14 +22,14 @@ const mediaFrameSource = readFileSync(join(frontendRoot, mediaFrameFile), "utf8"
 const findings = [];
 
 const expectedSourceActions = {
-  PrimaryButton: 8,
+  PrimaryButton: 6,
   SecondaryButton: 8,
   SubtleButton: 3,
   StableButton: 4,
   StableCtaLink: 2,
-  total: 25,
+  total: 23,
 };
-const expectedNativeFieldCount = 10;
+const expectedNativeFieldCount = 8;
 const expectedFileInputActionRoots = 2;
 const expectedMediaFrameInvocations = 2;
 const expectedSharedMediaAudioActionTemplates = 1;
@@ -203,11 +203,9 @@ for (const action of actions) {
 
 const expectedActionOrder = [
   "vault-control.panel.${panel}.toggle",
-  "vault-control.request-credit-quote",
+  "vault-control.create-lesson",
   "vault-control.account.pipeline-credits",
-  "vault-control.account.creator-earnings",
-  "vault-control.written-welcome.publish",
-  "vault-control.merchant-introduction.publish",
+  "vault-control.account.add-credit",
   "vault-control.payment-slot.${slot}",
   "vault-control.agree-pipeline-credit-quote",
   "vault-control.spend-pipeline-credits",
@@ -320,6 +318,31 @@ if (allActionRootMarkers !== expectedFileInputActionRoots * 2) {
     text: `Found ${allActionRootMarkers} action-root marker attributes.`,
   });
 }
+
+assertVaultContains(
+  /function openLessonEditorForPosition\(slotNumber: number = 1\)[\s\S]*?activeVaultSlotNumbers\.has\(safeSlotNumber\)[\s\S]*?requestVaultCreditQuote\(safeSlotNumber\)[\s\S]*?startEdit\(existingLesson, safeSlotNumber\)[\s\S]*?startAdd\(safeSlotNumber\)/,
+  "Vault Control must distinguish inactive position-one activation from active empty lesson creation and active populated lesson editing."
+);
+
+assertVaultContains(
+  /onClick=\{\(\) => openLessonEditorForPosition\(1\)\}[\s\S]*?disabled=\{vaultFeatureOff \|\| creatingPayment \|\| spendingPipelineCredits\}[\s\S]*?debugId="vault-control\.create-lesson"/,
+  "Vault Control's primary Create lesson action must remain available when position one is already active."
+);
+
+assertVaultContains(
+  /<UnifiedVoiceTextComposer[\s\S]*?debugPrefix="vault-control\.welcome"[\s\S]*?onContinue=\{\(\) => void saveUnifiedVaultWelcome\(\)\}/,
+  "Vault Control must use one protected written-and-voice welcome composer."
+);
+
+assertVaultContains(
+  /async function saveUnifiedVaultWelcome\(\)[\s\S]*?updateVaultWelcomeMessage[\s\S]*?uploadVaultWelcomeVoice[\s\S]*?Written and recorded content remain separate from Shop and Spotlight/,
+  "Unified Vault welcome publishing must reuse the independent written and audio persistence contracts."
+);
+
+assertVaultContains(
+  /Creator earnings are not available through the Guarantor Earnings surface[\s\S]*?Protected Sales records/,
+  "Vault account presentation must not route creator earnings through Guarantor Earnings or invent a replacement ledger."
+);
 
 const mediaFrameInvocationCount =
   vaultControlSource.match(/<SpotlightMediaFrame\b/g)?.length || 0;

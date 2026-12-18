@@ -13,6 +13,7 @@ import SocialTagShareButton from "../components/SocialTagShareButton";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import CreatorGiftAccountCard from "../components/CreatorGiftAccountCard";
+import UnifiedVoiceTextComposer from "../components/UnifiedVoiceTextComposer";
 import VaultOwnerContextPanel from "../components/VaultOwnerContextPanel";
 import {
   createVaultShopAccessLink,
@@ -938,6 +939,7 @@ export default function VaultControlPage() {
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
   const [selectedVideoFile, setSelectedVideoFile] = useState<File | null>(null);
   const [vaultVoiceFile, setVaultVoiceFile] = useState<File | null>(null);
+  const [vaultVoiceRecording, setVaultVoiceRecording] = useState(false);
   const [savingVaultVoice, setSavingVaultVoice] = useState(false);
   const [vaultWelcomeMessage, setVaultWelcomeMessage] = useState("");
   const [savingVaultWelcomeMessage, setSavingVaultWelcomeMessage] = useState(false);
@@ -954,17 +956,6 @@ export default function VaultControlPage() {
   const imagePrepJobRef = useRef(0);
   const videoPrepJobRef = useRef(0);
   const initialPhoneGuidanceAppliedRef = useRef(false);
-  const vaultVoicePreviewUrl = useMemo(
-    () => (vaultVoiceFile ? URL.createObjectURL(vaultVoiceFile) : ""),
-    [vaultVoiceFile]
-  );
-
-  useEffect(() => {
-    return () => {
-      if (vaultVoicePreviewUrl) URL.revokeObjectURL(vaultVoicePreviewUrl);
-    };
-  }, [vaultVoicePreviewUrl]);
-
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -1607,6 +1598,24 @@ export default function VaultControlPage() {
     setEditorOpen(true);
   }
 
+  function openLessonEditorForPosition(slotNumber: number = 1) {
+    const safeSlotNumber = Math.min(
+      VAULT_RELEASED_PILOT_POSITIONS,
+      Math.max(1, Number(slotNumber) || 1)
+    );
+    if (!activeVaultSlotNumbers.has(safeSlotNumber)) {
+      void requestVaultCreditQuote(safeSlotNumber);
+      return;
+    }
+
+    const existingLesson = vaultInnerSlots[safeSlotNumber - 1];
+    if (existingLesson) {
+      startEdit(existingLesson, safeSlotNumber);
+    } else {
+      startAdd(safeSlotNumber);
+    }
+  }
+
   async function prepareImage(file: File | null) {
     imagePrepJobRef.current += 1;
     const job = imagePrepJobRef.current;
@@ -1829,41 +1838,31 @@ export default function VaultControlPage() {
     await completeVaultActivation(vaultCreditQuote, false);
   }
 
-  async function saveVaultVoiceIntroduction() {
-    if (!shop?.id || !vaultVoiceFile) {
-      showNotice("error", "Choose or record a Vault introduction first.");
-      return;
-    }
-    setSavingVaultVoice(true);
-    try {
-      await uploadVaultWelcomeVoice(Number(shop.id), vaultVoiceFile);
-      setVaultVoiceFile(null);
-      await loadPage();
-      showNotice("success", "Vault introduction published. Existing Vault access rules still apply.");
-    } catch (err: any) {
-      showNotice("error", structuredErrorMessage(err, "Vault introduction could not be published."));
-    } finally {
-      setSavingVaultVoice(false);
-    }
-  }
-
-  async function saveVaultWelcomeMessage() {
+  async function saveUnifiedVaultWelcome() {
     if (!shop?.id) {
       showNotice("error", "Shop record is not ready.");
       return;
     }
+    if (!vaultWelcomeMessage.trim() && !vaultVoiceFile && !vaultStatus?.voice?.voice_attachment_id) {
+      showNotice("error", "Add written text or record a Vault welcome first.");
+      return;
+    }
     setSavingVaultWelcomeMessage(true);
+    setSavingVaultVoice(Boolean(vaultVoiceFile));
     try {
       const result = await updateVaultWelcomeMessage(
         Number(shop.id),
         vaultWelcomeMessage
       );
       setVaultWelcomeMessage(firstTruthy(result?.vault_welcome_message));
+      if (vaultVoiceFile) {
+        await uploadVaultWelcomeVoice(Number(shop.id), vaultVoiceFile);
+        setVaultVoiceFile(null);
+      }
+      await loadPage();
       showNotice(
         "success",
-        vaultWelcomeMessage.trim()
-          ? "Vault written welcome published. It remains separate from Shop content."
-          : "Vault written welcome removed. Shop content was not changed."
+        "Vault welcome published. Written and recorded content remain separate from Shop and Spotlight."
       );
     } catch (err: any) {
       showNotice(
@@ -1872,6 +1871,7 @@ export default function VaultControlPage() {
       );
     } finally {
       setSavingVaultWelcomeMessage(false);
+      setSavingVaultVoice(false);
     }
   }
 
@@ -2233,12 +2233,12 @@ export default function VaultControlPage() {
         <div data-vault-next-step="true" style={{ marginTop: 12, display: "grid", gap: 8 }}>
           <div style={{ color: gmfnBrand.colors.gold, fontSize: 11, fontWeight: 950, letterSpacing: 0.8, textTransform: "uppercase" }}>What to do next</div>
           <PrimaryButton
-            onClick={() => void requestVaultCreditQuote(1)}
-            disabled={vaultFeatureOff || creatingPayment || spendingPipelineCredits || availableVaultSlots <= 0}
+            onClick={() => openLessonEditorForPosition(1)}
+            disabled={vaultFeatureOff || creatingPayment || spendingPipelineCredits}
             busy={creatingPayment || spendingPipelineCredits}
             busyLabel="Opening lesson..."
             stableHeight={50}
-            debugId="vault-control.request-credit-quote"
+            debugId="vault-control.create-lesson"
             style={{ ...brandActionButton("primary"), width: "100%", background: "linear-gradient(135deg, #1976E8 0%, #0B56B8 100%)", color: "#FFFFFF" }}
           >
             <span aria-hidden="true" style={{ fontSize: 21, lineHeight: 1 }}>+</span> Create lesson
@@ -2263,10 +2263,29 @@ export default function VaultControlPage() {
             <StableCtaLink to="/app/my-gmfn-and-i" kind="secondary" debugId="vault-control.account.pipeline-credits">
               Credits and transactions
             </StableCtaLink>
-            <StableCtaLink to="/app/guarantor-earnings" kind="secondary" debugId="vault-control.account.creator-earnings">
-              Creator earnings
+            <StableCtaLink to="/app/finance" kind="secondary" debugId="vault-control.account.add-credit">
+              Add Credit
             </StableCtaLink>
+            <div style={{ ...helperText(), flex: "1 1 280px", minWidth: 220 }}>
+              Creator earnings are not available through the Guarantor Earnings surface. Practice gifts remain non-cashable; validated lesson-sale earnings stay in the existing Protected Sales records until a genuine creator-earnings aggregate is exposed.
+            </div>
           </div>
+          <div style={{ ...vaultDisciplineCard(), ...helperText() }}>
+            <strong style={{ color: gmfnBrand.colors.ink }}>Available Pipeline Credits:</strong>{" "}
+            {pipelineCreditBalance?.account?.balance || "0.00"} PC
+          </div>
+          {Array.isArray(pipelineCreditBalance?.entries) && pipelineCreditBalance.entries.length ? (
+            <div style={{ ...vaultDisciplineCard(), ...helperText() }}>
+              <strong style={{ color: gmfnBrand.colors.ink }}>Recent transactions</strong>
+              <div style={{ marginTop: 6, display: "grid", gap: 4 }}>
+                {pipelineCreditBalance.entries.slice(0, 8).map((entry: any) => (
+                  <div key={entry.id}>
+                    {entry.entry_type}: {entry.credit_amount} PC · {entry.created_at ? new Date(entry.created_at).toLocaleString() : "time unavailable"}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div> : null}
       </section>
 
@@ -2276,37 +2295,8 @@ export default function VaultControlPage() {
           <div style={{ ...helperText(), maxWidth: 720 }}>
             Write or record one protected Vault welcome. It remains separate from the Shop welcome and Spotlight.
           </div>
-          <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.ink, fontWeight: 850 }}>
-            <span>Written welcome</span>
-            <textarea
-              value={vaultWelcomeMessage}
-              onChange={(event) => setVaultWelcomeMessage(event.target.value)}
-              maxLength={4000}
-              rows={4}
-              placeholder="Welcome to my private Vault."
-              style={{
-                width: "100%",
-                boxSizing: "border-box",
-                borderRadius: 14,
-                border: "1px solid rgba(11,31,51,0.18)",
-                padding: "12px 14px",
-                color: gmfnBrand.colors.ink,
-                font: "inherit",
-                resize: "vertical",
-              }}
-            />
-          </label>
-          <PrimaryButton
-            onClick={() => void saveVaultWelcomeMessage()}
-            disabled={savingVaultWelcomeMessage || vaultFeatureOff}
-            stableHeight={46}
-            debugId="vault-control.written-welcome.publish"
-          >
-            {savingVaultWelcomeMessage ? "Saving..." : "Publish written welcome"}
-          </PrimaryButton>
-          <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink, marginTop: 8 }}>Audio welcome</div>
           <div style={{ ...helperText(), maxWidth: 720 }}>
-            Audio remains protected, does not autoplay, and is available only through an authorised Vault access link.
+            Write and record one protected Vault welcome in the same composer. Audio remains protected, does not autoplay, and is available only through an authorised Vault access link.
           </div>
           {vaultStatus?.voice?.voice_attachment_id ? (
             <ShopVoiceNotePlayer
@@ -2321,30 +2311,30 @@ export default function VaultControlPage() {
               onDeleted={() => void loadPage()}
             />
           ) : null}
-          <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.ink, fontWeight: 850 }}>
-            <span>{vaultStatus?.voice?.voice_attachment_id ? "Replace recording" : "Record or choose recording"}</span>
-            <input
-              type="file"
-              accept="audio/*"
-              capture="user"
-              onChange={(event) => setVaultVoiceFile(event.target.files?.[0] || null)}
-            />
-          </label>
-          {vaultVoicePreviewUrl ? (
-            <audio controls preload="metadata" src={vaultVoicePreviewUrl} aria-label="Preview Vault merchant introduction" />
-          ) : null}
-          <PrimaryButton
-            onClick={() => void saveVaultVoiceIntroduction()}
-            disabled={!vaultVoiceFile || savingVaultVoice || vaultFeatureOff}
-            stableHeight={46}
-            debugId="vault-control.merchant-introduction.publish"
-          >
-            {savingVaultVoice
-              ? "Publishing..."
-              : vaultStatus?.voice?.voice_attachment_id
-              ? "Publish replacement"
-              : "Publish introduction"}
-          </PrimaryButton>
+          <UnifiedVoiceTextComposer
+            text={vaultWelcomeMessage}
+            onTextChange={setVaultWelcomeMessage}
+            voiceFile={vaultVoiceFile}
+            onVoiceChange={setVaultVoiceFile}
+            onVoiceRecordingChange={setVaultVoiceRecording}
+            voiceRecording={vaultVoiceRecording}
+            debugPrefix="vault-control.welcome"
+            placeholder="Welcome to my private Vault."
+            textareaLabel="Vault written welcome"
+            startLabel="Record Vault welcome"
+            disabled={vaultFeatureOff || savingVaultWelcomeMessage || savingVaultVoice}
+            maxLength={4000}
+            maxSeconds={60}
+            continueDisabled={
+              savingVaultWelcomeMessage ||
+              savingVaultVoice ||
+              vaultVoiceRecording ||
+              (!vaultWelcomeMessage.trim() && !vaultVoiceFile)
+            }
+            continueLabel="Publish Vault welcome"
+            onContinue={() => void saveUnifiedVaultWelcome()}
+            minHeight={190}
+          />
         </div> : null}
       </section>
 

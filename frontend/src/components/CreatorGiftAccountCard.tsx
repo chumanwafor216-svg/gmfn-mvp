@@ -36,6 +36,10 @@ export default function CreatorGiftAccountCard() {
   }, []);
 
   async function reconcile() {
+    if (!catalogue?.practice_enabled) {
+      setNotice("Practice reconciliation is available only in the isolated practice environment. No production credits or settlement are enabled.");
+      return;
+    }
     setBusy(true);
     setNotice("");
     try {
@@ -124,9 +128,10 @@ export default function CreatorGiftAccountCard() {
         busyLabel="Reconciling..."
         debugId="vault.creator-gift-account.reconcile"
         style={{ marginTop: 12 }}
+        disabled={!catalogue?.practice_enabled}
         onClick={() => void reconcile()}
       >
-        Reconcile practice gifts
+        {catalogue?.practice_enabled ? "Reconcile practice gifts" : "Practice reconciliation unavailable"}
       </StableButton>
       {notice ? <div role="status" style={{ marginTop: 10, fontSize: 13, fontWeight: 800, color: "#24415C" }}>{notice}</div> : null}
       </> : null}

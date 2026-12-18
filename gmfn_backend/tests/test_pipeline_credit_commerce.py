@@ -248,6 +248,7 @@ def test_vault_quote_spend_atomically_debits_and_unlocks_blocks(
     assert untouched.status_code == 200, untouched.text
     assert untouched.json()["configured"] is False
     assert untouched.json()["account"]["balance"] == "0.00"
+    assert untouched.json()["entries"] == []
     with engine.begin() as conn:
         assert conn.execute(text("SELECT COUNT(*) FROM pipeline_credit_accounts")).scalar_one() == 0
 
@@ -268,6 +269,11 @@ def test_vault_quote_spend_atomically_debits_and_unlocks_blocks(
         },
     )
     assert spent.status_code == 201, spent.text
+
+    balance = client.get("/pipeline-credits/me-service-balance")
+    assert balance.status_code == 200, balance.text
+    assert balance.json()["entries"]
+    assert balance.json()["entries"][0]["entry_type"] == "debit"
     spend = spent.json()["spend"]
     assert spend["status"] == "completed"
     assert spend["total_credit_cost"] == "10.00"

@@ -16,6 +16,7 @@ from app.db.spotlight_commercial_models import SpotlightCommercialServiceCreditA
 from app.db.pipeline_credit_models import (
     PipelineCreditAcquisitionPackVersion,
     PipelineCreditCommercialControlVersion,
+    PipelineCreditLedgerEntry,
     PipelineCreditPricingPolicy,
     PipelineCreditServiceQuote,
     PipelineCreditServiceSpendOrder,
@@ -43,6 +44,7 @@ from app.services.pipeline_credit_service import (
     get_or_create_pipeline_credit_account,
     pipeline_credit_balance,
     serialize_pipeline_credit_account,
+    serialize_pipeline_credit_entry,
 )
 from app.services.spotlight_commercial_service import (
     SpotlightCommercialError,
@@ -683,6 +685,15 @@ def customer_credit_status(db: Session, *, user_id: int, region_code: str = "glo
         owner_user_id=int(user_id),
         account_purpose=ACCOUNT_PURPOSE_CUSTOMER,
     )
+    entries = (
+        db.query(PipelineCreditLedgerEntry)
+        .filter(PipelineCreditLedgerEntry.account_id == int(account.id))
+        .order_by(PipelineCreditLedgerEntry.id.desc())
+        .limit(20)
+        .all()
+        if account
+        else []
+    )
     return {
         "ok": True,
         "configured": account is not None,
@@ -704,6 +715,7 @@ def customer_credit_status(db: Session, *, user_id: int, region_code: str = "glo
             "updated_at": None,
             "boundary": CUSTOMER_SERVICE_CREDIT_BOUNDARY,
         },
+        "entries": [serialize_pipeline_credit_entry(entry) for entry in entries],
         "boundary": CUSTOMER_SERVICE_CREDIT_BOUNDARY,
     }
 
