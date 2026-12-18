@@ -2218,6 +2218,9 @@ export default function VaultControlPage() {
                   Practical Skills &amp; Business Lessons
                 </h1>
                 <div style={{ marginTop: 8, color: "#E8F1FA", fontSize: 14, lineHeight: 1.45, fontWeight: 760 }}>
+                  Learn, explore and discover something valuable.
+                </div>
+                <div style={{ marginTop: 5, color: "#E8F1FA", fontSize: 14, lineHeight: 1.45, fontWeight: 760 }}>
                   Step-by-step, real production, service and business lessons, with tools, materials and market guidance.
                 </div>
                 <PrivateVaultEverydayItems compact eager style={{ marginTop: 12 }} />

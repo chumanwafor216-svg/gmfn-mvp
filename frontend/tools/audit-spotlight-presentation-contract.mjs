@@ -559,6 +559,16 @@ assertContains(
   /data-spotlight-campaign-id[^]*?data-spotlight-presentation-type[^]*?data-spotlight-media-kind[^]*?data-spotlight-dwell-ms/,
   'Public Shop must expose non-user-visible campaign, presentation, effective-media, and selected-dwell diagnostics.'
 );
+assertContains(
+  'frontend/src/pages/ShopGalleryPage.tsx',
+  /clamp\(510px, 64svh, 620px\)[^]*?Discover what(?:&apos;|')s new and what(?:&apos;|')s on offer\./,
+  'Spotlight must retain the extended mobile screen and approved customer-facing discovery wording.'
+);
+assertContains(
+  'frontend/src/pages/ShopGalleryPage.tsx',
+  /data-existing-workflow-plus=|shortcut="spotlight"/,
+  'Spotlight must retain the owner-only existing Plus management workflow.'
+);
 
 assertContains(
   'frontend/tools/test-spotlight-presentation-policy.mjs',
@@ -574,7 +584,7 @@ assertContains(
 
 assertContains(
   'frontend/tools/smoke-spotlight-owner-visibility.mjs',
-  /async function openOwnerSpotlight[^]*?data-public-shop-more=secondary[^]*?shop-gallery.more.compact-toggle[^]*?hasAttribute\('open'\)[^]*?data-owner-spotlight-inspection=live[^]*?return[^]*?const summary/,
+  /async function openOwnerSpotlight[^]*?data-public-shop-more=secondary[^]*?shop-gallery.more.compact-toggle[^]*?hasAttribute\('open'\)[^]*?data-existing-workflow-plus=\"spotlight\"[^]*?return[^]*?const summary/,
   'The owner-reopen smoke must follow the normal mobile compact Spotlight control before using the shared-update summary fallback.'
 );
 

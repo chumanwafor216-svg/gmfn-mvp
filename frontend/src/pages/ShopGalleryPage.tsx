@@ -8343,14 +8343,14 @@ export default function ShopGalleryPage() {
                     (shopFollowSignedIn && !shopFollowState.isFollowing && !shopFollowState.canFollow)
                   }
                   aria-pressed={shopFollowState.isFollowing}
-                  aria-label={shopFollowState.isFollowing ? "Unfollow shop" : "Follow shop"}
+                  aria-label={shopFollowState.isFollowing ? "Unfollow shop" : "Keep me updated"}
                   fullWidth
                   stableHeight={isCompact ? 42 : 46}
                   debugId="shop-gallery.owner-menu.follow-shop"
                   style={ownerMenuItemStyle(isCompact)}
                 >
                   {inlineShopIcon(shopFollowState.isFollowing ? "shield" : "user", "#F6D77A", isCompact ? 12 : 15)}
-                  <span>{shopFollowState.isFollowing ? "Following" : "Follow shop"}</span>
+                  <span>{shopFollowState.isFollowing ? "Following" : "Keep me updated"}</span>
                 </StableButton>
                 {signedInOwnsShop ? (
                   <>
@@ -8561,7 +8561,7 @@ export default function ShopGalleryPage() {
                       "0 7px 0 rgba(1,13,27,0.58), 0 12px 24px rgba(45,132,255,0.24), inset 0 2px 0 rgba(255,255,255,0.22), inset 0 -2px 5px rgba(0,0,0,0.26)",
                   }}
                 >
-                  <span>{shopOptionsOwner ? "Shop options" : isCompact ? "More" : "Follow shop"}</span>
+                  <span>{shopOptionsOwner ? "Shop options" : isCompact ? "More" : "Keep me updated"}</span>
                   <span className="public-shop-options-chevron" aria-hidden="true">
                     {shopOptionsOpen ? "-" : "+"}
                   </span>
@@ -8761,7 +8761,7 @@ export default function ShopGalleryPage() {
                         }}
                       >
                         {inlineShopIcon("shop", "#FFFFFF", isCompact ? 12 : 15)}
-                        <span>Follow Shop</span>
+                        <span>Keep me updated</span>
                       </PrimaryButton>
                     )}
                   </div>
@@ -10375,7 +10375,7 @@ export default function ShopGalleryPage() {
                         >
                           {spotlightShopFollowState.isFollowing
                             ? "Following"
-                            : "Follow shop"}
+                            : "Keep me updated"}
                         </SecondaryButton>
                       ) : null}
                     <PrimaryButton
@@ -10484,7 +10484,7 @@ export default function ShopGalleryPage() {
                     }}
                   >
                     <strong style={{ fontSize: isCompact ? 10 : 12 }}>
-                      Spotlight update
+                      Discover what&apos;s new and what&apos;s on offer.
                     </strong>
                     <span
                       style={{
@@ -11565,6 +11565,9 @@ export default function ShopGalleryPage() {
                   <span aria-hidden="true">{inlineShopIcon("cart", "#8C6829", 12)}</span>
                   <span className="public-shop-product-update-label-copy">
                     <strong>Products &amp; Services update</strong>
+                    <span style={{ display: "block", marginTop: 2, fontSize: isCompact ? 10 : 11, fontWeight: 800 }}>
+                      Find something you need.
+                    </span>
                   </span>
                 </span>
                 {signedInOwnsShop ? (
@@ -12729,12 +12732,12 @@ export default function ShopGalleryPage() {
                             aria-label={
                               shopFollowState.isFollowing
                                 ? "Unfollow shop"
-                                : "Follow shop"
+                                : "Keep me updated"
                             }
                             title={
                               shopFollowState.isFollowing
                                 ? "Unfollow shop"
-                                : "Follow shop"
+                                : "Keep me updated"
                             }
                             style={{
                               ...secondaryBtn(shopFollowButtonDisabled),
@@ -12751,7 +12754,7 @@ export default function ShopGalleryPage() {
                               fontWeight: 950,
                             }}
                           >
-                            {shopFollowState.isFollowing ? "Following" : "Follow shop"}
+                            {shopFollowState.isFollowing ? "Following" : "Keep me updated"}
                           </SecondaryButton>
                         </div>
                       ) : null}

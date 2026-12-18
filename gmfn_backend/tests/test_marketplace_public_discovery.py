@@ -926,6 +926,48 @@ def test_unmatched_guest_demand_reaches_grounded_published_candidate(
         assert notification.title == "New public demand"
 
 
+def test_shop_diary_guest_demand_is_scoped_to_the_opened_shop(
+    client,
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    _seed_discovery_case()
+
+    response = client.post(
+        "/marketplace/public-discovery/demands",
+        json={
+            "shop_id": 1,
+            "query": "beans",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "2 bags",
+            "buyer_area": "Scotland",
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["recipient_count"] == 1
+    with SessionLocal() as db:
+        enquiry = db.query(MarketplacePublicDiscoveryEnquiry).one()
+        assert enquiry.shop_id == 1
+        assert enquiry.seller_user_id == 1
+
+    denied = client.post(
+        "/marketplace/public-discovery/demands",
+        json={
+            "shop_id": 999,
+            "query": "beans",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "2 bags",
+            "buyer_area": "Scotland",
+        },
+    )
+    assert denied.status_code == 409, denied.text
+    assert denied.json()["code"] == "PUBLIC_DEMAND_NO_RECIPIENT"
+
+
 def test_unmatched_guest_demand_fails_without_an_authorised_recipient(
     client,
     monkeypatch,

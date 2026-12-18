@@ -95,6 +95,7 @@ class PublicDiscoveryGuestDemandInput(BaseModel):
 
     query: Optional[str] = Field(default=None, max_length=160)
     category: Optional[str] = Field(default=None, max_length=120)
+    shop_id: Optional[int] = Field(default=None, ge=1)
     buyer_name: str = Field(min_length=1, max_length=120)
     buyer_contact: str = Field(min_length=3, max_length=120)
     quantity: str = Field(min_length=1, max_length=80)
@@ -813,8 +814,14 @@ def create_public_discovery_demand(
         )
 
     rows, _, _, _, _ = _eligible_publication_rows(db)
+    requested_shop_id = int(payload.shop_id) if payload.shop_id is not None else None
+    candidate_rows = (
+        [row for row in rows if int(row["publication"].shop_id) == requested_shop_id]
+        if requested_shop_id is not None
+        else rows
+    )
     candidates = _public_demand_candidates(
-        rows,
+        candidate_rows,
         query=query,
         category=category,
         area=buyer_area,

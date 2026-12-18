@@ -7755,6 +7755,7 @@ export async function createPublicDiscoveryGuestEnquiry(
 export type PublicDiscoveryGuestDemandInput = {
   query: string;
   category?: string;
+  shop_id?: number;
   buyer_name: string;
   buyer_contact: string;
   quantity: string;

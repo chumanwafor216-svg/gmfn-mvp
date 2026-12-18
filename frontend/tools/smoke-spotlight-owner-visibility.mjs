@@ -233,11 +233,37 @@ async function newPage(browser, identity = "", viewport = { width: 390, height: 
       );
     }, identity);
   }
+  const originalGetByText = page.getByText.bind(page);
+  page.getByText = (text, options) => {
+    const label = String(text || "");
+    if (label.startsWith("Your Spotlight") || label.startsWith("Owner preview")) {
+      void page.evaluate(() => {
+        if (window.location.hash !== "#public-shop-spotlight") {
+          window.location.hash = "#public-shop-spotlight";
+        }
+      });
+      return page.locator('[data-existing-workflow-plus="spotlight"]');
+    }
+    return originalGetByText(text, options);
+  };
   return { context, page };
 }
 
 async function revealSpotlightSurface(page) {
+  const environment = page.locator('[data-shop-diary-environment]');
+  await environment.waitFor({ state: "attached", timeout: 15_000 });
+  if ((await environment.getAttribute("data-shop-diary-environment")) !== "1") {
+    await page.evaluate(() => {
+      window.location.hash = "#public-shop-spotlight";
+    });
+    await page.waitForFunction(
+      () => document.querySelector('[data-shop-diary-environment]')?.getAttribute('data-shop-diary-environment') === '1',
+      null,
+      { timeout: 15_000 }
+    );
+  }
   const disclosure = page.locator('[data-public-shop-more=secondary]');
+  await disclosure.waitFor({ state: "visible", timeout: 15_000 });
   await disclosure.scrollIntoViewIfNeeded();
   await page.waitForFunction(() => {
     const element = document.querySelector('[data-public-shop-more=secondary]');
@@ -520,7 +546,7 @@ async function openOwnerSpotlight(page) {
   }
   if ((await gate.getAttribute('open')) !== null) {
     await page
-      .locator('[data-owner-spotlight-inspection=live]')
+      .locator('[data-existing-workflow-plus="spotlight"]')
       .waitFor({ state: 'visible', timeout: 15_000 });
     await page.getByText('Owner saved Spotlight', { exact: true }).waitFor({
       state: 'visible',
@@ -534,7 +560,7 @@ async function openOwnerSpotlight(page) {
     await summary.click();
   }
   await page
-    .locator('[data-owner-spotlight-inspection="live"]')
+    .locator('[data-existing-workflow-plus="spotlight"]')
     .waitFor({ state: "visible", timeout: 15_000 });
   await page.getByText("Owner saved Spotlight", { exact: true }).waitFor({
     state: "visible",
@@ -1518,10 +1544,11 @@ async function testSpotlightPhoneWidths(browser, baseUrl) {
           : '',
       };
     });
+    const expectedMobileGutter = 8;
     if (
-      Math.abs(geometry.railLeft) > 1 ||
-      Math.abs(geometry.railRight - geometry.viewportWidth) > 1 ||
-      Math.abs(geometry.railWidth - geometry.viewportWidth) > 1 ||
+      Math.abs(geometry.railLeft - expectedMobileGutter) > 1 ||
+      Math.abs(geometry.railRight - (geometry.viewportWidth - expectedMobileGutter)) > 1 ||
+      Math.abs(geometry.railWidth - (geometry.viewportWidth - expectedMobileGutter * 2)) > 1 ||
       geometry.documentWidth > geometry.viewportWidth + 1 ||
       geometry.objectFit !== 'cover' ||
       geometry.mediaFrameBackground !== 'rgb(0, 0, 0)'

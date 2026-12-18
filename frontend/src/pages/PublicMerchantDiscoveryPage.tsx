@@ -180,10 +180,14 @@ function GuestDemandForm({
   initialQuery,
   initialCategory,
   initialArea,
+  shopId,
+  directMerchant = false,
 }: {
   initialQuery: string;
   initialCategory: string;
   initialArea: string;
+  shopId?: number;
+  directMerchant?: boolean;
 }) {
   const [buyerName, setBuyerName] = useState("");
   const [buyerContact, setBuyerContact] = useState("");
@@ -204,6 +208,7 @@ function GuestDemandForm({
       const result = await createPublicDiscoveryGuestDemand({
         query: initialQuery.trim() || initialCategory.trim(),
         category: initialCategory.trim() || undefined,
+        shop_id: shopId,
         buyer_name: buyerName.trim(),
         buyer_contact: buyerContact.trim(),
         quantity: quantity.trim(),
@@ -211,7 +216,9 @@ function GuestDemandForm({
         message: message.trim() || undefined,
       });
       setSuccess(
-        `Your request was sent to ${result.recipient_count} eligible published shop${result.recipient_count === 1 ? "" : "s"}. They can use the contact you provided to reply.`
+        directMerchant
+          ? "Your request was sent directly to this shop. The merchant can use the contact you provided to reply."
+          : `Your request was sent to ${result.recipient_count} eligible published shop${result.recipient_count === 1 ? "" : "s"}. They can use the contact you provided to reply.`
       );
       setGuestAccess(result.guest_access || []);
     } catch (caught) {
@@ -235,13 +242,20 @@ function GuestDemandForm({
         border: `1px solid ${gmfnBrand.colors.line}`,
       }}
     >
+      {directMerchant ? (
+        <div style={{ color: gmfnBrand.colors.ink, fontWeight: 900 }}>
+          Can't find it? I can help.
+        </div>
+      ) : null}
       <div style={{ color: gmfnBrand.colors.ink, fontWeight: 900 }}>
-        Ask eligible local shops — no sign-up required
+        {directMerchant
+          ? "Send a request to this shop — no sign-up required"
+          : "Ask eligible local shops — no sign-up required"}
       </div>
       <div style={{ ...brandHelperText(), margin: 0 }}>
-        GSN will send only this request and your chosen contact to published shops
-        that are eligible for the area or category. Private conversations still
-        require a GSN account.
+        {directMerchant
+          ? "This request goes only to the shop you opened. Private conversations still require a GSN account."
+          : "GSN will send only this request and your chosen contact to published shops that are eligible for the area or category. Private conversations still require a GSN account."}
       </div>
       <label style={entryLabelStyle}>
         Your name
@@ -277,6 +291,8 @@ export default function PublicMerchantDiscoveryPage() {
   const navigate = useNavigate();
   const initialParams = useRef(new URLSearchParams(location.search));
   const initialQuery = String(initialParams.current.get("q") || "").trim();
+  const directMerchantShopId = Number(initialParams.current.get("shop_id") || 0) || undefined;
+  const directMerchantMode = initialParams.current.get("source") === "shop-diary" && Boolean(directMerchantShopId);
   const similarProductsMode = initialParams.current.get("source") === "similar-products";
   const sourceProductId = Number(initialParams.current.get("product_id") || 0);
   const returnTo = safeReturnPath(initialParams.current.get("return_to"));
@@ -459,6 +475,8 @@ export default function PublicMerchantDiscoveryPage() {
             initialQuery={activeFilters.q || query}
             initialCategory={activeFilters.category || category}
             initialArea={activeFilters.area || area}
+            shopId={directMerchantShopId}
+            directMerchant={directMerchantMode}
           />
           <StableButton
             type="button"
@@ -474,6 +492,19 @@ export default function PublicMerchantDiscoveryPage() {
             wording before posting; nothing is sent automatically.
           </div>
         </div>
+      ) : null}
+
+      {!notice && directMerchantMode && searched && !busy && items.length > 0 ? (
+        <section data-public-discovery-direct-merchant="true" style={{ marginTop: 14, display: "grid", gap: 10 }}>
+          <EntryNotice>Can't find it? I can help.</EntryNotice>
+          <GuestDemandForm
+            initialQuery={activeFilters.q || query}
+            initialCategory={activeFilters.category || category}
+            initialArea={activeFilters.area || area}
+            shopId={directMerchantShopId}
+            directMerchant
+          />
+        </section>
       ) : null}
 
       {!notice && searched && !coverageComplete ? (
