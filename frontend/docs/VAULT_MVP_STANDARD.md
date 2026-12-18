@@ -70,11 +70,28 @@ failed. The following is the required closure scope, not a claim of operation.
    templates and links. Test download permissions and denial. Paid supplementary
    sales remain separately gated.
 7. Arrange a live teaching session using the existing creator-scoped Meeting
-   Pack/external HTTPS provider-link pathway. Test schedule, reschedule, cancel,
-   join, consented notifications, attendee interaction and supporting materials.
-   A public event invitation is not public access to protected content. Do not
-   claim native live streaming or Zoom/Teams synchronisation unless implemented
-   and verified. Do not grant community-admin authority to a creator.
+   Pack/external HTTPS provider-link pathway. **Do not add a standalone or
+   permanently expanded calendar to the Vault page.** The creator uses a compact
+   date/time picker inside the existing arrangement workflow; resolve phrases
+   such as "this Friday" to a confirmed calendar date, time and time zone.
+   Choose a meaningful event title, set schedule and joining/access policy,
+   preview and publish the invitation, then use the existing Share/manual
+   promotion path. Do not activate deferred automatic external publication.
+   On Vault, show the merchant-authored upcoming-event notice prominently in a
+   compact notice-board treatment: event title, exact date/time (with useful
+   relative wording), and the appropriate Join or Request access action.
+   The normal visitor presentation should make the purpose and next action
+   obvious at a glance: welcome/notice, available recorded lessons with titles
+   and Watch actions, creator-approved locked lesson previews with Request
+   access, and the upcoming session if scheduled. Unpublished private titles,
+   media, sibling private blocks, or unused owner capacity must not leak through
+   public listings; owner positions 2–5 remain locked as specified above.
+   Remove or update stale/cancelled notices; never imply a prerecorded video
+   is currently live. Test schedule, reschedule, cancel, join, consented
+   notifications, attendee interaction and supporting materials.
+   A public event invitation is not public access to protected content.
+   Do not claim native live streaming or Zoom/Teams synchronisation unless
+   implemented and verified. Do not grant community-admin authority to a creator.
 8. Free reactions remain free without a premium-practice flag. Practice premium
    emblems must deduct only isolated synthetic credits, derive the recipient
    from authoritative context, prevent duplicate debit, and create creator-only
