@@ -3,6 +3,7 @@ import {
   PrimaryButton,
   SecondaryButton,
   StableButton,
+  StableCtaLink,
   SubtleButton,
 } from "../components/StableButton";
 import PaymentProofSubmissionPanel from "../components/PaymentProofSubmissionPanel";
@@ -2308,6 +2309,26 @@ export default function VaultControlPage() {
         </section>
 
       <CreatorGiftAccountCard />
+
+      <section
+        data-vault-account-shortcut="true"
+        style={{ ...vaultLightPanel(), order: 1 }}
+      >
+        <div style={{ display: "grid", gap: 8 }}>
+          <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink }}>View my account</div>
+          <div style={{ ...helperText(), maxWidth: 720 }}>
+            Review your Pipeline Credits, credit acquisition options, Gift Account and applicable creator earnings through the existing account surfaces.
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <StableCtaLink to="/app/my-gmfn-and-i" kind="secondary" debugId="vault-control.account.pipeline-credits">
+              Pipeline Credits
+            </StableCtaLink>
+            <StableCtaLink to="/app/guarantor-earnings" kind="secondary" debugId="vault-control.account.creator-earnings">
+              Creator earnings
+            </StableCtaLink>
+          </div>
+        </div>
+      </section>
 
       <section
         data-vault-merchant-introduction="true"

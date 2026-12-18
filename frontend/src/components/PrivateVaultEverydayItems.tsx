@@ -1,7 +1,5 @@
 import React from "react";
-import learningIconUrl from "../assets/gsn-icons/icon-legacy-learning-mentorship-3d.webp";
-import mediaIconUrl from "../assets/gsn-icons/icon-media-video-3d.webp";
-import recordsIconUrl from "../assets/gsn-icons/icon-records-folder-3d.webp";
+import learningCollageUrl from "../assets/vault/private-vault-everyday-items.webp";
 
 type PrivateVaultEverydayItemsProps = {
   compact?: boolean;
@@ -23,43 +21,49 @@ export default function PrivateVaultEverydayItems({
         overflow: "hidden",
         borderRadius: compact ? 16 : 20,
         border: "1px solid rgba(255,218,132,0.72)",
-        background: "linear-gradient(135deg, #0B2A46 0%, #123B63 55%, #1C5274 100%)",
+        position: "relative",
+        background: "#0B2A46",
         boxShadow:
           "0 16px 32px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.80)",
-        display: "grid",
-        gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-        gap: compact ? 6 : 8,
-        padding: compact ? 6 : 8,
         ...style,
       }}
     >
-      {[
-        { image: learningIconUrl, label: "Production skills" },
-        { image: mediaIconUrl, label: "Focused teaching" },
-        { image: recordsIconUrl, label: "Business tools" },
-      ].map((item) => (
-        <div
-          key={item.label}
-          style={{
-            minWidth: 0,
-            display: "grid",
-            justifyItems: "center",
-            alignContent: "center",
-            gap: compact ? 2 : 4,
-            padding: compact ? 4 : 6,
-            borderRadius: compact ? 12 : 16,
-            background: "linear-gradient(160deg, rgba(255,255,255,0.98), rgba(238,247,255,0.92))",
-            color: "#0B1F33",
-            textAlign: "center",
-            fontSize: compact ? 9 : 11,
-            fontWeight: 900,
-            lineHeight: 1.1,
-          }}
-        >
-          <img src={item.image} alt="" loading={eager ? "eager" : "lazy"} decoding="async" style={{ width: compact ? 28 : 38, height: compact ? 28 : 38, objectFit: "contain" }} />
-          <span>{item.label}</span>
-        </div>
-      ))}
+      <img
+        src={learningCollageUrl}
+        alt="Practical production, service and business learning"
+        loading={eager ? "eager" : "lazy"}
+        decoding="async"
+        style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+      />
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          inset: 0,
+          background: "linear-gradient(180deg, rgba(5,20,36,0.02) 35%, rgba(5,20,36,0.78) 100%)",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          left: compact ? 8 : 12,
+          right: compact ? 8 : 12,
+          bottom: compact ? 8 : 12,
+          display: "grid",
+          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+          gap: compact ? 5 : 8,
+          color: "#FFFFFF",
+          textAlign: "center",
+          fontSize: compact ? 9 : 11,
+          fontWeight: 950,
+          lineHeight: 1.1,
+          textShadow: "0 1px 6px rgba(0,0,0,0.55)",
+        }}
+      >
+        <span>Production</span>
+        <span>Service</span>
+        <span>Business</span>
+      </div>
     </div>
   );
 }

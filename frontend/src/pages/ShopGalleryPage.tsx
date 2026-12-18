@@ -4280,6 +4280,22 @@ export default function ShopGalleryPage() {
       .slice();
   }, [shopDiaryEntries]);
   const featuredDiaryEntry = liveShopDiaryEntries[0] || null;
+  const publicVaultLearningEntries = useMemo(
+    () =>
+      liveShopDiaryEntries
+        .filter((entry) => Boolean(safeStr(entry.note) || entry.image_url || entry.video_url))
+        .slice(0, 3),
+    [liveShopDiaryEntries]
+  );
+  const publicVaultSeminarEntry = useMemo(
+    () =>
+      liveShopDiaryEntries.find((entry) =>
+        /event|seminar|workshop|teaching|training/i.test(
+          `${safeStr(entry.activity_type)} ${safeStr(entry.activity_label)} ${safeStr(entry.note)}`
+        )
+      ) || null,
+    [liveShopDiaryEntries]
+  );
   const latestPublicShopUpdateVoiceEntry = useMemo(() => {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     return (
@@ -11345,7 +11361,7 @@ export default function ShopGalleryPage() {
                 }}
               >
                 <span style={{ ...sectionLabel(), color: "#123B63" }}>
-                  Vault lessons
+                  Vault learning
                 </span>
                 <span aria-hidden="true" style={{ color: "#8AA2BA", fontSize: 10 }}>
                   |
@@ -11356,7 +11372,7 @@ export default function ShopGalleryPage() {
                 {signedInOwnsShop ? (
                   <ExistingWorkflowPlusLink
                     to={ownerVaultControlPath}
-                    label="Open Vault Control"
+                    label="Create Vault lesson"
                     debugId="shop-gallery.vault.owner-shortcut"
                     shortcut="vault"
                     data-public-shop-neon-action="true"
@@ -11377,10 +11393,77 @@ export default function ShopGalleryPage() {
                   whiteSpace: isCompact ? "nowrap" : undefined,
                 }}
               >
-                Practical Skills &amp; Business Lessons
+                Learn, explore and discover something valuable
               </div>
               <div style={{ marginTop: isCompact ? 8 : 12, color: "#587087", fontSize: isCompact ? 11.5 : 13, lineHeight: 1.45, fontWeight: 700 }}>
-                Learn, explore and discover something valuable through focused production, service and business lessons.
+                Focused production, service and business lessons, with protected full lessons for authorised learners.
+              </div>
+              <div
+                data-vault-information-centre="true"
+                style={{
+                  display: "grid",
+                  gap: 8,
+                  marginTop: isCompact ? 10 : 14,
+                  padding: isCompact ? 9 : 12,
+                  borderRadius: 16,
+                  background: "rgba(255,255,255,0.76)",
+                  border: "1px solid rgba(13,95,168,0.14)",
+                }}
+              >
+                <div style={{ color: "#123B63", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>
+                  Learning information centre
+                </div>
+                {publicVaultLearningEntries.length > 0 ? (
+                  publicVaultLearningEntries.map((entry) => (
+                    <article
+                      key={entry.id}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: entry.image_url ? "58px minmax(0, 1fr)" : "minmax(0, 1fr)",
+                        gap: 8,
+                        alignItems: "center",
+                        padding: 8,
+                        borderRadius: 12,
+                        background: "#F7FBFF",
+                      }}
+                    >
+                      {entry.image_url ? (
+                        <img src={entry.image_url} alt="" style={{ width: 58, height: 42, objectFit: "cover", borderRadius: 9 }} />
+                      ) : null}
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ color: "#07172C", fontSize: isCompact ? 10.5 : 12, fontWeight: 900 }}>
+                          {safeStr(entry.activity_label) || "Recorded lesson preview"}
+                        </div>
+                        <div style={{ marginTop: 2, color: "#587087", fontSize: isCompact ? 10 : 11, lineHeight: 1.3 }}>
+                          {safeStr(entry.note) || "Public learning preview"}
+                        </div>
+                      </div>
+                    </article>
+                  ))
+                ) : (
+                  <div style={{ color: "#587087", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>
+                    No public lesson preview has been published yet. The full lesson remains protected until the owner grants access.
+                  </div>
+                )}
+                <div
+                  data-vault-upcoming-seminar="true"
+                  style={{
+                    padding: 9,
+                    borderRadius: 12,
+                    background: "linear-gradient(135deg, rgba(246,215,122,0.28), rgba(255,255,255,0.9))",
+                    border: "1px solid rgba(140,104,41,0.22)",
+                  }}
+                >
+                  <div style={{ color: "#8C6829", fontSize: isCompact ? 10 : 11, fontWeight: 950, textTransform: "uppercase" }}>
+                    Upcoming seminar
+                  </div>
+                  <div style={{ marginTop: 2, color: "#07172C", fontSize: isCompact ? 10.5 : 12, fontWeight: 900 }}>
+                    {publicVaultSeminarEntry ? safeStr(publicVaultSeminarEntry.activity_label) || "Teaching session" : "No seminar has been published yet"}
+                  </div>
+                  <div style={{ marginTop: 2, color: "#587087", fontSize: isCompact ? 10 : 11 }}>
+                    {publicVaultSeminarEntry ? safeStr(publicVaultSeminarEntry.note) || "Booking details will appear when the owner publishes them." : "Booking details will appear when the owner publishes a session."}
+                  </div>
+                </div>
               </div>
               <div
                 style={{
@@ -11635,10 +11718,10 @@ export default function ShopGalleryPage() {
             >
               <div style={{ minWidth: 0 }}>
                 <div style={{ color: "#07172C", fontSize: isCompact ? 12 : 13, fontWeight: 950 }}>
-                  Need something else?
+                  Can&apos;t find it? I can help.
                 </div>
                 <div style={{ marginTop: 2, color: "#617085", fontSize: isCompact ? 10.5 : 12, fontWeight: 700 }}>
-                  Ask eligible GSN merchants through DemandBox.
+                  Send your request directly to this merchant through DemandBox.
                 </div>
               </div>
               <PrimaryButton
