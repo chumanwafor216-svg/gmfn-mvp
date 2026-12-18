@@ -437,6 +437,60 @@ Social Media Bridge work. Verify actual phone experience and genuine
 merchant receipt; do not treat an existing route or green test alone as
 proof of the surfaced journey.
 
+### Founder clarification — public Vault discovery, per-lesson rights and community announcements
+
+18 December 2026: the Vault information centre of an intentionally public
+shop is discoverable by community members and external visitors without
+first obtaining a protected lesson token, subject to existing shop
+visibility settings and creator publication choices. Public metadata,
+creator-approved notices and separately prepared 1–2-minute promotional
+previews may be viewed by anyone, including browser visitors without the
+GSN app. No permission request, payment or compulsory sign-in merely to
+discover or watch the published free teaser. Opening the recorded lesson
+collection reveals only published eligible items; tap a teaser to focus
+it in the large-screen media viewer, with playback, exit and a contextual
+Buy full lesson / Request full lesson action according to its actual
+availability. The full protected media, private drafts, creator records,
+private resources and purchased rights remain separately access-controlled.
+Do not make the full asset a public preview or expose unrestricted
+original URLs. Customers buying the full lesson obtain only the agreed
+viewing/download rights via the existing protected quote, order, media
+and entitlement infrastructure; no purchase is required for explicitly
+published free material. Preserve existing authorised entitlements,
+private-shop restrictions and revocation/expiry rules; do not turn the
+legacy protected token route itself into an unauthenticated endpoint.
+Recover/extend the existing public shop projection for approved metadata
+and public preview media, not a duplicate Vault engine.
+
+For community-first promotion, the creator's contextual Announce action
+opens the existing Community Bulletin announcement composer/preview and
+eligible community selector. Reuse the community notice submission,
+review, expiry, sharing and membership permissions already surfaced
+in CommunityHomePage; do not grant a creator administrator status.
+Carry the actual seminar title, date/time/time zone, approved poster,
+short notice, and public creator Vault/event link. The creator selects
+communities in which the existing rules allow the submission and
+confirms; require moderator review where configured; record actual
+submission/published state, not fabricated delivery. Update/cancel
+stale announcements through existing mechanisms, do not expose private
+meeting tokens or attendee contact details, and do not broadcast to
+all GSN users. Existing Ask Community may provide an entry to the
+appropriate established workflow, but an announcement is not a general
+DemandBox request. External Social Media Bridge and consented WhatsApp
+alerts remain explicitly distinct delivery channels with their own
+approval and actual delivery evidence. Use existing notice infrastructure
+rather than build another bulletin or general broadcasting engine.
+
+Focused acceptance: independent authenticated community member and
+external signed-out browser visitor open the shared public Vault and
+play the free preview full-screen without a lesson token; both are
+denied the paid full asset before valid entitlement and after expiry/
+revocation as applicable. Verify genuine existing community notice
+submission/direct publication or required review, correct public
+event destination, owner-only management, and approved-notice update/
+cancel. Do not expose dormant private metadata or advertise unavailable
+paid checkout; actual commercial test requires separate authorisation.
+
 ### Completion and evidence
 
 Reuse approved source, history, contextual adapters and existing engines before
