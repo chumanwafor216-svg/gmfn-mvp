@@ -12735,6 +12735,18 @@ export async function listVaultMeetings(
   );
 }
 
+export async function bookVaultMeeting(input: {
+  token: string;
+  meetingId: string;
+  reminderOptIn?: boolean;
+}): Promise<any> {
+  return httpJson(
+    `/vault/${encodeURIComponent(vaultSafeStr(input.token))}/meetings/${encodeURIComponent(input.meetingId)}/book`,
+    "POST",
+    { reminder_opt_in: input.reminderOptIn !== false },
+  );
+}
+
 export async function cancelVaultMeeting(input: { token: string; meetingId: string; shopId?: number | null; blockId?: number | null }): Promise<any> {
   return httpJson(
     `/vault/${encodeURIComponent(vaultSafeStr(input.token))}/meetings/${encodeURIComponent(input.meetingId)}/cancel${buildQuery({ shop_id: input.shopId, block_id: input.blockId })}`,

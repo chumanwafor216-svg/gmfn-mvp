@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import tempfile
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 from urllib.parse import urlparse
@@ -19,6 +19,7 @@ from app.db.models import (
     MarketplaceRequestActivity,
     MarketplaceRequestResponse,
     MarketplaceShop,
+    TrustEvent,
     User,
     VaultBlock,
     VaultEducationalResource,
@@ -39,6 +40,7 @@ from app.services.storage_service import (
     upload_file_to_r2,
 )
 from app.services.vault_access_service import resolve_vault_access_view
+from app.services.trust_events_services import log_trust_event
 from app.services.marketplace_media_quality_service import (
     VAULT_MAX_NORMALIZED_VIDEO_BYTES,
     VAULT_MAX_SOURCE_VIDEO_BYTES,
@@ -52,6 +54,9 @@ RESOURCE_KINDS = {"document", "spreadsheet", "template", "image", "audio", "vide
 RESOURCE_ACCESS_MODES = {"free", "protected"}
 MAX_RESOURCE_BYTES = 25 * 1024 * 1024
 MAX_RESOURCE_TITLE = 180
+VAULT_MEETING_BOOKING_EVENT = "vault.meeting.booking"
+VAULT_JOIN_WINDOW_BEFORE = timedelta(minutes=15)
+VAULT_JOIN_WINDOW_AFTER = timedelta(hours=2)
 
 
 def _safe_text(value: Any, default: str = "") -> str:
@@ -171,6 +176,10 @@ class VaultMeetingRescheduleIn(BaseModel):
     provider_url: Optional[str] = Field(default=None, min_length=12, max_length=2000)
     note: Optional[str] = Field(default=None, max_length=500)
 
+
+class VaultMeetingBookingIn(BaseModel):
+    reminder_opt_in: bool = True
+
 class VaultResourceMetaIn(BaseModel):
     title: str = Field(..., min_length=2, max_length=MAX_RESOURCE_TITLE)
     description: Optional[str] = Field(default=None, max_length=1000)
@@ -231,6 +240,49 @@ def _resource_payload(
         "download_url": delivery_url if allow_download and bool(resource.allow_download) else None,
         "created_at": resource.created_at.isoformat() if resource.created_at else None,
     }
+
+
+def _meeting_time(value: Any) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _meeting_join_available(scheduled_at: Any, meeting_status: Any) -> bool:
+    if _safe_text(meeting_status).lower() in {"cancelled", "ended"}:
+        return False
+    scheduled = _meeting_time(scheduled_at)
+    if scheduled is None:
+        return False
+    now = datetime.now(timezone.utc)
+    return scheduled - VAULT_JOIN_WINDOW_BEFORE <= now <= scheduled + VAULT_JOIN_WINDOW_AFTER
+
+
+def _vault_booking(db: Session, *, meeting_id: str, user_id: int) -> Optional[TrustEvent]:
+    return (
+        db.query(TrustEvent)
+        .filter(TrustEvent.event_type == VAULT_MEETING_BOOKING_EVENT)
+        .filter(TrustEvent.actor_user_id == int(user_id))
+        .filter(TrustEvent.dedupe_key == f"vault-meeting-booking:{meeting_id}:{int(user_id)}")
+        .first()
+    )
+
+
+def _vault_meeting_for_visitor(db: Session, view: Dict[str, Any], meeting_id: str) -> Dict[str, Any]:
+    clan_id = int(view["shop"].get("clan_id") or 0)
+    meetings = list_community_meetings(db, clan_id=clan_id, limit=50)
+    meeting = next((item for item in meetings if str(item.get("meeting_id")) == str(meeting_id)), None)
+    if not meeting:
+        raise HTTPException(status_code=404, detail="Vault teaching session not found.")
+    if int(meeting.get("vault_shop_id") or 0) != int(view["shop"].get("id") or 0) or int(meeting.get("vault_block_id") or 0) != int(view["block_id"]):
+        raise HTTPException(status_code=404, detail="Vault teaching session not found.")
+    return meeting
 
 
 @router.post("/{token}/creator-conversations")
@@ -456,24 +508,131 @@ def list_vault_meetings(
         and int(item.get("vault_block_id") or 0) == int(view["block_id"])
     ]
     if not owner_view:
-        meetings = [
-            {
-                key: item.get(key)
-                for key in (
-                    "meeting_id",
-                    "title",
-                    "purpose",
-                    "scheduled_at",
-                    "meeting_provider",
-                    "external_meeting_url",
-                    "meeting_status",
-                    "status",
-                    "source_context",
-                )
-            }
-            for item in meetings
-        ]
+        visitor_meetings = []
+        for item in meetings:
+            meeting_id = _safe_text(item.get("meeting_id"))
+            booking = _vault_booking(db, meeting_id=meeting_id, user_id=int(current_user.id)) if meeting_id else None
+            booked = booking is not None
+            join_available = booked and _meeting_join_available(item.get("scheduled_at"), item.get("meeting_status") or item.get("status"))
+            visitor_meetings.append(
+                {
+                    key: item.get(key)
+                    for key in (
+                        "meeting_id",
+                        "title",
+                        "purpose",
+                        "scheduled_at",
+                        "meeting_provider",
+                        "meeting_status",
+                        "status",
+                        "source_context",
+                    )
+                }
+                | {
+                    "booking_status": "confirmed" if booked else "available",
+                    "booking_id": int(booking.id) if booking else None,
+                    "reminder_opt_in": bool((booking.meta or {}).get("reminder_opt_in")) if booking else None,
+                    "join_available": join_available,
+                    "external_meeting_url": item.get("external_meeting_url") if join_available else None,
+                }
+            )
+        meetings = visitor_meetings
     return {"ok": True, "native_streaming": False, "meetings": meetings}
+
+
+@router.post("/{token}/meetings/{meeting_id}/book")
+def book_vault_meeting(
+    token: str,
+    meeting_id: str,
+    payload: VaultMeetingBookingIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    view = _active_vault_view(db, token)
+    meeting = _vault_meeting_for_visitor(db, view, meeting_id)
+    meeting_status = _safe_text(meeting.get("meeting_status") or meeting.get("status") or "scheduled").lower()
+    if meeting_status in {"cancelled", "ended"}:
+        raise HTTPException(status_code=409, detail="This teaching session is no longer accepting bookings.")
+    scheduled = _meeting_time(meeting.get("scheduled_at"))
+    if scheduled is not None and scheduled <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=409, detail="This teaching session has already started or passed.")
+
+    existing = _vault_booking(db, meeting_id=meeting_id, user_id=int(current_user.id))
+    if existing:
+        return {
+            "ok": True,
+            "booking_id": int(existing.id),
+            "meeting_id": meeting_id,
+            "booking_status": "confirmed",
+            "scheduled_at": meeting.get("scheduled_at"),
+            "join_available": _meeting_join_available(meeting.get("scheduled_at"), meeting_status),
+            "message": "You are already booked for this teaching session.",
+            "reused": True,
+        }
+
+    owner_user_id = int(view["shop"].get("owner_user_id") or 0)
+    if owner_user_id <= 0 or owner_user_id == int(current_user.id):
+        raise HTTPException(status_code=400, detail="The Vault owner cannot book their own teaching session.")
+    booking = log_trust_event(
+        db,
+        event_type=VAULT_MEETING_BOOKING_EVENT,
+        clan_id=int(view["shop"].get("clan_id") or 0) or None,
+        actor_user_id=int(current_user.id),
+        subject_user_id=owner_user_id,
+        meta={
+            "engine_version": "vault_meeting_booking_adapter_v1",
+            "source": "vault_context",
+            "reason": "vault_teaching_booking",
+            "meeting_id": meeting_id,
+            "title": _safe_text(meeting.get("title"), "Vault teaching session"),
+            "scheduled_at": meeting.get("scheduled_at"),
+            "booking_status": "confirmed",
+            "reminder_opt_in": bool(payload.reminder_opt_in),
+            "vault_shop_id": int(view["shop"].get("id") or 0),
+            "vault_block_id": int(view["block_id"]),
+            "meeting_provider": _safe_text(meeting.get("meeting_provider")),
+            "source_context": "vault_creator",
+        },
+        dedupe_key=f"vault-meeting-booking:{meeting_id}:{int(current_user.id)}",
+        commit=False,
+        refresh=False,
+    )
+    visitor_notification = create_notification(
+        db,
+        user_id=int(current_user.id),
+        kind="vault_meeting_booking",
+        title="Your Vault teaching place is booked",
+        message=f"{_safe_text(meeting.get('title'), 'The teaching session')} is scheduled for {meeting.get('scheduled_at') or 'a time to be confirmed'}.",
+        action_url="/app/dashboard",
+        action_label="Open notifications",
+        commit=False,
+        refresh=False,
+    )
+    owner_notification = create_notification(
+        db,
+        user_id=owner_user_id,
+        kind="vault_meeting_booking",
+        title="A learner booked your Vault session",
+        message=f"A learner booked { _safe_text(meeting.get('title'), 'your teaching session') }.",
+        action_url="/app/vault-control",
+        action_label="Open Vault control",
+        commit=False,
+        refresh=False,
+    )
+    db.commit()
+    for notification in (visitor_notification, owner_notification):
+        if notification.id is not None:
+            dispatch_notification_channels(db, notification)
+    return {
+        "ok": True,
+        "booking_id": int(booking.id),
+        "meeting_id": meeting_id,
+        "booking_status": "confirmed",
+        "scheduled_at": meeting.get("scheduled_at"),
+        "join_available": False,
+        "message": "You are booked. The join link will appear during the permitted joining window.",
+        "reused": False,
+    }
 
 
 @router.post("/{token}/meetings/{meeting_id}/cancel")

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { StableButton } from "./StableButton";
 import {
+  bookVaultMeeting,
   createVaultCreatorConversation,
   getAccessToken,
   listVaultComments,
@@ -29,6 +30,7 @@ export default function VaultContextPanel({ token, returnPath }: VaultContextPan
   const [comments, setComments] = useState<VaultComment[]>([]);
   const [meetings, setMeetings] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
+  const [bookingMeetingId, setBookingMeetingId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -91,6 +93,25 @@ export default function VaultContextPanel({ token, returnPath }: VaultContextPan
       setNotice(error?.message || "The protected message could not be sent.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function bookMeeting(meetingId: string) {
+    if (bookingMeetingId || !requireSignIn()) return;
+    setBookingMeetingId(meetingId);
+    setNotice("");
+    try {
+      const result = await bookVaultMeeting({ token, meetingId, reminderOptIn: true });
+      setMeetings((current) => current.map((meeting) => (
+        String(meeting.meeting_id) === meetingId
+          ? { ...meeting, booking_status: "confirmed", booking_id: result?.booking_id, reminder_opt_in: true, join_available: false, external_meeting_url: null }
+          : meeting
+      )));
+      setNotice(result?.message || "You are booked for this teaching session.");
+    } catch (error: any) {
+      setNotice(error?.message || "The teaching session could not be booked.");
+    } finally {
+      setBookingMeetingId(null);
     }
   }
 
@@ -191,11 +212,23 @@ export default function VaultContextPanel({ token, returnPath }: VaultContextPan
                   {meeting.scheduled_at ? new Date(meeting.scheduled_at).toLocaleString() : "Time to be confirmed"}
                   {meeting.meeting_provider ? ` · ${meeting.meeting_provider}` : ""}
                 </div>
-                {meeting.external_meeting_url ? (
+                {meeting.external_meeting_url && meeting.join_available ? (
                   <a href={meeting.external_meeting_url} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 8, color: "#0B5CAD", fontWeight: 900 }}>
-                    Join teaching session
+                    Join now
                   </a>
-                ) : null}
+                ) : meeting.booking_status === "confirmed" ? (
+                  <div style={{ marginTop: 8, color: "#176B45", fontWeight: 900 }}>You&apos;re booked · the join link appears shortly before the session.</div>
+                ) : (
+                  <StableButton
+                    kind="primary"
+                    stableHeight={38}
+                    busy={bookingMeetingId === String(meeting.meeting_id)}
+                    debugId={`vault.context.book.${String(meeting.meeting_id)}`}
+                    onClick={() => void bookMeeting(String(meeting.meeting_id))}
+                  >
+                    Book a place
+                  </StableButton>
+                )}
               </article>
             ))}
         </div>
