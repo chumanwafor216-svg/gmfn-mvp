@@ -153,6 +153,71 @@ retain the separately authorised controlled financial test. Attach the same
 permitted commercial continuation and resources before/during/after the session
 without exposing restricted media or meeting links.
 
+### Presentation-day audience, interaction and appreciation
+
+Founder refinement, 2026-12-18: a creator can choose physical, online or hybrid
+delivery for the same scheduled event. Physical attendance is optional and
+arranged by the creator; disclose a private venue only to the intended audience.
+Use the existing meeting record, supported external HTTPS Zoom meeting/join
+link and booking/attendance context. Surface owner-only Start session and
+eligible participant Join now using the existing authorised meeting controls.
+Do not claim the external Zoom client is embedded in GSN or that attendance,
+chat, reactions or media are synchronised with it. GSN provides the contextual
+interaction companion; desktop side-by-side, a second device or switching apps
+are honest fallbacks. If same-screen online video and GSN controls are required,
+first investigate the existing provider integration and Zoom Meeting SDK web
+component compatibility, authorisation and mobile behaviour; do not silently
+introduce native streaming, duplicate chat, paid infrastructure or assume a
+GSN overlay works in the separate Zoom app.
+
+Keep the participant experience compact: current session, joining/viewing
+action, shared comments, private Ask Creator, supporting materials, free
+reactions, Send gift, contextual purchasing and permitted Share. Use the
+existing meeting, contextual discussion, attachment/resource, protected sales,
+notification and appreciation systems. The creator or explicitly authorised
+session moderator can publish notices, attach posters/images/documents/links
+and permitted videos, respond to the shared discussion and moderate it.
+The live discussion must be scoped to the event and its permitted audience,
+not indiscriminately mixed with private creator messages, other lessons or
+other events. Where existing discussion is only block-scoped, recover or adapt
+its context for event isolation before claiming live interaction. Preserve
+access policy, attachment limits, protected media and moderation privileges;
+do not confer community-admin rights or disclose private audience information.
+
+Send gift opens a compact contextual drawer without replacing the session
+surface: show the participant's actual available purpose-scoped practice
+balance, free reactions as zero-cost, and the existing server-configured
+practice gift catalogue. The founder's examples (elephant, goat, silver cup,
+diamond) describe the interaction; recover approved catalogue emblems and
+do not invent prices or expose unconfigured emblems as purchasable. Tap emblem,
+show exact credit amount and balance impact, explicitly confirm, submit once
+and acknowledge only after the server records success. Declined, insufficient
+balance, unavailable price or failed gift cannot deduct credits or increase
+counts. Repeated taps/retries must not double-debit. Use the existing synthetic
+practice appreciation lane and creator Gift Account until controlled real
+Pipeline Credit tests are separately authorised; no real transfer/redemption
+or settlement is implied. Do not confuse the service-credit balance with the
+isolated practice gift balance.
+
+The creator sees a compact session appreciation summary with quantities by
+emblem, recorded values and history from the authoritative Gift Account
+records; an authorised session moderator can see permitted aggregate
+appreciation counts, not unrestricted owner account financial information.
+Update while the session is underway using the existing supported refresh
+or event mechanisms; do not fabricate counters or claim instant cross-provider
+delivery. Retain free reactions, private messaging, session-specific shared
+discussion and purchase/booking actions as distinct operations.
+
+Mandatory focused acceptance: invite physical and online test participants
+to one hybrid session; verify eligible joining and denial, event-specific
+notice/materials, shared comment and private Ask Creator isolation, creator
+and moderator permissions, free reaction without debit, practice balance,
+confirmed gift, repeat/insufficient/failed gift, quantity and recorded value
+reconciliation across audience and creator screens, concurrent participation,
+and contextual product/booking continuation. Check actual phone behaviour
+with the external Zoom flow; report unsupported simultaneous video/interaction
+honestly. No automated external broadcasting or broad commercial rollout.
+
 ### Completion and evidence
 
 Reuse approved source, history, contextual adapters and existing engines before
