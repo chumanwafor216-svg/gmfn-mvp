@@ -537,9 +537,9 @@ function getTaskModeMeta(pathname: string): TaskModeMeta | null {
 
   if (pathname === "/app/vault-control") {
     return {
-      title: "Private offers",
+      title: "Vault Lessons",
       hint:
-        "Create one private offer and share it through a link you control. Return to Shop Control when you are done.",
+        "Create a focused lesson, arrange teaching and share protected learning materials. Return to Shop Control when you are done.",
       actions: [
         makeShopControlItem(),
         makeCommunityItem(),
@@ -695,7 +695,7 @@ function getSpecialRouteMeta(
   if (pathname === "/app/vault-control") {
     return {
       section: "Focused task",
-      page: "Private offers",
+      page: "Vault Lessons",
     };
   }
 

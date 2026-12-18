@@ -8,6 +8,7 @@ const frontendRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const files = {
   vaultControl: "src/pages/VaultControlPage.tsx",
   shopGallery: "src/pages/ShopGalleryPage.tsx",
+  appLayout: "src/layout/AppLayout.tsx",
 };
 const source = Object.fromEntries(
   Object.entries(files)
@@ -37,6 +38,11 @@ assertNotContains(
   "vaultControl",
   /PrivateVaultEverydayItems/,
   "Vault Control must not restore the removed decorative learning billboard"
+);
+assertNotContains(
+  "appLayout",
+  /pathname === "\/app\/vault-control"[\s\S]*?title: "Private offers"/,
+  "Vault owner navigation must use Vault Lessons rather than the retired Private offers label"
 );
 assertContains(
   "shopGallery",

@@ -373,12 +373,12 @@ assertVaultContains(
 );
 
 assertLayoutContains(
-  /if \(pathname === "\/app\/vault-control"\) \{[\s\S]*?title: "Private offers"[\s\S]*?actions: \[[\s\S]*?makeShopControlItem\(\)[\s\S]*?makeCommunityItem\(\)[\s\S]*?makeMarketplaceItem\(\)[\s\S]*?makeDashboardItem\(\)[\s\S]*?\]/,
+  /if \(pathname === "\/app\/vault-control"\) \{[\s\S]*?title: "Vault Lessons"[\s\S]*?actions: \[[\s\S]*?makeShopControlItem\(\)[\s\S]*?makeCommunityItem\(\)[\s\S]*?makeMarketplaceItem\(\)[\s\S]*?makeDashboardItem\(\)[\s\S]*?\]/,
   "Vault Control task mode must keep Shop Control, Community, Marketplace, and Dashboard as its focused escape actions."
 );
 
 assertLayoutContains(
-  /if \(pathname === "\/app\/vault-control"\) \{[\s\S]*?section: "Focused task"[\s\S]*?page: "Private offers"/,
+  /if \(pathname === "\/app\/vault-control"\) \{[\s\S]*?section: "Focused task"[\s\S]*?page: "Vault Lessons"/,
   "Vault Control app shell metadata must keep the page in focused-task mode."
 );
 
