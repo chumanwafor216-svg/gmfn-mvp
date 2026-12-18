@@ -15,6 +15,7 @@ export default function CreatorGiftAccountCard() {
   const [catalogue, setCatalogue] = useState<DigitalAppreciationCatalogue | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [open, setOpen] = useState(false);
 
   async function load() {
     try {
@@ -61,9 +62,20 @@ export default function CreatorGiftAccountCard() {
         color: "#0B1F33",
       }}
     >
-      <div style={{ fontWeight: 950, fontSize: 17 }}>Creator Gifts</div>
-      <div style={{ color: "#5F7287", fontSize: 13, marginTop: 4 }}>
-        Practice appreciation received through eligible Vault lessons.
+      <StableButton
+        kind="soft"
+        stableHeight={44}
+        debugId="vault.creator-gift-account.toggle"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        style={{ width: "100%", justifyContent: "space-between", padding: 0, color: "#0B1F33", fontWeight: 950, fontSize: 17 }}
+      >
+        Creator Gifts <span style={{ color: "#5F7287", fontSize: 12, fontWeight: 800 }}>· practice appreciation</span>
+        <span aria-hidden="true">{open ? "−" : "+"}</span>
+      </StableButton>
+      {open ? <>
+      <div style={{ marginTop: 10, color: "#5F7287", fontSize: 13 }}>
+        Open to review the approved practice catalogue and gift history. No cash settlement is enabled.
       </div>
       <div
         aria-label="Available appreciation emblems"
@@ -94,8 +106,8 @@ export default function CreatorGiftAccountCard() {
         <div>Status: {account?.reconciliation_status || "empty"}</div>
       </div>
       {account?.history?.length ? (
-        <details style={{ marginTop: 12 }}>
-          <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 900 }}>Gift history</summary>
+        <div style={{ marginTop: 12 }}>
+          <div style={{ fontSize: 13, fontWeight: 900 }}>Gift history</div>
           <div style={{ marginTop: 8, display: "grid", gap: 6 }}>
             {account.history.slice(-8).reverse().map((item, index) => (
               <div key={`${item.created_at || "gift"}-${index}`} style={{ fontSize: 12, color: "#51657A" }}>
@@ -103,7 +115,7 @@ export default function CreatorGiftAccountCard() {
               </div>
             ))}
           </div>
-        </details>
+        </div>
       ) : null}
       <StableButton
         kind="secondary"
@@ -117,6 +129,7 @@ export default function CreatorGiftAccountCard() {
         Reconcile practice gifts
       </StableButton>
       {notice ? <div role="status" style={{ marginTop: 10, fontSize: 13, fontWeight: 800, color: "#24415C" }}>{notice}</div> : null}
+      </> : null}
     </section>
   );
 }

@@ -188,7 +188,7 @@ type VaultConfigRecord = {
   billing_cycle?: string | null;
 };
 
-type VaultPanelKey = "activation" | "payment" | "blocks" | "link";
+type VaultPanelKey = "activation" | "payment" | "blocks" | "link" | "account" | "welcome" | "teaching";
 type PipelineCreditQuote = {
   quote_key: string;
   service_code: string;
@@ -923,6 +923,9 @@ export default function VaultControlPage() {
     payment: false,
     blocks: false,
     link: false,
+    account: false,
+    welcome: false,
+    teaching: false,
   });
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingProductId, setEditingProductId] = useState<number | null>(null);
@@ -1322,6 +1325,9 @@ export default function VaultControlPage() {
       payment: vaultGuidedPanel === "payment",
       blocks: vaultGuidedPanel === "blocks",
       link: vaultGuidedPanel === "link",
+      account: false,
+      welcome: false,
+      teaching: false,
     });
   }, [isCompact, loading, vaultGuidedPanel]);
   const vaultPaymentDueDays = Math.max(
@@ -1438,6 +1444,9 @@ export default function VaultControlPage() {
       payment: 3,
       blocks: 4,
       link: 5,
+      account: 6,
+      welcome: 7,
+      teaching: 8,
     };
     const guidedOrder = panel === vaultGuidedPanel ? 1 : defaultOrder[panel];
     return editorOpen ? guidedOrder + 1 : guidedOrder;
@@ -2203,17 +2212,17 @@ export default function VaultControlPage() {
           order: 0,
         }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "flex-start", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
           <div style={{ minWidth: 0, flex: "1 1 360px" }}>
             <div style={{ ...sectionLabel(), color: gmfnBrand.colors.gold, fontSize: 13 }}>Vault lessons</div>
-            <h1 style={{ margin: "8px 0 0", color: "#FFFFFF", fontSize: isCompact ? 28 : 34, lineHeight: 1.08, fontWeight: 950 }}>
+            <h1 style={{ margin: "6px 0 0", color: "#FFFFFF", fontSize: isCompact ? 25 : 32, lineHeight: 1.08, fontWeight: 950 }}>
               Practical Skills &amp; Business Lessons
             </h1>
-            <div style={{ marginTop: 8, color: "#E8F1FA", fontSize: 15, lineHeight: 1.45, fontWeight: 760 }}>
-              {shopName} · Learn, explore and discover something valuable.
+            <div style={{ marginTop: 6, color: "#D9E7F4", fontSize: 13, lineHeight: 1.35, fontWeight: 760 }}>
+              {shopName} · {confirmedVaultSlots} of {VAULT_SLOT_LIMIT} positions active.
             </div>
-            <div style={{ marginTop: 4, color: "#D9E7F4", fontSize: 13, lineHeight: 1.45, fontWeight: 700 }}>
-              Publish focused production, service and business lessons with protected learning materials.
+            <div style={{ marginTop: 3, color: "#D9E7F4", fontSize: 12, lineHeight: 1.35, fontWeight: 700 }}>
+              Learn, explore and discover something valuable. Publish focused production, service and business lessons.
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
@@ -2221,13 +2230,22 @@ export default function VaultControlPage() {
             <span style={vaultHeroBadge(pipelinePilotWaived)}>Position 1 pilot</span>
           </div>
         </div>
-        <div
-          data-vault-next-step="true"
-          style={{ marginTop: 16, borderRadius: 16, border: "1px solid rgba(243,208,106,0.24)", background: "rgba(255,255,255,0.08)", padding: 14 }}
-        >
+        <div data-vault-next-step="true" style={{ marginTop: 12, display: "grid", gap: 8 }}>
           <div style={{ color: gmfnBrand.colors.gold, fontSize: 11, fontWeight: 950, letterSpacing: 0.8, textTransform: "uppercase" }}>What to do next</div>
-          <div style={{ marginTop: 5, color: "#FFFFFF", fontSize: 18, fontWeight: 950, lineHeight: 1.25 }}>{vaultNextStepTitle}</div>
-          <div style={{ marginTop: 5, color: "#D9E7F4", fontSize: 13, fontWeight: 760, lineHeight: 1.4 }}>{vaultNextStepDetail}</div>
+          <PrimaryButton
+            onClick={() => void requestVaultCreditQuote(1)}
+            disabled={vaultFeatureOff || creatingPayment || spendingPipelineCredits || availableVaultSlots <= 0}
+            busy={creatingPayment || spendingPipelineCredits}
+            busyLabel="Opening lesson..."
+            stableHeight={50}
+            debugId="vault-control.request-credit-quote"
+            style={{ ...brandActionButton("primary"), width: "100%", background: "linear-gradient(135deg, #1976E8 0%, #0B56B8 100%)", color: "#FFFFFF" }}
+          >
+            <span aria-hidden="true" style={{ fontSize: 21, lineHeight: 1 }}>+</span> Create lesson
+          </PrimaryButton>
+          <div style={{ color: "#D9E7F4", fontSize: 12, fontWeight: 760, lineHeight: 1.35 }}>
+            {pipelinePilotWaived ? "Continue free" : "Review credit cost"} · {vaultNextStepTitle} · {vaultNextStepDetail}
+          </div>
         </div>
       </section>
 
@@ -2235,36 +2253,28 @@ export default function VaultControlPage() {
 
       <CreatorGiftAccountCard />
 
-      <section
-        data-vault-account-shortcut="true"
-        data-vault-workspace-group="account"
-        style={{ ...vaultLightPanel(), order: 1 }}
-      >
-        <div style={{ display: "grid", gap: 8 }}>
-          <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink }}>View my account</div>
+      <section data-vault-account-shortcut="true" data-vault-workspace-group="account" style={{ ...vaultLightPanel(), order: 1 }}>
+        {panelHeader("account", 0, "View my account", "Pipeline Credits, transactions and creator earnings")}
+        {openVaultPanels.account ? <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
           <div style={{ ...helperText(), maxWidth: 720 }}>
-            Pipeline Credits, Add Credit, transaction history, Gift Account and applicable creator earnings remain available through the existing account surfaces.
+            Pipeline Credits, Add Credit, transactions and creator earnings use the existing account surfaces.
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <StableCtaLink to="/app/my-gmfn-and-i" kind="secondary" debugId="vault-control.account.pipeline-credits">
-              View account · credits and transactions
+              Credits and transactions
             </StableCtaLink>
             <StableCtaLink to="/app/guarantor-earnings" kind="secondary" debugId="vault-control.account.creator-earnings">
               Creator earnings
             </StableCtaLink>
           </div>
-        </div>
+        </div> : null}
       </section>
 
-      <section
-        data-vault-merchant-introduction="true"
-        data-vault-workspace-group="welcome"
-        style={{ ...vaultLightPanel(), order: 1 }}
-      >
-        <div style={{ display: "grid", gap: 8 }}>
-          <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink }}>Vault welcome</div>
+      <section data-vault-merchant-introduction="true" data-vault-workspace-group="welcome" style={{ ...vaultLightPanel(), order: 1 }}>
+        {panelHeader("welcome", 0, "Vault welcome", "Write or record the protected Vault welcome")}
+        {openVaultPanels.welcome ? <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
           <div style={{ ...helperText(), maxWidth: 720 }}>
-            Write a welcome and, separately, record audio for authorised Vault visitors. Both remain separate from the Shop welcome and Spotlight.
+            Write or record one protected Vault welcome. It remains separate from the Shop welcome and Spotlight.
           </div>
           <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.ink, fontWeight: 850 }}>
             <span>Written welcome</span>
@@ -2294,7 +2304,7 @@ export default function VaultControlPage() {
           >
             {savingVaultWelcomeMessage ? "Saving..." : "Publish written welcome"}
           </PrimaryButton>
-          <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink, marginTop: 10 }}>Audio welcome</div>
+          <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink, marginTop: 8 }}>Audio welcome</div>
           <div style={{ ...helperText(), maxWidth: 720 }}>
             Audio remains protected, does not autoplay, and is available only through an authorised Vault access link.
           </div>
@@ -2335,18 +2345,22 @@ export default function VaultControlPage() {
               ? "Publish replacement"
               : "Publish introduction"}
           </PrimaryButton>
-        </div>
+        </div> : null}
       </section>
 
       <div data-vault-workspace-group="teaching-and-seminars">
-        <div style={{ ...sectionLabel(), color: gmfnBrand.colors.ink, marginTop: 16, marginBottom: 8 }}>Teaching and seminars</div>
-        <VaultOwnerContextPanel
-          token={activeVaultContextToken}
-          shopId={shop?.id ? Number(shop.id) : null}
-          blockId={selectedProduct?.vault_block_id ? Number(selectedProduct.vault_block_id) : null}
-          lessonLabel={firstTruthy(selectedProduct?.name, `Vault position #${selectedSlot}`)}
-          disabled={vaultFeatureOff || loading}
-        />
+        <section style={{ marginTop: 16, ...vaultLightPanel() }}>
+          {panelHeader("teaching", 0, "Teaching & Seminars", "Prepare a session or attach material when needed")}
+          {openVaultPanels.teaching ? (
+          <VaultOwnerContextPanel
+            token={activeVaultContextToken}
+            shopId={shop?.id ? Number(shop.id) : null}
+            blockId={selectedProduct?.vault_block_id ? Number(selectedProduct.vault_block_id) : null}
+            lessonLabel={firstTruthy(selectedProduct?.name, `Vault position #${selectedSlot}`)}
+            disabled={vaultFeatureOff || loading}
+          />
+          ) : null}
+        </section>
       </div>
 
       <section
@@ -2427,25 +2441,9 @@ export default function VaultControlPage() {
                 );
               })}
             </div>
-            <PrimaryButton
-              onClick={() => void requestVaultCreditQuote(paymentSlots)}
-              disabled={
-                vaultFeatureOff ||
-                creatingPayment ||
-                spendingPipelineCredits ||
-                !shop?.id ||
-                (!pipelinePilotWaived && !vaultCreditPriceConfigured) ||
-                availableVaultSlots <= 0 ||
-                (!pipelineQuotesEnabled && !vaultPilotReady) ||
-                (!pipelinePilotWaived && !pipelineSpendsEnabled)
-              }
-              busy={creatingPayment || spendingPipelineCredits}
-              busyLabel={pipelinePilotWaived ? "Opening your space..." : "Getting exact cost..."}
-              style={{ ...brandActionButton("primary"), minHeight: 58, width: "100%" }}
-              debugId="vault-control.request-credit-quote"
-            >
-              {pipelinePilotWaived ? "Continue free" : "Review credit cost"}
-            </PrimaryButton>
+            <div style={{ ...vaultDisciplineCard(), ...helperText() }}>
+              Use the Create lesson button above to continue free through the approved pilot. The existing pilot or quote flow opens the lesson editor after activation.
+            </div>
             <div style={{ ...vaultDisciplineCard(), ...helperText() }}>
               {pipelinePilotWaived
                 ? `Future price: ${selectedVaultPaymentLabel}. Pilot charge today: 0 credits.`

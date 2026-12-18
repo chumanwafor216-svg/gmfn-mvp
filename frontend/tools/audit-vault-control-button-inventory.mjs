@@ -203,12 +203,12 @@ for (const action of actions) {
 
 const expectedActionOrder = [
   "vault-control.panel.${panel}.toggle",
+  "vault-control.request-credit-quote",
   "vault-control.account.pipeline-credits",
   "vault-control.account.creator-earnings",
   "vault-control.written-welcome.publish",
   "vault-control.merchant-introduction.publish",
   "vault-control.payment-slot.${slot}",
-  "vault-control.request-credit-quote",
   "vault-control.agree-pipeline-credit-quote",
   "vault-control.spend-pipeline-credits",
   "vault-control.change-credit-quote",
@@ -364,7 +364,7 @@ assertVaultContains(
 );
 
 assertVaultContains(
-  /type VaultPanelKey = "activation" \| "payment" \| "blocks" \| "link"[\s\S]*?const vaultGuidedPanel: VaultPanelKey = confirmedVaultSlots > 0[\s\S]*?"Add your Vault lesson"[\s\S]*?"Create the private link"[\s\S]*?data-vault-private-first-view="true"[\s\S]*?data-vault-next-panel=\{vaultGuidedPanel\}[\s\S]*?What to do next[\s\S]*?data-vault-activation-panel="true"[\s\S]*?pipelinePilotWaived \? "Continue free" : "Review credit cost"[\s\S]*?data-vault-payment-panel="true"[\s\S]*?data-vault-offer-panel="true"[\s\S]*?data-vault-link-panel="true"/,
+  /type VaultPanelKey = "activation" \| "payment" \| "blocks" \| "link" \| "account" \| "welcome" \| "teaching"[\s\S]*?const vaultGuidedPanel: VaultPanelKey = confirmedVaultSlots > 0[\s\S]*?"Add your Vault lesson"[\s\S]*?"Create the private link"[\s\S]*?data-vault-private-first-view="true"[\s\S]*?data-vault-next-panel=\{vaultGuidedPanel\}[\s\S]*?What to do next[\s\S]*?pipelinePilotWaived \? "Continue free" : "Review credit cost"[\s\S]*?data-vault-activation-panel="true"[\s\S]*?data-vault-payment-panel="true"[\s\S]*?data-vault-offer-panel="true"[\s\S]*?data-vault-link-panel="true"/,
   "Private offers must keep one state-aware phone next step, expose one free pilot action, and retain every enforced-payment, offer, and private-link panel."
 );
 assertVaultContains(
