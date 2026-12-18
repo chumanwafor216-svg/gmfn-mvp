@@ -1,5 +1,36 @@
 # Vault Control Freeze
 
+## Active freeze amendment — 2026-12-18
+
+The founder's current authoritative completion and acceptance contract is
+`frontend/docs/VAULT_MVP_STANDARD.md`, section **Current founder completion
+scope — 2026-12-18 (authoritative for the active pilot)**. Apply it now to the
+actual Shop Diary Vault tab, focused owner route and protected visitor route.
+The founder-approved corrective scope explicitly permits the minimal changes
+necessary to surface and reconnect those journeys; this is not authority for
+a broader redesign, global charging, security relaxation, new engines, or
+unrelated work.
+
+- One logical container / five positions / only position 1 released; one-month
+  founder cohort waiver (20 PC nominal, zero debit). Historical two- and
+  six-slot statements below describe superseded MVP states, not active capacity.
+- Actual owner-only Plus → existing upload/title/description/cover → duration
+  and server quote review → preview → publish → selected-lesson management.
+  Keep standard hosting-period tests isolated where production periods or prices
+  are not authorised. Retain protected private media, rights-aware replacement,
+  exact quote/entitlement, and scoped link access controls.
+- Apply the standard's unified Vault welcome authoring, approved learning visuals,
+  contextual attachment, meeting, engagement and Gift Account connections,
+  shared merchant signboard/Share and DemandBox entry, and authenticated credit
+  balance requirements. Keep protected content, messages and creator financial
+  records out of unauthorised public views.
+- The old Manual Check below is historical compatibility evidence, not the
+  current release checklist. Use the amended standard's owner/independent-
+  visitor acceptance sequence and recorded gaps. A successful deployment is
+  not physical acceptance; no invented provider proof, prices or balances.
+
+---
+
 ## Frozen Intent
 
 Vault is a paid private layer under the owner's main shop, not a second shop.
