@@ -393,6 +393,54 @@ def test_pilot_waiver_cannot_unlock_a_second_position(
     assert rejected.status_code == 422, rejected.text
     assert rejected.json()["detail"]["code"] == "vault_pilot_capacity_locked"
 
+
+def test_vault_scoped_pilot_waives_only_configured_cohort_without_global_pilot(
+    client,
+    override_current_user_user,
+    monkeypatch,
+):
+    monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "0")
+    monkeypatch.setenv("GSN_VAULT_PILOT_ENABLED", "1")
+    monkeypatch.setenv("GSN_VAULT_PILOT_SHOP_IDS", "1")
+    monkeypatch.setenv("GSN_VAULT_PILOT_OWNER_IDS", "1")
+    _seed_vault_owner()
+    _configure_vault_price(credit_cost="20.00", duration_days=30)
+    _set_commercial_status("research")
+
+    quoted = _quote(client, quantity=1, key="vault-scoped-pilot-quote")
+    assert quoted.status_code == 201, quoted.text
+    quote = quoted.json()["quote"]
+    assert quote["commercial_status"] == "vault_pilot"
+    assert quote["charge_mode"] == "pilot_waived"
+    assert quote["charged_credit_cost"] == "0.00"
+    assert quote["spendable"] is True
+
+    monkeypatch.setenv("GSN_VAULT_PILOT_SHOP_IDS", "999")
+    spent = client.post(
+        "/pipeline-credits/service-spends",
+        json={
+            "quote_key": quote["quote_key"],
+            "idempotency_key": f"spend-{quote['quote_key']}",
+        },
+    )
+    assert spent.status_code == 409, spent.text
+    assert spent.json()["detail"]["code"] == "commercial_enforcement_disabled"
+
+    monkeypatch.setenv("GSN_VAULT_PILOT_SHOP_IDS", "1")
+    spent = client.post(
+        "/pipeline-credits/service-spends",
+        json={
+            "quote_key": quote["quote_key"],
+            "idempotency_key": f"spend-{quote['quote_key']}-retry",
+        },
+    )
+    assert spent.status_code == 201, spent.text
+    assert spent.json()["spend"]["total_credit_cost"] == "0.00"
+
+    rejected = _quote(client, quantity=2, key="vault-scoped-pilot-second-position")
+    assert rejected.status_code == 422, rejected.text
+    assert rejected.json()["detail"]["code"] == "vault_pilot_capacity_locked"
+
 def test_insufficient_balance_does_not_debit_or_unlock(
     client,
     override_current_user_user,

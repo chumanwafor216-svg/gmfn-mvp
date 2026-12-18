@@ -67,6 +67,10 @@ export default function VaultContextPanel({ token, returnPath }: VaultContextPan
       });
       setMessage("");
       setAction(null);
+      if (action === "ask_creator" && result?.chat_id) {
+        window.location.assign(`/app/chat?chat_id=${encodeURIComponent(String(result.chat_id))}`);
+        return;
+      }
       setNotice(
         result?.shared
           ? result.reused

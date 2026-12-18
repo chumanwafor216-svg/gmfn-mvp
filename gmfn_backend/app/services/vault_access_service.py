@@ -23,6 +23,7 @@ from app.services.shop_voice_service import SHOP_VOICE_VAULT_WELCOME, shop_voice
 from app.services.storage_service import (
     StorageServiceError,
     create_presigned_download,
+    is_vault_private_media_reference,
     is_vault_private_video_reference,
 )
 
@@ -75,6 +76,12 @@ def _product_payload(
     *,
     playback_expires_seconds: int = 600,
 ) -> Dict[str, Any]:
+    image_url = getattr(product, "image_url", None)
+    if is_vault_private_media_reference(image_url):
+        try:
+            image_url = create_presigned_download(image_url, expires=playback_expires_seconds)
+        except StorageServiceError:
+            image_url = None
     video_url = getattr(product, "video_url", None)
     if is_vault_private_video_reference(video_url):
         try:
@@ -93,7 +100,7 @@ def _product_payload(
         "description": getattr(product, "description", None),
         "price": getattr(product, "price", None),
         "currency": getattr(product, "currency", None),
-        "image_url": getattr(product, "image_url", None),
+        "image_url": image_url,
         "video_url": video_url,
         "visibility_mode": _safe_str(getattr(product, "visibility_mode", None), VISIBILITY_VAULT),
         "is_active": bool(getattr(product, "is_active", True)),

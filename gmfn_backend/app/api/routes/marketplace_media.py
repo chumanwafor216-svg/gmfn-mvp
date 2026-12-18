@@ -44,6 +44,7 @@ from app.services.marketplace_media_quality_service import (
     render_marketplace_image_reel,
 )
 from app.services.storage_service import (
+    VAULT_PRIVATE_COVER_PREFIX,
     VAULT_PRIVATE_VIDEO_PREFIX,
     StorageServiceError,
     create_presigned_upload,
@@ -578,6 +579,7 @@ async def upload_marketplace_image(
     clan_id: Optional[int] = Form(default=None),
     delivery_profile: str = Form(default="marketplace"),
     current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     _ensure_dirs()
 
@@ -615,7 +617,7 @@ async def upload_marketplace_image(
         try:
             normalized = normalize_marketplace_image(data, temporary_path)
             selected_delivery_profile = str(delivery_profile or "marketplace").strip().lower()
-            if selected_delivery_profile not in {"marketplace", "spotlight"}:
+            if selected_delivery_profile not in {"marketplace", "spotlight", "vault"}:
                 raise MediaQualityError("image_delivery_profile_invalid", "Choose a supported GSN media delivery profile.")
             if (
                 selected_delivery_profile == "spotlight"
@@ -634,6 +636,45 @@ async def upload_marketplace_image(
         filename = f"qi1_{_random_name(normalized.extension)}"
         filepath = _image_upload_dir() / filename
         temporary_path.replace(filepath)
+        selected_delivery_profile = str(delivery_profile or "marketplace").strip().lower()
+        if selected_delivery_profile == "vault":
+            try:
+                if not r2_configured():
+                    raise StorageServiceError(
+                        "Protected Vault cover storage is not configured; the cover was not published."
+                    )
+                filename = f"qc1_{_random_name(normalized.extension)}"
+                stored = upload_file_to_r2(
+                    source_path=filepath,
+                    object_key=f"{VAULT_PRIVATE_COVER_PREFIX}{filename}",
+                    content_type=normalized.content_type,
+                    db=db,
+                    reference_type="vault_cover_upload",
+                    reference_id=f"vault-cover:{int(current_user.id)}:{filename}",
+                    clan_id=clan_id,
+                    user_id=int(current_user.id),
+                    meta={"delivery_profile": "vault", "size_bytes": int(normalized.size_bytes)},
+                )
+            except Exception:
+                filepath.unlink(missing_ok=True)
+                raise
+            filepath.unlink(missing_ok=True)
+            return {
+                "ok": True,
+                "kind": "image",
+                "filename": filename,
+                "content_type": normalized.content_type,
+                "size_bytes": normalized.size_bytes,
+                "url": None,
+                "storage_ref": stored["storage_ref"],
+                "storage_provider": "cloudflare_r2",
+                "private": True,
+                "clan_id": clan_id,
+                "quality_verified": True,
+                "delivery_profile": "vault",
+                "finish": "gsn_clear",
+                "preparation": normalized.as_dict(),
+            }
         original_filename = f"qo1_{_random_name(original_ext)}"
         original_filepath = _image_upload_dir() / original_filename
         original_filepath.write_bytes(original_data)

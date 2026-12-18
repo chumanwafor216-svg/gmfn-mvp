@@ -18,7 +18,9 @@ class StorageServiceError(RuntimeError):
     pass
 
 
-VAULT_PRIVATE_VIDEO_PREFIX = "vault/private/videos/"
+VAULT_PRIVATE_PREFIX = "vault/private/"
+VAULT_PRIVATE_VIDEO_PREFIX = f"{VAULT_PRIVATE_PREFIX}videos/"
+VAULT_PRIVATE_COVER_PREFIX = f"{VAULT_PRIVATE_PREFIX}covers/"
 
 
 def _safe_text(value: object) -> str:
@@ -249,6 +251,11 @@ def r2_object_key_from_public_url(public_url: object) -> Optional[str]:
 def is_vault_private_video_reference(value: object) -> bool:
     key = r2_object_key_from_public_url(value)
     return bool(key and key.startswith(VAULT_PRIVATE_VIDEO_PREFIX))
+
+
+def is_vault_private_media_reference(value: object) -> bool:
+    key = r2_object_key_from_public_url(value)
+    return bool(key and key.startswith(VAULT_PRIVATE_PREFIX))
 
 
 def upload_file_to_r2(

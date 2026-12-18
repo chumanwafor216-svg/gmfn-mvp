@@ -21,7 +21,12 @@ from app.db.models import (
     User,
     VaultEducationalResource,
 )
-from app.services.community_meeting_service import create_meeting_reminder
+from app.services.community_meeting_service import (
+    cancel_meeting,
+    create_meeting_reminder,
+    list_community_meetings,
+    reschedule_meeting,
+)
 from app.services.demand_box_access_service import public_description, stored_description
 from app.services.notification_service import create_notification, dispatch_notification_channels
 from app.services.storage_service import (
@@ -101,6 +106,11 @@ class VaultMeetingIn(BaseModel):
             raise ValueError("attendee_user_ids must be a list of integer user ids.")
         return value
 
+
+class VaultMeetingRescheduleIn(BaseModel):
+    scheduled_at: datetime
+    provider_url: Optional[str] = Field(default=None, min_length=12, max_length=2000)
+    note: Optional[str] = Field(default=None, max_length=500)
 
 class VaultResourceMetaIn(BaseModel):
     title: str = Field(..., min_length=2, max_length=MAX_RESOURCE_TITLE)
@@ -352,6 +362,78 @@ def create_vault_meeting(
     except ValueError as exc:
         raise HTTPException(status_code=409 if "credit" in str(exc).lower() else 400, detail=str(exc)) from exc
     return {"ok": True, "native_streaming": False, "meeting": result.get("meeting"), "result": result}
+
+
+def _vault_meeting_for_owner(db: Session, view: Dict[str, Any], current_user: User, meeting_id: str) -> Dict[str, Any]:
+    clan_id = int(view["shop"].get("clan_id") or 0)
+    meetings = list_community_meetings(db, clan_id=clan_id, limit=50, viewer_user_id=int(current_user.id))
+    meeting = next((item for item in meetings if str(item.get("meeting_id")) == str(meeting_id)), None)
+    if not meeting:
+        raise HTTPException(status_code=404, detail="Vault teaching session not found.")
+    if int(meeting.get("vault_shop_id") or 0) != int(view["shop"].get("id") or 0) or int(meeting.get("vault_block_id") or 0) != int(view["block_id"]):
+        raise HTTPException(status_code=404, detail="Vault teaching session not found.")
+    return meeting
+
+
+@router.get("/{token}/meetings")
+def list_vault_meetings(
+    token: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    view = _active_vault_view(db, token)
+    _require_owner(view, current_user)
+    clan_id = int(view["shop"].get("clan_id") or 0)
+    meetings = [
+        item
+        for item in list_community_meetings(db, clan_id=clan_id, limit=50, viewer_user_id=int(current_user.id))
+        if int(item.get("vault_shop_id") or 0) == int(view["shop"].get("id") or 0)
+        and int(item.get("vault_block_id") or 0) == int(view["block_id"])
+    ]
+    return {"ok": True, "native_streaming": False, "meetings": meetings}
+
+
+@router.post("/{token}/meetings/{meeting_id}/cancel")
+def cancel_vault_meeting(
+    token: str,
+    meeting_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    view = _active_vault_view(db, token)
+    _require_owner(view, current_user)
+    _vault_meeting_for_owner(db, view, current_user, meeting_id)
+    try:
+        result = cancel_meeting(db, clan_id=int(view["shop"].get("clan_id") or 0), meeting_id=meeting_id, actor_user_id=int(current_user.id))
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"ok": True, "meeting": result.get("meeting"), "message": result.get("message")}
+
+
+@router.post("/{token}/meetings/{meeting_id}/reschedule")
+def reschedule_vault_meeting(
+    token: str,
+    meeting_id: str,
+    payload: VaultMeetingRescheduleIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    view = _active_vault_view(db, token)
+    _require_owner(view, current_user)
+    _vault_meeting_for_owner(db, view, current_user, meeting_id)
+    try:
+        result = reschedule_meeting(
+            db,
+            clan_id=int(view["shop"].get("clan_id") or 0),
+            meeting_id=meeting_id,
+            actor_user_id=int(current_user.id),
+            scheduled_at=payload.scheduled_at,
+            provider_url=payload.provider_url,
+            note=payload.note,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"ok": True, "meeting": result.get("meeting"), "message": result.get("message")}
 
 
 @router.get("/{token}/resources")

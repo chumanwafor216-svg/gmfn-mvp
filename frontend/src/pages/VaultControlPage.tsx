@@ -189,7 +189,6 @@ type VaultConfigRecord = {
 };
 
 type VaultPanelKey = "activation" | "payment" | "blocks" | "link";
-
 type PipelineCreditQuote = {
   quote_key: string;
   service_code: string;
@@ -1127,14 +1126,6 @@ export default function VaultControlPage() {
     [activeBackendVaultProductIds, products, vaultStatus]
   );
 
-  const activeVaultContextToken = useMemo(
-    () => {
-      const link = vaultLinks.find((item) => isUsableVaultLink(item));
-      return link?.token ? String(link.token) : null;
-    },
-    [vaultLinks]
-  );
-
   const vaultPayments = useMemo(
     () =>
       expectedPayments.filter(
@@ -1222,6 +1213,10 @@ export default function VaultControlPage() {
     : [];
   const selectedBlockPrimaryLink =
     selectedBlockLinks.find((link) => isUsableVaultLink(link)) || selectedBlockLinks[0] || null;
+  const activeVaultContextToken = useMemo(
+    () => selectedBlockPrimaryLink?.token ? String(selectedBlockPrimaryLink.token) : null,
+    [selectedBlockPrimaryLink]
+  );
   const selectedBlockLinkUrl = vaultLinkUrl(selectedBlockPrimaryLink);
   const selectedBlockLinkStatus = selectedBlockPrimaryLink
     ? firstTruthy(selectedBlockPrimaryLink.status, "active")
@@ -1272,15 +1267,19 @@ export default function VaultControlPage() {
   const pipelineQuotesEnabled = pipelineCommercialControl?.quotes_enabled === true;
   const pipelineSpendsEnabled = pipelineCommercialControl?.spends_enabled === true;
   const pipelineDebitsEnabled = pipelineCommercialControl?.debits_enabled === true;
-  const pipelinePilotWaived = pipelineCommercialStatus === "pilot";
+  const vaultPilotAvailable = vaultStatus?.pilot_available === true;
+  const vaultCreditPriceConfigured = Boolean(vaultCreditService?.configured);
+  const vaultPilotReady = vaultPilotAvailable && vaultCreditPriceConfigured;
+  const pipelinePilotWaived = pipelineCommercialStatus === "pilot" || vaultPilotReady;
   const pipelineCommercialGuidance = pipelinePilotWaived
-    ? "Free during pilot testing. No Pipeline Credits will be taken."
+    ? "Vault pilot: 30 days, one released video position, and no Pipeline Credits will be taken."
+    : vaultPilotAvailable
+      ? "Your shop is approved for the Vault pilot; operator price configuration is still required before activation."
     : pipelineCommercialStatus === "shadow"
       ? "Vault activation is not open while pricing is being tested."
       : pipelineCommercialStatus === "enforced"
         ? "Review the exact Pipeline Credit cost before activation."
         : "Vault activation is currently paused.";
-  const vaultCreditPriceConfigured = Boolean(vaultCreditService?.configured);
   const vaultUnitCreditCost = Number(vaultCreditService?.credit_cost || 0);
   const customerPipelineCreditBalance = firstTruthy(
     pipelineCreditBalance?.account?.balance,
@@ -1296,11 +1295,11 @@ export default function VaultControlPage() {
       ? "payment"
       : "activation";
   const vaultNextStepTitle = vaultGuidedPanel === "activation"
-    ? pipelinePilotWaived ? "Start your free Vault test" : "Activate a private space"
+    ? pipelinePilotWaived ? "Start your free Vault lesson" : "Activate Vault hosting"
     : vaultGuidedPanel === "payment"
       ? "Confirm the Pipeline Credit use"
       : vaultGuidedPanel === "blocks"
-        ? "Add your private offer"
+        ? "Add your Vault lesson"
         : selectedBlockHasUsableLink
           ? "Share or manage your private link"
           : "Create the private link";
@@ -1311,7 +1310,7 @@ export default function VaultControlPage() {
     : vaultGuidedPanel === "payment"
       ? "Review the exact debit and balance, agree, then let GSN unlock the pilot position."
       : vaultGuidedPanel === "blocks"
-        ? "Choose an active space and add the offer that invited customers should see."
+        ? "Choose an available position and add the lesson visitors should see."
         : selectedBlockHasUsableLink
           ? "Copy, share, open, extend or revoke the link for the selected offer."
           : "Create one controlled link for the selected offer before sharing it.";
@@ -1718,8 +1717,8 @@ export default function VaultControlPage() {
       showNotice(
         "success",
         pilotWaived
-          ? "Private space ready. No Pipeline Credits were taken during pilot testing."
-          : `${result?.spend?.total_credit_cost || "The quoted"} Pipeline Credits were used. Add your private offer now.`
+          ? "Vault position ready. No Pipeline Credits were taken during pilot testing."
+          : `${result?.spend?.total_credit_cost || "The quoted"} Pipeline Credits were used. Add your Vault lesson now.`
       );
     } catch (err: any) {
       if (!mountedRef.current) return;
@@ -1742,7 +1741,7 @@ export default function VaultControlPage() {
       showNotice("error", "Shop record is not ready.");
       return;
     }
-    if (!pipelineQuotesEnabled) {
+    if (!pipelineQuotesEnabled && !vaultPilotReady) {
       showNotice("info", pipelineCommercialGuidance);
       return;
     }
@@ -1755,7 +1754,7 @@ export default function VaultControlPage() {
       Math.max(1, Number(quantityTotal || 1))
     );
     if (availableVaultSlots <= 0 || safeQuantity > availableVaultSlots) {
-      showNotice("info", `Vault has ${availableVaultSlots} available space${availableVaultSlots === 1 ? "" : "s"} right now.`);
+      showNotice("info", `Vault has ${availableVaultSlots} available position${availableVaultSlots === 1 ? "" : "s"} right now.`);
       return;
     }
     if (!vaultCreditPriceConfigured && !pipelinePilotWaived) {
@@ -1771,6 +1770,7 @@ export default function VaultControlPage() {
         context: {
           clan_id: Number(shop.clan_id || selectedClanId || 0),
           shop_id: Number(shop.id),
+          hosting_period: "month",
         },
         idempotency_key: `vault-quote-${shop.id}-${safeQuantity}-${Date.now()}`,
       });
@@ -1914,7 +1914,23 @@ export default function VaultControlPage() {
       let nextVideoUrl = firstTruthy(videoUrlInput) || null;
 
       if (selectedImageFile) {
-        nextImageUrl = await uploadMarketplaceImageFile(selectedImageFile);
+        const uploadedImage = await uploadMarketplaceImageFile(
+          selectedImageFile,
+          null,
+          "vault"
+        );
+        nextImageUrl = firstTruthy(
+          uploadedImage?.storage_ref,
+          uploadedImage?.image_url,
+          uploadedImage?.url,
+          uploadedImage?.file_url,
+          uploadedImage?.path,
+          uploadedImage?.item?.image_url,
+          uploadedImage?.data?.image_url,
+        ) || null;
+        if (!nextImageUrl) {
+          throw new Error("Vault cover preparation completed without a protected storage reference.");
+        }
         if (!mountedRef.current) return;
       }
       if (selectedVideoFile) {
@@ -1944,7 +1960,19 @@ export default function VaultControlPage() {
         if (selectedVideoFile) {
           const cover = await createShopGalleryCoverFromVideo(selectedVideoFile);
           if (!mountedRef.current) return;
-          nextImageUrl = await uploadMarketplaceImageFile(cover.file);
+          const uploadedCover = await uploadMarketplaceImageFile(cover.file, null, "vault");
+          nextImageUrl = firstTruthy(
+            uploadedCover?.storage_ref,
+            uploadedCover?.image_url,
+            uploadedCover?.url,
+            uploadedCover?.file_url,
+            uploadedCover?.path,
+            uploadedCover?.item?.image_url,
+            uploadedCover?.data?.image_url,
+          ) || null;
+          if (!nextImageUrl) {
+            throw new Error("Vault cover preparation completed without a protected storage reference.");
+          }
           if (!mountedRef.current) return;
         } else if (nextVideoUrl) {
           nextImageUrl = nextVideoUrl;
@@ -2008,7 +2036,7 @@ export default function VaultControlPage() {
     if (
       typeof window !== "undefined" &&
       !window.confirm(
-        "Delete this Vault offer permanently? Its private media will be removed, active access links will be revoked, and any linked Spotlight will stop. It cannot be restored."
+        "Delete this Vault lesson permanently? Its private media will be removed, active access links will be revoked, and any linked Spotlight will stop. It cannot be restored."
       )
     ) {
       return;
@@ -2029,13 +2057,13 @@ export default function VaultControlPage() {
       setOpenVaultPanels((prev) => ({ ...prev, blocks: true, link: false }));
       showNotice(
         "success",
-        "Vault offer permanently deleted. Upload it again if you need it later."
+        "Vault lesson permanently deleted. Upload it again if you need it later."
       );
     } catch (err: any) {
       if (!mountedRef.current) return;
       showNotice(
         "error",
-        safeStr(err?.message) || "Vault offer could not be permanently deleted."
+        safeStr(err?.message) || "Vault lesson could not be permanently deleted."
       );
     } finally {
       if (mountedRef.current) setSavingProduct(false);
@@ -2072,8 +2100,8 @@ export default function VaultControlPage() {
       showNotice(
         "success",
         url
-          ? `Vault link for block #${selectedSlot} created.${copied ? " Link copied." : " Copy was blocked, so use the link panel below."}`
-          : `Vault link for block #${selectedSlot} created. The link panel will show it when it is ready.`
+          ? `Vault link for position #${selectedSlot} created.${copied ? " Link copied." : " Copy was blocked, so use the link panel below."}`
+          : `Vault link for position #${selectedSlot} created. The link panel will show it when it is ready.`
       );
     } catch (err: any) {
       if (!mountedRef.current) return;
@@ -2085,7 +2113,7 @@ export default function VaultControlPage() {
 
   async function copySelectedBlockLink() {
     if (!selectedBlockLinkUrl) {
-      showNotice("info", "Create this block link before copying it.");
+      showNotice("info", "Create this lesson link before copying it.");
       return;
     }
 
@@ -2100,7 +2128,7 @@ export default function VaultControlPage() {
 
   function openSelectedBlockLink() {
     if (!selectedBlockLinkUrl) {
-      showNotice("info", "Create this block link before opening the private view.");
+      showNotice("info", "Create this lesson link before opening the private view.");
       return;
     }
 
@@ -2155,7 +2183,7 @@ export default function VaultControlPage() {
     return (
       <div style={{ maxWidth: 1120, margin: "0 auto", display: "grid", gap: 16 }}>
         <section style={pageCard()}>
-          <div style={helperText()}>Loading private offers...</div>
+          <div style={helperText()}>Loading Vault lessons...</div>
         </section>
       </div>
     );
@@ -2184,19 +2212,15 @@ export default function VaultControlPage() {
             {isCompact ? (
               <>
                 <div style={{ ...sectionLabel(), color: gmfnBrand.colors.gold, fontSize: 13 }}>
-                  Private offers
+                  Vault lessons
                 </div>
                 <h1 style={{ margin: "10px 0 0", color: "#FFFFFF", fontSize: 28, lineHeight: 1.08, fontWeight: 950, textShadow: "0 2px 18px rgba(0,0,0,0.28)" }}>
                   {shopName}
                 </h1>
                 <div style={{ marginTop: 8, color: "#E8F1FA", fontSize: 14, lineHeight: 1.45, fontWeight: 760 }}>
-                  Offer everyday items privately while you are still using them.
+                  Publish focused educational lessons, live teaching and protected learning materials.
                 </div>
-                <PrivateVaultEverydayItems
-                  compact
-                  eager
-                  style={{ marginTop: 12 }}
-                />
+                <PrivateVaultEverydayItems compact eager style={{ marginTop: 12 }} />
                 <div
                   data-vault-next-step="true"
                   style={{
@@ -2217,7 +2241,7 @@ export default function VaultControlPage() {
                     {vaultNextStepDetail}
                   </div>
                   <div style={{ marginTop: 9, color: "#F8E6A2", fontSize: 12, fontWeight: 900 }}>
-                    {confirmedVaultSlots} of {VAULT_SLOT_LIMIT} private spaces active
+                    {confirmedVaultSlots} of {VAULT_SLOT_LIMIT} video positions active
                   </div>
                 </div>
               </>
@@ -2230,12 +2254,12 @@ export default function VaultControlPage() {
                   {shopName}
                 </h1>
                 <div style={{ marginTop: 14, color: "#E8F1FA", fontSize: 18, lineHeight: 1.55, maxWidth: 600, fontWeight: 760 }}>
-                  Share everyday items privately while you are still using them. Interested people only see an offer through a link you create.
+                  Publish focused educational lessons, arrange live teaching and share protected learning materials through the existing access controls.
                 </div>
                 <div style={{ marginTop: 22, display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  <span style={vaultHeroBadge(true)}>Everyday items</span>
+                  <span style={vaultHeroBadge(true)}>Educational lessons</span>
                   <span style={vaultHeroBadge(confirmedVaultSlots > 0)}>{confirmedVaultSlots} / {VAULT_SLOT_LIMIT} active Vault slots</span>
-                  <span style={vaultHeroBadge(false)}>One private offer at a time</span>
+                  <span style={vaultHeroBadge(false)}>One lesson position at a time</span>
                 </div>
               </>
             )}
@@ -2271,9 +2295,9 @@ export default function VaultControlPage() {
               <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "radial-gradient(circle at 50% 20%, rgba(255,255,255,0.14), transparent 34%), linear-gradient(180deg, transparent 0%, rgba(8,27,45,0.52) 100%)" }} />
               <div style={{ position: "absolute", left: 22, right: 22, bottom: 22, color: "#FFFFFF", fontWeight: 950, fontSize: 24, textAlign: "center" }}>
                 <div style={{ color: "#F3D06A", fontSize: 11, fontWeight: 950, letterSpacing: 1.2, textTransform: "uppercase" }}>
-                  Everyday items, privately offered
+                  Focused educational lessons
                 </div>
-                <div style={{ color: "#FFFFFF", fontWeight: 950, fontSize: 24, textShadow: "0 2px 14px rgba(0,0,0,0.42)" }}>Private Vault</div>
+                <div style={{ color: "#FFFFFF", fontWeight: 950, fontSize: 24, textShadow: "0 2px 14px rgba(0,0,0,0.42)" }}>Vault learning space</div>
               </div>
             </div>
           )}
@@ -2369,6 +2393,7 @@ export default function VaultControlPage() {
 
       <VaultOwnerContextPanel
         token={activeVaultContextToken}
+        lessonLabel={firstTruthy(selectedProduct?.name, `Vault position #${selectedSlot}`)}
         disabled={vaultFeatureOff || loading}
       />
 
@@ -2379,13 +2404,39 @@ export default function VaultControlPage() {
         {panelHeader(
           "activation",
           1,
-          pipelinePilotWaived ? "Start your free Vault test" : "Activate private space",
+          pipelinePilotWaived ? "Start your free Vault lesson" : "Activate Vault hosting",
           `${confirmedVaultSlots} of ${VAULT_SLOT_LIMIT} spaces active.`
         )}
         {!isCompact || openVaultPanels.activation ? (
           <div style={{ marginTop: 14, display: "grid", gap: 14 }}>
             <div style={{ color: gmfnBrand.colors.inkSoft, fontSize: 15, fontWeight: 800, lineHeight: 1.45 }}>
               {pipelineCommercialGuidance}
+            </div>
+            <div aria-label="Vault hosting periods" role="list" style={{ display: "grid", gap: 8 }}>
+              <div style={{ ...fieldLabelStyle(), marginBottom: 0 }}>Designed hosting periods</div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+                {["One day", "One week", "One month · pilot", "One year"].map((period) => {
+                  const released = period === "One month · pilot";
+                  return (
+                    <div
+                      key={period}
+                      role="listitem"
+                      style={{
+                        border: `1px solid ${released ? gmfnBrand.colors.gold : "rgba(16,42,67,0.16)"}`,
+                        borderRadius: 12,
+                        padding: "9px 10px",
+                        color: released ? gmfnBrand.colors.ink : gmfnBrand.colors.inkSoft,
+                        background: released ? "rgba(214,165,74,0.12)" : "rgba(16,42,67,0.035)",
+                        fontSize: 13,
+                        fontWeight: 900,
+                        textAlign: "center",
+                      }}
+                    >
+                      {period}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
             <div
               role="radiogroup"
@@ -2427,8 +2478,8 @@ export default function VaultControlPage() {
                 !shop?.id ||
                 (!pipelinePilotWaived && !vaultCreditPriceConfigured) ||
                 availableVaultSlots <= 0 ||
-                !pipelineQuotesEnabled ||
-                !pipelineSpendsEnabled
+                (!pipelineQuotesEnabled && !vaultPilotReady) ||
+                (!pipelinePilotWaived && !pipelineSpendsEnabled)
               }
               busy={creatingPayment || spendingPipelineCredits}
               busyLabel={pipelinePilotWaived ? "Opening your space..." : "Getting exact cost..."}
@@ -2448,7 +2499,7 @@ export default function VaultControlPage() {
           </div>
         ) : null}
       </section>
-      {!pipelinePilotWaived ? (
+      {!pipelinePilotWaived && pipelineQuotesEnabled ? (
       <section data-vault-payment-panel="true" style={{ ...vaultLightPanel(), order: vaultPhonePanelOrder("payment") }}>
         {panelHeader(
           "payment",
@@ -2600,8 +2651,8 @@ export default function VaultControlPage() {
         {panelHeader(
           "blocks",
           3,
-          isCompact ? "Your private spaces" : "Private Vault positions",
-          `${confirmedVaultSlots} / ${VAULT_SLOT_LIMIT} active. Space #${selectedSlot} is selected.`
+          isCompact ? "Your Vault positions" : "Vault video positions",
+          `${confirmedVaultSlots} / ${VAULT_SLOT_LIMIT} active. Position #${selectedSlot} is selected.`
         )}
         {openVaultPanels.blocks ? (
           <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: isCompact ? "1fr" : "1fr 1fr", gap: 16 }}>
@@ -2612,7 +2663,7 @@ export default function VaultControlPage() {
           </div>
           {confirmedVaultSlots <= 0 ? (
             <div style={{ marginTop: 14, ...noticeCard("info") }}>
-              {pipelinePilotWaived ? "No private space is open yet. Start the free pilot above." : "No private space is open yet. Review the credit cost above to continue."}
+              {pipelinePilotWaived ? "No Vault position is open yet. Start the free pilot above." : "No Vault position is open yet. Review the credit cost above to continue."}
             </div>
           ) : null}
           <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
@@ -2718,7 +2769,7 @@ export default function VaultControlPage() {
                 style={{ ...brandActionButton("primary", vaultFeatureOff), width: "100%" }}
                 debugId="vault-control.selected-block.add"
               >
-                Add private offer
+                Add lesson
               </PrimaryButton>
             )}
           </div>
@@ -2734,8 +2785,8 @@ export default function VaultControlPage() {
         {panelHeader(
           "link",
           5,
-          isCompact ? "Private offer link" : "Private block link",
-          selectedBlockPrimaryLink ? `${selectedBlockLinkStatus}. Space #${selectedSlot} link is available.` : `No link yet for Space #${selectedSlot}.`
+          "Lesson access link",
+          selectedBlockPrimaryLink ? `${selectedBlockLinkStatus}. Position #${selectedSlot} link is available.` : `No link yet for Position #${selectedSlot}.`
         )}
         {openVaultPanels.link ? (
         <>
@@ -2749,8 +2800,8 @@ export default function VaultControlPage() {
         ) : null}
         <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
           <span style={badge(Boolean(selectedBlockPrimaryLink))}>{selectedBlockPrimaryLink ? selectedBlockLinkStatus : "No link"}</span>
-          <span style={badge(Boolean(selectedProduct))}>{selectedProduct ? `Offer #${selectedProduct.id}` : "No offer yet"}</span>
-          {selectedProduct?.vault_block_id ? <span style={badge(true)}>Block tag #{selectedProduct.vault_block_id}</span> : null}
+          <span style={badge(Boolean(selectedProduct))}>{selectedProduct ? `Lesson #${selectedProduct.id}` : "No lesson yet"}</span>
+          {selectedProduct?.vault_block_id ? <span style={badge(true)}>Position record #{selectedProduct.vault_block_id}</span> : null}
         </div>
         {selectedBlockPrimaryLink ? (
           <div style={{ marginTop: 8, ...helperText() }}>
@@ -2773,7 +2824,7 @@ export default function VaultControlPage() {
                 return;
               }
               if (!selectedProduct) {
-                showNotice("info", `Add private content to block #${selectedSlot} before creating its link.`);
+                showNotice("info", `Add lesson content to position #${selectedSlot} before creating its link.`);
                 return;
               }
               void createViewingLink();
@@ -2784,14 +2835,14 @@ export default function VaultControlPage() {
             busyLabel="Creating link..."
             debugId="vault-control.link.create-or-replace"
           >
-            {creatingLink ? "Creating link..." : selectedBlockPrimaryLink ? "Replace block link" : "Create block link"}
+            {creatingLink ? "Creating link..." : selectedBlockPrimaryLink ? "Replace lesson link" : "Create lesson link"}
           </PrimaryButton>
           <SubtleButton
             onClick={() => void copySelectedBlockLink()}
             style={brandActionButton("soft", !selectedBlockLinkUrl)}
             debugId="vault-control.link.copy"
           >
-            Copy block link
+            Copy lesson link
           </SubtleButton>
           <SocialTagShareButton
             target={buildVaultSocialShareTarget()}
@@ -2810,7 +2861,7 @@ export default function VaultControlPage() {
             Open private view
           </SecondaryButton>
           <SecondaryButton
-            onClick={() => selectedBlockPrimaryLink ? void extendLink(selectedBlockPrimaryLink) : showNotice("info", "Create this block link before extending it.")}
+            onClick={() => selectedBlockPrimaryLink ? void extendLink(selectedBlockPrimaryLink) : showNotice("info", "Create this lesson link before extending it.")}
             disabled={vaultFeatureOff || Boolean(selectedBlockPrimaryLink && busyLinkId === firstTruthy(selectedBlockPrimaryLink.id))}
             busy={Boolean(selectedBlockPrimaryLink && busyLinkId === firstTruthy(selectedBlockPrimaryLink.id))}
             busyLabel="Extending..."
@@ -2820,7 +2871,7 @@ export default function VaultControlPage() {
             Extend link
           </SecondaryButton>
           <SecondaryButton
-            onClick={() => selectedBlockPrimaryLink ? void revokeLink(selectedBlockPrimaryLink) : showNotice("info", "There is no link to revoke for this block yet.")}
+            onClick={() => selectedBlockPrimaryLink ? void revokeLink(selectedBlockPrimaryLink) : showNotice("info", "There is no lesson link to revoke yet.")}
             disabled={Boolean(selectedBlockPrimaryLink && busyLinkId === firstTruthy(selectedBlockPrimaryLink.id)) || vaultLinkStatus(selectedBlockPrimaryLink) === "revoked"}
             busy={Boolean(selectedBlockPrimaryLink && busyLinkId === firstTruthy(selectedBlockPrimaryLink.id))}
             busyLabel="Revoking..."
@@ -2837,10 +2888,10 @@ export default function VaultControlPage() {
       {editorOpen ? (
         <section data-vault-offer-editor="true" style={{ ...vaultLightPanel(), order: isCompact ? 1 : undefined }}>
           <div style={sectionLabel()}>
-            {editingProductId ? `Edit private offer #${selectedSlot}` : `Add private offer #${selectedSlot}`}
+            {editingProductId ? `Edit Vault lesson #${selectedSlot}` : `Publish Vault lesson #${selectedSlot}`}
           </div>
           <div style={{ marginTop: 8, ...helperText() }}>
-            Add one private offer at a time. Picture or video is accepted; oversized media is prepared before upload.
+            Publish one lesson position at a time. Video is checked and prepared before upload.
           </div>
           {vaultFeatureOff ? <div style={{ marginTop: 12, ...noticeCard("error") }}>{vaultFeatureOffText}</div> : null}
           {formNotice ? <div style={{ marginTop: 12, ...noticeCard(formNotice.tone) }}>{formNotice.text}</div> : null}
@@ -2931,7 +2982,7 @@ export default function VaultControlPage() {
                     style={brandActionButton("primary", vaultFeatureOff || savingProduct)}
                     debugId="vault-control.editor.save"
                   >
-                    {preparingImage || preparingVideo ? "Preparing media..." : savingProduct ? "Saving..." : "Save private offer"}
+                    {preparingImage || preparingVideo ? "Preparing media..." : savingProduct ? "Publishing..." : "Publish lesson"}
                   </PrimaryButton>
                   <SecondaryButton
                     onClick={() => { resetProductForm(); setEditorOpen(false); }}

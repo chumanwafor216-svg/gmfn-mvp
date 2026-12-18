@@ -55,6 +55,7 @@ from app.services.vault_domain_service import (
     activate_vault_order_from_pipeline_credit,
     ensure_vault_blocks,
     expire_vault_blocks,
+    vault_pilot_enabled_for_shop,
 )
 
 
@@ -66,10 +67,10 @@ ACQUISITION_PACK_LIFECYCLE_STATUSES = COMMERCIAL_LIFECYCLE_STATUSES | {"retired"
 
 SERVICE_DEFINITIONS: dict[str, dict[str, Any]] = {
     "vault.slot": {
-        "label": "Private Vault block",
-        "unit_label": "block",
+        "label": "Vault video position",
+        "unit_label": "video position",
         "duration_days": 30,
-        "max_quantity": 2,
+        "max_quantity": 5,
         "connected": True,
     },
     "paid_spotlight.day": {
@@ -706,6 +707,21 @@ def _validate_service_context(
     if not shop or int(getattr(shop, "owner_user_id", 0) or 0) != int(actor_user_id):
         raise PipelineCreditCommerceError("shop_owner_required", "Only the shop owner can activate Vault blocks")
     clan_id = int(getattr(shop, "clan_id", 0) or 0)
+    scoped_pilot = vault_pilot_enabled_for_shop(
+        shop_id=int(shop.id), owner_user_id=int(actor_user_id)
+    )
+    control_metadata = context.get("_pipeline_credit_control")
+    global_pilot = isinstance(control_metadata, dict) and control_metadata.get("lifecycle_status") == "pilot"
+    if (scoped_pilot or global_pilot) and quantity > int(VAULT_RELEASED_PILOT_POSITIONS):
+        raise PipelineCreditCommerceError(
+            "vault_pilot_capacity_locked",
+            f"The Vault pilot releases only {int(VAULT_RELEASED_PILOT_POSITIONS)} position.",
+        )
+    if scoped_pilot and _clean(context.get("hosting_period"), "month").lower() != "month":
+        raise PipelineCreditCommerceError(
+            "vault_pilot_period_locked",
+            "The free Vault pilot releases a 30-day hosting period.",
+        )
     require_domain_vault_enabled(
         db,
         clan_id=clan_id,
@@ -724,12 +740,12 @@ def _validate_service_context(
             f"Vault has {available_blocks} available block{'' if available_blocks == 1 else 's'} right now",
         )
     safe_context = {"shop_id": int(shop.id), "clan_id": clan_id}
-    control_metadata = context.get("_pipeline_credit_control")
     if isinstance(control_metadata, dict):
         safe_context["_pipeline_credit_control"] = {
             "version": control_metadata.get("version"),
             "lifecycle_status": control_metadata.get("lifecycle_status"),
         }
+    safe_context["_vault_pilot_enabled"] = scoped_pilot
     return safe_context
 
 
@@ -751,13 +767,21 @@ def issue_service_quote(
         raise PipelineCreditCommerceError("idempotency_required", "idempotency_key must contain at least 8 characters")
     region = "global"
     control = serialize_commercial_control(current_commercial_control(db))
-    if not control["quotes_enabled"]:
+    requested_context = dict(context or {})
+    scoped_vault_pilot = (
+        code == "vault.slot"
+        and vault_pilot_enabled_for_shop(
+            shop_id=int(requested_context.get("shop_id") or 0),
+            owner_user_id=int(actor_user_id),
+        )
+    )
+    if not control["quotes_enabled"] and not scoped_vault_pilot:
         raise PipelineCreditCommerceError(
             "commercial_quotes_disabled",
             f"Pipeline Credit commercial quotes are {control['lifecycle_status']}",
         )
     safe_quantity = int(quantity or 0)
-    safe_context = dict(context or {})
+    safe_context = requested_context
     safe_context.pop("_pipeline_credit_control", None)
     safe_context["_pipeline_credit_control"] = {
         "version": control["version"],
@@ -820,7 +844,11 @@ def issue_service_quote(
         unit_credit_cost=unit_cost,
         total_credit_cost=total_cost,
         context_json=_json(safe_context),
-        status="issued" if control["lifecycle_status"] in {"pilot", "enforced"} else "shadow",
+        status=(
+            "issued"
+            if control["lifecycle_status"] in {"pilot", "enforced"} or scoped_vault_pilot
+            else "shadow"
+        ),
         expires_at=_now() + timedelta(minutes=QUOTE_LIFETIME_MINUTES),
         idempotency_key=idem,
         request_fingerprint=fingerprint,
@@ -850,7 +878,12 @@ def quote_out(db: Session, row: PipelineCreditServiceQuote) -> dict[str, Any]:
         commercial_version = int(commercial_version) if commercial_version is not None else None
     except (TypeError, ValueError):
         commercial_version = None
-    pilot_waived = commercial_status == "pilot"
+    scoped_vault_pilot = (
+        row.service_code == "vault.slot"
+        and isinstance(context, dict)
+        and context.get("_vault_pilot_enabled") is True
+    )
+    pilot_waived = commercial_status == "pilot" or scoped_vault_pilot
     charged_total = Decimal("0.00") if pilot_waived else total
     return {
         "quote_key": row.quote_key,
@@ -865,9 +898,9 @@ def quote_out(db: Session, row: PipelineCreditServiceQuote) -> dict[str, Any]:
         "resulting_balance": f"{max(Decimal('0.00'), balance - charged_total):.2f}",
         "has_sufficient_balance": pilot_waived or balance >= total,
         "status": row.status,
-        "commercial_status": commercial_status,
+        "commercial_status": "vault_pilot" if scoped_vault_pilot and commercial_status != "pilot" else commercial_status,
         "commercial_control_version": commercial_version,
-        "spendable": row.status == "issued" and commercial_status in {"pilot", "enforced"},
+        "spendable": row.status == "issued" and (commercial_status in {"pilot", "enforced"} or scoped_vault_pilot),
         "charge_mode": "pilot_waived" if pilot_waived else "credit_debit",
         "charged_credit_cost": f"{charged_total:.2f}",
         "expires_at": row.expires_at.isoformat() if row.expires_at else None,
@@ -914,28 +947,37 @@ def spend_service_quote(
     )
     if prior_order:
         return prior_order
-    current_control = serialize_commercial_control(current_commercial_control(db))
-    if not current_control["spends_enabled"]:
-        raise PipelineCreditCommerceError(
-            "commercial_enforcement_disabled",
-            "Pipeline Credit commercial enforcement is not enabled",
-        )
     try:
         context = json.loads(quote.context_json or "{}")
     except (TypeError, ValueError):
         context = {}
     control_metadata = context.get("_pipeline_credit_control") if isinstance(context, dict) else {}
+    scoped_vault_pilot = (
+        quote.service_code == "vault.slot"
+        and isinstance(context, dict)
+        and context.get("_vault_pilot_enabled") is True
+        and vault_pilot_enabled_for_shop(
+            shop_id=int(context.get("shop_id") or 0),
+            owner_user_id=int(actor_user_id),
+        )
+    )
+    current_control = serialize_commercial_control(current_commercial_control(db))
+    if not current_control["spends_enabled"] and not scoped_vault_pilot:
+        raise PipelineCreditCommerceError(
+            "commercial_enforcement_disabled",
+            "Pipeline Credit commercial enforcement is not enabled",
+        )
     quoted_commercial_status = (
         _clean(control_metadata.get("lifecycle_status")).lower()
         if isinstance(control_metadata, dict)
         else ""
     )
-    if quoted_commercial_status not in {"pilot", "enforced"}:
+    if quoted_commercial_status not in {"pilot", "enforced"} and not scoped_vault_pilot:
         raise PipelineCreditCommerceError(
             "shadow_quote_not_spendable",
             "This quote was created in a non-spendable commercial mode",
         )
-    if quoted_commercial_status != current_control["lifecycle_status"]:
+    if not scoped_vault_pilot and quoted_commercial_status != current_control["lifecycle_status"]:
         raise PipelineCreditCommerceError(
             "commercial_control_changed",
             "Pipeline Credit commercial control changed; request a fresh quote",
@@ -959,7 +1001,7 @@ def spend_service_quote(
     if int(account.id) != int(quote.account_id):
         raise PipelineCreditCommerceError("account_mismatch", "The quote does not belong to this Pipeline Credit account")
 
-    pilot_waived = quoted_commercial_status == "pilot"
+    pilot_waived = quoted_commercial_status == "pilot" or scoped_vault_pilot
     charged_credit_cost = Decimal("0.00") if pilot_waived else quote.total_credit_cost
     order = PipelineCreditServiceSpendOrder(
         actor_user_id=int(actor_user_id),

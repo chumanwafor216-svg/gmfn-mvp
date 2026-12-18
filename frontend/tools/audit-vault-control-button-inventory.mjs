@@ -351,7 +351,7 @@ assertVaultContains(
 );
 
 assertVaultContains(
-  /function deleteProduct\(item: ProductRecord\)[\s\S]*?Delete this Vault offer permanently\?[\s\S]*?method: "DELETE"[\s\S]*?forgetShopProductMedia\(item\.id\)[\s\S]*?Vault offer permanently deleted/,
+  /function deleteProduct\(item: ProductRecord\)[\s\S]*?Delete this Vault lesson permanently\?[\s\S]*?method: "DELETE"[\s\S]*?forgetShopProductMedia\(item\.id\)[\s\S]*?Vault lesson permanently deleted/,
   "Vault Control removal must use the same confirmed, non-restorable product deletion contract as Shop Assets.",
   "Expected owner confirmation, DELETE, local media-cache cleanup, and truthful permanent-delete feedback."
 );
@@ -362,7 +362,7 @@ assertVaultContains(
 );
 
 assertVaultContains(
-  /type VaultPanelKey = "activation" \| "payment" \| "blocks" \| "link"[\s\S]*?const vaultGuidedPanel: VaultPanelKey = confirmedVaultSlots > 0[\s\S]*?"Add your private offer"[\s\S]*?"Create the private link"[\s\S]*?data-vault-private-first-view="true"[\s\S]*?data-vault-next-panel=\{vaultGuidedPanel\}[\s\S]*?What to do next[\s\S]*?data-vault-activation-panel="true"[\s\S]*?pipelinePilotWaived \? "Continue free" : "Review credit cost"[\s\S]*?data-vault-payment-panel="true"[\s\S]*?data-vault-offer-panel="true"[\s\S]*?data-vault-link-panel="true"/,
+  /type VaultPanelKey = "activation" \| "payment" \| "blocks" \| "link"[\s\S]*?const vaultGuidedPanel: VaultPanelKey = confirmedVaultSlots > 0[\s\S]*?"Add your Vault lesson"[\s\S]*?"Create the private link"[\s\S]*?data-vault-private-first-view="true"[\s\S]*?data-vault-next-panel=\{vaultGuidedPanel\}[\s\S]*?What to do next[\s\S]*?data-vault-activation-panel="true"[\s\S]*?pipelinePilotWaived \? "Continue free" : "Review credit cost"[\s\S]*?data-vault-payment-panel="true"[\s\S]*?data-vault-offer-panel="true"[\s\S]*?data-vault-link-panel="true"/,
   "Private offers must keep one state-aware phone next step, expose one free pilot action, and retain every enforced-payment, offer, and private-link panel."
 );
 assertVaultContains(

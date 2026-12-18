@@ -24,6 +24,8 @@ COMMUNITY_MEETING_SOURCE = "community.meeting_pack"
 COMMUNITY_MEETING_REMINDER_EVENT = "community.meeting.reminder_created"
 COMMUNITY_MEETING_SUMMARY_EVENT = "community.meeting.summary_recorded"
 COMMUNITY_MEETING_INTEREST_EVENT = "community.meeting.interest_recorded"
+COMMUNITY_MEETING_CANCELLED_EVENT = "community.meeting.cancelled"
+COMMUNITY_MEETING_RESCHEDULED_EVENT = "community.meeting.rescheduled"
 COMMUNITY_MEETING_ATTENDANCE_SESSION_EVENT = "community.meeting.attendance_session_opened"
 COMMUNITY_MEETING_ATTENDANCE_CHECKIN_EVENT = "community.meeting.attendance_checkin_recorded"
 COMMUNITY_MEETING_INTEREST_RESPONSES = {"yes", "no", "maybe"}
@@ -285,6 +287,9 @@ def _event_to_record(event: TrustEvent) -> Dict[str, Any]:
         "attendance_checkin_url": _safe_str(meta.get("attendance_checkin_url")),
         "attendance_expires_at": meta.get("attendance_expires_at"),
         "attendance_window_minutes": meta.get("attendance_window_minutes"),
+        "meeting_status": _safe_str(meta.get("meeting_status")),
+        "rescheduled_at": meta.get("rescheduled_at"),
+        "cancelled_at": meta.get("cancelled_at"),
         "attendance_session_event_id": meta.get("attendance_session_event_id"),
         "checked_in_at": meta.get("checked_in_at"),
         "checked_in_user_id": meta.get("checked_in_user_id"),
@@ -875,6 +880,121 @@ def record_meeting_interest(
         "message": "Meeting interest recorded. This helps the community plan; it is not final attendance.",
     }
 
+
+def cancel_meeting(
+    db: Session,
+    *,
+    clan_id: int,
+    meeting_id: str,
+    actor_user_id: int,
+    note: Optional[str] = None,
+) -> Dict[str, Any]:
+    reminder = _find_reminder_event(db, clan_id=int(clan_id), meeting_id=str(meeting_id))
+    if not reminder:
+        raise ValueError("Meeting reminder record was not found")
+    existing = list_community_meetings(db, clan_id=int(clan_id), limit=50, viewer_user_id=int(actor_user_id))
+    current = next((item for item in existing if _safe_str(item.get("meeting_id")) == str(meeting_id)), None)
+    if current and _safe_str(current.get("meeting_status")).lower() == "cancelled":
+        return {"meeting": current, "already_cancelled": True, "message": "This teaching session is already cancelled."}
+    now = _now_utc()
+    event = log_trust_event(
+        db,
+        event_type=COMMUNITY_MEETING_CANCELLED_EVENT,
+        clan_id=int(clan_id),
+        actor_user_id=int(actor_user_id),
+        subject_user_id=int(actor_user_id),
+        meta={
+            "engine_version": COMMUNITY_MEETING_ENGINE_VERSION,
+            "source": COMMUNITY_MEETING_SOURCE,
+            "reason": "community_meeting_cancelled",
+            "meeting_id": str(meeting_id),
+            "meeting_status": "cancelled",
+            "cancelled_at": _iso(now),
+            "note": _safe_str(note),
+            "package_consumed": False,
+        },
+        commit=False,
+        refresh=False,
+    )
+    db.commit()
+    db.refresh(event)
+    return {
+        "meeting": next(
+            (item for item in list_community_meetings(db, clan_id=int(clan_id), limit=50, viewer_user_id=int(actor_user_id)) if _safe_str(item.get("meeting_id")) == str(meeting_id)),
+            {**_event_to_record(reminder), "meeting_status": "cancelled", "status": "cancelled"},
+        ),
+        "message": "The teaching session was cancelled and its existing meeting evidence was retained.",
+    }
+
+
+def reschedule_meeting(
+    db: Session,
+    *,
+    clan_id: int,
+    meeting_id: str,
+    actor_user_id: int,
+    scheduled_at: Optional[datetime],
+    provider_url: Optional[str] = None,
+    note: Optional[str] = None,
+) -> Dict[str, Any]:
+    reminder = _find_reminder_event(db, clan_id=int(clan_id), meeting_id=str(meeting_id))
+    if not reminder:
+        raise ValueError("Meeting reminder record was not found")
+    current = next(
+        (item for item in list_community_meetings(db, clan_id=int(clan_id), limit=50, viewer_user_id=int(actor_user_id)) if _safe_str(item.get("meeting_id")) == str(meeting_id)),
+        None,
+    )
+    if current and _safe_str(current.get("meeting_status")).lower() == "cancelled":
+        raise ValueError("A cancelled teaching session cannot be rescheduled")
+    scheduled_utc = _to_utc(scheduled_at)
+    if scheduled_utc is None:
+        raise ValueError("A new teaching time is required")
+    reminder_record = _event_to_record(reminder)
+    event = log_trust_event(
+        db,
+        event_type=COMMUNITY_MEETING_RESCHEDULED_EVENT,
+        clan_id=int(clan_id),
+        actor_user_id=int(actor_user_id),
+        subject_user_id=int(actor_user_id),
+        meta={
+            "engine_version": COMMUNITY_MEETING_ENGINE_VERSION,
+            "source": COMMUNITY_MEETING_SOURCE,
+            "reason": "community_meeting_rescheduled",
+            "meeting_id": str(meeting_id),
+            "title": reminder_record["title"],
+            "purpose": reminder_record["purpose"],
+            "scheduled_at": _iso(scheduled_utc),
+            "rescheduled_at": _iso(scheduled_utc),
+            "meeting_provider": reminder_record["meeting_provider"],
+            "external_meeting_url": _safe_str(provider_url) or reminder_record["external_meeting_url"],
+            "attendee_user_ids": reminder_record["attendee_user_ids"],
+            "meeting_status": "rescheduled",
+            "note": _safe_str(note),
+            "package_consumed": False,
+        },
+        commit=False,
+        refresh=False,
+    )
+    notified = 0
+    for user_id in reminder_record["attendee_user_ids"]:
+        if _notify_once(
+            db,
+            user_id=int(user_id),
+            kind="community.meeting_rescheduled",
+            title="Teaching session rescheduled",
+            message=f"{reminder_record['title']} has a new scheduled time.",
+            action_url=reminder_record["action_url"],
+            action_label="Open meeting record",
+        ):
+            notified += 1
+    db.commit()
+    db.refresh(event)
+    meeting = next(
+        (item for item in list_community_meetings(db, clan_id=int(clan_id), limit=50, viewer_user_id=int(actor_user_id)) if _safe_str(item.get("meeting_id")) == str(meeting_id)),
+        _event_to_record(event),
+    )
+    return {"meeting": meeting, "notifications_created": int(notified), "message": "The teaching session was rescheduled without consuming another Meeting Pack unit."}
+
 def list_community_meetings(
     db: Session,
     *,
@@ -891,6 +1011,8 @@ def list_community_meetings(
                     COMMUNITY_MEETING_REMINDER_EVENT,
                     COMMUNITY_MEETING_SUMMARY_EVENT,
                     COMMUNITY_MEETING_INTEREST_EVENT,
+                    COMMUNITY_MEETING_CANCELLED_EVENT,
+                    COMMUNITY_MEETING_RESCHEDULED_EVENT,
                     COMMUNITY_MEETING_ATTENDANCE_SESSION_EVENT,
                     COMMUNITY_MEETING_ATTENDANCE_CHECKIN_EVENT,
                 ]
@@ -932,6 +1054,9 @@ def list_community_meetings(
                         "response": response,
                         "created_at": record.get("created_at"),
                     }
+        elif row.event_type in {COMMUNITY_MEETING_CANCELLED_EVENT, COMMUNITY_MEETING_RESCHEDULED_EVENT}:
+            current.update({k: v for k, v in record.items() if v not in ("", None, [])})
+            current["status"] = "cancelled" if row.event_type == COMMUNITY_MEETING_CANCELLED_EVENT else "rescheduled"
         elif row.event_type == COMMUNITY_MEETING_ATTENDANCE_SESSION_EVENT:
             sessions = current.setdefault("_attendance_sessions", [])
             sessions.append({**record, "event_id": int(row.id)})

@@ -8,9 +8,11 @@ from app.api.routes.marketplace import _require_verified_marketplace_video
 from app.db.database import SessionLocal
 from app.services.pipeline_credit_service import allocate_pipeline_credits
 from app.services.storage_service import (
+    VAULT_PRIVATE_COVER_PREFIX,
     VAULT_PRIVATE_VIDEO_PREFIX,
     build_storage_reference,
     create_presigned_download,
+    is_vault_private_media_reference,
     is_vault_private_video_reference,
     upload_file_to_r2,
 )
@@ -153,6 +155,37 @@ def test_authorised_vault_payload_signs_private_video_and_never_returns_storage_
 
     assert payload["video_url"].startswith("https://signed.example/")
     assert reference not in payload["video_url"]
+    assert fake_client.presigns[0]["method"] == "get_object"
+    assert fake_client.presigns[0]["expires"] == 120
+
+
+def test_authorised_vault_payload_signs_private_cover_and_never_returns_storage_ref(
+    monkeypatch,
+):
+    fake_client = FakeVaultR2Client()
+    _configure_r2(monkeypatch, fake_client)
+    reference = build_storage_reference(f"{VAULT_PRIVATE_COVER_PREFIX}cover.jpg")
+    product = SimpleNamespace(
+        id=8,
+        shop_id=3,
+        clan_id=1,
+        seller_user_id=9,
+        name="Lesson with cover",
+        description="Private lesson cover",
+        price="10",
+        currency="NGN",
+        image_url=reference,
+        video_url=None,
+        visibility_mode="vault_private",
+        is_active=True,
+        created_at=datetime.now(timezone.utc),
+    )
+
+    payload = _product_payload(product, playback_expires_seconds=120)
+
+    assert is_vault_private_media_reference(reference) is True
+    assert payload["image_url"].startswith("https://signed.example/")
+    assert reference not in payload["image_url"]
     assert fake_client.presigns[0]["method"] == "get_object"
     assert fake_client.presigns[0]["expires"] == 120
 

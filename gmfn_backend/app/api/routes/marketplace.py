@@ -84,7 +84,10 @@ from app.services.marketplace_media_cleanup_service import (
 from app.services.marketplace_media_quality_service import (
     is_verified_marketplace_video_url,
 )
-from app.services.storage_service import is_vault_private_video_reference
+from app.services.storage_service import (
+    is_vault_private_media_reference,
+    is_vault_private_video_reference,
+)
 from app.services.marketplace_shop_privacy_service import (
     ShopPrivacyDecision,
     ShopPrivacyScope,
@@ -7119,6 +7122,11 @@ def create_marketplace_product(
         )
 
     visibility_mode = _resolve_visibility_mode(payload.visibility_mode)
+    if visibility_mode == VISIBILITY_VAULT and not is_vault_private_media_reference(normalized_image_urls[0]):
+        raise HTTPException(
+            status_code=400,
+            detail="Vault lesson covers must use protected Vault storage.",
+        )
     verified_video_url = _require_verified_marketplace_video(
         payload.video_url,
         allow_private_vault_video=visibility_mode == VISIBILITY_VAULT,
@@ -7889,6 +7897,16 @@ def update_marketplace_product(
             removed_reposts += _remove_product_reposts(db, product_id=int(product.id))
         product.visibility_mode = target_visibility
         changed = True
+
+    if (
+        target_visibility == VISIBILITY_VAULT
+        and ("image_url" in provided or "image_urls" in provided)
+        and not is_vault_private_media_reference(getattr(product, "image_url", None))
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Vault lesson covers must use protected Vault storage.",
+        )
 
     if soft_remove_requested and bool(getattr(product, "is_active", True)):
         product.is_active = False

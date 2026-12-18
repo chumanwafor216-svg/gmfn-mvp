@@ -114,7 +114,10 @@ def canonical_marketplace_media_target(media_url: object) -> Optional[dict[str, 
     if (
         not key_segments
         or len(key_segments) < 2
-        or key_segments[0] != "marketplace"
+        or not (
+            key_segments[0] == "marketplace"
+            or key_segments[:2] == ["vault", "private"]
+        )
         or any(not segment for segment in key_segments)
     ):
         return None

@@ -10079,7 +10079,7 @@ export async function uploadMarketplaceFileToR2(
 export async function uploadMarketplaceImageFile(
   file: File,
   clanId?: number | null,
-  deliveryProfile?: "marketplace" | "spotlight",
+  deliveryProfile?: "marketplace" | "spotlight" | "vault",
   originalFile?: File | null
 ): Promise<any> {
   const fd = new FormData();
@@ -11896,6 +11896,7 @@ export type VaultShopStatus = {
   ok?: boolean;
   shop_id?: number | string;
   max_slots?: number;
+  pilot_available?: boolean;
   active_paid_slots?: number;
   private_offers_count?: number;
   active_links_count?: number;
@@ -12714,6 +12715,38 @@ export async function createVaultExternalMeeting(input: {
     `/vault/${encodeURIComponent(vaultSafeStr(token))}/meetings`,
     "POST",
     body,
+  );
+}
+
+export async function listVaultMeetings(token: string): Promise<{ ok: boolean; meetings: any[] }> {
+  return httpJson(
+    `/vault/${encodeURIComponent(vaultSafeStr(token))}/meetings`,
+    "GET",
+  );
+}
+
+export async function cancelVaultMeeting(input: { token: string; meetingId: string }): Promise<any> {
+  return httpJson(
+    `/vault/${encodeURIComponent(vaultSafeStr(input.token))}/meetings/${encodeURIComponent(input.meetingId)}/cancel`,
+    "POST",
+  );
+}
+
+export async function rescheduleVaultMeeting(input: {
+  token: string;
+  meetingId: string;
+  scheduled_at: string;
+  provider_url?: string;
+  note?: string;
+}): Promise<any> {
+  return httpJson(
+    `/vault/${encodeURIComponent(vaultSafeStr(input.token))}/meetings/${encodeURIComponent(input.meetingId)}/reschedule`,
+    "POST",
+    {
+      scheduled_at: input.scheduled_at,
+      provider_url: input.provider_url,
+      note: input.note,
+    },
   );
 }
 

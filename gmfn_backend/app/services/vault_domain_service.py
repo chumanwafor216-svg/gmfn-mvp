@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import hashlib
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -22,6 +23,7 @@ from app.services.feature_entitlements_service import get_active_entitlements, g
 from app.services.storage_service import (
     StorageServiceError,
     create_presigned_download,
+    is_vault_private_media_reference,
     is_vault_private_video_reference,
 )
 from app.services.trust_events_services import log_trust_event
@@ -35,6 +37,30 @@ VAULT_SLOT_DURATION_DAYS = 30
 VAULT_PAYMENT_EXPIRY_DAYS = 7
 VISIBILITY_VAULT = "vault_private"
 FEATURE_VAULT_SLOT = "vault_slot"
+
+
+def vault_pilot_enabled_for_shop(*, shop_id: int, owner_user_id: int) -> bool:
+    """Return true only for an explicitly configured Vault pilot cohort.
+
+    This is deliberately separate from the global Pipeline Credit lifecycle.
+    An empty cohort never enables the pilot, even when the feature switch is on.
+    """
+    enabled = str(os.getenv("GSN_VAULT_PILOT_ENABLED", "0")).strip().lower() in {"1", "true", "yes", "on"}
+    if not enabled:
+        return False
+    configured_shop_ids = {
+        int(value.strip())
+        for value in str(os.getenv("GSN_VAULT_PILOT_SHOP_IDS", "")).split(",")
+        if value.strip().isdigit() and int(value.strip()) > 0
+    }
+    if int(shop_id) not in configured_shop_ids:
+        return False
+    configured_owner_ids = {
+        int(value.strip())
+        for value in str(os.getenv("GSN_VAULT_PILOT_OWNER_IDS", "")).split(",")
+        if value.strip().isdigit() and int(value.strip()) > 0
+    }
+    return not configured_owner_ids or int(owner_user_id) in configured_owner_ids
 
 
 def _now_utc() -> datetime:
@@ -792,6 +818,13 @@ def vault_block_out(db: Session, block: VaultBlock) -> Dict[str, Any]:
     )
     product_out: Optional[Dict[str, Any]] = None
     if product is not None:
+        product_image_reference = getattr(product, "image_url", None)
+        product_image_url = product_image_reference
+        if is_vault_private_media_reference(product_image_url):
+            try:
+                product_image_url = create_presigned_download(product_image_url)
+            except StorageServiceError:
+                product_image_url = None
         product_video_reference = getattr(product, "video_url", None)
         product_video_url = product_video_reference
         if is_vault_private_video_reference(product_video_url):
@@ -807,7 +840,12 @@ def vault_block_out(db: Session, block: VaultBlock) -> Dict[str, Any]:
             "description": getattr(product, "description", None),
             "price": getattr(product, "price", None),
             "currency": getattr(product, "currency", None),
-            "image_url": getattr(product, "image_url", None),
+            "image_url": product_image_url,
+            "image_storage_ref": (
+                product_image_reference
+                if is_vault_private_media_reference(product_image_reference)
+                else None
+            ),
             "video_url": product_video_url,
             "video_storage_ref": (
                 product_video_reference
@@ -882,6 +920,9 @@ def vault_status_for_shop(db: Session, *, shop_id: int, owner_user_id: int) -> D
         "designed_positions": MAX_VAULT_SLOTS,
         "released_pilot_positions": VAULT_RELEASED_PILOT_POSITIONS,
         "locked_positions": list(range(VAULT_RELEASED_PILOT_POSITIONS + 1, MAX_VAULT_SLOTS + 1)),
+        "pilot_available": vault_pilot_enabled_for_shop(
+            shop_id=int(shop_id), owner_user_id=int(owner_user_id)
+        ),
         "active_paid_slots": len(active_blocks),
         "private_offers_count": len(private_offers),
         "active_links_count": len(active_links),
