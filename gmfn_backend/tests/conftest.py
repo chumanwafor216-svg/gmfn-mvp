@@ -37,6 +37,7 @@ from app.main import app  # noqa: E402
 from app.core import clan_auth  # noqa: E402
 from app.core.rate_limit import rate_limiter  # noqa: E402
 from app.db.database import engine  # noqa: E402
+from app.services import public_rate_limit_service  # noqa: E402
 
 
 class Obj:
@@ -104,9 +105,15 @@ def _clean_db_between_tests(_apply_migrations):
 
 @pytest.fixture(autouse=True)
 def _reset_rate_limiter_between_tests():
-    rate_limiter._hits.clear()
+    with rate_limiter._lock:
+        rate_limiter._hits.clear()
+    with public_rate_limit_service._lock:
+        public_rate_limit_service._hits.clear()
     yield
-    rate_limiter._hits.clear()
+    with rate_limiter._lock:
+        rate_limiter._hits.clear()
+    with public_rate_limit_service._lock:
+        public_rate_limit_service._hits.clear()
 
 
 @pytest.fixture(scope="session")

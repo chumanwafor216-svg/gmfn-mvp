@@ -687,7 +687,7 @@ async function testOwnerShopShortcuts(browser, baseUrl, ownerState, options = {}
   if (await page.getByText(/Started 16 Oct 2026|Expires 17 Oct 2026|Owner inspection does not count/).count()) {
     throw new Error('Live owner Spotlight still exposes removed timing or inspection copy.');
   }
-  await page.getByText('Owner invitation only.').waitFor({ state: 'visible', timeout: 20_000 });
+  await page.getByText('Protected learning for authorised participants.').waitFor({ state: 'visible', timeout: 20_000 });
   if (await page.getByText('Sends a private-offer request, not the public shop share.').count()) {
     throw new Error('Private Vault still exposes removed explanatory copy.');
   }

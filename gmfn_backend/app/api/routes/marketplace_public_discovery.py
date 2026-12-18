@@ -820,12 +820,15 @@ def create_public_discovery_demand(
         if requested_shop_id is not None
         else rows
     )
-    candidates = _public_demand_candidates(
-        candidate_rows,
-        query=query,
-        category=category,
-        area=buyer_area,
-    )
+    if requested_shop_id is not None:
+        candidates = candidate_rows[:1]
+    else:
+        candidates = _public_demand_candidates(
+            candidate_rows,
+            query=query,
+            category=category,
+            area=buyer_area,
+        )
     if not candidates:
         return _no_store(
             {

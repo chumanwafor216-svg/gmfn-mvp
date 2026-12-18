@@ -968,6 +968,113 @@ def test_shop_diary_guest_demand_is_scoped_to_the_opened_shop(
     assert denied.json()["code"] == "PUBLIC_DEMAND_NO_RECIPIENT"
 
 
+def test_shop_diary_guest_demand_reaches_unrelated_need_and_only_selected_merchant(
+    client,
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    monkeypatch.setenv(PILOT_MERCHANTS, "1,2")
+    monkeypatch.setenv(PILOT_LISTINGS, "1,7")
+    _seed_discovery_case()
+
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as db:
+        owner = User(
+            id=2,
+            email="second-owner@example.com",
+            hashed_password="hashed",
+            display_name="Second Owner",
+            role="user",
+            gmfn_id="GMFN-U-SECOND",
+            phone_e164="+447700900124",
+            phone_verified_at=now,
+        )
+        db.add(owner)
+        db.flush()
+        db.add(
+            UserSettings(
+                user_id=2,
+                show_shop_public=True,
+                show_whatsapp_public=False,
+                show_phone_public=False,
+                show_telegram_public=False,
+            )
+        )
+        db.add(
+            MarketplaceShop(
+                id=2,
+                clan_id=1,
+                owner_user_id=2,
+                name="Second Shop",
+                description="Independent public shop",
+                is_active=True,
+            )
+        )
+        db.add(
+            MarketplaceProduct(
+                id=7,
+                clan_id=1,
+                shop_id=2,
+                seller_user_id=2,
+                name="Tailoring service",
+                description="Clothing alterations",
+                visibility_mode="community_visible",
+                is_active=True,
+            )
+        )
+        db.flush()
+        db.add(
+            MarketplacePublicDiscoveryPublication(
+                public_id="pd_second_shop",
+                shop_id=2,
+                product_id=7,
+                owner_user_id=2,
+                state="published",
+                published_at=now,
+            )
+        )
+        db.commit()
+
+    first = client.post(
+        "/marketplace/public-discovery/demands",
+        json={
+            "shop_id": 1,
+            "query": "industrial packaging",
+            "category": "manufacturing",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "2 units",
+            "buyer_area": "Lagos, Nigeria",
+        },
+    )
+    assert first.status_code == 201, first.text
+    assert first.json()["recipient_count"] == 1
+    assert first.json()["recipient_shops"] == ["Safe Repairs"]
+
+    second = client.post(
+        "/marketplace/public-discovery/demands",
+        json={
+            "shop_id": 2,
+            "query": "industrial packaging",
+            "category": "manufacturing",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "2 units",
+            "buyer_area": "Lagos, Nigeria",
+        },
+    )
+    assert second.status_code == 201, second.text
+    assert second.json()["recipient_count"] == 1
+    assert second.json()["recipient_shops"] == ["Second Shop"]
+
+    with SessionLocal() as db:
+        enquiries = db.query(MarketplacePublicDiscoveryEnquiry).order_by(
+            MarketplacePublicDiscoveryEnquiry.id.asc()
+        ).all()
+        assert [(item.shop_id, item.seller_user_id) for item in enquiries] == [(1, 1), (2, 2)]
+
+
 def test_unmatched_guest_demand_fails_without_an_authorised_recipient(
     client,
     monkeypatch,

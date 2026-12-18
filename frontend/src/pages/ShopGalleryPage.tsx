@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import GSNBrandMark from "../components/GSNBrandMark";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import { AudioWaveSignal } from "../components/AudioWavePlayer";
+import PrivateVaultEverydayItems from "../components/PrivateVaultEverydayItems";
 
 import { GsnRealisticIcon, type Gsn3DIconKey } from "../components/GsnRealisticIcon";
 import PublicShopPhotoHero from "../components/shop/PublicShopPhotoHero";
@@ -11325,20 +11326,13 @@ export default function ShopGalleryPage() {
                   placeItems: "center",
                   overflow: "hidden",
                   background:
-                    "radial-gradient(circle at 50% 40%, rgba(41,135,255,0.34) 0%, rgba(10,37,67,0.96) 68%), linear-gradient(145deg, #071A2D 0%, #0B3155 100%)",
+                    "radial-gradient(circle at 50% 40%, rgba(41,135,255,0.20) 0%, rgba(10,37,67,0.96) 68%), linear-gradient(145deg, #071A2D 0%, #0B3155 100%)",
                   border: "1px solid rgba(13,95,168,0.26)",
                   boxShadow: "inset 0 1px 0 rgba(255,255,255,0.20)",
+                  padding: isCompact ? 8 : 12,
                 }}
               >
-                <GsnRealisticIcon
-                  name="vault-safe"
-                  size={isCompact ? 214 : 272}
-                  label="Private Vault"
-                  decorative={false}
-                  loading="eager"
-                  style={{ borderRadius: 0 }}
-                  imageStyle={{ objectFit: "contain" }}
-                />
+                <PrivateVaultEverydayItems eager style={{ width: "100%" }} />
               </div>
               <div style={{ minWidth: 0, display: "flex", flexDirection: "column" }}>
               <div
@@ -11351,13 +11345,13 @@ export default function ShopGalleryPage() {
                 }}
               >
                 <span style={{ ...sectionLabel(), color: "#123B63" }}>
-                  Private Vault
+                  Vault lessons
                 </span>
                 <span aria-hidden="true" style={{ color: "#8AA2BA", fontSize: 10 }}>
                   |
                 </span>
                 <span style={{ color: "#526C84", fontSize: isCompact ? 10.5 : 12, fontWeight: 760 }}>
-                  Owner invitation only.
+                  Protected learning for authorised participants.
                 </span>
                 {signedInOwnsShop ? (
                   <ExistingWorkflowPlusLink
@@ -11383,10 +11377,10 @@ export default function ShopGalleryPage() {
                   whiteSpace: isCompact ? "nowrap" : undefined,
                 }}
               >
-                Secure business space for trade records, agreements and protected items.
+                Practical Skills &amp; Business Lessons
               </div>
               <div style={{ marginTop: isCompact ? 8 : 12, color: "#587087", fontSize: isCompact ? 11.5 : 13, lineHeight: 1.45, fontWeight: 700 }}>
-                Open only with an owner-issued private invitation. GSN keeps access controlled and does not hold money.
+                Learn, explore and discover something valuable through focused production, service and business lessons.
               </div>
               <div
                 style={{

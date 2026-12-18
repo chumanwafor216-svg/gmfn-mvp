@@ -35,8 +35,8 @@ assertContains(
 );
 assertContains(
   "shopGallery",
-  /name="vault-safe"[\s\S]*?Private Vault[\s\S]*?Owner invitation only\.[\s\S]*?Open Vault[\s\S]*?Copy access request[\s\S]*?Secure[\s\S]*?Organised[\s\S]*?Traceable/,
-  "Public Shop must keep the standard Vault visual, protected access action, and trust tiles"
+  /<PrivateVaultEverydayItems[\s\S]*?Vault lessons[\s\S]*?Protected learning for authorised participants\.[\s\S]*?Practical Skills &amp; Business Lessons[\s\S]*?Learn, explore and discover something valuable[\s\S]*?Open Vault[\s\S]*?Copy access request[\s\S]*?Secure[\s\S]*?Organised[\s\S]*?Traceable/,
+  "Public Shop must use the approved educational Vault presentation while retaining protected access and trust controls"
 );
 assertNotContains(
   "vaultControl",
