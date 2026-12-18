@@ -218,3 +218,34 @@ remain absent or deliberately disabled. `VAULT-CONTEXT-005` is locally verified 
 focused backend/frontend checks, while live provider and physical acceptance remain
 outstanding. No duplicate messaging, attachment, meeting, payment, streaming or
 settlement engine was introduced.
+
+## Founder physical acceptance and remaining execution queue — 2026-12-18
+
+Execution order: **complete the cumulative Vault work package first**. The
+founder reported the `b31e43c12a2f3502e0bf9f29b98cfbf1db17a4bd` Render release
+live, but subsequent physical-phone checks identified unresolved journeys.
+Deployment does not equal acceptance. The following observations are founder
+reports unless separately verified; do not classify them as completed solely
+from implementation or CI evidence.
+
+| Scope | Current evidence and next action | Status |
+|---|---|---|
+| Vault owner entry and publishing | Owner Plus missing on the Shop Diary Vault surface; verify direct upload of a video, title/description, hosting selection and cost review, preview, publish, manage and replace. Existing protected media and pilot controls must remain enforced. | Active closure |
+| Vault presentation and welcome | Recover the approved practical production, service and learning imagery; connect the independent written/recorded welcome in a single authoring experience, appropriate authorised visitor presentation and on-demand audio. Preserve Shop welcome independence. | Active closure |
+| Vault lesson interactions | Exercise real authorised upload/playback, attachment delivery, Comment, Ask Creator, following, permitted Share, existing external live-teaching meeting link and life cycle, lesson-link creation/extension/revocation, and denial of unauthorised access. No new engine or native-streaming claim. | Active closure |
+| Appreciation and credit visibility | Test free reactions separately, isolated premium practice gifts, creator Gift Account receipts/reconciliation, and the existing authenticated member Dashboard Pipeline Credit balance. The source already has `getMyPipelineCreditServiceBalance()` and `DashboardCompactIdentityHero`; never hide a failed balance query as a successful zero. Keep real and practice credits separate. | Active closure |
+| Shared Shop Diary connections required for Vault completion | Retain the shared merchant signboard and original whole-shop Share; expose the existing merchant-directed What do you need? entry on Vault and correct the reported Shop/Spotlight merchant-message presentation regression. Do not expand into general automatic publication or general DemandBox reform during this package. | Active closure |
+| SM-003 / Social Media Bridge | Existing whole-shop Share is the intended doorway. Reconcile the approved one-time/manual and recurring/day/time scheduling experience with existing publication infrastructure; avoid separate management screens or duplicate engines. External automatic publication remains subject to existing safeguards and explicit activation authority. | Deferred until Vault acceptance |
+| WhatsApp notification bridge | Complete consented notification and guest reply continuity, reusing existing notification/handoff rails. Do not claim automatic WhatsApp delivery without evidence. | Deferred until Vault acceptance |
+| Public DemandBox / guest continuity | Verify the end-to-end independently accessible public demand journey: merchant-targeted initial request even outside inventory, conversation and permitted routing through community and referral paths, guest response notifications. A visible entry button is not proof of fulfilment. | Deferred until Vault acceptance; Vault entry wiring remains in active package |
+| Shop Diary home-screen shortcut | Existing shared Shop/Spotlight/Vault link should support a distinguishable merchant shortcut and consented update following; no separate full application. | Deferred until Vault acceptance |
+| Occupational Intelligence / Command Centre (prior Protocol 111 direction) | Reconcile existing onboarding/member occupation and capability records, categories and Command Centre data with DemandBox's community-first matching/referral logic. Determine what was implemented or left unsurfaced; reuse the authoritative data/engine, not a fabricated directory or parallel matching system. | Deferred until Vault acceptance |
+
+Retain the one-position, 30-day zero-debit approved Vault pilot, with positions
+2–5 locked. Test other approved hosting periods and appreciation in isolated
+conditions; no unapproved tariffs, global commercial activation, settlement or
+real credit transfer. The founder's separate controlled Pipeline Credit purchase/
+remittance and consumption test follows functional readiness and approved
+transaction controls. Treat the deferred queue as recorded, not authorised for
+implementation now. Keep the existing Master Execution Register in sync through
+the active implementer's normal handoff; do not create another register.
