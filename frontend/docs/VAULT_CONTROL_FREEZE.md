@@ -14,7 +14,7 @@ Frozen on 2026-05-04 after the final owner review pass. Payment behavior was exp
 
 ## Controlled Candidate Reconciliation - 2026-12-17
 
-The two-position and six-slot statements in this historical freeze remain preserved as prior MVP records. The isolated candidate `fcdc15c08fe632c074ecb0fda0a5ece0f185c6e9` expresses the approved next architecture as one logical Vault container with five designed positions, one released pilot position and four server-locked positions. It is not deployed or commercially activated. Existing rights, links, offers and historical blocks remain protected.
+The two-position and six-slot statements in this historical freeze remain preserved as prior MVP records. The current controlled architecture is one logical Vault container with five designed positions, one released pilot position and four server-locked positions. Existing rights, links, offers and historical blocks remain protected; production deployment and physical acceptance remain separate release gates.
 
 The frozen owner structure is: Vault hero, Pipeline-Credit quote-gated slot activation, fixed two-position private block room, selected-block offer editor, selected-block private link controls, and compact collapsible supporting panels.
 

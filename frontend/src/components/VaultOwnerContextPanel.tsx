@@ -26,6 +26,7 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
   const [meetingTitle, setMeetingTitle] = useState("");
   const [meetingUrl, setMeetingUrl] = useState("");
   const [meetingDate, setMeetingDate] = useState("");
+  const [meetingProvider, setMeetingProvider] = useState<"external_link" | "zoom" | "microsoft_teams">("external_link");
   const [meetings, setMeetings] = useState<any[]>([]);
   const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
@@ -94,12 +95,13 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
         blockId,
         title: meetingTitle.trim(),
         scheduled_at: meetingDate ? new Date(meetingDate).toISOString() : null,
-        provider: "external_link",
+        provider: meetingProvider,
         provider_url: meetingUrl.trim(),
       });
       setMeetingTitle("");
       setMeetingUrl("");
       setMeetingDate("");
+      setMeetingProvider("external_link");
       const refreshed = await listVaultMeetings(context);
       setMeetings(Array.isArray(refreshed?.meetings) ? refreshed.meetings : []);
       setNotice("External teaching session recorded through the existing Meeting Pack. GSN does not host native video.");
@@ -152,6 +154,11 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
             <strong style={{ color: "#0B1F33" }}>Arrange teaching for {lessonLabel}</strong>
             <input value={meetingTitle} onChange={(event) => setMeetingTitle(event.target.value)} placeholder="Session subject" maxLength={140} required style={{ padding: 10, borderRadius: 10, border: "1px solid #CBD5E1" }} />
             <input value={meetingDate} onChange={(event) => setMeetingDate(event.target.value)} type="datetime-local" style={{ padding: 10, borderRadius: 10, border: "1px solid #CBD5E1" }} />
+            <select value={meetingProvider} onChange={(event) => setMeetingProvider(event.target.value as typeof meetingProvider)} style={{ padding: 10, borderRadius: 10, border: "1px solid #CBD5E1" }}>
+              <option value="external_link">External meeting link</option>
+              <option value="zoom">Zoom link</option>
+              <option value="microsoft_teams">Microsoft Teams link</option>
+            </select>
             <input value={meetingUrl} onChange={(event) => setMeetingUrl(event.target.value)} placeholder="HTTPS Zoom, Teams or meeting link" type="url" required style={{ padding: 10, borderRadius: 10, border: "1px solid #CBD5E1" }} />
             <StableButton kind="secondary" type="submit" stableHeight={44} busy={busy === "meeting"} disabled={disabled} debugId="vault-control.context.arrange-meeting">
               Arrange teaching session

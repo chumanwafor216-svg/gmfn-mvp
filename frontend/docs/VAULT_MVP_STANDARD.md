@@ -16,7 +16,7 @@ The fixed two-slot rules below remain historical MVP and entitlement records. Th
 - Five video positions are designed; only position one is released for the pilot and positions two through five remain server-locked.
 - Each candidate video is limited to 600 seconds, with the separately validated source and processed-file ceilings enforced by the existing media path.
 - Existing blocks, offers, links, orders, entitlements and customer rights remain preserved; no production migration or commercial activation has occurred.
-- Candidate commit `fcdc15c08fe632c074ecb0fda0a5ece0f185c6e9` passed its Vault PostgreSQL rehearsal, but release remains blocked by the pre-existing ASP-01 guest-table migration/validation mismatch recorded in the current handoff.
+- The controlled-capacity implementation is validated locally against the current migration chain; production deployment and physical owner/visitor acceptance remain release gates for the candidate under review.
 
 The active controlled-pilot owner journey is: owner Plus → Upload → Preview → Publish. The Vault welcome surface supports an independent persisted written message and the existing protected `vault_welcome` voice attachment; both are separately replaceable/removable and remain distinct from the Shop welcome and Shop description. Visitors receive the written message only through an active Vault access view, while audio remains protected and on-demand.
 
@@ -63,7 +63,7 @@ The active pilot exposes one position through the existing Pipeline Credit pilot
 The implementation now has dedicated Vault domain tables for the MVP lane:
 
 - `vault_orders` records the Vault payment/order instruction.
-- `vault_blocks` records the fixed 1-2 private block positions for one shop.
+- `vault_blocks` records the five designed private block positions for one shop; positions two through five remain server-locked during the initial pilot.
 - `vault_private_offers` mirrors the private product content attached to a block.
 - `vault_access_logs` records Vault link open/status attempts.
 
@@ -100,9 +100,9 @@ Do not expose these internal table names in user-facing copy.
 
 ## Contextual Integration Audit - 2026-12-17
 
-- The protected visitor surface reuses Vault free reactions for a zero-cost `Like`, the existing Shop follower contract for authenticated `Follow shop`, and the private-link `allow_reshare` policy for `Share access`.
+- The protected visitor surface reuses Vault free reactions for a zero-cost `Like`, the existing Shop follower contract for authenticated `Follow shop`, the private-link `allow_reshare` policy for `Share access`, and the lesson-scoped Meeting Pack read path for scheduled teaching links.
 - These controls do not expose private media, accept client-selected recipients, debit credits, or activate settlement. The current worktree is derived from `a64941c8ca3795f6cd98156f598ad2cf2bb1da22` and remains non-production.
-- Comment and Ask Creator are not claimed as connected: the existing guest-message path is tied to public Marketplace enquiries and has no Vault-context target. Live teaching remains community-member/admin scoped, with no verified Zoom or Teams provider adapter. Supplementary Vault attachments and purchased download rights have no generic Vault contract yet.
+- Comment and Ask Creator remain distinct: Comment is a shared discussion scoped to an active Vault lesson, while Ask Creator opens a private creator conversation. Live teaching reuses the existing Meeting Pack and accepts validated external HTTPS provider links; Vault visitors can see only sessions bound to their active lesson scope. Supplementary free and protected resources reuse the existing Vault resource and signed-delivery contracts; paid resource sales remain disabled.
 
 ## Contextual Integration Package - 2026-12-17
 

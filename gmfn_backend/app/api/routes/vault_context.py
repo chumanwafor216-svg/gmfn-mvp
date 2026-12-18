@@ -445,7 +445,9 @@ def list_vault_meetings(
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
     view = _context_view(db, token=token, current_user=current_user, shop_id=shop_id, block_id=block_id)
-    _require_owner(view, current_user)
+    owner_view = _safe_text(token).lower() == "owner"
+    if owner_view:
+        _require_owner(view, current_user)
     clan_id = int(view["shop"].get("clan_id") or 0)
     meetings = [
         item
@@ -453,6 +455,24 @@ def list_vault_meetings(
         if int(item.get("vault_shop_id") or 0) == int(view["shop"].get("id") or 0)
         and int(item.get("vault_block_id") or 0) == int(view["block_id"])
     ]
+    if not owner_view:
+        meetings = [
+            {
+                key: item.get(key)
+                for key in (
+                    "meeting_id",
+                    "title",
+                    "purpose",
+                    "scheduled_at",
+                    "meeting_provider",
+                    "external_meeting_url",
+                    "meeting_status",
+                    "status",
+                    "source_context",
+                )
+            }
+            for item in meetings
+        ]
     return {"ok": True, "native_streaming": False, "meetings": meetings}
 
 

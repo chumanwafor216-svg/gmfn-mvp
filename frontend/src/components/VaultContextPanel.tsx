@@ -5,6 +5,7 @@ import {
   getAccessToken,
   listVaultComments,
   listVaultEducationalResources,
+  listVaultMeetings,
   type VaultComment,
   type VaultEducationalResource,
 } from "../lib/api";
@@ -26,21 +27,27 @@ export default function VaultContextPanel({ token, returnPath }: VaultContextPan
   const [message, setMessage] = useState("");
   const [resources, setResources] = useState<VaultEducationalResource[]>([]);
   const [comments, setComments] = useState<VaultComment[]>([]);
+  const [meetings, setMeetings] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
     let alive = true;
-    void Promise.all([listVaultEducationalResources(token), listVaultComments(token)])
-      .then(([resourceResult, commentResult]) => {
+    const meetingsRequest = getAccessToken()
+      ? listVaultMeetings(token)
+      : Promise.resolve({ ok: true, meetings: [] });
+    void Promise.all([listVaultEducationalResources(token), listVaultComments(token), meetingsRequest])
+      .then(([resourceResult, commentResult, meetingResult]) => {
         if (!alive) return;
         setResources(Array.isArray(resourceResult?.resources) ? resourceResult.resources : []);
         setComments(Array.isArray(commentResult?.comments) ? commentResult.comments : []);
+        setMeetings(Array.isArray(meetingResult?.meetings) ? meetingResult.meetings : []);
       })
       .catch(() => {
         if (!alive) return;
         setResources([]);
         setComments([]);
+        setMeetings([]);
       });
     return () => {
       alive = false;
@@ -170,6 +177,27 @@ export default function VaultContextPanel({ token, returnPath }: VaultContextPan
               {resource.description ? <span style={{ display: "block", marginTop: 4, fontSize: 13 }}>{resource.description}</span> : null}
             </a>
           ))}
+        </div>
+      ) : null}
+      {meetings.filter((meeting) => String(meeting.status || meeting.meeting_status || "scheduled") !== "cancelled").length ? (
+        <div style={{ marginTop: 18, display: "grid", gap: 8 }}>
+          <div style={{ fontWeight: 900 }}>Scheduled teaching</div>
+          {meetings
+            .filter((meeting) => String(meeting.status || meeting.meeting_status || "scheduled") !== "cancelled")
+            .map((meeting) => (
+              <article key={String(meeting.meeting_id)} style={{ padding: 10, borderRadius: 12, background: "#EEF4FB" }}>
+                <strong>{meeting.title}</strong>
+                <div style={{ marginTop: 4, color: "#51657A", fontSize: 12 }}>
+                  {meeting.scheduled_at ? new Date(meeting.scheduled_at).toLocaleString() : "Time to be confirmed"}
+                  {meeting.meeting_provider ? ` · ${meeting.meeting_provider}` : ""}
+                </div>
+                {meeting.external_meeting_url ? (
+                  <a href={meeting.external_meeting_url} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 8, color: "#0B5CAD", fontWeight: 900 }}>
+                    Join teaching session
+                  </a>
+                ) : null}
+              </article>
+            ))}
         </div>
       ) : null}
       {notice ? <div role="status" style={{ marginTop: 10, color: "#51657A", fontSize: 12, fontWeight: 800 }}>{notice}</div> : null}
