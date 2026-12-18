@@ -462,9 +462,10 @@ legacy protected token route itself into an unauthenticated endpoint.
 Recover/extend the existing public shop projection for approved metadata
 and public preview media, not a duplicate Vault engine.
 
-For community-first promotion, the creator's contextual Announce action
-opens the existing Community Bulletin announcement composer/preview and
-eligible community selector. Reuse the community notice submission,
+For community-first promotion, the creator uses the normal Community
+Bulletin in each eligible community through its existing composer and
+review workflow. There is no separate internal Share to community or
+Vault Announce/broadcast feature; do not invent one. Reuse the community notice submission,
 review, expiry, sharing and membership permissions already surfaced
 in CommunityHomePage; do not grant a creator administrator status.
 Carry the actual seminar title, date/time/time zone, approved poster,
@@ -474,9 +475,9 @@ confirms; require moderator review where configured; record actual
 submission/published state, not fabricated delivery. Update/cancel
 stale announcements through existing mechanisms, do not expose private
 meeting tokens or attendee contact details, and do not broadcast to
-all GSN users. Existing Ask Community may provide an entry to the
-appropriate established workflow, but an announcement is not a general
-DemandBox request. External Social Media Bridge and consented WhatsApp
+all GSN users. Standalone Ask Community is retired per the later
+founder decision; an announcement is not a general DemandBox request.
+External Social Media Bridge and consented WhatsApp
 alerts remain explicitly distinct delivery channels with their own
 approval and actual delivery evidence. Use existing notice infrastructure
 rather than build another bulletin or general broadcasting engine.
@@ -533,13 +534,11 @@ attachments, and confirm. If a Community Bulletin permits member
 publication, publish through its existing post authority; if admin-only,
 use existing review/submission where supported or contact the authorised
 administrator; never circumvent a community's posting policy.
-Ask Community is a contextual participation/interest/question route
-where the existing contract permits, not a blanket promotional broadcast
-or authority override. Verify the actual Ask Community destination,
-audience, attachment capabilities and permissions before connecting it;
-if compatible, reuse it to gauge interest/availability or seek assistance.
-Do not silently reinterpret a demand/question channel as a mass
-advertising feed. Meeting interest (yes/maybe/no) and attendance counts
+Standalone Ask Community is retired per the later founder decision.
+Reuse its suitable contextual comment capabilities only after checking
+the actual contract, permissions and dependencies. Existing meeting
+availability and attendance controls handle interest; do not reinterpret
+a demand/question channel as a mass advertising feed. Meeting interest (yes/maybe/no) and attendance counts
 derive from real responses; interest is not a confirmed seat or actual
 attendance. Distinguish confirmed booking from voluntary availability,
 show accurate aggregate totals, and preserve attendee privacy. The
@@ -584,9 +583,11 @@ focus/full-screen playback, return to the collection, accessible
 controls and accurate per-lesson response records. Moderator/creator
 controls remain owner/authorised-role gated.
 
-For creator promotion use a single Share to community action from
-the existing event, selecting entitled communities and previewing the
-posted material. The relevant Community Bulletin posting setting is
+For creator promotion the member uses the normal existing Community
+Bulletin within each relevant community and includes the approved public
+event link and permitted supporting material. Do not add an internal
+Share to community action or invent a separate announcement path.
+The relevant Community Bulletin posting setting is
 authoritative: when members are allowed to announce, use direct
 approved publication; when only administrators may announce, use
 existing submission/review if supported or liaise with the community's
@@ -632,8 +633,8 @@ limits and consent protections; do not reinterpret DemandBox as an
 unrestricted advertising channel. In a specific merchant shop,
 What do you need? remains direct General Chat with the identified
 merchant per the later founder instruction. Creator event promotion
-belongs in Share to community through the existing Community Bulletin
-posting/review policy. If admin-only, seek administrator approval or
+belongs in the existing Community Bulletin directly under its normal
+posting/review policy; no Share to community surface exists or is authorised. If admin-only, seek administrator approval or
 official announcement on the member's behalf. Keep external Social
 Media Bridge and consented event notifications separate. No new
 community publication permissions.
@@ -652,6 +653,25 @@ booking confirmation from optional reminders/WhatsApp consent), and
 test cancellation, rescheduling, permitted join window and actual
 start notification. Do not claim WhatsApp or phone acceptance without
 evidence. Preserve one released pilot position and zero deduction.
+
+### Founder clarification — no internal Share to community
+
+18 December 2026: the GSN Share control is the existing outward-facing
+public link/share journey, not a community broadcast. There is no
+independent internal Share to community mechanism. The founder corrects
+the earlier proposed shortcut and directs that none be invented or
+surfaced on Vault. Remove that conceptual button from the visual
+specification; retain external Share/Social Media Bridge and Keep me
+updated within their respective approved boundaries. To share an event
+or other legitimate announcement inside a community, open that
+community's normal existing Bulletin and use its ordinary post/review
+or administrator-assisted publication workflow, including the permitted
+public Vault/event link, poster and attachments. For genuine needs,
+use existing DemandBox within its established limits; it is not a
+promotional broadcast bypass. Standalone Ask Community is retired with
+historical records and reusable contextual discussion preserved. Test
+the existing internal Bulletin and external public link separately,
+with unchanged posting privileges and no duplicate engine.
 
 ### Completion and evidence
 
