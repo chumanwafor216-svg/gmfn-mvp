@@ -2215,10 +2215,10 @@ export default function VaultControlPage() {
                   Vault lessons
                 </div>
                 <h1 style={{ margin: "10px 0 0", color: "#FFFFFF", fontSize: 28, lineHeight: 1.08, fontWeight: 950, textShadow: "0 2px 18px rgba(0,0,0,0.28)" }}>
-                  {shopName}
+                  Practical Skills &amp; Business Lessons
                 </h1>
                 <div style={{ marginTop: 8, color: "#E8F1FA", fontSize: 14, lineHeight: 1.45, fontWeight: 760 }}>
-                  Publish focused educational lessons, live teaching and protected learning materials.
+                  Step-by-step, real production, service and business lessons, with tools, materials and market guidance.
                 </div>
                 <PrivateVaultEverydayItems compact eager style={{ marginTop: 12 }} />
                 <div

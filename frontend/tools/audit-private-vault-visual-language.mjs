@@ -30,8 +30,8 @@ function assertNotContains(fileKey, pattern, message) {
 
 assertContains(
   "vaultControl",
-  /Publish focused educational lessons, live teaching and protected learning materials\.[\s\S]*?<PrivateVaultEverydayItems[\s\S]*?Focused educational lessons/,
-  "Vault Control must explain the educational purpose and show the shared strip"
+  /Step-by-step, real production, service and business lessons, with tools, materials and market guidance\.[\s\S]*?<PrivateVaultEverydayItems[\s\S]*?Focused educational lessons/,
+  "Vault Control must use the approved practical-learning wording and show the shared strip"
 );
 assertContains(
   "shopGallery",

@@ -5771,7 +5771,7 @@ export default function ShopGalleryPage() {
   const spotlightScreenHeight = spotlightImmersiveOpen
     ? "100dvh"
     : isCompact
-    ? "clamp(320px, 48svh, 420px)"
+    ? "clamp(510px, 64svh, 620px)"
     : "clamp(500px, 64vh, 680px)";
   const spotlightAdvertiserLabel = firstMeaningful(
     miniSpotlight?.sourceShopName,
@@ -11617,6 +11617,56 @@ export default function ShopGalleryPage() {
                   label={publicShopTickerVoice.label}
                 />
               ) : null}
+            </div>
+          ) : null}
+
+          {!focusedBlockLinkActive ? (
+            <div
+              data-public-shop-demand-entry="true"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 10,
+                marginTop: isCompact ? 8 : 12,
+                marginBottom: isCompact ? 10 : 14,
+                padding: isCompact ? "9px 10px" : "11px 12px",
+                borderRadius: 14,
+                border: "1px solid rgba(11,45,74,0.14)",
+                background: "linear-gradient(135deg, #F7FBFF 0%, #EDF5FF 100%)",
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ color: "#07172C", fontSize: isCompact ? 12 : 13, fontWeight: 950 }}>
+                  Need something else?
+                </div>
+                <div style={{ marginTop: 2, color: "#617085", fontSize: isCompact ? 10.5 : 12, fontWeight: 700 }}>
+                  Ask eligible GSN merchants through DemandBox.
+                </div>
+              </div>
+              <PrimaryButton
+                type="button"
+                onClick={() => {
+                  const shopId = positiveNumber(effectiveShop?.id);
+                  navigate(`/discover?source=shop-diary${shopId ? `&shop_id=${shopId}` : ""}`);
+                }}
+                stableHeight={isCompact ? 40 : 44}
+                minWidth={0}
+                debugId="shop-gallery.shop-diary.what-do-you-need"
+                aria-label="What do you need?"
+                style={{
+                  flexShrink: 0,
+                  minWidth: isCompact ? 142 : 166,
+                  padding: "7px 12px",
+                  borderRadius: 999,
+                  fontSize: isCompact ? 11.5 : 13,
+                  whiteSpace: "nowrap",
+                  background: "linear-gradient(180deg, #0C5E9C 0%, #073B68 100%)",
+                  border: "1px solid rgba(7,59,104,0.78)",
+                }}
+              >
+                What do you need?
+              </PrimaryButton>
             </div>
           ) : null}
 

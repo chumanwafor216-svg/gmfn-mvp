@@ -80,6 +80,9 @@ if (!publicDiarySection || !publicDiarySection.includes("data-public-shop-produc
 }
 assertNotContains(files.gallery, "featuredDiaryEntry.evidence_label", "Public Shop diary must not expose owner/evidence labels in visitor copy.");
 assertNotContains(files.gallery, "evidence_boundary ||", "Public Shop diary must not expose evidence boundary paragraphs in visitor copy.");
+assertContains(files.gallery, 'data-public-shop-demand-entry="true"', "Shop Diary must expose a separate entry point into the existing public DemandBox journey.");
+assertContains(files.gallery, "What do you need?", "Shop Diary DemandBox entry must use the founder-approved customer wording.");
+assertContains(files.gallery, "/discover?source=shop-diary", "Shop Diary DemandBox entry must open the existing public merchant-discovery journey without merging surfaces.");
 
 if (findings.length) {
   console.error("Shop Diary Phase 2 audit failed:");
