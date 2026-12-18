@@ -551,6 +551,61 @@ meeting lifecycle; test direct publication, admin-review path, denied
 posting, non-member access and actual interest and booking responses
 with independent phones before claiming delivery.
 
+### Founder clarification — Ask Community interaction reference and lesson-level actions
+
+18 December 2026: the established Ask Community interaction experience
+is the reference to recover/retrofit for Vault's public shared discussion
+and comments, not a competing creator advertising or mass announcement
+channel. Investigate its actual implementation, supported responses,
+attachment and moderation controls before reuse; preserve its original
+community purpose outside Vault. Connect/reuse the existing Vault
+contextual discussion records and suitable Ask Community UI/interaction
+patterns rather than create a third discussion engine, move all community
+messages into Vault or grant community-wide permissions. Lesson Preview
+comments are scoped to the published lesson, live comments to the event,
+and protected lesson discussion to the entitled context; private Ask
+Creator/General Chat remains separate. Do not mix private conversations
+or leak protected full-content information into public comments. Allow
+appropriate authenticated/verified guest interaction only as supported;
+respect moderation, rate limits, consent and anti-abuse controls.
+
+Every individual published lesson/preview when focused displays its own
+attached Like, Comment, Share and Buy now controls, consistent with the
+existing media focus behaviour; the controls remain visibly associated
+with that specific displayed lesson, not standalone giant controls or
+the entire folder. Free reactions remain free, Share shares the
+public approved lesson/preview link or a permitted purchased-access
+route (never the private full original), and Buy now follows the
+creator-selected independent direct conversation or GSN-managed
+eligible quote/checkout route. For unavailable full content use Request
+full lesson; for free or already entitled content expose the appropriate
+Watch action, do not prompt a redundant charge. Preserve media
+focus/full-screen playback, return to the collection, accessible
+controls and accurate per-lesson response records. Moderator/creator
+controls remain owner/authorised-role gated.
+
+For creator promotion use a single Share to community action from
+the existing event, selecting entitled communities and previewing the
+posted material. The relevant Community Bulletin posting setting is
+authoritative: when members are allowed to announce, use direct
+approved publication; when only administrators may announce, use
+existing submission/review if supported or liaise with the community's
+administrator to submit/author the official announcement on the
+member's behalf. Do not bypass or silently change administrator-only
+policy, create another community announcement stream, or use Ask
+Community as an alternate advertising blast. The same event, poster,
+date/time, public Vault link, permitted attachments and genuine
+interest/booking records remain connected. External social sharing
+and opted-in notifications are separate authorised distribution rails.
+
+Acceptance: open one public teaser from the collection, verify the
+focused media-associated Like/Comment/Share/Buy now or valid alternative,
+correct per-lesson discussion and transaction context, no owner controls
+or protected content leak, and return to the collection; verify admin-only
+and member-publish community settings and actual legitimate announcement
+delivery. Exact Ask Community reuse compatibility remains to be verified,
+not a claim of a deployed retrofit.
+
 ### Completion and evidence
 
 Reuse approved source, history, contextual adapters and existing engines before
