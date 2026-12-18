@@ -107,6 +107,52 @@ failed. The following is the required closure scope, not a claim of operation.
    catalogue, quotes and supported acquisition/history functionality; do not
    invent a wallet, currency conversion, or acquisition provider.
 
+### Upcoming-session discovery, reservation and commercial continuation
+
+Founder refinement, 2026-12-18: an upcoming notice is an invitation, not a calendar
+page. Before the scheduled start, its primary customer action is **Book a place**
+rather than an ambiguous Join button. Reuse the creator meeting record and
+existing meeting-interest/attendance/notification infrastructure through a scoped
+Vault visitor adapter if required. The existing Vault meeting create/list routes
+are owner-scoped and the community meeting interest route is member-scoped;
+neither alone proves that a public visitor can reserve a creator session. Do not
+grant community membership or administrator privileges by booking. Publish only
+creator-approved event metadata. Keep a single confirmed reservation per eligible
+participant/event; retries must not produce duplicate bookings or reminders.
+Where capacity is configured, enforce availability server-side; do not advertise
+unlimited capacity or fabricate confirmed bookings.
+
+Show confirmation only after a successful reservation: session title, confirmed
+date/time and time zone, booking status, where to return, and reminder preference.
+Use an authenticated account or the existing supported verified guest continuity
+where applicable; do not invent or disclose contact details. Reuse existing
+consented in-app notification/reminder rails now, preserving the contextual
+connection for WhatsApp Bridge when that deferred package is operational.
+An example reminder schedule is confirmation immediately, 24 hours before,
+one hour before and shortly before start; use sensible configured times,
+deduplicate, respect consent/opt-out, and update or cancel reminders when the
+session changes. Do not claim WhatsApp delivery or automatic external
+broadcasting before it actually works. Before start, a confirmed booking shows
+`You're booked` and its joining instructions; at the permitted joining window,
+surface `Join now` only to an eligible participant. Handle cancelled,
+rescheduled, full and ended events clearly.
+
+A session can optionally reference an existing merchant product, service, order
+or supporting resource. A creator cooking live might invite visitors to reserve
+a plate or purchase the advertised product; a teaching session might offer
+relevant materials. Surface contextual `Buy now` / `Reserve` / `Request quote`
+actions according to the existing offer type through the established protected
+sales, order, agreement and customer-rights paths. Booking attendance must not
+silently create a separate product order or payment; product purchase must not
+silently create a booking. Show the merchant's authorised offer, availability,
+price and terms; any proposed early-booking discount or paid admission uses
+existing versioned pricing/payment/entitlement controls when separately
+approved, not invented tariffs, discounts, live charging or a new payment
+engine. Test appropriate non-financial or isolated practice journeys now and
+retain the separately authorised controlled financial test. Attach the same
+permitted commercial continuation and resources before/during/after the session
+without exposing restricted media or meeting links.
+
 ### Completion and evidence
 
 Reuse approved source, history, contextual adapters and existing engines before
