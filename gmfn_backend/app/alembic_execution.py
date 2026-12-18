@@ -278,7 +278,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
     except Exception as exc:
         raise _preflight_failure("Alembic version state cannot be read") from exc
 
-    if current_versions != (expected_current,):
+    if current_versions not in ((expected_current,), (expected_head,)):
         raise _preflight_failure("unexpected current Alembic revision")
 
     heads = tuple(script_directory.get_heads())
@@ -314,7 +314,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
         "database": expected_database,
         "current_user": expected_role,
         "owner_role": owner_role,
-        "current_revision": expected_current,
+        "current_revision": current_versions[0],
         "pending_revision": expected_head,
     }
 

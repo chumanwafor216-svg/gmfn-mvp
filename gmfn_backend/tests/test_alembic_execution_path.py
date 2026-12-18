@@ -226,8 +226,9 @@ class _FakeConnection:
 
     dialect = _Dialect()
 
-    def __init__(self):
+    def __init__(self, current_revision="20261212_message_response_reactions"):
         self.session_commands = []
+        self.current_revision = current_revision
 
     def execute(self, statement, params=None):
         sql = str(statement)
@@ -260,7 +261,7 @@ class _FakeConnection:
         if "has_table_privilege" in sql:
             return _FakeResult(scalar=True)
         if "FROM public.alembic_version" in sql:
-            return _FakeResult(values=["20261212_message_response_reactions"])
+            return _FakeResult(values=[self.current_revision])
         if "SELECT current_user" in sql:
             return _FakeResult(scalar="gsn_taxonomy_owner")
         raise AssertionError(f"unexpected verification query: {sql}")
@@ -301,6 +302,16 @@ def test_required_preflight_checks_identity_grants_and_pending_revision(monkeypa
         'SET ROLE "gsn_taxonomy_owner"',
         "RESET ROLE",
     ]
+
+
+def test_preflight_accepts_already_applied_head(monkeypatch):
+    monkeypatch.setenv("GSN_MIGRATION_EXPECTED_CURRENT_REVISION", "20261212_message_response_reactions")
+    monkeypatch.setenv("GSN_MIGRATION_EXPECTED_HEAD", "20261214_asp01_sources")
+    connection = _FakeConnection(current_revision="20261214_asp01_sources")
+
+    result = verify_migration_preflight(connection, _FakeScriptDirectory())
+
+    assert result["current_revision"] == "20261214_asp01_sources"
 
 
 def test_pending_migration_revisions_includes_owner_migrations_before_final_head():
