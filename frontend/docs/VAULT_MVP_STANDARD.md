@@ -305,6 +305,85 @@ until existing purchase, access, fulfilment, failure, refund and ledger
 reconciliation are verified end to end in a separately approved bounded
 test. No new independent wallet, payment, commerce or entitlement engine.
 
+### Founder commercial refinement — two creator arrangements and cost recovery
+
+18 December 2026: the founder agrees an initial 70% creator / 30% GSN
+sharing formula after infrastructure cost recovery, with the ability to
+revise it prospectively. Offer creators a transparent choice rather than
+an indefinite subsidy. The following design is for controlled economic
+validation, not activation of payments, cash settlement, storage-plan
+expansion or a change to the existing 30-day zero-charge pilot.
+
+A. Independent Creator: pay an explicitly quoted hosting/service fee for
+an agreed duration, storage/usage allowance and additional services, and
+manage their own direct commercial arrangements under those terms. Do not
+promise unlimited storage or imply that paid hosting confers free access to
+other GSN services. Do not impose the revenue-sharing baseline or 70:30
+fee on those independent direct sales merely because hosting has been
+purchased. Existing separately agreed transaction services retain their
+own terms.
+
+B. GSN Creator Partner: no upfront standard hosting fee within a strictly
+bounded, published preview/marketing allowance. Publish short previews
+(typically 1–2 minutes), posters, permitted notices, upcoming sessions
+and lesson offers on the Vault bulletin. Prefer purchases and protected
+delivery through GSN; no direct customer-to-creator payment is needed for
+the GSN-managed offer. Recover the creator's disclosed fair share of
+eligible baseline infrastructure costs for the defined period first;
+split the remaining eligible proceeds 70% creator / 30% GSN.
+The baseline amount, allocation method, cost basis, period, caps,
+refund/reversal policy and permitted payout mechanism are not yet
+approved. A baseline must reflect actual attributable or fairly allocated
+storage, hosting, processing, notification and support costs, not charge
+each creator the whole shared platform bill. Do not double recover costs,
+reset the baseline mid-period, change a confirmed quote retroactively,
+or imply unlimited zero-cost hosting. Define eligible cleared proceeds
+and transaction-specific deductions transparently before calculation;
+do not double count the same costs in both deductions and baseline.
+For illustration only, with 100 PC eligible proceeds and 20 PC baseline,
+20 is recovered first; the remaining 80 yields 56 creator and 24 GSN,
+giving GSN 44 total. This illustration is not an approved 20 PC baseline,
+a real credit valuation or an entitlement to convert spend-only PC into
+cash. Record recovered baseline, creator earnings payable, GSN share,
+refunds and reconciliation in the existing governed ledger. Keep practice
+credits distinct. The zero-creator-earnings period below baseline is a
+commercial risk; test affordability, retention and conversion before
+fixing the baseline, and disclose it before a creator accepts terms.
+
+For the partner path, the creator keeps the original until a paid sale
+is commercially viable. A prepared private master may be accepted
+before sale only within a bounded, configured size/time/storage quota
+and short retention window, with expiration notice; the public preview
+must remain distinct. The lowest-cost alternative is a request-for-full-
+lesson/reservation without debiting credits while the master is not
+available: notify the creator, accept the privately uploaded master
+through the existing protected media pipeline, validate delivery
+readiness and only then show the customer a confirmed purchase quote.
+Where the master is already ready, allow immediate confirmed purchase
+and grant the purchased viewing/download entitlement. An unfulfilled
+order must never be marked delivered; a separately authorised
+paid-before-fulfilment variant needs explicit delivery deadline, refund
+and safeguarding controls. Do not allow indefinite unsold full-master
+storage, erase purchased rights without an entitlement-preserving
+delivery/recovery plan, or publish private media as a teaser. Keep
+existing upload bounds until any higher duration/size/retention is
+separately approved. Expiring an unsold master is not deleting the
+creator's preview or original; send notice and allow lawful reupload
+within limits. Agree purchased access duration and download rights up
+front, including withdrawal/replacement and refunds.
+
+Reduce off-platform leakage through clearly differentiated creator terms
+and a genuinely convenient in-platform purchase, payment evidence,
+protected delivery, customer access, refunds and earnings record; do
+not claim that technical controls eliminate private transactions or
+copying. Do not obstruct ordinary merchant contact or introduce
+surveillance. A creator can change arrangement prospectively without
+evading accrued obligations or extinguishing purchased rights. Use
+existing GSN access, order, quote, entitlement and ledger machinery;
+no duplicate payment engine, new wallet or arbitrary charges. Validate
+both arrangements and creator/customer incentives before approving the
+commercial rollout.
+
 ### Completion and evidence
 
 Reuse approved source, history, contextual adapters and existing engines before
