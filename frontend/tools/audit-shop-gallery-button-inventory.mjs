@@ -30,12 +30,12 @@ const shopDiaryVisualSmokeSource = readFileSync(
 const findings = [];
 
 const expectedPageSourceActions = {
-  PrimaryButton: 13,
+  PrimaryButton: 14,
   SecondaryButton: 36,
   StableCtaLink: 10,
-  total: 59,
+  total: 60,
 };
-const expectedExistingWorkflowPlusShortcuts = 3;
+const expectedExistingWorkflowPlusShortcuts = 4;
 const expectedNativeFieldCount = 3;
 const expectedSignedInShortcutCount = 8;
 const expectedInstallPromptActions = 0;

@@ -23,10 +23,10 @@ const usages = pageSources.flatMap(({ file, text }) =>
   [...text.matchAll(/<ExistingWorkflowPlusLink\b/g)].map(() => file)
 );
 
-assert(usages.length === 2, `Expected two existing workflow shortcuts; found ${usages.length}.`);
+assert(usages.length === 5, `Expected five existing workflow shortcuts; found ${usages.length}.`);
 assert(
-  usages.filter((file) => file.endsWith("ShopGalleryPage.tsx")).length === 1,
-  "Public Shop must expose only the existing Private Vault shortcut; Shop Diary management stays on its existing route."
+  usages.filter((file) => file.endsWith("ShopGalleryPage.tsx")).length === 4,
+  "Public Shop must retain the approved Spotlight, Vault, Shop Diary and focused-product owner shortcuts."
 );
 assert(
   usages.filter((file) => file.endsWith("MarketplacePage.tsx")).length === 1,
@@ -47,17 +47,18 @@ assert(
 );
 assert(
   /const ownerShopDiaryPath = routeWithCommunity\([\s\S]*?APP_ROUTES\.SHOP_ME[\s\S]*?#shop-assets-diary/.test(shop) &&
-    /to=\{ownerShopDiaryPath\}[\s\S]*?debugId="shop-gallery\.merchant-introduction\.manage"/.test(shop),
+    /to=\{ownerShopDiaryPath\}[\s\S]*?debugId="shop-gallery\.products-services\.manage"/.test(shop),
   "Shop Diary management must retain the existing community-aware owner workflow inside the integrated update component."
+);
+assert(
+  /const showBlockPlacementAction = signedInOwnsShop && !shopLoadFailed;/.test(shop) &&
+    /showBlockPlacementAction \? \([\s\S]*?shortcut="shop-product"/.test(shop),
+  "Focused-product management must remain owner-gated and use the existing product workflow."
 );
 assert(
   /const showProductContactAction = !shopLoadFailed;/.test(shop) &&
     /openShopProductPurchase\(product\)/.test(shop),
   "Owners and visitors must share the public Shop now presentation while the purchase handler remains the protected action boundary."
-);
-assert(
-  !/owner-manage|shortcut="shop-product"/.test(shop),
-  "Public Shop product cards must not expose an ambiguous owner product-management plus."
 );
 assert(
   /ExistingWorkflowPlusLink/.test(marketplace) && /shortcut="demand-box"/.test(marketplace),

@@ -1205,7 +1205,7 @@ async function testOwnerEmptyShopSpaces(browser, baseUrl) {
     waitUntil: 'domcontentloaded',
     timeout: 60_000,
   });
-  await eightItemOwner.page.getByRole('button', { name: 'Show 3 more', exact: true }).waitFor({
+  await eightItemOwner.page.getByRole('button', { name: 'Show 2 more', exact: true }).waitFor({
     state: 'visible',
     timeout: 20_000,
   });
@@ -1214,9 +1214,9 @@ async function testOwnerEmptyShopSpaces(browser, baseUrl) {
     throw new Error('Eight-item owner shop exposed its ninth-space plus before Show more.');
   }
   if (await eightItemOwner.page.locator('[id^="shop-block-"]').count() !== 6) {
-    throw new Error('Eight-item owner shop did not keep later products behind Show 3 more.');
+    throw new Error('Eight-item owner shop did not keep later products behind Show 2 more.');
   }
-  await eightItemOwner.page.getByRole('button', { name: 'Show 3 more', exact: true }).click();
+  await eightItemOwner.page.getByRole('button', { name: 'Show 2 more', exact: true }).click();
   await eightItemOwner.page.locator('#shop-block-8').waitFor({
     state: 'visible',
     timeout: 20_000,
@@ -1246,7 +1246,7 @@ async function testOwnerEmptyShopSpaces(browser, baseUrl) {
     waitUntil: 'domcontentloaded',
     timeout: 60_000,
   });
-  await earlyGapOwner.page.getByRole('button', { name: 'Show 2 more', exact: true }).waitFor({
+  await earlyGapOwner.page.getByRole('button', { name: 'Show 1 more', exact: true }).waitFor({
     state: 'visible',
     timeout: 20_000,
   });
@@ -1263,7 +1263,7 @@ async function testOwnerEmptyShopSpaces(browser, baseUrl) {
   ) {
     throw new Error('An early owner gap did not reveal real products in sequence before Show more.');
   }
-  await earlyGapOwner.page.getByRole('button', { name: 'Show 2 more', exact: true }).click();
+  await earlyGapOwner.page.getByRole('button', { name: 'Show 1 more', exact: true }).click();
   await thirdSpace.waitFor({ state: 'visible', timeout: 20_000 });
   const thirdSpaceBox = await thirdSpace.boundingBox();
   const lastEarlyGapOwnerProductBox = await earlyGapOwner.page
@@ -2483,7 +2483,7 @@ try {
       'successful Post item reopens and focuses the exact numbered space with its Public Shop continuation',
     ] : progressiveOnly ? [
       'every shop normalizes to all twelve included product spaces',
-      'an eight-item owner sees the ninth-space plus only after Show 3 more',
+      'an eight-item owner sees the ninth-space plus only after Show 2 more',
       'an early empty owner space moves behind every real product instead of interrupting the shelf',
       'an eight-item visitor sees the ninth-space poster only after Show 2 more real products',
       'an early empty visitor space moves behind every real product instead of interrupting the shelf',
@@ -2495,7 +2495,7 @@ try {
       'visitor owner shortcuts hidden',
       'Public Shop includes all twelve spaces and advances the single owner/visitor next-space presentation',
       'an empty next-space card spans both columns while one product and its included next space form one paired row',
-      'an eight-item owner sees the ninth-space plus only after expanding Show 3 more, while a full shop exposes no thirteenth prompt',
+      'an eight-item owner sees the ninth-space plus only after expanding Show 2 more, while a full shop exposes no thirteenth prompt',
       'owner and visitor progressive cards follow every real product, while preserving the exact first-empty numbered space',
       'authenticated backend ownership restores the owner shelf when the route and stored identity labels differ',
       'the first owner shop-space plus reaches the exact existing add-item workflow without a business write',
