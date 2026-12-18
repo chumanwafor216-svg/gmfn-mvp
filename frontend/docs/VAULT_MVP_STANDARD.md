@@ -384,6 +384,59 @@ no duplicate payment engine, new wallet or arbitrary charges. Validate
 both arrangements and creator/customer incentives before approving the
 commercial rollout.
 
+### Creator culture, community-first acquisition and public sharing
+
+Founder clarification, 2026-12-18: creating useful practical content primarily
+promotes the creator's existing trade, skills, profession or enterprise.
+Educational monetisation, paid sessions, material sales and appreciation
+are additional opportunities, not a promise that every creator is paid
+for posting. A creator gains discoverability, credibility, enquiries,
+customers and relationships even before lesson revenue crosses the
+agreed infrastructure baseline. This supports the two creator arrangements
+and the initial 70% creator / 30% GSN share after baseline recovery;
+the earlier commercial risk of zero creator earnings before the baseline
+is still measurable, but must not be treated as the sole determinant of
+creator value or continued participation. Preserve bounded preview hosting,
+full-media retention and purchaser rights; no new global subsidy or
+payment activation by implication.
+
+Encourage professionally useful, clear, original or licensed, practical
+evidence-backed content: demonstrate real methods, relevant materials,
+quality and safety, realistic economics and useful commercial continuation.
+Quality should be judged by accuracy, relevance, useful demonstrations and
+verified learner/customer outcomes, not artificial popularity, equipment
+cost or posting frequency. Maintain accessible entry for capable creators
+without professional production equipment. Do not promise a quality-based
+cash reward or change revenue sharing without explicit approval.
+
+Community-first creator sharing can attract external visitors who may
+become demand submitters, customers, returning participants or eventual
+eligible recipients of relevant GSN advertising. Measure real link opens,
+eligible engagement, creator enquiries, conversion to genuine customers,
+repeat activity, attributed revenue and cost per acquired/retained customer;
+do not equate views, registrations or raw audience size with paid customers,
+assume zero CAC, or monetise visitor contact information. Preserve consent,
+privacy and transparent advertising choices. Track these measures using
+existing evidence/analytics contracts where available rather than build
+a speculative tracking engine.
+
+Restore and actually test the established public merchant Share journey
+with an independent browser/phone visitor: the public link retains
+the selected merchant/context, opens without compulsory app installation
+for public content, exposes Products & Services, Spotlight and permitted
+Vault previews/notice, Keep me updated, and the contextual What do you need?
+action. The latter routes only to the selected merchant via the existing
+merchant-directed DemandBox journey. The visitor does not need owner
+privileges and must not receive protected originals, private metadata or
+access tokens merely by opening a whole-shop link. If app deep links are
+already supported, verify they retain the relevant shop or content
+destination, including the browser fallback; do not claim installed-app
+handoff without live proof. Existing manual sharing and independently
+authorised channels remain separate from deferred general automated
+Social Media Bridge work. Verify actual phone experience and genuine
+merchant receipt; do not treat an existing route or green test alone as
+proof of the surfaced journey.
+
 ### Completion and evidence
 
 Reuse approved source, history, contextual adapters and existing engines before
