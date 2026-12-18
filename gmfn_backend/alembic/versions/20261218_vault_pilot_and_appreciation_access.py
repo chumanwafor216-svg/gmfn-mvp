@@ -88,7 +88,7 @@ def _configure_scoped_pilot(bind) -> None:
                 created_at
             )
             SELECT
-                :service_code,
+                CAST(:service_code AS VARCHAR(96)),
                 'Vault video position',
                 'global',
                 1,
@@ -105,7 +105,7 @@ def _configure_scoped_pilot(bind) -> None:
             WHERE NOT EXISTS (
                 SELECT 1
                 FROM pipeline_credit_service_versions
-                WHERE service_code = :service_code
+                WHERE service_code = CAST(:service_code AS VARCHAR(96))
                   AND region_code = 'global'
                   AND status = 'active'
             )
