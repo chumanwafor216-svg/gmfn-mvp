@@ -606,6 +606,53 @@ and member-publish community settings and actual legitimate announcement
 delivery. Exact Ask Community reuse compatibility remains to be verified,
 not a claim of a deployed retrofit.
 
+### Founder superseding decision — retire standalone Ask Community
+
+18 December 2026: supersedes the earlier statement that standalone
+Ask Community should retain its original public entry. The founder
+directs retirement of the standalone Ask Community surface from the
+Community Home/Bulletin and any equivalent standalone advertising/question
+entry, because it duplicates normal DemandBox and governed announcements
+and could be used to bypass administrator-only posting. Recover and
+reuse its suitable interaction, comment, response and moderation
+capabilities as contextual Comment controls for Vault lessons and live
+sessions, and other explicitly approved contextual discussion surfaces.
+Before removing controls, inventory actual entry points, dependencies,
+permissions and existing records; preserve historical messages, rights,
+needed shared APIs and existing authorised discussion functions. Remove
+standalone creation/navigation and enforce retirement at the relevant
+server entry boundary if necessary without breaking the reused component
+or shared APIs. Do not destructively delete existing discussions or
+unrelated features. Do not create a duplicate comment engine. Verify
+that retired standalone entry cannot be used as a promotional bypass.
+
+Legitimate general needs/requests belong in the existing DemandBox
+with applicable audience, merchant context, membership, rate/usage
+limits and consent protections; do not reinterpret DemandBox as an
+unrestricted advertising channel. In a specific merchant shop,
+What do you need? remains direct General Chat with the identified
+merchant per the later founder instruction. Creator event promotion
+belongs in Share to community through the existing Community Bulletin
+posting/review policy. If admin-only, seek administrator approval or
+official announcement on the member's behalf. Keep external Social
+Media Bridge and consented event notifications separate. No new
+community publication permissions.
+
+The subsequently reported release `3768d8fd551d605cd944f3e52e63f8b74c354c72`
+contains the focused existing Vault meeting booking/join-window changes;
+GitHub main, CI, preflight and deployment workflow success were checked.
+It is not proof of the full cumulative protocol or authenticated R2
+positive playback. Reconcile public discovery/preview, owner shortcuts,
+lesson-level actions, direct merchant chat, retirement of standalone
+Ask Community, community promotion, financial and notification controls
+against the exact current production source. The focused booking
+implementation currently submits reminderOptIn true from its booking
+handler; surface a meaningful reminder preference (separate ordinary
+booking confirmation from optional reminders/WhatsApp consent), and
+test cancellation, rescheduling, permitted join window and actual
+start notification. Do not claim WhatsApp or phone acceptance without
+evidence. Preserve one released pilot position and zero deduction.
+
 ### Completion and evidence
 
 Reuse approved source, history, contextual adapters and existing engines before
