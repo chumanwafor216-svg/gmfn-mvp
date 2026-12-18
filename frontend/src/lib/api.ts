@@ -7164,6 +7164,44 @@ export async function getPublicMarketplaceShopByGmfnId(
   );
 }
 
+export type PublicVaultPreviewLesson = {
+  id: number;
+  block_id: number;
+  slot_number: number;
+  title: string;
+  description?: string | null;
+  cover_url?: string | null;
+  preview_video_url?: string | null;
+  full_lesson_available: boolean;
+  access_mode: "public_preview";
+  created_at?: string | null;
+};
+
+export type PublicVaultPreview = {
+  lessons: PublicVaultPreviewLesson[];
+  upcoming_session: {
+    meeting_id?: string | null;
+    title: string;
+    purpose?: string | null;
+    scheduled_at?: string | null;
+    status?: string | null;
+  } | null;
+  public_projection?: string;
+  protected_media_exposed?: boolean;
+};
+
+export async function getPublicVaultPreview(
+  gmfnId: string,
+  params?: { clan_id?: number | null }
+): Promise<PublicVaultPreview> {
+  return httpJson(
+    `/marketplace/public/shop/${encodeURIComponent(String(gmfnId))}/vault-preview${buildQuery({
+      clan_id: params?.clan_id ?? undefined,
+    })}`,
+    "GET"
+  );
+}
+
 export async function listSavedMarketplaceProducts(): Promise<any> {
   return httpJson(
     "/marketplace/products/saved",

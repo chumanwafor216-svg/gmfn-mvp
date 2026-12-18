@@ -84,11 +84,9 @@ assertNotContains(files.gallery, "evidence_boundary ||", "Public Shop diary must
 assertContains(files.gallery, 'data-public-shop-demand-entry="true"', "Shop Diary must expose a separate entry point into the existing public DemandBox journey.");
 assertContains(files.gallery, "What do you need?", "Shop Diary DemandBox entry must use the founder-approved customer wording.");
 assertContains(files.gallery, "Find something you need.", "Products & Services must surface the customer-facing discovery wording.");
-assertContains(files.gallery, "/discover?source=shop-diary", "Shop Diary DemandBox entry must open the existing public merchant-discovery journey without merging surfaces.");
-assertContains(files.gallery, "shop_id=${shopId}", "Shop Diary DemandBox entry must preserve the opened merchant identity in its destination.");
-assertContains(files.gallery, "source=shop-diary", "Shop Diary DemandBox entry must preserve its source context.");
-assertContains(files.discovery, "Can't find it? I can help.", "The merchant-directed demand journey must explain its fallback purpose to customers.");
-assertContains(files.discovery, "shop_id: shopId", "The discovery demand payload must preserve the opened merchant identity.");
+assertContains(files.gallery, "Open a private General Chat with this merchant.", "Shop Diary must explain that the merchant-directed entry opens private General Chat.");
+assertContains(files.gallery, "APP_ROUTES.CHAT", "Shop Diary merchant-directed entry must use the existing General Chat route.");
+assertContains(files.gallery, "member_gmfn_id: ownerGmfnId", "Shop Diary merchant-directed entry must preserve the selected merchant identity.");
 
 if (findings.length) {
   console.error("Shop Diary Phase 2 audit failed:");

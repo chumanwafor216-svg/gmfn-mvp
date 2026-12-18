@@ -228,7 +228,7 @@ const expectedActionOrder = [
   "shop-gallery.spotlight-product.share",
   "shop-gallery.spotlight-product.similar",
   "shop-gallery.vault.owner-shortcut",
-  "shop-gallery.ask-vault-access",
+  "shop-gallery.open-vault-preview",
   "shop-gallery.copy-vault-request-link",
   "shop-gallery.reconnect-owner-shop",
   "shop-gallery.sign-in-reconnect-shop",

@@ -35,8 +35,28 @@ assertContains(
 );
 assertContains(
   "shopGallery",
-  /<PrivateVaultEverydayItems[\s\S]*?Vault learning[\s\S]*?Protected learning for authorised participants\.[\s\S]*?Learn, explore and discover something valuable[\s\S]*?Focused production, service and business lessons[\s\S]*?Learning information centre[\s\S]*?Open Vault[\s\S]*?Copy access request[\s\S]*?Secure[\s\S]*?Organised[\s\S]*?Traceable/,
-  "Public Shop must use the approved educational Vault presentation while retaining protected access and trust controls"
+  /Vault learning[\s\S]*?Protected learning for authorised participants\./,
+  "Public Shop must retain the Vault learning heading and protected-learning explanation"
+);
+assertContains(
+  "shopGallery",
+  /Learn, explore and discover something valuable[\s\S]*?Focused production, service and business lessons[\s\S]*?data-vault-information-centre="true"/,
+  "Public Shop must use the approved practical-learning presentation and authoritative information-centre marker"
+);
+assertContains(
+  "shopGallery",
+  /debugId="shop-gallery\.open-vault-preview"[\s\S]*?Copy access request/,
+  "Public Shop must retain the public Vault preview and protected access-request controls"
+);
+assertContains(
+  "shopGallery",
+  /Secure[\s\S]*?Organised[\s\S]*?Traceable/,
+  "Public Shop Vault presentation must retain its trust controls"
+);
+assertNotContains(
+  "shopGallery",
+  /<PrivateVaultEverydayItems[\s\S]*?PUBLIC_SHOP_VAULT_ANCHOR/,
+  "Public Shop must not restore the removed decorative Vault billboard"
 );
 assertNotContains(
   "vaultControl",

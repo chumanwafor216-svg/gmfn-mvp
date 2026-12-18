@@ -4,7 +4,6 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import GSNBrandMark from "../components/GSNBrandMark";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import { AudioWaveSignal } from "../components/AudioWavePlayer";
-import PrivateVaultEverydayItems from "../components/PrivateVaultEverydayItems";
 
 import { GsnRealisticIcon, type Gsn3DIconKey } from "../components/GsnRealisticIcon";
 import PublicShopPhotoHero from "../components/shop/PublicShopPhotoHero";
@@ -37,6 +36,7 @@ import {
   logout,
   getMe,
   getPublicMarketplaceShopByGmfnId,
+  getPublicVaultPreview,
   saveMarketplaceProduct,
   unsaveMarketplaceProduct,
   listSavedMarketplaceProducts,
@@ -49,6 +49,7 @@ import {
   unlikeSpotlightAdvert,
   getPublicShopDiaryEntries,
   type ShopDiaryEntryRecord,
+  type PublicVaultPreview,
   getSelectedClanId,
   getStoredGmfnId,
   getMySettings,
@@ -2331,6 +2332,7 @@ export default function ShopGalleryPage() {
   >(null);
   const [spotlightImmersiveOpen, setSpotlightImmersiveOpen] = useState(false);
   const [shopDiaryEntries, setShopDiaryEntries] = useState<ShopDiaryEntryRecord[]>([]);
+  const [publicVaultPreview, setPublicVaultPreview] = useState<PublicVaultPreview | null>(null);
   const [openProductId, setOpenProductId] = useState<number | null>(null);
   const productFocusScrollTopRef = useRef<number | null>(null);
   const [focusedProductMediaIndex, setFocusedProductMediaIndex] = useState(0);
@@ -2649,7 +2651,8 @@ export default function ShopGalleryPage() {
       cleanedGmfnId: string,
       viewerSpotlightRows?: any[] | null,
       publicDiaryRows?: ShopDiaryEntryRecord[] | null,
-      ownerInspection?: OwnerSpotlightInspection | null
+      ownerInspection?: OwnerSpotlightInspection | null,
+      publicVaultPreviewResult?: PublicVaultPreview | null
     ) {
       const normalizedShop = normalizeShop(
         publicShopRes?.item || publicShopRes,
@@ -2836,6 +2839,7 @@ export default function ShopGalleryPage() {
           ? publicShopRes.shop_diary_entries
           : []
       );
+      setPublicVaultPreview(publicVaultPreviewResult || null);
       setBroadcast(relevantBroadcast);
       setOwnerSpotlightInspection(
         ownerSpotlightInspectionMode ? ownerInspection || null : null
@@ -2875,6 +2879,22 @@ export default function ShopGalleryPage() {
       });
 
       return publicShopRes;
+    }
+
+    async function loadPublicVaultPreview(
+      cleanedGmfnId: string,
+      publicShopRes: any,
+      options: { useCommunityScope?: boolean } = {}
+    ): Promise<PublicVaultPreview | null> {
+      const previewGmfnId = firstMeaningful(publicShopRes?.gmfn_id, cleanedGmfnId);
+      if (!previewGmfnId) return null;
+      const useCommunityScope = options.useCommunityScope !== false;
+      const scopedClanId = useCommunityScope
+        ? positiveNumber(publicShopRes?.clan_id || routeClanId)
+        : 0;
+      return getPublicVaultPreview(previewGmfnId, {
+        clan_id: scopedClanId > 0 ? scopedClanId : undefined,
+      }).catch(() => null);
     }
 
     async function loadPublicShopDiaryRows(
@@ -3111,9 +3131,14 @@ export default function ShopGalleryPage() {
         let viewerSpotlightRows: any[] | null | undefined = null;
         let publicDiaryRows: ShopDiaryEntryRecord[] | null = null;
         let ownerInspection: OwnerSpotlightInspection | null = null;
+        let publicVaultPreviewResult: PublicVaultPreview | null = null;
 
         try {
           publicShopRes = await loadPublicShop(cleanedGmfnId);
+          publicVaultPreviewResult = await loadPublicVaultPreview(
+            cleanedGmfnId,
+            publicShopRes
+          );
           if (ownerSpotlightInspectionMode) {
             ownerInspection = await loadOwnerSpotlightInspection(publicShopRes);
           }
@@ -3132,6 +3157,11 @@ export default function ShopGalleryPage() {
               useCommunityScope: false,
             }).catch(() => null);
             if (publicShopRes) {
+              publicVaultPreviewResult = await loadPublicVaultPreview(
+                cleanedGmfnId,
+                publicShopRes,
+                { useCommunityScope: false }
+              );
               if (ownerSpotlightInspectionMode) {
                 ownerInspection = await loadOwnerSpotlightInspection(publicShopRes);
               }
@@ -3155,7 +3185,8 @@ export default function ShopGalleryPage() {
                 effectiveGmfnId,
                 viewerSpotlightRows,
                 publicDiaryRows,
-                ownerInspection
+                ownerInspection,
+                publicVaultPreviewResult
               );
               return;
             }
@@ -3185,6 +3216,10 @@ export default function ShopGalleryPage() {
           effectiveGmfnId = refreshedGmfnId;
           replacePublicShopAddress(refreshedGmfnId);
           publicShopRes = await loadPublicShop(effectiveGmfnId);
+          publicVaultPreviewResult = await loadPublicVaultPreview(
+            effectiveGmfnId,
+            publicShopRes
+          );
           if (ownerSpotlightInspectionMode) {
             ownerInspection = await loadOwnerSpotlightInspection(publicShopRes);
           }
@@ -3211,7 +3246,8 @@ export default function ShopGalleryPage() {
           effectiveGmfnId,
           viewerSpotlightRows,
           publicDiaryRows,
-          ownerInspection
+          ownerInspection,
+          publicVaultPreviewResult
         );
       } catch (err: any) {
         if (!alive || requestGeneration !== spotlightRefreshGenerationRef.current) return;
@@ -4280,22 +4316,8 @@ export default function ShopGalleryPage() {
       .slice();
   }, [shopDiaryEntries]);
   const featuredDiaryEntry = liveShopDiaryEntries[0] || null;
-  const publicVaultLearningEntries = useMemo(
-    () =>
-      liveShopDiaryEntries
-        .filter((entry) => Boolean(safeStr(entry.note) || entry.image_url || entry.video_url))
-        .slice(0, 3),
-    [liveShopDiaryEntries]
-  );
-  const publicVaultSeminarEntry = useMemo(
-    () =>
-      liveShopDiaryEntries.find((entry) =>
-        /event|seminar|workshop|teaching|training/i.test(
-          `${safeStr(entry.activity_type)} ${safeStr(entry.activity_label)} ${safeStr(entry.note)}`
-        )
-      ) || null,
-    [liveShopDiaryEntries]
-  );
+  const publicVaultLearningEntries = publicVaultPreview?.lessons || [];
+  const publicVaultSeminarEntry = publicVaultPreview?.upcoming_session || null;
   const latestPublicShopUpdateVoiceEntry = useMemo(() => {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
     return (
@@ -7357,6 +7379,17 @@ export default function ShopGalleryPage() {
       text: copied
         ? "Vault access request copied. Send it to the shop owner."
         : "Clipboard copy was blocked. Ask the shop owner for a private Vault access link.",
+    });
+  }
+
+  function openPublicVaultPreview() {
+    setShopDiaryEnvironment(2);
+    if (typeof window === "undefined") return;
+    window.requestAnimationFrame(() => {
+      document.getElementById(PUBLIC_SHOP_VAULT_ANCHOR)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
     });
   }
 
@@ -11327,37 +11360,20 @@ export default function ShopGalleryPage() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: isCompact
-                  ? "minmax(0, 1fr)"
-                  : "minmax(240px, 0.86fr) minmax(0, 1.14fr)",
+                gridTemplateColumns: "minmax(0, 1fr)",
                 gap: isCompact ? 10 : 16,
                 alignItems: "stretch",
               }}
             >
-              <div
-                style={{
-                  minHeight: isCompact ? 214 : 286,
-                  borderRadius: isCompact ? 16 : 20,
-                  display: "grid",
-                  placeItems: "center",
-                  overflow: "hidden",
-                  background:
-                    "radial-gradient(circle at 50% 40%, rgba(41,135,255,0.20) 0%, rgba(10,37,67,0.96) 68%), linear-gradient(145deg, #071A2D 0%, #0B3155 100%)",
-                  border: "1px solid rgba(13,95,168,0.26)",
-                  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.20)",
-                  padding: isCompact ? 8 : 12,
-                }}
-              >
-                <PrivateVaultEverydayItems eager style={{ width: "100%" }} />
-              </div>
               <div style={{ minWidth: 0, display: "flex", flexDirection: "column" }}>
               <div
                 style={{
                   display: "flex",
                   alignItems: "baseline",
                   gap: 6,
+                  flexWrap: "wrap",
+                  rowGap: 4,
                   minWidth: 0,
-                  whiteSpace: "nowrap",
                 }}
               >
                 <span style={{ ...sectionLabel(), color: "#123B63" }}>
@@ -11377,10 +11393,10 @@ export default function ShopGalleryPage() {
                     shortcut="vault"
                     data-public-shop-neon-action="true"
                     style={{
-                      marginLeft: "auto",
+                      marginLeft: isCompact ? 0 : "auto",
                       flexShrink: 0,
-                  }}
-                />
+                    }}
+                  />
               ) : null}
               </div>
               <div
@@ -11419,7 +11435,7 @@ export default function ShopGalleryPage() {
                       key={entry.id}
                       style={{
                         display: "grid",
-                        gridTemplateColumns: entry.image_url ? "58px minmax(0, 1fr)" : "minmax(0, 1fr)",
+                        gridTemplateColumns: entry.cover_url ? "58px minmax(0, 1fr)" : "minmax(0, 1fr)",
                         gap: 8,
                         alignItems: "center",
                         padding: 8,
@@ -11427,16 +11443,31 @@ export default function ShopGalleryPage() {
                         background: "#F7FBFF",
                       }}
                     >
-                      {entry.image_url ? (
-                        <img src={entry.image_url} alt="" style={{ width: 58, height: 42, objectFit: "cover", borderRadius: 9 }} />
+                      {entry.cover_url ? (
+                        <img src={entry.cover_url} alt="" style={{ width: 58, height: 42, objectFit: "cover", borderRadius: 9 }} />
                       ) : null}
                       <div style={{ minWidth: 0 }}>
                         <div style={{ color: "#07172C", fontSize: isCompact ? 10.5 : 12, fontWeight: 900 }}>
-                          {safeStr(entry.activity_label) || "Recorded lesson preview"}
+                          {entry.title}
                         </div>
                         <div style={{ marginTop: 2, color: "#587087", fontSize: isCompact ? 10 : 11, lineHeight: 1.3 }}>
-                          {safeStr(entry.note) || "Public learning preview"}
+                          {entry.description || "Public lesson preview. Full lesson access remains protected."}
                         </div>
+                        {entry.preview_video_url ? (
+                          <video
+                            src={entry.preview_video_url}
+                            controls
+                            preload="metadata"
+                            playsInline
+                            style={{
+                              width: "100%",
+                              maxHeight: 150,
+                              marginTop: 7,
+                              borderRadius: 9,
+                              background: "#07172C",
+                            }}
+                          />
+                        ) : null}
                       </div>
                     </article>
                   ))
@@ -11458,10 +11489,19 @@ export default function ShopGalleryPage() {
                     Upcoming seminar
                   </div>
                   <div style={{ marginTop: 2, color: "#07172C", fontSize: isCompact ? 10.5 : 12, fontWeight: 900 }}>
-                    {publicVaultSeminarEntry ? safeStr(publicVaultSeminarEntry.activity_label) || "Teaching session" : "No seminar has been published yet"}
+                    {publicVaultSeminarEntry ? publicVaultSeminarEntry.title : "No seminar has been published yet"}
                   </div>
                   <div style={{ marginTop: 2, color: "#587087", fontSize: isCompact ? 10 : 11 }}>
-                    {publicVaultSeminarEntry ? safeStr(publicVaultSeminarEntry.note) || "Booking details will appear when the owner publishes them." : "Booking details will appear when the owner publishes a session."}
+                    {publicVaultSeminarEntry
+                      ? [
+                          publicVaultSeminarEntry.purpose,
+                          publicVaultSeminarEntry.scheduled_at
+                            ? new Date(publicVaultSeminarEntry.scheduled_at).toLocaleString()
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "Booking details are available from the published teaching session."
+                      : "Booking details will appear when the owner publishes a session."}
                   </div>
                 </div>
               </div>
@@ -11474,10 +11514,10 @@ export default function ShopGalleryPage() {
                 }}
               >
                 <PrimaryButton
-                  onClick={askForVaultAccess}
+                  onClick={openPublicVaultPreview}
                   minWidth={0}
                   stableHeight={isCompact ? 44 : 48}
-                  debugId="shop-gallery.ask-vault-access"
+                  debugId="shop-gallery.open-vault-preview"
                   style={{
                     ...primaryBtn(false),
                     minHeight: isCompact ? 46 : 52,
@@ -11721,14 +11761,27 @@ export default function ShopGalleryPage() {
                   Can&apos;t find it? I can help.
                 </div>
                 <div style={{ marginTop: 2, color: "#617085", fontSize: isCompact ? 10.5 : 12, fontWeight: 700 }}>
-                  Send your request directly to this merchant through DemandBox.
+                  Open a private General Chat with this merchant.
                 </div>
               </div>
               <PrimaryButton
                 type="button"
                 onClick={() => {
-                  const shopId = positiveNumber(effectiveShop?.id);
-                  navigate(`/discover?source=shop-diary${shopId ? `&shop_id=${shopId}` : ""}`);
+                  const ownerGmfnId = firstMeaningful(effectiveShop?.gmfnId, gmfnId);
+                  if (!ownerGmfnId) {
+                    setNotice({
+                      tone: "error",
+                      text: "This shop owner is not ready for General Chat yet.",
+                    });
+                    return;
+                  }
+                  const params = new URLSearchParams({
+                    member_gmfn_id: ownerGmfnId,
+                  });
+                  if (ownerSurfaceCommunityId > 0) {
+                    params.set("clan_id", String(ownerSurfaceCommunityId));
+                  }
+                  navigate(`${APP_ROUTES.CHAT}?${params.toString()}`);
                 }}
                 stableHeight={isCompact ? 40 : 44}
                 minWidth={0}

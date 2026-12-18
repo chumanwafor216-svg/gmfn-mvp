@@ -74,6 +74,7 @@ from app.services.community_domain_delegation_service import (
     DELEGATION_POWER_MARKETPLACE_OPERATION,
     has_clan_domain_direct_delegation_scope,
 )
+from app.services.community_meeting_service import list_community_meetings
 from app.services.notification_service import create_notification
 from app.services.marketplace_media_cleanup_service import (
     canonical_marketplace_media_target,
@@ -5969,6 +5970,191 @@ def get_public_marketplace_shop_by_gmfn_id(
             effective_clan_id=int(effective_clan_id or 0),
         ),
         "is_public_shop_face": True,
+    }
+
+
+@router.get("/public/shop/{gmfn_id}/vault-preview")
+def get_public_vault_preview_by_gmfn_id(
+    gmfn_id: str,
+    clan_id: Optional[int] = Query(default=None),
+    token: Optional[str] = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Project intentionally public Vault metadata without exposing protected lessons."""
+    owner = _get_user_by_identity_key(db, identity_key=gmfn_id)
+    if not owner:
+        raise HTTPException(status_code=404, detail="Seller identity not found")
+
+    shop = _get_public_shop_identity_by_owner(db, owner_user_id=int(owner.id))
+    if not shop or not bool(getattr(shop, "is_active", True)):
+        raise HTTPException(status_code=404, detail="Shop not found")
+
+    current_user = _optional_user_from_token(db, token)
+    owner_is_current_user = bool(
+        current_user is not None and int(current_user.id) == int(owner.id)
+    )
+    pilot_restricted = (
+        public_discovery_enabled()
+        or public_discovery_pilot_restriction_enabled()
+    )
+    if (
+        pilot_restricted
+        and not owner_is_current_user
+        and (
+            not public_discovery_pilot_scope_ready()
+            or int(owner.id) not in public_discovery_pilot_merchant_ids()
+        )
+    ):
+        raise HTTPException(status_code=404, detail="Shop not found")
+
+    privacy_scope = (
+        ShopPrivacyScope.OWNER_MANAGEMENT
+        if owner_is_current_user
+        else ShopPrivacyScope.UNAUTHENTICATED_PUBLIC
+    )
+    privacy_decision = resolve_shop_privacy_decision(
+        db,
+        owner_user_id=int(owner.id),
+        scope=privacy_scope,
+        shop_active=bool(shop.is_active),
+    )
+    if not privacy_decision.shop_visible and not owner_is_current_user:
+        raise HTTPException(status_code=404, detail="Shop not found")
+
+    requested_clan_id = _safe_int(clan_id, 0)
+    effective_clan_id = requested_clan_id or _safe_int(getattr(shop, "clan_id", None), 0)
+    if requested_clan_id > 0 and not _shop_is_visible_in_clan(
+        db, shop=shop, clan_id=requested_clan_id
+    ):
+        raise HTTPException(
+            status_code=404,
+            detail="Shop is not visible in the selected community",
+        )
+
+    active_blocks = (
+        db.query(VaultBlock)
+        .filter(VaultBlock.shop_id == int(shop.id))
+        .filter(VaultBlock.state == "active")
+        .filter(
+            or_(
+                VaultBlock.expires_at.is_(None),
+                VaultBlock.expires_at > _now_utc(),
+            )
+        )
+        .order_by(VaultBlock.slot_number.asc(), VaultBlock.id.asc())
+        .all()
+    )
+    block_ids = [int(block.id) for block in active_blocks]
+    public_lessons: list[Dict[str, Any]] = []
+    if block_ids:
+        offers = (
+            db.query(VaultPrivateOffer)
+            .filter(VaultPrivateOffer.block_id.in_(block_ids))
+            .filter(VaultPrivateOffer.shop_id == int(shop.id))
+            .filter(VaultPrivateOffer.status == "published")
+            .order_by(VaultPrivateOffer.updated_at.desc(), VaultPrivateOffer.id.desc())
+            .all()
+        )
+        latest_offer_by_block: Dict[int, VaultPrivateOffer] = {}
+        for offer in offers:
+            latest_offer_by_block.setdefault(int(offer.block_id), offer)
+
+        products = (
+            db.query(MarketplaceProduct)
+            .filter(MarketplaceProduct.shop_id == int(shop.id))
+            .filter(MarketplaceProduct.seller_user_id == int(owner.id))
+            .filter(MarketplaceProduct.is_active.is_(True))
+            .filter(
+                MarketplaceProduct.visibility_mode.in_(
+                    [VISIBILITY_COMMUNITY, "public", "community"]
+                )
+            )
+            .all()
+        )
+        products_by_id = {int(product.id): product for product in products}
+        for block in active_blocks:
+            offer = latest_offer_by_block.get(int(block.id))
+            product = products_by_id.get(int(block.product_id or 0))
+            if offer is None or product is None:
+                continue
+            cover_url = _safe_str(getattr(product, "image_url", None)) or None
+            if cover_url and is_vault_private_media_reference(cover_url):
+                cover_url = None
+            preview_video_url = _safe_str(getattr(product, "video_url", None)) or None
+            if (
+                preview_video_url
+                and (
+                    is_vault_private_video_reference(preview_video_url)
+                    or not is_verified_marketplace_video_url(preview_video_url)
+                )
+            ):
+                preview_video_url = None
+            public_lessons.append(
+                {
+                    "id": int(product.id),
+                    "block_id": int(block.id),
+                    "slot_number": int(block.slot_number),
+                    "title": _safe_str(getattr(product, "name", None), "Untitled lesson"),
+                    "description": _safe_str(
+                        getattr(product, "description", None)
+                    ) or None,
+                    "cover_url": cover_url,
+                    "preview_video_url": preview_video_url,
+                    "full_lesson_available": True,
+                    "access_mode": "public_preview",
+                    "created_at": (
+                        product.created_at.isoformat()
+                        if getattr(product, "created_at", None)
+                        else None
+                    ),
+                }
+            )
+
+    upcoming_session = None
+    if effective_clan_id > 0 and block_ids:
+        meetings = list_community_meetings(
+            db, clan_id=int(effective_clan_id), limit=100
+        )
+        now = _now_utc()
+        candidates = []
+        for meeting in meetings:
+            if _safe_str(meeting.get("source_context")) != "vault_creator":
+                continue
+            if _safe_int(meeting.get("vault_shop_id"), 0) != int(shop.id):
+                continue
+            if _safe_int(meeting.get("vault_block_id"), 0) not in block_ids:
+                continue
+            if _safe_str(meeting.get("meeting_status")).lower() in {"cancelled", "ended"}:
+                continue
+            scheduled_at = _safe_str(meeting.get("scheduled_at"))
+            try:
+                parsed = datetime.fromisoformat(scheduled_at.replace("Z", "+00:00"))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=timezone.utc)
+                if parsed.astimezone(timezone.utc) <= now:
+                    continue
+            except (TypeError, ValueError):
+                continue
+            candidates.append(meeting)
+        if candidates:
+            meeting = sorted(
+                candidates,
+                key=lambda item: _safe_str(item.get("scheduled_at")),
+            )[0]
+            upcoming_session = {
+                "meeting_id": _safe_str(meeting.get("meeting_id")) or None,
+                "title": _safe_str(meeting.get("title"), "Teaching session"),
+                "purpose": _safe_str(meeting.get("purpose")) or None,
+                "scheduled_at": _safe_str(meeting.get("scheduled_at")) or None,
+                "status": _safe_str(meeting.get("meeting_status")) or _safe_str(meeting.get("status")),
+            }
+
+    return {
+        "ok": True,
+        "lessons": public_lessons,
+        "upcoming_session": upcoming_session,
+        "public_projection": "vault_metadata_only",
+        "protected_media_exposed": False,
     }
 
 
