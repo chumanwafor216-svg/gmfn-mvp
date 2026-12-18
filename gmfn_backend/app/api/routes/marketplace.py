@@ -7122,11 +7122,6 @@ def create_marketplace_product(
         )
 
     visibility_mode = _resolve_visibility_mode(payload.visibility_mode)
-    if visibility_mode == VISIBILITY_VAULT and not is_vault_private_media_reference(normalized_image_urls[0]):
-        raise HTTPException(
-            status_code=400,
-            detail="Vault lesson covers must use protected Vault storage.",
-        )
     verified_video_url = _require_verified_marketplace_video(
         payload.video_url,
         allow_private_vault_video=visibility_mode == VISIBILITY_VAULT,
@@ -7136,6 +7131,11 @@ def create_marketplace_product(
             db,
             clan_id=resolved_clan_id,
             actor_user_id=int(current_user.id),
+        )
+    if visibility_mode == VISIBILITY_VAULT and not is_vault_private_media_reference(normalized_image_urls[0]):
+        raise HTTPException(
+            status_code=400,
+            detail="Vault lesson covers must use protected Vault storage.",
         )
 
 
