@@ -55,8 +55,11 @@ jobs:
       GSN_WEB_PUSH_PUBLIC_KEY: ${{ secrets.GSN_WEB_PUSH_PUBLIC_KEY }}
       GSN_WEB_PUSH_PRIVATE_KEY: ${{ secrets.GSN_WEB_PUSH_PRIVATE_KEY }}
       GSN_WEB_PUSH_SUBJECT: ${{ secrets.GSN_WEB_PUSH_SUBJECT }}
-      GSN_MIGRATION_EXPECTED_CURRENT_REVISION: 20261217_digital_appreciation
-      GSN_MIGRATION_EXPECTED_HEAD: 20261217_vault_discussion_scope
+      GSN_MIGRATION_EXPECTED_CURRENT_REVISION: 20261217_vault_discussion_scope
+      GSN_MIGRATION_EXPECTED_HEAD: 20261218_vault_pilot_and_appreciation_access
+      GSN_VAULT_PILOT_ENABLED: "1"
+      GSN_VAULT_PILOT_SHOP_IDS: "4"
+      GSN_VAULT_PILOT_OWNER_IDS: "13"
       GMFN_AI_OPENAI_API_KEY: ${{ secrets.GMFN_AI_OPENAI_API_KEY }}
       GSN_AI_PUBLIC_ENABLED: ${{ vars.GSN_AI_PUBLIC_ENABLED || 'false' }}
       DEPLOY_API_INPUT: ${{ github.event.inputs.deploy_api || 'false' }}
@@ -470,6 +473,9 @@ jobs:
 
           sync_env_var "GSN_MIGRATION_EXPECTED_CURRENT_REVISION" "$GSN_MIGRATION_EXPECTED_CURRENT_REVISION"
           sync_env_var "GSN_MIGRATION_EXPECTED_HEAD" "$GSN_MIGRATION_EXPECTED_HEAD"
+          sync_env_var "GSN_VAULT_PILOT_ENABLED" "$GSN_VAULT_PILOT_ENABLED"
+          sync_env_var "GSN_VAULT_PILOT_SHOP_IDS" "$GSN_VAULT_PILOT_SHOP_IDS"
+          sync_env_var "GSN_VAULT_PILOT_OWNER_IDS" "$GSN_VAULT_PILOT_OWNER_IDS"
         env:
           API_SERVICE_ID: ${{ steps.api_service.outputs.api_service_id }}
 

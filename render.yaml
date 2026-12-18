@@ -21,9 +21,15 @@ services:
       - key: GSN_MIGRATION_DATABASE_URL
         sync: false
       - key: GSN_MIGRATION_EXPECTED_CURRENT_REVISION
-        value: 20261217_digital_appreciation
-      - key: GSN_MIGRATION_EXPECTED_HEAD
         value: 20261217_vault_discussion_scope
+      - key: GSN_MIGRATION_EXPECTED_HEAD
+        value: 20261218_vault_pilot_and_appreciation_access
+      - key: GSN_VAULT_PILOT_ENABLED
+        value: "1"
+      - key: GSN_VAULT_PILOT_SHOP_IDS
+        value: "4"
+      - key: GSN_VAULT_PILOT_OWNER_IDS
+        value: "13"
       - key: GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED
         value: "0"
       - key: GMFN_RECORDED_INSPECTION_RETENTION_DAYS

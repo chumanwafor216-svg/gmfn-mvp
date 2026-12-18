@@ -1045,7 +1045,7 @@ export default function VaultControlPage() {
       const [meRes, riskRes, instructionConfigRes, creditCatalogueRes, creditBalanceRes] = await Promise.all([
         getMe().catch(() => null),
         getMyIdentityRisk().catch(() => null),
-        apiJson<any>("/api/payment-instructions/my").catch(() => null),
+        apiJson<any>("/payment-instructions/my").catch(() => null),
         getPipelineCreditServiceCatalogue({ region_code: "global", currency: "GBP" }).catch(() => null),
         getMyPipelineCreditServiceBalance("global").catch(() => null),
       ]);
@@ -1078,12 +1078,12 @@ export default function VaultControlPage() {
 
       const clanId = Number(shopItem.clan_id || shopRes?.clan_id || selectedClanId || 0);
       const expectedPath =
-        `/api/bank/expected?clan_id=${clanId}&limit=100` +
+        `/bank/expected?clan_id=${clanId}&limit=100` +
         (Number(meRes?.id || 0) > 0 ? `&user_id=${Number(meRes.id)}` : "");
 
       const [productsRes, linksRes, expectedRes, vaultStatusRes] = await Promise.all([
         apiJson<any>(
-          `/api/marketplace/products?clan_id=${clanId}&shop_id=${shopItem.id}&include_private_manage=true&only_active=false&limit=200`
+          `/marketplace/products?clan_id=${clanId}&shop_id=${shopItem.id}&include_private_manage=true&only_active=false&limit=200`
         ).catch(() => ({ items: [] })),
         listVaultShopAccessLinks(shopItem.id).catch(() => []),
         apiJson<any>(expectedPath).catch(() => []),
@@ -1996,8 +1996,8 @@ export default function VaultControlPage() {
         vault_slot_number: selectedSlot,
       };
       const path = editingProductId
-        ? `/api/marketplace/products/${editingProductId}`
-        : "/api/marketplace/products";
+        ? `/marketplace/products/${editingProductId}`
+        : "/marketplace/products";
       const method = editingProductId ? "PATCH" : "POST";
       const saved = await apiJson<any>(path, {
         method,
@@ -2044,7 +2044,7 @@ export default function VaultControlPage() {
 
     setSavingProduct(true);
     try {
-      await apiJson<any>(`/api/marketplace/products/${Number(item.id)}`, {
+      await apiJson<any>(`/marketplace/products/${Number(item.id)}`, {
         method: "DELETE",
       });
       forgetShopProductMedia(item.id);

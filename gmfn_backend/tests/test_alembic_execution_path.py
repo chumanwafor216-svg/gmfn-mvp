@@ -96,6 +96,13 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
         / "versions"
         / "20261217_vault_welcome_message.py"
     ).read_text(encoding="utf-8")
+    latest_contents = (
+        repository_root
+        / "gmfn_backend"
+        / "alembic"
+        / "versions"
+        / "20261218_vault_pilot_and_appreciation_access.py"
+    ).read_text(encoding="utf-8")
 
     current_revision = re.search(
         r"key: GSN_MIGRATION_EXPECTED_CURRENT_REVISION\s*\n\s*value: ([^\s#]+)",
@@ -138,8 +145,8 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
         welcome_contents,
     ).group(1)
 
-    assert current_revision == "20261217_digital_appreciation"
-    assert expected_head == "20261217_vault_discussion_scope"
+    assert current_revision == "20261217_vault_discussion_scope"
+    assert expected_head == "20261218_vault_pilot_and_appreciation_access"
     assert workflow_current_revision == current_revision
     assert workflow_expected_head == expected_head
     assert vault_parent == "20261215_product_media_gallery"
@@ -147,6 +154,8 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
     assert appreciation_parent == vault_revision
     assert welcome_revision == "20261217_vault_welcome_message"
     assert welcome_parent == appreciation_revision
+    assert "revision = \"20261218_vault_pilot_and_appreciation_access\"" in latest_contents
+    assert "down_revision = \"20261217_vault_discussion_scope\"" in latest_contents
 
 
 def test_vault_migration_uses_existing_owner_mediated_render_path():
