@@ -56,6 +56,7 @@ from app.services.spotlight_retention_service import compact_expired_spotlight_p
 from app.services.public_guest_continuity_service import purge_expired_guest_continuity
 from app.services.whatsapp_notification_service import dispatch_due_whatsapp_fallbacks
 from app.services.social_publication_service import dispatch_due_social_publications_once
+from app.services.pipeline_credit_commerce_service import ensure_scoped_vault_pilot_service
 
 from app.services.spotlight_commercial_service import (
     reconcile_due_bookings,
@@ -78,6 +79,34 @@ def _auto_create_schema() -> bool:
     if raw is not None and str(raw).strip() != "":
         return _truthy(raw)
     return _dev_mode()
+
+
+def _configure_vault_pilot_service() -> None:
+    if not _truthy(os.getenv("GSN_VAULT_PILOT_ENABLED")):
+        return
+    db = SessionLocal()
+    try:
+        configured = ensure_scoped_vault_pilot_service(
+            db,
+            shop_id=4,
+            owner_user_id=13,
+        )
+        log_runtime_event(
+            "vault_pilot_service_configuration",
+            configured=configured,
+            shop_id=4,
+            owner_user_id=13,
+            released_positions=1,
+            hosting_days=30,
+            nominal_credit_cost="20.00",
+            pilot_credit_deduction="0.00",
+        )
+    except Exception:
+        db.rollback()
+        print("[GSN Vault pilot] service configuration failed")
+        print(traceback.format_exc())
+    finally:
+        db.close()
 
 
 def _reconciliation_loop_enabled() -> bool:
@@ -412,6 +441,8 @@ async def lifespan(app: FastAPI):
     # ---- Startup ----
     if _auto_create_schema():
         Base.metadata.create_all(bind=engine)
+
+    _configure_vault_pilot_service()
 
     reconciliation_task: Optional[asyncio.Task] = None
     if _reconciliation_loop_enabled():

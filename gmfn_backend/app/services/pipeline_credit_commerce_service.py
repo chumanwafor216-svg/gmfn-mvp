@@ -449,6 +449,60 @@ def active_service_version(
     )
 
 
+def ensure_scoped_vault_pilot_service(
+    db: Session,
+    *,
+    shop_id: int = 4,
+    owner_user_id: int = 13,
+) -> bool:
+    """Ensure the approved Vault pilot has a service version without changing global commerce."""
+    enabled = str(os.getenv("GSN_VAULT_PILOT_ENABLED", "0") or "0").strip().lower()
+    if enabled not in {"1", "true", "yes", "on"}:
+        return False
+    if not vault_pilot_enabled_for_shop(shop_id=int(shop_id), owner_user_id=int(owner_user_id)):
+        return False
+    if active_service_version(db, service_code="vault.slot", region_code="global"):
+        return False
+
+    latest = (
+        db.query(PipelineCreditServiceVersion)
+        .filter(PipelineCreditServiceVersion.service_code == "vault.slot")
+        .filter(PipelineCreditServiceVersion.region_code == "global")
+        .order_by(PipelineCreditServiceVersion.version.desc(), PipelineCreditServiceVersion.id.desc())
+        .first()
+    )
+    row = PipelineCreditServiceVersion(
+        service_code="vault.slot",
+        service_label=SERVICE_DEFINITIONS["vault.slot"]["label"],
+        region_code="global",
+        version=int(latest.version) + 1 if latest else 1,
+        pricing_mode="fixed_credits",
+        credit_cost=Decimal("20.00"),
+        cash_reference_amount=None,
+        cash_reference_currency=None,
+        duration_days=30,
+        unit_label=SERVICE_DEFINITIONS["vault.slot"]["unit_label"],
+        status="active",
+        terms_json=_json(
+            {
+                "operator_configured": True,
+                "scope": "vault_pilot",
+                "pilot_shop_id": int(shop_id),
+                "pilot_owner_id": int(owner_user_id),
+                "pilot_duration_days": 30,
+                "pilot_credit_deduction": "0.00",
+                "designed_positions": 5,
+                "released_positions": int(VAULT_RELEASED_PILOT_POSITIONS),
+            }
+        ),
+        created_by_user_id=int(owner_user_id),
+        created_at=_now(),
+    )
+    db.add(row)
+    db.commit()
+    return True
+
+
 def pricing_catalogue(
     db: Session,
     *,
