@@ -18,7 +18,9 @@ from app.db.models import (
     MarketplaceRequest,
     MarketplaceRequestActivity,
     MarketplaceRequestResponse,
+    MarketplaceShop,
     User,
+    VaultBlock,
     VaultEducationalResource,
 )
 from app.services.community_meeting_service import (
@@ -80,6 +82,63 @@ def _active_vault_view(db: Session, token: str) -> Dict[str, Any]:
 def _require_owner(view: Dict[str, Any], current_user: User) -> None:
     if int(view["shop"].get("owner_user_id") or 0) != int(current_user.id):
         raise HTTPException(status_code=403, detail="Only the Vault shop owner can manage this item.")
+
+
+def _owner_vault_view(
+    db: Session,
+    *,
+    shop_id: int,
+    block_id: int,
+    current_user: User,
+) -> Dict[str, Any]:
+    shop = (
+        db.query(MarketplaceShop)
+        .filter(MarketplaceShop.id == int(shop_id))
+        .filter(MarketplaceShop.is_active.is_(True))
+        .first()
+    )
+    if not shop:
+        raise HTTPException(status_code=404, detail="Vault shop not found.")
+    if int(shop.owner_user_id) != int(current_user.id):
+        raise HTTPException(status_code=403, detail="Only the Vault shop owner can manage this item.")
+    block = (
+        db.query(VaultBlock)
+        .filter(VaultBlock.id == int(block_id))
+        .filter(VaultBlock.shop_id == int(shop.id))
+        .filter(VaultBlock.state == "active")
+        .first()
+    )
+    if not block:
+        raise HTTPException(status_code=409, detail="Select an active Vault position first.")
+    return {
+        "block_id": int(block.id),
+        "shop": {
+            "id": int(shop.id),
+            "owner_user_id": int(shop.owner_user_id),
+            "clan_id": int(shop.clan_id) if shop.clan_id is not None else None,
+        },
+        "restrictions": {"allow_download": True},
+    }
+
+
+def _context_view(
+    db: Session,
+    *,
+    token: str,
+    current_user: User,
+    shop_id: Optional[int] = None,
+    block_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    if _safe_text(token).lower() == "owner":
+        if shop_id is None or block_id is None:
+            raise HTTPException(status_code=400, detail="Owner Vault context requires a shop and active position.")
+        return _owner_vault_view(
+            db,
+            shop_id=int(shop_id),
+            block_id=int(block_id),
+            current_user=current_user,
+        )
+    return _active_vault_view(db, token)
 
 
 class VaultCreatorConversationIn(BaseModel):
@@ -335,10 +394,12 @@ def list_vault_comments(
 def create_vault_meeting(
     token: str,
     payload: VaultMeetingIn,
+    shop_id: Optional[int] = None,
+    block_id: Optional[int] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
-    view = _active_vault_view(db, token)
+    view = _context_view(db, token=token, current_user=current_user, shop_id=shop_id, block_id=block_id)
     _require_owner(view, current_user)
     clan_id = int(view["shop"].get("clan_id") or 0)
     if clan_id <= 0:
@@ -378,10 +439,12 @@ def _vault_meeting_for_owner(db: Session, view: Dict[str, Any], current_user: Us
 @router.get("/{token}/meetings")
 def list_vault_meetings(
     token: str,
+    shop_id: Optional[int] = None,
+    block_id: Optional[int] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
-    view = _active_vault_view(db, token)
+    view = _context_view(db, token=token, current_user=current_user, shop_id=shop_id, block_id=block_id)
     _require_owner(view, current_user)
     clan_id = int(view["shop"].get("clan_id") or 0)
     meetings = [
@@ -397,10 +460,12 @@ def list_vault_meetings(
 def cancel_vault_meeting(
     token: str,
     meeting_id: str,
+    shop_id: Optional[int] = None,
+    block_id: Optional[int] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
-    view = _active_vault_view(db, token)
+    view = _context_view(db, token=token, current_user=current_user, shop_id=shop_id, block_id=block_id)
     _require_owner(view, current_user)
     _vault_meeting_for_owner(db, view, current_user, meeting_id)
     try:
@@ -415,10 +480,12 @@ def reschedule_vault_meeting(
     token: str,
     meeting_id: str,
     payload: VaultMeetingRescheduleIn,
+    shop_id: Optional[int] = None,
+    block_id: Optional[int] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
-    view = _active_vault_view(db, token)
+    view = _context_view(db, token=token, current_user=current_user, shop_id=shop_id, block_id=block_id)
     _require_owner(view, current_user)
     _vault_meeting_for_owner(db, view, current_user, meeting_id)
     try:
@@ -466,10 +533,12 @@ async def publish_vault_resource(
     token: str,
     payload_json: str = Form(...),
     file: UploadFile | None = File(default=None),
+    shop_id: Optional[int] = Form(default=None),
+    block_id: Optional[int] = Form(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
-    view = _active_vault_view(db, token)
+    view = _context_view(db, token=token, current_user=current_user, shop_id=shop_id, block_id=block_id)
     _require_owner(view, current_user)
     try:
         payload = VaultResourceMetaIn.model_validate_json(payload_json)

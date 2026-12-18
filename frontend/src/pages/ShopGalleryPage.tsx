@@ -5888,6 +5888,10 @@ export default function ShopGalleryPage() {
     APP_ROUTES.VAULT_CONTROL,
     ownerSurfaceCommunityId
   );
+  const ownerSpotlightControlPath = routeWithCommunity(
+    `${APP_ROUTES.SHOP_ME}#${OWNER_SHOP_HASHES.freeSpotlight}`,
+    ownerSurfaceCommunityId
+  );
   const signedInOwnsShop = Boolean(
     ownerSessionPresent &&
       (signedInRouteIsOwner ||
@@ -10327,6 +10331,19 @@ export default function ShopGalleryPage() {
                         }}
                         style={{
                           ...secondaryBtn(false),
+                          width: "100%",
+                          minHeight: isCompact ? 44 : 48,
+                          borderRadius: 999,
+                          fontSize: isCompact ? 12 : 14,
+                        }}
+                      />
+                      <ExistingWorkflowPlusLink
+                        to={ownerSpotlightControlPath}
+                        label="Manage Spotlight"
+                        debugId="shop-gallery.spotlight.owner-shortcut"
+                        shortcut="spotlight"
+                        data-public-shop-neon-action="true"
+                        style={{
                           width: "100%",
                           minHeight: isCompact ? 44 : 48,
                           borderRadius: 999,

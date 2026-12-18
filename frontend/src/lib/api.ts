@@ -12681,6 +12681,8 @@ export async function listVaultEducationalResources(
 
 export async function publishVaultEducationalResource(input: {
   token: string;
+  shopId?: number | null;
+  blockId?: number | null;
   metadata: {
     title: string;
     description?: string;
@@ -12693,6 +12695,8 @@ export async function publishVaultEducationalResource(input: {
 }): Promise<{ ok: boolean; resource: VaultEducationalResource; paid_sales_enabled: boolean }> {
   const form = new FormData();
   form.set("payload_json", JSON.stringify(input.metadata));
+  if (input.shopId) form.set("shop_id", String(input.shopId));
+  if (input.blockId) form.set("block_id", String(input.blockId));
   if (input.file) form.set("file", input.file, input.file.name || "vault-resource");
   return httpMultipart(
     `/vault/${encodeURIComponent(vaultSafeStr(input.token))}/resources`,
@@ -12702,6 +12706,8 @@ export async function publishVaultEducationalResource(input: {
 
 export async function createVaultExternalMeeting(input: {
   token: string;
+  shopId?: number | null;
+  blockId?: number | null;
   title: string;
   scheduled_at?: string | null;
   purpose?: string;
@@ -12710,24 +12716,27 @@ export async function createVaultExternalMeeting(input: {
   provider_url: string;
   note?: string;
 }): Promise<any> {
-  const { token, ...body } = input;
+  const { token, shopId, blockId, ...body } = input;
   return httpJson(
-    `/vault/${encodeURIComponent(vaultSafeStr(token))}/meetings`,
+    `/vault/${encodeURIComponent(vaultSafeStr(token))}/meetings${buildQuery({ shop_id: shopId, block_id: blockId })}`,
     "POST",
     body,
   );
 }
 
-export async function listVaultMeetings(token: string): Promise<{ ok: boolean; meetings: any[] }> {
+export async function listVaultMeetings(
+  input: string | { token: string; shopId?: number | null; blockId?: number | null },
+): Promise<{ ok: boolean; meetings: any[] }> {
+  const context = typeof input === "string" ? { token: input } : input;
   return httpJson(
-    `/vault/${encodeURIComponent(vaultSafeStr(token))}/meetings`,
+    `/vault/${encodeURIComponent(vaultSafeStr(context.token))}/meetings${buildQuery({ shop_id: context.shopId, block_id: context.blockId })}`,
     "GET",
   );
 }
 
-export async function cancelVaultMeeting(input: { token: string; meetingId: string }): Promise<any> {
+export async function cancelVaultMeeting(input: { token: string; meetingId: string; shopId?: number | null; blockId?: number | null }): Promise<any> {
   return httpJson(
-    `/vault/${encodeURIComponent(vaultSafeStr(input.token))}/meetings/${encodeURIComponent(input.meetingId)}/cancel`,
+    `/vault/${encodeURIComponent(vaultSafeStr(input.token))}/meetings/${encodeURIComponent(input.meetingId)}/cancel${buildQuery({ shop_id: input.shopId, block_id: input.blockId })}`,
     "POST",
   );
 }
@@ -12735,12 +12744,14 @@ export async function cancelVaultMeeting(input: { token: string; meetingId: stri
 export async function rescheduleVaultMeeting(input: {
   token: string;
   meetingId: string;
+  shopId?: number | null;
+  blockId?: number | null;
   scheduled_at: string;
   provider_url?: string;
   note?: string;
 }): Promise<any> {
   return httpJson(
-    `/vault/${encodeURIComponent(vaultSafeStr(input.token))}/meetings/${encodeURIComponent(input.meetingId)}/reschedule`,
+    `/vault/${encodeURIComponent(vaultSafeStr(input.token))}/meetings/${encodeURIComponent(input.meetingId)}/reschedule${buildQuery({ shop_id: input.shopId, block_id: input.blockId })}`,
     "POST",
     {
       scheduled_at: input.scheduled_at,

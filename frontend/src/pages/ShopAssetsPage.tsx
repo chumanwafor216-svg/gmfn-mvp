@@ -3197,7 +3197,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
             >
               {iconBadge("image", <>Shop picture: {safeStr(shopPreviewUrl) ? "Ready" : "Needed"}</>, true)}
               {iconBadge("shop", <>Shop items: {occupiedPublicSlotCount} / {publicProductSlotsTotal}</>, occupiedPublicSlotCount > 0)}
-              {iconBadge("lock", <>Vault offers: {vaultProducts.length} / 2</>, vaultProducts.length > 0)}
+              {iconBadge("lock", <>Vault lesson positions: {vaultProducts.length} / 5</>, vaultProducts.length > 0)}
               {iconBadge("document", <>Not shown: {hiddenProducts.length}</>)}
             </div>
 
@@ -3364,9 +3364,9 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
             </div>
 
             <div style={innerCard("#FFFBEF")}>
-              <div style={sectionLabel()}>{labelWithIcon("lock", "3. Private Vault")}</div>
+              <div style={sectionLabel()}>{labelWithIcon("lock", "3. Vault lessons")}</div>
               <div style={{ marginTop: 8, ...helperText(), color: "#0B1F33" }}>
-                Use Vault only for private offers shared by controlled access.
+                Publish focused lessons and supporting materials through controlled Vault access.
               </div>
             </div>
           </div>
@@ -5098,7 +5098,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                     style={{ ...inputStyle(), marginTop: 8 }}
                   >
                     <option value="community_visible">Products & Services</option>
-                    <option value="vault_private">Private Vault</option>
+                    <option value="vault_private">Vault lesson</option>
                   </select>
                 </div>
 
@@ -5456,7 +5456,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                       ? "lock"
                       : "shop",
                     firstTruthy(productVisibility, "community_visible") === "vault_private"
-                      ? "Private Vault"
+                      ? "Vault lesson"
                       : "Products & Services"
                   )}
 
@@ -5692,7 +5692,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                         ? "lock"
                         : "shop",
                       firstTruthy(item?.visibility_mode, "community_visible") === "vault_private"
-                        ? "Private Vault"
+                        ? "Vault lesson"
                         : "Products & Services"
                     )}
                   </div>

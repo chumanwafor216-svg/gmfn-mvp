@@ -10,11 +10,13 @@ import {
 
 type VaultOwnerContextPanelProps = {
   token?: string | null;
+  shopId?: number | null;
+  blockId?: number | null;
   disabled?: boolean;
   lessonLabel?: string;
 };
 
-export default function VaultOwnerContextPanel({ token, disabled = false, lessonLabel = "selected Vault lesson" }: VaultOwnerContextPanelProps) {
+export default function VaultOwnerContextPanel({ token, shopId, blockId, disabled = false, lessonLabel = "selected Vault lesson" }: VaultOwnerContextPanelProps) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [kind, setKind] = useState("document");
@@ -28,14 +30,17 @@ export default function VaultOwnerContextPanel({ token, disabled = false, lesson
   const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
+  const ownerContext = Number(shopId || 0) > 0 && Number(blockId || 0) > 0;
+  const contextToken = ownerContext ? "owner" : token;
+  const context = { token: contextToken || "", shopId, blockId };
 
   useEffect(() => {
     let active = true;
-    if (!token || disabled) {
+    if ((!ownerContext && !token) || disabled) {
       setMeetings([]);
       return () => { active = false; };
     }
-    void listVaultMeetings(token)
+    void listVaultMeetings(context)
       .then((result) => {
         if (active) setMeetings(Array.isArray(result?.meetings) ? result.meetings : []);
       })
@@ -43,16 +48,18 @@ export default function VaultOwnerContextPanel({ token, disabled = false, lesson
         if (active) setMeetings([]);
       });
     return () => { active = false; };
-  }, [token, disabled]);
+  }, [blockId, disabled, ownerContext, shopId, token]);
 
   async function publishResource(event: React.FormEvent) {
     event.preventDefault();
-    if (!token || disabled || !title.trim() || busy) return;
+    if ((!ownerContext && !token) || disabled || !title.trim() || busy) return;
     setBusy("resource");
     setNotice("");
     try {
       await publishVaultEducationalResource({
-        token,
+        token: contextToken || "",
+        shopId,
+        blockId,
         metadata: {
           title: title.trim(),
           description: description.trim() || undefined,
@@ -77,12 +84,14 @@ export default function VaultOwnerContextPanel({ token, disabled = false, lesson
 
   async function arrangeTeaching(event: React.FormEvent) {
     event.preventDefault();
-    if (!token || disabled || !meetingTitle.trim() || !meetingUrl.trim() || busy) return;
+    if ((!ownerContext && !token) || disabled || !meetingTitle.trim() || !meetingUrl.trim() || busy) return;
     setBusy("meeting");
     setNotice("");
     try {
       await createVaultExternalMeeting({
-        token,
+        token: contextToken || "",
+        shopId,
+        blockId,
         title: meetingTitle.trim(),
         scheduled_at: meetingDate ? new Date(meetingDate).toISOString() : null,
         provider: "external_link",
@@ -91,7 +100,7 @@ export default function VaultOwnerContextPanel({ token, disabled = false, lesson
       setMeetingTitle("");
       setMeetingUrl("");
       setMeetingDate("");
-      const refreshed = await listVaultMeetings(token);
+      const refreshed = await listVaultMeetings(context);
       setMeetings(Array.isArray(refreshed?.meetings) ? refreshed.meetings : []);
       setNotice("External teaching session recorded through the existing Meeting Pack. GSN does not host native video.");
     } catch (error: any) {
@@ -107,9 +116,9 @@ export default function VaultOwnerContextPanel({ token, disabled = false, lesson
       <div style={{ marginTop: 6, color: "#51657A", fontSize: 13, lineHeight: 1.45 }}>
         Use one Vault journey for lesson material and external live teaching. Paid material sales remain disabled until separately approved.
       </div>
-      {!token ? (
+      {!ownerContext && !token ? (
         <div style={{ marginTop: 12, color: "#8A4B08", fontWeight: 800, fontSize: 13 }}>
-        Publish the first Vault lesson and create its access link before attaching contextual material.
+        Publish the first Vault lesson before attaching contextual material.
         </div>
       ) : (
         <>
@@ -179,7 +188,9 @@ export default function VaultOwnerContextPanel({ token, disabled = false, lesson
                             setBusy(`reschedule-${meetingId}`);
                             setNotice("");
                             void rescheduleVaultMeeting({
-                              token,
+                              token: contextToken || "",
+                              shopId,
+                              blockId,
                               meetingId,
                               scheduled_at: new Date(rescheduleDates[meetingId]).toISOString(),
                             })
@@ -203,7 +214,7 @@ export default function VaultOwnerContextPanel({ token, disabled = false, lesson
                           onClick={() => {
                             setBusy(`cancel-${meetingId}`);
                             setNotice("");
-                            void cancelVaultMeeting({ token, meetingId })
+                            void cancelVaultMeeting({ token: contextToken || "", shopId, blockId, meetingId })
                               .then((result) => {
                                 setMeetings((current) => current.map((item) => String(item.meeting_id) === meetingId ? result.meeting : item));
                                 setNotice(result?.message || "Teaching session cancelled.");

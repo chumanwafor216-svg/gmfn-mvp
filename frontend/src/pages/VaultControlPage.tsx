@@ -2393,6 +2393,8 @@ export default function VaultControlPage() {
 
       <VaultOwnerContextPanel
         token={activeVaultContextToken}
+        shopId={shop?.id ? Number(shop.id) : null}
+        blockId={selectedProduct?.vault_block_id ? Number(selectedProduct.vault_block_id) : null}
         lessonLabel={firstTruthy(selectedProduct?.name, `Vault position #${selectedSlot}`)}
         disabled={vaultFeatureOff || loading}
       />
