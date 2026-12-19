@@ -4,8 +4,17 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+from fastapi import HTTPException
+
 from app.api.routes.marketplace import _require_verified_marketplace_video
+from app.api.routes.marketplace_media import (
+    _vault_lesson_scope_value,
+    _vault_video_filename,
+    _vault_video_idempotency_key,
+)
 from app.db.database import SessionLocal
+from app.db.pipeline_credit_models import PipelineCreditLedgerEntry
 from app.services.pipeline_credit_service import allocate_pipeline_credits
 from app.services.storage_service import (
     VAULT_PRIVATE_COVER_PREFIX,
@@ -14,6 +23,7 @@ from app.services.storage_service import (
     create_presigned_download,
     is_vault_private_media_reference,
     is_vault_private_video_reference,
+    StorageIdempotencyConflictError,
     upload_file_to_r2,
 )
 from app.services.vault_access_service import _product_payload
@@ -199,6 +209,166 @@ def test_download_presign_is_bounded(monkeypatch):
 
     assert signed.startswith("https://signed.example/")
     assert fake_client.presigns[0]["expires"] == 900
+
+
+def test_vault_video_identity_binds_user_lesson_operation_and_content():
+    identity = {
+        "user_id": 41,
+        "lesson_scope": "draft:01234567-89ab-cdef-0123-456789abcdef",
+        "upload_operation_id": "01234567-89ab-cdef-0123-456789abcdef",
+        "content_sha256": "a" * 64,
+    }
+    first = _vault_video_filename(
+        user_id=identity["user_id"],
+        lesson_scope=identity["lesson_scope"],
+        upload_operation_id=identity["upload_operation_id"],
+        content_sha256=identity["content_sha256"],
+    )
+    second = _vault_video_filename(
+        user_id=identity["user_id"],
+        lesson_scope=identity["lesson_scope"],
+        upload_operation_id=identity["upload_operation_id"],
+        content_sha256=identity["content_sha256"],
+    )
+    different_lesson = _vault_video_filename(
+        user_id=identity["user_id"],
+        lesson_scope="draft:fedcba98-7654-3210-fedc-ba9876543210",
+        upload_operation_id=identity["upload_operation_id"],
+        content_sha256=identity["content_sha256"],
+    )
+    different_content = _vault_video_filename(
+        user_id=identity["user_id"],
+        lesson_scope=identity["lesson_scope"],
+        upload_operation_id=identity["upload_operation_id"],
+        content_sha256="b" * 64,
+    )
+    different_user = _vault_video_filename(
+        user_id=42,
+        lesson_scope=identity["lesson_scope"],
+        upload_operation_id=identity["upload_operation_id"],
+        content_sha256=identity["content_sha256"],
+    )
+
+    assert first == second
+    assert first.startswith("qv2_u41_")
+    assert first != different_user
+    assert first != different_lesson
+    assert first != different_content
+    assert _vault_video_idempotency_key(
+        user_id=41,
+        lesson_scope=identity["lesson_scope"],
+        upload_operation_id=identity["upload_operation_id"],
+    ) == _vault_video_idempotency_key(
+        user_id=41,
+        lesson_scope=identity["lesson_scope"],
+        upload_operation_id=identity["upload_operation_id"],
+    )
+
+
+def test_vault_video_scope_rejects_unbound_legacy_identity():
+    with pytest.raises(HTTPException):
+        _vault_lesson_scope_value("lesson.mp4:10:20")
+
+
+def test_vault_r2_rejects_same_operation_with_conflicting_content(monkeypatch, tmp_path: Path):
+    fake_client = FakeVaultR2Client()
+    _configure_r2(monkeypatch, fake_client)
+    first_source = tmp_path / "first.mp4"
+    second_source = tmp_path / "second.mp4"
+    first_source.write_bytes(b"normalized-content-one")
+    second_source.write_bytes(b"normalized-content-two")
+    identity_one = {
+        "user_id": 41,
+        "lesson_scope": "product:7:slot:1",
+        "upload_operation_id": "01234567-89ab-cdef-0123-456789abcdef",
+        "content_sha256": "a" * 64,
+        "object_key": f"{VAULT_PRIVATE_VIDEO_PREFIX}first.mp4",
+    }
+    identity_two = {**identity_one, "content_sha256": "b" * 64, "object_key": f"{VAULT_PRIVATE_VIDEO_PREFIX}second.mp4"}
+
+    with SessionLocal() as db:
+        entry = allocate_pipeline_credits(
+            db,
+            owner_type="platform",
+            amount="2.00",
+            idempotency_key="vault-r2-conflict-account",
+        )
+        monkeypatch.setenv(
+            "GSN_PIPELINE_CREDIT_ACCOUNT_ID_STORAGE_CLOUDFLARE_R2_PRESIGNED_UPLOAD",
+            str(entry.account_id),
+        )
+        monkeypatch.setenv("GSN_PIPELINE_CREDIT_COST_STORAGE_CLOUDFLARE_R2_PRESIGNED_UPLOAD", "0.20")
+        operation_key = "vault-video-v2-conflicting-operation"
+        upload_file_to_r2(
+            source_path=first_source,
+            object_key=identity_one["object_key"],
+            content_type="video/mp4",
+            db=db,
+            reference_type="vault_video_upload",
+            reference_id="vault-video-conflict",
+            user_id=41,
+            idempotency_key=operation_key,
+            meta={"r2_upload_identity": identity_one},
+        )
+
+        with pytest.raises(StorageIdempotencyConflictError):
+            upload_file_to_r2(
+                source_path=second_source,
+                object_key=identity_two["object_key"],
+                content_type="video/mp4",
+                db=db,
+                reference_type="vault_video_upload",
+                reference_id="vault-video-conflict",
+                user_id=41,
+                idempotency_key=operation_key,
+                meta={"r2_upload_identity": identity_two},
+            )
+
+        assert len(fake_client.uploads) == 1
+        assert db.query(PipelineCreditLedgerEntry).count() == 2
+
+
+def test_vault_r2_retry_reuses_one_object_and_one_credit_debit(monkeypatch, tmp_path: Path):
+    fake_client = FakeVaultR2Client()
+    _configure_r2(monkeypatch, fake_client)
+    source = tmp_path / "retry.mp4"
+    source.write_bytes(b"same-normalized-content")
+    identity = {
+        "user_id": 41,
+        "lesson_scope": "draft:01234567-89ab-cdef-0123-456789abcdef",
+        "upload_operation_id": "01234567-89ab-cdef-0123-456789abcdef",
+        "content_sha256": "a" * 64,
+        "object_key": f"{VAULT_PRIVATE_VIDEO_PREFIX}retry.mp4",
+    }
+
+    with SessionLocal() as db:
+        entry = allocate_pipeline_credits(
+            db,
+            owner_type="platform",
+            amount="2.00",
+            idempotency_key="vault-r2-retry-account",
+        )
+        monkeypatch.setenv(
+            "GSN_PIPELINE_CREDIT_ACCOUNT_ID_STORAGE_CLOUDFLARE_R2_PRESIGNED_UPLOAD",
+            str(entry.account_id),
+        )
+        monkeypatch.setenv("GSN_PIPELINE_CREDIT_COST_STORAGE_CLOUDFLARE_R2_PRESIGNED_UPLOAD", "0.20")
+        operation_key = "vault-video-v2-retry-operation"
+        for _ in range(2):
+            upload_file_to_r2(
+                source_path=source,
+                object_key=identity["object_key"],
+                content_type="video/mp4",
+                db=db,
+                reference_type="vault_video_upload",
+                reference_id="vault-video-retry",
+                user_id=41,
+                idempotency_key=operation_key,
+                meta={"r2_upload_identity": identity},
+            )
+
+        assert {item["key"] for item in fake_client.uploads} == {identity["object_key"]}
+        assert db.query(PipelineCreditLedgerEntry).count() == 2
 
 
 def test_expired_and_revoked_links_cannot_authorise_playback():

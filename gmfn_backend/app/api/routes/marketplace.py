@@ -7799,6 +7799,7 @@ def update_marketplace_product(
     previous_public_block_number = _public_product_block_number(
         getattr(product, "description", None)
     )
+    replaced_vault_video_url: Optional[str] = None
     current_visibility = _safe_str(
         getattr(product, "visibility_mode", None),
         VISIBILITY_COMMUNITY,
@@ -7933,6 +7934,7 @@ def update_marketplace_product(
         changed = True
 
     if hasattr(product, "video_url") and "video_url" in provided:
+        previous_video_url = _safe_str(getattr(product, "video_url", None)) or None
         new_video = _safe_str(payload.video_url) or None
         if getattr(product, "video_url", None) != new_video:
             new_video = _require_verified_marketplace_video(
@@ -7957,6 +7959,8 @@ def update_marketplace_product(
                         },
                     )
             setattr(product, "video_url", new_video)
+            if is_vault_private_video_reference(previous_video_url):
+                replaced_vault_video_url = previous_video_url
             changed = True
 
     current_active = bool(getattr(product, "is_active", True))
@@ -8124,6 +8128,12 @@ def update_marketplace_product(
                 )
             elif current_visibility == VISIBILITY_VAULT or target_visibility == VISIBILITY_VAULT:
                 archive_vault_offer_for_product(db, product_id=int(product.id))
+            if replaced_vault_video_url:
+                queue_marketplace_media_deletions(
+                    db,
+                    media_urls=[replaced_vault_video_url],
+                    source="vault_video_replaced",
+                )
             if (
                 target_visibility == VISIBILITY_COMMUNITY
                 and target_public_block_number is not None

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import os
 import logging
+import re
 import secrets
 import shutil
 import threading
@@ -46,6 +48,7 @@ from app.services.marketplace_media_quality_service import (
 from app.services.storage_service import (
     VAULT_PRIVATE_COVER_PREFIX,
     VAULT_PRIVATE_VIDEO_PREFIX,
+    StorageIdempotencyConflictError,
     StorageServiceError,
     create_presigned_upload,
     r2_configured,
@@ -227,6 +230,62 @@ def _random_name(ext: str) -> str:
     stamp = _now_utc().strftime("%Y%m%d%H%M%S")
     token = secrets.token_hex(8)
     return f"{stamp}_{token}{ext}"
+
+
+def _vault_identity_value(value: Optional[str], *, label: str) -> str:
+    normalized = "".join(str(value or "").split())
+    if not re.fullmatch(r"[A-Za-z0-9:_-]{16,128}", normalized):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "vault_upload_identity_invalid",
+                "message": f"A valid Vault {label} is required for protected video uploads.",
+            },
+        )
+    return normalized
+
+
+def _vault_lesson_scope_value(value: Optional[str]) -> str:
+    normalized = _vault_identity_value(value, label="lesson or draft scope")
+    if not re.fullmatch(
+        r"(?:draft:[A-Za-z0-9_-]{8,96}|product:[1-9][0-9]{0,11}:slot:[1-9][0-9]{0,2})",
+        normalized,
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "vault_upload_identity_invalid",
+                "message": "Vault uploads must identify a draft or a specific existing lesson position.",
+            },
+        )
+    return normalized
+
+
+def _vault_video_content_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _vault_video_filename(
+    *,
+    user_id: int,
+    lesson_scope: str,
+    upload_operation_id: str,
+    content_sha256: str,
+) -> str:
+    scope_digest = hashlib.sha256(lesson_scope.encode("utf-8")).hexdigest()[:24]
+    operation_digest = hashlib.sha256(upload_operation_id.encode("utf-8")).hexdigest()[:24]
+    return f"qv2_u{int(user_id)}_s{scope_digest}_o{operation_digest}_c{content_sha256}.mp4"
+
+
+def _vault_video_idempotency_key(*, user_id: int, lesson_scope: str, upload_operation_id: str) -> str:
+    digest = hashlib.sha256(
+        f"{int(user_id)}:{lesson_scope}:{upload_operation_id}".encode("utf-8")
+    ).hexdigest()
+    return f"vault-video-v2:{digest}"
 
 
 def _public_url_for(kind: str, filename: str) -> str:
@@ -869,6 +928,7 @@ async def create_marketplace_image_reel(
 
 @router.post("/video")
 async def upload_marketplace_video(
+    request: Request,
     file: UploadFile = File(...),
     sound_file: Optional[UploadFile] = File(default=None),
     sound_mode: Optional[str] = Form(default=None),
@@ -880,6 +940,8 @@ async def upload_marketplace_video(
     finish_shop_id: Optional[int] = Form(default=None),
     finish_title: Optional[str] = Form(default=None),
     delivery_profile: str = Form(default="marketplace"),
+    vault_lesson_scope: Optional[str] = Form(default=None),
+    vault_upload_operation_id: Optional[str] = Form(default=None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
@@ -965,6 +1027,15 @@ async def upload_marketplace_video(
             logo_path=_verified_shop_logo_path(selected_shop.image_url),
         )
 
+    normalized_vault_scope = None
+    normalized_vault_operation_id = None
+    if selected_delivery_profile == "vault":
+        normalized_vault_scope = _vault_lesson_scope_value(vault_lesson_scope)
+        normalized_vault_operation_id = _vault_identity_value(
+            vault_upload_operation_id,
+            label="upload operation identity",
+        )
+
     processing_token = secrets.token_hex(8)
     input_path = _video_processing_dir() / f"{processing_token}.source{ext}"
     sound_input_path = (
@@ -1012,20 +1083,41 @@ async def upload_marketplace_video(
                 raise StorageServiceError(
                     "Protected Vault video storage is not configured; the video was not published."
                 )
+            content_sha256 = _vault_video_content_sha256(output_path)
+            filename = _vault_video_filename(
+                user_id=int(current_user.id),
+                lesson_scope=normalized_vault_scope or "",
+                upload_operation_id=normalized_vault_operation_id or "",
+                content_sha256=content_sha256,
+            )
             object_key = f"{VAULT_PRIVATE_VIDEO_PREFIX}{filename}"
+            upload_identity = {
+                "user_id": int(current_user.id),
+                "lesson_scope": normalized_vault_scope,
+                "upload_operation_id": normalized_vault_operation_id,
+                "content_sha256": content_sha256,
+                "object_key": object_key,
+            }
+            vault_idempotency_key = _vault_video_idempotency_key(
+                user_id=int(current_user.id),
+                lesson_scope=normalized_vault_scope or "",
+                upload_operation_id=normalized_vault_operation_id or "",
+            )
             stored = upload_file_to_r2(
                 source_path=output_path,
                 object_key=object_key,
                 content_type="video/mp4",
                 db=db,
                 reference_type="vault_video_upload",
-                reference_id=f"vault-video:{int(current_user.id)}:{filename}",
+                reference_id=f"vault-video:{vault_idempotency_key}",
                 clan_id=clan_id,
                 user_id=int(current_user.id),
+                idempotency_key=vault_idempotency_key,
                 meta={
                     "delivery_profile": "vault",
                     "duration_seconds": normalized.output.duration_seconds,
                     "size_bytes": int(normalized.size_bytes),
+                    "r2_upload_identity": upload_identity,
                 },
             )
             vault_storage_ref = stored["storage_ref"]
@@ -1072,6 +1164,14 @@ async def upload_marketplace_video(
                     ),
                     "output_format": "MP4",
                 },
+            },
+        ) from exc
+    except StorageIdempotencyConflictError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "vault_upload_operation_conflict",
+                "message": str(exc),
             },
         ) from exc
     except StorageServiceError as exc:
