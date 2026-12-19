@@ -12892,10 +12892,19 @@ export async function recordDigitalVaultReaction(input: {
 
 export async function getMyDigitalGiftAccount(sessionKey?: string): Promise<{ account: DigitalGiftAccount }> {
   const query = sessionKey ? `?session_key=${encodeURIComponent(sessionKey)}` : "";
-  return httpJson(`/digital-appreciation/gift-account${query}`, "GET");
+  return httpJsonPaths(
+    [`/digital-appreciation/gift-account${query}`, `/api/digital-appreciation/gift-account${query}`],
+    "GET"
+  );
 }
 
 export async function reconcileMyDigitalGiftAccount(sessionKey?: string): Promise<any> {
   const query = sessionKey ? `?session_key=${encodeURIComponent(sessionKey)}` : "";
-  return httpJson(`/digital-appreciation/gift-account/reconcile${query}`, "POST");
+  return httpJsonPaths(
+    [
+      `/digital-appreciation/gift-account/reconcile${query}`,
+      `/api/digital-appreciation/gift-account/reconcile${query}`,
+    ],
+    "POST"
+  );
 }

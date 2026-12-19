@@ -14,21 +14,31 @@ export default function CreatorGiftAccountCard() {
   const [account, setAccount] = useState<DigitalGiftAccount | null>(null);
   const [catalogue, setCatalogue] = useState<DigitalAppreciationCatalogue | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [open, setOpen] = useState(false);
 
   async function load() {
-    try {
-      const [accountResult, catalogueResult] = await Promise.all([
-        getMyDigitalGiftAccount(),
-        getDigitalAppreciationCatalogue(),
-      ]);
-      setAccount(accountResult.account);
-      setCatalogue(catalogueResult);
-      setNotice("");
-    } catch (error: any) {
-      setNotice(error?.message || "Gift Account is not available right now.");
+    setLoading(true);
+    setNotice("");
+    const [accountResult, catalogueResult] = await Promise.allSettled([
+      getMyDigitalGiftAccount(),
+      getDigitalAppreciationCatalogue(),
+    ]);
+    if (accountResult.status === "fulfilled") {
+      setAccount(accountResult.value.account);
+    } else {
+      setNotice("Gift Account is not available right now. Please try again.");
     }
+    if (catalogueResult.status === "fulfilled") {
+      setCatalogue(catalogueResult.value);
+    } else {
+      setCatalogue(null);
+      if (accountResult.status === "fulfilled") {
+        setNotice("Gift catalogue is temporarily unavailable; your account remains available.");
+      }
+    }
+    setLoading(false);
   }
 
   useEffect(() => {
@@ -36,10 +46,6 @@ export default function CreatorGiftAccountCard() {
   }, []);
 
   async function reconcile() {
-    if (!catalogue?.practice_enabled) {
-      setNotice("Practice reconciliation is available only in the isolated practice environment. No production credits or settlement are enabled.");
-      return;
-    }
     setBusy(true);
     setNotice("");
     try {
@@ -102,7 +108,8 @@ export default function CreatorGiftAccountCard() {
             {EMBLEM_SYMBOLS[gift.emblem_code] || "✨"} {gift.quantity}
           </span>
         ))}
-        {!account?.gifts?.length ? <span style={{ color: "#5F7287", fontSize: 13 }}>No gifts recorded yet.</span> : null}
+        {loading ? <span style={{ color: "#5F7287", fontSize: 13 }}>Loading account…</span> : null}
+        {!loading && !account?.gifts?.length ? <span style={{ color: "#5F7287", fontSize: 13 }}>No gifts recorded yet.</span> : null}
       </div>
       <div style={{ marginTop: 10, display: "grid", gap: 4, fontSize: 13, color: "#24415C" }}>
         <div>Total gifts: {account?.total_gifts ?? 0}</div>
@@ -128,10 +135,9 @@ export default function CreatorGiftAccountCard() {
         busyLabel="Reconciling..."
         debugId="vault.creator-gift-account.reconcile"
         style={{ marginTop: 12 }}
-        disabled={!catalogue?.practice_enabled}
         onClick={() => void reconcile()}
       >
-        {catalogue?.practice_enabled ? "Reconcile practice gifts" : "Practice reconciliation unavailable"}
+        Reconcile practice gifts
       </StableButton>
       {notice ? <div role="status" style={{ marginTop: 10, fontSize: 13, fontWeight: 800, color: "#24415C" }}>{notice}</div> : null}
       </> : null}

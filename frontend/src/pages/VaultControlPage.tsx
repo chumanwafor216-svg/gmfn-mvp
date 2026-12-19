@@ -1153,7 +1153,7 @@ export default function VaultControlPage() {
             activeSlots.add(slotNumber);
           }
         });
-        return activeSlots;
+        if (activeSlots.size > 0) return activeSlots;
       }
       const backendSlots = Math.min(
         VAULT_SLOT_LIMIT,
