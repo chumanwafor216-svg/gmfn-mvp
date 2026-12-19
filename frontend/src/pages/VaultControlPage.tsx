@@ -80,6 +80,13 @@ type NoticeTone = "success" | "error" | "info";
 
 const API_JSON_TIMEOUT_MS = 30000;
 
+function newVaultUploadIdentity(): string {
+  return (
+    globalThis.crypto?.randomUUID?.() ||
+    `vault-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
+}
+
 function labelWithIcon(name: GsnIconName, label: React.ReactNode): React.ReactNode {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 7, minWidth: 0 }}>
@@ -955,6 +962,8 @@ export default function VaultControlPage() {
   const loadSeqRef = useRef(0);
   const imagePrepJobRef = useRef(0);
   const videoPrepJobRef = useRef(0);
+  const vaultLessonScopeRef = useRef("");
+  const vaultUploadOperationIdRef = useRef("");
   const initialPhoneGuidanceAppliedRef = useRef(false);
   useEffect(() => {
     mountedRef.current = true;
@@ -1549,6 +1558,8 @@ export default function VaultControlPage() {
   }
 
   function resetProductForm() {
+    vaultLessonScopeRef.current = "";
+    vaultUploadOperationIdRef.current = "";
     setEditingProductId(null);
     setProductName("");
     setProductDescription("");
@@ -1572,6 +1583,7 @@ export default function VaultControlPage() {
     }
     setSelectedSlot(slotNumber);
     resetProductForm();
+    vaultLessonScopeRef.current = `draft:${newVaultUploadIdentity()}`;
     setEditorOpen(true);
   }
 
@@ -1581,6 +1593,8 @@ export default function VaultControlPage() {
       return;
     }
     setSelectedSlot(slotNumber);
+    vaultLessonScopeRef.current = `product:${Number(item.id)}:slot:${Number(slotNumber)}`;
+    vaultUploadOperationIdRef.current = "";
     setEditingProductId(Number(item.id));
     setProductName(firstTruthy(item.name));
     setProductDescription(firstTruthy(item.description));
@@ -1625,6 +1639,7 @@ export default function VaultControlPage() {
       setImagePreviewUrl(firstTruthy(imageUrlInput));
       return;
     }
+    vaultUploadOperationIdRef.current = newVaultUploadIdentity();
     try {
       setPreparingImage(true);
       const prepared = await prepareSpotlightImageFile(file, {
@@ -1948,7 +1963,9 @@ export default function VaultControlPage() {
           null,
           null,
           videoSound,
-          "vault"
+          "vault",
+          vaultLessonScopeRef.current,
+          vaultUploadOperationIdRef.current
         );
         nextVideoUrl = firstTruthy(
           uploadedVideo?.storage_ref,

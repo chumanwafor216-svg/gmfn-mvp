@@ -10221,7 +10221,9 @@ export async function uploadMarketplaceVideoFile(
   clanId?: number | null,
   finish?: MarketplaceVideoFinishOptions | null,
   sound?: MarketplaceVideoSoundOptions | null,
-  deliveryProfile?: "marketplace" | "spotlight" | "vault"
+  deliveryProfile?: "marketplace" | "spotlight" | "vault",
+  vaultLessonScope?: string | null,
+  vaultUploadOperationId?: string | null
 ): Promise<any> {
   const fd = new FormData();
   fd.append("file", file);
@@ -10261,6 +10263,16 @@ export async function uploadMarketplaceVideoFile(
 
   if (effectiveClanId > 0) {
     headers["X-Clan-Id"] = String(effectiveClanId);
+  }
+
+  if (deliveryProfile === "vault") {
+    if (vaultLessonScope?.trim()) {
+      fd.append("vault_lesson_scope", vaultLessonScope.trim());
+    }
+    if (vaultUploadOperationId?.trim()) {
+      fd.append("vault_upload_operation_id", vaultUploadOperationId.trim());
+      headers["Idempotency-Key"] = vaultUploadOperationId.trim();
+    }
   }
 
   const res = await fetchWithTimeout(

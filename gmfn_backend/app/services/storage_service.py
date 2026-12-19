@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import uuid
 from pathlib import Path
@@ -9,12 +10,18 @@ from urllib.parse import unquote, urlparse
 
 import boto3
 from botocore.client import Config
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.db.pipeline_credit_models import PipelineCreditLedgerEntry
 from app.services.pipeline_credit_spend_gate import debit_provider_spend
 
 
 class StorageServiceError(RuntimeError):
+    pass
+
+
+class StorageIdempotencyConflictError(StorageServiceError):
     pass
 
 
@@ -95,6 +102,7 @@ def _debit_r2_presign_spend(
     pipeline_credit_owner_type: Optional[str] = None,
     pipeline_credit_owner_user_id: Optional[int] = None,
     pipeline_credit_sponsor_ref: Optional[str] = None,
+    idempotency_key: Optional[str] = None,
     meta: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
     if db is None:
@@ -102,26 +110,75 @@ def _debit_r2_presign_spend(
             "R2 presigned upload creation requires a database session so pipeline credits can be debited before storage write access is issued."
         )
 
-    gate_result = debit_provider_spend(
-        db,
-        provider_key="storage.cloudflare_r2",
-        workflow_key="storage.cloudflare_r2.presigned_upload",
-        idempotency_key=_presign_idempotency_key(object_key=object_key, content_type=content_type),
-        reference_type=reference_type,
-        reference_id=reference_id or object_key,
-        note="Cloudflare R2 presigned upload provider access",
-        clan_id=clan_id,
-        user_id=user_id,
-        account_id=pipeline_credit_account_id,
-        owner_type=pipeline_credit_owner_type,
-        owner_user_id=pipeline_credit_owner_user_id,
-        sponsor_ref=pipeline_credit_sponsor_ref,
-        meta={
-            "object_key": object_key,
-            "content_type": content_type,
-            **(meta or {}),
-        },
+    clean_key = _safe_text(object_key).lstrip("/")
+    clean_content_type = _safe_text(content_type) or "application/octet-stream"
+    clean_idempotency_key = _safe_text(idempotency_key) or _presign_idempotency_key(
+        object_key=clean_key,
+        content_type=clean_content_type,
     )
+    upload_meta = {
+        "object_key": clean_key,
+        "content_type": clean_content_type,
+        **(meta or {}),
+    }
+
+    def assert_existing_identity() -> None:
+        expected_identity = upload_meta.get("r2_upload_identity")
+        if not isinstance(expected_identity, dict):
+            return
+        existing = (
+            db.query(PipelineCreditLedgerEntry)
+            .filter(PipelineCreditLedgerEntry.idempotency_key == clean_idempotency_key)
+            .first()
+        )
+        if existing is None:
+            return
+        try:
+            existing_meta = json.loads(existing.meta_json or "{}")
+        except (TypeError, ValueError):
+            existing_meta = {}
+        if existing_meta.get("r2_upload_identity") != expected_identity:
+            raise StorageIdempotencyConflictError(
+                "This Vault upload operation was already used for different content or a different lesson."
+            )
+
+    assert_existing_identity()
+    try:
+        gate_result = debit_provider_spend(
+            db,
+            provider_key="storage.cloudflare_r2",
+            workflow_key="storage.cloudflare_r2.presigned_upload",
+            idempotency_key=clean_idempotency_key,
+            reference_type=reference_type,
+            reference_id=reference_id or clean_key,
+            note="Cloudflare R2 presigned upload provider access",
+            clan_id=clan_id,
+            user_id=user_id,
+            account_id=pipeline_credit_account_id,
+            owner_type=pipeline_credit_owner_type,
+            owner_user_id=pipeline_credit_owner_user_id,
+            sponsor_ref=pipeline_credit_sponsor_ref,
+            meta=upload_meta,
+        )
+    except IntegrityError:
+        db.rollback()
+        gate_result = debit_provider_spend(
+            db,
+            provider_key="storage.cloudflare_r2",
+            workflow_key="storage.cloudflare_r2.presigned_upload",
+            idempotency_key=clean_idempotency_key,
+            reference_type=reference_type,
+            reference_id=reference_id or clean_key,
+            note="Cloudflare R2 presigned upload provider access",
+            clan_id=clan_id,
+            user_id=user_id,
+            account_id=pipeline_credit_account_id,
+            owner_type=pipeline_credit_owner_type,
+            owner_user_id=pipeline_credit_owner_user_id,
+            sponsor_ref=pipeline_credit_sponsor_ref,
+            meta=upload_meta,
+        )
+    assert_existing_identity()
     if not gate_result.ok:
         raise StorageServiceError(
             f"R2 presigned upload blocked by the Pipeline Credit gate. {gate_result.explanation}"
@@ -268,6 +325,7 @@ def upload_file_to_r2(
     reference_id: str,
     clan_id: Optional[int] = None,
     user_id: Optional[int] = None,
+    idempotency_key: Optional[str] = None,
     meta: Optional[dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Upload one validated file through the existing provider-spend gate."""
@@ -288,6 +346,7 @@ def upload_file_to_r2(
         reference_id=_safe_text(reference_id) or clean_key,
         clan_id=clan_id,
         user_id=user_id,
+        idempotency_key=idempotency_key,
         meta={"storage_operation": "server_side_upload", **(meta or {})},
     )
 
