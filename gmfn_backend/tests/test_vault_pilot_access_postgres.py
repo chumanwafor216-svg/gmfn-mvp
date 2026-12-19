@@ -59,6 +59,7 @@ def test_vault_pilot_current_head_grants_and_downgrade():
     engine = create_engine(database_url)
     try:
         with engine.begin() as connection:
+            connection.execute(text("DROP SCHEMA IF EXISTS gsn_taxonomy_authority CASCADE"))
             connection.execute(text("DROP SCHEMA public CASCADE"))
             connection.execute(text("CREATE SCHEMA public"))
             config = _alembic_config(connection)
