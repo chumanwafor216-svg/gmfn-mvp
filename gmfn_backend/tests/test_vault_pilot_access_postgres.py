@@ -53,16 +53,25 @@ def _has_sequence_usage(connection, table_name: str) -> bool:
 @pytest.mark.postgres
 def test_vault_pilot_current_head_grants_and_downgrade():
     database_url = os.getenv("VAULT_POSTGRES_TEST_DATABASE_URL")
-    if not database_url:
-        pytest.skip("VAULT_POSTGRES_TEST_DATABASE_URL is not configured")
+    admin_database_url = os.getenv("POSTGRES_ADMIN_TEST_DATABASE_URL")
+    if not database_url or not admin_database_url:
+        pytest.skip("Vault PostgreSQL test URLs are not configured")
+
+    admin_engine = create_engine(admin_database_url)
+    try:
+        with admin_engine.begin() as connection:
+            connection.execute(text("DROP SCHEMA IF EXISTS gsn_taxonomy_authority CASCADE"))
+            connection.execute(text("DROP SCHEMA public CASCADE"))
+            connection.execute(text("CREATE SCHEMA public AUTHORIZATION gsn_migrator"))
+            connection.execute(text("GRANT USAGE, CREATE ON SCHEMA public TO gsn_migrator"))
+    finally:
+        admin_engine.dispose()
 
     engine = create_engine(database_url)
     try:
         with engine.begin() as connection:
-            connection.execute(text("DROP SCHEMA IF EXISTS gsn_taxonomy_authority CASCADE"))
-            connection.execute(text("DROP SCHEMA public CASCADE"))
-            connection.execute(text("CREATE SCHEMA public"))
             config = _alembic_config(connection)
+            os.environ["GSN_APPLICATION_DATABASE_ROLE"] = "gsn_migrator"
             command.upgrade(config, BASE_REVISION)
 
             os.environ["GSN_APPLICATION_DATABASE_ROLE"] = APPLICATION_ROLE
