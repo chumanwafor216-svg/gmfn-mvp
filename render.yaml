@@ -25,11 +25,11 @@ services:
       - key: GSN_MIGRATION_EXPECTED_HEAD
         value: 20261218_vault_pilot_and_appreciation_access
       - key: GSN_VAULT_PILOT_ENABLED
-        value: "1"
+        sync: false
       - key: GSN_VAULT_PILOT_SHOP_IDS
-        value: "4"
+        sync: false
       - key: GSN_VAULT_PILOT_OWNER_IDS
-        value: "13"
+        sync: false
       - key: GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED
         value: "0"
       - key: GMFN_RECORDED_INSPECTION_RETENTION_DAYS

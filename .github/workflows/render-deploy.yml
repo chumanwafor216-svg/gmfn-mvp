@@ -19,6 +19,19 @@ on:
         options:
           - "keep"
           - "1c-2g"
+      vault_pilot_activation:
+        description: "Explicit Vault pilot cohort activation"
+        required: false
+        default: "none"
+        type: choice
+        options:
+          - "none"
+          - "shop-4-owner-13"
+      vault_pilot_authorization:
+        description: "Type APPROVE_VAULT_PILOT_SHOP_4_OWNER_13 only for approved activation"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -57,9 +70,8 @@ jobs:
       GSN_WEB_PUSH_SUBJECT: ${{ secrets.GSN_WEB_PUSH_SUBJECT }}
       GSN_MIGRATION_EXPECTED_CURRENT_REVISION: 20261217_vault_discussion_scope
       GSN_MIGRATION_EXPECTED_HEAD: 20261218_vault_pilot_and_appreciation_access
-      GSN_VAULT_PILOT_ENABLED: "1"
-      GSN_VAULT_PILOT_SHOP_IDS: "4"
-      GSN_VAULT_PILOT_OWNER_IDS: "13"
+      VAULT_PILOT_ACTIVATION: ${{ github.event.inputs.vault_pilot_activation || 'none' }}
+      VAULT_PILOT_AUTHORIZATION: ${{ github.event.inputs.vault_pilot_authorization || '' }}
       GMFN_AI_OPENAI_API_KEY: ${{ secrets.GMFN_AI_OPENAI_API_KEY }}
       GSN_AI_PUBLIC_ENABLED: ${{ vars.GSN_AI_PUBLIC_ENABLED || 'false' }}
       DEPLOY_API_INPUT: ${{ github.event.inputs.deploy_api || 'false' }}
@@ -69,6 +81,24 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 2
+
+      - name: Validate Vault pilot activation request
+        if: ${{ env.VAULT_PILOT_ACTIVATION != 'none' || env.VAULT_PILOT_AUTHORIZATION != '' }}
+        run: |
+          set -euo pipefail
+          if [ "${DEPLOY_API_INPUT}" != "true" ]; then
+            echo "::error::Vault pilot activation requires deploy_api=true."
+            exit 1
+          fi
+          if [ "${VAULT_PILOT_ACTIVATION}" != "shop-4-owner-13" ]; then
+            echo "::error::Unsupported Vault pilot cohort: ${VAULT_PILOT_ACTIVATION}."
+            exit 1
+          fi
+          if [ "${VAULT_PILOT_AUTHORIZATION}" != "APPROVE_VAULT_PILOT_SHOP_4_OWNER_13" ]; then
+            echo "::error::Explicit Vault pilot authorization did not match the approved cohort."
+            exit 1
+          fi
+          echo "Validated explicit Vault pilot activation request for shop 4 and owner 13."
 
       - name: Enforce frontend static shell cache policy
         if: ${{ env.RENDER_API_KEY != '' && env.RENDER_FRONTEND_SERVICE_ID != '' }}
@@ -473,9 +503,31 @@ jobs:
 
           sync_env_var "GSN_MIGRATION_EXPECTED_CURRENT_REVISION" "$GSN_MIGRATION_EXPECTED_CURRENT_REVISION"
           sync_env_var "GSN_MIGRATION_EXPECTED_HEAD" "$GSN_MIGRATION_EXPECTED_HEAD"
-          sync_env_var "GSN_VAULT_PILOT_ENABLED" "$GSN_VAULT_PILOT_ENABLED"
-          sync_env_var "GSN_VAULT_PILOT_SHOP_IDS" "$GSN_VAULT_PILOT_SHOP_IDS"
-          sync_env_var "GSN_VAULT_PILOT_OWNER_IDS" "$GSN_VAULT_PILOT_OWNER_IDS"
+        env:
+          API_SERVICE_ID: ${{ steps.api_service.outputs.api_service_id }}
+
+      - name: Activate approved Vault pilot cohort
+        if: ${{ steps.backend.outputs.should_deploy_api == 'true' && env.RENDER_API_KEY != '' && steps.api_service.outputs.api_service_id != '' && env.VAULT_PILOT_ACTIVATION == 'shop-4-owner-13' && env.VAULT_PILOT_AUTHORIZATION == 'APPROVE_VAULT_PILOT_SHOP_4_OWNER_13' }}
+        run: |
+          set -euo pipefail
+
+          sync_env_var() {
+            key="$1"
+            value="$2"
+            encoded_key="$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$key")"
+            payload="$(ENV_VALUE="$value" node -e 'process.stdout.write(JSON.stringify({ value: process.env.ENV_VALUE || "" }))')"
+            curl -fsS -X PUT "https://api.render.com/v1/services/${API_SERVICE_ID}/env-vars/${encoded_key}" \
+              -H "accept: application/json" \
+              -H "authorization: Bearer ${RENDER_API_KEY}" \
+              -H "content-type: application/json" \
+              --data "$payload" \
+              -o /dev/null
+            echo "Synced ${key} for explicitly approved Vault pilot cohort shop=4 owner=13."
+          }
+
+          sync_env_var "GSN_VAULT_PILOT_ENABLED" "1"
+          sync_env_var "GSN_VAULT_PILOT_SHOP_IDS" "4"
+          sync_env_var "GSN_VAULT_PILOT_OWNER_IDS" "13"
         env:
           API_SERVICE_ID: ${{ steps.api_service.outputs.api_service_id }}
 
