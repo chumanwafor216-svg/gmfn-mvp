@@ -29,7 +29,7 @@ const expectedSourceActions = {
   StableCtaLink: 2,
   total: 23,
 };
-const expectedNativeFieldCount = 8;
+const expectedNativeFieldCount = 9;
 const expectedFileInputActionRoots = 2;
 const expectedMediaFrameInvocations = 2;
 const expectedSharedMediaAudioActionTemplates = 1;

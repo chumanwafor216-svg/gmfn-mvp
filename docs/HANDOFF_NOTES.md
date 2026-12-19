@@ -1,3 +1,17 @@
+## 2026-12-19 - Vault lesson journey phone correction
+
+- Restored the existing lesson-creation journey's restricted verified/private video-reference field alongside the two existing attachment controls. New pasted URLs remain rejected by the media-quality gate; the server remains authoritative for verification and private access.
+- Saving now labels the action `Save lesson`, opens the existing `Your Vault positions` and `Lesson access link` panels after success, and reports the exact saved Vault position with edit/delete management guidance.
+- Browser verification against the isolated owner fixture shows both attachment controls, the restricted reference field, a visible `1280x720` MP4 preview with poster, and no false success when storage is unavailable. The local API returned `StorageServiceError: Protected Vault cover storage is not configured`; no lesson was claimed persisted from that run.
+- Frontend build, Vault button inventory, media-quality, access-integrity, and private-visual-language audits pass. The outstanding Creator Gift expansion remains unchanged; no unapproved prices or emblems were invented.
+
+## 2026-12-19 - Vault physical acceptance corrections
+
+- Corrected the empty-blocks status path so an explicitly released Vault position still opens `Create lesson`; isolated gift-account loading from catalogue transport failures and retained the existing server-side reconciliation guard; preserved the existing private MP4 preview path.
+- Browser smoke against the isolated owner fixture verified the Create Lesson editor opens, a synthetic MP4 reaches `readyState=4` at `1280x720` with a visible video rectangle and poster, and the Creator Gift card no longer exposes raw `Failed to fetch`.
+- `npm run build`, `audit:vault-control-button-inventory`, `audit:vault-access-integrity`, `audit:private-vault-visual-language`, and `git diff --check` pass. No production deployment, migration, charging, or recovery action occurred.
+- The repository's approved digital-appreciation record documents three practice emblems (Rose, Goat, Diamond); no authoritative 12+ gift requirement was found. The candidate does not fabricate a financial/catalogue value. Founder must provide the approved 12+ catalogue or ledger requirement before that display can be changed safely.
+
 ## 2026-12-17 - Vault production migration contract correction
 
 - Corrected `GSN_MIGRATION_EXPECTED_CURRENT_REVISION` from the stale `20261215_shop_vault_voice_introductions` baseline to the verified production revision `20261215_product_media_gallery` in both `render.yaml` and the established Render deployment workflow. The target head remains `20261217_digital_appreciation`.
