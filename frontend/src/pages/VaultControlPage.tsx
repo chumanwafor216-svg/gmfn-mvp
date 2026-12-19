@@ -2045,11 +2045,17 @@ export default function VaultControlPage() {
       if (!mountedRef.current) return;
       resetProductForm();
       setEditorOpen(false);
-      setOpenVaultPanels((prev) => ({ ...prev, blocks: false, link: true }));
-      showNotice("success", nextVideoUrl ? "Vault position saved with video." : "Vault position saved.");
+      setOpenVaultPanels((prev) => ({ ...prev, blocks: true, link: true }));
+      showNotice(
+        "success",
+        `Lesson saved to Vault position #${selectedSlot}. Your Vault positions is open below so you can edit or delete it; the access-link panel is ready to manage sharing.`
+      );
     } catch (err: any) {
       if (!mountedRef.current) return;
-      const text = safeStr(err?.message) || "Vault position could not be saved.";
+      const rawText = safeStr(err?.message);
+      const text = /failed to fetch|networkerror|load failed/i.test(rawText)
+        ? "Lesson was not saved because protected media storage could not be reached. Check the approved R2 connection, then try again."
+        : rawText || "Vault position could not be saved.";
       setFormNotice({ tone: "error", text });
       showNotice("error", text);
     } finally {
@@ -2897,6 +2903,18 @@ export default function VaultControlPage() {
                     style={inputStyle()}
                   />
                 </label>
+                <label style={fieldLabelStyle()}>
+                  Existing verified/private video reference (optional)
+                  <input
+                    value={videoUrlInput}
+                    onChange={(event) => {
+                      setVideoUrlInput(event.target.value);
+                      if (!selectedVideoFile) setVideoPreviewUrl(event.target.value);
+                    }}
+                    placeholder="Paste existing verified/private reference"
+                    style={inputStyle()}
+                  />
+                </label>
                 <div style={{ ...brandHelperText(), fontSize: 12 }}>
                   {SPOTLIGHT_VIDEO_QUALITY_GUIDANCE}
                 </div>
@@ -2927,7 +2945,7 @@ export default function VaultControlPage() {
                   </>
                 ) : (
                   <div style={{ ...brandHelperText(), fontSize: 12 }}>
-                    New pasted video links are not accepted. Uploading lets GSN verify the real file.
+                    New pasted video links are not accepted. Uploading lets GSN verify the real file; an existing verified/private reference may be retained for an already-approved lesson.
                   </div>
                 )}
                 <label style={fieldLabelStyle()}>
@@ -2955,7 +2973,13 @@ export default function VaultControlPage() {
                     style={brandActionButton("primary", vaultFeatureOff || savingProduct)}
                     debugId="vault-control.editor.save"
                   >
-                    {preparingImage || preparingVideo ? "Preparing media..." : savingProduct ? "Publishing..." : "Publish lesson"}
+                    {preparingImage || preparingVideo
+                      ? "Preparing media..."
+                      : savingProduct
+                        ? "Saving lesson..."
+                        : editingProductId
+                          ? "Save lesson"
+                          : "Publish lesson"}
                   </PrimaryButton>
                   <SecondaryButton
                     onClick={() => { resetProductForm(); setEditorOpen(false); }}

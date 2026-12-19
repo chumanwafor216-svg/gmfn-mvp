@@ -1,3 +1,10 @@
+## 2026-12-19 - Vault lesson journey phone correction
+
+- Restored the existing lesson-creation journey's restricted verified/private video-reference field alongside the two existing attachment controls. New pasted URLs remain rejected by the media-quality gate; the server remains authoritative for verification and private access.
+- Saving now labels the action `Save lesson`, opens the existing `Your Vault positions` and `Lesson access link` panels after success, and reports the exact saved Vault position with edit/delete management guidance.
+- Browser verification against the isolated owner fixture shows both attachment controls, the restricted reference field, a visible `1280x720` MP4 preview with poster, and no false success when storage is unavailable. The local API returned `StorageServiceError: Protected Vault cover storage is not configured`; no lesson was claimed persisted from that run.
+- Frontend build, Vault button inventory, media-quality, access-integrity, and private-visual-language audits pass. The outstanding Creator Gift expansion remains unchanged; no unapproved prices or emblems were invented.
+
 ## 2026-12-19 - Vault physical acceptance corrections
 
 - Corrected the empty-blocks status path so an explicitly released Vault position still opens `Create lesson`; isolated gift-account loading from catalogue transport failures and retained the existing server-side reconciliation guard; preserved the existing private MP4 preview path.
