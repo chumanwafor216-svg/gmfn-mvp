@@ -17,9 +17,26 @@ from app.db.digital_appreciation_models import (
     DigitalPracticeCreditLedgerEntry,
 )
 PRACTICE_EMBLEMS = (
-    {"code": "rose", "label": "Rose", "icon_key": "rose", "credit_price": Decimal("0.10")},
-    {"code": "goat", "label": "Goat", "icon_key": "goat", "credit_price": Decimal("0.50")},
-    {"code": "diamond", "label": "Diamond", "icon_key": "diamond", "credit_price": Decimal("1.00")},
+    {"code": "rose", "label": "Rose", "icon_key": "rose", "grade": 1, "category": "Appreciation", "credit_price": Decimal("0.50")},
+    {"code": "yam", "label": "Yam", "icon_key": "yam", "grade": 1, "category": "Appreciation", "credit_price": Decimal("0.50")},
+    {"code": "calabash", "label": "Calabash", "icon_key": "calabash", "grade": 1, "category": "Appreciation", "credit_price": Decimal("0.50")},
+    {"code": "heart", "label": "Heart", "icon_key": "heart", "grade": 1, "category": "Appreciation", "credit_price": Decimal("0.50")},
+    {"code": "palm_wine", "label": "Palm Wine", "icon_key": "palm_wine", "grade": 2, "category": "Recognition", "credit_price": Decimal("1.00")},
+    {"code": "celebration_cake", "label": "Celebration Cake", "icon_key": "celebration_cake", "grade": 2, "category": "Recognition", "credit_price": Decimal("1.00")},
+    {"code": "african_wrapper", "label": "African Wrapper", "icon_key": "african_wrapper", "grade": 2, "category": "Recognition", "credit_price": Decimal("1.00")},
+    {"code": "wine_bottle", "label": "Wine Bottle", "icon_key": "wine_bottle", "grade": 2, "category": "Recognition", "credit_price": Decimal("1.00")},
+    {"code": "goat", "label": "Goat", "icon_key": "goat", "grade": 3, "category": "Support", "credit_price": Decimal("1.50")},
+    {"code": "fruit_basket", "label": "Fruit Basket", "icon_key": "fruit_basket", "grade": 3, "category": "Support", "credit_price": Decimal("1.50")},
+    {"code": "drinks_crate", "label": "Drinks Crate", "icon_key": "drinks_crate", "grade": 3, "category": "Support", "credit_price": Decimal("1.50")},
+    {"code": "rose_gold", "label": "Rose Gold", "icon_key": "rose_gold", "grade": 3, "category": "Support", "credit_price": Decimal("1.50")},
+    {"code": "cattle", "label": "Cattle", "icon_key": "cattle", "grade": 4, "category": "Honour", "credit_price": Decimal("2.00")},
+    {"code": "horse", "label": "Horse", "icon_key": "horse", "grade": 4, "category": "Honour", "credit_price": Decimal("2.00")},
+    {"code": "crown", "label": "Crown", "icon_key": "crown", "grade": 4, "category": "Honour", "credit_price": Decimal("2.00")},
+    {"code": "golden_trophy", "label": "Golden Trophy", "icon_key": "golden_trophy", "grade": 5, "category": "Excellence", "credit_price": Decimal("2.50")},
+    {"code": "house", "label": "House", "icon_key": "house", "grade": 5, "category": "Excellence", "credit_price": Decimal("2.50")},
+    {"code": "diamond", "label": "Diamond", "icon_key": "diamond", "grade": 6, "category": "Legacy", "credit_price": Decimal("3.00")},
+    {"code": "lion", "label": "Lion", "icon_key": "lion", "grade": 6, "category": "Legacy", "credit_price": Decimal("3.00")},
+    {"code": "elephant", "label": "Elephant", "icon_key": "elephant", "grade": 6, "category": "Legacy", "credit_price": Decimal("3.00")},
 )
 ALLOWED_CONTEXT_TYPES = frozenset({"vault"})
 
@@ -47,7 +64,13 @@ def seed_practice_emblems(db: Session) -> None:
     for definition in PRACTICE_EMBLEMS:
         row = db.query(DigitalAppreciationEmblem).filter(DigitalAppreciationEmblem.code == definition["code"]).first()
         if row is None:
-            row = DigitalAppreciationEmblem(**definition, status="practice")
+            row = DigitalAppreciationEmblem(
+                code=definition["code"],
+                label=definition["label"],
+                icon_key=definition["icon_key"],
+                credit_price=definition["credit_price"],
+                status="practice",
+            )
             db.add(row)
         else:
             row.label = definition["label"]
@@ -60,19 +83,25 @@ def seed_practice_emblems(db: Session) -> None:
 def list_emblems(db: Session) -> list[dict[str, Any]]:
     seed_practice_emblems(db)
     db.commit()
+    rows = {
+        row.code: row
+        for row in db.query(DigitalAppreciationEmblem)
+        .filter(DigitalAppreciationEmblem.status == "practice")
+        .all()
+    }
     return [
         {
             "code": row.code,
             "label": row.label,
             "icon_key": row.icon_key,
+            "grade": definition["grade"],
+            "category": definition["category"],
             "credit_price": f"{Decimal(str(row.credit_price)).quantize(Decimal('0.01')):.2f}",
             "status": row.status,
             "cash_redemption_enabled": False,
         }
-        for row in db.query(DigitalAppreciationEmblem)
-        .filter(DigitalAppreciationEmblem.status == "practice")
-        .order_by(DigitalAppreciationEmblem.id.asc())
-        .all()
+        for definition in PRACTICE_EMBLEMS
+        if (row := rows.get(definition["code"])) is not None
     ]
 
 

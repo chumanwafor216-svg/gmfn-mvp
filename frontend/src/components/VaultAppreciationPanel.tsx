@@ -16,10 +16,30 @@ type VaultAppreciationPanelProps = {
 };
 
 const EMBLEM_SYMBOLS: Record<string, string> = {
-  rose: "ðŸŒ¹",
-  goat: "ðŸ",
-  diamond: "ðŸ’Ž",
+  rose: "\u{1F339}",
+  yam: "\u{1F360}",
+  calabash: "\u{1FAD6}",
+  heart: "\u{2764}\u{FE0F}",
+  palm_wine: "\u{1F37E}",
+  celebration_cake: "\u{1F382}",
+  african_wrapper: "\u{1F451}",
+  wine_bottle: "\u{1F377}",
+  goat: "\u{1F410}",
+  fruit_basket: "\u{1F9FA}",
+  drinks_crate: "\u{1F9C3}",
+  rose_gold: "\u{1F496}",
+  cattle: "\u{1F404}",
+  horse: "\u{1F40E}",
+  crown: "\u{1F451}",
+  golden_trophy: "\u{1F3C6}",
+  house: "\u{1F3E1}",
+  diamond: "\u{1F48E}",
+  lion: "\u{1F981}",
+  elephant: "\u{1F418}",
 };
+
+const GIFT_CATEGORIES = ["All Gifts", "Appreciation", "Recognition", "Support", "Honour", "Excellence", "Legacy"] as const;
+type GiftCategory = (typeof GIFT_CATEGORIES)[number];
 
 function requestKey(prefix: string, code: string): string {
   const random = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -36,6 +56,9 @@ export default function VaultAppreciationPanel({
   const [open, setOpen] = useState(false);
   const [catalogue, setCatalogue] = useState<DigitalAppreciationCatalogue | null>(null);
   const [practiceBalance, setPracticeBalance] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<GiftCategory>("All Gifts");
+  const [selectedEmblem, setSelectedEmblem] = useState<string | null>(null);
+  const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -67,6 +90,14 @@ export default function VaultAppreciationPanel({
     () => (catalogue?.practice_enabled ? catalogue.emblems : []),
     [catalogue]
   );
+  const visibleEmblems = useMemo(
+    () => selectedCategory === "All Gifts"
+      ? emblems
+      : emblems.filter((emblem) => emblem.category === selectedCategory),
+    [emblems, selectedCategory]
+  );
+  const selectedGift = emblems.find((emblem) => emblem.code === selectedEmblem) || null;
+  const selectedTotal = selectedGift ? (Number(selectedGift.credit_price) * quantity).toFixed(2) : "0.00";
 
   async function sendReaction(code: string) {
     if (!getAccessToken()) {
@@ -89,7 +120,7 @@ export default function VaultAppreciationPanel({
     }
   }
 
-  async function sendGift(code: string) {
+  async function sendGift(code: string, giftQuantity: number) {
     if (!getAccessToken()) {
       window.location.assign(`/login?next=${encodeURIComponent(returnPath)}`);
       return;
@@ -100,10 +131,13 @@ export default function VaultAppreciationPanel({
       const result = await sendDigitalVaultAppreciationGift({
         vault_access_token: vaultAccessToken,
         emblem_code: code,
+        quantity: giftQuantity,
         idempotency_key: requestKey("gift", code),
       });
       setPracticeBalance(result?.gift?.practice_balance ?? practiceBalance);
-      setNotice(`${EMBLEM_SYMBOLS[code] || "âœ¨"} sent to ${creatorName}.`);
+      setSelectedEmblem(null);
+      setQuantity(1);
+      setNotice(`${EMBLEM_SYMBOLS[code] || "\u{2728}"} sent to ${creatorName}.`);
     } catch (error: any) {
       setNotice(error?.message || "The appreciation could not be recorded.");
     } finally {
@@ -147,10 +181,7 @@ export default function VaultAppreciationPanel({
             The creator is identified from this protected Vault link. Practice credits are synthetic and cannot settle or debit purchased credits.
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {[
-              ["ðŸ‘", "Applause", "applause"],
-              ["â¤ï¸", "Heart", "heart"],
-            ].map(([symbol, label, code]) => (
+            {[["\u{1F44F}", "Applause", "applause"], ["\u{2764}\u{FE0F}", "Heart", "heart"]].map(([symbol, label, code]) => (
               <StableButton
                 key={code}
                 kind="secondary"
@@ -159,7 +190,7 @@ export default function VaultAppreciationPanel({
                 debugId={`vault.free-reaction.${code}`}
                 onClick={() => void sendReaction(code)}
               >
-                {symbol} {label} Â· free
+                {symbol} {label} · free
               </StableButton>
             ))}
           </div>
@@ -169,8 +200,22 @@ export default function VaultAppreciationPanel({
           {catalogue && !catalogue.practice_enabled ? (
             <div style={{ fontSize: 13, color: "#51657A" }}>Practice appreciation is not enabled for this environment.</div>
           ) : null}
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} aria-label="Gift categories">
+            {GIFT_CATEGORIES.map((category) => (
+              <StableButton
+                key={category}
+                kind={selectedCategory === category ? "primary" : "secondary"}
+                stableHeight={34}
+                debugId={`vault.gift-category.${category.toLowerCase().split(" ").join("-")}`}
+                onClick={() => setSelectedCategory(category)}
+                style={{ padding: "4px 9px", fontSize: 11 }}
+              >
+                {category}
+              </StableButton>
+            ))}
+          </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 8 }}>
-            {emblems.map((emblem) => (
+            {visibleEmblems.map((emblem) => (
               <StableButton
                 key={emblem.code}
                 kind="secondary"
@@ -178,18 +223,46 @@ export default function VaultAppreciationPanel({
                 stableHeight={60}
                 busy={busy}
                 debugId={`vault.premium-emblem.${emblem.code}`}
-                onClick={() => void sendGift(emblem.code)}
+                onClick={() => setSelectedEmblem(emblem.code)}
                 style={{ flexDirection: "column", gap: 2, padding: "5px 8px" }}
               >
-                <span style={{ fontSize: 22 }} aria-hidden="true">{EMBLEM_SYMBOLS[emblem.code] || "âœ¨"}</span>
-                <span style={{ fontSize: 11 }}>{emblem.label} Â· {emblem.credit_price} PC</span>
+                <span style={{ fontSize: 22 }} aria-hidden="true">{EMBLEM_SYMBOLS[emblem.code] || "\u{2728}"}</span>
+                <span style={{ fontSize: 11 }}>{emblem.label} · {emblem.credit_price} PC</span>
               </StableButton>
             ))}
           </div>
+          {selectedGift ? (
+            <div style={{ display: "grid", gap: 8, padding: 10, borderRadius: 14, background: "rgba(255,255,255,0.72)", border: "1px solid rgba(11,31,51,0.10)" }}>
+              <div style={{ fontSize: 13, fontWeight: 900 }}>{EMBLEM_SYMBOLS[selectedGift.code] || "\u{2728}"} {selectedGift.label} · {selectedGift.credit_price} PC each</div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} aria-label="Gift quantity">
+                {[1, 2, 5, 10].map((option) => (
+                  <StableButton
+                    key={option}
+                    kind={quantity === option ? "primary" : "secondary"}
+                    stableHeight={34}
+                    debugId={`vault.gift-quantity.${option}`}
+                    onClick={() => setQuantity(option)}
+                  >
+                    x{option}
+                  </StableButton>
+                ))}
+              </div>
+              <div style={{ fontSize: 13, fontWeight: 900, color: "#24415C" }}>Total: {selectedTotal} PC</div>
+              <StableButton
+                kind="primary"
+                stableHeight={42}
+                busy={busy}
+                busyLabel="Sending..."
+                debugId="vault.confirm-gift"
+                onClick={() => void sendGift(selectedGift.code, quantity)}
+              >
+                Confirm gift
+              </StableButton>
+            </div>
+          ) : null}
           {notice ? <div role="status" style={{ fontSize: 13, fontWeight: 800, color: "#24415C" }}>{notice}</div> : null}
         </div>
       ) : null}
     </section>
   );
 }
-

@@ -76,7 +76,7 @@ def test_practice_gifting_is_atomic_idempotent_and_non_cashable(
     )
     first = client.post("/digital-appreciation/gifts", json=payload)
     assert first.status_code == 201, first.text
-    assert first.json()["gift"]["total_credit_price"] == "0.20"
+    assert first.json()["gift"]["total_credit_price"] == "1.00"
     assert first.json()["gift"]["cash_redemption_enabled"] is False
 
     replay = client.post("/digital-appreciation/gifts", json=payload)
@@ -103,7 +103,7 @@ def test_practice_gifting_is_atomic_idempotent_and_non_cashable(
         practice_balance = db.execute(
             text("SELECT balance FROM digital_practice_credit_accounts WHERE owner_user_id = 1")
         ).scalar_one()
-    assert float(practice_balance) == 9.80
+    assert float(practice_balance) == 9.00
 
     reconciliation = client.post("/digital-appreciation/gift-account/reconcile?session_key=vault:block-1:vault-product-1")
     assert reconciliation.status_code == 200, reconciliation.text
@@ -116,7 +116,31 @@ def test_practice_gifting_is_atomic_idempotent_and_non_cashable(
         account = gift_account_out(db, owner_user_id=2, session_key="vault:block-1:vault-product-1")
     assert result["updated"] == 1
     assert account["reconciliation_status"] == "reconciled"
-    assert account["reconciled_value"] == "0.20"
+    assert account["reconciled_value"] == "1.00"
+
+
+def test_practice_catalogue_contains_approved_twenty_gifts(client, monkeypatch):
+    monkeypatch.setenv("GSN_DIGITAL_APPRECIATION_PRACTICE_ENABLED", "1")
+
+    response = client.get("/digital-appreciation/catalogue")
+
+    assert response.status_code == 200, response.text
+    emblems = response.json()["emblems"]
+    assert len(emblems) == 20
+    assert {item["category"] for item in emblems} == {
+        "Appreciation",
+        "Recognition",
+        "Support",
+        "Honour",
+        "Excellence",
+        "Legacy",
+    }
+    assert {item["grade"] for item in emblems} == {1, 2, 3, 4, 5, 6}
+    prices = {item["label"]: item["credit_price"] for item in emblems}
+    assert prices["Rose"] == "0.50"
+    assert prices["Palm Wine"] == "1.00"
+    assert prices["Cattle"] == "2.00"
+    assert prices["Diamond"] == "3.00"
 
 
 def test_free_reaction_does_not_create_a_credit_debit(client, override_current_user_user, monkeypatch):

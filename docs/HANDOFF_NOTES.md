@@ -10389,3 +10389,21 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
   objects safely.
 - Focused validation passes `34 passed`. The candidate remains unpublished for deployment;
   exact-commit CI must verify the role-separated rehearsal before release approval.
+
+## 2026-12-20 - Vault live diagnostic correction and Creator Gifts release batch
+
+- The first Vault media transport release was live, but `VaultControlPage` replaced the new
+  endpoint-specific API transport error with the older generic R2 message. The follow-up
+  commit `5ee7419600d3bf777c756c21dae260852cd645aa` preserves the endpoint diagnostic and was
+  promoted to `main`; Render workflow `50664144243` completed successfully for that exact SHA.
+- The live API catalogue was independently verified before this batch and still returned only
+  Rose, Goat, and Diamond with `practice_enabled=false`. The approved 20-gift catalogue is
+  therefore a separate backend/frontend batch, not evidence of an already-deployed feature.
+- This batch expands the practice-only catalogue to 20 emblems with category, grade, and
+  practice-credit prices; adds category filtering, quantity selection, total preview, and
+  confirmation to `VaultAppreciationPanel`; extends the API types; and adds a focused catalogue
+  contract test. Existing free reactions remain free and do not require the practice flag.
+- The Render workflow now has an explicit `digital_appreciation_practice` input (`keep`, `off`,
+  `on`) that synchronizes `GSN_DIGITAL_APPRECIATION_PRACTICE_ENABLED` only during an API deploy.
+  The flag is practice-only: it does not enable cash redemption or debit purchased Pipeline
+  Credits. Physical phone acceptance and live API verification remain required after deployment.

@@ -19,6 +19,15 @@ on:
         options:
           - "keep"
           - "1c-2g"
+      digital_appreciation_practice:
+        description: "Practice-only Creator Gifts catalogue flag"
+        required: false
+        default: "keep"
+        type: choice
+        options:
+          - "keep"
+          - "off"
+          - "on"
       vault_pilot_activation:
         description: "Explicit Vault pilot cohort activation"
         required: false
@@ -76,6 +85,7 @@ jobs:
       GSN_AI_PUBLIC_ENABLED: ${{ vars.GSN_AI_PUBLIC_ENABLED || 'false' }}
       DEPLOY_API_INPUT: ${{ github.event.inputs.deploy_api || 'false' }}
       API_PLAN_INPUT: ${{ github.event.inputs.api_plan || 'keep' }}
+      DIGITAL_APPRECIATION_PRACTICE_INPUT: ${{ github.event.inputs.digital_appreciation_practice || 'keep' }}
     steps:
       - name: Checkout commit
         uses: actions/checkout@v4
@@ -503,6 +513,30 @@ jobs:
 
           sync_env_var "GSN_MIGRATION_EXPECTED_CURRENT_REVISION" "$GSN_MIGRATION_EXPECTED_CURRENT_REVISION"
           sync_env_var "GSN_MIGRATION_EXPECTED_HEAD" "$GSN_MIGRATION_EXPECTED_HEAD"
+        env:
+          API_SERVICE_ID: ${{ steps.api_service.outputs.api_service_id }}
+
+      - name: Sync Creator Gifts practice flag
+        if: ${{ steps.backend.outputs.should_deploy_api == 'true' && env.RENDER_API_KEY != '' && steps.api_service.outputs.api_service_id != '' && env.DIGITAL_APPRECIATION_PRACTICE_INPUT != 'keep' }}
+        run: |
+          set -euo pipefail
+          if [ "$DIGITAL_APPRECIATION_PRACTICE_INPUT" = "on" ]; then
+            practice_value="1"
+          elif [ "$DIGITAL_APPRECIATION_PRACTICE_INPUT" = "off" ]; then
+            practice_value="0"
+          else
+            echo "::error::Unsupported Creator Gifts practice flag: ${DIGITAL_APPRECIATION_PRACTICE_INPUT}."
+            exit 1
+          fi
+          encoded_key="$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' 'GSN_DIGITAL_APPRECIATION_PRACTICE_ENABLED')"
+          payload="$(PRACTICE_VALUE="$practice_value" node -e 'process.stdout.write(JSON.stringify({ value: process.env.PRACTICE_VALUE || "0" }))')"
+          curl -fsS -X PUT "https://api.render.com/v1/services/${API_SERVICE_ID}/env-vars/${encoded_key}" \
+            -H "accept: application/json" \
+            -H "authorization: Bearer ${RENDER_API_KEY}" \
+            -H "content-type: application/json" \
+            --data "$payload" \
+            -o /dev/null
+          echo "Synced GSN_DIGITAL_APPRECIATION_PRACTICE_ENABLED=${practice_value} to gmfn-api."
         env:
           API_SERVICE_ID: ${{ steps.api_service.outputs.api_service_id }}
 

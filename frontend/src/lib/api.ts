@@ -12860,6 +12860,8 @@ export type DigitalAppreciationEmblem = {
   code: string;
   label: string;
   icon_key: string;
+  grade?: number;
+  category?: string;
   credit_price: string;
   status: string;
 };
