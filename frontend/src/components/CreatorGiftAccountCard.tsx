@@ -7,8 +7,9 @@ import {
   type DigitalGiftAccount,
 } from "../lib/api";
 import { StableButton } from "./StableButton";
+import { DIGITAL_APPRECIATION_SYMBOLS } from "../lib/digitalAppreciationVisuals";
 
-const EMBLEM_SYMBOLS: Record<string, string> = { rose: "🌹", goat: "🐐", diamond: "💎" };
+const EMBLEM_SYMBOLS = DIGITAL_APPRECIATION_SYMBOLS;
 
 export default function CreatorGiftAccountCard() {
   const [account, setAccount] = useState<DigitalGiftAccount | null>(null);

@@ -10427,3 +10427,16 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
   environment example now name the two required R2 Pipeline Credit variables, but their values
   remain intentionally unset pending creation/funding of the approved provider-operations
   account. This correction is not yet deployed.
+
+## 2026-12-20 - Creator Gift placeholder fallback corrected
+
+- The live digital-appreciation catalogue returns all 20 practice emblems and their prices.
+  The remaining display defect was frontend-only: `CreatorGiftAccountCard` knew only the original
+  rose, goat, and diamond symbols and rendered a sparkle fallback for the other 17 emblems.
+- Added the shared `frontend/src/lib/digitalAppreciationVisuals.ts` mapping and reused it in both
+  `CreatorGiftAccountCard` and `VaultAppreciationPanel`, preserving the 20 live catalogue codes
+  and their displayed prices. This replaces the placeholder fallback; it is still symbol artwork,
+  not a new set of uploaded photographic or 3D gift assets.
+- Frontend production build passes. Live Pipeline Credit verification still finds no provider-
+  operations account and no R2 account-id/cost environment keys; the live Vault upload cannot be
+  honestly declared operational until that account is created/funded and the two values are set.

@@ -8,34 +8,12 @@ import {
   type DigitalAppreciationCatalogue,
 } from "../lib/api";
 import { getAccessToken } from "../lib/authSession";
+import { digitalAppreciationSymbol } from "../lib/digitalAppreciationVisuals";
 
 type VaultAppreciationPanelProps = {
   vaultAccessToken: string;
   creatorName: string;
   returnPath: string;
-};
-
-const EMBLEM_SYMBOLS: Record<string, string> = {
-  rose: "\u{1F339}",
-  yam: "\u{1F360}",
-  calabash: "\u{1FAD6}",
-  heart: "\u{2764}\u{FE0F}",
-  palm_wine: "\u{1F37E}",
-  celebration_cake: "\u{1F382}",
-  african_wrapper: "\u{1F451}",
-  wine_bottle: "\u{1F377}",
-  goat: "\u{1F410}",
-  fruit_basket: "\u{1F9FA}",
-  drinks_crate: "\u{1F9C3}",
-  rose_gold: "\u{1F496}",
-  cattle: "\u{1F404}",
-  horse: "\u{1F40E}",
-  crown: "\u{1F451}",
-  golden_trophy: "\u{1F3C6}",
-  house: "\u{1F3E1}",
-  diamond: "\u{1F48E}",
-  lion: "\u{1F981}",
-  elephant: "\u{1F418}",
 };
 
 const GIFT_CATEGORIES = ["All Gifts", "Appreciation", "Recognition", "Support", "Honour", "Excellence", "Legacy"] as const;
@@ -137,7 +115,7 @@ export default function VaultAppreciationPanel({
       setPracticeBalance(result?.gift?.practice_balance ?? practiceBalance);
       setSelectedEmblem(null);
       setQuantity(1);
-      setNotice(`${EMBLEM_SYMBOLS[code] || "\u{2728}"} sent to ${creatorName}.`);
+      setNotice(`${digitalAppreciationSymbol(code)} sent to ${creatorName}.`);
     } catch (error: any) {
       setNotice(error?.message || "The appreciation could not be recorded.");
     } finally {
@@ -226,14 +204,14 @@ export default function VaultAppreciationPanel({
                 onClick={() => setSelectedEmblem(emblem.code)}
                 style={{ flexDirection: "column", gap: 2, padding: "5px 8px" }}
               >
-                <span style={{ fontSize: 22 }} aria-hidden="true">{EMBLEM_SYMBOLS[emblem.code] || "\u{2728}"}</span>
+                <span style={{ fontSize: 22 }} aria-hidden="true">{digitalAppreciationSymbol(emblem.code)}</span>
                 <span style={{ fontSize: 11 }}>{emblem.label} · {emblem.credit_price} PC</span>
               </StableButton>
             ))}
           </div>
           {selectedGift ? (
             <div style={{ display: "grid", gap: 8, padding: 10, borderRadius: 14, background: "rgba(255,255,255,0.72)", border: "1px solid rgba(11,31,51,0.10)" }}>
-              <div style={{ fontSize: 13, fontWeight: 900 }}>{EMBLEM_SYMBOLS[selectedGift.code] || "\u{2728}"} {selectedGift.label} · {selectedGift.credit_price} PC each</div>
+              <div style={{ fontSize: 13, fontWeight: 900 }}>{digitalAppreciationSymbol(selectedGift.code)} {selectedGift.label} · {selectedGift.credit_price} PC each</div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} aria-label="Gift quantity">
                 {[1, 2, 5, 10].map((option) => (
                   <StableButton
