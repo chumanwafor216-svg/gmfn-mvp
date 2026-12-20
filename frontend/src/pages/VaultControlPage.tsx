@@ -60,7 +60,7 @@ import {
   SPOTLIGHT_MAX_IMAGE_BYTES,
   SPOTLIGHT_MAX_VIDEO_BYTES,
   SPOTLIGHT_PILOT_MAX_VIDEO_SECONDS,
-  SPOTLIGHT_VIDEO_QUALITY_GUIDANCE,
+  VAULT_VIDEO_QUALITY_GUIDANCE,
 } from "../lib/spotlightPilot";
 import {
   prepareSpotlightImageFile,
@@ -2916,7 +2916,7 @@ export default function VaultControlPage() {
                   />
                 </label>
                 <div style={{ ...brandHelperText(), fontSize: 12 }}>
-                  {SPOTLIGHT_VIDEO_QUALITY_GUIDANCE}
+                  {VAULT_VIDEO_QUALITY_GUIDANCE}
                 </div>
                 {selectedVideoFile || firstTruthy(videoUrlInput) ? (
                   <>

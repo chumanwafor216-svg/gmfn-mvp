@@ -16,6 +16,8 @@ export const SPOTLIGHT_MIN_VIDEO_FPS = 24;
 export const SPOTLIGHT_MAX_VIDEO_ASPECT_RATIO = 2.4;
 export const SPOTLIGHT_VIDEO_QUALITY_GUIDANCE =
   "Before recording, clean the lens, use good light, hold the phone steady, keep the product centred, and choose a quiet place. Upload a clear, playable portrait, square, or landscape video. Common social-video downloads are accepted when they remain usable. You do not need to cut it yourself: GSN prepares the file and keeps only the opening 12 seconds. Spotlight video must be at least 540 pixels on its short edge and at least 24 frames per second. Unreadable, undersized, unusually narrow, or choppy video is rejected.";
+export const VAULT_VIDEO_QUALITY_GUIDANCE =
+  "Upload a clear, playable video. Vault accepts videos up to 10 minutes and prepares the file securely before protected publication. The video must be at least 360 pixels on its short edge and at least 15 frames per second. Unreadable, undersized, unusually narrow, or choppy video is rejected.";
 
 export const SPOTLIGHT_PILOT_ROTATION_SECONDS_LABEL = Math.max(
   1,

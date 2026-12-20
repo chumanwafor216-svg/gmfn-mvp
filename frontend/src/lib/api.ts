@@ -101,6 +101,7 @@ class HttpStatusError extends Error {
 const DEFAULT_JSON_TIMEOUT_MS = 30000;
 const DEFAULT_MULTIPART_TIMEOUT_MS = 60000;
 const MARKETPLACE_IMAGE_UPLOAD_TIMEOUT_MS = 180000;
+const VAULT_MEDIA_UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
 const PUBLIC_VERIFY_MINIMAL_TIMEOUT_MS = 12000;
 const PUBLIC_VERIFY_STANDARD_TIMEOUT_MS = 30000;
 const TRUSTSLIP_VERIFY_MINIMAL_TIMEOUT_MS = 18000;
@@ -109,6 +110,15 @@ const TRUSTSLIP_VERIFY_DETAILED_TIMEOUT_MS = 65000;
 const STARTUP_READ_CACHE_MS = 15000;
 const STARTUP_SECTION_CACHE_MS = 15000;
 const DAILY_INSIGHT_CACHE_MS = 5 * 60 * 1000;
+
+function mediaUploadTransportError(
+  operation: string,
+  endpoint: string,
+  error: unknown
+): Error {
+  const detail = error instanceof Error ? error.message : String(error || "network failure");
+  return new Error(`${operation} could not reach the API endpoint ${endpoint}: ${detail}`);
+}
 
 type TimedCache<T> = {
   key: string;
@@ -10142,15 +10152,26 @@ export async function uploadMarketplaceImageFile(
     headers["X-Clan-Id"] = String(effectiveClanId);
   }
 
-  const res = await fetchWithTimeout(
-    buildUrl("/marketplace/media/image"),
-    {
-      method: "POST",
-      headers,
-      body: fd,
-    },
-    MARKETPLACE_IMAGE_UPLOAD_TIMEOUT_MS
-  );
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(
+      buildUrl("/marketplace/media/image"),
+      {
+        method: "POST",
+        headers,
+        body: fd,
+      },
+      deliveryProfile === "vault"
+        ? VAULT_MEDIA_UPLOAD_TIMEOUT_MS
+        : MARKETPLACE_IMAGE_UPLOAD_TIMEOUT_MS
+    );
+  } catch (error) {
+    throw mediaUploadTransportError(
+      deliveryProfile === "vault" ? "Vault cover upload" : "Marketplace image upload",
+      "/marketplace/media/image",
+      error
+    );
+  }
 
   if (!res.ok) throw new HttpStatusError(res.status, await parseError(res));
   return readJsonOrTextSafe(res);
@@ -10275,15 +10296,26 @@ export async function uploadMarketplaceVideoFile(
     }
   }
 
-  const res = await fetchWithTimeout(
-    buildUrl("/marketplace/media/video"),
-    {
-      method: "POST",
-      headers,
-      body: fd,
-    },
-    DEFAULT_MULTIPART_TIMEOUT_MS
-  );
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(
+      buildUrl("/marketplace/media/video"),
+      {
+        method: "POST",
+        headers,
+        body: fd,
+      },
+      deliveryProfile === "vault"
+        ? VAULT_MEDIA_UPLOAD_TIMEOUT_MS
+        : DEFAULT_MULTIPART_TIMEOUT_MS
+    );
+  } catch (error) {
+    throw mediaUploadTransportError(
+      deliveryProfile === "vault" ? "Vault video upload" : "Marketplace video upload",
+      "/marketplace/media/video",
+      error
+    );
+  }
 
   if (!res.ok) throw new HttpStatusError(res.status, await parseError(res));
   return readJsonOrTextSafe(res);
