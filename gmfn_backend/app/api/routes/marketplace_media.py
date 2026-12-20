@@ -714,6 +714,15 @@ async def upload_marketplace_image(
                     user_id=int(current_user.id),
                     meta={"delivery_profile": "vault", "size_bytes": int(normalized.size_bytes)},
                 )
+            except StorageServiceError as exc:
+                filepath.unlink(missing_ok=True)
+                raise HTTPException(
+                    status_code=503,
+                    detail={
+                        "code": "vault_protected_storage_unavailable",
+                        "message": str(exc),
+                    },
+                ) from exc
             except Exception:
                 filepath.unlink(missing_ok=True)
                 raise

@@ -10407,3 +10407,23 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
   `on`) that synchronizes `GSN_DIGITAL_APPRECIATION_PRACTICE_ENABLED` only during an API deploy.
   The flag is practice-only: it does not enable cash redemption or debit purchased Pipeline
   Credits. Physical phone acceptance and live API verification remain required after deployment.
+
+## 2026-12-20 - Vault cover failure narrowed to missing production R2 meter
+
+- The live frontend is serving the current bundle and resolves Vault media to
+  `https://gmfn-api.onrender.com/marketplace/media/image`. Live health, OpenAPI route presence,
+  CORS preflight, and an unauthenticated route probe all succeed; this is not a stale frontend
+  hostname or a browser cache problem.
+- A read-only query of the production database found one Pipeline Credit account only:
+  owner 13's `customer_service` account (id 1) with balance `0`. No provider-operations account
+  exists. The live API environment also has no
+  `GSN_PIPELINE_CREDIT_ACCOUNT_ID_STORAGE_CLOUDFLARE_R2_PRESIGNED_UPLOAD` or matching cost key.
+  Protected Vault R2 uploads therefore fail at the existing provider-spend gate before R2 is
+  called; inventing an account, cost, or credits would be unsafe and would not test willingness
+  to pay truthfully.
+- The authenticated Vault image route now converts `StorageServiceError` into the existing
+  CORS-visible `503 vault_protected_storage_unavailable` response and cleans the temporary file.
+  The focused marketplace media suite passes `12` tests. The Render blueprint and production
+  environment example now name the two required R2 Pipeline Credit variables, but their values
+  remain intentionally unset pending creation/funding of the approved provider-operations
+  account. This correction is not yet deployed.

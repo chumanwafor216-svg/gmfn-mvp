@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 from app.db.database import SessionLocal, engine
 from app.services.pipeline_credit_service import allocate_pipeline_credits
+from app.services.storage_service import StorageServiceError
 
 
 @pytest.fixture(autouse=True)
@@ -175,6 +176,38 @@ def test_marketplace_image_upload_writes_verified_image(
     assert len(
         list((upload_root / "marketplace" / "images").glob("qo1_*.png"))
     ) == 1
+
+    shutil.rmtree(upload_root, ignore_errors=True)
+
+
+def test_vault_image_upload_returns_cors_visible_storage_error(
+    client,
+    monkeypatch,
+    override_current_user,
+):
+    upload_root = _upload_root()
+    monkeypatch.setenv("GMFN_UPLOADS_DIR", str(upload_root))
+    _configure_r2(monkeypatch)
+    monkeypatch.setattr(
+        "app.api.routes.marketplace_media.upload_file_to_r2",
+        lambda **_kwargs: (_ for _ in ()).throw(
+            StorageServiceError(
+                "R2 presigned upload blocked by the Pipeline Credit gate. "
+                "No provider operations account is configured."
+            )
+        ),
+    )
+
+    response = client.post(
+        "/marketplace/media/image",
+        files={"file": ("vault-cover.png", _png_bytes(), "image/png")},
+        data={"delivery_profile": "vault"},
+    )
+
+    assert response.status_code == 503, response.text
+    assert response.json()["detail"]["code"] == "vault_protected_storage_unavailable"
+    assert "Pipeline Credit gate" in response.json()["detail"]["message"]
+    assert list((upload_root / "marketplace" / "images").glob("*")) == []
 
     shutil.rmtree(upload_root, ignore_errors=True)
 

@@ -128,6 +128,10 @@ services:
         sync: false
       - key: R2_BUCKET_NAME
         sync: false
+      - key: GSN_PIPELINE_CREDIT_ACCOUNT_ID_STORAGE_CLOUDFLARE_R2_PRESIGNED_UPLOAD
+        sync: false
+      - key: GSN_PIPELINE_CREDIT_COST_STORAGE_CLOUDFLARE_R2_PRESIGNED_UPLOAD
+        sync: false
 
   - type: web
     name: gmfn-frontend
