@@ -8,7 +8,7 @@ import {
   type DigitalAppreciationCatalogue,
 } from "../lib/api";
 import { getAccessToken } from "../lib/authSession";
-import { digitalAppreciationSymbol } from "../lib/digitalAppreciationVisuals";
+import { digitalAppreciationImage } from "../lib/digitalAppreciationVisuals";
 
 type VaultAppreciationPanelProps = {
   vaultAccessToken: string;
@@ -115,7 +115,7 @@ export default function VaultAppreciationPanel({
       setPracticeBalance(result?.gift?.practice_balance ?? practiceBalance);
       setSelectedEmblem(null);
       setQuantity(1);
-      setNotice(`${digitalAppreciationSymbol(code)} sent to ${creatorName}.`);
+      setNotice(`${selectedGift?.label || code} sent to ${creatorName}.`);
     } catch (error: any) {
       setNotice(error?.message || "The appreciation could not be recorded.");
     } finally {
@@ -204,14 +204,38 @@ export default function VaultAppreciationPanel({
                 onClick={() => setSelectedEmblem(emblem.code)}
                 style={{ flexDirection: "column", gap: 2, padding: "5px 8px" }}
               >
-                <span style={{ fontSize: 22 }} aria-hidden="true">{digitalAppreciationSymbol(emblem.code)}</span>
+                {digitalAppreciationImage(emblem.code) ? (
+                  <img
+                    src={digitalAppreciationImage(emblem.code) || undefined}
+                    alt=""
+                    width={32}
+                    height={32}
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    style={{ width: 32, height: 32, objectFit: "contain", display: "block" }}
+                  />
+                ) : null}
                 <span style={{ fontSize: 11 }}>{emblem.label} · {emblem.credit_price} PC</span>
               </StableButton>
             ))}
           </div>
           {selectedGift ? (
             <div style={{ display: "grid", gap: 8, padding: 10, borderRadius: 14, background: "rgba(255,255,255,0.72)", border: "1px solid rgba(11,31,51,0.10)" }}>
-              <div style={{ fontSize: 13, fontWeight: 900 }}>{digitalAppreciationSymbol(selectedGift.code)} {selectedGift.label} · {selectedGift.credit_price} PC each</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 900 }}>
+                {digitalAppreciationImage(selectedGift.code) ? (
+                  <img
+                    src={digitalAppreciationImage(selectedGift.code) || undefined}
+                    alt=""
+                    width={36}
+                    height={36}
+                    decoding="async"
+                    draggable={false}
+                    style={{ width: 36, height: 36, objectFit: "contain", display: "block" }}
+                  />
+                ) : null}
+                <span>{selectedGift.label} · {selectedGift.credit_price} PC each</span>
+              </div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} aria-label="Gift quantity">
                 {[1, 2, 5, 10].map((option) => (
                   <StableButton

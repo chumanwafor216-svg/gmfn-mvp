@@ -10433,10 +10433,12 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The live digital-appreciation catalogue returns all 20 practice emblems and their prices.
   The remaining display defect was frontend-only: `CreatorGiftAccountCard` knew only the original
   rose, goat, and diamond symbols and rendered a sparkle fallback for the other 17 emblems.
-- Added the shared `frontend/src/lib/digitalAppreciationVisuals.ts` mapping and reused it in both
-  `CreatorGiftAccountCard` and `VaultAppreciationPanel`, preserving the 20 live catalogue codes
-  and their displayed prices. This replaces the placeholder fallback; it is still symbol artwork,
-  not a new set of uploaded photographic or 3D gift assets.
+- Added 20 local photo assets under `frontend/src/assets/digital-appreciation/` and a shared
+  `frontend/src/lib/digitalAppreciationVisuals.ts` image registry reused by both
+  `CreatorGiftAccountCard` and `VaultAppreciationPanel`. The registry preserves the 20 live
+  catalogue codes and prices while replacing the emoji/placeholder fallback with the 20 photo
+  subjects from the approved reference sheet. Provenance remains the supplied reference image;
+  replace these local crops with original source files if the owner has higher-resolution masters.
 - Frontend production build passes. Live Pipeline Credit verification still finds no provider-
   operations account and no R2 account-id/cost environment keys; the live Vault upload cannot be
   honestly declared operational until that account is created/funded and the two values are set.

@@ -7,9 +7,7 @@ import {
   type DigitalGiftAccount,
 } from "../lib/api";
 import { StableButton } from "./StableButton";
-import { DIGITAL_APPRECIATION_SYMBOLS } from "../lib/digitalAppreciationVisuals";
-
-const EMBLEM_SYMBOLS = DIGITAL_APPRECIATION_SYMBOLS;
+import { digitalAppreciationImage } from "../lib/digitalAppreciationVisuals";
 
 export default function CreatorGiftAccountCard() {
   const [account, setAccount] = useState<DigitalGiftAccount | null>(null);
@@ -97,7 +95,18 @@ export default function CreatorGiftAccountCard() {
             key={emblem.code}
             style={{ padding: "10px 8px", borderRadius: 14, background: "#FFFFFF", border: "1px solid rgba(11,31,51,0.10)", textAlign: "center" }}
           >
-            <div aria-hidden="true" style={{ fontSize: 25 }}>{EMBLEM_SYMBOLS[emblem.code] || "✨"}</div>
+            {digitalAppreciationImage(emblem.code) ? (
+              <img
+                src={digitalAppreciationImage(emblem.code) || undefined}
+                alt=""
+                width={64}
+                height={50}
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+                style={{ width: 64, height: 50, objectFit: "contain", display: "block", margin: "0 auto" }}
+              />
+            ) : null}
             <div style={{ marginTop: 3, fontWeight: 900, fontSize: 12 }}>{emblem.label}</div>
             <div style={{ marginTop: 2, color: "#5F7287", fontSize: 11 }}>{emblem.credit_price} PC · practice</div>
           </div>
@@ -106,7 +115,18 @@ export default function CreatorGiftAccountCard() {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
         {(account?.gifts || []).map((gift) => (
           <span key={gift.emblem_code} style={{ fontSize: 14, fontWeight: 900 }}>
-            {EMBLEM_SYMBOLS[gift.emblem_code] || "✨"} {gift.quantity}
+            {digitalAppreciationImage(gift.emblem_code) ? (
+              <img
+                src={digitalAppreciationImage(gift.emblem_code) || undefined}
+                alt=""
+                width={28}
+                height={28}
+                loading="lazy"
+                decoding="async"
+                draggable={false}
+                style={{ width: 28, height: 28, objectFit: "contain", verticalAlign: "middle" }}
+              />
+            ) : null} {gift.quantity}
           </span>
         ))}
         {loading ? <span style={{ color: "#5F7287", fontSize: 13 }}>Loading account…</span> : null}
@@ -123,7 +143,18 @@ export default function CreatorGiftAccountCard() {
           <div style={{ marginTop: 8, display: "grid", gap: 6 }}>
             {account.history.slice(-8).reverse().map((item, index) => (
               <div key={`${item.created_at || "gift"}-${index}`} style={{ fontSize: 12, color: "#51657A" }}>
-                {EMBLEM_SYMBOLS[item.emblem_code] || "✨"} {item.quantity} · {item.context_id || "Vault lesson"} · {item.reconciliation_status}
+                {digitalAppreciationImage(item.emblem_code) ? (
+                  <img
+                    src={digitalAppreciationImage(item.emblem_code) || undefined}
+                    alt=""
+                    width={24}
+                    height={24}
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    style={{ width: 24, height: 24, objectFit: "contain", verticalAlign: "middle" }}
+                  />
+                ) : null} {item.quantity} · {item.context_id || "Vault lesson"} · {item.reconciliation_status}
               </div>
             ))}
           </div>
