@@ -38,6 +38,12 @@ services:
         sync: false
       - key: GSN_PIPELINE_CREDIT_COST_PHONE_SMS_OR_VERIFY_DELIVERY
         sync: false
+      - key: GSN_PIPELINE_CREDIT_ACCOUNT_ID_STORAGE_CLOUDFLARE_R2_PRESIGNED_UPLOAD
+        sync: false
+      - key: GSN_PIPELINE_CREDIT_COST_STORAGE_CLOUDFLARE_R2_PRESIGNED_UPLOAD
+        sync: false
+      - key: GSN_PAYMENT_OPERATIONS_ENABLED
+        value: "0"
       - key: GMFN_ENABLE_RECONCILIATION_LOOP
         value: "0"
       - key: GSN_ENABLE_WHATSAPP_FALLBACK_LOOP

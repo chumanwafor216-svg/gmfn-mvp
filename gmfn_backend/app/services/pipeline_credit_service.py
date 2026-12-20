@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Optional
 
-from sqlalchemy import update
+from sqlalchemy import func, update
 from sqlalchemy.orm import Session
 
 from app.db.pipeline_credit_models import PipelineCreditAccount, PipelineCreditLedgerEntry
@@ -65,6 +65,13 @@ def _currency(value: Any) -> str:
     if len(text) > 8:
         raise PipelineCreditError("currency is too long")
     return text or "GBP"
+
+
+def _credit_market(value: Any, default: str = "global") -> str:
+    text = _clean(value, default).lower()
+    if len(text) > 48 or not all(character.isalnum() or character in "_-" for character in text):
+        raise PipelineCreditError("credit_market must contain only letters, numbers, hyphens or underscores")
+    return text or default
 
 
 def account_key_for(
@@ -192,6 +199,23 @@ def pipeline_credit_balance(db: Session, *, account_id: int) -> Decimal:
     return Decimal(str(row.balance_after)).quantize(CREDIT_QUANT)
 
 
+def pipeline_credit_market_balances(db: Session, *, account_id: int) -> dict[str, Decimal]:
+    rows = (
+        db.query(
+            PipelineCreditLedgerEntry.credit_market,
+            func.coalesce(func.sum(PipelineCreditLedgerEntry.credit_amount), 0),
+        )
+        .filter(PipelineCreditLedgerEntry.account_id == int(account_id))
+        .group_by(PipelineCreditLedgerEntry.credit_market)
+        .all()
+    )
+    return {
+        str(market or "global"): Decimal(str(balance or 0)).quantize(CREDIT_QUANT)
+        for market, balance in rows
+        if Decimal(str(balance or 0)).quantize(CREDIT_QUANT) != Decimal("0.00")
+    }
+
+
 def _json_meta(meta: Optional[dict[str, Any]]) -> Optional[str]:
     if not meta:
         return None
@@ -220,6 +244,7 @@ def record_pipeline_credit_entry(
     created_by_user_id: Optional[int] = None,
     clan_id: Optional[int] = None,
     user_id: Optional[int] = None,
+    credit_market: str = "global",
     meta: Optional[dict[str, Any]] = None,
     commit: bool = True,
 ) -> PipelineCreditLedgerEntry:
@@ -232,11 +257,26 @@ def record_pipeline_credit_entry(
         _clean(getattr(account, "account_purpose", None), ACCOUNT_PURPOSE_PROVIDER)
         == ACCOUNT_PURPOSE_CUSTOMER
     )
+    market = _credit_market(credit_market or getattr(account, "pricing_region", None))
     if is_customer_account:
         current_balance = Decimal(str(getattr(account, "balance", "0.00") or "0.00")).quantize(CREDIT_QUANT)
         expected_version = int(getattr(account, "version", 0) or 0)
         if current_balance + amount < Decimal("0.00"):
             raise InsufficientPipelineCreditError("insufficient Pipeline Credits")
+        if amount < Decimal("0.00"):
+            market_balance = Decimal(
+                str(
+                    db.query(func.coalesce(func.sum(PipelineCreditLedgerEntry.credit_amount), 0))
+                    .filter(PipelineCreditLedgerEntry.account_id == int(account.id))
+                    .filter(PipelineCreditLedgerEntry.credit_market == market)
+                    .scalar()
+                    or 0
+                )
+            ).quantize(CREDIT_QUANT)
+            if market_balance < -amount:
+                raise InsufficientPipelineCreditError(
+                    f"insufficient Pipeline Credits in market bucket {market}"
+                )
         statement = (
             update(PipelineCreditAccount)
             .where(PipelineCreditAccount.id == int(account.id))
@@ -270,6 +310,7 @@ def record_pipeline_credit_entry(
         account_id=int(account.id),
         clan_id=int(clan_id) if clan_id is not None else account.clan_id,
         user_id=int(user_id) if user_id is not None else account.owner_user_id,
+        credit_market=market,
         entry_type=_clean(entry_type),
         credit_amount=amount,
         balance_after=new_balance,
@@ -315,6 +356,7 @@ def allocate_pipeline_credits(
     commit: bool = True,
     account_purpose: str = ACCOUNT_PURPOSE_PROVIDER,
     pricing_region: str = "global",
+    credit_market: str = "global",
 ) -> PipelineCreditLedgerEntry:
     existing = _entry_by_idempotency(db, idempotency_key)
     if existing:
@@ -342,6 +384,7 @@ def allocate_pipeline_credits(
         created_by_user_id=created_by_user_id,
         clan_id=clan_id,
         user_id=owner_user_id,
+        credit_market=credit_market or pricing_region,
         meta=meta,
         commit=commit,
     )
@@ -366,6 +409,7 @@ def debit_pipeline_credits(
     meta: Optional[dict[str, Any]] = None,
     commit: bool = True,
     account_purpose: str = ACCOUNT_PURPOSE_PROVIDER,
+    credit_market: str = "global",
 ) -> PipelineCreditLedgerEntry:
     existing = _entry_by_idempotency(db, idempotency_key)
     if existing:
@@ -395,6 +439,7 @@ def debit_pipeline_credits(
         created_by_user_id=created_by_user_id,
         clan_id=clan_id,
         user_id=owner_user_id,
+        credit_market=credit_market,
         meta=meta,
         commit=commit,
     )
@@ -414,6 +459,10 @@ def serialize_pipeline_credit_account(db: Session, account: PipelineCreditAccoun
         "pricing_region": _clean(getattr(account, "pricing_region", None), "global"),
         "status": account.status,
         "balance": f"{pipeline_credit_balance(db, account_id=int(account.id)):.2f}",
+        "market_balances": {
+            market: f"{balance:.2f}"
+            for market, balance in pipeline_credit_market_balances(db, account_id=int(account.id)).items()
+        },
         "created_at": account.created_at.isoformat() if account.created_at else None,
         "updated_at": account.updated_at.isoformat() if account.updated_at else None,
         "boundary": CUSTOMER_SERVICE_CREDIT_BOUNDARY if purpose == ACCOUNT_PURPOSE_CUSTOMER else PIPELINE_CREDIT_BOUNDARY,
@@ -426,6 +475,7 @@ def serialize_pipeline_credit_entry(entry: PipelineCreditLedgerEntry) -> dict[st
         "account_id": int(entry.account_id),
         "clan_id": int(entry.clan_id) if entry.clan_id is not None else None,
         "user_id": int(entry.user_id) if entry.user_id is not None else None,
+        "credit_market": getattr(entry, "credit_market", "global") or "global",
         "entry_type": entry.entry_type,
         "credit_amount": f"{Decimal(str(entry.credit_amount)).quantize(CREDIT_QUANT):.2f}",
         "balance_after": f"{Decimal(str(entry.balance_after)).quantize(CREDIT_QUANT):.2f}",
