@@ -9372,6 +9372,7 @@ export async function updatePipelineCreditServicePrice(
     cash_reference_currency?: string;
     duration_days?: number | null;
     unit_label?: string | null;
+    credit_market?: string | null;
   }
 ): Promise<any> {
   return httpJson(
@@ -9385,6 +9386,7 @@ export async function updatePipelineCreditServicePrice(
       cash_reference_currency: payload.cash_reference_currency || "GBP",
       duration_days: payload.duration_days || undefined,
       unit_label: payload.unit_label || undefined,
+      credit_market: payload.credit_market || undefined,
     }
   );
 }
