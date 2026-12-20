@@ -10,7 +10,7 @@ from typing import Any, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.db.models import MarketplaceShop
+from app.db.models import ClanMembership, CommunityDomain, MarketplaceShop
 from app.db.spotlight_commercial_models import SpotlightCommercialServiceCreditApplication
 from app.db.pipeline_credit_models import (
     PipelineCreditAcquisitionPackVersion,
@@ -27,6 +27,7 @@ from app.services.pipeline_credit_acquisition_service import (
     PipelineCreditAcquisitionError,
     apply_cash_backing_to_spend,
 )
+from app.services.feature_entitlements_service import grant_or_extend_entitlement
 from app.services.spotlight_commercial_access_service import (
     SpotlightCommercialAccessError,
     require_spotlight_payment_operations_enabled,
@@ -83,7 +84,7 @@ SERVICE_DEFINITIONS: dict[str, dict[str, Any]] = {
         "unit_label": "reach unit",
         "duration_days": 1,
         "max_quantity": 100,
-        "connected": False,
+        "connected": True,
     },
     "shop.extra_space": {
         "label": "Extra public shop space",
@@ -97,35 +98,63 @@ SERVICE_DEFINITIONS: dict[str, dict[str, Any]] = {
         "unit_label": "period",
         "duration_days": 365,
         "max_quantity": 1,
-        "connected": False,
+        "connected": True,
     },
     "community.member_capacity": {
         "label": "Extra community member capacity",
         "unit_label": "member place",
         "duration_days": 365,
         "max_quantity": 1000,
-        "connected": False,
+        "connected": True,
     },
     "community_domain.period": {
         "label": "Community Domain",
         "unit_label": "period",
         "duration_days": 30,
         "max_quantity": 12,
-        "connected": False,
+        "connected": True,
     },
     "community.rosca_service": {
         "label": "ROSCA service",
         "unit_label": "year",
         "duration_days": 365,
         "max_quantity": 1,
-        "connected": False,
+        "connected": True,
     },
     "community.meeting_pack": {
         "label": "Community Meeting Pack",
         "unit_label": "pack",
         "duration_days": 365,
         "max_quantity": 100,
-        "connected": False,
+        "connected": True,
+    },
+}
+
+
+ENTITLEMENT_SERVICE_DEFINITIONS: dict[str, dict[str, Any]] = {
+    "paid_repost.reach": {
+        "feature_code": "spotlight_priority",
+        "plan_code": "pipeline_credit_paid_repost_reach",
+    },
+    "merchant_verification.period": {
+        "feature_code": "merchant_verify",
+        "plan_code": "pipeline_credit_merchant_verify_period",
+    },
+    "community.member_capacity": {
+        "feature_code": "community_member_capacity",
+        "plan_code": "pipeline_credit_member_capacity_period",
+    },
+    "community_domain.period": {
+        "feature_code": "community_domain",
+        "plan_code": "pipeline_credit_community_domain_period",
+    },
+    "community.rosca_service": {
+        "feature_code": "rosca_cycle",
+        "plan_code": "pipeline_credit_rosca_service_period",
+    },
+    "community.meeting_pack": {
+        "feature_code": "community_meeting_pack",
+        "plan_code": "pipeline_credit_meeting_pack_period",
     },
 }
 
@@ -472,7 +501,12 @@ def pricing_catalogue(
         "services": services,
         "commercial_control": serialize_commercial_control(current_commercial_control(db)),
         "acquisition_packs": latest_acquisition_packs(db),
-        "acquisition_checkout_connected": True,
+        "acquisition_checkout_connected": False,
+        "acquisition_instruction_connected": True,
+        "acquisition_boundary": (
+            "Versioned cash-backed acquisition instructions use the canonical bank reconciliation path. "
+            "Online checkout and automatic collection are not connected by this catalogue."
+        ),
         "service_region_code": "global",
         "boundary": CUSTOMER_SERVICE_CREDIT_BOUNDARY,
     }
@@ -682,6 +716,13 @@ def _validate_service_context(
                 "lifecycle_status": control_metadata.get("lifecycle_status"),
             }
         return safe_context
+    if service_code in ENTITLEMENT_SERVICE_DEFINITIONS:
+        return _validate_entitlement_service_context(
+            db,
+            actor_user_id=int(actor_user_id),
+            service_code=service_code,
+            context=context,
+        )
     if service_code != "vault.slot":
         if not bool(definition.get("connected")):
             raise PipelineCreditCommerceError(
@@ -722,6 +763,119 @@ def _validate_service_context(
             "lifecycle_status": control_metadata.get("lifecycle_status"),
         }
     return safe_context
+
+
+def _validate_entitlement_service_context(
+    db: Session,
+    *,
+    actor_user_id: int,
+    service_code: str,
+    context: dict[str, Any],
+) -> dict[str, Any]:
+    safe_context = dict(context)
+    shop_id = int(safe_context.get("shop_id") or 0)
+    clan_id = int(safe_context.get("clan_id") or 0)
+    domain_id = int(safe_context.get("community_domain_id") or 0)
+
+    if service_code == "paid_repost.reach":
+        if shop_id <= 0:
+            raise PipelineCreditCommerceError("shop_required", "shop_id is required for Paid Repost reach")
+        shop = db.get(MarketplaceShop, shop_id)
+        if not shop or int(getattr(shop, "owner_user_id", 0) or 0) != int(actor_user_id):
+            raise PipelineCreditCommerceError("shop_owner_required", "Only the shop owner can purchase Paid Repost reach")
+        safe_context["clan_id"] = int(getattr(shop, "clan_id", 0) or 0)
+        safe_context["shop_id"] = shop_id
+        return safe_context
+
+    if service_code == "merchant_verification.period":
+        if shop_id > 0:
+            shop = db.get(MarketplaceShop, shop_id)
+            if not shop or int(getattr(shop, "owner_user_id", 0) or 0) != int(actor_user_id):
+                raise PipelineCreditCommerceError("shop_owner_required", "Only the shop owner can purchase Merchant Verification")
+            safe_context["clan_id"] = int(getattr(shop, "clan_id", 0) or 0)
+        return safe_context
+
+    if service_code == "community_domain.period":
+        if domain_id <= 0:
+            raise PipelineCreditCommerceError("community_domain_required", "community_domain_id is required for Community Domain")
+        domain = db.get(CommunityDomain, domain_id)
+        if not domain or int(getattr(domain, "owner_user_id", 0) or 0) != int(actor_user_id):
+            raise PipelineCreditCommerceError("community_domain_owner_required", "Only the Community Domain owner can activate it")
+        if _clean(getattr(domain, "status", None), "draft").lower() in {"closed", "suspended"}:
+            raise PipelineCreditCommerceError("community_domain_unavailable", "This Community Domain cannot be activated")
+        domain_clan_id = int(getattr(domain, "clan_id", 0) or 0)
+        if clan_id > 0 and domain_clan_id > 0 and clan_id != domain_clan_id:
+            raise PipelineCreditCommerceError("community_domain_scope_mismatch", "The Community Domain does not belong to this community")
+        safe_context["clan_id"] = domain_clan_id or clan_id
+        safe_context["community_domain_id"] = domain_id
+        return safe_context
+
+    if clan_id <= 0:
+        raise PipelineCreditCommerceError("clan_required", f"clan_id is required for {SERVICE_DEFINITIONS[service_code]['label']}")
+    membership = (
+        db.query(ClanMembership)
+        .filter(ClanMembership.clan_id == clan_id)
+        .filter(ClanMembership.user_id == int(actor_user_id))
+        .filter(ClanMembership.left_at.is_(None))
+        .first()
+    )
+    if membership is None or _clean(getattr(membership, "role", None)).lower() != "admin":
+        raise PipelineCreditCommerceError("community_admin_required", "Only a community admin can purchase this service")
+    safe_context["clan_id"] = clan_id
+    return safe_context
+
+
+def _activate_entitlement_service(
+    db: Session,
+    *,
+    order: PipelineCreditServiceSpendOrder,
+    actor_user_id: int,
+    service: PipelineCreditServiceVersion,
+    context: dict[str, Any],
+    charged_credit_cost: Decimal,
+) -> dict[str, Any]:
+    definition = ENTITLEMENT_SERVICE_DEFINITIONS[order.service_code]
+    feature_code = definition["feature_code"]
+    scope_clan_id = int(context.get("clan_id") or 0) or None
+    scope_shop_id = int(context.get("shop_id") or 0) or None
+    domain_id = int(context.get("community_domain_id") or 0)
+    if order.service_code == "community_domain.period" and domain_id > 0:
+        domain = db.get(CommunityDomain, domain_id)
+        if domain is None:
+            raise PipelineCreditCommerceError("community_domain_required", "The quoted Community Domain no longer exists")
+        if getattr(domain, "clan_id", None) is None and scope_clan_id is not None:
+            domain.clan_id = scope_clan_id
+            db.add(domain)
+        previous_status = _clean(getattr(domain, "status", None), "draft")
+        if previous_status.lower() in {"closed", "suspended"}:
+            raise PipelineCreditCommerceError("community_domain_unavailable", "This Community Domain cannot be activated")
+        domain.status = "active"
+        db.add(domain)
+
+    payment_reference = f"PIPELINE-CREDIT-SPEND-{int(order.id)}"
+    entitlement = grant_or_extend_entitlement(
+        db,
+        owner_user_id=int(actor_user_id),
+        clan_id=scope_clan_id,
+        shop_id=scope_shop_id,
+        feature_code=feature_code,
+        plan_code=definition["plan_code"],
+        quantity_total=int(order.quantity),
+        duration_days=int(service.duration_days),
+        payment_reference=payment_reference,
+        commit=False,
+        refresh=False,
+    )
+    return {
+        "activated": 1,
+        "entitlement_id": int(entitlement.id),
+        "feature_code": feature_code,
+        "quantity_total": int(entitlement.quantity_total),
+        "expires_at": entitlement.expires_at.isoformat() if entitlement.expires_at else None,
+        "charge_mode": "pilot_waived" if charged_credit_cost == Decimal("0.00") else "credit_debit",
+        "delivery_engine": "feature_entitlement",
+        "community_domain_id": domain_id or None,
+    }
 
 
 def issue_service_quote(
@@ -1067,6 +1221,20 @@ def spend_service_quote(
         delivery["charged_credit_cost"] = f"{Decimal(str(charged_credit_cost)).quantize(CREDIT_QUANT):.2f}"
         delivery_reference_type = "spotlight_commercial_booking"
         delivery_reference_id = str(int(spotlight_booking.id))
+    elif quote.service_code in ENTITLEMENT_SERVICE_DEFINITIONS:
+        delivery = _activate_entitlement_service(
+            db,
+            order=order,
+            actor_user_id=int(actor_user_id),
+            service=service,
+            context=context,
+            charged_credit_cost=charged_credit_cost,
+        )
+        delivery["commercial_status"] = quoted_commercial_status
+        delivery["quoted_credit_cost"] = f"{Decimal(str(quote.total_credit_cost)).quantize(CREDIT_QUANT):.2f}"
+        delivery["charged_credit_cost"] = f"{Decimal(str(charged_credit_cost)).quantize(CREDIT_QUANT):.2f}"
+        delivery_reference_type = "feature_entitlement"
+        delivery_reference_id = str(delivery["entitlement_id"])
     elif quote.service_code != "vault.slot":
         raise PipelineCreditCommerceError("service_not_connected", "This service delivery is not connected yet")
     else:

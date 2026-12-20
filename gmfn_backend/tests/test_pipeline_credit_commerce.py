@@ -125,6 +125,35 @@ def test_operator_catalogue_starts_vacant_and_requires_admin(
     assert vault["credit_cost"] is None
 
 
+def test_pipeline_credit_catalogue_reports_connected_entitlement_services(
+    client,
+    override_current_user_user,
+    monkeypatch,
+):
+    monkeypatch.setenv("GSN_PAID_SPOTLIGHT_V1_ENABLED", "1")
+
+    catalogue = client.get("/pipeline-credits/service-catalogue")
+    assert catalogue.status_code == 200, catalogue.text
+    body = catalogue.json()
+    assert body["acquisition_checkout_connected"] is False
+    assert body["acquisition_instruction_connected"] is True
+    services = {item["service_code"]: item for item in body["services"]}
+
+    for service_code in (
+        "vault.slot",
+        "paid_spotlight.day",
+        "paid_repost.reach",
+        "merchant_verification.period",
+        "community.member_capacity",
+        "community_domain.period",
+        "community.rosca_service",
+        "community.meeting_pack",
+    ):
+        assert services[service_code]["connected"] is True
+
+    assert services["shop.extra_space"]["connected"] is False
+
+
 def test_conversion_change_versions_service_without_rewriting_old_quote(
     client,
     override_current_user,
@@ -376,8 +405,148 @@ def test_pilot_waiver_activates_vault_without_debit(
         assert Decimal(str(order["amount_due"])) == Decimal("0.00")
         assert order["payment_method"] == "pipeline_credit_pilot_waiver"
         assert order["pricing_rule"].endswith(".pilot_waived")
-        assert order["currency"] == "PC"
-        assert order["status"] == "confirmed"
+    assert order["currency"] == "PC"
+    assert order["status"] == "confirmed"
+
+
+def test_pipeline_credit_pilot_entitlement_delivery_waives_without_debit(
+    client,
+    override_current_user_user,
+    monkeypatch,
+):
+    monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "0")
+    _seed_vault_owner()
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE clan_memberships SET role = 'admin' WHERE clan_id = 1 AND user_id = 1"))
+    with SessionLocal() as db:
+        set_service_price(
+            db,
+            service_code="community.meeting_pack",
+            region_code="global",
+            pricing_mode="fixed_credits",
+            credit_cost="5.00",
+            duration_days=365,
+            unit_label="test unit",
+            actor_user_id=1,
+        )
+        set_commercial_control(
+            db,
+            lifecycle_status="pilot",
+            decision_note="Pipeline Credit entitlement pilot",
+            actor_user_id=1,
+        )
+
+    quoted = client.post(
+        "/pipeline-credits/service-quotes",
+        json={
+            "service_code": "community.meeting_pack",
+            "quantity": 2,
+            "region_code": "global",
+            "context": {"clan_id": 1},
+            "idempotency_key": "meeting-pack-pilot-quote",
+        },
+    )
+    assert quoted.status_code == 201, quoted.text
+    spent = client.post(
+        "/pipeline-credits/service-spends",
+        json={
+            "quote_key": quoted.json()["quote"]["quote_key"],
+            "idempotency_key": "meeting-pack-pilot-spend",
+        },
+    )
+    assert spent.status_code == 201, spent.text
+    result = spent.json()["spend"]["result"]
+    assert result["delivery_engine"] == "feature_entitlement"
+    assert result["feature_code"] == "community_meeting_pack"
+    assert result["charge_mode"] == "pilot_waived"
+    assert spent.json()["spend"]["total_credit_cost"] == "0.00"
+
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT COUNT(*) FROM pipeline_credit_ledger_entries WHERE entry_type = 'debit'")).scalar_one() == 0
+        entitlement = conn.execute(
+            text("SELECT quantity_total, quantity_used, clan_id, status FROM feature_entitlements WHERE feature_code = 'community_meeting_pack'")
+        ).mappings().one()
+        assert dict(entitlement) == {"quantity_total": 2, "quantity_used": 0, "clan_id": 1, "status": "active"}
+
+
+def test_pipeline_credit_enforced_entitlement_delivery_debits_and_activates_domain(
+    client,
+    override_current_user_user,
+    monkeypatch,
+):
+    monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "1")
+    _seed_vault_owner()
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE clan_memberships SET role = 'admin' WHERE clan_id = 1 AND user_id = 1"))
+        conn.execute(
+            text(
+                """
+                INSERT INTO community_domains (
+                    id, domain_name, display_name, domain_type, template_key,
+                    owner_user_id, clan_id, status, verification_status,
+                    created_at, updated_at
+                ) VALUES (
+                    99, 'pipeline-credit-domain', 'Pipeline Credit Domain',
+                    'generic_association', 'generic_association', 1, 1,
+                    'draft', 'unverified', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+                )
+                """
+            )
+        )
+    with SessionLocal() as db:
+        set_service_price(
+            db,
+            service_code="community_domain.period",
+            region_code="global",
+            pricing_mode="fixed_credits",
+            credit_cost="7.00",
+            duration_days=365,
+            unit_label="test unit",
+            actor_user_id=1,
+        )
+        allocate_pipeline_credits(
+            db,
+            owner_type="user",
+            owner_user_id=1,
+            amount="10.00",
+            currency="PC",
+            account_purpose="customer_service",
+            idempotency_key="pipeline-domain-test-fund",
+            workflow_key="pipeline_credit.test_fund",
+            created_by_user_id=1,
+        )
+        set_commercial_control(
+            db,
+            lifecycle_status="enforced",
+            decision_note="Pipeline Credit entitlement enforcement",
+            actor_user_id=1,
+        )
+
+    quoted = client.post(
+        "/pipeline-credits/service-quotes",
+        json={
+            "service_code": "community_domain.period",
+            "quantity": 1,
+            "region_code": "global",
+            "context": {"community_domain_id": 99, "clan_id": 1},
+            "idempotency_key": "domain-period-enforced-quote",
+        },
+    )
+    assert quoted.status_code == 201, quoted.text
+    spent = client.post(
+        "/pipeline-credits/service-spends",
+        json={
+            "quote_key": quoted.json()["quote"]["quote_key"],
+            "idempotency_key": "domain-period-enforced-spend",
+        },
+    )
+    assert spent.status_code == 201, spent.text
+    assert spent.json()["spend"]["balance"] == "3.00"
+    assert spent.json()["spend"]["result"]["feature_code"] == "community_domain"
+
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT status FROM community_domains WHERE id = 99")).scalar_one() == "active"
+        assert conn.execute(text("SELECT COUNT(*) FROM pipeline_credit_ledger_entries WHERE entry_type = 'debit'")).scalar_one() == 1
 
 def test_insufficient_balance_does_not_debit_or_unlock(
     client,
