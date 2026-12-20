@@ -27,6 +27,8 @@ type CommercialLifecycle =
 
 type AcquisitionLifecycle = CommercialLifecycle | "retired";
 
+type CreditEnforcementMode = "pilot" | "enforced" | "not_ready";
+
 type ServicePrice = {
   service_code: string;
   service_label: string;
@@ -174,6 +176,8 @@ export default function PipelineCreditPricingPage() {
   );
   const commercialControl = catalogue?.commercial_control || {};
   const currentStatus = normalizeStatus(commercialControl.lifecycle_status);
+  const currentMode: CreditEnforcementMode =
+    currentStatus === "pilot" ? "pilot" : currentStatus === "enforced" ? "enforced" : "not_ready";
   const commercialVersion =
     commercialControl.version ??
     commercialControl.commercial_control_version ??
@@ -294,11 +298,44 @@ export default function PipelineCreditPricingPage() {
         ) : null}
 
         <section style={brandPageCard()}>
-          <div style={brandSectionLabel()}>A · Commercial status</div>
+          <div style={brandSectionLabel()}>A Â· Commercial status</div>
           <h2 style={{ margin: "8px 0 0", color: gmfnBrand.colors.ink }}>Decide what Pipeline Credit commerce may do</h2>
           <p style={{ margin: "8px 0 0", ...brandHelperText() }}>
             Current lifecycle: <strong>{currentStatus}</strong>. Quotes: <strong>{commercialControl.quotes_enabled === true ? "enabled" : "disabled"}</strong>. Service fulfilment: <strong>{commercialControl.spends_enabled === true ? "enabled" : "disabled"}</strong>. Credit debits: <strong>{commercialControl.debits_enabled === true ? "enabled" : "disabled"}</strong>. Immutable control version: <strong>{commercialVersion ?? "not reported"}</strong>.
           </p>
+          <div style={{ marginTop: 14, ...brandInnerCard(currentMode === "enforced" ? "#FFF8E6" : currentMode === "pilot" ? "#ECFDF5" : "#F8FBFF"), display: "grid", gap: 10 }}>
+            <div>
+              <div style={brandSectionLabel()}>Credit enforcement switch</div>
+              <h3 style={{ margin: "8px 0 0", color: gmfnBrand.colors.ink }}>
+                {currentMode === "enforced" ? "ON Â· Pipeline Credits are required" : currentMode === "pilot" ? "OFF Â· Safe pilot zero-debit mode" : "Not active Â· Choose a safe operating mode"}
+              </h3>
+              <p style={{ margin: "7px 0 0", ...brandHelperText() }}>
+                OFF lets connected pilot services fulfil without deducting credits. ON requires the exact server quote and an atomic Pipeline Credit debit. This switch does not bypass provider safety controls or make unconnected services live.
+              </p>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 10 }}>
+              <StableButton
+                kind={currentMode === "pilot" ? "primary" : "secondary"}
+                busy={busy === "commercial"}
+                busyLabel="Turning off..."
+                onClick={() => void saveCommercialControl("pilot")}
+                debugId="pipeline-credit-pricing.set-pilot-zero-debit"
+                fullWidth
+              >
+                Turn OFF Â· Pilot zero debit
+              </StableButton>
+              <StableButton
+                kind={currentMode === "enforced" ? "primary" : "secondary"}
+                busy={busy === "commercial"}
+                busyLabel="Turning on..."
+                onClick={() => void saveCommercialControl("enforced")}
+                debugId="pipeline-credit-pricing.set-enforced-credit-debit"
+                fullWidth
+              >
+                Turn ON Â· Require credits
+              </StableButton>
+            </div>
+          </div>
           <div style={{ marginTop: 14, ...brandInnerCard("#F8FBFF"), display: "grid", gap: 10 }}>
             <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>
               Selected commercial lifecycle
@@ -323,7 +360,7 @@ export default function PipelineCreditPricingPage() {
         </section>
 
         <section style={brandPageCard()}>
-          <div style={brandSectionLabel()}>B · Global service costs</div>
+          <div style={brandSectionLabel()}>B Â· Global service costs</div>
           <h2 style={{ margin: "8px 0 0", color: gmfnBrand.colors.ink }}>Set the service credit price</h2>
           <p style={{ margin: "8px 0 0", ...brandHelperText() }}>
             This is the operator-controlled service price. Pilot records it without charging; Enforced mode debits it. Vault is the first connected lane.
@@ -340,7 +377,7 @@ export default function PipelineCreditPricingPage() {
                 >
                   <span style={{ minWidth: 0 }}>
                     <span style={{ display: "block", color: gmfnBrand.colors.ink, fontWeight: 900 }}>{service.service_label}</span>
-                    <span style={{ display: "block", marginTop: 4, ...brandHelperText(), fontSize: 12.5 }}>{service.service_code} · {service.configured ? `${service.credit_cost} credits / ${service.unit_label}` : "Price vacant"}</span>
+                    <span style={{ display: "block", marginTop: 4, ...brandHelperText(), fontSize: 12.5 }}>{service.service_code} Â· {service.configured ? `${service.credit_cost} credits / ${service.unit_label}` : "Price vacant"}</span>
                   </span>
                   <span style={statusBadge(Boolean(service.connected))}>{service.connected ? "Connected" : "Not connected"}</span>
                 </StableButton>
@@ -378,7 +415,7 @@ export default function PipelineCreditPricingPage() {
         </section>
 
         <section style={brandPageCard()}>
-          <div style={brandSectionLabel()}>C · Country acquisition packs</div>
+          <div style={brandSectionLabel()}>C Â· Country acquisition packs</div>
           <h2 style={{ margin: "8px 0 0", color: gmfnBrand.colors.ink }}>Define how credits may later be acquired</h2>
           <p style={{ margin: "8px 0 0", ...brandHelperText() }}>
             Packs affect how credits may later be acquired, not how a connected service debits credits. Checkout remains disconnected, so saving a pack does not make payment available.
@@ -405,7 +442,7 @@ export default function PipelineCreditPricingPage() {
           </div>
           <div style={{ marginTop: 14, ...brandSectionLabel() }}>Latest pack versions</div>
           {latestPacks.length ? (
-            <div style={{ marginTop: 8, display: "grid", gap: 8 }}>{latestPacks.slice(0, 6).map((pack, index) => <div key={`${pack.profile_code || pack.pack_code || "pack"}-${pack.version || index}`} style={brandSoftCard("#FFFFFF")}><div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", color: gmfnBrand.colors.ink, fontWeight: 900 }}><span>{pack.profile_code || pack.pack_code || "Unnamed profile"}</span><span>{normalizeAcquisitionStatus(pack.lifecycle_status)} · v{pack.version ?? "?"}</span></div><div style={{ marginTop: 4, ...brandHelperText(), fontSize: 13 }}>{pack.profile_label || "No profile label"} · {pack.country_codes?.join?.(", ") || "Countries not reported"} · {pack.cash_amount || "—"} {pack.currency || ""} for {pack.credit_quantity || "—"} credits</div></div>)}</div>
+            <div style={{ marginTop: 8, display: "grid", gap: 8 }}>{latestPacks.slice(0, 6).map((pack, index) => <div key={`${pack.profile_code || pack.pack_code || "pack"}-${pack.version || index}`} style={brandSoftCard("#FFFFFF")}><div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", color: gmfnBrand.colors.ink, fontWeight: 900 }}><span>{pack.profile_code || pack.pack_code || "Unnamed profile"}</span><span>{normalizeAcquisitionStatus(pack.lifecycle_status)} Â· v{pack.version ?? "?"}</span></div><div style={{ marginTop: 4, ...brandHelperText(), fontSize: 13 }}>{pack.profile_label || "No profile label"} Â· {pack.country_codes?.join?.(", ") || "Countries not reported"} Â· {pack.cash_amount || "â€”"} {pack.currency || ""} for {pack.credit_quantity || "â€”"} credits</div></div>)}</div>
           ) : <div style={{ marginTop: 8, ...brandHelperText() }}>No acquisition pack versions have been recorded yet.</div>}
         </section>
       </div>
