@@ -364,6 +364,41 @@ def test_marketplace_r2_upload_url_debits_pipeline_credit_without_local_route_mi
     shutil.rmtree(upload_root, ignore_errors=True)
 
 
+def test_marketplace_r2_upload_url_stays_blocked_without_server_pipeline_credit_meter(
+    client,
+    monkeypatch,
+    override_current_user,
+):
+    _configure_r2(monkeypatch)
+    fake_client = FakeR2Client()
+    monkeypatch.setattr("app.services.storage_service.boto3.client", lambda *args, **kwargs: fake_client)
+    for name in (
+        "GSN_PIPELINE_CREDIT_ACCOUNT_ID_STORAGE_CLOUDFLARE_R2_PRESIGNED_UPLOAD",
+        "GSN_PIPELINE_CREDIT_ACCOUNT_ID_STORAGE_CLOUDFLARE_R2",
+        "GSN_PIPELINE_CREDIT_DEFAULT_ACCOUNT_ID",
+        "GSN_PIPELINE_CREDIT_COST_STORAGE_CLOUDFLARE_R2_PRESIGNED_UPLOAD",
+        "GSN_PIPELINE_CREDIT_COST_STORAGE_CLOUDFLARE_R2",
+        "GSN_PIPELINE_CREDIT_DEFAULT_PROVIDER_COST",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    response = client.post(
+        "/marketplace/media/r2-upload-url",
+        json={
+            "filename": "blocked-cover.jpg",
+            "content_type": "image/jpeg",
+            "media_type": "image",
+            "clan_id": 1,
+        },
+    )
+
+    assert response.status_code == 503, response.text
+    body = response.json()
+    assert body["detail"]["code"] == "r2_upload_unavailable"
+    assert "no server-side pipeline-credit account and cost" in body["detail"]["message"]
+    assert fake_client.calls == []
+
+
 def test_marketplace_r2_upload_url_rejects_non_admin_before_paid_provider_access(
     client,
     monkeypatch,

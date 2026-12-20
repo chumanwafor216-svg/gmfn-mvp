@@ -25,6 +25,15 @@ from app.db.pipeline_credit_models import (
 from app.services.advertising_revenue_service import reconcile_spotlight_booking_settlement
 from app.services.community_domain_feature_policy import require_domain_vault_enabled
 from app.services.payment_operations_policy import require_payment_operations_enabled
+from app.services.pipeline_credit_pricing_service import (
+    DEFAULT_GBP_CREDITS_PER_POUND,
+    REGIONAL_PRICE_CEILING_PERCENT,
+    REGIONAL_PRICE_FLOOR_PERCENT,
+    PipelineCreditPricingValidationError,
+    acquisition_pack_metrics_for_row,
+    active_pricing_policy as active_pricing_policy_row,
+    acquisition_pack_price_metrics,
+)
 from app.services.pipeline_credit_acquisition_service import (
     PipelineCreditAcquisitionError,
     apply_cash_backing_to_spend,
@@ -44,6 +53,7 @@ from app.services.pipeline_credit_service import (
     get_pipeline_credit_account,
     get_or_create_pipeline_credit_account,
     pipeline_credit_balance,
+    pipeline_credit_market_balances,
     serialize_pipeline_credit_account,
     serialize_pipeline_credit_entry,
 )
@@ -195,6 +205,26 @@ def _json(value: Any) -> str:
 
 def _fingerprint(value: Any) -> str:
     return hashlib.sha256(_json(value).encode("utf-8")).hexdigest()
+
+
+def _credit_market(value: Any, default: str = "global") -> str:
+    text = _clean(value, default).lower()
+    if len(text) > 48 or not all(character.isalnum() or character in "_-" for character in text):
+        raise PipelineCreditCommerceError(
+            "invalid_credit_market",
+            "credit market must contain only letters, numbers, hyphens or underscores",
+        )
+    return text or default
+
+
+def _configured_service_market(service: Optional[PipelineCreditServiceVersion]) -> str:
+    if service is None:
+        return "global"
+    try:
+        terms = json.loads(service.terms_json or "{}")
+    except (TypeError, ValueError):
+        terms = {}
+    return _credit_market(terms.get("credit_market") if isinstance(terms, dict) else None)
 
 
 def _aware(value: datetime) -> datetime:
@@ -377,6 +407,16 @@ def set_acquisition_pack(
         raise PipelineCreditCommerceError("invalid_decision_note", "decision_note must be 500 characters or fewer")
     credit_value = _decimal(credit_quantity, field="credit_quantity")
     cash_value = _decimal(cash_amount, field="cash_amount")
+    if status in {"pilot", "enforced"}:
+        try:
+            acquisition_pack_price_metrics(
+                db,
+                currency=resolved_currency,
+                credit_quantity=credit_value,
+                cash_amount=cash_value,
+            )
+        except PipelineCreditPricingValidationError as exc:
+            raise PipelineCreditCommerceError(exc.code, str(exc)) from exc
     current = (
         db.query(PipelineCreditAcquisitionPackVersion)
         .filter(PipelineCreditAcquisitionPackVersion.profile_code == profile)
@@ -434,6 +474,7 @@ def _service_out(row: Optional[PipelineCreditServiceVersion], definition: dict[s
         "configured": row is not None,
         "version": int(row.version) if row else None,
         "region_code": row.region_code if row else "global",
+        "credit_market": _configured_service_market(row),
         "pricing_mode": row.pricing_mode if row else None,
         "credit_cost": f"{Decimal(str(row.credit_cost)).quantize(CREDIT_QUANT):.2f}" if row else None,
         "cash_reference_amount": (
@@ -455,14 +496,7 @@ def active_pricing_policy(
     region_code: str = "global",
     currency: str = "GBP",
 ) -> Optional[PipelineCreditPricingPolicy]:
-    return (
-        db.query(PipelineCreditPricingPolicy)
-        .filter(PipelineCreditPricingPolicy.region_code == _clean(region_code, "global").lower())
-        .filter(PipelineCreditPricingPolicy.currency == _clean(currency, "GBP").upper())
-        .filter(PipelineCreditPricingPolicy.status == "active")
-        .order_by(PipelineCreditPricingPolicy.version.desc(), PipelineCreditPricingPolicy.id.desc())
-        .first()
-    )
+    return active_pricing_policy_row(db, region_code=region_code, currency=currency)
 
 
 def active_service_version(
@@ -544,6 +578,19 @@ def pricing_catalogue(
     region = "global"
     resolved_currency = _clean(currency, "GBP").upper()
     policy = active_pricing_policy(db, region_code=region, currency=resolved_currency)
+    packs = latest_acquisition_packs(db)
+    for pack in packs:
+        row = (
+            db.query(PipelineCreditAcquisitionPackVersion)
+            .filter(PipelineCreditAcquisitionPackVersion.id == int(pack["id"]))
+            .first()
+        )
+        metrics = acquisition_pack_metrics_for_row(db, row) if row else None
+        if metrics:
+            pack["base_cash_amount"] = f"{metrics['base_cash_amount']:.2f}"
+            pack["minimum_cash_amount"] = f"{metrics['minimum_cash_amount']:.2f}"
+            pack["price_percent_of_base"] = f"{metrics['price_percent_of_base']:.2f}"
+            pack["pricing_policy_version"] = int(metrics["policy_version"])
     services = [
         _service_out(
             active_service_version(db, service_code=service_code, region_code="global"),
@@ -559,7 +606,21 @@ def pricing_catalogue(
         "pricing_policy": _pricing_policy_out(policy),
         "services": services,
         "commercial_control": serialize_commercial_control(current_commercial_control(db)),
-        "acquisition_packs": latest_acquisition_packs(db),
+        "acquisition_packs": packs,
+        "acquisition_pricing_rules": {
+            "minimum_price_percent_of_base": f"{REGIONAL_PRICE_FLOOR_PERCENT:.2f}",
+            "maximum_price_percent_of_base": f"{REGIONAL_PRICE_CEILING_PERCENT:.2f}",
+            "default_gbp_credits_per_pound": f"{DEFAULT_GBP_CREDITS_PER_POUND:.4f}",
+            "adjustment_surface": "Command Centre > Pipeline Credit Pricing",
+        },
+        "market_protection": {
+            "enabled": True,
+            "ledger_provenance": "immutable_credit_market_on_every_entry",
+            "service_market_source": "operator_configured_service_price",
+            "ordinary_user_transfers_enabled": False,
+            "creator_cashout_from_pipeline_credits": False,
+            "refund_mode": "original_pack_currency_recorded_not_disbursed",
+        },
         "acquisition_checkout_connected": False,
         "acquisition_instruction_connected": True,
         "acquisition_boundary": (
@@ -627,7 +688,12 @@ def set_pricing_policy(
                 duration_days=int(service.duration_days),
                 unit_label=service.unit_label,
                 status="active",
-                terms_json=_json({"pricing_policy_version": int(row.version)}),
+                terms_json=_json(
+                    {
+                        "pricing_policy_version": int(row.version),
+                        "credit_market": _configured_service_market(service),
+                    }
+                ),
                 created_by_user_id=int(actor_user_id),
                 created_at=_now(),
             )
@@ -648,6 +714,7 @@ def set_service_price(
     cash_reference_currency: str = "GBP",
     duration_days: Optional[int] = None,
     unit_label: Optional[str] = None,
+    credit_market: str = "global",
     actor_user_id: int,
 ) -> PipelineCreditServiceVersion:
     code = _clean(service_code).lower()
@@ -655,6 +722,7 @@ def set_service_price(
     if not definition:
         raise PipelineCreditCommerceError("unknown_service", "Unknown Pipeline Credit service code")
     region = "global"
+    configured_market = _credit_market(credit_market)
     mode = _clean(pricing_mode, "fixed_credits").lower()
     if mode not in {"fixed_credits", "conversion"}:
         raise PipelineCreditCommerceError("invalid_pricing_mode", "pricing_mode must be fixed_credits or conversion")
@@ -700,6 +768,7 @@ def set_service_price(
             {
                 "operator_configured": True,
                 "pricing_policy_version": pricing_policy_version,
+                "credit_market": configured_market,
             }
         ),
         created_by_user_id=int(actor_user_id),
@@ -840,7 +909,8 @@ def _validate_service_context(
     available_blocks = sum(
         1
         for block in blocks
-        if _clean(getattr(block, "state", None), "inactive") in {"inactive", "expired"}
+        if int(getattr(block, "slot_number", 0) or 0) <= VAULT_RELEASED_PILOT_POSITIONS
+        and _clean(getattr(block, "state", None), "inactive") in {"inactive", "expired"}
     )
     if quantity > available_blocks:
         raise PipelineCreditCommerceError(
@@ -1001,6 +1071,43 @@ def issue_service_quote(
             "commercial_quotes_disabled",
             f"Pipeline Credit commercial quotes are {control['lifecycle_status']}",
         )
+    service = active_service_version(db, service_code=code, region_code="global")
+    if service is None and scoped_vault_pilot:
+        service = PipelineCreditServiceVersion(
+            service_code="vault.slot",
+            service_label=SERVICE_DEFINITIONS["vault.slot"]["label"],
+            region_code="global",
+            version=1,
+            pricing_mode="fixed_credits",
+            credit_cost=Decimal("20.00"),
+            cash_reference_amount=None,
+            cash_reference_currency=None,
+            duration_days=30,
+            unit_label="30-day pilot position",
+            status="active",
+            terms_json=_json({
+                "operator_configured": True,
+                "pilot_only": True,
+                "pilot_charge_mode": "zero_pipeline_credit_deduction",
+                "credit_market": "global",
+            }),
+            created_by_user_id=int(actor_user_id),
+            created_at=_now(),
+        )
+        db.add(service)
+        db.flush()
+    if not service:
+        raise PipelineCreditCommerceError(
+            "service_price_not_configured",
+            f"The GSN operator has not configured the Pipeline Credit price for {SERVICE_DEFINITIONS[code]['label']}",
+        )
+    configured_market = _configured_service_market(service)
+    requested_market = (context or {}).get("credit_market") or (context or {}).get("service_market_code")
+    if requested_market is not None and _credit_market(requested_market) != configured_market:
+        raise PipelineCreditCommerceError(
+            "service_market_mismatch",
+            f"This service is configured for the {configured_market} credit market",
+        )
     safe_quantity = int(quantity or 0)
     safe_context = requested_context
     safe_context.pop("_pipeline_credit_control", None)
@@ -1015,6 +1122,7 @@ def issue_service_quote(
         quantity=safe_quantity,
         context=safe_context,
     )
+    safe_context["_pipeline_credit_market"] = configured_market
     request = {
         "actor_user_id": int(actor_user_id),
         "service_code": code,
@@ -1038,12 +1146,6 @@ def issue_service_quote(
             raise PipelineCreditCommerceError("idempotency_conflict", "This quote key was already used for different details")
         return existing
 
-    service = active_service_version(db, service_code=code, region_code="global")
-    if not service:
-        raise PipelineCreditCommerceError(
-            "service_price_not_configured",
-            f"The GSN operator has not configured the Pipeline Credit price for {SERVICE_DEFINITIONS[code]['label']}",
-        )
     account = get_or_create_pipeline_credit_account(
         db,
         owner_type="user",
@@ -1090,6 +1192,13 @@ def quote_out(db: Session, row: PipelineCreditServiceQuote) -> dict[str, Any]:
         context = json.loads(row.context_json or "{}")
     except (TypeError, ValueError):
         context = {}
+    credit_market = _credit_market(
+        context.get("_pipeline_credit_market") if isinstance(context, dict) else None
+    )
+    market_balance = pipeline_credit_market_balances(db, account_id=int(row.account_id)).get(
+        credit_market,
+        Decimal("0.00"),
+    )
     control_metadata = context.get("_pipeline_credit_control") if isinstance(context, dict) else {}
     if not isinstance(control_metadata, dict):
         control_metadata = {}
@@ -1104,6 +1213,13 @@ def quote_out(db: Session, row: PipelineCreditServiceQuote) -> dict[str, Any]:
         and isinstance(context, dict)
         and context.get("_vault_pilot_enabled") is True
     )
+    pilot_only_service = False
+    if service:
+        try:
+            service_terms = json.loads(service.terms_json or "{}")
+        except (TypeError, ValueError):
+            service_terms = {}
+        pilot_only_service = isinstance(service_terms, dict) and service_terms.get("pilot_only") is True
     pilot_waived = commercial_status == "pilot" or scoped_vault_pilot
     charged_total = Decimal("0.00") if pilot_waived else total
     return {
@@ -1116,10 +1232,16 @@ def quote_out(db: Session, row: PipelineCreditServiceQuote) -> dict[str, Any]:
         "unit_credit_cost": f"{Decimal(str(row.unit_credit_cost)).quantize(CREDIT_QUANT):.2f}",
         "total_credit_cost": f"{total:.2f}",
         "balance": f"{balance:.2f}",
-        "resulting_balance": f"{max(Decimal('0.00'), balance - charged_total):.2f}",
-        "has_sufficient_balance": pilot_waived or balance >= total,
+        "credit_market": credit_market,
+        "market_balance": f"{market_balance:.2f}",
+        "resulting_balance": f"{max(Decimal('0.00'), market_balance - charged_total):.2f}",
+        "has_sufficient_balance": pilot_waived or market_balance >= total,
         "status": row.status,
-        "commercial_status": "vault_pilot" if scoped_vault_pilot and commercial_status != "pilot" else commercial_status,
+        "commercial_status": (
+            "pilot" if pilot_only_service and scoped_vault_pilot and commercial_status != "pilot"
+            else "vault_pilot" if scoped_vault_pilot and commercial_status != "pilot"
+            else commercial_status
+        ),
         "commercial_control_version": commercial_version,
         "spendable": row.status == "issued" and (commercial_status in {"pilot", "enforced"} or scoped_vault_pilot),
         "charge_mode": "pilot_waived" if pilot_waived else "credit_debit",
@@ -1241,6 +1363,7 @@ def spend_service_quote(
     db.flush()
 
     context = json.loads(quote.context_json or "{}")
+    credit_market = _credit_market(context.get("_pipeline_credit_market"))
     service = db.get(PipelineCreditServiceVersion, int(quote.service_version_id))
     if not service:
         raise PipelineCreditCommerceError("service_version_missing", "The quoted service version is unavailable")
@@ -1317,7 +1440,9 @@ def spend_service_quote(
                     "quote_id": int(quote.id),
                     "service_version_id": int(quote.service_version_id),
                     "quantity": int(quote.quantity),
+                    "credit_market": credit_market,
                 },
+                credit_market=credit_market,
                 commit=False,
             )
         except InsufficientPipelineCreditError as exc:

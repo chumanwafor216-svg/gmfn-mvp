@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+import pytest
 from sqlalchemy import text
 
 from app.db.database import SessionLocal, engine
 from app.services.pipeline_credit_commerce_service import (
+    PipelineCreditCommerceError,
     set_acquisition_pack,
     set_commercial_control,
     set_pricing_policy,
@@ -263,7 +265,7 @@ def test_service_spend_is_blocked_while_payment_operations_are_suspended(
         assert conn.execute(text("SELECT COUNT(*) FROM vault_orders")).scalar_one() == 0
 
 
-def test_vault_quote_spend_atomically_debits_and_unlocks_blocks(
+def test_vault_quote_spend_atomically_debits_and_unlocks_pilot_position(
     client,
     override_current_user_user,
     monkeypatch,
@@ -309,6 +311,10 @@ def test_vault_quote_spend_atomically_debits_and_unlocks_blocks(
     assert spend["balance"] == "40.00"
     assert spend["result"]["activated"] == 1
 
+    locked = _quote(client, quantity=1, key="vault-locked-position-quote")
+    assert locked.status_code == 409, locked.text
+    assert locked.json()["detail"]["code"] == "vault_capacity_unavailable"
+
     replay = client.post(
         "/pipeline-credits/service-spends",
         json={
@@ -337,6 +343,9 @@ def test_vault_quote_spend_atomically_debits_and_unlocks_blocks(
         ).scalar_one() == 1
         assert conn.execute(
             text("SELECT COUNT(*) FROM vault_blocks WHERE state = 'active'")
+        ).scalar_one() == 1
+        assert conn.execute(
+            text("SELECT slot_number FROM vault_blocks WHERE state = 'active'")
         ).scalar_one() == 1
         order = conn.execute(
             text("SELECT payment_method, currency, status FROM vault_orders")
@@ -411,8 +420,59 @@ def test_pilot_waiver_activates_vault_without_debit(
         assert Decimal(str(order["amount_due"])) == Decimal("0.00")
         assert order["payment_method"] == "pipeline_credit_pilot_waiver"
         assert order["pricing_rule"].endswith(".pilot_waived")
-    assert order["currency"] == "PC"
-    assert order["status"] == "confirmed"
+        assert order["currency"] == "PC"
+        assert order["status"] == "confirmed"
+
+
+def test_shop_scoped_vault_pilot_waives_without_global_commercial_control(
+    client,
+    override_current_user_user,
+    monkeypatch,
+):
+    monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "0")
+    monkeypatch.setenv("GSN_VAULT_PILOT_ENABLED", "1")
+    monkeypatch.setenv("GSN_VAULT_PILOT_SHOP_IDS", "1")
+    monkeypatch.setenv("GSN_VAULT_PILOT_OWNER_IDS", "1")
+    _seed_vault_owner()
+
+    quoted = _quote(client, quantity=1, key="vault-scoped-pilot-quote")
+    assert quoted.status_code == 201, quoted.text
+    quote = quoted.json()["quote"]
+    assert quote["commercial_status"] == "pilot"
+    assert quote["charge_mode"] == "pilot_waived"
+    assert quote["total_credit_cost"] == "20.00"
+    assert quote["charged_credit_cost"] == "0.00"
+
+    spent = client.post(
+        "/pipeline-credits/service-spends",
+        json={
+            "quote_key": quote["quote_key"],
+            "idempotency_key": f"spend-{quote['quote_key']}",
+        },
+    )
+    assert spent.status_code == 201, spent.text
+    assert spent.json()["spend"]["result"]["charge_mode"] == "pilot_waived"
+
+
+def _configure_service(service_code: str, *, credit_cost: str = "5.00", duration_days: int = 365) -> None:
+    with SessionLocal() as db:
+        set_service_price(
+            db,
+            service_code=service_code,
+            region_code="global",
+            pricing_mode="fixed_credits",
+            credit_cost=credit_cost,
+            duration_days=duration_days,
+            unit_label="test unit",
+            actor_user_id=1,
+        )
+
+
+def _seed_pipeline_credit_admin_scope() -> None:
+    with engine.begin() as conn:
+        conn.execute(
+            text("UPDATE clan_memberships SET role = 'admin' WHERE clan_id = 1 AND user_id = 1")
+        )
 
 
 def test_pipeline_credit_pilot_entitlement_delivery_waives_without_debit(
@@ -422,25 +482,9 @@ def test_pipeline_credit_pilot_entitlement_delivery_waives_without_debit(
 ):
     monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "0")
     _seed_vault_owner()
-    with engine.begin() as conn:
-        conn.execute(text("UPDATE clan_memberships SET role = 'admin' WHERE clan_id = 1 AND user_id = 1"))
-    with SessionLocal() as db:
-        set_service_price(
-            db,
-            service_code="community.meeting_pack",
-            region_code="global",
-            pricing_mode="fixed_credits",
-            credit_cost="5.00",
-            duration_days=365,
-            unit_label="test unit",
-            actor_user_id=1,
-        )
-        set_commercial_control(
-            db,
-            lifecycle_status="pilot",
-            decision_note="Pipeline Credit entitlement pilot",
-            actor_user_id=1,
-        )
+    _seed_pipeline_credit_admin_scope()
+    _configure_service("community.meeting_pack")
+    _set_commercial_status("pilot")
 
     quoted = client.post(
         "/pipeline-credits/service-quotes",
@@ -453,6 +497,7 @@ def test_pipeline_credit_pilot_entitlement_delivery_waives_without_debit(
         },
     )
     assert quoted.status_code == 201, quoted.text
+
     spent = client.post(
         "/pipeline-credits/service-spends",
         json={
@@ -468,11 +513,24 @@ def test_pipeline_credit_pilot_entitlement_delivery_waives_without_debit(
     assert spent.json()["spend"]["total_credit_cost"] == "0.00"
 
     with engine.begin() as conn:
-        assert conn.execute(text("SELECT COUNT(*) FROM pipeline_credit_ledger_entries WHERE entry_type = 'debit'")).scalar_one() == 0
+        assert conn.execute(
+            text("SELECT COUNT(*) FROM pipeline_credit_ledger_entries WHERE entry_type = 'debit'")
+        ).scalar_one() == 0
         entitlement = conn.execute(
-            text("SELECT quantity_total, quantity_used, clan_id, status FROM feature_entitlements WHERE feature_code = 'community_meeting_pack'")
+            text(
+                """
+                SELECT quantity_total, quantity_used, clan_id, status
+                FROM feature_entitlements
+                WHERE feature_code = 'community_meeting_pack'
+                """
+            )
         ).mappings().one()
-        assert dict(entitlement) == {"quantity_total": 2, "quantity_used": 0, "clan_id": 1, "status": "active"}
+        assert dict(entitlement) == {
+            "quantity_total": 2,
+            "quantity_used": 0,
+            "clan_id": 1,
+            "status": "active",
+        }
 
 
 def test_pipeline_credit_enforced_entitlement_delivery_debits_and_activates_domain(
@@ -482,8 +540,8 @@ def test_pipeline_credit_enforced_entitlement_delivery_debits_and_activates_doma
 ):
     monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "1")
     _seed_vault_owner()
+    _seed_pipeline_credit_admin_scope()
     with engine.begin() as conn:
-        conn.execute(text("UPDATE clan_memberships SET role = 'admin' WHERE clan_id = 1 AND user_id = 1"))
         conn.execute(
             text(
                 """
@@ -499,34 +557,9 @@ def test_pipeline_credit_enforced_entitlement_delivery_debits_and_activates_doma
                 """
             )
         )
-    with SessionLocal() as db:
-        set_service_price(
-            db,
-            service_code="community_domain.period",
-            region_code="global",
-            pricing_mode="fixed_credits",
-            credit_cost="7.00",
-            duration_days=365,
-            unit_label="test unit",
-            actor_user_id=1,
-        )
-        allocate_pipeline_credits(
-            db,
-            owner_type="user",
-            owner_user_id=1,
-            amount="10.00",
-            currency="PC",
-            account_purpose="customer_service",
-            idempotency_key="pipeline-domain-test-fund",
-            workflow_key="pipeline_credit.test_fund",
-            created_by_user_id=1,
-        )
-        set_commercial_control(
-            db,
-            lifecycle_status="enforced",
-            decision_note="Pipeline Credit entitlement enforcement",
-            actor_user_id=1,
-        )
+    _configure_service("community_domain.period", credit_cost="7.00")
+    _fund_customer("10.00")
+    _set_commercial_status("enforced")
 
     quoted = client.post(
         "/pipeline-credits/service-quotes",
@@ -551,8 +584,12 @@ def test_pipeline_credit_enforced_entitlement_delivery_debits_and_activates_doma
     assert spent.json()["spend"]["result"]["feature_code"] == "community_domain"
 
     with engine.begin() as conn:
-        assert conn.execute(text("SELECT status FROM community_domains WHERE id = 99")).scalar_one() == "active"
-        assert conn.execute(text("SELECT COUNT(*) FROM pipeline_credit_ledger_entries WHERE entry_type = 'debit'")).scalar_one() == 1
+        assert conn.execute(
+            text("SELECT status FROM community_domains WHERE id = 99")
+        ).scalar_one() == "active"
+        assert conn.execute(
+            text("SELECT COUNT(*) FROM pipeline_credit_ledger_entries WHERE entry_type = 'debit'")
+        ).scalar_one() == 1
 
 
 def test_pilot_waiver_cannot_unlock_a_second_position(
@@ -815,3 +852,72 @@ def test_acquisition_pack_versions_are_immutable_and_catalogue_returns_latest(
                 """
             )
         ).scalar_one() == 2
+
+
+def test_live_acquisition_pack_uses_fifty_pc_base_and_ten_percent_floor(
+    client,
+    override_current_user,
+):
+    policy = client.put(
+        "/pipeline-credits/admin/pricing-policy",
+        json={
+            "region_code": "global",
+            "currency": "GBP",
+            "credits_per_currency_unit": "50",
+        },
+    )
+    assert policy.status_code == 200, policy.text
+    assert policy.json()["pricing_policy"]["credits_per_currency_unit"] == "50.0000"
+
+    with SessionLocal() as db:
+        accepted = set_acquisition_pack(
+            db,
+            profile_code="regional-pilot",
+            profile_label="Regional affordability pilot",
+            country_codes=["NG"],
+            currency="GBP",
+            pack_code="starter",
+            credit_quantity="50",
+            cash_amount="0.10",
+            lifecycle_status="pilot",
+            decision_note="Ten percent affordability floor",
+            actor_user_id=1,
+        )
+        assert accepted.cash_amount == Decimal("0.10")
+        with pytest.raises(PipelineCreditCommerceError, match="between 0.10 and 1.00"):
+            set_acquisition_pack(
+                db,
+                profile_code="regional-pilot",
+                profile_label="Regional affordability pilot",
+                country_codes=["NG"],
+                currency="GBP",
+                pack_code="below-floor",
+                credit_quantity="50",
+                cash_amount="0.09",
+                lifecycle_status="enforced",
+                decision_note="Invalid below-floor pack",
+                actor_user_id=1,
+            )
+        with pytest.raises(PipelineCreditCommerceError, match="between 0.10 and 1.00"):
+            set_acquisition_pack(
+                db,
+                profile_code="regional-pilot",
+                profile_label="Regional affordability pilot",
+                country_codes=["NG"],
+                currency="GBP",
+                pack_code="above-ceiling",
+                credit_quantity="50",
+                cash_amount="1.01",
+                lifecycle_status="pilot",
+                decision_note="Invalid above-ceiling pack",
+                actor_user_id=1,
+            )
+
+    catalogue = client.get("/pipeline-credits/admin/pricing-catalogue", params={"currency": "GBP"})
+    assert catalogue.status_code == 200, catalogue.text
+    body = catalogue.json()
+    assert body["acquisition_pricing_rules"]["minimum_price_percent_of_base"] == "10.00"
+    pack = next(item for item in body["acquisition_packs"] if item["pack_code"] == "starter")
+    assert pack["base_cash_amount"] == "1.00"
+    assert pack["minimum_cash_amount"] == "0.10"
+    assert pack["price_percent_of_base"] == "10.00"

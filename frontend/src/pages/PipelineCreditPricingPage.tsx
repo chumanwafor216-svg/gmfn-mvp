@@ -3,8 +3,10 @@ import PageTopNav from "../components/PageTopNav";
 import { StableButton } from "../components/StableButton";
 import {
   getPipelineCreditPricingCatalogue,
+  getPipelineCreditProviderGates,
   updatePipelineCreditAcquisitionPack,
   updatePipelineCreditCommercialControl,
+  updatePipelineCreditPricingPolicy,
   updatePipelineCreditServicePrice,
 } from "../lib/api";
 import { structuredErrorMessage } from "../lib/structuredErrors";
@@ -38,9 +40,20 @@ type ServicePrice = {
   credit_cost?: string | null;
   duration_days?: number | null;
   unit_label?: string | null;
+  credit_market?: string | null;
 };
 
 type PricingCatalogue = {
+  pricing_policy?: {
+    currency?: string | null;
+    credits_per_currency_unit?: string | null;
+    version?: number | null;
+    status?: string | null;
+  } | null;
+  acquisition_pricing_rules?: {
+    minimum_price_percent_of_base?: string | null;
+    maximum_price_percent_of_base?: string | null;
+  } | null;
   commercial_control?: {
     lifecycle_status?: string | null;
     quotes_enabled?: boolean;
@@ -54,6 +67,18 @@ type PricingCatalogue = {
   services?: ServicePrice[];
   acquisition_packs?: unknown;
   packs?: unknown;
+};
+
+type ProviderGate = {
+  workflow_key?: string;
+  label?: string;
+  status?: string;
+  integration_status?: string;
+  account_configured?: boolean;
+  cost_configured?: boolean;
+  account_exists?: boolean;
+  balance?: string | null;
+  cost_per_attempt?: string | null;
 };
 
 const COMMERCIAL_STATUSES: Array<Exclude<CommercialLifecycle, "suspended">> = [
@@ -118,15 +143,18 @@ function normalizeAcquisitionStatus(value: unknown): AcquisitionLifecycle {
 
 export default function PipelineCreditPricingPage() {
   const [catalogue, setCatalogue] = useState<PricingCatalogue | null>(null);
+  const [providerGates, setProviderGates] = useState<ProviderGate[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<Exclude<CommercialLifecycle, "suspended">>("research");
   const [commercialNote, setCommercialNote] = useState("");
+  const [pricingRate, setPricingRate] = useState("50");
   const [selectedCode, setSelectedCode] = useState("vault.slot");
   const [creditCost, setCreditCost] = useState("");
   const [durationDays, setDurationDays] = useState("30");
   const [unitLabel, setUnitLabel] = useState("block");
+  const [creditMarket, setCreditMarket] = useState("global");
   const [profileCode, setProfileCode] = useState("");
   const [profileLabel, setProfileLabel] = useState("");
   const [countryCodes, setCountryCodes] = useState("");
@@ -158,6 +186,7 @@ export default function PipelineCreditPricingPage() {
       const currentStatus = normalizeStatus(control.lifecycle_status);
       setSelectedStatus(currentStatus === "suspended" ? "research" : currentStatus);
       setCommercialNote(String(control.decision_note || ""));
+      setPricingRate(String(result?.pricing_policy?.credits_per_currency_unit || "50"));
     } catch (error) {
       setNotice({ tone: "error", text: structuredErrorMessage(error, "Pricing catalogue could not be loaded.") });
     } finally {
@@ -165,8 +194,18 @@ export default function PipelineCreditPricingPage() {
     }
   }
 
+  async function loadProviderGates() {
+    try {
+      const result = await getPipelineCreditProviderGates();
+      setProviderGates(rowsFrom<ProviderGate>(result));
+    } catch (error) {
+      setNotice({ tone: "info", text: structuredErrorMessage(error, "Provider readiness could not be loaded.") });
+    }
+  }
+
   useEffect(() => {
     void loadCatalogue();
+    void loadProviderGates();
   }, []);
 
   const services = useMemo(() => catalogue?.services || [], [catalogue]);
@@ -184,6 +223,7 @@ export default function PipelineCreditPricingPage() {
     catalogue?.commercial_control_version ??
     null;
   const latestPacks = rowsFrom<any>(catalogue?.acquisition_packs || catalogue?.packs);
+  const r2ProviderGate = providerGates.find((gate) => gate.workflow_key === "storage.cloudflare_r2.presigned_upload");
 
   useEffect(() => {
     if (!selected) return;
@@ -191,6 +231,7 @@ export default function PipelineCreditPricingPage() {
     setCreditCost(selected.credit_cost || "");
     setDurationDays(String(selected.duration_days || 1));
     setUnitLabel(selected.unit_label || "unit");
+    setCreditMarket(selected.credit_market || "global");
   }, [selected]);
 
   async function saveCommercialControl(status: CommercialLifecycle) {
@@ -230,6 +271,7 @@ export default function PipelineCreditPricingPage() {
         credit_cost: creditCost,
         duration_days: Math.max(1, Number(durationDays || 1)),
         unit_label: unitLabel.trim() || "unit",
+        credit_market: creditMarket.trim().toLowerCase() || "global",
       });
       applyCatalogueResult(result);
       setNotice({ tone: "success", text: `${selected.service_label} now has a new active price version.` });
@@ -239,6 +281,37 @@ export default function PipelineCreditPricingPage() {
       setBusy("");
     }
   }
+
+  async function savePricingPolicy() {
+    if (!pricingRate.trim() || Number(pricingRate) <= 0) {
+      setNotice({ tone: "error", text: "Enter a Pipeline Credit rate greater than zero." });
+      return;
+    }
+    setBusy("pricing-policy");
+    setNotice(null);
+    try {
+      const result = await updatePipelineCreditPricingPolicy({
+        region_code: "global",
+        currency: "GBP",
+        credits_per_currency_unit: pricingRate.trim(),
+      });
+      applyCatalogueResult(result);
+      setNotice({ tone: "success", text: `GBP pricing policy saved: £1 = ${pricingRate.trim()} Pipeline Credits.` });
+    } catch (error) {
+      setNotice({ tone: "error", text: structuredErrorMessage(error, "The Pipeline Credit pricing policy could not be saved.") });
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const pricingRules = catalogue?.acquisition_pricing_rules || {};
+  const packPricePercent = (() => {
+    const credits = Number(creditQuantity);
+    const cash = Number(cashAmount);
+    const rate = Number(pricingRate);
+    if (!credits || !cash || !rate || credits <= 0 || cash <= 0 || rate <= 0) return null;
+    return ((cash / (credits / rate)) * 100).toFixed(2);
+  })();
 
   async function saveAcquisitionPack() {
     const code = profileCode.trim();
@@ -298,7 +371,7 @@ export default function PipelineCreditPricingPage() {
         ) : null}
 
         <section style={brandPageCard()}>
-          <div style={brandSectionLabel()}>A Â· Commercial status</div>
+          <div style={brandSectionLabel()}>A · Commercial status</div>
           <h2 style={{ margin: "8px 0 0", color: gmfnBrand.colors.ink }}>Decide what Pipeline Credit commerce may do</h2>
           <p style={{ margin: "8px 0 0", ...brandHelperText() }}>
             Current lifecycle: <strong>{currentStatus}</strong>. Quotes: <strong>{commercialControl.quotes_enabled === true ? "enabled" : "disabled"}</strong>. Service fulfilment: <strong>{commercialControl.spends_enabled === true ? "enabled" : "disabled"}</strong>. Credit debits: <strong>{commercialControl.debits_enabled === true ? "enabled" : "disabled"}</strong>. Immutable control version: <strong>{commercialVersion ?? "not reported"}</strong>.
@@ -307,7 +380,7 @@ export default function PipelineCreditPricingPage() {
             <div>
               <div style={brandSectionLabel()}>Credit enforcement switch</div>
               <h3 style={{ margin: "8px 0 0", color: gmfnBrand.colors.ink }}>
-                {currentMode === "enforced" ? "ON Â· Pipeline Credits are required" : currentMode === "pilot" ? "OFF Â· Safe pilot zero-debit mode" : "Not active Â· Choose a safe operating mode"}
+                {currentMode === "enforced" ? "ON · Pipeline Credits are required" : currentMode === "pilot" ? "OFF · Safe pilot zero-debit mode" : "Not active · Choose a safe operating mode"}
               </h3>
               <p style={{ margin: "7px 0 0", ...brandHelperText() }}>
                 OFF lets connected pilot services fulfil without deducting credits. ON requires the exact server quote and an atomic Pipeline Credit debit. This switch does not bypass provider safety controls or make unconnected services live.
@@ -322,7 +395,7 @@ export default function PipelineCreditPricingPage() {
                 debugId="pipeline-credit-pricing.set-pilot-zero-debit"
                 fullWidth
               >
-                Turn OFF Â· Pilot zero debit
+                Turn OFF · Pilot zero debit
               </StableButton>
               <StableButton
                 kind={currentMode === "enforced" ? "primary" : "secondary"}
@@ -332,7 +405,7 @@ export default function PipelineCreditPricingPage() {
                 debugId="pipeline-credit-pricing.set-enforced-credit-debit"
                 fullWidth
               >
-                Turn ON Â· Require credits
+                Turn ON · Require credits
               </StableButton>
             </div>
           </div>
@@ -360,7 +433,63 @@ export default function PipelineCreditPricingPage() {
         </section>
 
         <section style={brandPageCard()}>
-          <div style={brandSectionLabel()}>B Â· Global service costs</div>
+          <div style={brandSectionLabel()}>B · Real provider readiness</div>
+          <h2 style={{ margin: "8px 0 0", color: gmfnBrand.colors.ink }}>See what can safely spend Pipeline Credits</h2>
+          <p style={{ margin: "8px 0 0", ...brandHelperText() }}>
+            This is a server-readiness report, not a provider activation button. Safe Pilot OFF waives customer service debits, but it must not bypass the provider gate or issue a real R2 upload URL without an authorised account, configured cost and available balance.
+          </p>
+          {providerGates.length ? (
+            <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
+              {providerGates.map((gate) => {
+                const ready = gate.status === "meter_ready";
+                const configured = Boolean(gate.account_configured && gate.cost_configured && gate.account_exists);
+                return (
+                  <div key={gate.workflow_key || gate.label} style={{ ...brandSoftCard(ready ? "#ECFDF5" : "#FFF7ED"), display: "grid", gap: 6 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                      <strong style={{ color: gmfnBrand.colors.ink }}>{gate.label || gate.workflow_key || "Provider workflow"}</strong>
+                      <span style={statusBadge(ready)}>{ready ? "Meter ready" : "Blocked / review"}</span>
+                    </div>
+                    <div style={{ ...brandHelperText(), fontSize: 12.5 }}>
+                      {gate.status || "not reported"} · {gate.integration_status || "integration status not reported"} · server account {configured ? "configured" : "not fully configured"}{gate.cost_per_attempt ? ` · ${gate.cost_per_attempt} PC per attempt` : ""}{gate.balance ? ` · balance ${gate.balance} PC` : ""}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div style={{ marginTop: 14, ...brandInnerCard("#FFF7ED"), ...brandHelperText() }}>
+              Provider readiness has not been reported yet. The safe default is to keep real provider spend blocked.
+            </div>
+          )}
+          {r2ProviderGate && r2ProviderGate.status !== "meter_ready" ? (
+            <div style={{ marginTop: 12, ...brandHelperText(), fontSize: 13 }}>
+              R2 is currently not ready for a real upload URL. Configure the server-side R2 secrets plus the Pipeline Credit account and cost named by the provider-gate response, then verify the account balance on the server.
+            </div>
+          ) : null}
+        </section>
+
+        <section style={brandPageCard()}>
+          <div style={brandSectionLabel()}>B · Base denomination</div>
+          <h2 style={{ margin: "8px 0 0", color: gmfnBrand.colors.ink }}>Set the official Pipeline Credit rate</h2>
+          <p style={{ margin: "8px 0 0", ...brandHelperText() }}>
+            This versioned global policy is the base cash-to-credit denomination. The approved starting point is <strong>£1 = 50 Pipeline Credits</strong>. Changing it creates a new policy version; existing acquisition instructions keep their immutable pack terms.
+          </p>
+          <div style={{ marginTop: 14, ...brandInnerCard("#F8FBFF"), display: "grid", gap: 12 }}>
+            <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>
+              GBP credits per £1
+              <input aria-label="GBP credits per pound" inputMode="decimal" value={pricingRate} onChange={(event) => setPricingRate(event.target.value)} placeholder="50" style={fieldStyle()} />
+            </label>
+            <div style={{ ...brandHelperText(), fontSize: 13 }}>
+              Current policy: <strong>{catalogue?.pricing_policy?.credits_per_currency_unit || "not configured"} PC/GBP</strong>{catalogue?.pricing_policy?.version ? ` · version ${catalogue.pricing_policy.version}` : ""}. This is an adjustment control, not a live payment switch.
+            </div>
+            <StableButton kind="primary" busy={busy === "pricing-policy"} busyLabel="Saving..." onClick={savePricingPolicy} debugId="pipeline-credit-pricing.save-base-policy" fullWidth>
+              Save new GBP rate version
+            </StableButton>
+          </div>
+        </section>
+
+        <section style={brandPageCard()}>
+          <div style={brandSectionLabel()}>C · Global service costs</div>
           <h2 style={{ margin: "8px 0 0", color: gmfnBrand.colors.ink }}>Set the service credit price</h2>
           <p style={{ margin: "8px 0 0", ...brandHelperText() }}>
             This is the operator-controlled service price. Pilot records it without charging; Enforced mode debits it. Vault is the first connected lane.
@@ -377,7 +506,7 @@ export default function PipelineCreditPricingPage() {
                 >
                   <span style={{ minWidth: 0 }}>
                     <span style={{ display: "block", color: gmfnBrand.colors.ink, fontWeight: 900 }}>{service.service_label}</span>
-                    <span style={{ display: "block", marginTop: 4, ...brandHelperText(), fontSize: 12.5 }}>{service.service_code} Â· {service.configured ? `${service.credit_cost} credits / ${service.unit_label}` : "Price vacant"}</span>
+                    <span style={{ display: "block", marginTop: 4, ...brandHelperText(), fontSize: 12.5 }}>{service.service_code} · {service.configured ? `${service.credit_cost} credits / ${service.unit_label}` : "Price vacant"}</span>
                   </span>
                   <span style={statusBadge(Boolean(service.connected))}>{service.connected ? "Connected" : "Not connected"}</span>
                 </StableButton>
@@ -403,6 +532,11 @@ export default function PipelineCreditPricingPage() {
                     <input aria-label="Service unit label" value={unitLabel} onChange={(event) => setUnitLabel(event.target.value)} style={fieldStyle()} />
                   </label>
                 </div>
+                <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>
+                  Credit market bucket
+                  <input aria-label="Service credit market bucket" value={creditMarket} onChange={(event) => setCreditMarket(event.target.value)} placeholder="global or gb-pilot" style={fieldStyle()} />
+                  <span style={{ ...brandHelperText(), fontSize: 12.5 }}>This operator-defined bucket must match the acquisition pack profile that funded the credits. It is not inferred from phone location, IP address, or VPN.</span>
+                </label>
                 <StableButton kind="primary" busy={busy === "service"} busyLabel="Saving..." onClick={saveServicePrice} debugId="pipeline-credit-pricing.save-service" fullWidth>
                   Save new price version
                 </StableButton>
@@ -415,10 +549,10 @@ export default function PipelineCreditPricingPage() {
         </section>
 
         <section style={brandPageCard()}>
-          <div style={brandSectionLabel()}>C Â· Country acquisition packs</div>
+          <div style={brandSectionLabel()}>D · Country acquisition packs</div>
           <h2 style={{ margin: "8px 0 0", color: gmfnBrand.colors.ink }}>Define how credits may later be acquired</h2>
           <p style={{ margin: "8px 0 0", ...brandHelperText() }}>
-            Packs affect how credits may later be acquired, not how a connected service debits credits. Checkout remains disconnected, so saving a pack does not make payment available.
+            Packs affect how credits may later be acquired, not how a connected service debits credits. For live packs, local cash must be between {pricingRules.minimum_price_percent_of_base || "10.00"}% and {pricingRules.maximum_price_percent_of_base || "100.00"}% of the policy-derived base price. Checkout remains disconnected, so saving a pack does not make payment available.
           </p>
           <div style={{ marginTop: 14, ...brandInnerCard("#F8FBFF"), display: "grid", gap: 12 }}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
@@ -434,6 +568,9 @@ export default function PipelineCreditPricingPage() {
               <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>Local cash amount<input aria-label="Acquisition pack local cash amount" inputMode="decimal" value={cashAmount} onChange={(event) => setCashAmount(event.target.value)} placeholder="100" style={fieldStyle()} /></label>
               <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>Credit quantity<input aria-label="Acquisition pack credit quantity" inputMode="decimal" value={creditQuantity} onChange={(event) => setCreditQuantity(event.target.value)} placeholder="100" style={fieldStyle()} /></label>
             </div>
+            <div style={{ ...brandHelperText(), fontSize: 13 }}>
+              {packPricePercent ? `This pack is ${packPricePercent}% of its policy-derived base price.` : "Enter the cash amount and credit quantity to preview the regional price percentage."} The server enforces the 10% floor and 100% ceiling for pilot and enforced packs.
+            </div>
             <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>Acquisition pack lifecycle status<select aria-label="Acquisition pack lifecycle status" value={packStatus} onChange={(event) => setPackStatus(event.target.value as AcquisitionLifecycle)} style={fieldStyle()}>{["research", "draft", "shadow", "pilot", "enforced", "suspended", "retired"].map((status) => <option key={status} value={status}>{status}</option>)}</select></label>
             <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>Acquisition pack decision note<textarea aria-label="Acquisition pack decision note" value={packNote} onChange={(event) => setPackNote(event.target.value)} rows={3} placeholder="Record the reason for this pack version." style={{ ...fieldStyle(), resize: "vertical" }} /></label>
             <StableButton kind="primary" busy={busy === "pack"} busyLabel="Saving..." onClick={saveAcquisitionPack} debugId="pipeline-credit-pricing.save-acquisition-pack" fullWidth>
@@ -442,7 +579,7 @@ export default function PipelineCreditPricingPage() {
           </div>
           <div style={{ marginTop: 14, ...brandSectionLabel() }}>Latest pack versions</div>
           {latestPacks.length ? (
-            <div style={{ marginTop: 8, display: "grid", gap: 8 }}>{latestPacks.slice(0, 6).map((pack, index) => <div key={`${pack.profile_code || pack.pack_code || "pack"}-${pack.version || index}`} style={brandSoftCard("#FFFFFF")}><div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", color: gmfnBrand.colors.ink, fontWeight: 900 }}><span>{pack.profile_code || pack.pack_code || "Unnamed profile"}</span><span>{normalizeAcquisitionStatus(pack.lifecycle_status)} Â· v{pack.version ?? "?"}</span></div><div style={{ marginTop: 4, ...brandHelperText(), fontSize: 13 }}>{pack.profile_label || "No profile label"} Â· {pack.country_codes?.join?.(", ") || "Countries not reported"} Â· {pack.cash_amount || "â€”"} {pack.currency || ""} for {pack.credit_quantity || "â€”"} credits</div></div>)}</div>
+            <div style={{ marginTop: 8, display: "grid", gap: 8 }}>{latestPacks.slice(0, 6).map((pack, index) => <div key={`${pack.profile_code || pack.pack_code || "pack"}-${pack.version || index}`} style={brandSoftCard("#FFFFFF")}><div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", color: gmfnBrand.colors.ink, fontWeight: 900 }}><span>{pack.profile_code || pack.pack_code || "Unnamed profile"}</span><span>{normalizeAcquisitionStatus(pack.lifecycle_status)} · v{pack.version ?? "?"}</span></div><div style={{ marginTop: 4, ...brandHelperText(), fontSize: 13 }}>{pack.profile_label || "No profile label"} · {pack.country_codes?.join?.(", ") || "Countries not reported"} · {pack.cash_amount || "—"} {pack.currency || ""} for {pack.credit_quantity || "—"} credits</div></div>)}</div>
           ) : <div style={{ marginTop: 8, ...brandHelperText() }}>No acquisition pack versions have been recorded yet.</div>}
         </section>
       </div>

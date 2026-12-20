@@ -50,6 +50,7 @@ from app.services.pipeline_credit_commerce_service import (
     spend_out,
     spend_service_quote,
 )
+from app.services.settlement_config_service import get_settlement_config
 from app.services.payment_operations_policy import (
     PaymentOperationsSuspended,
     require_payment_operations_enabled,
@@ -79,6 +80,7 @@ class PipelineCreditAccountSelector(BaseModel):
 
 class PipelineCreditAllocateIn(PipelineCreditAccountSelector):
     amount: str = Field(..., min_length=1, max_length=32)
+    credit_market: str = Field(default="global", min_length=2, max_length=48)
     currency: str = Field(default="GBP", min_length=1, max_length=8)
     idempotency_key: str = Field(..., min_length=6, max_length=160)
     workflow_key: str = Field(default="pipeline_credit.allocation", min_length=3, max_length=96)
@@ -108,6 +110,7 @@ class PipelineCreditAllocateIn(PipelineCreditAccountSelector):
 
 class PipelineCreditDebitIn(PipelineCreditAccountSelector):
     amount: str = Field(..., min_length=1, max_length=32)
+    credit_market: str = Field(default="global", min_length=2, max_length=48)
     idempotency_key: str = Field(..., min_length=6, max_length=160)
     workflow_key: str = Field(..., min_length=3, max_length=96)
     provider_key: Optional[str] = Field(default=None, max_length=96)
@@ -143,6 +146,7 @@ class PipelineCreditPricingPolicyIn(BaseModel):
 
 class PipelineCreditServicePriceIn(BaseModel):
     region_code: str = Field(default="global", min_length=2, max_length=32)
+    credit_market: str = Field(default="global", min_length=2, max_length=48)
     pricing_mode: str = Field(default="fixed_credits", min_length=3, max_length=24)
     credit_cost: Optional[str] = Field(default=None, max_length=32)
     cash_reference_amount: Optional[str] = Field(default=None, max_length=32)
@@ -199,6 +203,12 @@ class PipelineCreditAcquisitionIn(BaseModel):
     pack_version_id: int = Field(..., ge=1)
     beneficiary_user_id: Optional[int] = Field(default=None, ge=1)
     funding_classification: str = Field(default="merchant_paid", min_length=3, max_length=32)
+    idempotency_key: str = Field(..., min_length=8, max_length=160)
+
+
+class PipelineCreditCustomerAcquisitionIn(BaseModel):
+    clan_id: int = Field(..., ge=1)
+    pack_version_id: int = Field(..., ge=1)
     idempotency_key: str = Field(..., min_length=8, max_length=160)
 
 
@@ -466,6 +476,7 @@ def pipeline_credit_allocate(
             meta=payload.meta,
             account_purpose=payload.account_purpose,
             pricing_region=payload.pricing_region,
+            credit_market=payload.credit_market,
         )
     except PaymentOperationsSuspended as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -500,6 +511,7 @@ def pipeline_credit_debit(
             created_by_user_id=int(current_user.id),
             meta=payload.meta,
             account_purpose=payload.account_purpose,
+            credit_market=payload.credit_market,
         )
     except PaymentOperationsSuspended as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -609,6 +621,7 @@ def pipeline_credit_admin_set_service_price(
             cash_reference_currency=payload.cash_reference_currency,
             duration_days=payload.duration_days,
             unit_label=payload.unit_label,
+            credit_market=payload.credit_market,
             actor_user_id=int(current_user.id),
         )
     except PipelineCreditCommerceError as exc:
@@ -650,6 +663,43 @@ def pipeline_credit_create_acquisition(
             detail={"code": exc.code, "message": str(exc)},
         ) from exc
     return {"ok": True, "acquisition": acquisition_order_out(db, row)}
+
+
+@router.post("/acquisitions/customer", status_code=status.HTTP_201_CREATED)
+def pipeline_credit_create_customer_acquisition(
+    payload: PipelineCreditCustomerAcquisitionIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Create a bank-transfer instruction for the authenticated user's own credits."""
+    try:
+        row = create_acquisition_instruction(
+            db,
+            purchaser_user_id=int(current_user.id),
+            beneficiary_user_id=int(current_user.id),
+            clan_id=int(payload.clan_id),
+            pack_version_id=int(payload.pack_version_id),
+            funding_classification="customer_paid",
+            idempotency_key=payload.idempotency_key,
+        )
+    except PipelineCreditAcquisitionError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=409 if exc.code in {
+                "idempotency_conflict",
+                "stale_acquisition_pack",
+                "payment_operations_suspended",
+            } else 422,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+    return {
+        "ok": True,
+        "instruction_type": "pipeline_credit_customer_acquisition",
+        "acquisition": acquisition_order_out(db, row),
+        "settlement": get_settlement_config(),
+        "boundary": PIPELINE_CREDIT_BOUNDARY,
+        "applies_after": "automatic bank reconciliation confirms the exact payment reference and amount",
+    }
 
 
 @router.post("/admin/acquisition-refunds", status_code=status.HTTP_201_CREATED)

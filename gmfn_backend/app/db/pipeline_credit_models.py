@@ -352,6 +352,9 @@ class PipelineCreditLedgerEntry(Base):
 
     clan_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     user_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    credit_market: Mapped[str] = mapped_column(
+        String(48), nullable=False, default="global", server_default="global"
+    )
 
     entry_type: Mapped[str] = mapped_column(String(32), nullable=False)
     credit_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
@@ -373,6 +376,7 @@ class PipelineCreditLedgerEntry(Base):
     __table_args__ = (
         UniqueConstraint("idempotency_key", name="uq_pipeline_credit_entries_idem_v1"),
         Index("ix_pipeline_credit_entries_account_v1", "account_id", "created_at"),
+        Index("ix_pipeline_credit_entries_account_market_v1", "account_id", "credit_market", "created_at"),
         Index("ix_pipeline_credit_entries_clan_v1", "clan_id", "created_at"),
         Index("ix_pipeline_credit_entries_user_v1", "user_id", "created_at"),
         Index("ix_pipeline_credit_entries_workflow_v1", "workflow_key", "created_at"),

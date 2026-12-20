@@ -31,18 +31,52 @@ from app.services.spotlight_commercial_access_service import (
     require_spotlight_payment_operations_enabled,
     require_spotlight_pilot_entitlement,
 )
+from app.services.payment_operations_policy import (
+    PaymentOperationsSuspended,
+    require_payment_operations_enabled,
+)
+from app.services.pipeline_credit_pricing_service import (
+    PipelineCreditPricingValidationError,
+    active_pricing_policy,
+    acquisition_pack_price_metrics,
+)
 
 
 CREDIT_QUANT = Decimal("0.01")
-RATE = Decimal("2.0000")
 EXPECTED_TYPE = "pipeline_credit_acquisition"
-CASH_BACKED_FUNDING = frozenset({"merchant_paid", "sponsor_funded"})
+CASH_BACKED_FUNDING = frozenset({"customer_paid", "merchant_paid", "sponsor_funded"})
 
 
 class PipelineCreditAcquisitionError(RuntimeError):
     def __init__(self, code: str, message: str):
         super().__init__(message)
         self.code = code
+
+
+def _require_acquisition_operations(
+    db: Session,
+    *,
+    user_id: int,
+    clan_id: int,
+    funding_classification: str,
+) -> None:
+    funding = str(funding_classification or "").strip().lower()
+    if funding == "customer_paid":
+        try:
+            require_payment_operations_enabled()
+        except PaymentOperationsSuspended as exc:
+            raise PipelineCreditAcquisitionError(
+                "payment_operations_suspended",
+                str(exc),
+            ) from exc
+        return
+    require_spotlight_payment_operations_enabled()
+    require_spotlight_pilot_entitlement(
+        db,
+        user_id=int(user_id),
+        clan_id=int(clan_id),
+        funding_classification=funding,
+    )
 
 
 def _now() -> datetime:
@@ -87,7 +121,11 @@ def _latest_pack(db: Session, row: PipelineCreditAcquisitionPackVersion) -> Opti
     )
 
 
-def _pack_or_error(db: Session, *, pack_version_id: int) -> PipelineCreditAcquisitionPackVersion:
+def _pack_or_error(
+    db: Session,
+    *,
+    pack_version_id: int,
+) -> PipelineCreditAcquisitionPackVersion:
     row = db.get(PipelineCreditAcquisitionPackVersion, int(pack_version_id))
     if row is None:
         raise PipelineCreditAcquisitionError("acquisition_pack_not_found", "Pipeline Credit acquisition pack not found")
@@ -96,13 +134,15 @@ def _pack_or_error(db: Session, *, pack_version_id: int) -> PipelineCreditAcquis
         raise PipelineCreditAcquisitionError("stale_acquisition_pack", "This acquisition pack version is stale; request the current catalogue")
     if str(row.lifecycle_status or "").lower() not in {"pilot", "enforced"}:
         raise PipelineCreditAcquisitionError("acquisition_pack_not_available", "This acquisition pack is not available for purchase")
-    cash = Decimal(str(row.cash_amount)).quantize(CREDIT_QUANT)
-    credits = Decimal(str(row.credit_quantity)).quantize(CREDIT_QUANT)
-    if str(row.currency or "").upper() != "GBP" or credits != (cash * RATE).quantize(CREDIT_QUANT):
-        raise PipelineCreditAcquisitionError(
-            "acquisition_pack_tariff_mismatch",
-            "Paid Spotlight acquisition packs must preserve the approved tariff of two Pipeline Credits per pound",
+    try:
+        acquisition_pack_price_metrics(
+            db,
+            currency=row.currency,
+            credit_quantity=row.credit_quantity,
+            cash_amount=row.cash_amount,
         )
+    except PipelineCreditPricingValidationError as exc:
+        raise PipelineCreditAcquisitionError(exc.code, str(exc)) from exc
     return row
 
 
@@ -118,7 +158,10 @@ def create_acquisition_instruction(
 ) -> PipelineCreditAcquisitionOrder:
     funding = str(funding_classification or "").strip().lower()
     if funding not in CASH_BACKED_FUNDING:
-        raise PipelineCreditAcquisitionError("invalid_funding_classification", "Acquisition funding must be merchant_paid or sponsor_funded")
+        raise PipelineCreditAcquisitionError(
+            "invalid_funding_classification",
+            "Acquisition funding must be customer_paid, merchant_paid or sponsor_funded",
+        )
     idem = str(idempotency_key or "").strip()
     if len(idem) < 8:
         raise PipelineCreditAcquisitionError("idempotency_required", "idempotency_key must contain at least 8 characters")
@@ -140,9 +183,13 @@ def create_acquisition_instruction(
         if existing.request_fingerprint != fingerprint:
             raise PipelineCreditAcquisitionError("idempotency_conflict", "This acquisition key was already used for different details")
         return existing
+    if funding == "customer_paid" and int(purchaser_user_id) != int(beneficiary_user_id):
+        raise PipelineCreditAcquisitionError(
+            "customer_beneficiary_mismatch",
+            "A customer-paid acquisition must credit the authenticated purchaser",
+        )
     try:
-        require_spotlight_payment_operations_enabled()
-        require_spotlight_pilot_entitlement(
+        _require_acquisition_operations(
             db,
             user_id=int(purchaser_user_id),
             clan_id=int(clan_id),
@@ -153,6 +200,7 @@ def create_acquisition_instruction(
     if funding == "merchant_paid" and int(purchaser_user_id) != int(beneficiary_user_id):
         raise PipelineCreditAcquisitionError("merchant_beneficiary_mismatch", "A merchant acquisition must fund the purchasing merchant")
     pack = _pack_or_error(db, pack_version_id=int(pack_version_id))
+    pricing_policy = active_pricing_policy(db, region_code="global", currency=pack.currency)
     reference = _reference(user_id=int(purchaser_user_id), clan_id=int(clan_id))
     exp = create_expected_payment(
         db,
@@ -170,7 +218,11 @@ def create_acquisition_instruction(
             "funding_classification": funding,
             "credit_quantity": str(pack.credit_quantity),
             "cash_amount": str(pack.cash_amount),
-            "tariff": "GBP1=2PC",
+            "credit_market": str(pack.profile_code).strip().lower(),
+            "pricing_policy_version": int(pricing_policy.version) if pricing_policy else None,
+            "credits_per_currency_unit": (
+                str(pricing_policy.credits_per_currency_unit) if pricing_policy else None
+            ),
         },
         commit=False,
         refresh=True,
@@ -224,19 +276,21 @@ def apply_confirmed_acquisition(
             "reason": "already_applied",
             "pipeline_credit_ledger_entry_id": int(order.allocation_ledger_entry_id),
         }
+    pack = db.get(PipelineCreditAcquisitionPackVersion, int(order.pack_version_id))
+    if pack is None:
+        return {"ok": False, "applied": False, "kind": EXPECTED_TYPE, "reason": "acquisition_pack_missing"}
     if str(expected_payment.currency or "").upper() != str(order.currency or "").upper():
         return {"ok": False, "applied": False, "kind": EXPECTED_TYPE, "reason": "currency_mismatch"}
     if Decimal(str(expected_payment.amount)).quantize(CREDIT_QUANT) != Decimal(str(order.cash_amount)).quantize(CREDIT_QUANT):
         return {"ok": False, "applied": False, "kind": EXPECTED_TYPE, "reason": "cash_amount_mismatch"}
     try:
-        require_spotlight_payment_operations_enabled()
-        require_spotlight_pilot_entitlement(
+        _require_acquisition_operations(
             db,
             user_id=int(order.purchaser_user_id),
             clan_id=int(order.clan_id),
             funding_classification=str(order.funding_classification),
         )
-    except SpotlightCommercialAccessError as exc:
+    except (SpotlightCommercialAccessError, PipelineCreditAcquisitionError) as exc:
         order.bank_event_id = int(bank_event.id)
         order.status = "payment_received_permission_hold"
         order.updated_at = _now()
@@ -273,7 +327,8 @@ def apply_confirmed_acquisition(
         owner_type="user",
         owner_user_id=int(order.beneficiary_user_id),
         account_purpose=ACCOUNT_PURPOSE_CUSTOMER,
-        pricing_region="global",
+        pricing_region=str(pack.profile_code).strip().lower(),
+        credit_market=str(pack.profile_code).strip().lower(),
         amount=order.credit_quantity,
         currency="PC",
         workflow_key="pipeline_credit.acquisition.bank_confirmed",
@@ -288,6 +343,8 @@ def apply_confirmed_acquisition(
             "cash_amount": str(order.cash_amount),
             "cash_currency": order.currency,
             "funding_classification": order.funding_classification,
+            "credit_market": str(pack.profile_code).strip().lower(),
+            "acquisition_pack_profile_code": str(pack.profile_code).strip().lower(),
         },
         commit=False,
     )
@@ -430,6 +487,9 @@ def record_acquisition_refund(
     )
     if order is None or order.account_id is None:
         raise PipelineCreditAcquisitionError("acquisition_not_refundable", "Allocated acquisition order not found")
+    pack = db.get(PipelineCreditAcquisitionPackVersion, int(order.pack_version_id))
+    if pack is None:
+        raise PipelineCreditAcquisitionError("acquisition_pack_missing", "The acquisition pack provenance is unavailable")
     available = Decimal(str(order.remaining_credit_amount)).quantize(CREDIT_QUANT)
     if amount > available:
         raise PipelineCreditAcquisitionError("refund_exceeds_unspent_credits", "Only unspent acquisition credits can be classified for refund")
@@ -442,6 +502,7 @@ def record_acquisition_refund(
             db,
             account_id=int(order.account_id),
             account_purpose=ACCOUNT_PURPOSE_CUSTOMER,
+            credit_market=str(pack.profile_code).strip().lower(),
             amount=amount,
             workflow_key="pipeline_credit.acquisition.refund_reversal",
             idempotency_key=f"pipeline-credit-acquisition-refund:{idem}",
@@ -449,7 +510,11 @@ def record_acquisition_refund(
             reference_id=str(int(order.id)),
             note="Credit reversal for a classified cash refund; bank disbursement remains separate",
             created_by_user_id=int(actor_user_id),
-            meta={"reason": normalized_reason},
+            meta={
+                "reason": normalized_reason,
+                "credit_market": str(pack.profile_code).strip().lower(),
+                "refund_currency": str(order.currency).upper(),
+            },
             commit=False,
         )
     except InsufficientPipelineCreditError as exc:
@@ -479,6 +544,7 @@ def record_acquisition_refund(
 
 def acquisition_order_out(db: Session, row: PipelineCreditAcquisitionOrder) -> dict[str, Any]:
     exp = db.get(ExpectedPayment, int(row.expected_payment_id))
+    pack = db.get(PipelineCreditAcquisitionPackVersion, int(row.pack_version_id))
     refunds = (
         db.query(func.coalesce(func.sum(PipelineCreditAcquisitionRefund.cash_amount), 0))
         .filter(PipelineCreditAcquisitionRefund.acquisition_order_id == int(row.id))
@@ -488,6 +554,7 @@ def acquisition_order_out(db: Session, row: PipelineCreditAcquisitionOrder) -> d
         "id": int(row.id),
         "acquisition_key": row.acquisition_key,
         "pack_version_id": int(row.pack_version_id),
+        "credit_market": str(pack.profile_code).strip().lower() if pack else "unknown",
         "expected_payment_id": int(row.expected_payment_id),
         "reference": exp.reference_display if exp else None,
         "payment_status": exp.status if exp else None,
@@ -507,4 +574,5 @@ def acquisition_order_out(db: Session, row: PipelineCreditAcquisitionOrder) -> d
         "status": row.status,
         "collection_enabled": True,
         "real_collection_performed_by_this_endpoint": False,
+        "refund_boundary": "Refund classification reverses credits in the original market bucket and records the original pack currency; it does not disburse cash.",
     }

@@ -101,6 +101,13 @@ def db():
         ]
     )
     session.commit()
+    set_pricing_policy(
+        session,
+        region_code="global",
+        currency="GBP",
+        credits_per_currency_unit="2.0000",
+        actor_user_id=1,
+    )
     try:
         yield session
     finally:
@@ -206,6 +213,7 @@ def _configure_booking(db, *, campaign_id: int, funding: str = "merchant_paid"):
         region_code="global",
         pricing_mode="fixed_credits",
         credit_cost="1.00",
+        credit_market="gb-pilot",
         duration_days=1,
         unit_label="30 scheduled opportunities",
         actor_user_id=1,
