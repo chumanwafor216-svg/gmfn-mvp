@@ -2053,7 +2053,7 @@ export default function VaultControlPage() {
     } catch (err: any) {
       if (!mountedRef.current) return;
       const rawText = safeStr(err?.message);
-      const text = /failed to fetch|networkerror|load failed/i.test(rawText)
+      const text = /failed to fetch|networkerror|load failed/i.test(rawText) && !/could not reach the API endpoint/i.test(rawText)
         ? "Lesson was not saved because protected media storage could not be reached. Check the approved R2 connection, then try again."
         : rawText || "Vault position could not be saved.";
       setFormNotice({ tone: "error", text });
