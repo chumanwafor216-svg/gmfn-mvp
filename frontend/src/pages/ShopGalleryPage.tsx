@@ -11442,7 +11442,7 @@ export default function ShopGalleryPage() {
                 }}
               >
                 <div style={{ color: "#123B63", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>
-                  {signedInOwnsShop ? "Vault lessons" : "Public lesson previews"}
+                  {signedInOwnsShop ? "Vault lessons & sessions" : "On-demand lessons & live sessions"}
                 </div>
                 {publicVaultLearningEntries.length > 0 ? (
                   publicVaultLearningEntries.map((entry) => (
@@ -11508,7 +11508,7 @@ export default function ShopGalleryPage() {
                   }}
                 >
                   <div style={{ color: "#8C6829", fontSize: isCompact ? 10 : 11, fontWeight: 950, textTransform: "uppercase" }}>
-                    Upcoming seminar
+                    Live or upcoming session
                   </div>
                   <div style={{ marginTop: 2, color: "#07172C", fontSize: isCompact ? 10.5 : 12, fontWeight: 900 }}>
                     {publicVaultSeminarEntry ? publicVaultSeminarEntry.title : "No seminar has been published yet"}

@@ -26,8 +26,8 @@ const expectedSourceActions = {
   SecondaryButton: 8,
   SubtleButton: 3,
   StableButton: 11,
-  StableCtaLink: 3,
-  total: 32,
+  StableCtaLink: 2,
+  total: 31,
 };
 const expectedNativeFieldCount = 9;
 const expectedFileInputActionRoots = 2;
@@ -203,7 +203,6 @@ for (const action of actions) {
 
 const expectedActionOrder = [
   "vault-control.panel.${panel}.toggle",
-  "vault-control.hub.load-pipeline-credit",
   "vault-control.hub.${row.key}",
   "vault-control.hub.browse-recorded-lessons",
   "vault-control.hub.arrange-live-teaching",
@@ -349,7 +348,7 @@ assertVaultContains(
 );
 
 assertVaultContains(
-  /Creator earnings are not available through the Guarantor Earnings surface[\s\S]*?Protected Sales records/,
+  /Creator earnings remain in the existing Protected Sales records[\s\S]*?Visitor appreciation is handled on the protected Vault access page/,
   "Vault account presentation must not route creator earnings through Guarantor Earnings or invent a replacement ledger."
 );
 

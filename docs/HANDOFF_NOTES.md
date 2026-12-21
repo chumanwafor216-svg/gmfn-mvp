@@ -10537,3 +10537,21 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
   regressions (`35 passed`), repository engineering preflight, Alembic head verification, and
   `git diff --check`. A new commit and deployment approval are still required; the storage release
   is not yet live.
+
+## 2026-12-21 - Vault owner/visitor surface simplification
+
+- The owner Vault hub now groups Pipeline Credit inside `My profile & account`; the row exposes the
+  current PC balance while the existing account panel continues to link to Credits/transactions and
+  Add Credit. No new balance or payment engine was introduced.
+- `My videos` is the single owner entry for the existing five lesson positions. Upload, edit, and
+  remove remain in the existing lesson editor; the Shop editor was not duplicated in Vault.
+- Teaching, seminars, external live sessions, and GSN guidance are now one owner entry. Recorded
+  lesson management stays in `My videos`; the existing external-session and supporting-material
+  workflow remains the implementation boundary. A separate human mentor directory and native live
+  streaming are not claimed.
+- The owner-side Creator Gift Account was removed from the Vault menu. The existing
+  `VaultAppreciationPanel` now appears once at the top of the protected visitor Vault page instead
+  of repeating inside every private product card. Public Shop Vault copy now names the visitor area
+  `On-demand lessons & live sessions` and keeps public previews separate from protected content.
+- Focused Vault audits, repository engineering preflight, `git diff --check`, and the production
+  frontend build pass. This batch has not yet been committed, pushed, promoted, or deployed.

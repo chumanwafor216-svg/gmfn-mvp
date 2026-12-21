@@ -13,7 +13,6 @@ import SocialTagShareButton from "../components/SocialTagShareButton";
 import { GsnRealisticIcon } from "../components/GsnRealisticIcon";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
-import CreatorGiftAccountCard from "../components/CreatorGiftAccountCard";
 import UnifiedVoiceTextComposer from "../components/UnifiedVoiceTextComposer";
 import VaultOwnerContextPanel from "../components/VaultOwnerContextPanel";
 import {
@@ -936,7 +935,6 @@ export default function VaultControlPage() {
     welcome: false,
     teaching: false,
   });
-  const [creatorGiftsOpen, setCreatorGiftsOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingProductId, setEditingProductId] = useState<number | null>(null);
   const [productName, setProductName] = useState("");
@@ -1633,7 +1631,6 @@ export default function VaultControlPage() {
   }
 
   function openVaultHubPanel(panel: VaultPanelKey) {
-    if (isCompact) setCreatorGiftsOpen(false);
     setOpenVaultPanels((current) => isCompact
       ? Object.fromEntries(Object.keys(current).map((key) => [key, key === panel])) as Record<VaultPanelKey, boolean>
       : { ...current, [panel]: true });
@@ -2244,14 +2241,6 @@ export default function VaultControlPage() {
   );
   const vaultOwnerRows = [
     {
-      key: "pipeline-credit",
-      icon: "finance-wallet-card",
-      title: "My Pipeline Credit (PC)",
-      detail: "Your Vault and learning balance",
-      status: `${customerPipelineCreditBalance} PC`,
-      actionLabel: "Load PC",
-    },
-    {
       key: "welcome",
       icon: "audio-speaker",
       title: "Vault welcome",
@@ -2262,41 +2251,25 @@ export default function VaultControlPage() {
     {
       key: "lessons",
       icon: "media-video",
-      title: "My five videos",
-      detail: "Create and manage your recorded lessons",
+      title: "My videos",
+      detail: "Five positions to upload, edit or remove",
       status: `${confirmedVaultSlots}/${VAULT_SLOT_LIMIT} active`,
       actionLabel: "Open",
     },
     {
       key: "teaching",
       icon: "spotlight-megaphone",
-      title: "Live & Seminars",
-      detail: "Arrange an external teaching session",
-      status: "External sessions",
+      title: "Teaching, seminars & mentorship",
+      detail: "Recorded lessons, live sessions and GSN guidance",
+      status: "One place",
       actionLabel: "Open",
-    },
-    {
-      key: "mentorship",
-      icon: "join-person-plus",
-      title: "Mentorship",
-      detail: "Use GSN guidance while human mentoring is not connected",
-      status: "GSN guidance",
-      actionLabel: "Learn more",
     },
     {
       key: "account",
       icon: "identity-card",
       title: "My profile & account",
-      detail: "PC balance, transactions and account surfaces",
-      status: "Open",
-      actionLabel: "Open",
-    },
-    {
-      key: "gifts",
-      icon: "records-folder",
-      title: "Creator gifts",
-      detail: "Practice gifts and appreciation records",
-      status: "Open",
+      detail: "PC balance, transactions and account settings",
+      status: `${customerPipelineCreditBalance} PC`,
       actionLabel: "Open",
     },
     {
@@ -2344,31 +2317,20 @@ export default function VaultControlPage() {
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 7, justifyContent: "flex-end", flexWrap: "wrap" }}>
                 <span style={{ ...badge(row.key === "lessons" ? confirmedVaultSlots > 0 : row.key === "welcome" ? vaultWelcomeConfigured : true), whiteSpace: "nowrap" }}>{row.status}</span>
-                {row.key === "pipeline-credit" ? (
-                  <StableCtaLink to="/app/finance" kind="secondary" debugId="vault-control.hub.load-pipeline-credit" style={{ minHeight: 38, paddingInline: 11 }}>
-                    {row.actionLabel}
-                  </StableCtaLink>
-                ) : (
-                  <StableButton
-                    kind="secondary"
-                    onClick={() => {
-                      if (row.key === "welcome") openVaultHubPanel("welcome");
-                      if (row.key === "lessons") openVaultHubPanel("blocks");
-                      if (row.key === "teaching") openVaultHubPanel("teaching");
-                      if (row.key === "mentorship") showNotice("info", "GSN Mentor guidance is available through the existing assistant. A separate human mentor directory is not connected yet.");
-                      if (row.key === "account") openVaultHubPanel("account");
-                      if (row.key === "gifts") {
-                        setCreatorGiftsOpen(true);
-                        scrollVaultElement("[data-vault-creator-gifts]");
-                      }
-                      if (row.key === "sharing") openVaultHubPanel("link");
-                    }}
-                    debugId={`vault-control.hub.${row.key}`}
-                    style={{ minHeight: 38, paddingInline: 11, whiteSpace: "nowrap" }}
-                  >
-                    {row.actionLabel}
-                  </StableButton>
-                )}
+                <StableButton
+                  kind="secondary"
+                  onClick={() => {
+                    if (row.key === "welcome") openVaultHubPanel("welcome");
+                    if (row.key === "lessons") openVaultHubPanel("blocks");
+                    if (row.key === "teaching") openVaultHubPanel("teaching");
+                    if (row.key === "account") openVaultHubPanel("account");
+                    if (row.key === "sharing") openVaultHubPanel("link");
+                  }}
+                  debugId={`vault-control.hub.${row.key}`}
+                  style={{ minHeight: 38, paddingInline: 11, whiteSpace: "nowrap" }}
+                >
+                  {row.actionLabel}
+                </StableButton>
               </div>
             </div>
           ))}
@@ -2473,15 +2435,11 @@ export default function VaultControlPage() {
 
       <div data-vault-workspace-group="lesson-management" style={{ display: isCompact ? "none" : undefined, ...sectionLabel(), color: gmfnBrand.colors.ink, order: 1 }}>Lesson management</div>
 
-      <div data-vault-creator-gifts="true" style={{ display: isCompact && !creatorGiftsOpen ? "none" : undefined }}>
-        <CreatorGiftAccountCard />
-      </div>
-
       <section data-vault-panel="account" data-vault-account-shortcut="true" data-vault-workspace-group="account" style={{ display: isCompact && !openVaultPanels.account ? "none" : undefined, ...vaultLightPanel(), order: 1 }}>
-        {panelHeader("account", 0, "View my account", "Pipeline Credits, transactions and creator earnings")}
+        {panelHeader("account", 0, "My profile & account", "Pipeline Credits, transactions and account settings")}
         {openVaultPanels.account ? <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
           <div style={{ ...helperText(), maxWidth: 720 }}>
-            Pipeline Credits, Add Credit, transactions and creator earnings use the existing account surfaces.
+            Pipeline Credits, Add Credit, transactions and account settings use the existing account surfaces.
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <StableCtaLink to="/app/my-gmfn-and-i" kind="secondary" debugId="vault-control.account.pipeline-credits">
@@ -2491,7 +2449,7 @@ export default function VaultControlPage() {
               Add Credit
             </StableCtaLink>
             <div style={{ ...helperText(), flex: "1 1 280px", minWidth: 220 }}>
-              Creator earnings are not available through the Guarantor Earnings surface. Practice gifts remain non-cashable; validated lesson-sale earnings stay in the existing Protected Sales records until a genuine creator-earnings aggregate is exposed.
+            Creator earnings remain in the existing Protected Sales records until a genuine creator-earnings aggregate is exposed. Visitor appreciation is handled on the protected Vault access page, not in this owner menu.
             </div>
           </div>
           <div style={{ ...vaultDisciplineCard(), ...helperText() }}>
@@ -2564,15 +2522,20 @@ export default function VaultControlPage() {
 
       <div data-vault-workspace-group="teaching-and-seminars" style={{ display: isCompact && !openVaultPanels.teaching ? "none" : undefined }}>
         <section data-vault-panel="teaching" style={{ marginTop: 16, ...vaultLightPanel() }}>
-          {panelHeader("teaching", 0, "Teaching & Seminars", "Prepare a session or attach material when needed")}
+          {panelHeader("teaching", 0, "Teaching, seminars & mentorship", "Keep recorded lessons, external live sessions and GSN guidance together")}
           {openVaultPanels.teaching ? (
-          <VaultOwnerContextPanel
-            token={activeVaultContextToken}
-            shopId={shop?.id ? Number(shop.id) : null}
-            blockId={selectedProduct?.vault_block_id ? Number(selectedProduct.vault_block_id) : null}
-            lessonLabel={firstTruthy(selectedProduct?.name, `Vault position #${selectedSlot}`)}
-            disabled={vaultFeatureOff || loading}
-          />
+          <>
+            <div style={{ ...vaultDisciplineCard(), ...helperText(), marginTop: 14 }}>
+              Recorded lessons are managed from <strong style={{ color: gmfnBrand.colors.ink }}>My videos</strong>. This panel is for supporting material, scheduled seminars and external live sessions. GSN guidance remains available through the existing assistant; a separate human mentor directory is not connected.
+            </div>
+            <VaultOwnerContextPanel
+              token={activeVaultContextToken}
+              shopId={shop?.id ? Number(shop.id) : null}
+              blockId={selectedProduct?.vault_block_id ? Number(selectedProduct.vault_block_id) : null}
+              lessonLabel={firstTruthy(selectedProduct?.name, `Vault position #${selectedSlot}`)}
+              disabled={vaultFeatureOff || loading}
+            />
+          </>
           ) : null}
         </section>
       </div>

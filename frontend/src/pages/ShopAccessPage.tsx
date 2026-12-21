@@ -765,6 +765,11 @@ export default function ShopAccessPage() {
             token={token}
             returnPath={location.pathname + location.search}
           />
+          <VaultAppreciationPanel
+            vaultAccessToken={token}
+            creatorName={firstTruthy(view?.owner_name, view?.gmfn_id, "the creator")}
+            returnPath={location.pathname + location.search}
+          />
         </section>
 
         {safeStr(view?.banner_url || view?.image_url) ? (
@@ -1031,12 +1036,6 @@ export default function ShopAccessPage() {
                         {shopAccessIconText("cart", actionLabel, 22)}
                       </StableButton>
                     </div>
-
-                    <VaultAppreciationPanel
-                      vaultAccessToken={token}
-                      creatorName={firstTruthy(view?.owner_name, view?.gmfn_id, "the creator")}
-                      returnPath={location.pathname + location.search}
-                    />
 
                     {isDraftProduct && purchaseDraft ? (
                       <div
