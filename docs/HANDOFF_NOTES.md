@@ -1,11 +1,11 @@
-## 2026-12-21 - Vault learning hub pattern (implementation ready, deployment pending)
+## 2026-12-21 - Vault learning hub pattern (deployed)
 
 - Replaced the first visible owner surface of `/app/vault-control` with the supplied GSN Vault learning-hub pattern: GSN/Vault hero, production-and-teaching photograph, `Showcase • Demonstrate • Learn • Be Mentored` line, five learning categories, Recorded Lessons card, Live Teaching card, teaching-session row, mentor-guidance row, and one primary create/teach/publish action.
 - Reused the existing Vault engine and route. Recorded lesson counts come from real `vault_private` products; the lesson card opens the existing Vault-position panel; teaching cards open the existing `VaultOwnerContextPanel` and external Meeting Pack workflow; Pipeline Credit activation, protected links, media preparation, and editor remain unchanged underneath.
 - Did not invent native live streaming, a seminar scheduler, or a human mentor directory. The Live Teaching card says it uses an approved external meeting link, and the mentor row explains that GSN guidance comes through the existing assistant.
 - Changed `frontend/src/pages/VaultControlPage.tsx` and updated `frontend/tools/audit-vault-control-button-inventory.mjs` for the deliberate new hub action inventory. No backend, schema, permission, payment, or route contract changed.
 - Focused Vault Control button inventory, Vault access integrity, Private Vault visual-language, repository preflight, `git diff --check`, and the frontend build pass. The broad mobile visual sweep was attempted but could not render because no local server was listening on `127.0.0.1:5180`; physical phone acceptance remains outstanding.
-- Deployment is intentionally pending until this validated frontend-only batch is committed, pushed, promoted to `main`, and dispatched through the single Render workflow for the exact SHA.
+- The validated frontend-only batch was committed as `917ee9b5172c5f1db6effadc56ced84dd4a45c12`, pushed to `release/storage-retention-20261221`, promoted unchanged to `main`, and deployed through workflow `50877441120`. Render frontend deployment and public build/cache verification passed; API deployment was correctly skipped. This handoff correction is documentation-only and does not require a second runtime deploy.
 
 ## 2026-12-21 - Public visitor versus owner Shop/Vault surface correction (deployed)
 
