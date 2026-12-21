@@ -10,6 +10,7 @@ import PaymentProofSubmissionPanel from "../components/PaymentProofSubmissionPan
 import SpotlightMediaFrame from "../components/SpotlightMediaFrame";
 import VideoSoundEditor from "../components/VideoSoundEditor";
 import SocialTagShareButton from "../components/SocialTagShareButton";
+import { GsnRealisticIcon } from "../components/GsnRealisticIcon";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import CreatorGiftAccountCard from "../components/CreatorGiftAccountCard";
@@ -50,6 +51,7 @@ import {
   buildGsnVaultInviteMessage,
 } from "../lib/gsnSnapshotPaper";
 import { publicFrontendUrl } from "../lib/publicLinks";
+import vaultProductionTeachingDemo from "../assets/vault/vault-production-teaching-demo.webp";
 import { createShopGalleryCoverFromVideo } from "../lib/shopGalleryMediaProtocol";
 import {
   forgetShopProductMedia,
@@ -1630,6 +1632,16 @@ export default function VaultControlPage() {
     }
   }
 
+  function openVaultHubPanel(panel: VaultPanelKey) {
+    setOpenVaultPanels((current) => ({ ...current, [panel]: true }));
+    window.setTimeout(() => {
+      document.querySelector(`[data-vault-panel="${panel}"]`)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 0);
+  }
+
   async function prepareImage(file: File | null) {
     imagePrepJobRef.current += 1;
     const job = imagePrepJobRef.current;
@@ -2224,10 +2236,57 @@ export default function VaultControlPage() {
     <div style={vaultPageShell(isCompact)}>
       {notice ? <div style={noticeCard(notice.tone)}>{notice.text}</div> : null}
 
+      <section data-vault-hub="true" style={{ ...pageCard("linear-gradient(180deg, #F8FBFF 0%, #FFFFFF 100%)"), padding: 0, overflow: "hidden", border: "1px solid rgba(23,58,92,0.14)", order: 0 }}>
+        <div style={{ padding: isCompact ? "16px 16px 12px" : "20px 24px 14px", display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ color: gmfnBrand.colors.inkSoft, fontSize: 12, fontWeight: 850 }}>GSN</div>
+            <div style={{ color: gmfnBrand.colors.ink, fontSize: isCompact ? 22 : 28, lineHeight: 1.05, fontWeight: 950 }}>Global Support Network</div>
+          </div>
+          <span style={{ ...vaultHeroBadge(confirmedVaultSlots > 0), background: "#0B2B4A", color: "#FFE69A", border: "none" }}>{confirmedVaultSlots} / {VAULT_SLOT_LIMIT} open</span>
+        </div>
+        <div style={{ margin: "0 12px", borderRadius: 24, overflow: "hidden", position: "relative", minHeight: isCompact ? 260 : 330, background: "#09253F" }}>
+          <img src={vaultProductionTeachingDemo} alt="A practical production lesson being demonstrated to a learner" style={{ width: "100%", height: "100%", minHeight: isCompact ? 260 : 330, objectFit: "cover", display: "block" }} />
+          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(3,19,34,0.22) 0%, rgba(3,19,34,0.78) 100%)" }} />
+          <div style={{ position: "absolute", inset: 0, padding: isCompact ? 18 : 26, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#FFFFFF" }}>
+              <GsnRealisticIcon name="vault-safe" size={48} label="GSN Vault" imageStyle={{ padding: 3 }} />
+              <div><div style={{ fontSize: isCompact ? 28 : 38, fontWeight: 950, lineHeight: 0.98 }}>GSN <span style={{ color: "#F6D77A" }}>Vault</span></div><div style={{ marginTop: 6, fontSize: isCompact ? 13 : 16, fontWeight: 850 }}>Skill Acquisition &amp; Mentorship</div></div>
+            </div>
+            <div><div style={{ color: "#FFFFFF", fontSize: isCompact ? 13 : 16, fontWeight: 850, letterSpacing: 0.35 }}>Showcase <span style={{ color: "#F6D77A" }}>•</span> Demonstrate <span style={{ color: "#F6D77A" }}>•</span> Learn <span style={{ color: "#F6D77A" }}>•</span> Be Mentored</div><div style={{ marginTop: 12, maxWidth: 580, color: "#F4F8FC", fontSize: isCompact ? 18 : 24, lineHeight: 1.1, fontWeight: 950 }}>A learning space for practical skills, demonstrations and real mentoring.</div></div>
+          </div>
+        </div>
+        <div style={{ padding: isCompact ? 16 : 24 }}>
+          <div style={{ display: "grid", gridTemplateColumns: isCompact ? "repeat(2, minmax(0, 1fr))" : "repeat(5, minmax(0, 1fr))", gap: 8 }}>
+            {[["Production", "shop-storefront"], ["Technical Services", "records-folder"], ["Teaching & Education", "certificate-seal"], ["Business", "market-stall"], ["Skill Acquisition", "vault-safe"]].map(([label, icon]) => (
+              <div key={label} style={{ minHeight: isCompact ? 86 : 104, padding: "10px 8px", display: "grid", placeItems: "center", alignContent: "center", gap: 5, textAlign: "center", borderRadius: 16, border: "1px solid rgba(12,79,168,0.14)", background: "linear-gradient(180deg, #FFFFFF 0%, #F2F7FC 100%)", color: gmfnBrand.colors.ink, fontSize: 12, lineHeight: 1.12, fontWeight: 900 }}><GsnRealisticIcon name={icon as any} size={30} label={label} /><span>{label}</span></div>
+            ))}
+          </div>
+          <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: isCompact ? "1fr" : "repeat(2, minmax(0, 1fr))", gap: 12 }}>
+            <div style={{ padding: 14, borderRadius: 20, border: "1px solid rgba(12,79,168,0.15)", background: "linear-gradient(145deg, #EAF4FF 0%, #FFFFFF 100%)" }}>
+              <div style={{ display: "flex", gap: 10, alignItems: "center" }}><GsnRealisticIcon name="media-video" size={42} label="Recorded lessons" /><div><div style={{ color: gmfnBrand.colors.ink, fontSize: 19, fontWeight: 950 }}>Recorded Lessons</div><div style={{ color: gmfnBrand.colors.inkSoft, fontSize: 12, fontWeight: 750 }}>{vaultProducts.length ? `${vaultProducts.length} published lesson${vaultProducts.length === 1 ? "" : "s"}` : "No lessons yet"}</div></div></div>
+              <div style={{ marginTop: 10, color: gmfnBrand.colors.inkSoft, fontSize: 13, lineHeight: 1.35 }}>Step-by-step teaching you can prepare and share through protected Vault access.</div>
+              <StableButton kind="primary" stableHeight={44} fullWidth onClick={() => openVaultHubPanel("blocks")} debugId="vault-control.hub.browse-recorded-lessons" style={{ marginTop: 12 }}>Manage lesson positions</StableButton>
+            </div>
+            <div style={{ padding: 14, borderRadius: 20, border: "1px solid rgba(192,35,48,0.14)", background: "linear-gradient(145deg, #FFF2F3 0%, #FFFFFF 100%)" }}>
+              <div style={{ position: "relative", height: 108, borderRadius: 14, overflow: "hidden", background: "#09253F" }}><img src={vaultProductionTeachingDemo} alt="External live teaching demonstration" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /><div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(3,19,34,0.08), rgba(3,19,34,0.75))" }} /><span style={{ position: "absolute", left: 10, top: 10, padding: "4px 8px", borderRadius: 999, background: "#D7192E", color: "#FFFFFF", fontSize: 11, fontWeight: 950 }}>LIVE TEACHING</span></div>
+              <div style={{ marginTop: 10, color: gmfnBrand.colors.ink, fontSize: 19, fontWeight: 950 }}>Live Teaching</div><div style={{ marginTop: 3, color: gmfnBrand.colors.inkSoft, fontSize: 12, fontWeight: 750 }}>Use an approved external meeting link.</div>
+              <StableButton kind="danger" stableHeight={44} fullWidth onClick={() => openVaultHubPanel("teaching")} debugId="vault-control.hub.arrange-live-teaching" style={{ marginTop: 12 }}>Arrange teaching session</StableButton>
+            </div>
+          </div>
+          <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
+            <StableButton kind="secondary" stableHeight={56} fullWidth onClick={() => openVaultHubPanel("teaching")} debugId="vault-control.hub.teaching-sessions" style={{ justifyContent: "space-between", paddingInline: 16 }}><span>Teaching sessions</span><span aria-hidden="true">View and arrange</span></StableButton>
+            <StableButton kind="secondary" stableHeight={56} fullWidth onClick={() => showNotice("info", "GSN Mentor guidance is available through the assistant. This Vault page does not invent a separate human mentor directory.")} debugId="vault-control.hub.find-mentor" style={{ justifyContent: "space-between", paddingInline: 16 }}><span>Get a Mentor</span><span aria-hidden="true">Open GSN guidance</span></StableButton>
+          </div>
+          <PrimaryButton onClick={() => openLessonEditorForPosition(1)} disabled={vaultFeatureOff || creatingPayment || spendingPipelineCredits} busy={creatingPayment || spendingPipelineCredits} busyLabel="Opening lesson..." stableHeight={52} fullWidth debugId="vault-control.hub.create-lesson" style={{ marginTop: 14, background: "linear-gradient(135deg, #1976E8 0%, #0B56B8 100%)", color: "#FFFFFF" }}><span aria-hidden="true" style={{ fontSize: 21, lineHeight: 1 }}>+</span> Create lesson, arrange teaching or publish material</PrimaryButton>
+          <div style={{ marginTop: 9, color: gmfnBrand.colors.inkSoft, fontSize: 12, lineHeight: 1.35, fontWeight: 750 }}>{pipelinePilotWaived ? "Pilot position 1 is free today." : "Review the exact Pipeline Credit cost before activation."} {vaultNextStepTitle}.</div>
+        </div>
+      </section>
+
       <section
         data-vault-private-first-view="true"
         data-vault-next-panel={vaultGuidedPanel}
         style={{
+          display: "none",
           ...pageCard("linear-gradient(145deg, #061827 0%, #0B2B4A 100%)"),
           padding: isCompact ? 18 : 24,
           border: "1px solid rgba(243,208,106,0.24)",
@@ -2362,7 +2421,7 @@ export default function VaultControlPage() {
       </section>
 
       <div data-vault-workspace-group="teaching-and-seminars">
-        <section style={{ marginTop: 16, ...vaultLightPanel() }}>
+        <section data-vault-panel="teaching" style={{ marginTop: 16, ...vaultLightPanel() }}>
           {panelHeader("teaching", 0, "Teaching & Seminars", "Prepare a session or attach material when needed")}
           {openVaultPanels.teaching ? (
           <VaultOwnerContextPanel
@@ -2614,6 +2673,7 @@ export default function VaultControlPage() {
 
       <section
         id="vault-private-block-room"
+        data-vault-panel="blocks"
         data-vault-offer-panel="true"
         style={{ ...vaultLightPanel(), order: vaultPhonePanelOrder("blocks") }}
       >

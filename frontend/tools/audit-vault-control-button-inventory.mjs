@@ -22,12 +22,12 @@ const mediaFrameSource = readFileSync(join(frontendRoot, mediaFrameFile), "utf8"
 const findings = [];
 
 const expectedSourceActions = {
-  PrimaryButton: 6,
+  PrimaryButton: 7,
   SecondaryButton: 8,
   SubtleButton: 3,
-  StableButton: 4,
+  StableButton: 8,
   StableCtaLink: 2,
-  total: 23,
+  total: 28,
 };
 const expectedNativeFieldCount = 9;
 const expectedFileInputActionRoots = 2;
@@ -203,6 +203,11 @@ for (const action of actions) {
 
 const expectedActionOrder = [
   "vault-control.panel.${panel}.toggle",
+  "vault-control.hub.browse-recorded-lessons",
+  "vault-control.hub.arrange-live-teaching",
+  "vault-control.hub.teaching-sessions",
+  "vault-control.hub.find-mentor",
+  "vault-control.hub.create-lesson",
   "vault-control.create-lesson",
   "vault-control.account.pipeline-credits",
   "vault-control.account.add-credit",
