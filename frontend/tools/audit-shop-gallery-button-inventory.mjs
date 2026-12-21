@@ -230,7 +230,9 @@ const expectedActionOrder = [
   "shop-gallery.vault.owner-shortcut",
   "shop-gallery.create-first-vault-lesson",
   "shop-gallery.open-vault-preview",
-  "shop-gallery.visitor.view-shop",
+  "shop-gallery.vault.visitor.follow-shop",
+  "shop-gallery.vault.visitor.share-shop",
+  "shop-gallery.vault.visitor.view-shop",
   "shop-gallery.copy-vault-request-link",
   "shop-gallery.reconnect-owner-shop",
   "shop-gallery.sign-in-reconnect-shop",
@@ -636,7 +638,7 @@ assertContains(
 );
 
 assertContains(
-  /function renderShopShareButton\(\)[\s\S]*?buttonLabel="Share"[\s\S]*?stableHeight=\{isCompact \? 46 : 54\}[\s\S]*?debugId="shop-gallery\.share-shop"/,
+  /function renderShopShareButton\([\s\S]*?buttonLabel=\{buttonLabel\}[\s\S]*?stableHeight=\{isCompact \? 46 : 54\}[\s\S]*?debugId=\{debugId\}/,
   "Public Shop Share must remain one reusable stable action."
 );
 

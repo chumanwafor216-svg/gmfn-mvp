@@ -8098,7 +8098,10 @@ export default function ShopGalleryPage() {
     );
   }
 
-  function renderShopShareButton() {
+  function renderShopShareButton(
+    debugId = "shop-gallery.share-shop",
+    buttonLabel = "Share"
+  ) {
     return (
       <SocialTagShareButton
         target={{
@@ -8110,13 +8113,13 @@ export default function ShopGalleryPage() {
         }}
         nativeFileShare={publicShopNativeFileShare}
         disabled={shopLoadFailed || !absoluteShopShareLink}
-        buttonLabel="Share"
+        buttonLabel={buttonLabel}
         buttonKind="secondary"
         triggerIcon={inlineShareGlyph("#8C6829", isCompact ? 18 : 21)}
         minWidth={0}
         fullWidth
         stableHeight={isCompact ? 46 : 54}
-        debugId="shop-gallery.share-shop"
+        debugId={debugId}
         style={{
           ...secondaryBtn(shopLoadFailed || !absoluteShopShareLink),
           alignSelf: "stretch",
@@ -11586,44 +11589,107 @@ export default function ShopGalleryPage() {
                   </>
                 ) : (
                   <>
-                    <StableCtaLink
-                      to={`${shopRootPath || publicShopReturnPath}#${PUBLIC_SHOP_PRODUCTS_ANCHOR}`}
-                      minWidth={0}
-                      fullWidth
-                      stableHeight={isCompact ? 44 : 48}
-                      debugId="shop-gallery.visitor.view-shop"
+                    <div
+                      data-vault-visitor-actions="true"
                       style={{
-                        ...primaryBtn(false),
-                        minHeight: isCompact ? 46 : 52,
-                        padding: isCompact ? "8px 12px" : "10px 14px",
-                        borderRadius: 999,
-                        fontSize: isCompact ? 12 : 15,
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
+                        display: "grid",
+                        gap: isCompact ? 8 : 10,
+                        padding: isCompact ? 9 : 12,
+                        borderRadius: 16,
+                        background: "linear-gradient(180deg, #FFFFFF 0%, #F4F8FF 100%)",
+                        border: "1px solid rgba(13,95,168,0.14)",
                       }}
                     >
-                      View shop
-                    </StableCtaLink>
-                    <SecondaryButton
-                      onClick={copyVaultRequestLink}
-                      minWidth={0}
-                      stableHeight={isCompact ? 42 : 44}
-                      debugId="shop-gallery.copy-vault-request-link"
-                      style={{
-                        ...secondaryBtn(false),
-                        minHeight: isCompact ? 42 : 44,
-                        padding: isCompact ? "5px 9px" : "6px 10px",
-                        borderRadius: 999,
-                        fontSize: isCompact ? 10.5 : 11.5,
-                        justifySelf: "start",
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                      }}
-                    >
-                      Request private access
-                    </SecondaryButton>
+                      <div style={{ color: "#123B63", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>
+                        Visitor actions
+                      </div>
+                      <div
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: isCompact ? "repeat(2, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr))",
+                          gap: 7,
+                        }}
+                      >
+                        <StableButton
+                          type="button"
+                          onClick={() => {
+                            if (shopFollowState.isFollowing) {
+                              void handleUnfollowShop();
+                            } else {
+                              void handleFollowShop();
+                            }
+                          }}
+                          disabled={
+                            shopFollowButtonDisabled ||
+                            (shopFollowSignedIn && !shopFollowState.isFollowing && !shopFollowState.canFollow)
+                          }
+                          aria-pressed={shopFollowState.isFollowing}
+                          debugId="shop-gallery.vault.visitor.follow-shop"
+                          style={{
+                            ...secondaryBtn(shopFollowButtonDisabled),
+                            minHeight: isCompact ? 40 : 44,
+                            borderRadius: 12,
+                            padding: isCompact ? "6px 8px" : "8px 10px",
+                            fontSize: isCompact ? 10.5 : 12,
+                          }}
+                        >
+                          {shopFollowState.isFollowing ? "Following" : "Follow shop"}
+                        </StableButton>
+                        {renderShopShareButton("shop-gallery.vault.visitor.share-shop", "Share shop")}
+                        <StableCtaLink
+                          to={`${shopRootPath || publicShopReturnPath}#${PUBLIC_SHOP_PRODUCTS_ANCHOR}`}
+                          minWidth={0}
+                          fullWidth
+                          stableHeight={isCompact ? 40 : 44}
+                          debugId="shop-gallery.vault.visitor.view-shop"
+                          style={{
+                            ...primaryBtn(false),
+                            minHeight: isCompact ? 40 : 44,
+                            padding: isCompact ? "6px 8px" : "8px 10px",
+                            borderRadius: 12,
+                            fontSize: isCompact ? 10.5 : 12,
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                          }}
+                        >
+                          Browse shop
+                        </StableCtaLink>
+                      </div>
+                      <SecondaryButton
+                        onClick={copyVaultRequestLink}
+                        minWidth={0}
+                        stableHeight={isCompact ? 40 : 44}
+                        debugId="shop-gallery.copy-vault-request-link"
+                        style={{
+                          ...secondaryBtn(false),
+                          minHeight: isCompact ? 40 : 44,
+                          padding: isCompact ? "6px 9px" : "8px 10px",
+                          borderRadius: 12,
+                          fontSize: isCompact ? 10.5 : 12,
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        Request private access
+                      </SecondaryButton>
+                      <div
+                        style={{
+                          display: "grid",
+                          gap: 5,
+                          paddingTop: isCompact ? 3 : 5,
+                          borderTop: "1px solid rgba(13,95,168,0.12)",
+                        }}
+                      >
+                        <div style={{ color: "#123B63", fontSize: isCompact ? 10.5 : 12, fontWeight: 950 }}>
+                          Available after private Vault access
+                        </div>
+                        <div style={{ color: "#587087", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>
+                          Like lessons, comment, ask the creator, appreciate the creator, request to buy or quote, and share the protected access link appear after the owner issues an access link.
+                        </div>
+                      </div>
+                    </div>
                   </>
                 )}
               </div>

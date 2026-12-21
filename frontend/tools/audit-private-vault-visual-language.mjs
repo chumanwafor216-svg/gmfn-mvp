@@ -56,8 +56,13 @@ assertContains(
 );
 assertContains(
   "shopGallery",
-  /debugId="shop-gallery\.visitor\.view-shop"[\s\S]*?debugId="shop-gallery\.copy-vault-request-link"/,
-  "Public Shop visitors must receive View shop plus the protected access-request control"
+  /data-vault-visitor-actions="true"[\s\S]*?debugId="shop-gallery\.vault\.visitor\.follow-shop"[\s\S]*?renderShopShareButton\("shop-gallery\.vault\.visitor\.share-shop", "Share shop"\)[\s\S]*?debugId="shop-gallery\.vault\.visitor\.view-shop"[\s\S]*?debugId="shop-gallery\.copy-vault-request-link"/,
+  "Public Shop visitors must receive visible follow, share, browse, and access-request actions"
+);
+assertContains(
+  "shopGallery",
+  /Available after private Vault access[\s\S]*?Like lessons, comment, ask the creator, appreciate the creator, request to buy or quote, and share the protected access link/,
+  "Public Shop must explain which engagement and commerce actions require owner-issued Vault access"
 );
 assertContains(
   "shopGallery",

@@ -10569,3 +10569,9 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Vault audits, repository preflight, diff check, and the production frontend build pass. Commit
   `1f818d48e86bfacdd23152627886d58b42d8ee7c` was promoted to `main` and deployed through Render
   workflow `50892085918`; public frontend verification passed and no backend deploy was needed.
+## 2026-12-21 - Public Vault visitor actions (validated, deployment pending)
+
+- Corrected the visitor-facing Vault tab in `frontend/src/pages/ShopGalleryPage.tsx`. Visitors now see one compact action surface with real `Follow shop`, `Share shop`, `Browse shop`, and `Request private access` actions instead of two oversized standalone CTAs.
+- The surface explicitly names `Like lessons`, `Comment`, `Ask the creator`, `Appreciate the creator`, `Request to buy or quote`, and `Share access` as protected actions that appear only after an owner-issued Vault access link is opened. No private control, content, or commerce permission is exposed on the public Shop route.
+- Reused the existing public follow/share/browse/request handlers and updated the existing `docs/SCREEN_SPECS.md`, `frontend/tools/audit-private-vault-visual-language.mjs`, and `frontend/tools/audit-shop-gallery-button-inventory.mjs` contracts. No backend, route, schema, payment, or Vault token contract changed.
+- Validation passes: repository preflight, Vault Control button inventory, Vault access integrity, private-Vault visual-language, Shop Gallery button inventory, `git diff --check`, and the production frontend build. Physical phone acceptance and live Render verification remain outstanding until deployment.
