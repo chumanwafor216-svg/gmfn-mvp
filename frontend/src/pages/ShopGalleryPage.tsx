@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import GSNBrandMark from "../components/GSNBrandMark";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import { AudioWaveSignal } from "../components/AudioWavePlayer";
-import privateVaultEverydayItems from "../assets/vault/private-vault-everyday-items.webp";
+import vaultProductionTeachingDemo from "../assets/vault/vault-production-teaching-demo.webp";
 
 import { GsnRealisticIcon, type Gsn3DIconKey } from "../components/GsnRealisticIcon";
 import PublicShopPhotoHero from "../components/shop/PublicShopPhotoHero";
@@ -11416,7 +11416,7 @@ export default function ShopGalleryPage() {
                 Practical lessons in making products, offering services and running a business.
               </div>
               <img
-                src={privateVaultEverydayItems}
+                    src={vaultProductionTeachingDemo}
                 alt="Everyday products and craft items"
                 style={{
                   width: "100%",
