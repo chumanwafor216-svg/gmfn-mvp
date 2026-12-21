@@ -1,3 +1,9 @@
+## 2026-12-21 - Retained-storage migration deployed successfully
+
+- The corrected release commit `71eb21eff4a2214a70face6b21811d5f4a5bbe6b` was promoted to `main` and deployed once through workflow `50788254463`, which completed successfully. Render accepted frontend deploy `dep-dckgkjegekts73999da0` and API deploy `dep-dckglljncjis73d0glh0`; both were verified live for the exact commit.
+- The API migration passed the corrected owner-mediated parent-reference path and the workflow's live API identity verification passed. Direct checks returned `GET /health` `200` with `dev_mode=false` and `GET /public/daily-insight` `200`.
+- Vault pilot activation remained `none`; this deployment ships the approved Vault/storage code but does not activate a specific Vault pilot cohort or claim physical/user acceptance. The next evidence boundary is the approved cohort authorization, funded non-production storage test, and physical acceptance if pilot activation is required.
+
 ## 2026-12-21 - Retained-storage migration privilege correction
 
 - The first controlled Render retry for commit `dbd851d68924b821f4945d40bae333b77a12ff04` reached migration `20261221_storage_retention_leases` but failed transactionally because `gsn_migrator` lacked `REFERENCES` on `pipeline_credit_service_quotes`; the new table was not created and the storage release is not live. The exact Render deploy request was `dep-dckgdhk0916s73drg2h0` in workflow `50785391460`.
