@@ -31,9 +31,9 @@ const findings = [];
 
 const expectedPageSourceActions = {
   PrimaryButton: 13,
-  SecondaryButton: 36,
+  SecondaryButton: 37,
   StableCtaLink: 12,
-  total: 61,
+  total: 62,
 };
 const expectedExistingWorkflowPlusShortcuts = 4;
 const expectedNativeFieldCount = 3;
@@ -210,6 +210,7 @@ const expectedActionOrder = [
   "shop-gallery.public-shop.unfollow",
   "shop-gallery.public-shop.follow",
   "shop-gallery.owner.shop-analytics",
+  "shop-gallery.public-shop.billboard-follow",
   "shop-gallery.verify-shop.toggle",
   "shop-gallery.owner-contact.choose",
   "shop-gallery.verify-shop.close",
@@ -643,8 +644,8 @@ assertContains(
 );
 
 assertContains(
-  /className="public-shop-action-row"[\s\S]*?gridTemplateColumns: "repeat\(4, minmax\(0, 1fr\)\)"[\s\S]*?\{renderShopShareButton\(\)\}[\s\S]*?debugId="shop-gallery\.verify-shop\.toggle"[\s\S]*?debugId="shop-gallery\.owner-contact\.choose"/,
-  "Owners and visitors must retain one aligned Share, Verify, and WhatsApp action row."
+  /className="public-shop-action-row"[\s\S]*?gridTemplateColumns: shopOptionsOwner[\s\S]*?\{renderShopShareButton\(\)\}[\s\S]*?debugId="shop-gallery\.public-shop\.billboard-follow"[\s\S]*?debugId="shop-gallery\.verify-shop\.toggle"[\s\S]*?debugId="shop-gallery\.owner-contact\.choose"/,
+  "Visitors must receive one aligned Share, Copy link, Follow shop, Verify, and WhatsApp Billboard action row while owners retain their existing actions."
 );
 
 assertContains(

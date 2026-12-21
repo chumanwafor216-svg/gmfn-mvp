@@ -8719,7 +8719,7 @@ export default function ShopGalleryPage() {
                     role="group"
                     aria-label="Shop follow controls"
                     style={{
-                      display: "grid",
+                      display: "none",
                       gridTemplateColumns:
                         shopFollowState.isFollowing && shopFollowSignedIn
                           ? "minmax(0, 1fr) minmax(0, 1fr)"
@@ -9043,7 +9043,9 @@ export default function ShopGalleryPage() {
               style={{
                 position: "relative",
                 display: "grid",
-                gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+                gridTemplateColumns: shopOptionsOwner
+                  ? "repeat(4, minmax(0, 1fr))"
+                  : "repeat(5, minmax(0, 1fr))",
                 alignItems: "stretch",
                 gap: isCompact ? 5 : 10,
                 marginTop: isCompact ? 8 : 18,
@@ -9052,6 +9054,53 @@ export default function ShopGalleryPage() {
             >
               {renderShopShareButton()}
               {renderShopCopyButton()}
+              {!shopOptionsOwner ? (
+                <SecondaryButton
+                  onClick={() => {
+                    if (!shopFollowSignedIn) {
+                      setNotice({
+                        tone: "error",
+                        text: "Sign in to follow this shop and keep it in your GSN updates.",
+                      });
+                      return;
+                    }
+                    if (shopFollowState.isFollowing) {
+                      void handleUnfollowShop();
+                    } else {
+                      void handleFollowShop();
+                    }
+                  }}
+                  disabled={
+                    shopFollowButtonDisabled ||
+                    (shopFollowSignedIn && !shopFollowState.isFollowing && !shopFollowState.canFollow)
+                  }
+                  aria-pressed={shopFollowState.isFollowing}
+                  aria-label={shopFollowState.isFollowing ? "Unfollow shop" : "Follow shop"}
+                  minWidth={0}
+                  fullWidth
+                  stableHeight={isCompact ? 46 : 54}
+                  debugId="shop-gallery.public-shop.billboard-follow"
+                  style={{
+                    ...secondaryBtn(shopFollowButtonDisabled),
+                    alignSelf: "stretch",
+                    minHeight: isCompact ? 46 : 54,
+                    borderRadius: isCompact ? 14 : 18,
+                    fontSize: isCompact ? 10.4 : 13.2,
+                    padding: isCompact ? "5px 3px" : "10px 8px",
+                    color: "#07172C",
+                    border: "1px solid rgba(214,170,69,0.28)",
+                    background:
+                      "linear-gradient(180deg, #FFFFFF 0%, #F4F8FF 54%, #E8F0FA 100%)",
+                    boxShadow:
+                      "0 10px 0 rgba(4,25,45,0.10), 0 15px 26px rgba(23,103,211,0.16), inset 0 2px 0 rgba(255,255,255,0.98), inset 0 -2px 5px rgba(84,118,153,0.14)",
+                    gap: isCompact ? 4 : 7,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {inlineShopIcon(shopFollowState.isFollowing ? "shield" : "shop", "#8C6829", isCompact ? 12 : 16)}
+                  <span>{shopFollowState.isFollowing ? "Following" : "Follow shop"}</span>
+                </SecondaryButton>
+              ) : null}
               <SecondaryButton
                 onClick={toggleShopVerificationPanel}
                 minWidth={0}

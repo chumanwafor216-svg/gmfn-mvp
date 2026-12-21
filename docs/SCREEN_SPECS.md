@@ -2563,6 +2563,13 @@ Rules:
   owner, Share, Verify and WhatsApp form one equal three-column row beneath the
   closed-by-default Shop options disclosure; follower count and Analytics stay
   inside that disclosure.
+- Founder-approved customer-first Billboard arrangement: for a visitor, keep
+  the existing Billboard features and place the real actions in one five-item
+  row ordered `Share`, `Copy link`, `Follow shop`, `Verify`, and `WhatsApp`.
+  Follow uses the existing authenticated Shop follow contract and must not be
+  duplicated as a second visitor action surface. Owner-only analytics and
+  visibility controls remain in Shop options; this is an arrangement change,
+  not a feature deletion.
 - Owner-approved 2026-10-31 Public Shop Spotlight presentation: Spotlight is a
   media-first attention surface. On phone, the image/video screen occupies the
   former complete compact-card footprint and a separate information console
