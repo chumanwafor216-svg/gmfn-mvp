@@ -382,3 +382,47 @@ class PipelineCreditLedgerEntry(Base):
         Index("ix_pipeline_credit_entries_workflow_v1", "workflow_key", "created_at"),
         Index("ix_pipeline_credit_entries_provider_v1", "provider_key", "created_at"),
     )
+
+
+class PipelineCreditStorageLease(Base):
+    """Customer-funded, time-bounded storage authorization and object record."""
+
+    __tablename__ = "pipeline_credit_storage_leases"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    quote_id: Mapped[int] = mapped_column(
+        ForeignKey("pipeline_credit_service_quotes.id", ondelete="RESTRICT"),
+        nullable=False,
+        unique=True,
+    )
+    spend_order_id: Mapped[int] = mapped_column(
+        ForeignKey("pipeline_credit_service_spend_orders.id", ondelete="RESTRICT"),
+        nullable=False,
+        unique=True,
+    )
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("pipeline_credit_accounts.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    owner_user_id: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    clan_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(120), nullable=False)
+    media_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    object_key: Mapped[str] = mapped_column(String(760), nullable=False, unique=True)
+    requested_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    actual_size_bytes: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    retention_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    quoted_credit_cost: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    upload_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    uploaded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    last_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_now_utc)
+
+    __table_args__ = (
+        Index("ix_pipeline_credit_storage_leases_status_upload_expiry_v1", "status", "upload_expires_at"),
+        Index("ix_pipeline_credit_storage_leases_status_retention_expiry_v1", "status", "expires_at"),
+    )

@@ -228,21 +228,77 @@ def create_presigned_upload(
         meta=meta,
     )
 
+    return _create_presigned_upload_url(
+        object_key=clean_key,
+        content_type=clean_content_type,
+        expires=expires,
+        pipeline_credit_gate=pipeline_credit_gate,
+    )
+
+
+def _create_presigned_upload_url(
+    *,
+    object_key: str,
+    content_type: str,
+    expires: int,
+    pipeline_credit_gate: Optional[dict[str, Any]],
+) -> Dict[str, Any]:
     url = _r2_client().generate_presigned_url(
         ClientMethod="put_object",
         Params={
             "Bucket": _r2_bucket_name(),
-            "Key": clean_key,
-            "ContentType": clean_content_type,
+            "Key": object_key,
+            "ContentType": content_type,
         },
         ExpiresIn=max(60, min(int(expires or 600), 3600)),
     )
 
     return {
         "upload_url": url,
-        "object_key": clean_key,
-        "public_url": build_public_url(clean_key),
+        "object_key": object_key,
+        "public_url": build_public_url(object_key),
         "pipeline_credit_gate": pipeline_credit_gate,
+    }
+
+
+def create_paid_presigned_upload(
+    *,
+    object_key: str,
+    content_type: str,
+    expires: int = 900,
+) -> Dict[str, Any]:
+    """Issue an upload URL only after a customer-service spend was committed."""
+
+    clean_key = _safe_text(object_key)
+    clean_content_type = _safe_text(content_type) or "application/octet-stream"
+    if not clean_key:
+        raise StorageServiceError("object_key is required for R2 presigned upload creation.")
+    return _create_presigned_upload_url(
+        object_key=clean_key,
+        content_type=clean_content_type,
+        expires=expires,
+        pipeline_credit_gate={
+            "ok": True,
+            "status": "customer_service_spend_committed",
+            "workflow_key": "storage.retained_file",
+        },
+    )
+
+
+def head_r2_object(*, object_key: str) -> Dict[str, Any]:
+    """Read server-side object metadata for upload completion verification."""
+
+    clean_key = _safe_text(object_key).lstrip("/")
+    if not clean_key:
+        raise StorageServiceError("object_key is required for R2 object verification.")
+    try:
+        response = _r2_client().head_object(Bucket=_r2_bucket_name(), Key=clean_key)
+    except Exception as exc:
+        raise StorageServiceError("The uploaded R2 object could not be verified.") from exc
+    return {
+        "content_length": int(response.get("ContentLength") or 0),
+        "content_type": _safe_text(response.get("ContentType")),
+        "etag": _safe_text(response.get("ETag")),
     }
 
 

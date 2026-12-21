@@ -57,6 +57,7 @@ from app.services.public_guest_continuity_service import purge_expired_guest_con
 from app.services.whatsapp_notification_service import dispatch_due_whatsapp_fallbacks
 from app.services.social_publication_service import dispatch_due_social_publications_once
 from app.services.pipeline_credit_commerce_service import ensure_scoped_vault_pilot_service
+from app.services.storage_retention_service import expire_storage_leases
 
 from app.services.spotlight_commercial_service import (
     reconcile_due_bookings,
@@ -321,8 +322,10 @@ def _compact_expired_spotlights_once() -> None:
             "content_versions_scrubbed": 0,
             "media_cleanup": [],
         }
+        storage_leases = {"scanned": 0, "deleted": 0, "deletion_pending": 0}
         if _spotlight_retention_loop_enabled():
             retried = process_marketplace_media_deletion_tasks(db, limit=batch_size)
+            storage_leases = expire_storage_leases(db, limit=batch_size)
             result = compact_expired_spotlight_payloads(db, limit=batch_size)
         inspection_cleanup = {"scanned": 0, "deleted": 0, "failed": 0}
         inspection_expiry_notifications = {"scanned": 0, "notified": 0, "skipped": 0}
@@ -349,6 +352,9 @@ def _compact_expired_spotlights_once() -> None:
             "placements_deleted": result["placement_rows_deleted"],
             "content_versions_scrubbed": result["content_versions_scrubbed"],
             "retry_tasks_processed": len(retried),
+            "storage_leases_scanned": storage_leases["scanned"],
+            "storage_leases_deleted": storage_leases["deleted"],
+            "storage_leases_deletion_pending": storage_leases["deletion_pending"],
             "new_media_results": len(result["media_cleanup"]),
             "recorded_inspections_scanned": inspection_cleanup["scanned"],
             "recorded_inspections_deleted": inspection_cleanup["deleted"],

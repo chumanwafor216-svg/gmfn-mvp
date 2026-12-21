@@ -71,6 +71,13 @@ from app.services.vault_domain_service import (
     expire_vault_blocks,
     vault_pilot_enabled_for_shop,
 )
+from app.services.storage_retention_service import (
+    STORAGE_SERVICE_CODE,
+    StorageRetentionError,
+    activate_storage_lease_after_spend,
+    storage_pricing_for_service,
+    validate_storage_context,
+)
 
 
 CREDIT_QUANT = Decimal("0.01")
@@ -80,6 +87,13 @@ COMMERCIAL_LIFECYCLE_STATUSES = frozenset({"research", "draft", "shadow", "pilot
 ACQUISITION_PACK_LIFECYCLE_STATUSES = COMMERCIAL_LIFECYCLE_STATUSES | {"retired"}
 
 SERVICE_DEFINITIONS: dict[str, dict[str, Any]] = {
+    STORAGE_SERVICE_CODE: {
+        "label": "Retained file storage",
+        "unit_label": "file lease",
+        "duration_days": 1,
+        "max_quantity": 1,
+        "connected": True,
+    },
     "vault.slot": {
         "label": "Vault video position",
         "unit_label": "video position",
@@ -715,6 +729,7 @@ def set_service_price(
     duration_days: Optional[int] = None,
     unit_label: Optional[str] = None,
     credit_market: str = "global",
+    terms: Optional[dict[str, Any]] = None,
     actor_user_id: int,
 ) -> PipelineCreditServiceVersion:
     code = _clean(service_code).lower()
@@ -724,13 +739,55 @@ def set_service_price(
     region = "global"
     configured_market = _credit_market(credit_market)
     mode = _clean(pricing_mode, "fixed_credits").lower()
-    if mode not in {"fixed_credits", "conversion"}:
-        raise PipelineCreditCommerceError("invalid_pricing_mode", "pricing_mode must be fixed_credits or conversion")
+    if mode not in {"fixed_credits", "conversion", "storage_byte_retention"}:
+        raise PipelineCreditCommerceError(
+            "invalid_pricing_mode",
+            "pricing_mode must be fixed_credits, conversion, or storage_byte_retention",
+        )
+    if mode == "storage_byte_retention" and code != STORAGE_SERVICE_CODE:
+        raise PipelineCreditCommerceError(
+            "invalid_pricing_mode",
+            "storage_byte_retention is only valid for retained file storage",
+        )
 
     cash_amount: Optional[Decimal] = None
     cash_currency: Optional[str] = None
     pricing_policy_version: Optional[int] = None
-    if mode == "fixed_credits":
+    safe_terms = dict(terms or {}) if isinstance(terms, dict) else {}
+    if mode == "storage_byte_retention":
+        for field in (
+            "storage_rate_per_gib_day",
+            "provider_operation_cost",
+            "margin_percent",
+            "minimum_credit_cost",
+        ):
+            if field not in safe_terms:
+                raise PipelineCreditCommerceError(
+                    "storage_pricing_not_configured",
+                    f"{field} is required for retained file storage pricing",
+                )
+        try:
+            rate = Decimal(str(safe_terms["storage_rate_per_gib_day"]))
+            operation_cost = Decimal(str(safe_terms["provider_operation_cost"]))
+            margin_percent = Decimal(str(safe_terms["margin_percent"]))
+            minimum_cost = Decimal(str(safe_terms["minimum_credit_cost"]))
+        except (InvalidOperation, ValueError) as exc:
+            raise PipelineCreditCommerceError(
+                "storage_pricing_not_configured",
+                "Storage pricing terms must be numeric",
+            ) from exc
+        if min(rate, operation_cost, margin_percent) < 0 or minimum_cost <= 0:
+            raise PipelineCreditCommerceError(
+                "storage_pricing_not_configured",
+                "Storage pricing terms cannot be negative and minimum_credit_cost must be positive",
+            )
+        if rate == 0 and operation_cost == 0:
+            raise PipelineCreditCommerceError(
+                "storage_pricing_not_configured",
+                "Storage pricing needs a positive storage rate or provider operation cost",
+            )
+        resolved_credit_cost = minimum_cost.quantize(CREDIT_QUANT, rounding=ROUND_HALF_UP)
+    elif mode == "fixed_credits":
         resolved_credit_cost = _decimal(credit_cost, field="credit_cost")
     else:
         cash_amount = _decimal(cash_reference_amount, field="cash_reference_amount")
@@ -769,6 +826,7 @@ def set_service_price(
                 "operator_configured": True,
                 "pricing_policy_version": pricing_policy_version,
                 "credit_market": configured_market,
+                **({"storage_pricing": safe_terms} if mode == "storage_byte_retention" else {}),
             }
         ),
         created_by_user_id=int(actor_user_id),
@@ -846,6 +904,18 @@ def _validate_service_context(
                 context=context,
             )
         except SpotlightCommercialError as exc:
+            raise PipelineCreditCommerceError(exc.code, str(exc)) from exc
+        control_metadata = context.get("_pipeline_credit_control")
+        if isinstance(control_metadata, dict):
+            safe_context["_pipeline_credit_control"] = {
+                "version": control_metadata.get("version"),
+                "lifecycle_status": control_metadata.get("lifecycle_status"),
+            }
+        return safe_context
+    if service_code == STORAGE_SERVICE_CODE:
+        try:
+            safe_context = validate_storage_context(context)
+        except StorageRetentionError as exc:
             raise PipelineCreditCommerceError(exc.code, str(exc)) from exc
         control_metadata = context.get("_pipeline_credit_control")
         if isinstance(control_metadata, dict):
@@ -1156,6 +1226,14 @@ def issue_service_quote(
     )
     unit_cost = Decimal(str(service.credit_cost)).quantize(CREDIT_QUANT)
     total_cost = (unit_cost * safe_quantity).quantize(CREDIT_QUANT)
+    if code == STORAGE_SERVICE_CODE:
+        try:
+            storage_pricing = storage_pricing_for_service(service, safe_context)
+        except StorageRetentionError as exc:
+            raise PipelineCreditCommerceError(exc.code, str(exc)) from exc
+        total_cost = Decimal(storage_pricing["total_credit_cost"]).quantize(CREDIT_QUANT)
+        unit_cost = total_cost
+        safe_context["_storage_pricing"] = storage_pricing
     row = PipelineCreditServiceQuote(
         quote_key=f"pcq_{secrets.token_urlsafe(24)}",
         actor_user_id=int(actor_user_id),
@@ -1222,6 +1300,7 @@ def quote_out(db: Session, row: PipelineCreditServiceQuote) -> dict[str, Any]:
         pilot_only_service = isinstance(service_terms, dict) and service_terms.get("pilot_only") is True
     pilot_waived = commercial_status == "pilot" or scoped_vault_pilot
     charged_total = Decimal("0.00") if pilot_waived else total
+    storage_pricing = context.get("_storage_pricing") if isinstance(context, dict) else None
     return {
         "quote_key": row.quote_key,
         "service_code": row.service_code,
@@ -1246,6 +1325,7 @@ def quote_out(db: Session, row: PipelineCreditServiceQuote) -> dict[str, Any]:
         "spendable": row.status == "issued" and (commercial_status in {"pilot", "enforced"} or scoped_vault_pilot),
         "charge_mode": "pilot_waived" if pilot_waived else "credit_debit",
         "charged_credit_cost": f"{charged_total:.2f}",
+        "storage_pricing": storage_pricing if isinstance(storage_pricing, dict) else None,
         "expires_at": row.expires_at.isoformat() if row.expires_at else None,
         "boundary": CUSTOMER_SERVICE_CREDIT_BOUNDARY,
     }
@@ -1478,6 +1558,24 @@ def spend_service_quote(
         delivery["charged_credit_cost"] = f"{Decimal(str(charged_credit_cost)).quantize(CREDIT_QUANT):.2f}"
         delivery_reference_type = "feature_entitlement"
         delivery_reference_id = str(delivery["entitlement_id"])
+    elif quote.service_code == STORAGE_SERVICE_CODE:
+        try:
+            delivery = activate_storage_lease_after_spend(
+                db,
+                order=order,
+                actor_user_id=int(actor_user_id),
+                service=service,
+                context=context,
+                charged_credit_cost=charged_credit_cost,
+            )
+        except StorageRetentionError as exc:
+            raise PipelineCreditCommerceError(exc.code, str(exc)) from exc
+        delivery["commercial_status"] = quoted_commercial_status
+        delivery["charge_mode"] = "pilot_waived" if pilot_waived else "credit_debit"
+        delivery["quoted_credit_cost"] = f"{Decimal(str(quote.total_credit_cost)).quantize(CREDIT_QUANT):.2f}"
+        delivery["charged_credit_cost"] = f"{Decimal(str(charged_credit_cost)).quantize(CREDIT_QUANT):.2f}"
+        delivery_reference_type = "pipeline_credit_storage_lease"
+        delivery_reference_id = str(delivery["lease_id"])
     elif quote.service_code != "vault.slot":
         raise PipelineCreditCommerceError("service_not_connected", "This service delivery is not connected yet")
     else:

@@ -153,6 +153,7 @@ class PipelineCreditServicePriceIn(BaseModel):
     cash_reference_currency: str = Field(default="GBP", min_length=2, max_length=8)
     duration_days: Optional[int] = Field(default=None, ge=1, le=3650)
     unit_label: Optional[str] = Field(default=None, max_length=80)
+    terms: Optional[dict[str, Any]] = None
 
 
 class PipelineCreditCommercialControlIn(BaseModel):
@@ -622,6 +623,7 @@ def pipeline_credit_admin_set_service_price(
             duration_days=payload.duration_days,
             unit_label=payload.unit_label,
             credit_market=payload.credit_market,
+            terms=payload.terms,
             actor_user_id=int(current_user.id),
         )
     except PipelineCreditCommerceError as exc:

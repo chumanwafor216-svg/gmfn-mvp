@@ -1,6 +1,29 @@
 # GSN Pipeline Credit And Module Pricing Decision Register - 2026-10-27
 
-Status: owner-approved payment-model direction plus implementation register. The configurable foundation and Vault first slice were approved and implemented on 2026-11-12; credit value and module debit amounts remain deliberately unfixed until an operator records a version.
+Status: owner-approved payment-model direction plus implementation register. The configurable foundation and Vault first slice were approved and implemented on 2026-11-12; most credit values and module debit amounts remain deliberately unfixed until an operator records a version. Retained-file storage has the approved tariff recorded below, but it is not live-configured by this document.
+
+## 2026-12-21 approved retained-storage launch tariff
+
+The owner approved the first retained-file storage tariff for the existing
+server-owned `storage.retained_file` service-price contract:
+
+```text
+storage_rate_per_gib_day = 0.025 PC
+provider_operation_cost = 2.50 PC
+margin_percent = 25%
+minimum_credit_cost = 3.13 PC
+```
+
+The quote formula is:
+
+```text
+ceil_0.01_PC(((size_bytes / 1024^3) x retention_days x 0.025) + 2.50) x 1.25
+```
+
+The minimum charge is applied after the margin calculation. The backend uses
+binary GiB (`1024^3`) and rounds upward to the nearest `0.01 PC`. This is an
+operator tariff decision, not a claim that the live database, customer balance,
+R2 account or production deployment has been configured.
 
 ## 2026-11-12 operator-control decision
 

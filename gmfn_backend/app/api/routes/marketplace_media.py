@@ -23,6 +23,15 @@ from sqlalchemy.orm import Session
 from app.core.auth import get_current_user
 from app.db.database import get_db
 from app.db.models import ClanMembership, MarketplaceShop, User
+from app.db.pipeline_credit_models import PipelineCreditStorageLease
+from app.services.pipeline_credit_commerce_service import (
+    PipelineCreditCommerceError,
+    issue_service_quote,
+    quote_out,
+    spend_out,
+    spend_service_quote,
+)
+from app.services.payment_operations_policy import PaymentOperationsSuspended
 from app.services.marketplace_media_quality_service import (
     MAX_NORMALIZED_IMAGE_BYTES,
     MAX_NORMALIZED_VIDEO_BYTES,
@@ -53,6 +62,13 @@ from app.services.storage_service import (
     create_presigned_upload,
     r2_configured,
     upload_file_to_r2,
+)
+from app.services.storage_retention_service import (
+    STORAGE_SERVICE_CODE,
+    StorageRetentionError,
+    complete_storage_lease,
+    storage_lease_download_url,
+    storage_lease_out,
 )
 
 router = APIRouter(prefix="/marketplace/media", tags=["marketplace-media"])
@@ -460,6 +476,30 @@ class R2UploadUrlCreateIn(UploadUrlCreateIn):
     expires: int = Field(default=600, ge=60, le=3600)
 
 
+class StorageQuoteCreateIn(BaseModel):
+    filename: str = Field(min_length=1, max_length=255)
+    content_type: str = Field(min_length=1, max_length=120)
+    media_type: str = Field(default="file", min_length=1, max_length=24)
+    size_bytes: int = Field(ge=1)
+    retention_days: int = Field(ge=1, le=3650)
+    clan_id: Optional[int] = Field(default=None, ge=1)
+    idempotency_key: str = Field(min_length=8, max_length=160)
+
+    @field_validator("filename", "content_type", "media_type", "idempotency_key", mode="before")
+    @classmethod
+    def _reject_non_text_storage_value(cls, value: Any, info: Any) -> Any:
+        return _reject_non_text_value(value, info.field_name)
+
+
+class StorageSpendIn(BaseModel):
+    idempotency_key: str = Field(min_length=8, max_length=160)
+
+    @field_validator("idempotency_key", mode="before")
+    @classmethod
+    def _reject_non_text_storage_idempotency(cls, value: Any) -> Any:
+        return _reject_non_text_value(value, "idempotency_key")
+
+
 @router.post("/upload-url")
 async def create_marketplace_upload_url(
     payload: UploadUrlCreateIn,
@@ -573,6 +613,141 @@ async def create_marketplace_r2_upload_url(
         "spend_account_scope": "community" if use_community_credit_account else "configured_provider_account",
         "boundary": "This legacy presigned route does not migrate existing local upload routes and does not provide the verified GSN image finish. Current product screens must use the authenticated /marketplace/media/image route.",
     }
+
+
+def _raise_storage_commerce_error(exc: PipelineCreditCommerceError) -> None:
+    status_code = 409 if exc.code in {
+        "commercial_quotes_disabled",
+        "commercial_enforcement_disabled",
+        "insufficient_credits",
+        "payment_operations_suspended",
+        "quote_expired",
+        "quote_not_available",
+        "quote_not_found",
+        "service_price_not_configured",
+        "storage_pricing_not_configured",
+        "storage_unavailable",
+        "shadow_quote_not_spendable",
+    } else 422
+    raise HTTPException(status_code=status_code, detail={"code": exc.code, "message": str(exc)}) from exc
+
+
+@router.post("/storage/quotes", status_code=201)
+def create_storage_quote(
+    payload: StorageQuoteCreateIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    try:
+        quote = issue_service_quote(
+            db,
+            actor_user_id=int(current_user.id),
+            service_code=STORAGE_SERVICE_CODE,
+            quantity=1,
+            region_code="global",
+            context={
+                "filename": payload.filename,
+                "content_type": _normalize_content_type(payload.content_type),
+                "media_type": payload.media_type,
+                "size_bytes": int(payload.size_bytes),
+                "retention_days": int(payload.retention_days),
+                "clan_id": int(payload.clan_id) if payload.clan_id is not None else None,
+            },
+            idempotency_key=payload.idempotency_key,
+        )
+    except PipelineCreditCommerceError as exc:
+        db.rollback()
+        _raise_storage_commerce_error(exc)
+    except PaymentOperationsSuspended as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "payment_operations_suspended", "message": str(exc)},
+        ) from exc
+    return {"ok": True, "quote": quote_out(db, quote)}
+
+
+@router.post("/storage/quotes/{quote_key}/spend", status_code=201)
+def spend_storage_quote(
+    quote_key: str,
+    payload: StorageSpendIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    try:
+        order = spend_service_quote(
+            db,
+            actor_user_id=int(current_user.id),
+            quote_key=quote_key,
+            idempotency_key=payload.idempotency_key,
+        )
+    except PipelineCreditCommerceError as exc:
+        db.rollback()
+        _raise_storage_commerce_error(exc)
+    except PaymentOperationsSuspended as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "payment_operations_suspended", "message": str(exc)},
+        ) from exc
+    return {"ok": True, "spend": spend_out(db, order)}
+
+
+@router.post("/storage/leases/{lease_id}/complete")
+def complete_storage_upload(
+    lease_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    lease = db.get(PipelineCreditStorageLease, int(lease_id))
+    if lease is None:
+        raise HTTPException(status_code=404, detail="Storage lease not found")
+    try:
+        completed = complete_storage_lease(
+            db,
+            lease=lease,
+            actor_user_id=int(current_user.id),
+        )
+    except StorageRetentionError as exc:
+        db.rollback()
+        status_code = 403 if exc.code == "storage_lease_forbidden" else 409
+        raise HTTPException(status_code=status_code, detail={"code": exc.code, "message": str(exc)}) from exc
+    return {"ok": True, "lease": completed}
+
+
+@router.get("/storage/leases/{lease_id}")
+def get_storage_lease(
+    lease_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    lease = db.get(PipelineCreditStorageLease, int(lease_id))
+    if lease is None:
+        raise HTTPException(status_code=404, detail="Storage lease not found")
+    if int(lease.owner_user_id) != int(current_user.id):
+        raise HTTPException(status_code=403, detail="Storage lease access denied")
+    return {"ok": True, "lease": storage_lease_out(lease)}
+
+
+@router.get("/storage/leases/{lease_id}/access")
+def access_storage_lease(
+    lease_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    lease = db.get(PipelineCreditStorageLease, int(lease_id))
+    if lease is None:
+        raise HTTPException(status_code=404, detail="Storage lease not found")
+    try:
+        access = storage_lease_download_url(
+            db,
+            lease=lease,
+            actor_user_id=int(current_user.id),
+        )
+    except StorageRetentionError as exc:
+        status_code = 403 if exc.code == "storage_lease_forbidden" else 410 if exc.code == "storage_lease_expired" else 503
+        raise HTTPException(status_code=status_code, detail={"code": exc.code, "message": str(exc)}) from exc
+    return {"ok": True, "access": access}
 
 
 @router.put("/upload-direct/{kind}/{filename}")

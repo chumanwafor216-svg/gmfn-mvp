@@ -1,3 +1,13 @@
+## 2026-12-21 - Customer-funded retained storage lifecycle
+
+- Added the server-owned retained-storage contract: quote by bytes x retention plus provider operation cost and operator margin, require sufficient customer Pipeline Credit, debit once through the existing commerce service, then issue a temporary R2 upload permit.
+- Added completion verification, retention expiry metadata, short-lived owner access URLs, and retention-worker cleanup with deletion-pending visibility. Upload permits expire without starting retention when completion is not verified.
+- Added `POST /marketplace/media/storage/quotes`, `POST /marketplace/media/storage/quotes/{quote_key}/spend`, `POST /marketplace/media/storage/leases/{lease_id}/complete`, `GET /marketplace/media/storage/leases/{lease_id}`, and `GET /marketplace/media/storage/leases/{lease_id}/access`.
+- Added migration `20261221_storage_retention_leases` and updated migration-head contracts. Existing local marketplace upload screens remain unchanged; no new storage-retention UX screen was invented or wired without an approved screen specification.
+- The approved tariff is `0.025 PC/GiB-day`, `2.50 PC` provider-operation allocation, `25%` margin, and `3.13 PC` minimum. It is versioned through the existing admin service-price contract and is not a production seed.
+- Focused staging validation passed: `38` storage, commerce, migration-contract, and migration-head tests; compilation; and clean-worktree diff checks. Full backend suite remains unreported as green because it previously timed out.
+- Live activation still requires the configured Render PostgreSQL migration target, private R2 policy, customer Pipeline Credit funding, live tariff registration, and one funded non-production upload/expiry verification.
+
 ## 2026-12-19 - Vault lesson journey phone correction
 
 - Restored the existing lesson-creation journey's restricted verified/private video-reference field alongside the two existing attachment controls. New pasted URLs remain rejected by the media-quality gate; the server remains authoritative for verification and private access.

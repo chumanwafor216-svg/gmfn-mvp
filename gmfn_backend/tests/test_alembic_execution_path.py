@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import re
 
 import pytest
@@ -146,7 +147,7 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
     ).group(1)
 
     assert current_revision == "20261218_vault_pilot_and_appreciation_access"
-    assert expected_head == "20261220_pipeline_credit_market_provenance"
+    assert expected_head == "20261221_storage_retention_leases"
     assert workflow_current_revision == current_revision
     assert workflow_expected_head == expected_head
     assert vault_parent == "20261215_product_media_gallery"
@@ -278,10 +279,11 @@ class _FakeRevision:
 
 class _FakeScriptDirectory:
     def get_heads(self):
-        return ("20261214_asp01_sources",)
+        return (os.getenv("GSN_MIGRATION_EXPECTED_HEAD", "20261221_storage_retention_leases"),)
 
     def get_revision(self, revision):
         revisions = {
+            "20261221_storage_retention_leases": "20261212_message_response_reactions",
             "20261214_asp01_sources": "20261213_social_publication",
             "20261213_social_publication": "20261212_recorded_product_inspection",
             "20261212_recorded_product_inspection": "20261212_message_response_reactions",
@@ -297,7 +299,7 @@ def test_required_preflight_checks_identity_grants_and_pending_revision(monkeypa
 
     assert result["database"] == "gmfn"
     assert result["current_user"] == "gsn_migrator"
-    assert result["pending_revision"] == "20261214_asp01_sources"
+    assert result["pending_revision"] == "20261221_storage_retention_leases"
     assert connection.session_commands == [
         'SET ROLE "gsn_taxonomy_owner"',
         "RESET ROLE",

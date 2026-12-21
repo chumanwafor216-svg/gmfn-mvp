@@ -35,11 +35,14 @@ def main(argv: list[str] | None = None) -> int:
     from app.services.marketplace_media_cleanup_service import (
         process_marketplace_media_deletion_tasks,
     )
+    from app.services.storage_retention_service import expire_storage_leases
 
     with SessionLocal() as db:
         retried = process_marketplace_media_deletion_tasks(db, limit=int(args.limit))
+        storage_leases = expire_storage_leases(db, limit=int(args.limit))
         result = compact_expired_spotlight_payloads(db, limit=int(args.limit))
     result["retry_tasks_processed"] = len(retried)
+    result["storage_leases"] = storage_leases
     print(json.dumps(result, indent=2 if args.pretty else None, sort_keys=True))
     return 0
 
