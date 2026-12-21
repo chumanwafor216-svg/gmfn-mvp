@@ -10566,5 +10566,6 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The destination is explicitly titled `My five video positions`; all five positions remain visible.
   Active positions continue to open the existing add/edit flow, while locked positions remain
   visible and explain that Pipeline Credit activation is required first.
-- Vault audits, repository preflight, diff check, and the production frontend build pass. This
-  correction is ready for the next exact-SHA deployment.
+- Vault audits, repository preflight, diff check, and the production frontend build pass. Commit
+  `1f818d48e86bfacdd23152627886d58b42d8ee7c` was promoted to `main` and deployed through Render
+  workflow `50892085918`; public frontend verification passed and no backend deploy was needed.
