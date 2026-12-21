@@ -1,10 +1,11 @@
-## 2026-12-21 - Public visitor versus owner Shop/Vault surface correction (not deployed)
+## 2026-12-21 - Public visitor versus owner Shop/Vault surface correction (deployed)
 
 - Kept `/shop/{GSN_ID}` as the canonical shared route, but made the role boundary explicit: visitors see public `Shop`, `Spotlight`, and `Vault` labels, public lesson-preview copy, `View shop`, and the existing private-access request action; the exact signed-in owner sees `My Shop`, `My Spotlight`, and `My Vault`, owner-only edit/create controls, `MY VAULT`, `Create first lesson`, and `Open Vault`.
 - Updated `frontend/src/pages/ShopGalleryPage.tsx` to use the existing owner identity gate rather than exposing self-management actions to visitors. The Vault presentation now has one shared business-learning structure with role-specific explanation and empty states; the existing `private-vault-everyday-items.webp` asset is reused rather than inventing an untracked image.
 - Updated the existing route button inventory and private-Vault visual-language audits for the new role-aware action contract. No new route, parallel shop engine, permission model, or payment behavior was introduced.
 - Validation in the isolated release worktree: shop-gallery button inventory, private-Vault visual-language, and Shop Diary phase-1 audits pass; the frontend Vite build passes; visitor horizontal-navigation smoke passes with `Shop -> Spotlight -> Vault`, environment isolation, and no horizontal overflow; the slot-replacement smoke passes; affected Pipeline Credit commerce and public-Shop backend tests pass; repository preflight and `git diff --check` pass.
-- This batch is not deployed yet. Pipeline Credit rollout flags remain disabled in `render.yaml`; deployment and live verification must use the final combined commit only.
+- The validated code batch was deployed from exact commit `522be7c3975d56f4d0043395523e70472831f712` through workflow `50801376095`. Render accepted frontend deploy `dep-dckhp4qfngtc738uo07g` and API deploy `dep-dckhq2e1egvs73epu340`; frontend build-marker/cache verification and live API identity/public verification passed. Pipeline Credit rollout flags remain disabled in `render.yaml`, and no Vault pilot cohort was activated.
+- This handoff edit is documentation-only after deployment; it records the already-live code commit and does not require a second runtime deploy.
 
 ## 2026-12-21 - Pipeline Credit shop-subscription pilot contract (not deployed)
 
