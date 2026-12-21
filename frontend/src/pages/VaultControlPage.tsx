@@ -2252,9 +2252,9 @@ export default function VaultControlPage() {
       key: "lessons",
       icon: "media-video",
       title: "My videos",
-      detail: "Five positions to upload, edit or remove",
+      detail: "Open five positions to upload, edit or remove",
       status: `${confirmedVaultSlots}/${VAULT_SLOT_LIMIT} active`,
-      actionLabel: "Open",
+      actionLabel: "Open five positions",
     },
     {
       key: "teaching",
@@ -2296,9 +2296,19 @@ export default function VaultControlPage() {
         <div style={{ marginTop: 5, color: gmfnBrand.colors.inkSoft, fontSize: 13, lineHeight: 1.35 }}>Manage your learning content, external sessions and access.</div>
         <div style={{ marginTop: 14, display: "grid", gap: 7 }}>
           {vaultOwnerRows.map((row) => (
-            <div
+            <StableButton
               key={row.key}
+              kind="secondary"
+              onClick={() => {
+                if (row.key === "welcome") openVaultHubPanel("welcome");
+                if (row.key === "lessons") openVaultHubPanel("blocks");
+                if (row.key === "teaching") openVaultHubPanel("teaching");
+                if (row.key === "account") openVaultHubPanel("account");
+                if (row.key === "sharing") openVaultHubPanel("link");
+              }}
+              debugId={`vault-control.hub.${row.key}`}
               style={{
+                width: "100%",
                 minHeight: isCompact ? 66 : 72,
                 display: "grid",
                 gridTemplateColumns: "34px minmax(0,1fr) auto",
@@ -2308,6 +2318,8 @@ export default function VaultControlPage() {
                 borderRadius: 15,
                 border: "1px solid rgba(23,58,92,0.13)",
                 background: "linear-gradient(180deg, #FFFFFF 0%, #F6FAFE 100%)",
+                color: gmfnBrand.colors.ink,
+                textAlign: "left",
               }}
             >
               <GsnRealisticIcon name={row.icon as any} size={29} label={row.title} />
@@ -2317,22 +2329,11 @@ export default function VaultControlPage() {
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 7, justifyContent: "flex-end", flexWrap: "wrap" }}>
                 <span style={{ ...badge(row.key === "lessons" ? confirmedVaultSlots > 0 : row.key === "welcome" ? vaultWelcomeConfigured : true), whiteSpace: "nowrap" }}>{row.status}</span>
-                <StableButton
-                  kind="secondary"
-                  onClick={() => {
-                    if (row.key === "welcome") openVaultHubPanel("welcome");
-                    if (row.key === "lessons") openVaultHubPanel("blocks");
-                    if (row.key === "teaching") openVaultHubPanel("teaching");
-                    if (row.key === "account") openVaultHubPanel("account");
-                    if (row.key === "sharing") openVaultHubPanel("link");
-                  }}
-                  debugId={`vault-control.hub.${row.key}`}
-                  style={{ minHeight: 38, paddingInline: 11, whiteSpace: "nowrap" }}
-                >
+                <span style={{ minHeight: 38, display: "inline-flex", alignItems: "center", paddingInline: 11, borderRadius: 10, background: "rgba(11,31,51,0.06)", color: gmfnBrand.colors.ink, fontSize: 12, fontWeight: 900, whiteSpace: "nowrap" }}>
                   {row.actionLabel}
-                </StableButton>
+                </span>
               </div>
-            </div>
+            </StableButton>
           ))}
         </div>
         {!isCompact ? <div style={{ marginTop: 10, ...helperText() }}>
@@ -2785,8 +2786,8 @@ export default function VaultControlPage() {
         {panelHeader(
           "blocks",
           3,
-          isCompact ? "Your Vault positions" : "Vault video positions",
-          `${confirmedVaultSlots} / ${VAULT_SLOT_LIMIT} active. Position #${selectedSlot} is selected.`
+          "My five video positions",
+          `${confirmedVaultSlots} / ${VAULT_SLOT_LIMIT} active. Locked positions remain visible until activated.`
         )}
         {openVaultPanels.blocks ? (
           <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: isCompact ? "1fr" : "1fr 1fr", gap: 16 }}>

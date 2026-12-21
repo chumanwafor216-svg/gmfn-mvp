@@ -10558,3 +10558,13 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
   branch, promoted to `main`, and deployed through Render workflow `50890553705`; the workflow's
   public frontend verification passed. No backend deploy was requested or needed for this frontend
   surface-only batch.
+
+## 2026-12-21 - My Videos direct five-position flow
+
+- The complete owner `My videos` row is now the direct action instead of requiring a small nested
+  `Open` button. It opens the existing five-position Vault panel immediately.
+- The destination is explicitly titled `My five video positions`; all five positions remain visible.
+  Active positions continue to open the existing add/edit flow, while locked positions remain
+  visible and explain that Pipeline Credit activation is required first.
+- Vault audits, repository preflight, diff check, and the production frontend build pass. This
+  correction is ready for the next exact-SHA deployment.
