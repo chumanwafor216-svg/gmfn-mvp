@@ -31,9 +31,9 @@ const findings = [];
 
 const expectedPageSourceActions = {
   PrimaryButton: 13,
-  SecondaryButton: 37,
-  StableCtaLink: 12,
-  total: 62,
+  SecondaryButton: 36,
+  StableCtaLink: 11,
+  total: 60,
 };
 const expectedExistingWorkflowPlusShortcuts = 4;
 const expectedNativeFieldCount = 3;
@@ -231,10 +231,6 @@ const expectedActionOrder = [
   "shop-gallery.vault.owner-shortcut",
   "shop-gallery.create-first-vault-lesson",
   "shop-gallery.open-vault-preview",
-  "shop-gallery.vault.visitor.follow-shop",
-  "shop-gallery.vault.visitor.share-shop",
-  "shop-gallery.vault.visitor.view-shop",
-  "shop-gallery.copy-vault-request-link",
   "shop-gallery.reconnect-owner-shop",
   "shop-gallery.sign-in-reconnect-shop",
   "shop-gallery.open-marketplace-refresh",

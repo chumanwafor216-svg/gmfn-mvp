@@ -6108,6 +6108,8 @@ def get_public_vault_preview_by_gmfn_id(
                     "description": _safe_str(
                         getattr(product, "description", None)
                     ) or None,
+                    "price": _safe_str(getattr(product, "price", None)) or None,
+                    "currency": _safe_str(getattr(product, "currency", None)) or None,
                     "cover_url": cover_url,
                     "preview_video_url": preview_video_url,
                     "full_lesson_available": True,
@@ -6157,6 +6159,9 @@ def get_public_vault_preview_by_gmfn_id(
                 "purpose": _safe_str(meeting.get("purpose")) or None,
                 "scheduled_at": _safe_str(meeting.get("scheduled_at")) or None,
                 "status": _safe_str(meeting.get("meeting_status")) or _safe_str(meeting.get("status")),
+                "join_url": _safe_str(meeting.get("external_meeting_url")) or None,
+                "poster_url": _safe_str(meeting.get("poster_url")) or None,
+                "teaser_video_url": _safe_str(meeting.get("teaser_video_url")) or None,
             }
 
     return {

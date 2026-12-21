@@ -3,6 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import GSNBrandMark from "../components/GSNBrandMark";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
+import PublicVaultVisitorSurface from "../components/PublicVaultVisitorSurface";
 import { AudioWaveSignal } from "../components/AudioWavePlayer";
 import vaultProductionTeachingDemo from "../assets/vault/vault-production-teaching-demo.webp";
 
@@ -11454,6 +11455,7 @@ export default function ShopGalleryPage() {
               </div>
               <div
                 style={{
+                  display: signedInOwnsShop ? "block" : "none",
                   marginTop: isCompact ? 4 : 8,
                   color: "#07172C",
                   fontSize: isCompact ? 14 : 23,
@@ -11464,7 +11466,7 @@ export default function ShopGalleryPage() {
               >
                 Learn skills you can use
               </div>
-              <div style={{ marginTop: isCompact ? 8 : 12, color: "#587087", fontSize: isCompact ? 11.5 : 13, lineHeight: 1.45, fontWeight: 700 }}>
+              <div style={{ display: signedInOwnsShop ? "block" : "none", marginTop: isCompact ? 8 : 12, color: "#587087", fontSize: isCompact ? 11.5 : 13, lineHeight: 1.45, fontWeight: 700 }}>
                 Practical lessons in making products, offering services and running a business.
               </div>
               <img
@@ -11476,7 +11478,7 @@ export default function ShopGalleryPage() {
                   objectFit: "cover",
                   marginTop: isCompact ? 10 : 14,
                   borderRadius: isCompact ? 16 : 22,
-                  display: "block",
+                  display: signedInOwnsShop ? "block" : "none",
                   border: "1px solid rgba(13,95,168,0.14)",
                   boxShadow: "0 12px 24px rgba(8,38,67,0.12)",
                 }}
@@ -11484,7 +11486,7 @@ export default function ShopGalleryPage() {
               <div
                 data-vault-information-centre="true"
                 style={{
-                  display: "grid",
+                  display: signedInOwnsShop ? "grid" : "none",
                   gap: 8,
                   marginTop: isCompact ? 10 : 14,
                   padding: isCompact ? 9 : 12,
@@ -11579,49 +11581,25 @@ export default function ShopGalleryPage() {
                   </div>
                 </div>
               </div>
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: isCompact ? "minmax(0, 1fr)" : "minmax(0, 1fr)",
-                  gap: 8,
-                  marginTop: isCompact ? 10 : 16,
-                }}
-              >
-                {signedInOwnsShop ? (
-                  <>
-                    {!publicVaultLearningEntries.length ? (
-                      <StableCtaLink
-                        to={ownerVaultControlPath}
-                        minWidth={0}
-                        fullWidth
-                        stableHeight={isCompact ? 44 : 48}
-                        debugId="shop-gallery.create-first-vault-lesson"
-                        style={{
-                          ...primaryBtn(false),
-                          minHeight: isCompact ? 46 : 52,
-                          padding: isCompact ? "8px 12px" : "10px 14px",
-                          borderRadius: 999,
-                          fontSize: isCompact ? 12 : 15,
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                        }}
-                      >
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                          <span aria-hidden="true" style={{ fontSize: isCompact ? 19 : 22, lineHeight: 1 }}>+</span>
-                          Create first lesson
-                        </span>
-                      </StableCtaLink>
-                    ) : null}
-                    <SubtleButton
-                      onClick={openPublicVaultPreview}
+              {signedInOwnsShop ? (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "minmax(0, 1fr)",
+                    gap: 8,
+                    marginTop: isCompact ? 10 : 16,
+                  }}
+                >
+                  {!publicVaultLearningEntries.length ? (
+                    <StableCtaLink
+                      to={ownerVaultControlPath}
                       minWidth={0}
                       fullWidth
                       stableHeight={isCompact ? 44 : 48}
-                      debugId="shop-gallery.open-vault-preview"
+                      debugId="shop-gallery.create-first-vault-lesson"
                       style={{
-                        ...secondaryBtn(false),
-                        minHeight: isCompact ? 44 : 48,
+                        ...primaryBtn(false),
+                        minHeight: isCompact ? 46 : 52,
                         padding: isCompact ? "8px 12px" : "10px 14px",
                         borderRadius: 999,
                         fontSize: isCompact ? 12 : 15,
@@ -11631,120 +11609,73 @@ export default function ShopGalleryPage() {
                       }}
                     >
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                        {inlineShopIcon("vault", "#0B4EA2", isCompact ? 17 : 20)}
-                        Open Vault
+                        <span aria-hidden="true" style={{ fontSize: isCompact ? 19 : 22, lineHeight: 1 }}>+</span>
+                        Create first lesson
                       </span>
-                    </SubtleButton>
-                  </>
-                ) : (
-                  <>
-                    <div
-                      data-vault-visitor-actions="true"
-                      style={{
-                        display: "grid",
-                        gap: isCompact ? 8 : 10,
-                        padding: isCompact ? 9 : 12,
-                        borderRadius: 16,
-                        background: "linear-gradient(180deg, #FFFFFF 0%, #F4F8FF 100%)",
-                        border: "1px solid rgba(13,95,168,0.14)",
-                      }}
-                    >
-                      <div style={{ color: "#123B63", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>
-                        Visitor actions
-                      </div>
-                      <div
-                        style={{
-                          display: "grid",
-                          gridTemplateColumns: isCompact ? "repeat(2, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr))",
-                          gap: 7,
-                        }}
-                      >
-                        <StableButton
-                          type="button"
-                          onClick={() => {
-                            if (shopFollowState.isFollowing) {
-                              void handleUnfollowShop();
-                            } else {
-                              void handleFollowShop();
-                            }
-                          }}
-                          disabled={
-                            shopFollowButtonDisabled ||
-                            (shopFollowSignedIn && !shopFollowState.isFollowing && !shopFollowState.canFollow)
-                          }
-                          aria-pressed={shopFollowState.isFollowing}
-                          debugId="shop-gallery.vault.visitor.follow-shop"
-                          style={{
-                            ...secondaryBtn(shopFollowButtonDisabled),
-                            minHeight: isCompact ? 40 : 44,
-                            borderRadius: 12,
-                            padding: isCompact ? "6px 8px" : "8px 10px",
-                            fontSize: isCompact ? 10.5 : 12,
-                          }}
-                        >
-                          {shopFollowState.isFollowing ? "Following" : "Follow shop"}
-                        </StableButton>
-                        {renderShopShareButton("shop-gallery.vault.visitor.share-shop", "Share shop")}
-                        <StableCtaLink
-                          to={`${shopRootPath || publicShopReturnPath}#${PUBLIC_SHOP_PRODUCTS_ANCHOR}`}
-                          minWidth={0}
-                          fullWidth
-                          stableHeight={isCompact ? 40 : 44}
-                          debugId="shop-gallery.vault.visitor.view-shop"
-                          style={{
-                            ...primaryBtn(false),
-                            minHeight: isCompact ? 40 : 44,
-                            padding: isCompact ? "6px 8px" : "8px 10px",
-                            borderRadius: 12,
-                            fontSize: isCompact ? 10.5 : 12,
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                          }}
-                        >
-                          Browse shop
-                        </StableCtaLink>
-                      </div>
-                      <SecondaryButton
-                        onClick={copyVaultRequestLink}
-                        minWidth={0}
-                        stableHeight={isCompact ? 40 : 44}
-                        debugId="shop-gallery.copy-vault-request-link"
-                        style={{
-                          ...secondaryBtn(false),
-                          minHeight: isCompact ? 40 : 44,
-                          padding: isCompact ? "6px 9px" : "8px 10px",
-                          borderRadius: 12,
-                          fontSize: isCompact ? 10.5 : 12,
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                        }}
-                      >
-                        Request private access
-                      </SecondaryButton>
-                      <div
-                        style={{
-                          display: "grid",
-                          gap: 5,
-                          paddingTop: isCompact ? 3 : 5,
-                          borderTop: "1px solid rgba(13,95,168,0.12)",
-                        }}
-                      >
-                        <div style={{ color: "#123B63", fontSize: isCompact ? 10.5 : 12, fontWeight: 950 }}>
-                          Available after private Vault access
-                        </div>
-                        <div style={{ color: "#587087", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>
-                          Like lessons, comment, ask the creator, appreciate the creator, request to buy or quote, and share the protected access link appear after the owner issues an access link.
-                        </div>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
+                    </StableCtaLink>
+                  ) : null}
+                  <SubtleButton
+                    onClick={openPublicVaultPreview}
+                    minWidth={0}
+                    fullWidth
+                    stableHeight={isCompact ? 44 : 48}
+                    debugId="shop-gallery.open-vault-preview"
+                    style={{
+                      ...secondaryBtn(false),
+                      minHeight: isCompact ? 44 : 48,
+                      padding: isCompact ? "8px 12px" : "10px 14px",
+                      borderRadius: 999,
+                      fontSize: isCompact ? 12 : 15,
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+                      {inlineShopIcon("vault", "#0B4EA2", isCompact ? 17 : 20)}
+                      Open Vault
+                    </span>
+                  </SubtleButton>
+                </div>
+              ) : null}
+              {!signedInOwnsShop ? (
+                <PublicVaultVisitorSurface
+                  isCompact={isCompact}
+                  lessons={publicVaultLearningEntries}
+                  upcomingSession={publicVaultSeminarEntry}
+                  placeholderImage={vaultProductionTeachingDemo}
+                  notifyPressed={shopFollowState.isFollowing}
+                  notifyDisabled={
+                    shopFollowButtonDisabled ||
+                    (shopFollowSignedIn && !shopFollowState.isFollowing && !shopFollowState.canFollow)
+                  }
+                  onNotify={() => {
+                    if (shopFollowState.isFollowing) {
+                      void handleUnfollowShop();
+                    } else {
+                      void handleFollowShop();
+                    }
+                  }}
+                  onRequestAccess={() => void copyVaultRequestLink()}
+                  voiceNote={visitorPublicShopVoice ? (
+                    <ShopVoiceNotePlayer
+                      attachmentId={visitorPublicShopVoice.attachmentId}
+                      durationSeconds={visitorPublicShopVoice.durationSeconds}
+                      deletedAt={visitorPublicShopVoice.deletedAt}
+                      speakerName={visitorPublicShopVoice.speakerName}
+                      speakerGmfnId={visitorPublicShopVoice.speakerGmfnId}
+                      shopName={shopNameText}
+                      publicAccess
+                      compactInline
+                      debugId="shop-gallery.vault.visitor.voice.play"
+                      label="Vault creator voice note"
+                    />
+                  ) : null}
+                />
+              ) : null}
               <div
                 style={{
-                  display: "grid",
+                  display: signedInOwnsShop ? "grid" : "none",
                   gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
                   gap: isCompact ? 6 : 8,
                   marginTop: isCompact ? 10 : 14,

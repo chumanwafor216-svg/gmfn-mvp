@@ -161,6 +161,8 @@ class VaultMeetingIn(BaseModel):
     attendee_user_ids: list[int] = Field(default_factory=list, max_length=100)
     provider: str = Field(default="external_link", pattern="^(external_link|zoom|microsoft_teams)$")
     provider_url: str = Field(..., min_length=12, max_length=2000)
+    poster_url: Optional[str] = Field(default=None, max_length=2000)
+    teaser_video_url: Optional[str] = Field(default=None, max_length=2000)
     note: Optional[str] = Field(default=None, max_length=500)
 
     @field_validator("attendee_user_ids", mode="before")
@@ -471,6 +473,8 @@ def create_vault_meeting(
             note=payload.note,
             meeting_provider=payload.provider,
             external_meeting_url=_https_url(payload.provider_url),
+            poster_url=_https_url(payload.poster_url) if payload.poster_url else None,
+            teaser_video_url=_https_url(payload.teaser_video_url) if payload.teaser_video_url else None,
             source_context="vault_creator",
             vault_shop_id=int(view["shop"]["id"]),
             vault_block_id=int(view["block_id"]) if view.get("block_id") else None,
@@ -529,6 +533,8 @@ def list_vault_meetings(
                         "meeting_provider",
                         "meeting_status",
                         "status",
+                        "poster_url",
+                        "teaser_video_url",
                         "source_context",
                     )
                 }

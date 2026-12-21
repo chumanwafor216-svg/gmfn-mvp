@@ -6,6 +6,8 @@ import {
   listVaultMeetings,
   publishVaultEducationalResource,
   rescheduleVaultMeeting,
+  uploadMarketplaceImageFile,
+  uploadMarketplaceVideoFile,
 } from "../lib/api";
 
 type VaultOwnerContextPanelProps = {
@@ -27,6 +29,8 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
   const [meetingUrl, setMeetingUrl] = useState("");
   const [meetingDate, setMeetingDate] = useState("");
   const [meetingProvider, setMeetingProvider] = useState<"external_link" | "zoom" | "microsoft_teams">("external_link");
+  const [meetingPosterFile, setMeetingPosterFile] = useState<File | null>(null);
+  const [meetingTeaserFile, setMeetingTeaserFile] = useState<File | null>(null);
   const [meetings, setMeetings] = useState<any[]>([]);
   const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
@@ -90,6 +94,16 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
     setBusy("meeting");
     setNotice("");
     try {
+      let posterUrl = "";
+      let teaserVideoUrl = "";
+      if (meetingPosterFile) {
+        const uploadedPoster = await uploadMarketplaceImageFile(meetingPosterFile, shopId, "marketplace");
+        posterUrl = String(uploadedPoster?.storage_ref || uploadedPoster?.image_url || uploadedPoster?.url || uploadedPoster?.item?.image_url || "").trim();
+      }
+      if (meetingTeaserFile) {
+        const uploadedTeaser = await uploadMarketplaceVideoFile(meetingTeaserFile, null, shopId, null, null, "marketplace");
+        teaserVideoUrl = String(uploadedTeaser?.storage_ref || uploadedTeaser?.video_url || uploadedTeaser?.url || uploadedTeaser?.item?.video_url || "").trim();
+      }
       await createVaultExternalMeeting({
         token: contextToken || "",
         shopId,
@@ -98,11 +112,15 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
         scheduled_at: meetingDate ? new Date(meetingDate).toISOString() : null,
         provider: meetingProvider,
         provider_url: meetingUrl.trim(),
+        poster_url: posterUrl || undefined,
+        teaser_video_url: teaserVideoUrl || undefined,
       });
       setMeetingTitle("");
       setMeetingUrl("");
       setMeetingDate("");
       setMeetingProvider("external_link");
+      setMeetingPosterFile(null);
+      setMeetingTeaserFile(null);
       const refreshed = await listVaultMeetings(context);
       setMeetings(Array.isArray(refreshed?.meetings) ? refreshed.meetings : []);
       setNotice("External teaching session recorded through the existing Meeting Pack. GSN does not host native video.");
@@ -163,6 +181,8 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
               <option value="microsoft_teams">Microsoft Teams link</option>
             </select>
             <input value={meetingUrl} onChange={(event) => setMeetingUrl(event.target.value)} placeholder="HTTPS Zoom, Teams or meeting link" type="url" required style={{ padding: 10, borderRadius: 10, border: "1px solid #CBD5E1" }} />
+            <label style={{ color: "#51657A", fontSize: 12, fontWeight: 800 }}>Live poster image (optional)<input type="file" accept="image/*" onChange={(event) => setMeetingPosterFile(event.target.files?.[0] || null)} style={{ display: "block", marginTop: 5 }} /></label>
+            <label style={{ color: "#51657A", fontSize: 12, fontWeight: 800 }}>Short live teaser video (optional)<input type="file" accept="video/*" onChange={(event) => setMeetingTeaserFile(event.target.files?.[0] || null)} style={{ display: "block", marginTop: 5 }} /></label>
             <StableButton kind="secondary" type="submit" stableHeight={44} busy={busy === "meeting"} disabled={disabled} debugId="vault-control.context.arrange-meeting">
               Arrange teaching session
             </StableButton>
@@ -255,6 +275,8 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
               <option value="microsoft_teams">Microsoft Teams link</option>
             </select>
             <input value={meetingUrl} onChange={(event) => setMeetingUrl(event.target.value)} placeholder="HTTPS Zoom, Teams or meeting link" type="url" required style={{ padding: 10, borderRadius: 10, border: "1px solid #CBD5E1" }} />
+            <label style={{ color: "#51657A", fontSize: 12, fontWeight: 800 }}>Live poster image (optional)<input type="file" accept="image/*" onChange={(event) => setMeetingPosterFile(event.target.files?.[0] || null)} style={{ display: "block", marginTop: 5 }} /></label>
+            <label style={{ color: "#51657A", fontSize: 12, fontWeight: 800 }}>Short live teaser video (optional)<input type="file" accept="video/*" onChange={(event) => setMeetingTeaserFile(event.target.files?.[0] || null)} style={{ display: "block", marginTop: 5 }} /></label>
             <StableButton kind="secondary" type="submit" stableHeight={44} busy={busy === "meeting"} disabled={disabled} debugId="vault-control.context.arrange-meeting-draft">
               Save teaching draft
             </StableButton>

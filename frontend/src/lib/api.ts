@@ -7184,6 +7184,9 @@ export type PublicVaultPreviewLesson = {
   preview_video_url?: string | null;
   full_lesson_available: boolean;
   access_mode: "public_preview";
+  price?: string | null;
+  currency?: string | null;
+  duration_seconds?: number | null;
   created_at?: string | null;
 };
 
@@ -7195,6 +7198,9 @@ export type PublicVaultPreview = {
     purpose?: string | null;
     scheduled_at?: string | null;
     status?: string | null;
+    join_url?: string | null;
+    poster_url?: string | null;
+    teaser_video_url?: string | null;
   } | null;
   public_projection?: string;
   protected_media_exposed?: boolean;
@@ -12799,6 +12805,8 @@ export async function createVaultExternalMeeting(input: {
   attendee_user_ids?: number[];
   provider?: "external_link" | "zoom" | "microsoft_teams";
   provider_url: string;
+  poster_url?: string | null;
+  teaser_video_url?: string | null;
   note?: string;
 }): Promise<any> {
   const { token, shopId, blockId, ...body } = input;

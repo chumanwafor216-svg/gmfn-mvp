@@ -8,6 +8,7 @@ const frontendRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const files = {
   vaultControl: "src/pages/VaultControlPage.tsx",
   shopGallery: "src/pages/ShopGalleryPage.tsx",
+  publicVault: "src/components/PublicVaultVisitorSurface.tsx",
   appLayout: "src/layout/AppLayout.tsx",
 };
 const source = Object.fromEntries(
@@ -52,22 +53,22 @@ assertContains(
 assertContains(
   "shopGallery",
   /Learn skills you can use[\s\S]*?Practical lessons in making products, offering services and running a business\.[\s\S]*?data-vault-information-centre="true"/,
-  "Public Shop must use the approved practical-learning presentation and authoritative information-centre marker"
+  "Owner Shop must retain the approved practical-learning presentation and authoritative information-centre marker"
+);
+assertContains(
+  "publicVault",
+  /data-vault-visitor-surface="true"[\s\S]*?data-vault-live-stream="true"[\s\S]*?data-vault-recorded-lessons="true"/,
+  "Public Shop visitors must receive the dedicated live-streaming and recorded-video Vault surface"
+);
+assertNotContains(
+  "shopGallery",
+  /data-vault-visitor-actions="true"|shop-gallery\.vault\.visitor\.follow-shop|shop-gallery\.vault\.visitor\.share-shop|shop-gallery\.vault\.visitor\.view-shop|shop-gallery\.copy-vault-request-link/,
+  "Public Shop Vault must not retain the retired duplicate visitor action panel"
 );
 assertContains(
   "shopGallery",
-  /data-vault-visitor-actions="true"[\s\S]*?debugId="shop-gallery\.vault\.visitor\.follow-shop"[\s\S]*?renderShopShareButton\("shop-gallery\.vault\.visitor\.share-shop", "Share shop"\)[\s\S]*?debugId="shop-gallery\.vault\.visitor\.view-shop"[\s\S]*?debugId="shop-gallery\.copy-vault-request-link"/,
-  "Public Shop visitors must receive visible follow, share, browse, and access-request actions"
-);
-assertContains(
-  "shopGallery",
-  /Available after private Vault access[\s\S]*?Like lessons, comment, ask the creator, appreciate the creator, request to buy or quote, and share the protected access link/,
-  "Public Shop must explain which engagement and commerce actions require owner-issued Vault access"
-);
-assertContains(
-  "shopGallery",
-  /Secure[\s\S]*?Organised[\s\S]*?Traceable/,
-  "Public Shop Vault presentation must retain its trust controls"
+  /display: signedInOwnsShop \? "grid" : "none"[\s\S]*?Secure[\s\S]*?Organised[\s\S]*?Traceable/,
+  "Owner-only Vault trust tiles must remain owner-gated"
 );
 assertNotContains(
   "shopGallery",
