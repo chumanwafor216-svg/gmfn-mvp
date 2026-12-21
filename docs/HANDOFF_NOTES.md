@@ -1,11 +1,12 @@
-## 2026-12-21 - Vault owner compact control pattern (validated release candidate)
+## 2026-12-21 - Vault owner compact control pattern (deployed)
 
 - Refitted the first visible owner surface of `/app/vault-control` to the supplied compact GSN pattern: `Vault Lessons`, `My Vault (Owner)`, Pipeline Credit, Vault welcome, five video positions, Live & Seminars, Mentorship, account, creator gifts, and access/sharing rows.
 - Reused the existing account, welcome, teaching, creator-gift, link, Pipeline Credit, and lesson-editor flows. The `My five videos` row opens the existing five-position panel; active rows open the existing editor, while empty and locked states remain truthful.
 - Added an honest `Seminar option` card with `Arrange external session` and `Record lesson`. The screen does not claim native live streaming or a human mentor directory; both continue to use the existing external-session and GSN-guidance boundaries.
 - Updated `frontend/src/pages/VaultControlPage.tsx` and the existing `frontend/tools/audit-vault-control-button-inventory.mjs` baseline. No backend, schema, permission, payment, or route contract changed.
 - Focused Vault Control button inventory, Vault access integrity, Private Vault visual-language, repository preflight, `git diff --check`, and the frontend production build pass. Broad mobile visual rendering remains unverified because no local server was listening on `127.0.0.1:5180`; physical phone acceptance remains outstanding.
-- Deployment status at handoff edit time: runtime commit and Render verification are pending; do not treat this entry as live until the exact SHA and workflow are recorded below.
+- The validated runtime batch was committed as `5e1c4d4b73cc9831635d97aa1093eb11f48c5ea5`, pushed to `release/storage-retention-20261221`, promoted unchanged to `main`, and deployed through workflow `50880074736`. The workflow accepted/reused the exact frontend Render deployment, verified the public Decision Pack build and shell cache policy, and skipped API deployment because this batch changed frontend-only code.
+- Physical phone acceptance remains the next evidence step; deployment and public build verification do not prove visual acceptance or user outcome.
 
 ## 2026-12-21 - Vault learning hub pattern (deployed)
 
