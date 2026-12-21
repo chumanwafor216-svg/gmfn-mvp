@@ -25,9 +25,9 @@ const expectedSourceActions = {
   PrimaryButton: 7,
   SecondaryButton: 8,
   SubtleButton: 3,
-  StableButton: 12,
+  StableButton: 11,
   StableCtaLink: 3,
-  total: 33,
+  total: 32,
 };
 const expectedNativeFieldCount = 9;
 const expectedFileInputActionRoots = 2;
@@ -203,7 +203,6 @@ for (const action of actions) {
 
 const expectedActionOrder = [
   "vault-control.panel.${panel}.toggle",
-  "vault-control.hub.tools",
   "vault-control.hub.load-pipeline-credit",
   "vault-control.hub.${row.key}",
   "vault-control.hub.browse-recorded-lessons",

@@ -1,3 +1,11 @@
+## 2026-12-21 - Vault mobile simplification (validated release candidate)
+
+- Reviewed the supplied screen recording and corrected the actual problem: the compact Vault menu had been stacked above the old lesson-management panels, producing duplicate Tools/navigation surfaces and an unnecessarily long mobile page.
+- On compact screens, the Vault menu is now the single entry point. Selecting a row closes other Vault panels and reveals only the selected existing panel; lesson-management labels, closed panels, creator gifts, long row descriptions, and duplicate card-level Tools are hidden until needed.
+- Reused the existing Vault state, editor, Pipeline Credit, account, welcome, teaching, creator-gift, and access-link flows. No backend, route, permission, payment, or public Shop behavior changed.
+- Focused Vault audits, access integrity, private-Vault visual language, `git diff --check`, and the production frontend build pass. Physical phone acceptance remains outstanding.
+- Deployment is pending for runtime commit and workflow evidence; do not treat this entry as live until the exact SHA is recorded below.
+
 ## 2026-12-21 - Vault reference-image correction (deployed)
 
 - The supplied screenshots are reference material for structure, density, and interaction—not instructions to add a new photo hero to the owner control page.
