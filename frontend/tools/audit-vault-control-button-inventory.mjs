@@ -25,9 +25,9 @@ const expectedSourceActions = {
   PrimaryButton: 7,
   SecondaryButton: 8,
   SubtleButton: 3,
-  StableButton: 8,
-  StableCtaLink: 2,
-  total: 28,
+  StableButton: 12,
+  StableCtaLink: 3,
+  total: 33,
 };
 const expectedNativeFieldCount = 9;
 const expectedFileInputActionRoots = 2;
@@ -203,6 +203,9 @@ for (const action of actions) {
 
 const expectedActionOrder = [
   "vault-control.panel.${panel}.toggle",
+  "vault-control.hub.tools",
+  "vault-control.hub.load-pipeline-credit",
+  "vault-control.hub.${row.key}",
   "vault-control.hub.browse-recorded-lessons",
   "vault-control.hub.arrange-live-teaching",
   "vault-control.hub.teaching-sessions",
@@ -218,6 +221,8 @@ const expectedActionOrder = [
   "vault-control.copy-payment-details",
   "vault-control.check-payment-status",
   "vault-control.block-slot.${slotNumber}.select",
+  "vault-control.block-slot.arrange-session",
+  "vault-control.block-slot.record-lesson",
   "vault-control.selected-block.locked",
   "vault-control.selected-block.edit",
   "vault-control.selected-block.delete",

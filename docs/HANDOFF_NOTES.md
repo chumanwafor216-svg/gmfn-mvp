@@ -1,3 +1,12 @@
+## 2026-12-21 - Vault owner compact control pattern (validated release candidate)
+
+- Refitted the first visible owner surface of `/app/vault-control` to the supplied compact GSN pattern: `Vault Lessons`, `My Vault (Owner)`, Pipeline Credit, Vault welcome, five video positions, Live & Seminars, Mentorship, account, creator gifts, and access/sharing rows.
+- Reused the existing account, welcome, teaching, creator-gift, link, Pipeline Credit, and lesson-editor flows. The `My five videos` row opens the existing five-position panel; active rows open the existing editor, while empty and locked states remain truthful.
+- Added an honest `Seminar option` card with `Arrange external session` and `Record lesson`. The screen does not claim native live streaming or a human mentor directory; both continue to use the existing external-session and GSN-guidance boundaries.
+- Updated `frontend/src/pages/VaultControlPage.tsx` and the existing `frontend/tools/audit-vault-control-button-inventory.mjs` baseline. No backend, schema, permission, payment, or route contract changed.
+- Focused Vault Control button inventory, Vault access integrity, Private Vault visual-language, repository preflight, `git diff --check`, and the frontend production build pass. Broad mobile visual rendering remains unverified because no local server was listening on `127.0.0.1:5180`; physical phone acceptance remains outstanding.
+- Deployment status at handoff edit time: runtime commit and Render verification are pending; do not treat this entry as live until the exact SHA and workflow are recorded below.
+
 ## 2026-12-21 - Vault learning hub pattern (deployed)
 
 - Replaced the first visible owner surface of `/app/vault-control` with the supplied GSN Vault learning-hub pattern: GSN/Vault hero, production-and-teaching photograph, `Showcase • Demonstrate • Learn • Be Mentored` line, five learning categories, Recorded Lessons card, Live Teaching card, teaching-session row, mentor-guidance row, and one primary create/teach/publish action.

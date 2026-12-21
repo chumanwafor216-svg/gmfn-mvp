@@ -1634,8 +1634,12 @@ export default function VaultControlPage() {
 
   function openVaultHubPanel(panel: VaultPanelKey) {
     setOpenVaultPanels((current) => ({ ...current, [panel]: true }));
+    scrollVaultElement(`[data-vault-panel="${panel}"]`);
+  }
+
+  function scrollVaultElement(selector: string) {
     window.setTimeout(() => {
-      document.querySelector(`[data-vault-panel="${panel}"]`)?.scrollIntoView({
+      document.querySelector(selector)?.scrollIntoView({
         behavior: "smooth",
         block: "start",
       });
@@ -2232,11 +2236,151 @@ export default function VaultControlPage() {
     );
   }
 
+  const vaultWelcomeConfigured = Boolean(
+    vaultWelcomeMessage.trim() || vaultStatus?.voice?.voice_attachment_id
+  );
+  const vaultOwnerRows = [
+    {
+      key: "pipeline-credit",
+      icon: "finance-wallet-card",
+      title: "My Pipeline Credit (PC)",
+      detail: "Your Vault and learning balance",
+      status: `${customerPipelineCreditBalance} PC`,
+      actionLabel: "Load PC",
+    },
+    {
+      key: "welcome",
+      icon: "audio-speaker",
+      title: "Vault welcome",
+      detail: "Write or record your protected welcome",
+      status: vaultWelcomeConfigured ? "Ready" : "Not set",
+      actionLabel: "Open",
+    },
+    {
+      key: "lessons",
+      icon: "media-video",
+      title: "My five videos",
+      detail: "Create and manage your recorded lessons",
+      status: `${confirmedVaultSlots}/${VAULT_SLOT_LIMIT} active`,
+      actionLabel: "Open",
+    },
+    {
+      key: "teaching",
+      icon: "spotlight-megaphone",
+      title: "Live & Seminars",
+      detail: "Arrange an external teaching session",
+      status: "External sessions",
+      actionLabel: "Open",
+    },
+    {
+      key: "mentorship",
+      icon: "join-person-plus",
+      title: "Mentorship",
+      detail: "Use GSN guidance while human mentoring is not connected",
+      status: "GSN guidance",
+      actionLabel: "Learn more",
+    },
+    {
+      key: "account",
+      icon: "identity-card",
+      title: "My profile & account",
+      detail: "PC balance, transactions and account surfaces",
+      status: "Open",
+      actionLabel: "Open",
+    },
+    {
+      key: "gifts",
+      icon: "records-folder",
+      title: "Creator gifts",
+      detail: "Practice gifts and appreciation records",
+      status: "Open",
+      actionLabel: "Open",
+    },
+    {
+      key: "sharing",
+      icon: "vault-safe",
+      title: "Access & sharing",
+      detail: "Control private Vault links and expiry",
+      status: "Open",
+      actionLabel: "Open",
+    },
+  ];
+
   return (
     <div style={vaultPageShell(isCompact)}>
       {notice ? <div style={noticeCard(notice.tone)}>{notice.text}</div> : null}
 
-      <section data-vault-hub="true" style={{ ...pageCard("linear-gradient(180deg, #F8FBFF 0%, #FFFFFF 100%)"), padding: 0, overflow: "hidden", border: "1px solid rgba(23,58,92,0.14)", order: 0 }}>
+      <section data-vault-hub="true" style={{ ...vaultLightPanel(), order: 0, padding: isCompact ? 14 : 18 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ color: gmfnBrand.colors.ink, fontSize: isCompact ? 23 : 28, lineHeight: 1.05, fontWeight: 950 }}>Vault Lessons</div>
+            <div style={{ marginTop: 4, color: gmfnBrand.colors.inkSoft, fontSize: 12, fontWeight: 760 }}>My Vault (Owner)</div>
+          </div>
+          <StableButton
+            kind="soft"
+            onClick={() => showNotice("info", "Choose a Vault row below to manage content, teaching sessions, account settings or access links.")}
+            debugId="vault-control.hub.tools"
+            style={{ minHeight: 40, paddingInline: 14, border: "1px solid rgba(12,79,168,0.18)", whiteSpace: "nowrap" }}
+          >
+            Tools <span aria-hidden="true">⌄</span>
+          </StableButton>
+        </div>
+        <div style={{ marginTop: 5, color: gmfnBrand.colors.inkSoft, fontSize: 13, lineHeight: 1.35 }}>Manage your learning content, external sessions and access.</div>
+        <div style={{ marginTop: 14, display: "grid", gap: 7 }}>
+          {vaultOwnerRows.map((row) => (
+            <div
+              key={row.key}
+              style={{
+                minHeight: isCompact ? 66 : 72,
+                display: "grid",
+                gridTemplateColumns: "34px minmax(0,1fr) auto",
+                alignItems: "center",
+                gap: 10,
+                padding: "9px 10px",
+                borderRadius: 15,
+                border: "1px solid rgba(23,58,92,0.13)",
+                background: "linear-gradient(180deg, #FFFFFF 0%, #F6FAFE 100%)",
+              }}
+            >
+              <GsnRealisticIcon name={row.icon as any} size={29} label={row.title} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ color: gmfnBrand.colors.ink, fontSize: 14, lineHeight: 1.15, fontWeight: 900 }}>{row.title}</div>
+                <div style={{ marginTop: 3, color: gmfnBrand.colors.inkSoft, fontSize: 11, lineHeight: 1.25, fontWeight: 700 }}>{row.detail}</div>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 7, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                <span style={{ ...badge(row.key === "lessons" ? confirmedVaultSlots > 0 : row.key === "welcome" ? vaultWelcomeConfigured : true), whiteSpace: "nowrap" }}>{row.status}</span>
+                {row.key === "pipeline-credit" ? (
+                  <StableCtaLink to="/app/finance" kind="secondary" debugId="vault-control.hub.load-pipeline-credit" style={{ minHeight: 38, paddingInline: 11 }}>
+                    {row.actionLabel}
+                  </StableCtaLink>
+                ) : (
+                  <StableButton
+                    kind="secondary"
+                    onClick={() => {
+                      if (row.key === "welcome") openVaultHubPanel("welcome");
+                      if (row.key === "lessons") openVaultHubPanel("blocks");
+                      if (row.key === "teaching") openVaultHubPanel("teaching");
+                      if (row.key === "mentorship") showNotice("info", "GSN Mentor guidance is available through the existing assistant. A separate human mentor directory is not connected yet.");
+                      if (row.key === "account") openVaultHubPanel("account");
+                      if (row.key === "gifts") scrollVaultElement("[data-vault-creator-gifts]");
+                      if (row.key === "sharing") openVaultHubPanel("link");
+                    }}
+                    debugId={`vault-control.hub.${row.key}`}
+                    style={{ minHeight: 38, paddingInline: 11, whiteSpace: "nowrap" }}
+                  >
+                    {row.actionLabel}
+                  </StableButton>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{ marginTop: 10, ...helperText() }}>
+          Vault lessons and access links remain protected. Teaching sessions use the existing external-session workflow; this screen does not claim native live streaming or a separate mentor marketplace.
+        </div>
+      </section>
+
+      <section data-vault-hub-legacy="true" style={{ display: "none", ...pageCard("linear-gradient(180deg, #F8FBFF 0%, #FFFFFF 100%)"), padding: 0, overflow: "hidden", border: "1px solid rgba(23,58,92,0.14)", order: 0 }}>
         <div style={{ padding: isCompact ? "16px 16px 12px" : "20px 24px 14px", display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ color: gmfnBrand.colors.inkSoft, fontSize: 12, fontWeight: 850 }}>GSN</div>
@@ -2333,9 +2477,11 @@ export default function VaultControlPage() {
 
       <div data-vault-workspace-group="lesson-management" style={{ ...sectionLabel(), color: gmfnBrand.colors.ink, order: 1 }}>Lesson management</div>
 
-      <CreatorGiftAccountCard />
+      <div data-vault-creator-gifts="true">
+        <CreatorGiftAccountCard />
+      </div>
 
-      <section data-vault-account-shortcut="true" data-vault-workspace-group="account" style={{ ...vaultLightPanel(), order: 1 }}>
+      <section data-vault-panel="account" data-vault-account-shortcut="true" data-vault-workspace-group="account" style={{ ...vaultLightPanel(), order: 1 }}>
         {panelHeader("account", 0, "View my account", "Pipeline Credits, transactions and creator earnings")}
         {openVaultPanels.account ? <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
           <div style={{ ...helperText(), maxWidth: 720 }}>
@@ -2371,7 +2517,7 @@ export default function VaultControlPage() {
         </div> : null}
       </section>
 
-      <section data-vault-merchant-introduction="true" data-vault-workspace-group="welcome" style={{ ...vaultLightPanel(), order: 1 }}>
+      <section data-vault-panel="welcome" data-vault-merchant-introduction="true" data-vault-workspace-group="welcome" style={{ ...vaultLightPanel(), order: 1 }}>
         {panelHeader("welcome", 0, "Vault welcome", "Write or record the protected Vault welcome")}
         {openVaultPanels.welcome ? <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
           <div style={{ ...helperText(), maxWidth: 720 }}>
@@ -2695,22 +2841,33 @@ export default function VaultControlPage() {
               {pipelinePilotWaived ? "No Vault position is open yet. Start the free pilot above." : "No Vault position is open yet. Review the credit cost above to continue."}
             </div>
           ) : null}
-          <div style={{ marginTop: 14, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
+          <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
             {vaultInnerSlots.map((item, index) => {
               const slotNumber = index + 1;
               const selected = selectedSlot === slotNumber;
               const active = activeVaultSlotNumbers.has(slotNumber);
+              const lessonLabel = firstTruthy(item?.name, `Lesson ${slotNumber}`);
               return (
                 <StableButton
                   key={slotNumber}
                   kind={selected ? "primary" : "secondary"}
                   onClick={() => {
                     setSelectedSlot(slotNumber);
-                    if (!active) showNotice("info", `Position #${slotNumber} is locked. Use Pipeline Credits to activate it before adding content.`);
+                    if (!active) {
+                      showNotice("info", `Position #${slotNumber} is locked. Use Pipeline Credits to activate it before adding content.`);
+                      return;
+                    }
+                    openLessonEditorForPosition(slotNumber);
                   }}
                   style={{
                     ...slotChoiceButton(selected),
-                    minHeight: 96,
+                    minHeight: 64,
+                    display: "grid",
+                    gridTemplateColumns: "minmax(0,1fr) auto",
+                    alignItems: "center",
+                    gap: 12,
+                    textAlign: "left",
+                    padding: "10px 12px",
                     opacity: active ? 1 : 0.82,
                     border: selected
                       ? "1px solid rgba(8,48,110,0.46)"
@@ -2718,13 +2875,44 @@ export default function VaultControlPage() {
                         ? "1px solid rgba(12,79,168,0.22)"
                         : "1px solid rgba(9,27,46,0.12)",
                   }}
-                  debugId={`vault-control.block-slot.${slotNumber}.select`}
-                >
-                  <span>Position #{slotNumber}</span>
-                  <span style={{ fontSize: 12, fontWeight: 900, opacity: 0.9 }}>{!active ? "Locked" : item ? "Private content" : "Empty"}</span>
+                    debugId={`vault-control.block-slot.${slotNumber}.select`}
+                  >
+                  <span style={{ display: "grid", gap: 3 }}>
+                    <span style={{ fontSize: 15, fontWeight: 950 }}>Position {slotNumber}</span>
+                    <span style={{ fontSize: 12, fontWeight: 800, opacity: 0.9 }}>{!active ? "Locked" : item ? `Active · ${lessonLabel}` : "Empty"}</span>
+                  </span>
+                  <span style={{ fontSize: 12, fontWeight: 900, opacity: 0.9, whiteSpace: "nowrap" }}>{!active ? "Locked" : item ? "Edit lesson" : "Add lesson"}</span>
                 </StableButton>
               );
             })}
+          </div>
+          <div style={{ marginTop: 14, ...vaultDisciplineCard(), background: "linear-gradient(145deg, #EEF6FF 0%, #FFFFFF 100%)" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+              <div>
+                <div style={{ color: gmfnBrand.colors.ink, fontSize: 17, fontWeight: 950 }}>Seminar option</div>
+                <div style={{ marginTop: 4, ...helperText() }}>Use any active video position for a recorded seminar, or arrange an external teaching session.</div>
+              </div>
+              <GsnRealisticIcon name="media-video" size={32} label="Seminar option" />
+            </div>
+            <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: isCompact ? "1fr" : "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+              <StableButton
+                kind="secondary"
+                onClick={() => openVaultHubPanel("teaching")}
+                debugId="vault-control.block-slot.arrange-session"
+                style={{ minHeight: 44 }}
+              >
+                Arrange external session
+              </StableButton>
+              <StableButton
+                kind="primary"
+                onClick={() => openLessonEditorForPosition(selectedSlot)}
+                disabled={vaultFeatureOff || creatingPayment || spendingPipelineCredits}
+                debugId="vault-control.block-slot.record-lesson"
+                style={{ minHeight: 44 }}
+              >
+                Record lesson
+              </StableButton>
+            </div>
           </div>
         </div>
 
@@ -2808,6 +2996,7 @@ export default function VaultControlPage() {
       </section>
 
       <section
+        data-vault-panel="link"
         data-vault-link-panel="true"
         style={{ ...vaultLightPanel(), order: vaultPhonePanelOrder("link") }}
       >
