@@ -10554,4 +10554,7 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
   of repeating inside every private product card. Public Shop Vault copy now names the visitor area
   `On-demand lessons & live sessions` and keeps public previews separate from protected content.
 - Focused Vault audits, repository engineering preflight, `git diff --check`, and the production
-  frontend build pass. This batch has not yet been committed, pushed, promoted, or deployed.
+  frontend build pass. Commit `868e83ff52e70922b2d1bd0539d8221fd6dfd367` was pushed to the release
+  branch, promoted to `main`, and deployed through Render workflow `50890553705`; the workflow's
+  public frontend verification passed. No backend deploy was requested or needed for this frontend
+  surface-only batch.
