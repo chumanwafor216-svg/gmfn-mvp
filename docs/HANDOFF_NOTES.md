@@ -1,9 +1,10 @@
-## 2026-12-21 - Vault reference-image correction
+## 2026-12-21 - Vault reference-image correction (deployed)
 
 - The supplied screenshots are reference material for structure, density, and interaction—not instructions to add a new photo hero to the owner control page.
 - Removed the photo import and photo-rendering elements from `frontend/src/pages/VaultControlPage.tsx`. The visible `/app/vault-control` surface remains the compact owner menu and existing lesson panels; no backend, route, permission, payment, or public Shop behavior changed.
 - The existing public Shop/Vault gallery asset remains unchanged because it belongs to the separately approved visitor-facing gallery surface, not the compact owner control pattern.
-- Focused Vault audits and the production build must pass before this correction is promoted. Physical phone acceptance remains outstanding.
+- Focused Vault audits and the production build pass. Corrective runtime commit `22b86a7e641ad3909f5ff4e8aad0c191045bf943` was promoted unchanged to `main` and deployed through workflow `50882097662`; public frontend build and shell-cache verification passed, and API deployment was skipped.
+- Physical phone acceptance remains outstanding.
 
 ## 2026-12-21 - Vault owner compact control pattern (deployed)
 
