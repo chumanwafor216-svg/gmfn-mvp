@@ -30,10 +30,10 @@ const shopDiaryVisualSmokeSource = readFileSync(
 const findings = [];
 
 const expectedPageSourceActions = {
-  PrimaryButton: 14,
+  PrimaryButton: 13,
   SecondaryButton: 36,
-  StableCtaLink: 10,
-  total: 60,
+  StableCtaLink: 12,
+  total: 61,
 };
 const expectedExistingWorkflowPlusShortcuts = 4;
 const expectedNativeFieldCount = 3;
@@ -228,7 +228,9 @@ const expectedActionOrder = [
   "shop-gallery.spotlight-product.share",
   "shop-gallery.spotlight-product.similar",
   "shop-gallery.vault.owner-shortcut",
+  "shop-gallery.create-first-vault-lesson",
   "shop-gallery.open-vault-preview",
+  "shop-gallery.visitor.view-shop",
   "shop-gallery.copy-vault-request-link",
   "shop-gallery.reconnect-owner-shop",
   "shop-gallery.sign-in-reconnect-shop",
@@ -427,7 +429,7 @@ assertNotContains(
 );
 
 assertContains(
-  /const GALLERY_STANDARD_SLOTS_TOTAL = 12;[\s\S]*?const GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT = 6;[\s\S]*?filteredProducts\.slice\(0, GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT\)[\s\S]*?const nextEmptyProductSlot = useMemo\([\s\S]*?const ownerEmptyProductSlots =/,
+  /const GALLERY_STANDARD_SLOTS_TOTAL = 12;[\s\S]*?const GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT = 6;[\s\S]*?categoryFilteredProducts\.slice\(0, GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT\)[\s\S]*?const nextEmptyProductSlot = useMemo\([\s\S]*?const ownerEmptyProductSlots =/,
   "Public Shop must keep twelve slots, six initially visible products, and the progressive owner slot contract."
 );
 
@@ -464,7 +466,7 @@ assertFileContains(
 );
 
 assertContains(
-  /const hiddenProductCount =[\s\S]*?Math\.max\(0, filteredProducts\.length - GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT\)[\s\S]*?const hiddenShelfEntryCount =[\s\S]*?hiddenProductCount[\s\S]*?`Show \$\{hiddenShelfEntryCount\} more`/,
+  /const hiddenProductCount =[\s\S]*?Math\.max\(0, categoryFilteredProducts\.length - GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT\)[\s\S]*?const hiddenShelfEntryCount =[\s\S]*?hiddenProductCount[\s\S]*?`Show \$\{hiddenShelfEntryCount\} more`/,
   "Show more must count hidden real products without exposing stale slot wording."
 );
 

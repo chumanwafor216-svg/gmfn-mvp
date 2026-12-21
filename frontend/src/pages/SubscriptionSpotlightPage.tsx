@@ -17,6 +17,9 @@ import {
   getMe,
   getMyIdentityRisk,
   getSelectedClanId,
+  getPipelineCreditServiceCatalogue,
+  createPipelineCreditServiceQuote,
+  spendPipelineCreditServiceQuote,
   listMyCommunityDomains,
   safeCopy,
   uploadMarketplaceImageFile,
@@ -92,6 +95,11 @@ type ShopRecord = {
   description?: string | null;
   image_url?: string | null;
   marketplace_name?: string | null;
+  subscription?: {
+    status?: string;
+    discoverable?: boolean;
+    expires_at?: string | null;
+  };
 };
 
 type BroadcastRecord = {
@@ -515,6 +523,9 @@ export default function SubscriptionSpotlightPage() {
   const [expectedPayments, setExpectedPayments] = useState<ExpectedPaymentRecord[]>([]);
   const [spotlights, setSpotlights] = useState<BroadcastRecord[]>([]);
   const [spotlightStatus, setSpotlightStatus] = useState<SpotlightStatusRecord | null>(null);
+  const [pipelineCreditCatalogue, setPipelineCreditCatalogue] = useState<any>(null);
+  const [spotlightCreditQuote, setSpotlightCreditQuote] = useState<any>(null);
+  const [spotlightCreditBusy, setSpotlightCreditBusy] = useState(false);
   const [communityDomainPolicyPayload, setCommunityDomainPolicyPayload] = useState<any>(null);
   const [createdInstruction, setCreatedInstruction] = useState<ExpectedPaymentRecord | null>(null);
   const [selectedCredits, setSelectedCredits] = useState(1);
@@ -610,17 +621,19 @@ export default function SubscriptionSpotlightPage() {
       setCommunityDomainPolicyPayload(null);
     }
     try {
-      const [meRes, riskRes, instructionConfigRes, domainsRes] = await Promise.all([
+      const [meRes, riskRes, instructionConfigRes, domainsRes, pipelineCreditCatalogueRes] = await Promise.all([
         getMe().catch(() => null),
         getMyIdentityRisk().catch(() => null),
         apiJson<any>("/api/payment-instructions/my").catch(() => null),
         listMyCommunityDomains().catch(() => null),
+        getPipelineCreditServiceCatalogue().catch(() => null),
       ]);
       if (!canApplyLoad(loadSeq)) return;
       setMe(meRes || null);
       setCommunityDomainPolicyPayload(domainsRes || null);
       setSettlement((instructionConfigRes?.settlement || null) as SettlementRecord | null);
       setSpotlightConfig((instructionConfigRes?.spotlight_config || null) as SpotlightConfigRecord | null);
+      setPipelineCreditCatalogue(pipelineCreditCatalogueRes || null);
 
       const continuity = (riskRes as any)?.continuity || {};
       const status = safeStr(continuity?.status).toLowerCase();
@@ -735,6 +748,9 @@ export default function SubscriptionSpotlightPage() {
     Number.isFinite(statusReadyCredits) && statusReadyCredits >= 0
       ? statusReadyCredits
       : Math.max(0, confirmedCreditCount - activePaidSpotlights.length);
+  const spotlightCreditService = (pipelineCreditCatalogue?.services || []).find(
+    (item: any) => item?.service_code === "spotlight.credit"
+  );
   const selectedAmount = spotlightCreditAmount(selectedCredits);
   const selectedLabel = formatMoney(selectedAmount, "GBP");
   const currentQuoteKey = quoteKey(selectedCredits);
@@ -906,6 +922,52 @@ export default function SubscriptionSpotlightPage() {
       showNotice("error", safeStr(err?.message) || "Subscription Spotlight payment code could not be generated.");
     } finally {
       if (mountedRef.current) setCreatingInstruction(false);
+    }
+  }
+
+  async function activateSpotlightPipelineCredit() {
+    if (!shop?.id) {
+      showNotice("error", "Shop record is not ready. Open Shop Control first if the shop has not been created.");
+      return;
+    }
+    if (!spotlightCreditService?.configured || !spotlightCreditService?.connected) {
+      showNotice("error", "Pipeline Credit Spotlight pricing is not configured by the GSN operator yet.");
+      return;
+    }
+    setSpotlightCreditBusy(true);
+    try {
+      if (!spotlightCreditQuote) {
+        const result = await createPipelineCreditServiceQuote({
+          service_code: "spotlight.credit",
+          quantity: 1,
+          context: {
+            shop_id: Number(shop.id),
+            clan_id: Number(shop.clan_id || selectedClanId || 0),
+          },
+          idempotency_key: `spotlight-credit-quote-${shop.id}-${Date.now()}`,
+        });
+        const quote = result?.quote;
+        if (!quote) throw new Error("The Spotlight Pipeline Credit quote was not returned.");
+        if (!quote.has_sufficient_balance) {
+          showNotice("error", "You do not have enough Pipeline Credit. Recharge your balance, then return here to activate Spotlight.");
+          return;
+        }
+        setSpotlightCreditQuote(quote);
+        showNotice("success", "Spotlight is ready for confirmation. Confirm the 1 PC deduction below.");
+        return;
+      }
+
+      await spendPipelineCreditServiceQuote({
+        quote_key: String(spotlightCreditQuote.quote_key),
+        idempotency_key: `spotlight-credit-spend-${shop.id}-${spotlightCreditQuote.quote_key}`,
+      });
+      setSpotlightCreditQuote(null);
+      await loadPage(true);
+      showNotice("success", "Spotlight credit activated successfully. Add your media and publish the promotion.");
+    } catch (err: any) {
+      showNotice("error", safeStr(err?.message) || "Spotlight Pipeline Credit activation could not be completed.");
+    } finally {
+      setSpotlightCreditBusy(false);
     }
   }
 
@@ -1349,6 +1411,50 @@ export default function SubscriptionSpotlightPage() {
               <div style={{ marginTop: 6, color: gmfnBrand.colors.ink, fontWeight: 900, lineHeight: 1.45 }}>
                 1 to 5 promotions cost GBP 1 each. Six promotions cost GBP 5.
               </div>
+            </div>
+            <div style={{ marginTop: 14, ...brandInnerCard("linear-gradient(180deg, #EEF8F2 0%, #FFFFFF 100%)"), border: "1px solid rgba(28, 126, 76, 0.20)" }}>
+              <div style={{ ...brandSectionLabel(), color: "#17633D" }}>
+                {labelWithIcon("wallet", "Use Pipeline Credit (pilot)")}
+              </div>
+              <div style={{ marginTop: 7, color: gmfnBrand.colors.ink, fontWeight: 850, lineHeight: 1.45 }}>
+                Use 1 Pipeline Credit to activate one existing paid Spotlight credit. GSN shows the quote first and deducts PC only after you confirm.
+              </div>
+              {!spotlightCreditService?.configured || !spotlightCreditService?.connected ? (
+                <div style={{ marginTop: 10, ...brandHelperText(), color: "#8A5A00", fontWeight: 800 }}>
+                  Pipeline Credit Spotlight pricing is not configured yet. The bank-payment option remains separate below.
+                </div>
+              ) : spotlightCreditQuote ? (
+                <>
+                  <div style={{ marginTop: 10, ...brandHelperText(), color: "#17633D", fontWeight: 850 }}>
+                    Review: 1 PC now; balance after activation: {spotlightCreditQuote.resulting_balance ?? spotlightCreditQuote.balance_after ?? "shown in quote"} PC.
+                  </div>
+                  <PrimaryButton
+                    type="button"
+                    onClick={() => void activateSpotlightPipelineCredit()}
+                    disabled={spotlightCreditBusy}
+                    busy={spotlightCreditBusy}
+                    busyLabel="Activating Spotlight..."
+                    stableHeight={52}
+                    debugId="subscription-spotlight.confirm-pipeline-credit"
+                    style={{ ...brandActionButton("primary", spotlightCreditBusy), marginTop: 12, minHeight: 52, width: "100%" }}
+                  >
+                    {spotlightCreditBusy ? "Activating Spotlight..." : "Confirm and activate Spotlight"}
+                  </PrimaryButton>
+                </>
+              ) : (
+                <SecondaryButton
+                  type="button"
+                  onClick={() => void activateSpotlightPipelineCredit()}
+                  disabled={spotlightCreditBusy}
+                  busy={spotlightCreditBusy}
+                  busyLabel="Checking Pipeline Credit..."
+                  stableHeight={52}
+                  debugId="subscription-spotlight.review-pipeline-credit"
+                  style={{ ...brandActionButton("secondary", spotlightCreditBusy), marginTop: 12, minHeight: 52, width: "100%" }}
+                >
+                  {spotlightCreditBusy ? "Checking Pipeline Credit..." : "Review 1 PC activation"}
+                </SecondaryButton>
+              )}
             </div>
             <div role="radiogroup" aria-label="Spotlight credits" style={{ marginTop: 14, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
               {[1, 2, 3, 4, 5, 6].map((credit) => {

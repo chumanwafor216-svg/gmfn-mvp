@@ -78,6 +78,17 @@ from app.services.storage_retention_service import (
     storage_pricing_for_service,
     validate_storage_context,
 )
+from app.services.shop_subscription_service import (
+    SHOP_SUBSCRIPTION_FEATURE_CODE,
+    SHOP_SUBSCRIPTION_PLAN_CODE,
+    SHOP_SUBSCRIPTION_SERVICE_CODE,
+    ensure_shop_onboarding_grant,
+    shop_low_balance_threshold,
+    shop_subscription_pilot_enabled,
+    shop_subscription_status,
+    spotlight_credit_pilot_enabled,
+)
+from app.services.notification_service import ensure_notification
 
 
 CREDIT_QUANT = Decimal("0.01")
@@ -113,6 +124,20 @@ SERVICE_DEFINITIONS: dict[str, dict[str, Any]] = {
         "unit_label": "reach unit",
         "duration_days": 1,
         "max_quantity": 100,
+        "connected": True,
+    },
+    SHOP_SUBSCRIPTION_SERVICE_CODE: {
+        "label": "Public shop subscription",
+        "unit_label": "30-day shop subscription",
+        "duration_days": 30,
+        "max_quantity": 1,
+        "connected": True,
+    },
+    "spotlight.credit": {
+        "label": "Spotlight campaign credit",
+        "unit_label": "campaign credit",
+        "duration_days": 1,
+        "max_quantity": 1,
         "connected": True,
     },
     "shop.extra_space": {
@@ -185,6 +210,14 @@ ENTITLEMENT_SERVICE_DEFINITIONS: dict[str, dict[str, Any]] = {
         "feature_code": "community_meeting_pack",
         "plan_code": "pipeline_credit_meeting_pack_period",
     },
+    SHOP_SUBSCRIPTION_SERVICE_CODE: {
+        "feature_code": SHOP_SUBSCRIPTION_FEATURE_CODE,
+        "plan_code": SHOP_SUBSCRIPTION_PLAN_CODE,
+    },
+    "spotlight.credit": {
+        "feature_code": "spotlight_priority",
+        "plan_code": "pipeline_credit_spotlight_campaign_credit",
+    },
 }
 
 
@@ -239,6 +272,38 @@ def _configured_service_market(service: Optional[PipelineCreditServiceVersion]) 
     except (TypeError, ValueError):
         terms = {}
     return _credit_market(terms.get("credit_market") if isinstance(terms, dict) else None)
+
+
+def _service_pilot_waived(
+    service: Optional[PipelineCreditServiceVersion],
+    *,
+    commercial_status: str,
+    scoped_vault_pilot: bool = False,
+) -> bool:
+    if scoped_vault_pilot:
+        return True
+    if commercial_status != "pilot":
+        return False
+    if service is None:
+        return True
+    try:
+        terms = json.loads(service.terms_json or "{}")
+    except (TypeError, ValueError):
+        terms = {}
+    return not (
+        isinstance(terms, dict)
+        and _clean(terms.get("pilot_charge_mode")).lower() == "credit_debit"
+    )
+
+
+def _service_internal_credit_only(service: Optional[PipelineCreditServiceVersion]) -> bool:
+    if service is None:
+        return False
+    try:
+        terms = json.loads(service.terms_json or "{}")
+    except (TypeError, ValueError):
+        terms = {}
+    return bool(isinstance(terms, dict) and terms.get("internal_credit_only") is True)
 
 
 def _aware(value: datetime) -> datetime:
@@ -583,6 +648,82 @@ def ensure_scoped_vault_pilot_service(
     return True
 
 
+def ensure_shop_subscription_pilot_service(
+    db: Session,
+    *,
+    actor_user_id: int,
+) -> bool:
+    if not shop_subscription_pilot_enabled():
+        return False
+    if active_service_version(db, service_code=SHOP_SUBSCRIPTION_SERVICE_CODE, region_code="global"):
+        return False
+    row = PipelineCreditServiceVersion(
+        service_code=SHOP_SUBSCRIPTION_SERVICE_CODE,
+        service_label=SERVICE_DEFINITIONS[SHOP_SUBSCRIPTION_SERVICE_CODE]["label"],
+        region_code="global",
+        version=1,
+        pricing_mode="fixed_credits",
+        credit_cost=Decimal("10.00"),
+        cash_reference_amount=None,
+        cash_reference_currency=None,
+        duration_days=30,
+        unit_label=SERVICE_DEFINITIONS[SHOP_SUBSCRIPTION_SERVICE_CODE]["unit_label"],
+        status="active",
+        terms_json=_json(
+            {
+                "operator_configured": True,
+                "pilot_only": True,
+                "pilot_charge_mode": "credit_debit",
+                "internal_credit_only": True,
+                "credit_market": "global",
+            }
+        ),
+        created_by_user_id=int(actor_user_id),
+        created_at=_now(),
+    )
+    db.add(row)
+    db.commit()
+    return True
+
+
+def ensure_spotlight_credit_pilot_service(
+    db: Session,
+    *,
+    actor_user_id: int,
+) -> bool:
+    if not spotlight_credit_pilot_enabled():
+        return False
+    if active_service_version(db, service_code="spotlight.credit", region_code="global"):
+        return False
+    row = PipelineCreditServiceVersion(
+        service_code="spotlight.credit",
+        service_label=SERVICE_DEFINITIONS["spotlight.credit"]["label"],
+        region_code="global",
+        version=1,
+        pricing_mode="fixed_credits",
+        credit_cost=Decimal("1.00"),
+        cash_reference_amount=None,
+        cash_reference_currency=None,
+        duration_days=1,
+        unit_label=SERVICE_DEFINITIONS["spotlight.credit"]["unit_label"],
+        status="active",
+        terms_json=_json(
+            {
+                "operator_configured": True,
+                "pilot_only": True,
+                "pilot_charge_mode": "credit_debit",
+                "internal_credit_only": True,
+                "credit_market": "global",
+            }
+        ),
+        created_by_user_id=int(actor_user_id),
+        created_at=_now(),
+    )
+    db.add(row)
+    db.commit()
+    return True
+
+
 def pricing_catalogue(
     db: Session,
     *,
@@ -826,7 +967,11 @@ def set_service_price(
                 "operator_configured": True,
                 "pricing_policy_version": pricing_policy_version,
                 "credit_market": configured_market,
-                **({"storage_pricing": safe_terms} if mode == "storage_byte_retention" else {}),
+                **(
+                    {"storage_pricing": safe_terms}
+                    if mode == "storage_byte_retention"
+                    else safe_terms
+                ),
             }
         ),
         created_by_user_id=int(actor_user_id),
@@ -840,6 +985,8 @@ def set_service_price(
 
 def customer_credit_status(db: Session, *, user_id: int, region_code: str = "global") -> dict[str, Any]:
     region = "global"
+    onboarding_grant = ensure_shop_onboarding_grant(db, user_id=int(user_id))
+    db.commit()
     account = get_pipeline_credit_account(
         db,
         owner_type="user",
@@ -878,6 +1025,11 @@ def customer_credit_status(db: Session, *, user_id: int, region_code: str = "glo
         },
         "entries": [serialize_pipeline_credit_entry(entry) for entry in entries],
         "boundary": CUSTOMER_SERVICE_CREDIT_BOUNDARY,
+        "onboarding_grant": {
+            "granted": bool(onboarding_grant.get("granted")),
+            "amount": f"{Decimal(str(onboarding_grant.get('amount', '0.00'))).quantize(CREDIT_QUANT):.2f}",
+            "entry_id": onboarding_grant.get("entry_id"),
+        },
     }
 
 
@@ -911,6 +1063,8 @@ def _validate_service_context(
                 "version": control_metadata.get("version"),
                 "lifecycle_status": control_metadata.get("lifecycle_status"),
             }
+        if context.get("_pipeline_credit_internal_pilot") is True:
+            safe_context["_pipeline_credit_internal_pilot"] = True
         return safe_context
     if service_code == STORAGE_SERVICE_CODE:
         try:
@@ -1009,12 +1163,12 @@ def _validate_entitlement_service_context(
     clan_id = int(safe_context.get("clan_id") or 0)
     domain_id = int(safe_context.get("community_domain_id") or 0)
 
-    if service_code == "paid_repost.reach":
+    if service_code in {"paid_repost.reach", "spotlight.credit"}:
         if shop_id <= 0:
-            raise PipelineCreditCommerceError("shop_required", "shop_id is required for Paid Repost reach")
+            raise PipelineCreditCommerceError("shop_required", "shop_id is required for this shop promotion service")
         shop = db.get(MarketplaceShop, shop_id)
         if not shop or int(getattr(shop, "owner_user_id", 0) or 0) != int(actor_user_id):
-            raise PipelineCreditCommerceError("shop_owner_required", "Only the shop owner can purchase Paid Repost reach")
+            raise PipelineCreditCommerceError("shop_owner_required", "Only the shop owner can purchase this shop promotion service")
         safe_context["clan_id"] = int(getattr(shop, "clan_id", 0) or 0)
         safe_context["shop_id"] = shop_id
         return safe_context
@@ -1040,6 +1194,16 @@ def _validate_entitlement_service_context(
             raise PipelineCreditCommerceError("community_domain_scope_mismatch", "The Community Domain does not belong to this community")
         safe_context["clan_id"] = domain_clan_id or clan_id
         safe_context["community_domain_id"] = domain_id
+        return safe_context
+
+    if service_code == SHOP_SUBSCRIPTION_SERVICE_CODE:
+        if shop_id <= 0:
+            raise PipelineCreditCommerceError("shop_required", "shop_id is required for a shop subscription")
+        shop = db.get(MarketplaceShop, shop_id)
+        if not shop or int(getattr(shop, "owner_user_id", 0) or 0) != int(actor_user_id):
+            raise PipelineCreditCommerceError("shop_owner_required", "Only the shop owner can activate this shop subscription")
+        safe_context["shop_id"] = shop_id
+        safe_context["clan_id"] = int(getattr(shop, "clan_id", 0) or 0)
         return safe_context
 
     if clan_id <= 0:
@@ -1084,6 +1248,24 @@ def _activate_entitlement_service(
         domain.status = "active"
         db.add(domain)
 
+    starts_at = None
+    if order.service_code == SHOP_SUBSCRIPTION_SERVICE_CODE and scope_shop_id is not None:
+        shop = db.get(MarketplaceShop, int(scope_shop_id))
+        if shop is None or int(getattr(shop, "owner_user_id", 0) or 0) != int(actor_user_id):
+            raise PipelineCreditCommerceError("shop_owner_required", "The shop subscription owner could not be verified")
+        previous = shop_subscription_status(db, shop=shop)
+        previous_expiry = previous.get("expires_at")
+        if previous_expiry:
+            try:
+                parsed_expiry = datetime.fromisoformat(str(previous_expiry).replace("Z", "+00:00"))
+                parsed_expiry = _aware(parsed_expiry)
+                if parsed_expiry > _now():
+                    starts_at = parsed_expiry
+            except ValueError:
+                starts_at = None
+        shop.is_active = True
+        db.add(shop)
+
     payment_reference = f"PIPELINE-CREDIT-SPEND-{int(order.id)}"
     entitlement = grant_or_extend_entitlement(
         db,
@@ -1094,6 +1276,7 @@ def _activate_entitlement_service(
         plan_code=definition["plan_code"],
         quantity_total=int(order.quantity),
         duration_days=int(service.duration_days),
+        starts_at=starts_at,
         payment_reference=payment_reference,
         commit=False,
         refresh=False,
@@ -1165,6 +1348,26 @@ def issue_service_quote(
             created_at=_now(),
         )
         db.add(service)
+    if service is None and code == SHOP_SUBSCRIPTION_SERVICE_CODE:
+        ensure_shop_subscription_pilot_service(
+            db,
+            actor_user_id=int(actor_user_id),
+        )
+        service = active_service_version(
+            db,
+            service_code=SHOP_SUBSCRIPTION_SERVICE_CODE,
+            region_code="global",
+        )
+    if service is None and code == "spotlight.credit":
+        ensure_spotlight_credit_pilot_service(
+            db,
+            actor_user_id=int(actor_user_id),
+        )
+        service = active_service_version(
+            db,
+            service_code="spotlight.credit",
+            region_code="global",
+        )
         db.flush()
     if not service:
         raise PipelineCreditCommerceError(
@@ -1185,6 +1388,8 @@ def issue_service_quote(
         "version": control["version"],
         "lifecycle_status": control["lifecycle_status"],
     }
+    if code == "paid_spotlight.day" and _service_internal_credit_only(service):
+        safe_context["_pipeline_credit_internal_pilot"] = True
     safe_context = _validate_service_context(
         db,
         actor_user_id=int(actor_user_id),
@@ -1224,6 +1429,8 @@ def issue_service_quote(
         pricing_region=region,
         currency="PC",
     )
+    if code in {SHOP_SUBSCRIPTION_SERVICE_CODE, "paid_spotlight.day"}:
+        ensure_shop_onboarding_grant(db, user_id=int(actor_user_id))
     unit_cost = Decimal(str(service.credit_cost)).quantize(CREDIT_QUANT)
     total_cost = (unit_cost * safe_quantity).quantize(CREDIT_QUANT)
     if code == STORAGE_SERVICE_CODE:
@@ -1298,7 +1505,11 @@ def quote_out(db: Session, row: PipelineCreditServiceQuote) -> dict[str, Any]:
         except (TypeError, ValueError):
             service_terms = {}
         pilot_only_service = isinstance(service_terms, dict) and service_terms.get("pilot_only") is True
-    pilot_waived = commercial_status == "pilot" or scoped_vault_pilot
+    pilot_waived = _service_pilot_waived(
+        service,
+        commercial_status=commercial_status,
+        scoped_vault_pilot=scoped_vault_pilot,
+    )
     charged_total = Decimal("0.00") if pilot_waived else total
     storage_pricing = context.get("_storage_pricing") if isinstance(context, dict) else None
     return {
@@ -1424,7 +1635,14 @@ def spend_service_quote(
     if int(account.id) != int(quote.account_id):
         raise PipelineCreditCommerceError("account_mismatch", "The quote does not belong to this Pipeline Credit account")
 
-    pilot_waived = quoted_commercial_status == "pilot" or scoped_vault_pilot
+    service = db.get(PipelineCreditServiceVersion, int(quote.service_version_id))
+    if not service:
+        raise PipelineCreditCommerceError("service_version_missing", "The quoted service version is unavailable")
+    pilot_waived = _service_pilot_waived(
+        service,
+        commercial_status=quoted_commercial_status,
+        scoped_vault_pilot=scoped_vault_pilot,
+    )
     charged_credit_cost = Decimal("0.00") if pilot_waived else quote.total_credit_cost
     order = PipelineCreditServiceSpendOrder(
         actor_user_id=int(actor_user_id),
@@ -1444,20 +1662,18 @@ def spend_service_quote(
 
     context = json.loads(quote.context_json or "{}")
     credit_market = _credit_market(context.get("_pipeline_credit_market"))
-    service = db.get(PipelineCreditServiceVersion, int(quote.service_version_id))
-    if not service:
-        raise PipelineCreditCommerceError("service_version_missing", "The quoted service version is unavailable")
     if quote.service_code == "paid_spotlight.day" and not pilot_waived:
-        try:
-            require_spotlight_payment_operations_enabled()
-            require_spotlight_pilot_entitlement(
-                db,
-                user_id=int(actor_user_id),
-                clan_id=int(context.get("clan_id") or 0),
-                funding_classification=str(context.get("funding_classification") or "merchant_paid"),
-            )
-        except SpotlightCommercialAccessError as exc:
-            raise PipelineCreditCommerceError(exc.code, str(exc)) from exc
+        if context.get("_pipeline_credit_internal_pilot") is not True:
+            try:
+                require_spotlight_payment_operations_enabled()
+                require_spotlight_pilot_entitlement(
+                    db,
+                    user_id=int(actor_user_id),
+                    clan_id=int(context.get("clan_id") or 0),
+                    funding_classification=str(context.get("funding_classification") or "merchant_paid"),
+                )
+            except SpotlightCommercialAccessError as exc:
+                raise PipelineCreditCommerceError(exc.code, str(exc)) from exc
     spotlight_booking = None
     if quote.service_code == "paid_spotlight.day":
         try:
@@ -1502,7 +1718,7 @@ def spend_service_quote(
 
     ledger = None
     if not pilot_waived:
-        if quote.service_code != "paid_spotlight.day":
+        if quote.service_code != "paid_spotlight.day" and not _service_internal_credit_only(service):
             require_payment_operations_enabled()
         try:
             ledger = debit_pipeline_credits(
@@ -1529,6 +1745,23 @@ def spend_service_quote(
             raise PipelineCreditCommerceError("insufficient_credits", "You do not have enough Pipeline Credits for this quote") from exc
         except PipelineCreditError as exc:
             raise PipelineCreditCommerceError("credit_debit_failed", str(exc)) from exc
+
+        remaining_balance = pipeline_credit_balance(db, account_id=int(account.id))
+        if remaining_balance <= shop_low_balance_threshold():
+            ensure_notification(
+                db,
+                user_id=int(actor_user_id),
+                kind="pipeline_credit.low_balance",
+                title="Your Pipeline Credit is running low",
+                message=(
+                    f"You have {remaining_balance:.2f} Pipeline Credits left. "
+                    "Recharge before your shop or Spotlight service needs renewal."
+                ),
+                action_url="/app/finance?lane=pipeline-credits",
+                action_label="Recharge Pipeline Credit",
+                commit=False,
+                refresh=False,
+            )
 
     if quote.service_code == "paid_spotlight.day":
         reconcile_spotlight_booking_settlement(

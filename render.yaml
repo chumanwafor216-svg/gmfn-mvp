@@ -30,6 +30,16 @@ services:
         sync: false
       - key: GSN_VAULT_PILOT_OWNER_IDS
         sync: false
+      - key: GSN_SHOP_SUBSCRIPTION_REQUIRED
+        value: "0"
+      - key: GSN_SHOP_SUBSCRIPTION_PILOT_ENABLED
+        value: "0"
+      - key: GSN_SHOP_ONBOARDING_GRANT_PC
+        value: "150.00"
+      - key: GSN_SHOP_LOW_BALANCE_THRESHOLD_PC
+        value: "10.00"
+      - key: GSN_SPOTLIGHT_PC_PILOT_ENABLED
+        value: "0"
       - key: GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED
         value: "0"
       - key: GMFN_RECORDED_INSPECTION_RETENTION_DAYS

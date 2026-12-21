@@ -46,18 +46,18 @@ assertNotContains(
 );
 assertContains(
   "shopGallery",
-  /Vault learning[\s\S]*?Protected learning for authorised participants\./,
-  "Public Shop must retain the Vault learning heading and protected-learning explanation"
+  /signedInOwnsShop \? "MY VAULT" : "VAULT"[\s\S]*?Protected learning for authorised participants\./,
+  "Public Shop must distinguish the owner My Vault heading from the visitor Vault heading"
 );
 assertContains(
   "shopGallery",
-  /Learn, explore and discover something valuable[\s\S]*?Focused production, service and business lessons[\s\S]*?data-vault-information-centre="true"/,
+  /Learn skills you can use[\s\S]*?Practical lessons in making products, offering services and running a business\.[\s\S]*?data-vault-information-centre="true"/,
   "Public Shop must use the approved practical-learning presentation and authoritative information-centre marker"
 );
 assertContains(
   "shopGallery",
-  /debugId="shop-gallery\.open-vault-preview"[\s\S]*?Copy access request/,
-  "Public Shop must retain the public Vault preview and protected access-request controls"
+  /debugId="shop-gallery\.visitor\.view-shop"[\s\S]*?debugId="shop-gallery\.copy-vault-request-link"/,
+  "Public Shop visitors must receive View shop plus the protected access-request control"
 );
 assertContains(
   "shopGallery",

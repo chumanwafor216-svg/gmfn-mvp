@@ -295,15 +295,16 @@ def validate_spotlight_quote_context(
         raise SpotlightCommercialError("invalid_funding_classification", "Unknown Spotlight funding classification")
     if funding != "merchant_paid" and not is_admin:
         raise SpotlightCommercialError("funding_authority_required", "Only a platform administrator can approve non-merchant funding")
-    try:
-        require_spotlight_pilot_entitlement(
-            db,
-            user_id=int(actor_user_id),
-            clan_id=clan_id,
-            funding_classification=funding,
-        )
-    except SpotlightCommercialAccessError as exc:
-        raise SpotlightCommercialError(exc.code, str(exc)) from exc
+    if context.get("_pipeline_credit_internal_pilot") is not True:
+        try:
+            require_spotlight_pilot_entitlement(
+                db,
+                user_id=int(actor_user_id),
+                clan_id=clan_id,
+                funding_classification=funding,
+            )
+        except SpotlightCommercialAccessError as exc:
+            raise SpotlightCommercialError(exc.code, str(exc)) from exc
     service_day = _parse_service_date(context.get("service_date"))
     timezone_name = str(context.get("timezone") or "").strip()
     _zone(timezone_name)
@@ -754,15 +755,16 @@ def reserve_spotlight_booking(
     context: dict[str, Any],
 ) -> SpotlightCommercialBooking:
     require_spotlight_commercial_enabled()
-    try:
-        require_spotlight_pilot_entitlement(
-            db,
-            user_id=int(actor_user_id),
-            clan_id=int(context.get("clan_id") or 0),
-            funding_classification=str(context.get("funding_classification") or "merchant_paid"),
-        )
-    except SpotlightCommercialAccessError as exc:
-        raise SpotlightCommercialError(exc.code, str(exc)) from exc
+    if context.get("_pipeline_credit_internal_pilot") is not True:
+        try:
+            require_spotlight_pilot_entitlement(
+                db,
+                user_id=int(actor_user_id),
+                clan_id=int(context.get("clan_id") or 0),
+                funding_classification=str(context.get("funding_classification") or "merchant_paid"),
+            )
+        except SpotlightCommercialAccessError as exc:
+            raise SpotlightCommercialError(exc.code, str(exc)) from exc
     existing = db.query(SpotlightCommercialBooking).filter(SpotlightCommercialBooking.quote_id == int(quote.id)).one_or_none()
     if existing is not None:
         return existing

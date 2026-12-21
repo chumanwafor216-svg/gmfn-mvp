@@ -33,6 +33,9 @@ import {
   getMyMarketplaceShop,
   getMyIdentityRisk,
   getMyTrustSlipFeatureSummary,
+  getPipelineCreditServiceCatalogue,
+  createPipelineCreditServiceQuote,
+  spendPipelineCreditServiceQuote,
   getSelectedClanId,
   listMyCommunityDomains,
   createVaultShopAccessLink,
@@ -131,6 +134,12 @@ type ShopRecord = {
   shop_product_slots_free?: number | null;
   shop_product_slots_extra?: number | null;
   shop_product_slots_total?: number | null;
+  subscription?: {
+    status?: string;
+    discoverable?: boolean;
+    subscription_required?: boolean;
+    expires_at?: string | null;
+  };
 };
 
 type ProductRecord = {
@@ -3666,6 +3675,9 @@ export default function ShopControlPage() {
     reason: "",
   });
   const [shop, setShop] = useState<ShopRecord | null>(null);
+  const [pipelineCreditCatalogue, setPipelineCreditCatalogue] = useState<any>(null);
+  const [shopSubscriptionQuote, setShopSubscriptionQuote] = useState<any>(null);
+  const [shopSubscriptionBusy, setShopSubscriptionBusy] = useState(false);
   const [products, setProducts] = useState<ProductRecord[]>([]);
   const [spotlights, setSpotlights] = useState<BroadcastRecord[]>([]);
   const [vaultLinks, setVaultLinks] = useState<VaultLinkRecord[]>([]);
@@ -4181,11 +4193,13 @@ export default function ShopControlPage() {
     }
 
     try {
-      const [meRes, riskRes] = await Promise.all([
+      const [meRes, riskRes, pipelineCreditCatalogueRes] = await Promise.all([
         getMe().catch(() => null),
         getMyIdentityRisk().catch(() => null),
+        getPipelineCreditServiceCatalogue().catch(() => null),
       ]);
       setMe(meRes || null);
+      setPipelineCreditCatalogue(pipelineCreditCatalogueRes || null);
       const continuity = (riskRes as any)?.continuity || {};
       const continuityStatus = String(continuity?.status || "").trim().toLowerCase();
       setContinuityReview({
@@ -6764,6 +6778,56 @@ export default function ShopControlPage() {
       showNotice("error", shopControlRequestErrorMessage(err) || "Shop details could not be saved.");
     } finally {
       setSavingShop(false);
+    }
+  }
+
+  async function activateShopSubscription() {
+    if (!shop?.id) {
+      showNotice("error", "Save the shop details first so the subscription can be attached to the correct shop.");
+      return;
+    }
+    const service = (pipelineCreditCatalogue?.services || []).find(
+      (item: any) => item?.service_code === "shop.subscription"
+    );
+    if (!service?.configured || !service?.connected) {
+      showNotice("error", "Shop subscription pricing is not configured by the GSN operator yet.");
+      return;
+    }
+
+    setShopSubscriptionBusy(true);
+    try {
+      if (!shopSubscriptionQuote) {
+        const quoteResponse = await createPipelineCreditServiceQuote({
+          service_code: "shop.subscription",
+          quantity: 1,
+          context: {
+            shop_id: Number(shop.id),
+            clan_id: Number(shop.clan_id || selectedClanId || 0),
+          },
+          idempotency_key: `shop-subscription-quote-${shop.id}-${Date.now()}`,
+        });
+        const nextQuote = quoteResponse?.quote;
+        if (!nextQuote) throw new Error("The shop subscription quote was not returned.");
+        if (!nextQuote.has_sufficient_balance) {
+          showNotice("error", "You do not have enough Pipeline Credit. Recharge your balance, then return here to activate the shop.");
+          return;
+        }
+        setShopSubscriptionQuote(nextQuote);
+        showNotice("success", "The shop activation price is ready. Confirm it below to deduct Pipeline Credit.");
+        return;
+      }
+
+      await spendPipelineCreditServiceQuote({
+        quote_key: String(shopSubscriptionQuote.quote_key),
+        idempotency_key: `shop-subscription-spend-${shop.id}-${shopSubscriptionQuote.quote_key}`,
+      });
+      setShopSubscriptionQuote(null);
+      await loadPage({ background: true, preferredClanId: Number(shop.clan_id || selectedClanId || 0) });
+      showNotice("success", "Shop activated successfully. Customers can now discover it for the paid period shown.");
+    } catch (err: any) {
+      showNotice("error", safeStr(err?.message) || "Shop activation could not be completed.");
+    } finally {
+      setShopSubscriptionBusy(false);
     }
   }
 
@@ -9555,6 +9619,48 @@ export default function ShopControlPage() {
         <div style={{ marginTop: 8, ...helperText(), maxWidth: 680, fontSize: 13.5, lineHeight: 1.45 }}>
           Add the simple details customers need to recognise and contact your shop.
         </div>
+
+        {shop?.id && shop.subscription?.subscription_required && shop.subscription.status !== "active" ? (
+          <section
+            data-shop-subscription="true"
+            style={{
+              marginTop: 14,
+              ...innerCard("linear-gradient(180deg, #FFFDF2 0%, #FFFFFF 100%)"),
+              border: "1px solid rgba(160,109,8,0.24)",
+            }}
+          >
+            <div style={sectionLabel()}>Pipeline Credit shop activation</div>
+            <div style={{ marginTop: 7, color: "#07172C", fontSize: 17, fontWeight: 950 }}>
+              {shop.subscription.status === "expired" ? "Renew your shop" : "Activate your shop"}
+            </div>
+            <div style={{ marginTop: 6, ...helperText(), lineHeight: 1.45 }}>
+              Your shop and products are kept safely. Until you activate or renew, customers cannot discover the shop. GSN only deducts Pipeline Credit after you review and confirm the displayed price.
+            </div>
+            <div style={{ marginTop: 9, ...helperText(), fontWeight: 900 }}>
+              Price: {pipelineCreditCatalogue?.services?.find((item: any) => item?.service_code === "shop.subscription")?.credit_cost || "not configured"} PC for 30 days.
+            </div>
+            {shopSubscriptionQuote ? (
+              <div style={{ marginTop: 10, ...innerCard("#FFFFFF"), border: "1px solid rgba(15,23,42,0.12)" }}>
+                <div style={{ color: "#07172C", fontWeight: 950 }}>Confirm shop activation</div>
+                <div style={{ marginTop: 5, ...helperText() }}>
+                  Deduct {shopSubscriptionQuote.charged_credit_cost || shopSubscriptionQuote.total_credit_cost} PC. Balance after activation: {shopSubscriptionQuote.resulting_balance} PC.
+                </div>
+              </div>
+            ) : null}
+            <PrimaryButton
+              type="button"
+              fullWidth
+              busy={shopSubscriptionBusy}
+              busyLabel={shopSubscriptionQuote ? "Activating shop..." : "Preparing price..."}
+              disabled={shopSubscriptionBusy}
+              debugId="shop-control.subscription.activate"
+              onClick={activateShopSubscription}
+              style={{ marginTop: 10 }}
+            >
+              {shopSubscriptionQuote ? "Confirm and activate shop" : "Review activation price"}
+            </PrimaryButton>
+          </section>
+        ) : null}
 
         <div
           style={{

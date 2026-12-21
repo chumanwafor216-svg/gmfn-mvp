@@ -17,6 +17,7 @@ from app.services.pipeline_credit_service import (
     ACCOUNT_PURPOSE_CUSTOMER,
     allocate_pipeline_credits,
 )
+from app.services.shop_subscription_service import shop_is_discoverable
 
 
 def _seed_vault_owner() -> None:
@@ -125,6 +126,134 @@ def test_operator_catalogue_starts_vacant_and_requires_admin(
     vault = next(item for item in body["services"] if item["service_code"] == "vault.slot")
     assert vault["configured"] is False
     assert vault["credit_cost"] is None
+
+
+def test_shop_subscription_uses_onboarding_grant_and_debits_pipeline_credit(
+    client,
+    override_current_user_user,
+    monkeypatch,
+):
+    monkeypatch.setenv("GSN_SHOP_SUBSCRIPTION_REQUIRED", "1")
+    monkeypatch.setenv("GSN_SHOP_SUBSCRIPTION_PILOT_ENABLED", "1")
+    monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "0")
+    _seed_vault_owner()
+
+    with SessionLocal() as db:
+        set_service_price(
+            db,
+            service_code="shop.subscription",
+            region_code="global",
+            pricing_mode="fixed_credits",
+            credit_cost="10.00",
+            duration_days=30,
+            unit_label="30-day shop subscription",
+            terms={
+                "pilot_only": True,
+                "pilot_charge_mode": "credit_debit",
+                "internal_credit_only": True,
+            },
+            actor_user_id=1,
+        )
+    _set_commercial_status("pilot")
+
+    balance = client.get("/pipeline-credits/me-service-balance")
+    assert balance.status_code == 200, balance.text
+    assert balance.json()["account"]["balance"] == "150.00"
+    assert balance.json()["onboarding_grant"]["granted"] is True
+
+    quoted = client.post(
+        "/pipeline-credits/service-quotes",
+        json={
+            "service_code": "shop.subscription",
+            "quantity": 1,
+            "region_code": "global",
+            "context": {"shop_id": 1, "clan_id": 1},
+            "idempotency_key": "shop-subscription-quote-test",
+        },
+    )
+    assert quoted.status_code == 201, quoted.text
+    quote = quoted.json()["quote"]
+    assert quote["charge_mode"] == "credit_debit"
+    assert quote["charged_credit_cost"] == "10.00"
+    assert quote["resulting_balance"] == "140.00"
+
+    spent = client.post(
+        "/pipeline-credits/service-spends",
+        json={
+            "quote_key": quote["quote_key"],
+            "idempotency_key": "shop-subscription-spend-test",
+        },
+    )
+    assert spent.status_code == 201, spent.text
+    assert spent.json()["spend"]["balance"] == "140.00"
+    assert spent.json()["spend"]["result"]["feature_code"] == "shop_subscription"
+
+    with SessionLocal() as db:
+        shop = db.execute(text("SELECT is_active FROM marketplace_shops WHERE id = 1")).scalar_one()
+        assert shop is True or shop == 1
+        from app.db.models import MarketplaceShop
+
+        assert shop_is_discoverable(db, shop=db.get(MarketplaceShop, 1)) is True
+
+
+def test_spotlight_credit_uses_one_pipeline_credit_and_grants_priority_entitlement(
+    client,
+    override_current_user_user,
+    monkeypatch,
+):
+    monkeypatch.setenv("GSN_SHOP_SUBSCRIPTION_PILOT_ENABLED", "1")
+    monkeypatch.setenv("GSN_SPOTLIGHT_PC_PILOT_ENABLED", "1")
+    monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "0")
+    _seed_vault_owner()
+
+    with SessionLocal() as db:
+        set_service_price(
+            db,
+            service_code="spotlight.credit",
+            region_code="global",
+            pricing_mode="fixed_credits",
+            credit_cost="1.00",
+            duration_days=1,
+            unit_label="Spotlight campaign credit",
+            terms={
+                "pilot_only": True,
+                "pilot_charge_mode": "credit_debit",
+                "internal_credit_only": True,
+            },
+            actor_user_id=1,
+        )
+    _set_commercial_status("pilot")
+
+    balance = client.get("/pipeline-credits/me-service-balance")
+    assert balance.status_code == 200, balance.text
+    assert balance.json()["account"]["balance"] == "150.00"
+
+    quoted = client.post(
+        "/pipeline-credits/service-quotes",
+        json={
+            "service_code": "spotlight.credit",
+            "quantity": 1,
+            "region_code": "global",
+            "context": {"shop_id": 1, "clan_id": 1},
+            "idempotency_key": "spotlight-credit-quote-test",
+        },
+    )
+    assert quoted.status_code == 201, quoted.text
+    quote = quoted.json()["quote"]
+    assert quote["charge_mode"] == "credit_debit"
+    assert quote["charged_credit_cost"] == "1.00"
+    assert quote["resulting_balance"] == "149.00"
+
+    spent = client.post(
+        "/pipeline-credits/service-spends",
+        json={
+            "quote_key": quote["quote_key"],
+            "idempotency_key": "spotlight-credit-spend-test",
+        },
+    )
+    assert spent.status_code == 201, spent.text
+    assert spent.json()["spend"]["balance"] == "149.00"
+    assert spent.json()["spend"]["result"]["feature_code"] == "spotlight_priority"
 
 
 def test_pipeline_credit_catalogue_reports_connected_entitlement_services(

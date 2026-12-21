@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import GSNBrandMark from "../components/GSNBrandMark";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import { AudioWaveSignal } from "../components/AudioWavePlayer";
+import privateVaultEverydayItems from "../assets/vault/private-vault-everyday-items.webp";
 
 import { GsnRealisticIcon, type Gsn3DIconKey } from "../components/GsnRealisticIcon";
 import PublicShopPhotoHero from "../components/shop/PublicShopPhotoHero";
@@ -11373,14 +11374,18 @@ export default function ShopGalleryPage() {
                 }}
               >
                 <span style={{ ...sectionLabel(), color: "#123B63" }}>
-                  Vault learning
+                  {signedInOwnsShop ? "MY VAULT" : "VAULT"}
                 </span>
-                <span aria-hidden="true" style={{ color: "#8AA2BA", fontSize: 10 }}>
-                  |
-                </span>
-                <span style={{ color: "#526C84", fontSize: isCompact ? 10.5 : 12, fontWeight: 760 }}>
-                  Protected learning for authorised participants.
-                </span>
+                {signedInOwnsShop ? (
+                  <>
+                    <span aria-hidden="true" style={{ color: "#8AA2BA", fontSize: 10 }}>
+                      |
+                    </span>
+                    <span style={{ color: "#526C84", fontSize: isCompact ? 10.5 : 12, fontWeight: 760 }}>
+                      Protected learning for authorised participants.
+                    </span>
+                  </>
+                ) : null}
                 {signedInOwnsShop ? (
                   <ExistingWorkflowPlusLink
                     to={ownerVaultControlPath}
@@ -11405,11 +11410,25 @@ export default function ShopGalleryPage() {
                   whiteSpace: isCompact ? "nowrap" : undefined,
                 }}
               >
-                Learn, explore and discover something valuable
+                Learn skills you can use
               </div>
               <div style={{ marginTop: isCompact ? 8 : 12, color: "#587087", fontSize: isCompact ? 11.5 : 13, lineHeight: 1.45, fontWeight: 700 }}>
-                Focused production, service and business lessons, with protected full lessons for authorised learners.
+                Practical lessons in making products, offering services and running a business.
               </div>
+              <img
+                src={privateVaultEverydayItems}
+                alt="Everyday products and craft items"
+                style={{
+                  width: "100%",
+                  height: isCompact ? 156 : 250,
+                  objectFit: "cover",
+                  marginTop: isCompact ? 10 : 14,
+                  borderRadius: isCompact ? 16 : 22,
+                  display: "block",
+                  border: "1px solid rgba(13,95,168,0.14)",
+                  boxShadow: "0 12px 24px rgba(8,38,67,0.12)",
+                }}
+              />
               <div
                 data-vault-information-centre="true"
                 style={{
@@ -11423,7 +11442,7 @@ export default function ShopGalleryPage() {
                 }}
               >
                 <div style={{ color: "#123B63", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>
-                  Learning information centre
+                  {signedInOwnsShop ? "Vault lessons" : "Public lesson previews"}
                 </div>
                 {publicVaultLearningEntries.length > 0 ? (
                   publicVaultLearningEntries.map((entry) => (
@@ -11468,9 +11487,16 @@ export default function ShopGalleryPage() {
                     </article>
                   ))
                 ) : (
-                  <div style={{ color: "#587087", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>
-                    No public lesson preview has been published yet. The full lesson remains protected until the owner grants access.
-                  </div>
+                  <>
+                    <div style={{ color: "#07172C", fontSize: isCompact ? 14 : 18, lineHeight: 1.25, fontWeight: 950 }}>
+                      {signedInOwnsShop ? "No lessons yet" : "No public lesson previews yet"}
+                    </div>
+                    <div style={{ marginTop: 5, color: "#587087", fontSize: isCompact ? 10.5 : 12, lineHeight: 1.35 }}>
+                      {signedInOwnsShop
+                        ? "Add a short lesson that shows people how to do something useful."
+                        : "Public previews will appear here when the owner publishes one."}
+                    </div>
+                  </>
                 )}
                 <div
                   data-vault-upcoming-seminar="true"
@@ -11509,46 +11535,97 @@ export default function ShopGalleryPage() {
                   marginTop: isCompact ? 10 : 16,
                 }}
               >
-                <PrimaryButton
-                  onClick={openPublicVaultPreview}
-                  minWidth={0}
-                  stableHeight={isCompact ? 44 : 48}
-                  debugId="shop-gallery.open-vault-preview"
-                  style={{
-                    ...primaryBtn(false),
-                    minHeight: isCompact ? 46 : 52,
-                    padding: isCompact ? "8px 12px" : "10px 14px",
-                    borderRadius: 999,
-                    fontSize: isCompact ? 12 : 15,
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  }}
-                >
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                    {inlineShopIcon("vault", "#FFFFFF", isCompact ? 17 : 20)}
-                    Open Vault
-                  </span>
-                </PrimaryButton>
-                <SecondaryButton
-                  onClick={copyVaultRequestLink}
-                  minWidth={0}
-                  stableHeight={isCompact ? 44 : 48}
-                  debugId="shop-gallery.copy-vault-request-link"
-                  style={{
-                    ...secondaryBtn(false),
-                    minHeight: isCompact ? 34 : 38,
-                    padding: isCompact ? "5px 9px" : "6px 10px",
-                    borderRadius: 999,
-                    fontSize: isCompact ? 10.5 : 11.5,
-                    justifySelf: "start",
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                  }}
-                >
-                  Copy access request
-                </SecondaryButton>
+                {signedInOwnsShop ? (
+                  <>
+                    {!publicVaultLearningEntries.length ? (
+                      <StableCtaLink
+                        to={ownerVaultControlPath}
+                        minWidth={0}
+                        fullWidth
+                        stableHeight={isCompact ? 44 : 48}
+                        debugId="shop-gallery.create-first-vault-lesson"
+                        style={{
+                          ...primaryBtn(false),
+                          minHeight: isCompact ? 46 : 52,
+                          padding: isCompact ? "8px 12px" : "10px 14px",
+                          borderRadius: 999,
+                          fontSize: isCompact ? 12 : 15,
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+                          <span aria-hidden="true" style={{ fontSize: isCompact ? 19 : 22, lineHeight: 1 }}>+</span>
+                          Create first lesson
+                        </span>
+                      </StableCtaLink>
+                    ) : null}
+                    <SubtleButton
+                      onClick={openPublicVaultPreview}
+                      minWidth={0}
+                      fullWidth
+                      stableHeight={isCompact ? 44 : 48}
+                      debugId="shop-gallery.open-vault-preview"
+                      style={{
+                        ...secondaryBtn(false),
+                        minHeight: isCompact ? 44 : 48,
+                        padding: isCompact ? "8px 12px" : "10px 14px",
+                        borderRadius: 999,
+                        fontSize: isCompact ? 12 : 15,
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+                        {inlineShopIcon("vault", "#0B4EA2", isCompact ? 17 : 20)}
+                        Open Vault
+                      </span>
+                    </SubtleButton>
+                  </>
+                ) : (
+                  <>
+                    <StableCtaLink
+                      to={`${shopRootPath || publicShopReturnPath}#${PUBLIC_SHOP_PRODUCTS_ANCHOR}`}
+                      minWidth={0}
+                      fullWidth
+                      stableHeight={isCompact ? 44 : 48}
+                      debugId="shop-gallery.visitor.view-shop"
+                      style={{
+                        ...primaryBtn(false),
+                        minHeight: isCompact ? 46 : 52,
+                        padding: isCompact ? "8px 12px" : "10px 14px",
+                        borderRadius: 999,
+                        fontSize: isCompact ? 12 : 15,
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      View shop
+                    </StableCtaLink>
+                    <SecondaryButton
+                      onClick={copyVaultRequestLink}
+                      minWidth={0}
+                      stableHeight={isCompact ? 42 : 44}
+                      debugId="shop-gallery.copy-vault-request-link"
+                      style={{
+                        ...secondaryBtn(false),
+                        minHeight: isCompact ? 42 : 44,
+                        padding: isCompact ? "5px 9px" : "6px 10px",
+                        borderRadius: 999,
+                        fontSize: isCompact ? 10.5 : 11.5,
+                        justifySelf: "start",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      Request private access
+                    </SecondaryButton>
+                  </>
+                )}
               </div>
               <div
                 style={{

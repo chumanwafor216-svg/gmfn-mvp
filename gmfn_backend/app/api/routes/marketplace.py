@@ -146,6 +146,12 @@ from app.services.spotlight_delivery_pacing_service import (
     SPOTLIGHT_PACING_FUTURE_PROFILE_PEAK,
     SpotlightDeliveryWindowPolicy,
 )
+from app.services.shop_subscription_service import (
+    shop_discovery_filter,
+    shop_is_discoverable,
+    shop_subscription_required,
+    shop_subscription_context,
+)
 from app.services.spotlight_lifecycle_service import (
     SPOTLIGHT_CORRECTION_HOLD,
     SPOTLIGHT_SERVING,
@@ -2777,7 +2783,6 @@ def _get_public_shop_identity_by_owner(
         db.query(MarketplaceShop)
         .filter(
             MarketplaceShop.owner_user_id == int(owner_user_id),
-            MarketplaceShop.is_active.is_(True),
         )
         .order_by(MarketplaceShop.created_at.asc(), MarketplaceShop.id.asc())
         .all()
@@ -2785,7 +2790,8 @@ def _get_public_shop_identity_by_owner(
     if not shops:
         return None
 
-    def rank(shop: MarketplaceShop) -> tuple[int, int, int, float, int]:
+    def rank(shop: MarketplaceShop) -> tuple[int, int, int, int, float, int]:
+        is_discoverable = 1 if shop_is_discoverable(db, shop=shop) else 0
         has_real_name = 0 if _is_default_public_shop_name(getattr(shop, "name", None)) else 1
         public_count = _public_shop_product_count(
             db,
@@ -2796,6 +2802,7 @@ def _get_public_shop_identity_by_owner(
         created_at = getattr(shop, "created_at", None)
         created_ts = created_at.timestamp() if hasattr(created_at, "timestamp") else 0.0
         return (
+            is_discoverable,
             has_real_name,
             public_count,
             has_image,
@@ -4589,6 +4596,7 @@ def _shop_out(
         "clan_name": clan_name,
         "community_name": clan_name,
         "is_active": bool(shop.is_active),
+        "subscription": shop_subscription_context(db, shop=shop),
         "created_at": shop.created_at.isoformat() if shop.created_at else None,
         "listing_review_required": bool(governance_policy.get("listing_review_required")),
         "listing_review_due_at": listing_review_due_at,
@@ -5350,7 +5358,7 @@ def list_marketplace_shop_directory(
             ),
         )
         .join(User, User.id == MarketplaceShop.owner_user_id)
-        .filter(MarketplaceShop.is_active.is_(True))
+        .filter(shop_discovery_filter(db))
     )
 
     if normalized_query:
@@ -5521,7 +5529,7 @@ def list_marketplace_shops(
         )
     )
     if only_active:
-        q = q.filter(MarketplaceShop.is_active.is_(True))
+        q = q.filter(shop_discovery_filter(db))
 
     visible = (
         q.order_by(MarketplaceShop.created_at.desc(), MarketplaceShop.id.desc())
@@ -5556,6 +5564,9 @@ def _owner_public_shop_payload(
     current_user: Optional[User] = None,
     product_limit: int = 300,
 ) -> Dict[str, Any]:
+    owner_is_current_user = (
+        current_user is not None and int(owner.id) == int(current_user.id)
+    )
     shop = _get_public_shop_identity_by_owner(
         db,
         owner_user_id=int(owner.id),
@@ -5563,23 +5574,21 @@ def _owner_public_shop_payload(
     if not shop:
         raise HTTPException(status_code=404, detail="Shop not found")
 
-    active_owner_shops = (
-        db.query(MarketplaceShop)
-        .filter(
-            MarketplaceShop.owner_user_id == int(owner.id),
-            MarketplaceShop.is_active.is_(True),
-        )
-        .order_by(MarketplaceShop.created_at.asc(), MarketplaceShop.id.asc())
-        .all()
+    owner_shops_query = db.query(MarketplaceShop).filter(
+        MarketplaceShop.owner_user_id == int(owner.id)
     )
+    if not owner_is_current_user:
+        owner_shops_query = owner_shops_query.filter(shop_discovery_filter(db))
+    active_owner_shops = owner_shops_query.order_by(
+        MarketplaceShop.created_at.asc(), MarketplaceShop.id.asc()
+    ).all()
     active_owner_shop_ids = [int(row.id) for row in active_owner_shops]
     if not active_owner_shop_ids:
         raise HTTPException(status_code=404, detail="Shop not found")
 
     resolved_clan_id = int(requested_clan_id)
-    owner_is_current_user = (
-        current_user is not None and int(owner.id) == int(current_user.id)
-    )
+    if not owner_is_current_user and not shop_is_discoverable(db, shop=shop):
+        raise HTTPException(status_code=404, detail="Shop is not discoverable until it is renewed")
     if owner_is_current_user and not _shop_is_visible_in_clan(
         db,
         shop=shop,
@@ -5733,13 +5742,15 @@ def get_public_marketplace_shop_by_gmfn_id(
         db,
         owner_user_id=int(owner.id),
     )
-    if not shop or not bool(getattr(shop, "is_active", True)):
+    if not shop:
         raise HTTPException(status_code=404, detail="Shop not found")
 
     current_user = _optional_user_from_token(db, token)
     owner_is_current_user = bool(
         current_user is not None and int(current_user.id) == int(owner.id)
     )
+    if not shop_is_discoverable(db, shop=shop) and not owner_is_current_user:
+        raise HTTPException(status_code=404, detail="Shop not found")
     pilot_restricted = (
         public_discovery_enabled()
         or public_discovery_pilot_restriction_enabled()
@@ -5761,15 +5772,14 @@ def get_public_marketplace_shop_by_gmfn_id(
     if not privacy_decision.shop_visible and not owner_is_current_user:
         raise HTTPException(status_code=404, detail="Shop not found")
 
-    active_owner_shops = (
-        db.query(MarketplaceShop)
-        .filter(
-            MarketplaceShop.owner_user_id == int(owner.id),
-            MarketplaceShop.is_active.is_(True),
-        )
-        .order_by(MarketplaceShop.created_at.asc(), MarketplaceShop.id.asc())
-        .all()
+    active_owner_query = db.query(MarketplaceShop).filter(
+        MarketplaceShop.owner_user_id == int(owner.id)
     )
+    if not owner_is_current_user:
+        active_owner_query = active_owner_query.filter(shop_discovery_filter(db))
+    active_owner_shops = active_owner_query.order_by(
+        MarketplaceShop.created_at.asc(), MarketplaceShop.id.asc()
+    ).all()
     active_owner_shop_ids = [int(row.id) for row in active_owner_shops]
     active_owner_clan_ids = [
         int(getattr(row, "clan_id", 0) or 0)
@@ -6613,6 +6623,8 @@ def create_marketplace_shop(
         db,
         owner_user_id=int(current_user.id),
     )
+    if existing_shop is not None and not bool(getattr(existing_shop, "is_active", False)):
+        existing_shop = None
 
     if existing_shop:
         changed = False
@@ -6696,7 +6708,7 @@ def create_marketplace_shop(
         .first()
     )
     if dormant_shop:
-        dormant_shop.is_active = True
+        dormant_shop.is_active = not shop_subscription_required()
         dormant_shop.clan_id = int(resolved_clan_id)
 
         if _safe_str(payload.name):
@@ -6747,7 +6759,12 @@ def create_marketplace_shop(
                 dormant_shop,
                 privacy_scope=ShopPrivacyScope.OWNER_MANAGEMENT,
             ),
-            "detail": "Existing canonical shop reactivated.",
+            "detail": (
+                "Existing canonical shop reactivated."
+                if bool(dormant_shop.is_active)
+                else "Existing canonical shop saved. Activate its 30-day subscription with Pipeline Credit before customers can discover it."
+            ),
+            "subscription_required": not bool(dormant_shop.is_active),
             "marketplace_governance_policy": marketplace_governance_policy,
         }
 
@@ -6758,7 +6775,7 @@ def create_marketplace_shop(
         description=_safe_str(payload.description) or None,
         whatsapp_number=_safe_str(payload.whatsapp_number) or None,
         telegram_handle=_safe_str(payload.telegram_handle) or None,
-        is_active=True,
+        is_active=not shop_subscription_required(),
         created_at=_now_utc(),
     )
 
@@ -6795,6 +6812,7 @@ def create_marketplace_shop(
             shop,
             privacy_scope=ShopPrivacyScope.OWNER_MANAGEMENT,
         ),
+        "subscription_required": not bool(shop.is_active),
         "marketplace_governance_policy": marketplace_governance_policy,
     }
 
