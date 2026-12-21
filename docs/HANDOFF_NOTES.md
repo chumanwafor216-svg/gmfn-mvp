@@ -10452,3 +10452,21 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Frontend production build passes. Live Pipeline Credit verification still finds no provider-
   operations account and no R2 account-id/cost environment keys; the live Vault upload cannot be
   honestly declared operational until that account is created/funded and the two values are set.
+
+## 2026-12-21 - Storage release migration contract correction
+
+- The approved storage release commit `8e03add255a204f2e18cbffe33b36f365324b749` was promoted to
+  `main`. Its single Render workflow run created API deploy `dep-dckg6elbedkc73ak59hg`, but the
+  pre-deploy migration failed with `GSN migration preflight failed: unexpected current Alembic
+  revision`.
+- The attached Render log and prior successful API run `50762967694` establish the cause: production
+  had already advanced to `20261220_pipeline_credit_market_provenance`, while the release still
+  declared `20261218_vault_pilot_and_appreciation_access` as the expected current revision.
+- The approved correction advances `GSN_MIGRATION_EXPECTED_CURRENT_REVISION` to
+  `20261220_pipeline_credit_market_provenance` in `render.yaml` and the Render workflow, and
+  updates the existing migration-contract assertion. The migration head remains
+  `20261221_storage_retention_leases`; no database state was changed by this correction.
+- Validation passes: migration-path tests (`13 passed`), storage/Pipeline Credit/migration focused
+  regressions (`35 passed`), repository engineering preflight, Alembic head verification, and
+  `git diff --check`. A new commit and deployment approval are still required; the storage release
+  is not yet live.

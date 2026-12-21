@@ -21,7 +21,7 @@ services:
       - key: GSN_MIGRATION_DATABASE_URL
         sync: false
       - key: GSN_MIGRATION_EXPECTED_CURRENT_REVISION
-        value: 20261218_vault_pilot_and_appreciation_access
+        value: 20261220_pipeline_credit_market_provenance
       - key: GSN_MIGRATION_EXPECTED_HEAD
         value: 20261221_storage_retention_leases
       - key: GSN_VAULT_PILOT_ENABLED
