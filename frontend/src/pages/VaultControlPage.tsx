@@ -51,7 +51,6 @@ import {
   buildGsnVaultInviteMessage,
 } from "../lib/gsnSnapshotPaper";
 import { publicFrontendUrl } from "../lib/publicLinks";
-import vaultProductionTeachingDemo from "../assets/vault/vault-production-teaching-demo.webp";
 import { createShopGalleryCoverFromVideo } from "../lib/shopGalleryMediaProtocol";
 import {
   forgetShopProductMedia,
@@ -2389,7 +2388,6 @@ export default function VaultControlPage() {
           <span style={{ ...vaultHeroBadge(confirmedVaultSlots > 0), background: "#0B2B4A", color: "#FFE69A", border: "none" }}>{confirmedVaultSlots} / {VAULT_SLOT_LIMIT} open</span>
         </div>
         <div style={{ margin: "0 12px", borderRadius: 24, overflow: "hidden", position: "relative", minHeight: isCompact ? 260 : 330, background: "#09253F" }}>
-          <img src={vaultProductionTeachingDemo} alt="A practical production lesson being demonstrated to a learner" style={{ width: "100%", height: "100%", minHeight: isCompact ? 260 : 330, objectFit: "cover", display: "block" }} />
           <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(3,19,34,0.22) 0%, rgba(3,19,34,0.78) 100%)" }} />
           <div style={{ position: "absolute", inset: 0, padding: isCompact ? 18 : 26, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#FFFFFF" }}>
@@ -2412,7 +2410,6 @@ export default function VaultControlPage() {
               <StableButton kind="primary" stableHeight={44} fullWidth onClick={() => openVaultHubPanel("blocks")} debugId="vault-control.hub.browse-recorded-lessons" style={{ marginTop: 12 }}>Manage lesson positions</StableButton>
             </div>
             <div style={{ padding: 14, borderRadius: 20, border: "1px solid rgba(192,35,48,0.14)", background: "linear-gradient(145deg, #FFF2F3 0%, #FFFFFF 100%)" }}>
-              <div style={{ position: "relative", height: 108, borderRadius: 14, overflow: "hidden", background: "#09253F" }}><img src={vaultProductionTeachingDemo} alt="External live teaching demonstration" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /><div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(3,19,34,0.08), rgba(3,19,34,0.75))" }} /><span style={{ position: "absolute", left: 10, top: 10, padding: "4px 8px", borderRadius: 999, background: "#D7192E", color: "#FFFFFF", fontSize: 11, fontWeight: 950 }}>LIVE TEACHING</span></div>
               <div style={{ marginTop: 10, color: gmfnBrand.colors.ink, fontSize: 19, fontWeight: 950 }}>Live Teaching</div><div style={{ marginTop: 3, color: gmfnBrand.colors.inkSoft, fontSize: 12, fontWeight: 750 }}>Use an approved external meeting link.</div>
               <StableButton kind="danger" stableHeight={44} fullWidth onClick={() => openVaultHubPanel("teaching")} debugId="vault-control.hub.arrange-live-teaching" style={{ marginTop: 12 }}>Arrange teaching session</StableButton>
             </div>
