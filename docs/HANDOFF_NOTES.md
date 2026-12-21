@@ -6,6 +6,7 @@
 - Validation in the isolated release worktree: shop-gallery button inventory, private-Vault visual-language, and Shop Diary phase-1 audits pass; the frontend Vite build passes; visitor horizontal-navigation smoke passes with `Shop -> Spotlight -> Vault`, environment isolation, and no horizontal overflow; the slot-replacement smoke passes; affected Pipeline Credit commerce and public-Shop backend tests pass; repository preflight and `git diff --check` pass.
 - The validated code batch was deployed from exact commit `522be7c3975d56f4d0043395523e70472831f712` through workflow `50801376095`. Render accepted frontend deploy `dep-dckhp4qfngtc738uo07g` and API deploy `dep-dckhq2e1egvs73epu340`; frontend build-marker/cache verification and live API identity/public verification passed. Pipeline Credit rollout flags remain disabled in `render.yaml`, and no Vault pilot cohort was activated.
 - This handoff edit is documentation-only after deployment; it records the already-live code commit and does not require a second runtime deploy.
+- Follow-up asset commit `662311afa5d693d7ba6b14f03ef47dcfec663d18` replaced the generic Vault collage with the production-teaching photograph and was deployed through workflow `50870064398`; Render frontend deploy `dep-dckn15ugekts73b22600` reached live, and the frontend public build-marker/cache checks passed. No API redeploy or Vault pilot activation was performed for this frontend-only change.
 
 ## 2026-12-21 - Pipeline Credit shop-subscription pilot contract (not deployed)
 
