@@ -208,7 +208,7 @@ function fallbackJoinInviteMeta(pathname) {
   return {
     title: "Come and join me on GSN",
     description: "Join the GSN marketplace community. Tap the card to open.",
-    imageUrl: frontendUrl("/branding/gsn-shop-entrance-approved-poster.jpg"),
+    imageUrl: frontendUrl("/gsn-marketplace-welcome.jpg"),
     targetUrl: frontendUrl(pathname),
   };
 }
@@ -330,14 +330,42 @@ async function serveJoinInviteHtml(res, url) {
   }
 }
 
-async function serveJoinShareCardProxy(res, _code) {
-  if (existsSync(approvedShopfrontPosterPath)) {
-    createReadStream(approvedShopfrontPosterPath).pipe(
-      writeHead(res, 200, "image/jpeg", {
-        "Cache-Control": "public, max-age=300",
-      })
+async function serveJoinShareCardProxy(res, code, searchParams) {
+  try {
+    const target = new URL(
+      apiUrl("/share/join/" + encodeURIComponent(code) + "/card.png")
+    );
+    for (const key of ["community_code", "qr_policy", "entry_policy"]) {
+      const value = searchParams.get(key);
+      if (value) target.searchParams.set(key, value);
+    }
+
+    const response = await fetch(target, {
+      headers: { accept: "image/png" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) {
+      throw new Error("Invite preview card failed: " + response.status);
+    }
+
+    const bytes = Buffer.from(await response.arrayBuffer());
+    send(
+      res,
+      200,
+      bytes,
+      response.headers.get("content-type") || "image/png",
+      { "Cache-Control": "public, max-age=300" }
     );
     return;
+  } catch {
+    if (existsSync(approvedShopfrontPosterPath)) {
+      createReadStream(approvedShopfrontPosterPath).pipe(
+        writeHead(res, 200, "image/jpeg", {
+          "Cache-Control": "public, max-age=300",
+        })
+      );
+      return;
+    }
   }
 
   send(res, 404, "Invite preview unavailable", "text/plain; charset=utf-8");
@@ -477,7 +505,11 @@ createServer(async (req, res) => {
       new RegExp("^/(?:start/join|start/invite|join|get-invite|join/community)/([^/]+)/share-card[.]png$")
     );
     if (joinCardMatch) {
-      await serveJoinShareCardProxy(res, decodeURIComponent(joinCardMatch[1]));
+      await serveJoinShareCardProxy(
+        res,
+        decodeURIComponent(joinCardMatch[1]),
+        url.searchParams
+      );
       return;
     }
     const joinMatch = url.pathname.match(/^\/(?:start\/join|start\/invite|join|get-invite|join\/community)\/([^/]+)$/);

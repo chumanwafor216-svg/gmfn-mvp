@@ -3,9 +3,7 @@ import { createPortal } from "react-dom";
 import { PrimaryButton, StableButton, SubtleButton } from "./StableButton";
 import {
   getPwaInstallEnvironment,
-  hasNativeInstallPrompt,
   isGsnStandaloneDisplay,
-  promptGsnInstall,
   subscribePwaInstall,
   wasInstalledThisSession,
   type PwaInstallEnvironment,
@@ -17,6 +15,8 @@ type Props = {
   tone?: Tone;
   compact?: boolean;
   surface?: string;
+  autoDismissMs?: number;
+  dismissible?: boolean;
   title?: string;
   collapsedLauncher?: boolean;
 };
@@ -48,7 +48,6 @@ function requestLightweightAndroidShortcutSetup(): void {
 function installState() {
   return {
     installed: isGsnStandaloneDisplay() || wasInstalledThisSession(),
-    nativePrompt: hasNativeInstallPrompt(),
   };
 }
 
@@ -88,9 +87,9 @@ function stepsFor(guide: Guide, environment: PwaInstallEnvironment): string[] {
     ];
   }
   return [
-    "Open the Chrome browser menu.",
-    "Tap Install app or Add to Home screen.",
-    "Confirm only if the browser shows GSN and this website address.",
+    "Open the browser menu. Look for Install and create shortcut, Add to Home screen, or Add page to.",
+    "If Install is unavailable, choose Create shortcut. Tap Add; some phones say Add to Desktop.",
+    "Press the phone Home button. Swipe through the home-screen pages. Do not open All Apps.",
   ];
 }
 
@@ -112,6 +111,8 @@ export default function GsnInstallPrompt({
   tone = "dark",
   compact = false,
   surface = "general",
+  autoDismissMs,
+  dismissible = false,
   title = "Keep GSN nearby",
   collapsedLauncher = false,
 }: Props) {
@@ -123,6 +124,7 @@ export default function GsnInstallPrompt({
   );
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [visible, setVisible] = useState(true);
   const dialogRef = useRef<HTMLDivElement>(null);
   const isIos = environment.platform === "ios";
   const isCanonicalShortcutSurface =
@@ -174,39 +176,20 @@ export default function GsnInstallPrompt({
     };
   }, [open]);
 
-  if (state.installed) return null;
+  useEffect(() => {
+    if (state.installed || open || !autoDismissMs || autoDismissMs <= 0) return;
+    const timerId = window.setTimeout(() => setVisible(false), autoDismissMs);
+    return () => window.clearTimeout(timerId);
+  }, [autoDismissMs, open, state.installed]);
 
-  const nativeReady =
-    state.nativePrompt &&
-    !environment.inAppBrowser &&
-    environment.platform !== "ios";
+  if (state.installed || !visible) return null;
 
-  async function addToPhone() {
-    if (!nativeReady) {
-      setStatus(
-        environment.inAppBrowser
-          ? "This in-app browser cannot install GSN safely. Open the same page in your phone browser, then follow these steps."
-          : "Your browser has not offered a direct install button. Follow these steps."
-      );
-      return;
-    }
-    setBusy(true);
-    setStatus("");
-    try {
-      const choice = await promptGsnInstall();
-      setStatus(
-        choice?.outcome === "accepted"
-          ? "Your browser accepted the request. Finish any confirmation it shows. This reminder disappears only after the browser confirms installation."
-          : "Nothing was installed. You can try again later or use the steps below."
-      );
-    } catch {
-      setStatus(
-        "The browser could not open its install prompt. Nothing was changed; use the steps below."
-      );
-    } finally {
-      setBusy(false);
-      setState(installState());
-    }
+  function addToPhone() {
+    setStatus(
+      environment.inAppBrowser
+        ? "This in-app browser cannot install GSN safely. Open the same page in your phone browser, then follow these steps."
+        : "Install may say unavailable. Create shortcut is the correct choice for this GSN pilot."
+    );
   }
 
   function openShortcutSetup() {
@@ -324,7 +307,7 @@ export default function GsnInstallPrompt({
                   onClick={() => setOpen(false)}
                   stableHeight={44}
                   minWidth={44}
-                  debugId={`gsn-install.${surface}.close`}
+                  debugId={`gsn-install.${surface}.dismiss`}
                   style={{
                     width: 44,
                     height: 44,
@@ -342,9 +325,8 @@ export default function GsnInstallPrompt({
 
               <PrimaryButton
                 type="button"
-                data-gsn-install-native={nativeReady ? "available" : "manual"}
-                onClick={() => void addToPhone()}
-                disabled={busy}
+                data-gsn-install-native="manual"
+                onClick={addToPhone}
                 stableHeight={54}
                 debugId={`gsn-install.${surface}.add`}
                 style={{
@@ -353,10 +335,10 @@ export default function GsnInstallPrompt({
                   cursor: busy ? "wait" : "pointer",
                 }}
               >
-                {busy ? "Opening your browser…" : "Add GSN to my phone"}
+                {busy ? "Opening your browser…" : "Install and create shortcut"}
               </PrimaryButton>
 
-              {!nativeReady && !isIos ? (
+              {!isIos ? (
                 <SubtleButton
                   type="button"
                   onClick={openShortcutSetup}
@@ -467,6 +449,24 @@ export default function GsnInstallPrompt({
                 security check. Closing this guide installs nothing and keeps
                 you on this page.
               </p>
+              <div
+                data-gsn-shortcut-home-screen-handoff="true"
+                style={{
+                  marginTop: 12,
+                  borderRadius: 14,
+                  border: "1px solid rgba(243,208,106,.34)",
+                  background: "#FFF8DD",
+                  color: "#654A08",
+                  padding: "10px 12px",
+                  fontSize: 12,
+                  lineHeight: 1.45,
+                  fontWeight: 750,
+                }}
+              >
+                A browser shortcut appears on a home-screen page. It does not appear in All Apps.
+                Already have two GSN icons? Remove the older or wrong one. Removing a shortcut does
+                not remove your GSN account.
+              </div>
               <SubtleButton
                 type="button"
                 onClick={() => setOpen(false)}
@@ -496,6 +496,7 @@ export default function GsnInstallPrompt({
     <section
       aria-label={title}
       data-gsn-install-surface={surface}
+      data-gsn-install-dismissible={dismissible ? "true" : "false"}
       style={{ width: "100%", maxWidth: "100%" }}
     >
       <StableButton

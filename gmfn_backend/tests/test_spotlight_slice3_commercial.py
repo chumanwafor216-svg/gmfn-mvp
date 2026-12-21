@@ -128,6 +128,7 @@ def _configure_and_fund(db) -> None:
         service_code="paid_spotlight.day",
         region_code="global",
         pricing_mode="fixed_credits",
+        credit_market="gb-slice3",
         credit_cost="1.00",
         duration_days=1,
         unit_label="30 scheduled opportunities",

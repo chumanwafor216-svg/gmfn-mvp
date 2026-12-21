@@ -145,8 +145,8 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
         welcome_contents,
     ).group(1)
 
-    assert current_revision == "20261217_vault_discussion_scope"
-    assert expected_head == "20261218_vault_pilot_and_appreciation_access"
+    assert current_revision == "20261218_vault_pilot_and_appreciation_access"
+    assert expected_head == "20261220_pipeline_credit_market_provenance"
     assert workflow_current_revision == current_revision
     assert workflow_expected_head == expected_head
     assert vault_parent == "20261215_product_media_gallery"

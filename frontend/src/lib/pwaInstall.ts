@@ -288,6 +288,7 @@ async function checkForFreshInstalledShell(): Promise<void> {
   if (document.visibilityState === "hidden") return;
   if (shellFreshnessChecking) return;
 
+  const runningShellIsStandalone = isGsnStandaloneDisplay();
   const currentSignature = currentDocumentShellSignature();
   if (!currentSignature) return;
 
@@ -317,7 +318,7 @@ async function checkForFreshInstalledShell(): Promise<void> {
 
     const latestSignature = shellSignatureFromHtml(await response.text());
     if (latestSignature && latestSignature !== currentSignature) {
-      if (isIosInstalledShortcut()) {
+      if (runningShellIsStandalone && isIosInstalledShortcut()) {
         offerIosShellUpdate(latestSignature);
         return;
       }

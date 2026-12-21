@@ -382,7 +382,7 @@ assertVaultContains(
 );
 
 assertVaultContains(
-  /<label style=\{fieldLabelStyle\(\)\}>[\s\S]*?Picture \(optional\)[\s\S]*?Image link \(optional\)[\s\S]*?Record video[\s\S]*?Select video[\s\S]*?SPOTLIGHT_VIDEO_QUALITY_GUIDANCE[\s\S]*?debugId="vault-control\.editor\.remove-video"[\s\S]*?New pasted video links are not accepted[\s\S]*?Lesson title[\s\S]*?Price[\s\S]*?Currency[\s\S]*?Short description/,
+  /<label style=\{fieldLabelStyle\(\)\}>[\s\S]*?Picture \(optional\)[\s\S]*?Image link \(optional\)[\s\S]*?Record video[\s\S]*?Select video[\s\S]*?(?:SPOTLIGHT|VAULT)_VIDEO_QUALITY_GUIDANCE[\s\S]*?debugId="vault-control\.editor\.remove-video"[\s\S]*?New pasted video links are not accepted[\s\S]*?Lesson title[\s\S]*?Price[\s\S]*?Currency[\s\S]*?Short description/,
   "Vault Control must keep labelled upload and offer fields, explicit video removal, shared quality guidance, and no pasted-video bypass."
 );
 

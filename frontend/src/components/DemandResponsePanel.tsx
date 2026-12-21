@@ -3624,6 +3624,9 @@ export default function DemandResponsePanel({
               <div style={{ color: "#17263D", fontSize: 16, fontWeight: 950, letterSpacing: "-0.02em" }}>
                 Share or attach
               </div>
+              <div style={{ color: "#587087", fontSize: 10.5, lineHeight: 1.35 }}>
+                Photo, video, document or link attachments stay in this private conversation.
+              </div>
               {bankDetailsAttachmentOpen ? (
                 <BankDetailsAttachmentCard
                   details={paymentRequestPreview}

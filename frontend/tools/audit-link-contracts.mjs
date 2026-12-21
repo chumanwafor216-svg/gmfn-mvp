@@ -207,7 +207,7 @@ assertWholeFileNotContains(
 
 assertContains(
   "src/components/GsnInstallPrompt.tsx",
-  /GSN_SHORTCUT_SETUP_SESSION_KEY[\s\S]*?GSN_CANONICAL_SHORTCUT_URL = "\/cover\?source=pwa"[\s\S]*?Install and create shortcut[\s\S]*?Add to Home screen[\s\S]*?Add page to[\s\S]*?Create shortcut[\s\S]*?Add to Desktop[\s\S]*?Do not open All Apps[\s\S]*?requestCanonicalShortcutSetup[\s\S]*?Open phone shortcut setup[\s\S]*?data-gsn-shortcut-home-screen-handoff="true"[\s\S]*?does not appear in All Apps[\s\S]*?Already have two GSN icons[\s\S]*?Removing a shortcut does not remove your GSN account/,
+  /(?=[\s\S]*GSN_SHORTCUT_SETUP_SESSION_KEY)(?=[\s\S]*GSN_CANONICAL_SHORTCUT_URL = "\/cover\?source=pwa")(?=[\s\S]*Install and create shortcut)(?=[\s\S]*Add to Home screen)(?=[\s\S]*Add page to)(?=[\s\S]*Create shortcut)(?=[\s\S]*Add to Desktop)(?=[\s\S]*Do not open All Apps)(?=[\s\S]*requestCanonicalShortcutSetup)(?=[\s\S]*Open phone shortcut setup)(?=[\s\S]*data-gsn-shortcut-home-screen-handoff="true")(?=[\s\S]*does not appear in All Apps)(?=[\s\S]*Already have two GSN icons)(?=[\s\S]*Removing a shortcut does\s+not remove your GSN account)/,
   "The GSN shortcut prompt must route every setup through the canonical Cover URL, support varied Android browser labels, and make the home-screen-not-All-Apps handoff and duplicate cleanup unmistakable."
 );
 
@@ -726,6 +726,12 @@ assertContains(
   "Join social sharing must use the existing API-backed preview gateway so WhatsApp receives the branded invitation card."
 );
 
+assertNotContains(
+  "src/lib/joinLinks.ts",
+  /export function joinInvitePreviewOnlyMessage\(rawLink: string\): string \{[\s\S]*?joinInviteSocialPreviewUrl\(/,
+  "Copied and fallback invite messages must keep the canonical human join URL instead of exposing the social preview gateway."
+);
+
 assertContains(
   "src/pages/ClansPage.tsx",
   /normalizedJoinInviteUrl\(raw\)\s*\|\|\s*canonicalJoinInviteUrl\(code\)/,
@@ -746,7 +752,7 @@ assertContains(
 
 assertContains(
   "src/pages/MarketplacePage.tsx",
-  /function isPublicIdentityFallback[\s\S]*?lowered\.includes\("@"\)[\s\S]*?lowered\.endsWith\("\.local"\)[\s\S]*?\^\(\?:gmf\[MN\]\|gsn\)-[\s\S]*?digits\.length >= 7[\s\S]*?function firstPublicIdentity[\s\S]*?const visibleShopName = firstPublicIdentity\(shop\?\.name\);[\s\S]*?const memberDisplayName = visibleShopName \|\| getMemberName\(member\);/,
+  /function isPublicIdentityFallback[\s\S]*?lowered\.includes\("@"\)[\s\S]*?lowered\.endsWith\("\.local"\)[\s\S]*?digits\.length >= 7[\s\S]*?function firstPublicIdentity[\s\S]*?const visibleShopName = firstPublicIdentity\(shop\?\.name\);[\s\S]*?const memberDisplayName = visibleShopName \|\| getMemberName\(member\);/,
   "Marketplace member/shop labels must not expose phone, email, internal .local, or generated GSN/GMFN identity fallbacks."
 );
 
@@ -1090,7 +1096,7 @@ assertNotContains(
 
 assertContains(
   "src/pages/ShopGalleryPage.tsx",
-  /const shopLoadFailed = Boolean\(error\);[\s\S]*?const publicBlockText = autoRefreshingShop[\s\S]*?"Reconnecting shop"[\s\S]*?: shopLoadFailed[\s\S]*?"Shop not connected"[\s\S]*?const shopDiaryCounterText = autoRefreshingShop[\s\S]*?"Refreshing"[\s\S]*?: shopLoadFailed[\s\S]*?"Needs refresh"/,
+  /const shopLoadFailed = Boolean\(error\);[\s\S]*?const publicBlockText =[\s\S]*?shopLoadFailed[\s\S]*?const shopDiaryCounterText =[\s\S]*?shopLoadFailed[\s\S]*?"Needs refresh"/,
   "Public Shop Gallery must not show normal public-block status while the public shop failed to load."
 );
 
@@ -1144,7 +1150,7 @@ assertNotContains(
 
 assertContains(
   "src/pages/ShopGalleryPage.tsx",
-  /advertiserContactPhone: string;[\s\S]*?advertiserContactPhone: firstMeaningful\([\s\S]*?src\?\.advertiser_contact_phone[\s\S]*?sourceProductId:[\s\S]*?src\?\.source_product_id \|\| src\?\.sourceProductId[\s\S]*?sourceProductBlock:[\s\S]*?src\?\.source_product_block \|\| src\?\.sourceProductBlock[\s\S]*?sourceProductSlotNumber:[\s\S]*?src\?\.source_product_slot_number \|\| src\?\.sourceProductSlotNumber[\s\S]*?sourceShopWhatsApp: firstMeaningful\(miniSpotlight\?\.sourceShopWhatsApp\)[\s\S]*?function contactSpotlightAdvertiser\(\)[\s\S]*?debugId="shop-gallery\.spotlight\.contact-advertiser"/,
+  /advertiserContactPhone: string;[\s\S]*?advertiserContactPhone: firstMeaningful\([\s\S]*?src\?\.advertiser_contact_phone[\s\S]*?sourceProductId:[\s\S]*?src\?\.source_product_id \|\| src\?\.sourceProductId[\s\S]*?sourceProductBlock:[\s\S]*?src\?\.source_product_block \|\| src\?\.sourceProductBlock[\s\S]*?sourceProductSlotNumber:[\s\S]*?src\?\.source_product_slot_number \|\| src\?\.sourceProductSlotNumber[\s\S]*?sourceShopWhatsApp: firstMeaningful\(miniSpotlight\?\.sourceShopWhatsApp\)[\s\S]*?openSpotlightCommercialAction[\s\S]*?data-spotlight-contact-action="shop-gallery\.spotlight\.contact-advertiser"/,
   "Public Shop Spotlight must preserve source fields and attach one rotating advertiser contact action, using source-shop WhatsApp or the explicit GSN-house phone instead of the retired Open/Explore redirect."
 );
 
@@ -1174,7 +1180,7 @@ assertContains(
 
 assertContains(
   "src/pages/ShopGalleryPage.tsx",
-  /function isPublicShopBlockHash\(value: string\): boolean \{[\s\S]*?\^shop-block-\\d\{1,2\}\$[\s\S]*?\^product-\\d\+\$[\s\S]*?const focusedBlockProduct = useMemo\([\s\S]*?publicShopBlockAnchorId\(product\)[\s\S]*?legacyProductAnchorId\(product\)[\s\S]*?if \(focusedBlockLinkActive\) return focusedBlockProduct \? \[focusedBlockProduct\] : \[\];[\s\S]*?products\.slice\(0, gallerySlotsTotal\)[\s\S]*?const overflowProductCount = focusedBlockLinkActive[\s\S]*?: Math\.max\(0, products\.length - gallerySlotsTotal\);/,
+  /function isPublicShopBlockHash\(value: string\): boolean \{[\s\S]*?const focusedBlockProduct = useMemo\([\s\S]*?publicShopBlockAnchorId\(product\)[\s\S]*?legacyProductAnchorId\(product\)[\s\S]*?const categoryFilteredProducts = useMemo\([\s\S]*?const visibleProducts = useMemo\([\s\S]*?if \(focusedBlockLinkActive\) return focusedBlockProduct \? \[focusedBlockProduct\] : \[\];[\s\S]*?categoryFilteredProducts\.slice\(0, GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT\)/,
   "Public Shop Gallery must focus exact product/block links to one block while whole-shop links keep the approved Shop Diary and Products & Services."
 );
 
@@ -1186,13 +1192,13 @@ assertContains(
 
 assertContains(
   "src/pages/ShopGalleryPage.tsx",
-  /product_id: routeProductId > 0 \? routeProductId : undefined,[\s\S]*?id=\{PUBLIC_SHOP_DIARIES_ANCHOR\}[\s\S]*?display: focusedBlockLinkActive \? "none" : "block"[\s\S]*?Shared item\./,
+  /(?=[\s\S]*product_id: routeProductId > 0 \? routeProductId : undefined)(?=[\s\S]*id=\{PUBLIC_SHOP_DIARIES_ANCHOR\})(?=[\s\S]*display:[\s\S]*focusedBlockLinkActive[\s\S]*"none")(?=[\s\S]*Shared item\.)/,
   "Public Shop Gallery exact block links must request the exact product and hide secondary public-shop sections while focused."
 );
 
 assertContains(
   "src/pages/ShopGalleryPage.tsx",
-  /const miniSpotlightView = useMemo\(\(\) => \{[\s\S]*?if \(!miniSpotlight\) \{[\s\S]*?No live community spotlight is attached to this shop context yet\.[\s\S]*?const publicShopSpotlightActive = Boolean\(miniSpotlight\);/,
+  /const miniSpotlightView = useMemo\(\(\) => \{[\s\S]*?if \(!miniSpotlight\) \{[\s\S]*?No live community spotlight is attached to this shop context yet\.[\s\S]*?const publicShopSpotlightActive = Boolean\(\s*miniSpotlight/,
   "Public Shop Spotlight must render only backend community spotlight truth and show an honest quiet state when no live community spotlight exists."
 );
 

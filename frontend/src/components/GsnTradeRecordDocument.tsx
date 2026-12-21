@@ -215,7 +215,7 @@ function buildRecordText(
     `Payment confirmation: ${clean(trade.payment_status, "Not recorded")}`,
     `Delivery confirmation: ${clean(trade.receipt_status, "Not recorded")}`,
     `Transaction completion: ${clean(trade.derived_outcome_state, "Not recorded")}`,
-    "Evidence-derived transaction outcome",
+    "Evidence outcome:",
     `Outcome state: ${stage.outcome.state}`,
     `Outcome summary: ${stage.outcome.label}`,
     `Seller evidence: ${stage.outcome.sellerEvidence}`,
@@ -231,7 +231,7 @@ function buildRecordText(
     `Agreement version: ${snapshot.agreementVersion}`,
     "Amendments require renewed acceptance. Previous versions remain preserved in the transaction history.",
     "Payment, fulfilment and settlement are separate recorded events linked to this transaction.",
-    "Non-custodial disclosure: GSN records participant actions and evidence states. GSN does not hold funds, independently verify buyer-reported payments, guarantee delivery, endorse either party, or warrant the product or service.",
+    "Non-custodial disclosure: GSN records participant actions and evidence states. GSN does not hold funds, independently verify buyer-reported payments, guarantee delivery, endorse either party, or warrant the product or service. The private conversation and seller bank details are not included. This is not escrow, independent bank verification, or automatic proof of delivery.",
     "Protected by GSN - Verifiable transaction record",
     "Privacy: This copy contains the transaction record only. Private conversation and seller bank details are not included.",
     "Footer: One invoice, one agreement, one transaction record.",
@@ -337,7 +337,7 @@ export default function GsnTradeRecordDocument({
           stableHeight={42}
           style={{ borderRadius: 12, fontSize: 11.5 }}
         >
-          Share invoice copy
+          Share record copy
         </SubtleButton>
       </div>
       {actionMessage ? (

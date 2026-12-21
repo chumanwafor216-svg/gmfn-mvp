@@ -2827,11 +2827,7 @@ export default function ShopGalleryPage() {
       setCurrentClan(clanRes || null);
       setShop(normalizedShop);
       setPublicShopVerification(publicShopRes?.verification || null);
-      setProducts((currentProducts) =>
-        publicProductCollectionsMatch(currentProducts, arrangedProducts)
-          ? currentProducts
-          : arrangedProducts
-      );
+      setProducts(arrangedProducts);
       setShopDiaryEntries(
         Array.isArray(publicDiaryRows)
           ? publicDiaryRows
@@ -4288,7 +4284,7 @@ export default function ShopGalleryPage() {
       new Set(products.flatMap((product) => product.categories))
     ).sort((left, right) => left.localeCompare(right));
   }, [products]);
-  const filteredProducts = useMemo(() => {
+  const categoryFilteredProducts = useMemo(() => {
     if (selectedProductCategory === "all") return products;
     return products.filter((product) =>
       product.categories.some((category) => category === selectedProductCategory)
@@ -4296,9 +4292,9 @@ export default function ShopGalleryPage() {
   }, [products, selectedProductCategory]);
   const visibleProducts = useMemo(() => {
     if (focusedBlockLinkActive) return focusedBlockProduct ? [focusedBlockProduct] : [];
-    if (showAllProducts) return filteredProducts;
-    return filteredProducts.slice(0, GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT);
-  }, [filteredProducts, focusedBlockLinkActive, focusedBlockProduct, showAllProducts]);
+    if (showAllProducts) return categoryFilteredProducts;
+    return categoryFilteredProducts.slice(0, GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT);
+  }, [categoryFilteredProducts, focusedBlockLinkActive, focusedBlockProduct, showAllProducts]);
 
   const liveShopDiaryEntries = useMemo(() => {
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
@@ -6002,7 +5998,7 @@ export default function ShopGalleryPage() {
   }, [focusedBlockLinkActive, gallerySlotsTotal, products]);
   const hiddenProductCount = focusedBlockLinkActive
     ? 0
-    : Math.max(0, filteredProducts.length - GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT);
+    : Math.max(0, categoryFilteredProducts.length - GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT);
   const ownerProgressiveEmptySlotVisible = Boolean(
     nextEmptyProductSlot && (showAllProducts || hiddenProductCount === 0)
   );

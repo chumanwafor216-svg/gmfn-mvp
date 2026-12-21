@@ -7502,7 +7502,7 @@ export default function MarketplacePage() {
         shop?.owner_name,
         getMemberName(member)
       );
-      const memberDisplayName = getMemberName(member);
+      const memberDisplayName = visibleShopName || getMemberName(member);
       const membershipStatus = firstTruthy(member?.membership_status, "active").toLowerCase();
       const supportKey =
         userId > 0 ? `u-${userId}` : gmfn ? `g-${gmfn.toUpperCase()}` : "";
