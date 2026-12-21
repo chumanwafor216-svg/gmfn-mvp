@@ -5,6 +5,7 @@ import re
 import pytest
 
 from app.alembic_execution import (
+    EXPECTED_PARENT_TABLES,
     alembic_config_url,
     database_url_from_environment,
     migration_preflight_enabled,
@@ -192,6 +193,24 @@ def test_vault_migration_uses_existing_owner_mediated_render_path():
     assert "_verify_owner_connection" in owner_contents
     assert "table_name=VAULT_BLOCK_TABLE" in owner_contents
     assert "ALTER TABLE public.vault_blocks" in owner_contents
+
+
+def test_storage_migration_uses_owner_mediated_pipeline_credit_parent_grants():
+    repository_root = Path(__file__).resolve().parents[2]
+    env_contents = (repository_root / "gmfn_backend" / "alembic" / "env.py").read_text(
+        encoding="utf-8"
+    )
+    owner_contents = (
+        repository_root / "gmfn_backend" / "app" / "alembic_guest_owner.py"
+    ).read_text(encoding="utf-8")
+
+    assert {
+        "pipeline_credit_accounts",
+        "pipeline_credit_service_quotes",
+        "pipeline_credit_service_spend_orders",
+    }.issubset(EXPECTED_PARENT_TABLES)
+    assert "prepare_pipeline_credit_parent_references" in env_contents
+    assert "GRANT REFERENCES ON TABLE public." in owner_contents
 
 
 def test_required_migration_mode_enables_database_preflight(monkeypatch):

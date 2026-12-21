@@ -33,6 +33,7 @@ from app.alembic_guest_owner import (
     prepare_vault_contextual_resources,
     prepare_vault_discussion_scope,
     prepare_vault_shop_voice_parent_kind,
+    prepare_pipeline_credit_parent_references,
     prepare_taxonomy_parent_references,
 )
 
@@ -82,6 +83,13 @@ def _run_migration_preflight(connection) -> None:
         ).strip()
         if expected_head == "20261215_repair_commerce_taxonomy_schema":
             prepare_taxonomy_parent_references(
+                migration_role=str(
+                    os.getenv("GSN_MIGRATION_EXPECTED_ROLE", "gsn_migrator")
+                    or "gsn_migrator"
+                ).strip()
+            )
+        if expected_head == "20261221_storage_retention_leases":
+            prepare_pipeline_credit_parent_references(
                 migration_role=str(
                     os.getenv("GSN_MIGRATION_EXPECTED_ROLE", "gsn_migrator")
                     or "gsn_migrator"

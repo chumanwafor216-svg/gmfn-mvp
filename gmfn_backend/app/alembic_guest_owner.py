@@ -22,6 +22,11 @@ VAULT_CONTAINER_TABLE = "vault_containers"
 VAULT_WELCOME_TABLE = "marketplace_shops"
 VAULT_RESOURCE_TABLE = "vault_educational_resources"
 MARKETPLACE_REQUEST_TABLE = "marketplace_requests"
+PIPELINE_CREDIT_PARENT_TABLES = (
+    "pipeline_credit_accounts",
+    "pipeline_credit_service_quotes",
+    "pipeline_credit_service_spend_orders",
+)
 
 
 def _quoted_role(role: str) -> str:
@@ -749,6 +754,32 @@ def prepare_taxonomy_parent_references(migration_role: str) -> None:
                     f"{_quoted_role(migration_role)}"
                 )
             )
+    finally:
+        engine.dispose()
+
+
+def prepare_pipeline_credit_parent_references(migration_role: str) -> None:
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", migration_role):
+        raise RuntimeError("Pipeline Credit migration role is invalid")
+    if migration_role == application_role():
+        raise RuntimeError(
+            "Pipeline Credit parent reference preparation requires a distinct migration role"
+        )
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            for table_name in PIPELINE_CREDIT_PARENT_TABLES:
+                _verify_owner_connection(
+                    connection,
+                    owner_role,
+                    table_name=table_name,
+                )
+                connection.execute(
+                    sa.text(
+                        "GRANT REFERENCES ON TABLE public."
+                        f"{table_name} TO {_quoted_role(migration_role)}"
+                    )
+                )
     finally:
         engine.dispose()
 

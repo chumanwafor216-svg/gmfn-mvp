@@ -13,6 +13,9 @@ EXPECTED_PARENT_TABLES = (
     "marketplace_request_responses",
     "marketplace_requests",
     "marketplace_shops",
+    "pipeline_credit_accounts",
+    "pipeline_credit_service_quotes",
+    "pipeline_credit_service_spend_orders",
     "protected_trade_records",
     "users",
 )

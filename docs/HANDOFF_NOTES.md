@@ -1,3 +1,9 @@
+## 2026-12-21 - Retained-storage migration privilege correction
+
+- The first controlled Render retry for commit `dbd851d68924b821f4945d40bae333b77a12ff04` reached migration `20261221_storage_retention_leases` but failed transactionally because `gsn_migrator` lacked `REFERENCES` on `pipeline_credit_service_quotes`; the new table was not created and the storage release is not live. The exact Render deploy request was `dep-dckgdhk0916s73drg2h0` in workflow `50785391460`.
+- The approved correction extends the existing owner-mediated migration path, without granting runtime access or broad privileges: the configured application owner grants only `REFERENCES` on `pipeline_credit_accounts`, `pipeline_credit_service_quotes`, and `pipeline_credit_service_spend_orders` to `gsn_migrator` before Alembic runs, and migration preflight verifies all three grants.
+- Focused staging validation passes (`36 passed`), repository engineering preflight passes, Alembic reports `20261221_storage_retention_leases (head)`, and `git diff --check` passes. No new Render workflow has been dispatched for this correction. Production remains on the previous live API state until a new commit is pushed, explicitly approved, deployed once, and verified.
+
 ## 2026-12-21 - Customer-funded retained storage lifecycle
 
 - Added the server-owned retained-storage contract: quote by bytes x retention plus provider operation cost and operator margin, require sufficient customer Pipeline Credit, debit once through the existing commerce service, then issue a temporary R2 upload permit.
