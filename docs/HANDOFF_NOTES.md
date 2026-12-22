@@ -10744,6 +10744,12 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Removed the owner-only `Secure`, `Organised`, and `Traceable` badge strip from `frontend/src/pages/ShopGalleryPage.tsx` because it was decorative and not backed by separate customer-verifiable actions.
 - Validation: frontend production build passed (`406` modules transformed); no backend, payment, or production configuration changed.
 
+### 2026-12-22 - Make owner Open Vault preview functional
+
+- `Open Vault` now reveals the existing five-category visitor surface for the signed-in owner as a read-only customer preview instead of scrolling to an owner-only summary with no category placeholders.
+- Owner preview uses the same Production, Technical Services, Teaching & Education, Business, and Skill Acquisition cards and detail states, while visitor-only notification and invitation actions remain hidden from the owner.
+- Validation: frontend production build passed (`406` modules transformed); no backend, payment, or production configuration changed.
+
 ### 2026-12-22 - Vault creator copy and feedback simplification
 
 - Simplified the creator lesson wizard to short action labels: `Category`, `Preview hosting`, `Upload lesson video`, `Title`, `Description`, and `Full lesson price (private sale)`.

@@ -11638,8 +11638,8 @@ export default function ShopGalleryPage() {
                   </SubtleButton>
                 </div>
               ) : null}
-              {!signedInOwnsShop ? (
-                <PublicVaultVisitorSurface
+              <PublicVaultVisitorSurface
+                  ownerPreview={signedInOwnsShop}
                   isCompact={isCompact}
                   lessons={publicVaultLearningEntries}
                   upcomingSession={publicVaultSeminarEntry}
@@ -11672,7 +11672,6 @@ export default function ShopGalleryPage() {
                     />
                   ) : null}
                 />
-              ) : null}
               </div>
             </div>
           </section>

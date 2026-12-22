@@ -100,6 +100,7 @@ type PublicVaultVisitorSurfaceProps = {
   lessons: PublicVaultVisitorLesson[];
   upcomingSession: PublicVaultVisitorSession | null;
   placeholderImage: string;
+  ownerPreview?: boolean;
   voiceNote?: React.ReactNode;
   notifyPressed?: boolean;
   notifyDisabled?: boolean;
@@ -142,6 +143,7 @@ export default function PublicVaultVisitorSurface({
   lessons,
   upcomingSession,
   placeholderImage,
+  ownerPreview = false,
   voiceNote,
   notifyPressed = false,
   notifyDisabled = false,
@@ -211,15 +213,21 @@ export default function PublicVaultVisitorSurface({
           ) : (
             <div style={{ color: "#7A5B25", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>The live-stream link will appear when the creator publishes it.</div>
           )}
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 8 }}>
-            <PrimaryButton type="button" onClick={onNotify} disabled={notifyDisabled} minWidth={0} fullWidth stableHeight={isCompact ? 42 : 46} debugId="shop-gallery.vault.visitor.notify-live">
-              {notifyPressed ? "Notifications on" : "Notify me"}
-            </PrimaryButton>
-            <SecondaryButton type="button" onClick={onRequestAccess} minWidth={0} fullWidth stableHeight={isCompact ? 42 : 46} debugId="shop-gallery.vault.visitor.request-invitation">
-              Request invitation
-            </SecondaryButton>
-          </div>
-          <div style={{ color: "#7A5B25", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>Get notified when a session is scheduled. Invitations and any session arrangement stay directly with the creator.</div>
+          {ownerPreview ? (
+            <div style={{ padding: 9, borderRadius: 12, background: "rgba(255,255,255,0.72)", color: "#7A5B25", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>Owner preview: visitors will be able to receive notifications and request an invitation here.</div>
+          ) : (
+            <>
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 8 }}>
+                <PrimaryButton type="button" onClick={onNotify} disabled={notifyDisabled} minWidth={0} fullWidth stableHeight={isCompact ? 42 : 46} debugId="shop-gallery.vault.visitor.notify-live">
+                  {notifyPressed ? "Notifications on" : "Notify me"}
+                </PrimaryButton>
+                <SecondaryButton type="button" onClick={onRequestAccess} minWidth={0} fullWidth stableHeight={isCompact ? 42 : 46} debugId="shop-gallery.vault.visitor.request-invitation">
+                  Request invitation
+                </SecondaryButton>
+              </div>
+              <div style={{ color: "#7A5B25", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>Get notified when a session is scheduled. Invitations and any session arrangement stay directly with the creator.</div>
+            </>
+          )}
         </section>
 
         <section aria-label="Recorded videos" data-vault-recorded-lessons="true" style={{ order: 1, display: "grid", gap: 9, padding: isCompact ? 10 : 14, borderRadius: 18, background: "linear-gradient(180deg, #F4FAFF 0%, #EAF3FF 100%)", border: "1px solid rgba(13,95,168,0.16)" }}>
