@@ -2092,7 +2092,7 @@ def _publish_marketplace_product_submission(
         payload.get("image_urls"),
         payload.get("image_url"),
     )
-    if not normalized_image_urls:
+    if visibility_mode != VISIBILITY_VAULT and not normalized_image_urls:
         raise HTTPException(status_code=422, detail="Product image is required")
 
     if visibility_mode == VISIBILITY_VAULT:
@@ -2179,7 +2179,7 @@ def _publish_marketplace_product_submission(
         price=_safe_str(payload.get("price")) or None,
         currency=_safe_str(payload.get("currency"), "NGN") or "NGN",
         pipeline_credit_price=_safe_str(payload.get("pipeline_credit_price")) or None,
-        image_url=normalized_image_urls[0],
+        image_url=normalized_image_urls[0] if normalized_image_urls else None,
         image_urls_json=_product_image_urls_json(normalized_image_urls),
         original_image_url=_safe_str(payload.get("original_image_url")) or None,
         enhanced_image_url=_safe_str(payload.get("enhanced_image_url")) or None,
@@ -7345,11 +7345,11 @@ def create_marketplace_product(
         raise HTTPException(status_code=400, detail="Product price is required")
 
     normalized_image_urls = _product_image_urls(payload.image_urls, payload.image_url)
-    if not normalized_image_urls:
+    if visibility_mode != VISIBILITY_VAULT and not normalized_image_urls:
         raise HTTPException(status_code=400, detail="Product image is required")
 
     if payload.media_enhancement_status == "approved" and not _safe_str(
-        payload.enhanced_image_url or payload.image_url or normalized_image_urls[0]
+        payload.enhanced_image_url or payload.image_url or (normalized_image_urls[0] if normalized_image_urls else None)
     ):
         raise HTTPException(
             status_code=422,
@@ -7366,7 +7366,7 @@ def create_marketplace_product(
             clan_id=resolved_clan_id,
             actor_user_id=int(current_user.id),
         )
-    if visibility_mode == VISIBILITY_VAULT and not is_vault_private_media_reference(normalized_image_urls[0]):
+    if visibility_mode == VISIBILITY_VAULT and normalized_image_urls and not is_vault_private_media_reference(normalized_image_urls[0]):
         raise HTTPException(
             status_code=400,
             detail="Vault lesson covers must use protected Vault storage.",
@@ -7393,7 +7393,7 @@ def create_marketplace_product(
                 "price": _safe_str(payload.price) or None,
                 "currency": _safe_str(payload.currency, "NGN") or "NGN",
                 "pipeline_credit_price": _safe_str(payload.pipeline_credit_price) or None,
-                "image_url": normalized_image_urls[0],
+                "image_url": normalized_image_urls[0] if normalized_image_urls else None,
                 "image_urls": normalized_image_urls,
                 "original_image_url": _safe_str(payload.original_image_url) or None,
                 "enhanced_image_url": _safe_str(payload.enhanced_image_url) or None,
@@ -7488,7 +7488,7 @@ def create_marketplace_product(
         price=_safe_str(payload.price) or None,
         currency=_safe_str(payload.currency, "NGN") or "NGN",
         pipeline_credit_price=_safe_str(payload.pipeline_credit_price) or None,
-        image_url=normalized_image_urls[0],
+        image_url=normalized_image_urls[0] if normalized_image_urls else None,
         image_urls_json=_product_image_urls_json(normalized_image_urls),
         original_image_url=_safe_str(payload.original_image_url) or None,
         enhanced_image_url=_safe_str(payload.enhanced_image_url) or None,

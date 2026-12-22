@@ -1965,57 +1965,11 @@ export default function VaultControlPage() {
       let nextImageUrl = firstTruthy(imageUrlInput) || null;
       let nextVideoUrl = firstTruthy(videoUrlInput) || null;
 
-      if (selectedImageFile) {
-        const uploadedImage = await uploadMarketplaceImageFile(
-          selectedImageFile,
-          null,
-          "vault"
-        );
-        nextImageUrl = firstTruthy(
-          uploadedImage?.storage_ref,
-          uploadedImage?.image_url,
-          uploadedImage?.url,
-          uploadedImage?.file_url,
-          uploadedImage?.path,
-          uploadedImage?.item?.image_url,
-          uploadedImage?.data?.image_url,
-        ) || null;
-        if (!nextImageUrl) {
-          throw new Error("Vault cover preparation completed without a protected storage reference.");
-        }
-        if (!mountedRef.current) return;
-      }
       if (selectedVideoFile) {
         setFormNotice({
           tone: "info",
           text: "The selected video stays local until the lesson is saved. Use the creator-funded Preview hosting panel below to validate, quote, pay and publish it publicly.",
         });
-      }
-      if (!nextImageUrl) {
-        if (selectedVideoFile) {
-          const cover = await createShopGalleryCoverFromVideo(selectedVideoFile);
-          if (!mountedRef.current) return;
-          const uploadedCover = await uploadMarketplaceImageFile(cover.file, null, "vault");
-          nextImageUrl = firstTruthy(
-            uploadedCover?.storage_ref,
-            uploadedCover?.image_url,
-            uploadedCover?.url,
-            uploadedCover?.file_url,
-            uploadedCover?.path,
-            uploadedCover?.item?.image_url,
-            uploadedCover?.data?.image_url,
-          ) || null;
-          if (!nextImageUrl) {
-            throw new Error("Vault cover preparation completed without a protected storage reference.");
-          }
-          if (!mountedRef.current) return;
-        } else if (nextVideoUrl) {
-          nextImageUrl = nextVideoUrl;
-        } else {
-          setFormNotice({ tone: "error", text: "Add a picture or a short video for this Vault position." });
-          setSavingProduct(false);
-          return;
-        }
       }
 
       const body = {

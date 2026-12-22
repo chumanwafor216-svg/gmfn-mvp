@@ -10705,3 +10705,10 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Removed the creator-facing sale price, private negotiation price, currency, image-link, and signed-R2-reference inputs from this Vault flow. Vault product creation and editing no longer require a Pipeline Credit sale price. The full lesson remains a direct creator-to-buyer arrangement with zero GSN commission.
 - Automatic renewal is carried through the quote and lease metadata. When a lease becomes due, the retention scheduler attempts a fresh quote and creator debit using deterministic idempotency keys. If renewal cannot be funded or fails, the lease expires normally; the system does not grant free storage.
 - Validation after this correction: frontend `npm run build` passed; backend compilation passed; focused Vault/R2/retention suite passed `21 passed`; `git diff --check` passed. No production settings, live charges, R2 production buckets, `main`, or deployment were changed. Physical phone acceptance remains unclaimed.
+
+### 2026-12-22 - Vault upload gate correction
+
+- The reported `R2 presigned upload blocked by the Pipeline Credit gate` error was caused by Step 1 auto-generating and uploading a Vault cover before the creator-funded preview quote. That invoked the legacy generic R2 provider-spend gate and could require a second server-side provider account/cost configuration.
+- Removed that premature cover upload. Vault lesson setup now saves the title/description and can leave the cover empty; the selected lesson file remains local until the existing creator-funded preview quote is approved, spent, and uploaded through the Vault retention lease.
+- Vault product creation and review now permit an empty cover only for `vault_private`; ordinary marketplace products still require an image, and any supplied Vault cover must still be protected R2 media.
+- Validation after the correction: backend compilation passed; focused Vault/R2/retention suite passed `21 passed`; frontend production build passed (`401` modules transformed); `git diff --check` passed. No production settings, live charges, or deployment changed.
