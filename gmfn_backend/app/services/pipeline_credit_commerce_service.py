@@ -649,7 +649,7 @@ def ensure_scoped_vault_pilot_service(
                 "pilot_owner_id": int(owner_user_id),
                 "pilot_duration_days": 30,
                 "pilot_credit_deduction": "0.00",
-                "designed_positions": 5,
+                "designed_positions": 6,
                 "released_positions": int(VAULT_RELEASED_PILOT_POSITIONS),
             }
         ),

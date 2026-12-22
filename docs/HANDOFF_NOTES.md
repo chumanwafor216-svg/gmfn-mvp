@@ -1,3 +1,10 @@
+## 2026-12-22 - Public Vault need handoff and six-category demonstrations
+
+- Reused the existing Public Shop `What do you need?` General Chat action inside the visitor-facing Vault surface. Visitors now see one compact need handoff, while owner preview remains read-only and does not expose the visitor action.
+- Extended the existing Vault position contract from five to six coherent positions so `Demonstrations` is a real owner-selectable category rather than an unreachable visitor-only placeholder. The sixth category is intended for product/service/process demonstrations and remains separate from Skill Acquisition teaching.
+- Updated the existing Vault backend slot constants, request validation, container defaults, legacy container upgrade path, owner picker, and public visitor grid. No new route, payment rail, buyer checkout, commission, or media engine was introduced.
+- Release checks now pass locally: frontend build, Vault control/button/access/visual audits, Shop Gallery audit, repository preflight, 31 Vault/Pipeline Credit/migration tests, and `git diff --check`. The migration preserves slots 1-5 and access records, creates an inactive slot 6, and leaves `released_pilot_positions=1`; the visitor need action reuses General Chat. This batch is ready to commit and push on the candidate branch, but is not deployed or physically phone-accepted; no production activation or deployment has been performed.
+
 ## 2026-12-21 - Vault mobile simplification (deployed)
 
 - Reviewed the supplied screen recording and corrected the actual problem: the compact Vault menu had been stacked above the old lesson-management panels, producing duplicate Tools/navigation surfaces and an unnecessarily long mobile page.

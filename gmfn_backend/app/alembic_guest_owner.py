@@ -442,7 +442,7 @@ def prepare_vault_logical_container() -> None:
                         id SERIAL PRIMARY KEY,
                         shop_id INTEGER NOT NULL REFERENCES
                             public.marketplace_shops(id) ON DELETE CASCADE,
-                        designed_positions INTEGER NOT NULL DEFAULT 5,
+                        designed_positions INTEGER NOT NULL DEFAULT 6,
                         released_pilot_positions INTEGER NOT NULL DEFAULT 1,
                         state VARCHAR(20) NOT NULL DEFAULT 'active',
                         created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -502,7 +502,7 @@ def prepare_vault_logical_container() -> None:
                     INSERT INTO public.vault_containers (
                         shop_id, designed_positions, released_pilot_positions, state
                     )
-                    SELECT DISTINCT shop_id, 5, 1, 'active'
+                    SELECT DISTINCT shop_id, 6, 1, 'active'
                     FROM public.vault_blocks
                     WHERE shop_id IS NOT NULL
                       AND NOT EXISTS (
@@ -516,6 +516,16 @@ def prepare_vault_logical_container() -> None:
             connection.execute(
                 sa.text(
                     """
+                    UPDATE public.vault_containers
+                    SET designed_positions = 6,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE designed_positions < 6
+                    """
+                )
+            )
+            connection.execute(
+                sa.text(
+                    """
                     UPDATE public.vault_blocks
                     SET container_id = (
                         SELECT vault_containers.id
@@ -523,6 +533,23 @@ def prepare_vault_logical_container() -> None:
                         WHERE vault_containers.shop_id = vault_blocks.shop_id
                     )
                     WHERE container_id IS NULL
+                    """
+                )
+            )
+            connection.execute(
+                sa.text(
+                    """
+                    INSERT INTO public.vault_blocks (
+                        shop_id, container_id, slot_number, state
+                    )
+                    SELECT container.shop_id, container.id, 6, 'inactive'
+                    FROM public.vault_containers container
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM public.vault_blocks existing
+                        WHERE existing.shop_id = container.shop_id
+                          AND existing.slot_number = 6
+                    )
                     """
                 )
             )

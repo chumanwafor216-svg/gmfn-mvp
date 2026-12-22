@@ -2164,7 +2164,7 @@ def _publish_marketplace_product_submission(
         if not available_empty_blocks:
             raise HTTPException(
                 status_code=403,
-                detail="All five Vault video categories are already in use.",
+                detail="All six Vault video categories are already in use.",
             )
 
     product = MarketplaceProduct(
@@ -4341,7 +4341,7 @@ class MarketplaceProductCreateIn(BaseModel):
         "not_requested", "pending_approval", "approved", "reverted"
     ] = "not_requested"
     visibility_mode: Optional[str] = Field(default=VISIBILITY_COMMUNITY, max_length=32)
-    vault_slot_number: Optional[int] = Field(default=None, ge=1, le=5)
+    vault_slot_number: Optional[int] = Field(default=None, ge=1, le=6)
     taxonomy_concept_public_ids: Optional[list[str]] = Field(default=None, max_length=12)
 
 
@@ -4362,7 +4362,7 @@ class MarketplaceProductUpdateIn(BaseModel):
         Literal["not_requested", "pending_approval", "approved", "reverted"]
     ] = None
     visibility_mode: Optional[str] = Field(default=None, max_length=32)
-    vault_slot_number: Optional[int] = Field(default=None, ge=1, le=5)
+    vault_slot_number: Optional[int] = Field(default=None, ge=1, le=6)
     clear_image: Optional[bool] = False
     remove_image: Optional[bool] = False
     delete_image: Optional[bool] = False
@@ -7474,7 +7474,7 @@ def create_marketplace_product(
         if not available_empty_blocks:
             raise HTTPException(
                 status_code=403,
-                detail="All five Vault video categories are already in use.",
+                detail="All six Vault video categories are already in use.",
             )
 
     product = MarketplaceProduct(
@@ -8124,7 +8124,7 @@ def update_marketplace_product(
         if current_block is None and not active_empty_exists and payload.vault_slot_number is None:
             raise HTTPException(
                 status_code=403,
-                detail="All five Vault video categories are already in use.",
+                detail="All six Vault video categories are already in use.",
             )
         if (
             payload.vault_slot_number is not None

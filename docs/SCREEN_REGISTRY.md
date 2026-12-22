@@ -82,7 +82,7 @@ Bottom navigation is allowed here.
 28. TrustAnalyticsPage (`/app/command-center/trust-analytics`; platform-admin selected-community Trust Event pattern reading with compact state-aware first action; reviewed 2026-10-26)
 29. AdminTrustGraphPage (`/app/command-center/trust-graph`; platform-admin selected-community relationship-evidence fallback with an explicit unconnected community-graph boundary; reviewed 2026-10-26)
 30. SystemOperationsPage (`/app/command-center/system-operations`; platform-admin live queue triage with one state-aware first action and closed operational details; reviewed 2026-10-26)
-31. VaultControlPage (`/app/vault-control`; frozen owner-side two-slot private-offer activation, content, and block-scoped link control)
+31. VaultControlPage (`/app/vault-control`; owner-side six-position private-offer activation, content, and block-scoped link control)
 32. PipelineCreditPricingPage (`/app/command-center/pipeline-credit-pricing`; platform-admin-only Pipeline Credit conversion and versioned GSN service-price control)
 33. PublicDiscoveryControlPage (`/app/shop-control/public-discovery`; owner-only product-by-product public publication preview, confirmation, pause, hide, withdrawal, and expiry control; direct shop links remain separate)
 34. GeneralChatPage (`/app/chat`; authenticated member-to-member private chat by GSN ID with recipient consent; no commerce required)

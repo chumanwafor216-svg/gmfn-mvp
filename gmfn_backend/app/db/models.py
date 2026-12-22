@@ -5525,7 +5525,7 @@ class VaultContainer(Base):
         index=True,
     )
     designed_positions: Mapped[int] = mapped_column(
-        Integer, nullable=False, default=5, server_default="5"
+        Integer, nullable=False, default=6, server_default="6"
     )
     released_pilot_positions: Mapped[int] = mapped_column(
         Integer, nullable=False, default=1, server_default="1"

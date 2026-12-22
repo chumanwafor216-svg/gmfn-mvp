@@ -56,6 +56,16 @@ assertNotContains(
   "Shop Gallery must not retain the retired duplicate Vault information block or Open Vault action"
 );
 assertContains(
+  "shopGallery",
+  /function openVaultOwnerChat\(\)[\s\S]*?APP_ROUTES\.CHAT/,
+  "Vault visitor What do you need? must reuse the existing private General Chat route"
+);
+assertContains(
+  "shopGallery",
+  /<PublicVaultVisitorSurface[\s\S]*?onNeed=\{openVaultOwnerChat\}/,
+  "Vault visitor What do you need? must pass the existing owner-chat handler into the visitor surface"
+);
+assertContains(
   "publicVault",
   /data-vault-visitor-surface="true"[\s\S]*?data-vault-live-stream="true"[\s\S]*?data-vault-recorded-lessons="true"/,
   "Public Shop visitors must receive the dedicated live-streaming and recorded-video Vault surface"

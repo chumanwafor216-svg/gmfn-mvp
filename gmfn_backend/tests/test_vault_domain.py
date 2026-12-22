@@ -480,17 +480,17 @@ def test_vault_status_creates_blocks_and_syncs_legacy_entitlement(
     assert body["ok"] is True
     assert body["shop_id"] == 1
     assert body["container_count"] == 1
-    assert body["position_count"] == 5
+    assert body["position_count"] == 6
     assert body["container_id"] > 0
-    assert body["max_slots"] == 5
-    assert body["designed_positions"] == 5
+    assert body["max_slots"] == 6
+    assert body["designed_positions"] == 6
     assert body["released_pilot_positions"] == 1
-    assert body["locked_positions"] == [2, 3, 4, 5]
+    assert body["locked_positions"] == [2, 3, 4, 5, 6]
     assert body["active_paid_slots"] == 2
-    assert len(body["blocks"]) == 5
-    assert [block["slot_number"] for block in body["blocks"]] == [1, 2, 3, 4, 5]
+    assert len(body["blocks"]) == 6
+    assert [block["slot_number"] for block in body["blocks"]] == [1, 2, 3, 4, 5, 6]
     assert [block["state"] for block in body["blocks"][:2]] == ["active", "active"]
-    assert [block["state"] for block in body["blocks"][2:]] == ["inactive", "inactive", "inactive"]
+    assert [block["state"] for block in body["blocks"][2:]] == ["inactive", "inactive", "inactive", "inactive"]
     assert {block["container_id"] for block in body["blocks"]} == {body["container_id"]}
 
 

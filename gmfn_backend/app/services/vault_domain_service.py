@@ -32,7 +32,7 @@ from app.services.storage_retention_service import VAULT_PREVIEW_SERVICE_CODE
 from app.services.trust_events_services import log_trust_event
 
 
-VAULT_DESIGNED_VIDEO_POSITIONS = 5
+VAULT_DESIGNED_VIDEO_POSITIONS = 6
 VAULT_RELEASED_PILOT_POSITIONS = 1
 LEGACY_VAULT_MAX_SLOTS = 2
 MAX_VAULT_SLOTS = VAULT_DESIGNED_VIDEO_POSITIONS
@@ -163,6 +163,9 @@ def ensure_vault_container(
         )
         db.add(container)
         db.flush()
+    elif int(getattr(container, "designed_positions", 0) or 0) < VAULT_DESIGNED_VIDEO_POSITIONS:
+        container.designed_positions = VAULT_DESIGNED_VIDEO_POSITIONS
+        db.add(container)
     if commit:
         db.commit()
     return container

@@ -35,7 +35,8 @@ type VaultVisitorCategoryKey =
   | "technical-services"
   | "teaching-education"
   | "business"
-  | "skill-acquisition";
+  | "skill-acquisition"
+  | "demonstrations";
 
 type VaultVisitorCategory = {
   key: VaultVisitorCategoryKey;
@@ -93,6 +94,15 @@ const VAULT_VISITOR_CATEGORIES: VaultVisitorCategory[] = [
     accent: "#1B5E9E",
     image: skillCategoryPlaceholder,
   },
+  {
+    key: "demonstrations",
+    label: "Demonstrations",
+    shortLabel: "See it in action",
+    benefit: "See a product, service or process demonstrated clearly.",
+    expectation: "Focused demonstrations that show how something works, performs or is used before you arrange the full lesson with the creator.",
+    accent: "#B24A1B",
+    image: productionCategoryPlaceholder,
+  },
 ];
 
 type PublicVaultVisitorSurfaceProps = {
@@ -105,6 +115,7 @@ type PublicVaultVisitorSurfaceProps = {
   notifyPressed?: boolean;
   notifyDisabled?: boolean;
   onNotify: () => void;
+  onNeed: () => void;
   onRequestAccess: () => void;
 };
 
@@ -148,6 +159,7 @@ export default function PublicVaultVisitorSurface({
   notifyPressed = false,
   notifyDisabled = false,
   onNotify,
+  onNeed,
   onRequestAccess,
 }: PublicVaultVisitorSurfaceProps) {
   const [selectedCategoryKey, setSelectedCategoryKey] = useState<VaultVisitorCategoryKey | null>(null);
@@ -186,6 +198,17 @@ export default function PublicVaultVisitorSurface({
       <div style={{ color: "#123B63", fontSize: isCompact ? 12 : 15, fontWeight: 950 }}>
         Learn something useful, at your pace
       </div>
+      {!ownerPreview ? (
+        <div data-vault-visitor-need-action="true" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: isCompact ? "9px 10px" : "11px 12px", borderRadius: 14, border: "1px solid rgba(11,45,74,0.14)", background: "linear-gradient(135deg, #F7FBFF 0%, #EDF5FF 100%)" }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ color: "#07172C", fontSize: isCompact ? 12 : 13, fontWeight: 950 }}>Looking for something else?</div>
+            <div style={{ marginTop: 2, color: "#617085", fontSize: isCompact ? 10.5 : 12, fontWeight: 700 }}>Tell the shop owner what you need.</div>
+          </div>
+          <PrimaryButton type="button" onClick={onNeed} minWidth={0} stableHeight={isCompact ? 40 : 44} debugId="shop-gallery.vault.visitor.what-do-you-need" aria-label="What do you need?" style={{ flexShrink: 0, minWidth: isCompact ? 142 : 166, padding: "7px 12px", borderRadius: 999, fontSize: isCompact ? 11.5 : 13, whiteSpace: "nowrap", background: "linear-gradient(180deg, #0C5E9C 0%, #073B68 100%)", border: "1px solid rgba(7,59,104,0.78)" }}>
+            What do you need?
+          </PrimaryButton>
+        </div>
+      ) : null}
       <div style={{ display: "grid", gridTemplateColumns: isCompact ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))", gap: isCompact ? 12 : 16 }}>
         <section aria-label="Live streams" data-vault-live-stream="true" style={{ order: 2, display: "grid", gap: 9, padding: isCompact ? 10 : 14, borderRadius: 18, background: "linear-gradient(180deg, #FFF8F5 0%, #FFF1ED 100%)", border: "1px solid rgba(219,77,52,0.16)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
@@ -233,9 +256,9 @@ export default function PublicVaultVisitorSurface({
         <section aria-label="Recorded videos" data-vault-recorded-lessons="true" style={{ order: 1, display: "grid", gap: 9, padding: isCompact ? 10 : 14, borderRadius: 18, background: "linear-gradient(180deg, #F4FAFF 0%, #EAF3FF 100%)", border: "1px solid rgba(13,95,168,0.16)" }}>
           <div style={{ color: "#0B4EA2", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>RECORDED VIDEOS</div>
           <div style={{ color: "#07172C", fontSize: isCompact ? 16 : 20, lineHeight: 1.15, fontWeight: 950 }}>{selectedCategory ? selectedCategory.label : "Choose a topic that helps you"}</div>
-          <div style={{ color: "#587087", fontSize: isCompact ? 11 : 12, lineHeight: 1.4 }}>{selectedCategory ? selectedCategory.benefit : "Browse five practical learning areas. Open one to see what you can expect."}</div>
+          <div style={{ color: "#587087", fontSize: isCompact ? 11 : 12, lineHeight: 1.4 }}>{selectedCategory ? selectedCategory.benefit : "Browse six practical learning areas. Open one to see what you can expect."}</div>
           {!selectedCategory ? (
-            <div data-vault-recorded-category-grid="true" style={{ display: "grid", gridTemplateColumns: isCompact ? "repeat(2, minmax(0, 1fr))" : "repeat(5, minmax(0, 1fr))", gap: 8 }}>
+            <div data-vault-recorded-category-grid="true" style={{ display: "grid", gridTemplateColumns: isCompact ? "repeat(2, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr))", gap: 8 }}>
               {VAULT_VISITOR_CATEGORIES.map((category, categoryIndex) => {
                 const lesson = sortedLessons.find((item) => Number(item.slot_number) === categoryIndex + 1);
                 return (
@@ -255,7 +278,7 @@ export default function PublicVaultVisitorSurface({
           ) : (
             <article data-vault-category-detail={selectedCategory.key} style={{ display: "grid", gap: 9, padding: 10, borderRadius: 14, background: "rgba(255,255,255,0.86)", border: `1px solid ${selectedCategory.accent}33` }}>
               <button type="button" onClick={() => setSelectedCategoryKey(null)} style={{ justifySelf: "start", border: 0, padding: 0, background: "transparent", color: "#0B4EA2", font: "inherit", fontSize: isCompact ? 10.5 : 12, fontWeight: 950, cursor: "pointer" }}>
-                Back to all five topics
+                Back to all six topics
               </button>
               {selectedLesson?.preview_video_url ? (
                 <video src={selectedLesson.preview_video_url} controls preload="metadata" playsInline style={{ width: "100%", maxHeight: 210, borderRadius: 11, background: "#07172C" }} />

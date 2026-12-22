@@ -68,6 +68,15 @@ def test_vault_logical_container_upgrade_and_rollback_preserve_legacy_rows(tmp_p
                 ),
                 {"activated_at": now, "expires_at": now + timedelta(days=30)},
             )
+            for slot_number in range(2, 6):
+                connection.execute(
+                    text(
+                        "INSERT INTO vault_blocks "
+                        "(id, shop_id, slot_number, state) "
+                        "VALUES (:id, 1, :slot_number, 'inactive')"
+                    ),
+                    {"id": slot_number, "slot_number": slot_number},
+                )
             connection.execute(
                 text(
                     "INSERT INTO vault_private_offers "
@@ -92,8 +101,47 @@ def test_vault_logical_container_upgrade_and_rollback_preserve_legacy_rows(tmp_p
                 text("SELECT id FROM vault_containers WHERE shop_id = 1")
             ).scalar_one()
             assert connection.execute(
+                text("SELECT designed_positions FROM vault_containers WHERE shop_id = 1")
+            ).scalar_one() == 6
+            assert connection.execute(
+                text("SELECT released_pilot_positions FROM vault_containers WHERE shop_id = 1")
+            ).scalar_one() == 1
+            assert connection.execute(
                 text("SELECT container_id FROM vault_blocks WHERE id = 1")
             ).scalar_one() == container_id
+            assert connection.execute(
+                text("SELECT COUNT(*) FROM vault_blocks WHERE shop_id = 1")
+            ).scalar_one() == 6
+            legacy_blocks = connection.execute(
+                text(
+                    "SELECT slot_number, state, product_id "
+                    "FROM vault_blocks WHERE shop_id = 1 AND slot_number <= 5 "
+                    "ORDER BY slot_number"
+                )
+            ).all()
+            assert [(row.slot_number, row.state, row.product_id) for row in legacy_blocks] == [
+                (1, "active", 1),
+                (2, "inactive", None),
+                (3, "inactive", None),
+                (4, "inactive", None),
+                (5, "inactive", None),
+            ]
+            sixth_block = connection.execute(
+                text(
+                    "SELECT state, product_id, current_order_id, container_id "
+                    "FROM vault_blocks WHERE shop_id = 1 AND slot_number = 6"
+                )
+            ).one()
+            assert sixth_block.state == "inactive"
+            assert sixth_block.product_id is None
+            assert sixth_block.current_order_id is None
+            assert sixth_block.container_id == container_id
+            assert connection.execute(
+                text("SELECT COUNT(*) FROM feature_entitlements WHERE shop_id = 1")
+            ).scalar_one() == 1
+            assert connection.execute(
+                text("SELECT id FROM vault_access_links WHERE id = 1")
+            ).scalar_one() == 1
 
             legacy_ids = {
                 "block": connection.execute(text("SELECT id FROM vault_blocks WHERE id = 1")).scalar_one(),

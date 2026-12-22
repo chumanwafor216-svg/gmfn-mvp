@@ -6601,6 +6601,22 @@ export default function ShopGalleryPage() {
     });
   }
 
+  function openVaultOwnerChat() {
+    const ownerGmfnId = firstMeaningful(effectiveShop?.gmfnId, gmfnId);
+    if (!ownerGmfnId) {
+      setNotice({
+        tone: "error",
+        text: "This shop owner is not ready for General Chat yet.",
+      });
+      return;
+    }
+    const params = new URLSearchParams({ member_gmfn_id: ownerGmfnId });
+    if (ownerSurfaceCommunityId > 0) {
+      params.set("clan_id", String(ownerSurfaceCommunityId));
+    }
+    navigate(`${APP_ROUTES.CHAT}?${params.toString()}`);
+  }
+
   function buildProductSocialShareTarget(product: ShopProduct) {
     const blockLabel = publicShopBlockLabel(product);
     const ownerId = firstMeaningful(effectiveShop?.gmfnId, gmfnId);
@@ -11490,6 +11506,7 @@ export default function ShopGalleryPage() {
                       void handleFollowShop();
                     }
                   }}
+                  onNeed={openVaultOwnerChat}
                   onRequestAccess={() => void copyVaultRequestLink()}
                   voiceNote={visitorPublicShopVoice ? (
                     <ShopVoiceNotePlayer
@@ -11680,23 +11697,7 @@ export default function ShopGalleryPage() {
               </div>
               <PrimaryButton
                 type="button"
-                onClick={() => {
-                  const ownerGmfnId = firstMeaningful(effectiveShop?.gmfnId, gmfnId);
-                  if (!ownerGmfnId) {
-                    setNotice({
-                      tone: "error",
-                      text: "This shop owner is not ready for General Chat yet.",
-                    });
-                    return;
-                  }
-                  const params = new URLSearchParams({
-                    member_gmfn_id: ownerGmfnId,
-                  });
-                  if (ownerSurfaceCommunityId > 0) {
-                    params.set("clan_id", String(ownerSurfaceCommunityId));
-                  }
-                  navigate(`${APP_ROUTES.CHAT}?${params.toString()}`);
-                }}
+                onClick={openVaultOwnerChat}
                 stableHeight={isCompact ? 40 : 44}
                 minWidth={0}
                 debugId="shop-gallery.shop-diary.what-do-you-need"

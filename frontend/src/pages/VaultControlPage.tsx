@@ -219,7 +219,7 @@ type PipelineCreditQuote = {
   expires_at?: string | null;
 };
 
-const VAULT_SLOT_LIMIT = 5;
+const VAULT_SLOT_LIMIT = 6;
 const VAULT_RELEASED_PILOT_POSITIONS = 1;
 const VAULT_CATEGORY_OPTIONS = [
   { slot: 1, label: "Production" },
@@ -227,6 +227,7 @@ const VAULT_CATEGORY_OPTIONS = [
   { slot: 3, label: "Teaching & Education" },
   { slot: 4, label: "Business" },
   { slot: 5, label: "Skill Acquisition" },
+  { slot: 6, label: "Demonstrations" },
 ] as const;
 const VAULT_MAX_VIDEO_SOURCE_BYTES = 200 * 1024 * 1024;
 const VAULT_MAX_VIDEO_OUTPUT_BYTES = 100 * 1024 * 1024;
@@ -1946,7 +1947,7 @@ export default function VaultControlPage() {
       return;
     }
     if (!editingProductId && vaultProducts.length >= VAULT_SLOT_LIMIT) {
-      setFormNotice({ tone: "error", text: "All five video categories are in use. Edit an existing lesson before adding another." });
+      setFormNotice({ tone: "error", text: "All six video categories are in use. Edit an existing lesson before adding another." });
       return;
     }
     if (!firstTruthy(productName)) {
@@ -2239,9 +2240,9 @@ export default function VaultControlPage() {
       key: "lessons",
       icon: "media-video",
       title: "My videos",
-      detail: "Open five positions to upload, edit or remove",
+      detail: "Open six positions to upload, edit or remove",
       status: `${confirmedVaultSlots}/${VAULT_SLOT_LIMIT} active`,
-      actionLabel: "Open five positions",
+      actionLabel: "Open six positions",
     },
     {
       key: "teaching",
@@ -2348,8 +2349,8 @@ export default function VaultControlPage() {
           </div>
         </div>
         <div style={{ padding: isCompact ? 16 : 24 }}>
-          <div style={{ display: "grid", gridTemplateColumns: isCompact ? "repeat(2, minmax(0, 1fr))" : "repeat(5, minmax(0, 1fr))", gap: 8 }}>
-            {[["Production", "shop-storefront"], ["Technical Services", "records-folder"], ["Teaching & Education", "certificate-seal"], ["Business", "market-stall"], ["Skill Acquisition", "vault-safe"]].map(([label, icon], index) => (
+          <div style={{ display: "grid", gridTemplateColumns: isCompact ? "repeat(2, minmax(0, 1fr))" : "repeat(6, minmax(0, 1fr))", gap: 8 }}>
+            {[["Production", "shop-storefront"], ["Technical Services", "records-folder"], ["Teaching & Education", "certificate-seal"], ["Business", "market-stall"], ["Skill Acquisition", "vault-safe"], ["Demonstrations", "spotlight-megaphone"]].map(([label, icon], index) => (
               <StableButton
                 key={label}
                 kind="secondary"
@@ -2583,7 +2584,7 @@ export default function VaultControlPage() {
             </div> : (
               <div style={{ ...vaultDisciplineCard(), ...helperText() }}>
                 <strong style={{ color: gmfnBrand.colors.ink }}>30-day pilot · position 1</strong>
-                <div style={{ marginTop: 4 }}>Pilot activation is free today. Positions 2–5 remain locked until separately approved.</div>
+                <div style={{ marginTop: 4 }}>Pilot activation is free today. Positions 2-6 remain locked until separately approved.</div>
               </div>
             )}
             <div
@@ -2800,7 +2801,7 @@ export default function VaultControlPage() {
         {panelHeader(
           "blocks",
           3,
-          "My five video positions",
+          "My six video positions",
           `${confirmedVaultSlots} / ${VAULT_SLOT_LIMIT} active. Locked positions remain visible until activated.`
         )}
         {openVaultPanels.blocks ? (
@@ -3106,13 +3107,16 @@ export default function VaultControlPage() {
               <div style={{ display: "grid", gap: 12 }}>
                 <div style={{ ...fieldLabelStyle(), gap: 8 }}>
                   Category
-                  <div style={{ display: "grid", gridTemplateColumns: isCompact ? "repeat(2, minmax(0, 1fr))" : "repeat(5, minmax(0, 1fr))", gap: 8 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: isCompact ? "repeat(2, minmax(0, 1fr))" : "repeat(6, minmax(0, 1fr))", gap: 8 }}>
                     {VAULT_CATEGORY_OPTIONS.map(({ slot: slotNumber, label }) => {
                       const occupied = Boolean(vaultInnerSlots[slotNumber - 1]);
                       return (
-                        <button
+                        <StableButton
                           key={slotNumber}
                           type="button"
+                          kind={selectedSlot === slotNumber ? "primary" : "secondary"}
+                          debugId={`vault-control.category.${slotNumber}`}
+                          aria-pressed={selectedSlot === slotNumber}
                           disabled={vaultFeatureOff}
                           onClick={() => {
                             setSelectedSlot(slotNumber);
@@ -3124,7 +3128,7 @@ export default function VaultControlPage() {
                         >
                           <span>{label}</span>
                             <small>{occupied ? "Used" : "Available"}</small>
-                        </button>
+                        </StableButton>
                       );
                     })}
                   </div>

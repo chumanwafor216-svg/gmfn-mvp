@@ -46,7 +46,7 @@ def upgrade() -> None:
                 sa.ForeignKey("marketplace_shops.id", ondelete="CASCADE"),
                 nullable=False,
             ),
-            sa.Column("designed_positions", sa.Integer(), nullable=False, server_default="5"),
+            sa.Column("designed_positions", sa.Integer(), nullable=False, server_default="6"),
             sa.Column("released_pilot_positions", sa.Integer(), nullable=False, server_default="1"),
             sa.Column("state", sa.String(length=20), nullable=False, server_default="active"),
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
@@ -82,7 +82,7 @@ def upgrade() -> None:
                 INSERT INTO vault_containers (
                     shop_id, designed_positions, released_pilot_positions, state
                 )
-                SELECT DISTINCT shop_id, 5, 1, 'active'
+                SELECT DISTINCT shop_id, 6, 1, 'active'
                 FROM vault_blocks
                 WHERE shop_id IS NOT NULL
                   AND NOT EXISTS (
@@ -103,6 +103,31 @@ def upgrade() -> None:
                     WHERE vault_containers.shop_id = vault_blocks.shop_id
                 )
                 WHERE container_id IS NULL
+                """
+            )
+        )
+        op.execute(
+            sa.text(
+                """
+                UPDATE vault_containers
+                SET designed_positions = 6,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE designed_positions < 6
+                """
+            )
+        )
+        op.execute(
+            sa.text(
+                """
+                INSERT INTO vault_blocks (shop_id, container_id, slot_number, state)
+                SELECT container.shop_id, container.id, 6, 'inactive'
+                FROM vault_containers container
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM vault_blocks existing
+                    WHERE existing.shop_id = container.shop_id
+                      AND existing.slot_number = 6
+                )
                 """
             )
         )

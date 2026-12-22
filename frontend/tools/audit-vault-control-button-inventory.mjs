@@ -22,15 +22,15 @@ const mediaFrameSource = readFileSync(join(frontendRoot, mediaFrameFile), "utf8"
 const findings = [];
 
 const expectedSourceActions = {
-  PrimaryButton: 7,
-  SecondaryButton: 8,
+  PrimaryButton: 8,
+  SecondaryButton: 9,
   SubtleButton: 3,
-  StableButton: 11,
+  StableButton: 13,
   StableCtaLink: 2,
-  total: 31,
+  total: 35,
 };
-const expectedNativeFieldCount = 9;
-const expectedFileInputActionRoots = 2;
+const expectedNativeFieldCount = 8;
+const expectedFileInputActionRoots = 3;
 const expectedMediaFrameInvocations = 2;
 const expectedSharedMediaAudioActionTemplates = 1;
 const expectedSocialTagActionTemplates = 1;
@@ -301,8 +301,9 @@ if (fileInputActionRoots.length !== expectedFileInputActionRoots) {
 }
 
 const expectedFileInputIds = [
-  "vault-control.editor.image-file",
-  "vault-control.editor.video-file",
+  "vault-control.editor.make-video",
+  "vault-control.editor.choose-video",
+  "vault-control.editor.poster-file",
 ];
 for (const expectedId of expectedFileInputIds) {
   if (fileInputActionRoots.some((field) => field.id === expectedId)) continue;
@@ -322,14 +323,14 @@ if (allActionRootMarkers !== expectedFileInputActionRoots * 2) {
     file: vaultControlFile,
     line: 1,
     message:
-      "Vault Control data-gmfn-action-root/data-cta-id markers must stay limited to the two audited editor upload controls.",
+      "Vault Control data-gmfn-action-root/data-cta-id markers must stay limited to the three audited editor upload controls.",
     text: `Found ${allActionRootMarkers} action-root marker attributes.`,
   });
 }
 
 assertVaultContains(
-  /function openLessonEditorForPosition\(slotNumber: number = 1\)[\s\S]*?activeVaultSlotNumbers\.has\(safeSlotNumber\)[\s\S]*?requestVaultCreditQuote\(safeSlotNumber\)[\s\S]*?startEdit\(existingLesson, safeSlotNumber\)[\s\S]*?startAdd\(safeSlotNumber\)/,
-  "Vault Control must distinguish inactive position-one activation from active empty lesson creation and active populated lesson editing."
+  /function openLessonEditorForPosition\(slotNumber: number = 1\)[\s\S]*?const existingLesson = vaultInnerSlots\[safeSlotNumber - 1\][\s\S]*?if \(existingLesson\)[\s\S]*?startEdit\(existingLesson, safeSlotNumber\)[\s\S]*?startAdd\(safeSlotNumber\)/,
+  "Vault Control must route an occupied position to editing and an empty position to the same two-step lesson editor without charging on open."
 );
 
 assertVaultContains(
@@ -370,7 +371,7 @@ assertVaultContains(
 
 assertVaultContains(
   /vaultInnerSlots\.map\(\(item, index\)[\s\S]*?const slotNumber = index \+ 1[\s\S]*?debugId=\{`vault-control\.block-slot\.\$\{slotNumber\}\.select`\}/,
-  "Vault Control private block chooser must keep one audited action family for the five designed positions."
+  "Vault Control private block chooser must keep one audited action family for the six designed positions."
 );
 
 assertVaultContains(
@@ -390,8 +391,8 @@ assertVaultContains(
 );
 
 assertVaultContains(
-  /<label style=\{fieldLabelStyle\(\)\}>[\s\S]*?Picture \(optional\)[\s\S]*?Image link \(optional\)[\s\S]*?Record video[\s\S]*?Select video[\s\S]*?(?:SPOTLIGHT|VAULT)_VIDEO_QUALITY_GUIDANCE[\s\S]*?debugId="vault-control\.editor\.remove-video"[\s\S]*?New pasted video links are not accepted[\s\S]*?Lesson title[\s\S]*?Price[\s\S]*?Currency[\s\S]*?Short description/,
-  "Vault Control must keep labelled upload and offer fields, explicit video removal, shared quality guidance, and no pasted-video bypass."
+  /Category[\s\S]*?Make a video[\s\S]*?Choose a video[\s\S]*?Add a poster \(optional\)[\s\S]*?(?:SPOTLIGHT|VAULT)_VIDEO_QUALITY_GUIDANCE[\s\S]*?debugId="vault-control\.editor\.remove-video"[\s\S]*?Title[\s\S]*?Description[\s\S]*?Full lesson price \(private sale\)/,
+  "Vault Control must keep the six-category selector, separate camera/file video inputs, protected poster input, shared quality guidance, explicit video removal, and private-sale fields."
 );
 
 assertVaultContains(
