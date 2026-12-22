@@ -1965,7 +1965,10 @@ export default function VaultControlPage() {
 
     setSavingProduct(true);
     try {
-      let nextImageUrl = firstTruthy(imageUrlInput) || null;
+      const currentImageUrl = firstTruthy(imageUrlInput) || null;
+      const currentImageIsProtected = !currentImageUrl || /(?:r2:\/\/|\/)(?:vault\/private)\//i.test(currentImageUrl);
+      const pendingCover = Boolean(selectedImageFile);
+      const nextImageUrl = currentImageIsProtected && !pendingCover ? currentImageUrl : null;
       let nextVideoUrl = firstTruthy(videoUrlInput) || null;
 
       if (selectedVideoFile) {
@@ -1975,18 +1978,21 @@ export default function VaultControlPage() {
         });
       }
 
-      const body = {
+      const body: Record<string, unknown> = {
         clan_id: Number(shop.clan_id || selectedClanId || 0),
         shop_id: Number(shop.id),
         name: firstTruthy(productName),
         description: firstTruthy(productDescription) || null,
         price: firstTruthy(productPrice) || null,
         currency: firstTruthy(productCurrency, "NGN"),
-        image_url: nextImageUrl,
         video_url: nextVideoUrl,
         visibility_mode: "vault_private",
         vault_slot_number: selectedSlot,
       };
+      if (nextImageUrl) body.image_url = nextImageUrl;
+      if (editingProductId && (pendingCover || Boolean(currentImageUrl && !currentImageIsProtected))) {
+        body.clear_image = true;
+      }
       const path = editingProductId
         ? `/marketplace/products/${editingProductId}`
         : "/marketplace/products";
