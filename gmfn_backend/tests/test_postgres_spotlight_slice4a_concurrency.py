@@ -127,6 +127,11 @@ def postgres_engine():
 
 @pytest.fixture(autouse=True)
 def clean_postgres(postgres_engine, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", POSTGRES_URL)
+    monkeypatch.setenv(
+        "GSN_MIGRATION_EXPECTED_DATABASE",
+        str(make_url(POSTGRES_URL).database or "").strip(),
+    )
     monkeypatch.setenv(
         "GSN_APPLICATION_DATABASE_ROLE",
         str(make_url(POSTGRES_URL).username or "").strip(),
