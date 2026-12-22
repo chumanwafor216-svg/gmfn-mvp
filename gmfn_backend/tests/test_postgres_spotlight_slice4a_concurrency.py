@@ -68,8 +68,8 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-MIGRATION_PREDECESSOR = "20261121_spotlight_slice3a_integrity"
-MIGRATION_HEAD = "20261121_spotlight_slice4a_completion"
+MIGRATION_PREDECESSOR = "20261221_storage_retention_leases"
+MIGRATION_HEAD = "20261222_vault_preview_hosting"
 
 
 def _config(connection) -> Config:
@@ -102,9 +102,8 @@ def postgres_engine():
         connection.exec_driver_sql(
             "GRANT USAGE, CREATE ON SCHEMA public TO gsn_migrator"
         )
-        # This module validates the historical slice4a migration boundary.
-        # Upgrade only to that boundary so the round-trip test never attempts
-        # to downgrade through later repair-only migrations.
+        # Keep the historical downgrade boundary, but restore the current
+        # application head before exercising the current service models.
         command.upgrade(_config(connection), MIGRATION_HEAD)
     return engine
 
@@ -258,8 +257,8 @@ def _seed(postgres_engine):
         )
         pack = set_acquisition_pack(
             db,
-            profile_code="gb-pilot",
-            profile_label="UK controlled pilot",
+            profile_code="global",
+            profile_label="Global test credits — controlled pilot",
             country_codes=["GB"],
             currency="GBP",
             pack_code="pilot-1",
@@ -383,14 +382,15 @@ def test_postgres_slice4_migration_round_trip_and_pack_constraints(postgres_engi
     with postgres_engine.begin() as connection:
         command.downgrade(_config(connection), MIGRATION_PREDECESSOR)
         inspector = inspect(connection)
-        assert "pipeline_credit_acquisition_orders" not in inspector.get_table_names()
-        assert "settlement_scope" not in {
+        assert "vault_video_entitlements" not in inspector.get_table_names()
+        assert "full_video_storage_ref" not in {
             column["name"]
-            for column in inspector.get_columns("advertising_campaign_settlements")
+            for column in inspector.get_columns("marketplace_products")
         }
         command.upgrade(_config(connection), MIGRATION_HEAD)
         inspector = inspect(connection)
         assert "pipeline_credit_acquisition_orders" in inspector.get_table_names()
+        assert "vault_video_entitlements" in inspector.get_table_names()
         settlement_columns = {
             column["name"]
             for column in inspector.get_columns("advertising_campaign_settlements")
@@ -426,8 +426,8 @@ def test_postgres_slice4_migration_round_trip_and_pack_constraints(postgres_engi
         db.rollback()
         newer = set_acquisition_pack(
             db,
-            profile_code="gb-pilot",
-            profile_label="UK controlled pilot",
+            profile_code="global",
+            profile_label="Global test credits — controlled pilot v2",
             country_codes=["GB"],
             currency="GBP",
             pack_code="pilot-1",

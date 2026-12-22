@@ -250,8 +250,8 @@ def _seed(postgres_engine) -> None:
             )
         pack = set_acquisition_pack(
             db,
-            profile_code="gb-slice3a-pg",
-            profile_label="Slice 3A PostgreSQL compatibility pack",
+            profile_code="global",
+            profile_label="Global test credits — Slice 3A PostgreSQL compatibility pack",
             country_codes=["GB"],
             currency="GBP",
             pack_code="slice3a-pg-1",

@@ -56,7 +56,7 @@ def upgrade() -> None:
     _add_column_if_missing(
         bind,
         "pipeline_credit_storage_leases",
-        sa.Column("auto_renew_enabled", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+        sa.Column("auto_renew_enabled", sa.Boolean(), nullable=False, server_default=sa.text("FALSE")),
     )
     indexes = {item["name"] for item in sa.inspect(bind).get_indexes("pipeline_credit_storage_leases")}
     if "ix_pipeline_credit_storage_leases_preview_product_id" not in indexes:
