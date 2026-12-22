@@ -9604,13 +9604,14 @@ export async function updatePipelineCreditServicePrice(
   serviceCode: string,
   payload: {
     region_code?: string;
-    pricing_mode: "fixed_credits" | "conversion";
+    pricing_mode: "fixed_credits" | "conversion" | "storage_byte_retention";
     credit_cost?: string | null;
     cash_reference_amount?: string | null;
     cash_reference_currency?: string;
     duration_days?: number | null;
     unit_label?: string | null;
     credit_market?: string | null;
+    terms?: Record<string, unknown> | null;
   }
 ): Promise<any> {
   return httpJson(
@@ -9625,6 +9626,7 @@ export async function updatePipelineCreditServicePrice(
       duration_days: payload.duration_days || undefined,
       unit_label: payload.unit_label || undefined,
       credit_market: payload.credit_market || undefined,
+      terms: payload.terms || undefined,
     }
   );
 }

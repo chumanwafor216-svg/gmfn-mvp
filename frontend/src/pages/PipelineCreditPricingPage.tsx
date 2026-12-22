@@ -38,9 +38,11 @@ type ServicePrice = {
   configured: boolean;
   version?: number | null;
   credit_cost?: string | null;
+  pricing_mode?: "fixed_credits" | "conversion" | "storage_byte_retention" | null;
   duration_days?: number | null;
   unit_label?: string | null;
   credit_market?: string | null;
+  terms?: Record<string, any> | null;
 };
 
 type PricingCatalogue = {
@@ -155,6 +157,11 @@ export default function PipelineCreditPricingPage() {
   const [durationDays, setDurationDays] = useState("30");
   const [unitLabel, setUnitLabel] = useState("block");
   const [creditMarket, setCreditMarket] = useState("global");
+  const [storageRate, setStorageRate] = useState("");
+  const [providerOperationCost, setProviderOperationCost] = useState("");
+  const [gsnHostingCost, setGsnHostingCost] = useState("");
+  const [futureRateDate, setFutureRateDate] = useState("");
+  const [futureStorageRate, setFutureStorageRate] = useState("");
   const [profileCode, setProfileCode] = useState("");
   const [profileLabel, setProfileLabel] = useState("");
   const [countryCodes, setCountryCodes] = useState("");
@@ -232,6 +239,15 @@ export default function PipelineCreditPricingPage() {
     setDurationDays(String(selected.duration_days || 1));
     setUnitLabel(selected.unit_label || "unit");
     setCreditMarket(selected.credit_market || "global");
+    const selectedTerms = selected.terms?.storage_pricing || selected.terms || {};
+    setStorageRate(String(selectedTerms.storage_rate_per_gib_day || ""));
+    setProviderOperationCost(String(selectedTerms.provider_operation_cost || ""));
+    setGsnHostingCost(String(selectedTerms.gsn_hosting_cost || ""));
+    const futureRate = Array.isArray(selectedTerms.storage_rate_schedule)
+      ? selectedTerms.storage_rate_schedule.find((entry: any) => entry && entry.effective_date && entry.storage_rate_per_gib_day)
+      : null;
+    setFutureRateDate(String(futureRate?.effective_date || ""));
+    setFutureStorageRate(String(futureRate?.storage_rate_per_gib_day || ""));
   }, [selected]);
 
   async function saveCommercialControl(status: CommercialLifecycle) {
@@ -258,8 +274,17 @@ export default function PipelineCreditPricingPage() {
 
   async function saveServicePrice() {
     if (!selected) return;
-    if (!creditCost.trim()) {
+    const isVaultPreview = selected.service_code === "vault.preview_hosting";
+    if (isVaultPreview && (!storageRate.trim() || !providerOperationCost.trim() || !gsnHostingCost.trim())) {
+      setNotice({ tone: "error", text: "Enter the storage rate, provider operation cost and GSN hosting cost for the Vault tariff." });
+      return;
+    }
+    if (!isVaultPreview && !creditCost.trim()) {
       setNotice({ tone: "error", text: "Enter the direct Pipeline Credit cost for this service." });
+      return;
+    }
+    if ((futureRateDate.trim() && !futureStorageRate.trim()) || (!futureRateDate.trim() && futureStorageRate.trim())) {
+      setNotice({ tone: "error", text: "Enter both the future rate effective date and future storage rate, or leave both blank." });
       return;
     }
     setBusy("service");
@@ -267,11 +292,30 @@ export default function PipelineCreditPricingPage() {
     try {
       const result = await updatePipelineCreditServicePrice(selected.service_code, {
         region_code: "global",
-        pricing_mode: "fixed_credits",
-        credit_cost: creditCost,
-        duration_days: Math.max(1, Number(durationDays || 1)),
-        unit_label: unitLabel.trim() || "unit",
+        pricing_mode: isVaultPreview ? "storage_byte_retention" : "fixed_credits",
+        credit_cost: isVaultPreview ? "0.01" : creditCost,
+        duration_days: isVaultPreview ? 1 : Math.max(1, Number(durationDays || 1)),
+        unit_label: isVaultPreview ? "preview lease" : unitLabel.trim() || "unit",
         credit_market: creditMarket.trim().toLowerCase() || "global",
+        terms: isVaultPreview
+          ? {
+              storage_rate_per_gib_day: storageRate.trim(),
+              provider_operation_cost: providerOperationCost.trim(),
+              gsn_hosting_cost: gsnHostingCost.trim(),
+              margin_percent: "0.00",
+              minimum_credit_cost: "0.00",
+              ...(futureRateDate.trim()
+                ? {
+                    storage_rate_schedule: [
+                      {
+                        effective_date: futureRateDate.trim(),
+                        storage_rate_per_gib_day: futureStorageRate.trim(),
+                      },
+                    ],
+                  }
+                : {}),
+            }
+          : undefined,
       });
       applyCatalogueResult(result);
       setNotice({ tone: "success", text: `${selected.service_label} now has a new active price version.` });
@@ -519,10 +563,47 @@ export default function PipelineCreditPricingPage() {
               <h3 style={{ margin: "8px 0 0", color: gmfnBrand.colors.ink }}>{selected.service_label}</h3>
               <div style={{ marginTop: 12, display: "grid", gap: 12 }}>
                 <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>
-                  Direct Pipeline Credit cost
-                  <input aria-label="Direct Pipeline Credit cost" inputMode="decimal" value={creditCost} onChange={(event) => setCreditCost(event.target.value)} placeholder="Example: 12" style={fieldStyle()} />
+                  {selected.service_code === "vault.preview_hosting" ? "Cost-only Vault tariff" : "Direct Pipeline Credit cost"}
+                  {selected.service_code === "vault.preview_hosting" ? (
+                    <span style={{ ...brandHelperText(), fontSize: 12.5 }}>
+                      Vault calculates PC from prepared preview bytes and the selected retention days. No margin or minimum is applied.
+                    </span>
+                  ) : (
+                    <input aria-label="Direct Pipeline Credit cost" inputMode="decimal" value={creditCost} onChange={(event) => setCreditCost(event.target.value)} placeholder="Example: 12" style={fieldStyle()} />
+                  )}
                 </label>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+                {selected.service_code === "vault.preview_hosting" ? (
+                  <>
+                    <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>
+                      Storage rate · PC / GiB-day
+                      <input aria-label="Vault storage rate per GiB-day" inputMode="decimal" value={storageRate} onChange={(event) => setStorageRate(event.target.value)} placeholder="0.02101044" style={fieldStyle()} />
+                    </label>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+                      <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>
+                        Provider operation cost · PC
+                        <input aria-label="Vault provider operation cost" inputMode="decimal" value={providerOperationCost} onChange={(event) => setProviderOperationCost(event.target.value)} placeholder="0.000205" style={fieldStyle()} />
+                      </label>
+                      <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>
+                        GSN hosting allocation · PC
+                        <input aria-label="Vault GSN hosting allocation" inputMode="decimal" value={gsnHostingCost} onChange={(event) => setGsnHostingCost(event.target.value)} placeholder="0.00" style={fieldStyle()} />
+                      </label>
+                    </div>
+                    <div style={{ ...brandHelperText(), fontSize: 12.5 }}>
+                      Optional rate change: the new rate applies from the selected UTC date and is blended into long retention quotes.
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+                      <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>
+                        Future rate effective date
+                        <input aria-label="Vault future storage rate effective date" type="date" value={futureRateDate} onChange={(event) => setFutureRateDate(event.target.value)} style={fieldStyle()} />
+                      </label>
+                      <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>
+                        Future storage rate · PC / GiB-day
+                        <input aria-label="Vault future storage rate" inputMode="decimal" value={futureStorageRate} onChange={(event) => setFutureStorageRate(event.target.value)} placeholder="0.02591355" style={fieldStyle()} />
+                      </label>
+                    </div>
+                  </>
+                ) : null}
+                {selected.service_code !== "vault.preview_hosting" ? <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
                   <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>
                     Duration days
                     <input aria-label="Service duration days" inputMode="numeric" value={durationDays} onChange={(event) => setDurationDays(event.target.value)} style={fieldStyle()} />
@@ -531,7 +612,7 @@ export default function PipelineCreditPricingPage() {
                     Unit label
                     <input aria-label="Service unit label" value={unitLabel} onChange={(event) => setUnitLabel(event.target.value)} style={fieldStyle()} />
                   </label>
-                </div>
+                </div> : null}
                 <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>
                   Credit market bucket
                   <input aria-label="Service credit market bucket" value={creditMarket} onChange={(event) => setCreditMarket(event.target.value)} placeholder="global or gb-pilot" style={fieldStyle()} />

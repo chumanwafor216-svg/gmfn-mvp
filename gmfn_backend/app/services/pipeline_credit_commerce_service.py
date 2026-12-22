@@ -558,6 +558,14 @@ def _service_out(row: Optional[PipelineCreditServiceVersion], definition: dict[s
     connected = bool(definition.get("connected"))
     if service_code == "paid_spotlight.day":
         connected = connected and spotlight_commercial_enabled()
+    terms: Optional[dict[str, Any]] = None
+    if row and row.terms_json:
+        try:
+            parsed_terms = json.loads(row.terms_json)
+            if isinstance(parsed_terms, dict):
+                terms = parsed_terms
+        except (TypeError, ValueError):
+            terms = None
     return {
         "service_code": service_code,
         "service_label": definition["label"],
@@ -578,6 +586,7 @@ def _service_out(row: Optional[PipelineCreditServiceVersion], definition: dict[s
         "duration_days": int(row.duration_days) if row else int(definition["duration_days"]),
         "unit_label": row.unit_label if row else definition["unit_label"],
         "status": row.status if row else "not_configured",
+        "terms": terms,
         "created_at": row.created_at.isoformat() if row and row.created_at else None,
     }
 

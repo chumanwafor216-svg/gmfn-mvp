@@ -10801,3 +10801,10 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The first API deployment of the protected-upload fix reached Render but failed safely during the migration pre-deploy: `unexpected current Alembic revision`.
 - Render logs confirmed the prior live API deployment had already advanced the production database through `20261222_vault_video_refund_contract`; the workflow still expected `20261221_storage_retention_leases`.
 - Updated `.github/workflows/render-deploy.yml` to expect the actual live predecessor revision. No database stamp, schema mutation, payment activation, Vault pilot activation, or R2 change was performed.
+
+## 2026-12-22 - Expose Vault cost-only tariff configuration in Command Centre
+
+- The deployed creator flow reached the quote stage but correctly returned `service_price_not_configured`: production had no active `vault.preview_hosting` service version. The backend quote calculator itself was present and deliberately fail-closed.
+- The existing Command Centre Pipeline Credit Pricing screen could only submit `fixed_credits`, so an operator could not create the supported `storage_byte_retention` Vault tariff from the UI. Extended the existing service-price contract to return safe operator terms and added Vault-only fields for storage rate, provider operation cost, GSN hosting allocation, and an optional future rate schedule.
+- Saving Vault uses the existing admin endpoint with `pricing_mode=storage_byte_retention`, zero margin, zero minimum, `global` market, and a non-spendable internal `0.01 PC` placeholder field required by the version model. It does not enable commercial enforcement, payment operations, or live charging.
+- Verification: frontend production build passed (`406` modules transformed); focused Vault/Pipeline Credit tests passed (`23 passed`); `git diff --check` passed. The tariff remains unseeded until an authorised operator enters and saves the approved values.
