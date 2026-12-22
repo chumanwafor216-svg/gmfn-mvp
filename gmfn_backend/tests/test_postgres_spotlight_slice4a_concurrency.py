@@ -12,6 +12,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
@@ -107,7 +108,9 @@ def postgres_engine():
         previous_database_url = os.environ.get("DATABASE_URL")
         previous_application_role = os.environ.get("GSN_APPLICATION_DATABASE_ROLE")
         os.environ["DATABASE_URL"] = POSTGRES_URL
-        os.environ["GSN_APPLICATION_DATABASE_ROLE"] = str(parsed.username or "").strip()
+        os.environ["GSN_APPLICATION_DATABASE_ROLE"] = str(
+            make_url(POSTGRES_URL).username or ""
+        ).strip()
         try:
             command.upgrade(_config(connection), MIGRATION_HEAD)
         finally:
