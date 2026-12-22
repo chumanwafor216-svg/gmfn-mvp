@@ -80,6 +80,8 @@ requireText("entrance", "onPlaying={hideLoopCover}", "The loop cover must clear 
 requireText("entrance", "/branding/gsn-shop-entrance-approved.mp4", "The approved cropped storefront asset is missing.");
 requireText("entrance", "/branding/gsn-shop-entrance-approved-poster.jpg", "The approved storefront poster fallback is missing.");
 requireText("publicHero", 'data-public-shop-photo-hero="true"', "The full-width Public Shop photo hero contract is missing.");
+requireText("publicHero", 'data-shared-shop-billboard-mask="true"', "The shared billboard must mask its baked generic title.");
+requireText("publicHero", 'data-shared-shop-billboard-identity="true"', "The shared billboard must render the dynamic customer identity.");
 forbidText("publicHero", 'data-shop-hero-boundary="single-neon"', "Public Shop must not restore the retired neon hero boundary.");
 requireText("publicHero", "<GsnShopEntranceAnimation", "Public Shop must reuse the approved animated entrance.");
 requireText("publicHero", 'fit="cover"', "The approved entrance must fill the hero without artificial letterboxing.");

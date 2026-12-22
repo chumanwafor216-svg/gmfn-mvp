@@ -34,6 +34,7 @@ export default function PublicShopPhotoHero({
   onImageError,
 }: PublicShopPhotoHeroProps) {
   const usesCustomerBillboard = source.kind === "shop";
+  const usesSharedBillboard = source.kind === "fallback";
 
   return (
     <section
@@ -92,6 +93,23 @@ export default function PublicShopPhotoHero({
           pointerEvents: "none",
         }}
       />
+      {usesSharedBillboard ? (
+        <div
+          aria-hidden="true"
+          data-shared-shop-billboard-mask="true"
+          style={{
+            position: "absolute",
+            zIndex: 1,
+            top: 0,
+            left: 0,
+            right: 0,
+            height: compact ? 178 : 270,
+            background:
+              "linear-gradient(180deg, rgba(4,20,37,0.97) 0%, rgba(4,20,37,0.90) 66%, rgba(4,20,37,0.22) 100%)",
+            pointerEvents: "none",
+          }}
+        />
+      ) : null}
       <div
         style={{
           position: "relative",
@@ -113,7 +131,7 @@ export default function PublicShopPhotoHero({
             justifyContent: "space-between",
           }}
         >
-          <div style={{ display: usesCustomerBillboard ? "none" : "flex", alignItems: "center", gap: compact ? 9 : 12 }}>
+          <div style={{ display: usesCustomerBillboard || usesSharedBillboard ? "none" : "flex", alignItems: "center", gap: compact ? 9 : 12 }}>
           <span
             aria-hidden="true"
             style={{
@@ -214,6 +232,66 @@ export default function PublicShopPhotoHero({
           ) : null}
         </div>
 
+        {usesSharedBillboard ? (
+          <div
+            data-shared-shop-billboard-identity="true"
+            style={{
+              position: "absolute",
+              zIndex: 3,
+              top: compact ? 16 : 25,
+              left: compact ? 14 : 24,
+              right: compact ? 58 : 70,
+              display: "grid",
+              gap: compact ? 5 : 8,
+              pointerEvents: "none",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: compact ? 7 : 10,
+                color: "#F6D77A",
+                fontSize: compact ? 12 : 16,
+                fontWeight: 950,
+                letterSpacing: compact ? 0.7 : 1.1,
+                textTransform: "uppercase",
+                textShadow: "0 2px 5px rgba(0,0,0,0.86)",
+              }}
+            >
+              <GSNBrandMark width={compact ? 20 : 26} height={compact ? 25 : 33} />
+              <span>GSN · Global Support Network</span>
+            </div>
+            <div
+              style={{
+                color: "#FFFFFF",
+                fontFamily: "'Inter', 'Segoe UI', 'Arial Black', Arial, sans-serif",
+                fontSize: compact ? "clamp(22px, 7vw, 30px)" : "clamp(34px, 4.4vw, 50px)",
+                lineHeight: 1.02,
+                fontWeight: 950,
+                letterSpacing: compact ? -0.8 : -1.4,
+                textShadow: "0 3px 5px rgba(0,0,0,0.94), 0 10px 22px rgba(0,0,0,0.42)",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {shopName}
+            </div>
+            {gmfnId ? (
+              <div
+                style={{
+                  color: "rgba(255,255,255,0.90)",
+                  fontSize: compact ? 10 : 13,
+                  fontWeight: 850,
+                  letterSpacing: compact ? 0.2 : 0.4,
+                  textShadow: "0 2px 5px rgba(0,0,0,0.82)",
+                }}
+              >
+                GSN ID: {gmfnId}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         <div
           data-public-shop-identity-overlay="true"
           style={{
@@ -231,7 +309,7 @@ export default function PublicShopPhotoHero({
         >
           <h1
             style={{
-              display: usesCustomerBillboard ? "none" : undefined,
+              display: usesCustomerBillboard || usesSharedBillboard ? "none" : undefined,
               margin: 0,
               maxWidth: "100%",
               color: "#FFFFFF",
@@ -252,7 +330,7 @@ export default function PublicShopPhotoHero({
             <div
               data-public-shop-identity-meta="true"
               style={{
-                display: usesCustomerBillboard ? "none" : "flex",
+                display: usesCustomerBillboard || usesSharedBillboard ? "none" : "flex",
                 flexWrap: "wrap",
                 gap: 5,
                 alignItems: "center",
@@ -277,7 +355,7 @@ export default function PublicShopPhotoHero({
                 lineHeight: 1.28,
                 fontWeight: 670,
                 textShadow: "0 7px 18px rgba(0,0,0,0.46)",
-                display: usesCustomerBillboard ? "none" : "-webkit-box",
+                display: usesCustomerBillboard || usesSharedBillboard ? "none" : "-webkit-box",
                 WebkitLineClamp: 2,
                 WebkitBoxOrient: "vertical" as const,
                 overflow: "hidden",
@@ -290,7 +368,7 @@ export default function PublicShopPhotoHero({
           <div
             data-public-shop-identity-actions="true"
             style={{
-              display: usesCustomerBillboard ? "none" : "flex",
+              display: usesCustomerBillboard || usesSharedBillboard ? "none" : "flex",
               flexWrap: compact ? "nowrap" : "wrap",
               alignItems: "center",
               gap: compact ? 6 : 9,
