@@ -2,6 +2,7 @@ import React from "react";
 import GSNBrandMark from "../GSNBrandMark";
 import { GsnRealisticIcon } from "../GsnRealisticIcon";
 import type { ShopHeroSource } from "../../lib/shopHeroSelection";
+import GsnShopEntranceAnimation from "./GsnShopEntranceAnimation";
 import UniversalShopHero from "./UniversalShopHero";
 
 type PublicShopPhotoHeroProps = {
@@ -32,6 +33,8 @@ export default function PublicShopPhotoHero({
   ownerIdentityAction,
   onImageError,
 }: PublicShopPhotoHeroProps) {
+  const usesCustomerBillboard = source.kind === "shop";
+
   return (
     <section
       data-public-shop-photo-hero="true"
@@ -64,11 +67,19 @@ export default function PublicShopPhotoHero({
           borderRadius: "inherit",
         }}
       >
-        <UniversalShopHero
-          source={source}
-          compact={compact}
-          onImageError={onImageError}
-        />
+        {source.kind === "fallback" ? (
+          <GsnShopEntranceAnimation
+            compact={compact}
+            fit="cover"
+            objectPosition={compact ? "center 18%" : "center 24%"}
+          />
+        ) : (
+          <UniversalShopHero
+            source={source}
+            compact={compact}
+            onImageError={onImageError}
+          />
+        )}
       </div>
 
       <div
@@ -102,7 +113,7 @@ export default function PublicShopPhotoHero({
             justifyContent: "space-between",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: compact ? 9 : 12 }}>
+          <div style={{ display: usesCustomerBillboard ? "none" : "flex", alignItems: "center", gap: compact ? 9 : 12 }}>
           <span
             aria-hidden="true"
             style={{
@@ -206,7 +217,7 @@ export default function PublicShopPhotoHero({
         <div
           data-public-shop-identity-overlay="true"
           style={{
-            display: "grid",
+            display: usesCustomerBillboard ? "block" : "grid",
             gap: compact ? 7 : 11,
             alignSelf: "end",
             width: "100%",
@@ -220,6 +231,7 @@ export default function PublicShopPhotoHero({
         >
           <h1
             style={{
+              display: usesCustomerBillboard ? "none" : undefined,
               margin: 0,
               maxWidth: "100%",
               color: "#FFFFFF",
@@ -240,7 +252,7 @@ export default function PublicShopPhotoHero({
             <div
               data-public-shop-identity-meta="true"
               style={{
-                display: "flex",
+                display: usesCustomerBillboard ? "none" : "flex",
                 flexWrap: "wrap",
                 gap: 5,
                 alignItems: "center",
@@ -265,7 +277,7 @@ export default function PublicShopPhotoHero({
                 lineHeight: 1.28,
                 fontWeight: 670,
                 textShadow: "0 7px 18px rgba(0,0,0,0.46)",
-                display: "-webkit-box",
+                display: usesCustomerBillboard ? "none" : "-webkit-box",
                 WebkitLineClamp: 2,
                 WebkitBoxOrient: "vertical" as const,
                 overflow: "hidden",
@@ -278,7 +290,7 @@ export default function PublicShopPhotoHero({
           <div
             data-public-shop-identity-actions="true"
             style={{
-              display: "flex",
+              display: usesCustomerBillboard ? "none" : "flex",
               flexWrap: compact ? "nowrap" : "wrap",
               alignItems: "center",
               gap: compact ? 6 : 9,
