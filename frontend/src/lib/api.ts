@@ -8438,6 +8438,7 @@ export async function createVaultPreviewQuote(input: {
   product_id: number;
   block_id?: number | null;
   retention_days: 1 | 7 | 14 | 30 | 365;
+  auto_renew_enabled?: boolean;
   idempotency_key: string;
   file: File;
 }): Promise<{ quote: VaultPreviewQuote; validation: Record<string, any> }> {
@@ -8445,6 +8446,7 @@ export async function createVaultPreviewQuote(input: {
   form.set("product_id", String(input.product_id));
   if (input.block_id) form.set("block_id", String(input.block_id));
   form.set("retention_days", String(input.retention_days));
+  form.set("auto_renew_enabled", input.auto_renew_enabled ? "true" : "false");
   form.set("idempotency_key", input.idempotency_key);
   form.set("file", input.file, input.file.name || "vault-preview.mp4");
   return httpMultipart("/marketplace/vault-preview/quotes", form);

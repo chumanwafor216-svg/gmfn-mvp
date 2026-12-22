@@ -2085,7 +2085,8 @@ def _publish_marketplace_product_submission(
 
     if not _safe_str(payload.get("name")):
         raise HTTPException(status_code=422, detail="Product name is required")
-    if not _safe_str(payload.get("price")):
+    visibility_mode = _resolve_visibility_mode(payload.get("visibility_mode"))
+    if visibility_mode != VISIBILITY_VAULT and not _safe_str(payload.get("price")):
         raise HTTPException(status_code=422, detail="Product price is required")
     normalized_image_urls = _product_image_urls(
         payload.get("image_urls"),
@@ -2094,15 +2095,12 @@ def _publish_marketplace_product_submission(
     if not normalized_image_urls:
         raise HTTPException(status_code=422, detail="Product image is required")
 
-    visibility_mode = _resolve_visibility_mode(payload.get("visibility_mode"))
     if visibility_mode == VISIBILITY_VAULT:
         require_domain_vault_enabled(
             db,
             clan_id=int(clan_id),
             actor_user_id=int(reviewer_user_id),
         )
-        if not _safe_str(payload.get("pipeline_credit_price")):
-            raise HTTPException(status_code=422, detail="Pipeline Credit price is required for a Vault offer")
 
     public_block_number = _public_product_block_number(payload.get("description"))
     replaced_public_block_products = 0
@@ -7342,7 +7340,8 @@ def create_marketplace_product(
     if not _safe_str(payload.name):
         raise HTTPException(status_code=400, detail="Product name is required")
 
-    if not _safe_str(payload.price):
+    visibility_mode = _resolve_visibility_mode(payload.visibility_mode)
+    if visibility_mode != VISIBILITY_VAULT and not _safe_str(payload.price):
         raise HTTPException(status_code=400, detail="Product price is required")
 
     normalized_image_urls = _product_image_urls(payload.image_urls, payload.image_url)
@@ -7357,7 +7356,6 @@ def create_marketplace_product(
             detail="An approved media enhancement must include the enhanced image.",
         )
 
-    visibility_mode = _resolve_visibility_mode(payload.visibility_mode)
     verified_video_url = _require_verified_marketplace_video(
         payload.video_url,
         allow_private_vault_video=visibility_mode == VISIBILITY_VAULT,
@@ -7373,8 +7371,6 @@ def create_marketplace_product(
             status_code=400,
             detail="Vault lesson covers must use protected Vault storage.",
         )
-        if not _safe_str(payload.pipeline_credit_price):
-            raise HTTPException(status_code=400, detail="Pipeline Credit price is required for a Vault offer")
 
 
     if _marketplace_listing_requires_review(
@@ -7907,16 +7903,9 @@ def update_marketplace_product(
 
     if "pipeline_credit_price" in provided:
         new_pipeline_credit_price = _safe_str(payload.pipeline_credit_price) or None
-        if current_visibility == VISIBILITY_VAULT and not new_pipeline_credit_price:
-            raise HTTPException(status_code=400, detail="Pipeline Credit price is required for a Vault offer")
         if getattr(product, "pipeline_credit_price", None) != new_pipeline_credit_price:
             product.pipeline_credit_price = new_pipeline_credit_price
             changed = True
-
-    if target_visibility == VISIBILITY_VAULT and not _safe_str(
-        getattr(product, "pipeline_credit_price", None)
-    ):
-        raise HTTPException(status_code=400, detail="Pipeline Credit price is required for a Vault offer")
 
     clear_image_requested = bool(
         payload.clear_image or payload.remove_image or payload.delete_image

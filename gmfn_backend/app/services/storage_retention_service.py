@@ -378,7 +378,7 @@ def activate_storage_lease_after_spend(
             raise StorageRetentionError("preview_renewal_unavailable", "Only an active uploaded preview can be renewed")
         existing_expiry = _aware(existing.expires_at) or _now()
         existing.expires_at = max(existing_expiry, _now()) + timedelta(days=int(safe_context["retention_days"]))
-        existing.auto_renew_enabled = False
+        existing.auto_renew_enabled = bool(safe_context.get("auto_renew_enabled") is True)
         existing.updated_at = _now()
         db.add(existing)
         db.flush()
@@ -713,6 +713,13 @@ def expire_storage_leases(db: Session, *, limit: int = 100) -> dict[str, int]:
     deleted = 0
     pending = 0
     for lease in rows:
+        if (
+            retention_due_for_lease(lease, now=now)
+            and lease.service_code == VAULT_PREVIEW_SERVICE_CODE
+            and bool(lease.auto_renew_enabled)
+        ):
+            if _attempt_vault_preview_auto_renew(db, lease=lease):
+                continue
         try:
             delete_r2_object(object_key=lease.object_key)
         except StorageServiceError as exc:
@@ -732,3 +739,63 @@ def expire_storage_leases(db: Session, *, limit: int = 100) -> dict[str, int]:
     if rows:
         db.commit()
     return {"scanned": len(rows), "deleted": deleted, "deletion_pending": pending}
+
+
+def retention_due_for_lease(lease: PipelineCreditStorageLease, *, now: datetime) -> bool:
+    return (
+        lease.status in {"uploaded", "deletion_pending"}
+        and _aware(lease.expires_at) is not None
+        and _aware(lease.expires_at) <= now
+    )
+
+
+def _attempt_vault_preview_auto_renew(
+    db: Session,
+    *,
+    lease: PipelineCreditStorageLease,
+) -> bool:
+    """Debit and extend an opted-in Vault preview only when its lease is due."""
+    try:
+        from app.services.pipeline_credit_commerce_service import (
+            issue_service_quote,
+            spend_service_quote,
+        )
+
+        expiry_key = int((_aware(lease.expires_at) or _now()).timestamp())
+        context = {
+            "filename": lease.filename,
+            "content_type": lease.content_type,
+            "media_type": "video",
+            "size_bytes": int(lease.actual_size_bytes or lease.requested_size_bytes),
+            "duration_seconds": float(lease.actual_duration_seconds or lease.expected_duration_seconds or 0),
+            "content_sha256": _clean(lease.content_sha256),
+            "retention_days": int(lease.retention_days),
+            "product_id": int(lease.preview_product_id or 0),
+            "block_id": int(lease.preview_block_id or 0) or None,
+            "clan_id": int(lease.clan_id or 0) or None,
+            "auto_renew_enabled": True,
+            "_renewal_lease_id": int(lease.id),
+            "_storage_service_code": VAULT_PREVIEW_SERVICE_CODE,
+        }
+        quote = issue_service_quote(
+            db,
+            actor_user_id=int(lease.owner_user_id),
+            service_code=VAULT_PREVIEW_SERVICE_CODE,
+            quantity=1,
+            region_code="global",
+            context=context,
+            idempotency_key=f"vault-preview-auto-renew:{int(lease.id)}:{expiry_key}",
+        )
+        spend_service_quote(
+            db,
+            actor_user_id=int(lease.owner_user_id),
+            quote_key=str(quote.quote_key),
+            idempotency_key=f"vault-preview-auto-renew-spend:{int(lease.id)}:{expiry_key}",
+        )
+        return True
+    except Exception as exc:
+        db.rollback()
+        lease.last_error = f"Automatic renewal was not completed: {str(exc)[:500]}"
+        lease.updated_at = _now()
+        db.add(lease)
+        return False

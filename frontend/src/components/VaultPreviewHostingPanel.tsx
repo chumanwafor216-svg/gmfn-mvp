@@ -22,6 +22,7 @@ type Props = {
   compact?: boolean;
   disabled?: boolean;
   sourceFile?: File | null;
+  autoQuote?: boolean;
   onNotice?: (tone: NoticeTone, text: string) => void;
   onPublished?: (lease: VaultPreviewLease) => void;
 };
@@ -65,6 +66,7 @@ export default function VaultPreviewHostingPanel({
   compact = false,
   disabled = false,
   sourceFile = null,
+  autoQuote = false,
   onNotice,
   onPublished,
 }: Props) {
@@ -72,6 +74,7 @@ export default function VaultPreviewHostingPanel({
   const [preparedFile, setPreparedFile] = useState<File | null>(null);
   const [previewDurationSeconds, setPreviewDurationSeconds] = useState<60 | 90 | 120 | 180>(180);
   const [retentionDays, setRetentionDays] = useState<1 | 7 | 14 | 30 | 365>(7);
+  const [autoRenewEnabled, setAutoRenewEnabled] = useState(false);
   const [quote, setQuote] = useState<VaultPreviewQuote | null>(null);
   const [lease, setLease] = useState<VaultPreviewLease | null>(null);
   const [renewalQuote, setRenewalQuote] = useState<VaultPreviewQuote | null>(null);
@@ -87,6 +90,11 @@ export default function VaultPreviewHostingPanel({
     setRenewalQuote(null);
     setMessage("The lesson video is ready. Choose the free preview length and hosting duration below.");
   }, [sourceFile]);
+
+  useEffect(() => {
+    if (!autoQuote || !file || quote || busy) return;
+    void requestQuote();
+  }, [autoQuote, file, previewDurationSeconds, retentionDays, autoRenewEnabled]);
 
   function report(tone: NoticeTone, text: string) {
     setMessage(text);
@@ -126,6 +134,7 @@ export default function VaultPreviewHostingPanel({
         product_id: productId,
         block_id: blockId,
         retention_days: retentionDays,
+        auto_renew_enabled: autoRenewEnabled,
         idempotency_key: idempotencyKey("vault-preview-quote"),
         file: previewFile,
       });
@@ -296,14 +305,33 @@ export default function VaultPreviewHostingPanel({
           ))}
         </select>
       </label>
+      <label style={{ display: "grid", gap: 6, color: "#0B1F33", fontWeight: 850, fontSize: 13 }}>
+        Renewal
+        <select
+          value={autoRenewEnabled ? "automatic" : "one_time"}
+          disabled={disabled || busy}
+          onChange={(event) => {
+            setAutoRenewEnabled(event.target.value === "automatic");
+            setQuote(null);
+            setRenewalQuote(null);
+          }}
+          style={{ minHeight: 44, borderRadius: 10, border: "1px solid rgba(11,31,51,0.18)", padding: "0 10px" }}
+        >
+          <option value="one_time">One-time hosting</option>
+          <option value="automatic">Automatic renewal when the lease expires</option>
+        </select>
+        <span style={{ color: "#536B82", fontWeight: 650, lineHeight: 1.4 }}>
+          Automatic renewal uses the same duration and charges the creator's Pipeline Credit balance again only when renewal is due.
+        </span>
+      </label>
       {quote ? (
         <div style={{ padding: 12, borderRadius: 12, background: "#FFF8E8", color: "#6B4F16", fontSize: 13, lineHeight: 1.5 }}>
-          <strong>{quote.total_credit_cost} Pipeline Credits</strong> for this {RETENTION_OPTIONS.find((option) => option.days === retentionDays)?.label} lease. Balance: {quote.balance}; after: {quote.resulting_balance}. Auto-renew is off.
+          <strong>{quote.total_credit_cost} Pipeline Credits</strong> for this {RETENTION_OPTIONS.find((option) => option.days === retentionDays)?.label} lease. Balance: {quote.balance}; after: {quote.resulting_balance}. {autoRenewEnabled ? "Automatic renewal is on." : "One-time hosting is selected."}
         </div>
       ) : null}
       {lease ? (
         <div style={{ padding: 12, borderRadius: 12, background: "#EAF8F0", color: "#14532D", fontSize: 13, lineHeight: 1.5 }}>
-          Published and verified. Expires {formatExpiry(lease.expires_at)}. Auto-renew is off; renewal always requires a new quote and explicit confirmation.
+          Published and verified. Expires {formatExpiry(lease.expires_at)}. {lease.auto_renew_enabled ? "Automatic renewal is enabled." : "One-time hosting is selected; renewal requires a new quote and confirmation."}
         </div>
       ) : null}
       {lease ? (
@@ -338,7 +366,7 @@ export default function VaultPreviewHostingPanel({
         onClick={() => void requestQuote()}
         style={{ minHeight: 46, border: 0, borderRadius: 12, background: "#0B5ED7", color: "#FFFFFF", fontWeight: 900, cursor: "pointer", opacity: disabled || busy || !file ? 0.55 : 1 }}
       >
-        {busy && !quote ? "Checking video..." : "Check preview and quote"}
+        {busy && !quote ? "Checking video..." : autoQuote && !quote ? "Calculating preview cost..." : "Check preview and quote"}
       </button>
       {quote ? (
         <button
@@ -347,7 +375,7 @@ export default function VaultPreviewHostingPanel({
           onClick={() => void publishPreview()}
           style={{ minHeight: 46, border: "1px solid rgba(11,94,215,0.35)", borderRadius: 12, background: quote.has_sufficient_balance ? "#FFFFFF" : "#EEF4FB", color: "#0B4C9B", fontWeight: 900, cursor: "pointer", opacity: disabled || busy ? 0.55 : 1 }}
         >
-          {busy ? "Publishing and verifying..." : quote.has_sufficient_balance ? `Confirm ${quote.total_credit_cost} PC and publish` : "Add Pipeline Credit, then continue"}
+          {busy ? "Finishing upload..." : quote.has_sufficient_balance ? `Finish · debit ${quote.total_credit_cost} PC and publish` : "Add Pipeline Credit, then continue"}
         </button>
       ) : null}
     </div>

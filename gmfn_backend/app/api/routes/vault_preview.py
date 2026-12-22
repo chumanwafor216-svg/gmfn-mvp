@@ -233,6 +233,7 @@ def _raise_commerce_error(exc: PipelineCreditCommerceError) -> None:
 async def create_vault_preview_quote(
     product_id: int = Form(..., ge=1),
     retention_days: int = Form(...),
+    auto_renew_enabled: bool = Form(default=False),
     idempotency_key: str = Form(..., min_length=8, max_length=160),
     block_id: Optional[int] = Form(default=None, ge=1),
     file: UploadFile = File(...),
@@ -253,7 +254,7 @@ async def create_vault_preview_quote(
         "retention_days": int(retention_days),
         "product_id": int(product.id),
         "block_id": int(block_id) if block_id else None,
-        "auto_renew_enabled": False,
+        "auto_renew_enabled": bool(auto_renew_enabled),
     }
     try:
         quote = issue_service_quote(
@@ -365,7 +366,7 @@ def create_vault_preview_renewal_quote(
         "block_id": int(lease.preview_block_id or 0) or None,
         "duration_seconds": float(lease.actual_duration_seconds or lease.expected_duration_seconds or 0),
         "content_sha256": _clean(lease.content_sha256),
-        "auto_renew_enabled": False,
+        "auto_renew_enabled": bool(lease.auto_renew_enabled),
         "_renewal_lease_id": int(lease.id),
     }
     try:
@@ -387,7 +388,7 @@ def create_vault_preview_renewal_quote(
         "renewal": {
             "lease_id": int(lease.id),
             "duration_days": int(lease.retention_days),
-            "auto_renew_enabled": False,
+            "auto_renew_enabled": bool(lease.auto_renew_enabled),
             "boundary": "Renewal is never automatic. The creator must review this amount and explicitly confirm it.",
         },
     }
