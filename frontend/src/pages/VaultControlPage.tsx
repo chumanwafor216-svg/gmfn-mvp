@@ -2058,12 +2058,17 @@ export default function VaultControlPage() {
       }
       await loadPage();
       if (!mountedRef.current) return;
-      resetProductForm();
-      setEditorOpen(false);
+      if (savedId > 0) {
+        setEditingProductId(savedId);
+        setFormNotice({
+          tone: "success",
+          text: "Lesson information saved. Continue below with the free preview length, hosting duration and exact Pipeline Credit quote.",
+        });
+      }
       setOpenVaultPanels((prev) => ({ ...prev, blocks: true, link: true }));
       showNotice(
         "success",
-        `Lesson saved to Vault position #${selectedSlot}. Your Vault positions is open below so you can edit or delete it; the access-link panel is ready to manage sharing.`
+        `Lesson information saved to Vault position #${selectedSlot}. Continue in this screen to prepare and fund the free preview.`
       );
     } catch (err: any) {
       if (!mountedRef.current) return;
@@ -2285,6 +2290,7 @@ export default function VaultControlPage() {
     <div style={vaultPageShell(isCompact)}>
       {notice ? <div style={noticeCard(notice.tone)}>{notice.text}</div> : null}
 
+      <div data-vault-hub-content="true" style={{ display: editorOpen ? "none" : "contents" }}>
       <section data-vault-hub="true" style={{ ...vaultLightPanel(), order: 0, padding: isCompact ? 14 : 18 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
           <div style={{ minWidth: 0 }}>
@@ -2383,18 +2389,6 @@ export default function VaultControlPage() {
           <div style={{ marginTop: 9, color: gmfnBrand.colors.inkSoft, fontSize: 12, lineHeight: 1.35, fontWeight: 750 }}>{pipelinePilotWaived ? "Pilot position 1 is free today." : "Review the exact Pipeline Credit cost before activation."} {vaultNextStepTitle}.</div>
         </div>
       </section>
-
-      {selectedProduct?.id && selectedProduct.vault_block_id ? (
-        <VaultPreviewHostingPanel
-          productId={Number(selectedProduct.id)}
-          blockId={Number(selectedProduct.vault_block_id)}
-          productName={selectedProduct.name}
-          compact={isCompact}
-          disabled={vaultFeatureOff || savingProduct}
-          onNotice={(tone, text) => showNotice(tone, text)}
-          onPublished={() => void loadPage()}
-        />
-      ) : null}
 
       <section
         data-vault-private-first-view="true"
@@ -3090,13 +3084,15 @@ export default function VaultControlPage() {
         ) : null}
       </section>
 
+      </div>
+
       {editorOpen ? (
         <section data-vault-offer-editor="true" style={{ ...vaultLightPanel(), order: isCompact ? 1 : undefined }}>
           <div style={sectionLabel()}>
-            {editingProductId ? `Edit Vault lesson #${selectedSlot}` : `Publish Vault lesson #${selectedSlot}`}
+            {editingProductId ? `Prepare public preview · position #${selectedSlot}` : `Create lesson · position #${selectedSlot}`}
           </div>
           <div style={{ marginTop: 8, ...helperText() }}>
-            Publish one lesson position at a time. Video is checked and prepared before upload.
+            This is the complete creator flow: choose one video, add its lesson information, select the free preview length and hosting duration, then review the exact Pipeline Credit charge. The full lesson sale remains separate from preview hosting.
           </div>
           {vaultFeatureOff ? <div style={{ marginTop: 12, ...noticeCard("error") }}>{vaultFeatureOffText}</div> : null}
           {formNotice ? <div style={{ marginTop: 12, ...noticeCard(formNotice.tone) }}>{formNotice.text}</div> : null}
@@ -3119,22 +3115,13 @@ export default function VaultControlPage() {
                   <input value={imageUrlInput} onChange={(event) => { setImageUrlInput(event.target.value); if (!selectedImageFile) setImagePreviewUrl(event.target.value); }} placeholder="Paste image link" style={inputStyle()} />
                 </label>
                 <label style={fieldLabelStyle()}>
-                  Record video
+                  Lesson video / preview source
                   <input
-                    type="file"
                     data-gmfn-action-root="true"
                     data-cta-id="vault-control.editor.video-file"
-                    accept="video/*,.mp4,.webm,.mov"
-                    capture="environment"
-                    onChange={(event) => void prepareVideo(event.target.files?.[0] || null)}
-                    style={inputStyle()}
-                  />
-                </label>
-                <label style={fieldLabelStyle()}>
-                  Select video
-                  <input
                     type="file"
                     accept="video/*,.mp4,.webm,.mov"
+                    capture="environment"
                     onChange={(event) => void prepareVideo(event.target.files?.[0] || null)}
                     style={inputStyle()}
                   />
@@ -3152,7 +3139,7 @@ export default function VaultControlPage() {
                   />
                 </label>
                 <div style={{ ...brandHelperText(), fontSize: 12 }}>
-                  {VAULT_VIDEO_QUALITY_GUIDANCE}
+                  {VAULT_VIDEO_QUALITY_GUIDANCE} Choose the source once here. GSN prepares only the selected free preview segment; uploads over 10 minutes are rejected in this first release.
                 </div>
                 {selectedVideoFile || firstTruthy(videoUrlInput) ? (
                   <>
@@ -3228,7 +3215,7 @@ export default function VaultControlPage() {
                     style={brandActionButton("secondary")}
                     debugId="vault-control.editor.close"
                   >
-                    Close form
+                    Back to Vault lessons
                   </SecondaryButton>
                 </div>
               </div>
@@ -3257,6 +3244,22 @@ export default function VaultControlPage() {
                 )}
               </div>
             </div>
+            {selectedProduct?.id && selectedProduct.vault_block_id ? (
+              <VaultPreviewHostingPanel
+                productId={Number(selectedProduct.id)}
+                blockId={Number(selectedProduct.vault_block_id)}
+                productName={selectedProduct.name}
+                sourceFile={selectedVideoFile}
+                compact={isCompact}
+                disabled={vaultFeatureOff || savingProduct}
+                onNotice={(tone, text) => showNotice(tone, text)}
+                onPublished={() => void loadPage()}
+              />
+            ) : (
+              <div style={{ marginTop: 14, padding: 14, borderRadius: 16, background: "#FFF8E8", color: "#6B4F16", fontSize: 13, lineHeight: 1.5 }}>
+                Save the lesson information once. The preview length, hosting duration and exact Pipeline Credit quote will appear here immediately in this same screen—there is no second lesson page.
+              </div>
+            )}
           </div>
         </section>
       ) : null}

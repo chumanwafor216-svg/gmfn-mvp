@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   completeVaultPreviewUpload,
@@ -21,6 +21,7 @@ type Props = {
   productName?: string | null;
   compact?: boolean;
   disabled?: boolean;
+  sourceFile?: File | null;
   onNotice?: (tone: NoticeTone, text: string) => void;
   onPublished?: (lease: VaultPreviewLease) => void;
 };
@@ -63,6 +64,7 @@ export default function VaultPreviewHostingPanel({
   productName,
   compact = false,
   disabled = false,
+  sourceFile = null,
   onNotice,
   onPublished,
 }: Props) {
@@ -75,6 +77,16 @@ export default function VaultPreviewHostingPanel({
   const [renewalQuote, setRenewalQuote] = useState<VaultPreviewQuote | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (!sourceFile) return;
+    setFile(sourceFile);
+    setPreparedFile(null);
+    setQuote(null);
+    setLease(null);
+    setRenewalQuote(null);
+    setMessage("The lesson video is ready. Choose the free preview length and hosting duration below.");
+  }, [sourceFile]);
 
   function report(tone: NoticeTone, text: string) {
     setMessage(text);
@@ -228,22 +240,24 @@ export default function VaultPreviewHostingPanel({
           Select a free preview of up to 3 minutes. GSN checks the actual file before payment, then charges only the approved cost-only hosting tariff in Pipeline Credits.
         </div>
       </div>
-      <label style={{ display: "grid", gap: 6, color: "#0B1F33", fontWeight: 850, fontSize: 13 }}>
-        Preview video (advised: 3 minutes or less; maximum source: 10 minutes)
-        <input
-          type="file"
-          accept="video/mp4,video/webm,video/quicktime"
-          disabled={disabled || busy}
-          onChange={(event) => {
-            setFile(event.target.files?.[0] || null);
-            setPreparedFile(null);
-            setQuote(null);
-            setLease(null);
-            setRenewalQuote(null);
-            setMessage("");
-          }}
-        />
-      </label>
+      {!sourceFile ? (
+        <label style={{ display: "grid", gap: 6, color: "#0B1F33", fontWeight: 850, fontSize: 13 }}>
+          Preview video (advised: 3 minutes or less; maximum source: 10 minutes)
+          <input
+            type="file"
+            accept="video/mp4,video/webm,video/quicktime"
+            disabled={disabled || busy}
+            onChange={(event) => {
+              setFile(event.target.files?.[0] || null);
+              setPreparedFile(null);
+              setQuote(null);
+              setLease(null);
+              setRenewalQuote(null);
+              setMessage("");
+            }}
+          />
+        </label>
+      ) : null}
       <label style={{ display: "grid", gap: 6, color: "#0B1F33", fontWeight: 850, fontSize: 13 }}>
         Preview length
         <select

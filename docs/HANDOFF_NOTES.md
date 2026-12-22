@@ -10689,3 +10689,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - `frontend/src/components/VaultPreviewHostingPanel.tsx` now owns the Phase 1 preparation step; `frontend/src/lib/spotlightMediaPrep.ts` enforces the 10-minute source boundary.
 - Validation: frontend `npm run build` passed; focused Vault backend suite passed `21/21`.
 - Follow-up: if the phone cannot transcode locally, `/marketplace/vault-preview/prepare` uses the existing server media processor to trim a source up to 10 minutes to a temporary MP4 of at most 3 minutes. The temporary file is returned to the browser and removed after response; it is not written to R2 and does not debit PC before the normal quote.
+
+### 2026-12-22 - Vault creator editor consolidation
+
+- The previous UI error was additive: the preview-hosting panel appeared above the existing Vault hub, while the lesson editor remained a separate screen that closed immediately after save. This made the creator see duplicate flows such as `Selected private position`, `Edit position`, and a second video picker.
+- Editor mode now hides the Vault hub, position cards, access-link tools, and standalone preview panel. It presents one focused creator screen for the selected position, lesson information, one lesson-video/preview-source picker, preview preparation, retention selection, quote, Pipeline Credit confirmation, and manual renewal.
+- Saving lesson information keeps the creator in that focused editor and reveals the existing preview-hosting engine in the same screen. The selected video file is passed into the hosting panel, so a new lesson does not ask for the same video a second time. Existing lessons can still choose a new preview source from the hosting panel when no editor file is selected.
+- The old hub is not deleted; `Back to Vault lessons` returns to it. No backend contract, payment rule, R2 bucket, production setting, or customer charge changed.
+- Validation: frontend production build passed (`401` modules transformed); `git diff --check` passed. This is a code/build verification only; physical phone acceptance is not claimed here.
