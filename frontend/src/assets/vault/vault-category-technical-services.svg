@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" role="img" aria-label="Technical services lesson illustration">
+  <defs><linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#0B4EA2"/><stop offset="1" stop-color="#07172C"/></linearGradient></defs>
+  <rect width="800" height="420" rx="34" fill="url(#bg)"/>
+  <circle cx="400" cy="210" r="128" fill="#fff" opacity=".12"/><circle cx="400" cy="210" r="72" fill="none" stroke="#F6D779" stroke-width="18" stroke-dasharray="30 16"/>
+  <path d="m225 118 92 92-42 42-92-92 42-42Zm236 92 92-92 42 42-92 92-42-42Z" fill="#F6D779"/>
+  <path d="m250 302 72-72 42 42-72 72-42-42Zm300 0-72-72-42 42 72 72 42-42Z" fill="#fff" opacity=".9"/>
+  <circle cx="400" cy="210" r="32" fill="#0B4EA2" stroke="#fff" stroke-width="10"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" role="img" aria-label="Production lesson illustration">
+  <defs><linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#5A35A5"/><stop offset="1" stop-color="#07172C"/></linearGradient></defs>
+  <rect width="800" height="420" rx="34" fill="url(#bg)"/>
+  <path d="M0 340h800v80H0z" fill="#081225" opacity=".55"/>
+  <path d="M104 304V186h118v118M244 304V132h142v172M410 304V94h168v210" fill="none" stroke="#F6D779" stroke-width="18" stroke-linejoin="round"/>
+  <path d="M120 186h86M262 168h106M430 132h128" stroke="#fff" stroke-width="9" opacity=".8"/>
+  <rect x="590" y="228" width="112" height="76" rx="10" fill="#F6D779"/><path d="m590 250 56-34 56 34" fill="none" stroke="#5A35A5" stroke-width="9"/>
+  <circle cx="646" cy="178" r="35" fill="#fff" opacity=".9"/><path d="M630 178h32M646 162v32" stroke="#5A35A5" stroke-width="8"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" role="img" aria-label="Teaching and education lesson illustration">
+  <defs><linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#D28B00"/><stop offset="1" stop-color="#6B3E00"/></linearGradient></defs>
+  <rect width="800" height="420" rx="34" fill="url(#bg)"/>
+  <path d="m400 102 214 78-214 78-214-78 214-78Z" fill="#fff" opacity=".92"/>
+  <path d="M272 218v92c72 42 184 42 256 0v-92" fill="#F6D779" stroke="#fff" stroke-width="10"/>
+  <path d="M400 104v152M290 194h220" stroke="#D28B00" stroke-width="10"/>
+  <path d="M620 180v104" stroke="#fff" stroke-width="10"/><circle cx="620" cy="302" r="16" fill="#F6D779"/>
+</svg>

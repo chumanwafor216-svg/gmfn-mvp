@@ -1,5 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { PrimaryButton, SecondaryButton, SubtleButton } from "./StableButton";
+import productionCategoryPlaceholder from "../assets/vault/vault-category-production.svg";
+import technicalCategoryPlaceholder from "../assets/vault/vault-category-technical-services.svg";
+import teachingCategoryPlaceholder from "../assets/vault/vault-category-teaching-education.svg";
+import businessCategoryPlaceholder from "../assets/vault/vault-category-business.svg";
+import skillCategoryPlaceholder from "../assets/vault/vault-category-skill-acquisition.svg";
 
 export type PublicVaultVisitorLesson = {
   id: number;
@@ -39,6 +44,7 @@ type VaultVisitorCategory = {
   benefit: string;
   expectation: string;
   accent: string;
+  image: string;
 };
 
 const VAULT_VISITOR_CATEGORIES: VaultVisitorCategory[] = [
@@ -49,6 +55,7 @@ const VAULT_VISITOR_CATEGORIES: VaultVisitorCategory[] = [
     benefit: "See useful products made step by step.",
     expectation: "Practical demonstrations that help you understand the process before you decide whether the full lesson is right for you.",
     accent: "#5A35A5",
+    image: productionCategoryPlaceholder,
   },
   {
     key: "technical-services",
@@ -57,6 +64,7 @@ const VAULT_VISITOR_CATEGORIES: VaultVisitorCategory[] = [
     benefit: "Learn how skilled services are carried out.",
     expectation: "Clear demonstrations of tools, decisions and techniques you can follow at your own pace.",
     accent: "#0B4EA2",
+    image: technicalCategoryPlaceholder,
   },
   {
     key: "teaching-education",
@@ -65,6 +73,7 @@ const VAULT_VISITOR_CATEGORIES: VaultVisitorCategory[] = [
     benefit: "Build knowledge through guided teaching.",
     expectation: "Lessons designed to explain the subject clearly, with a short preview before full access is arranged.",
     accent: "#D28B00",
+    image: teachingCategoryPlaceholder,
   },
   {
     key: "business",
@@ -73,6 +82,7 @@ const VAULT_VISITOR_CATEGORIES: VaultVisitorCategory[] = [
     benefit: "Learn practical ways to plan, sell and improve.",
     expectation: "Real-world guidance that connects ideas to decisions you can use in your own work.",
     accent: "#148A50",
+    image: businessCategoryPlaceholder,
   },
   {
     key: "skill-acquisition",
@@ -81,6 +91,7 @@ const VAULT_VISITOR_CATEGORIES: VaultVisitorCategory[] = [
     benefit: "Develop a skill with real mentoring.",
     expectation: "Step-by-step practice, examples and creator guidance to help you move from watching to doing.",
     accent: "#1B5E9E",
+    image: skillCategoryPlaceholder,
   },
 ];
 
@@ -222,7 +233,7 @@ export default function PublicVaultVisitorSurface({
                 return (
                   <button key={category.key} type="button" onClick={() => setSelectedCategoryKey(category.key)} data-vault-category={category.key} style={{ display: "grid", gap: 6, minWidth: 0, padding: 0, overflow: "hidden", border: "1px solid rgba(13,95,168,0.14)", borderRadius: 14, background: "rgba(255,255,255,0.84)", color: "inherit", textAlign: "left", cursor: "pointer", font: "inherit" }}>
                     <div style={{ position: "relative", height: isCompact ? 74 : 98, background: `linear-gradient(135deg, ${category.accent}, #07172C)` }}>
-                      <img src={lesson?.cover_url || placeholderImage} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: lesson?.cover_url ? 1 : 0.76 }} />
+                      <img src={lesson?.cover_url || category.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: lesson?.cover_url ? 1 : 0.9 }} />
                       <span style={{ position: "absolute", left: 7, bottom: 7, padding: "3px 6px", borderRadius: 999, background: "rgba(7,23,44,0.78)", color: "#FFFFFF", fontSize: isCompact ? 8.5 : 10, fontWeight: 950 }}>{lesson ? "LESSON AVAILABLE" : "COMING SOON"}</span>
                     </div>
                     <span style={{ display: "grid", gap: 2, padding: "0 8px 9px" }}>
@@ -241,7 +252,7 @@ export default function PublicVaultVisitorSurface({
               {selectedLesson?.preview_video_url ? (
                 <video src={selectedLesson.preview_video_url} controls preload="metadata" playsInline style={{ width: "100%", maxHeight: 210, borderRadius: 11, background: "#07172C" }} />
               ) : (
-                <img src={selectedLesson?.cover_url || placeholderImage} alt={`${selectedCategory.label} preview`} style={{ width: "100%", height: isCompact ? 150 : 210, objectFit: "cover", borderRadius: 11, background: selectedCategory.accent }} />
+                <img src={selectedLesson?.cover_url || selectedCategory.image} alt={`${selectedCategory.label} preview`} style={{ width: "100%", height: isCompact ? 150 : 210, objectFit: "cover", borderRadius: 11, background: selectedCategory.accent }} />
               )}
               <div style={{ color: "#07172C", fontSize: isCompact ? 15 : 19, lineHeight: 1.15, fontWeight: 950 }}>{selectedLesson?.title || `${selectedCategory.label} lessons are coming soon`}</div>
               <div style={{ color: "#24415C", fontSize: isCompact ? 10.5 : 12, lineHeight: 1.45 }}>{selectedLesson?.description || selectedCategory.expectation}</div>

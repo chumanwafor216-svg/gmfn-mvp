@@ -10736,6 +10736,9 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Public copy no longer exposes creator hosting Pipeline Credits as a buyer lesson price. Full lesson access remains a direct creator-to-buyer arrangement, with no GSN commission or automatic buyer debit added.
 - Validation: frontend production build passed (`401` modules transformed); `git diff --check` passed. No backend, production configuration, live charge, push, or deployment changed.
 
+- Follow-up visual completion: empty categories now use five lightweight, category-specific SVG illustrations under `frontend/src/assets/vault/`; a real creator cover still takes priority when available.
+- Follow-up validation: frontend production build passed (`406` modules transformed); no backend, production configuration, live charge, push, or deployment changed.
+
 ### 2026-12-22 - Vault creator copy and feedback simplification
 
 - Simplified the creator lesson wizard to short action labels: `Category`, `Preview hosting`, `Upload lesson video`, `Title`, `Description`, and `Full lesson price (private sale)`.
