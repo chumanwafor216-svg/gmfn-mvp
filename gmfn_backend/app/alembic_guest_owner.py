@@ -809,6 +809,31 @@ def prepare_vault_video_parent_columns() -> None:
         engine.dispose()
 
 
+def drop_vault_video_parent_columns() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name=PRODUCT_TABLE,
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.marketplace_products "
+                    "DROP COLUMN IF EXISTS pipeline_credit_price"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.marketplace_products "
+                    "DROP COLUMN IF EXISTS full_video_storage_ref"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
 def drop_product_media_lineage() -> None:
     engine, owner_role = _owner_engine()
     try:
