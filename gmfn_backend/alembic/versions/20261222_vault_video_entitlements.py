@@ -134,6 +134,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    drop_vault_video_parent_columns()
     for index_name in (
         "ix_vault_video_entitlements_created_at",
         "ix_vault_video_entitlements_expires_at",
@@ -149,5 +150,4 @@ def downgrade() -> None:
         "ix_vault_video_entitlements_buyer_status_v1",
     ):
         op.drop_index(index_name, table_name="vault_video_entitlements")
-    drop_vault_video_parent_columns()
     op.drop_table("vault_video_entitlements")

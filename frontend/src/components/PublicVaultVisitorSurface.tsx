@@ -106,7 +106,7 @@ export default function PublicVaultVisitorSurface({
         GSN Vault · demonstrations, live teaching and recorded mentoring
       </div>
       <div style={{ display: "grid", gridTemplateColumns: isCompact ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))", gap: isCompact ? 12 : 16 }}>
-        <section aria-label="Live streaming" data-vault-live-stream="true" style={{ display: "grid", gap: 9, padding: isCompact ? 10 : 14, borderRadius: 18, background: "linear-gradient(180deg, #FFF8F5 0%, #FFF1ED 100%)", border: "1px solid rgba(219,77,52,0.16)" }}>
+        <section aria-label="Live streaming" data-vault-live-stream="true" style={{ order: 2, display: "grid", gap: 9, padding: isCompact ? 10 : 14, borderRadius: 18, background: "linear-gradient(180deg, #FFF8F5 0%, #FFF1ED 100%)", border: "1px solid rgba(219,77,52,0.16)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
             <span style={{ color: "#B12D1F", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>LIVE STREAMING</span>
             <span style={{ color: isLive ? "#B12D1F" : "#7A5B25", fontSize: isCompact ? 10 : 11, fontWeight: 900 }}>{isLive ? "LIVE NOW" : countdown}</span>
@@ -141,14 +141,14 @@ export default function PublicVaultVisitorSurface({
             <PrimaryButton type="button" onClick={onNotify} disabled={notifyDisabled} minWidth={0} fullWidth stableHeight={isCompact ? 42 : 46} debugId="shop-gallery.vault.visitor.notify-live">
               {notifyPressed ? "Notifications on" : "Notify me"}
             </PrimaryButton>
-            <SecondaryButton type="button" disabled={!isLive} minWidth={0} fullWidth stableHeight={isCompact ? 42 : 46} debugId="shop-gallery.vault.visitor.give-gift">
-              Give gift
+            <SecondaryButton type="button" onClick={onRequestAccess} minWidth={0} fullWidth stableHeight={isCompact ? 42 : 46} debugId="shop-gallery.vault.visitor.request-invitation">
+              Request invitation
             </SecondaryButton>
           </div>
-          {!isLive ? <div style={{ color: "#7A5B25", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>Gifts open only while the live stream is active.</div> : null}
+          <div style={{ color: "#7A5B25", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>The creator arranges invitations and any full lesson or session sale directly; GSN does not take a sales commission.</div>
         </section>
 
-        <section aria-label="Recorded videos" data-vault-recorded-lessons="true" style={{ display: "grid", gap: 9, padding: isCompact ? 10 : 14, borderRadius: 18, background: "linear-gradient(180deg, #F4FAFF 0%, #EAF3FF 100%)", border: "1px solid rgba(13,95,168,0.16)" }}>
+        <section aria-label="Recorded videos" data-vault-recorded-lessons="true" style={{ order: 1, display: "grid", gap: 9, padding: isCompact ? 10 : 14, borderRadius: 18, background: "linear-gradient(180deg, #F4FAFF 0%, #EAF3FF 100%)", border: "1px solid rgba(13,95,168,0.16)" }}>
           <div style={{ color: "#0B4EA2", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>RECORDED VIDEOS</div>
           <div style={{ color: "#07172C", fontSize: isCompact ? 16 : 20, lineHeight: 1.15, fontWeight: 950 }}>Learn at your own pace</div>
           <div style={{ color: "#587087", fontSize: isCompact ? 11 : 12, lineHeight: 1.4 }}>Preview each mentoring topic, then request the full lesson through the configured access route.</div>
