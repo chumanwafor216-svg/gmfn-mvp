@@ -149,5 +149,5 @@ def downgrade() -> None:
         "ix_vault_video_entitlements_buyer_status_v1",
     ):
         op.drop_index(index_name, table_name="vault_video_entitlements")
-    op.drop_table("vault_video_entitlements")
     drop_vault_video_parent_columns()
+    op.drop_table("vault_video_entitlements")
