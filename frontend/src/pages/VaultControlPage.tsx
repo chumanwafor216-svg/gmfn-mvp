@@ -61,6 +61,7 @@ import {
   SPOTLIGHT_MAX_VIDEO_BYTES,
   SPOTLIGHT_PILOT_MAX_VIDEO_SECONDS,
   VAULT_VIDEO_QUALITY_GUIDANCE,
+  SPOTLIGHT_VIDEO_QUALITY_GUIDANCE,
 } from "../lib/spotlightPilot";
 import {
   prepareSpotlightImageFile,
@@ -133,6 +134,7 @@ type ProductRecord = {
   description?: string | null;
   price?: string | null;
   currency?: string | null;
+  pipeline_credit_price?: string | null;
   image_url?: string | null;
   video_url?: string | null;
   video_storage_ref?: string | null;
@@ -941,6 +943,7 @@ export default function VaultControlPage() {
   const [productDescription, setProductDescription] = useState("");
   const [productPrice, setProductPrice] = useState("");
   const [productCurrency, setProductCurrency] = useState("NGN");
+  const [pipelineCreditPrice, setPipelineCreditPrice] = useState("");
   const [imageUrlInput, setImageUrlInput] = useState("");
   const [videoUrlInput, setVideoUrlInput] = useState("");
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
@@ -1136,6 +1139,9 @@ export default function VaultControlPage() {
       ),
     [expectedPayments]
   );
+  const vaultPilotMode =
+    firstTruthy(pipelineCreditCatalogue?.commercial_control?.lifecycle_status, "research").toLowerCase() === "pilot" ||
+    vaultStatus?.pilot_enabled === true;
 
   const activeVaultSlotNumbers = useMemo(() => {
     const activeSlots = new Set<number>();
@@ -1174,9 +1180,10 @@ export default function VaultControlPage() {
     return activeSlots;
   }, [vaultPayments, vaultStatus]);
   const confirmedVaultSlots = activeVaultSlotNumbers.size;
-  const availableVaultSlots = activeVaultSlotNumbers.has(1)
-    ? 0
-    : VAULT_RELEASED_PILOT_POSITIONS;
+  const maxVaultActivationSlots = vaultPilotMode
+    ? VAULT_RELEASED_PILOT_POSITIONS
+    : VAULT_SLOT_LIMIT;
+  const availableVaultSlots = Math.max(0, maxVaultActivationSlots - confirmedVaultSlots);
 
   const latestVaultPayment = vaultPayments[0] || null;
   useEffect(() => {
@@ -1266,13 +1273,14 @@ export default function VaultControlPage() {
     pipelineCommercialControl?.lifecycle_status,
     "research"
   ).toLowerCase();
-  const pipelineQuotesEnabled = pipelineCommercialControl?.quotes_enabled === true;
-  const pipelineSpendsEnabled = pipelineCommercialControl?.spends_enabled === true;
+  const vaultPilotEnabled = vaultStatus?.pilot_enabled === true;
+  const pipelineQuotesEnabled = pipelineCommercialControl?.quotes_enabled === true || vaultPilotEnabled;
+  const pipelineSpendsEnabled = pipelineCommercialControl?.spends_enabled === true || vaultPilotEnabled;
   const pipelineDebitsEnabled = pipelineCommercialControl?.debits_enabled === true;
   const vaultPilotAvailable = vaultStatus?.pilot_available === true;
   const vaultCreditPriceConfigured = Boolean(vaultCreditService?.configured);
   const vaultPilotReady = vaultPilotAvailable && vaultCreditPriceConfigured;
-  const pipelinePilotWaived = pipelineCommercialStatus === "pilot" || vaultPilotReady;
+  const pipelinePilotWaived = vaultPilotMode || vaultPilotEnabled;
   const pipelineCommercialGuidance = pipelinePilotWaived
     ? "Vault pilot: 30 days, one released video position, and no Pipeline Credits will be taken."
     : vaultPilotAvailable
@@ -1346,7 +1354,7 @@ export default function VaultControlPage() {
   const activeVaultPaymentCurrency = firstTruthy(activeVaultPayment?.currency, "GBP");
   const activeVaultPaymentDueAt = firstTruthy(activeVaultPayment?.due_at);
   const selectedVaultSlotCount = Math.min(
-    VAULT_RELEASED_PILOT_POSITIONS,
+    maxVaultActivationSlots,
     Math.max(1, Number(paymentSlots || 1))
   );
   const selectedVaultCreditCost = vaultCreditPriceConfigured
@@ -1565,6 +1573,7 @@ export default function VaultControlPage() {
     setProductDescription("");
     setProductPrice("");
     setProductCurrency("NGN");
+    setPipelineCreditPrice("");
     setImageUrlInput("");
     setVideoUrlInput("");
     setSelectedImageFile(null);
@@ -1599,7 +1608,8 @@ export default function VaultControlPage() {
     setProductName(firstTruthy(item.name));
     setProductDescription(firstTruthy(item.description));
     setProductPrice(firstTruthy(item.price));
-    setProductCurrency(firstTruthy(item.currency, "NGN"));
+    setProductCurrency(firstTruthy(item.currency, "NGN").toUpperCase());
+    setPipelineCreditPrice(firstTruthy(item.pipeline_credit_price));
     setImageUrlInput(firstTruthy(item.image_url));
     setVideoUrlInput(firstTruthy(item.video_storage_ref, item.video_url));
     setImagePreviewUrl(firstTruthy(item.image_url));
@@ -1739,7 +1749,7 @@ export default function VaultControlPage() {
       return;
     }
     const firstNewSlot = Array.from(
-      { length: VAULT_RELEASED_PILOT_POSITIONS },
+      { length: maxVaultActivationSlots },
       (_, index) => index + 1
     ).find((slotNumber) => !activeVaultSlotNumbers.has(slotNumber)) || 1;
     setSpendingPipelineCredits(true);
@@ -1798,7 +1808,7 @@ export default function VaultControlPage() {
       return;
     }
     const safeQuantity = Math.min(
-      VAULT_RELEASED_PILOT_POSITIONS,
+      maxVaultActivationSlots,
       Math.max(1, Number(quantityTotal || 1))
     );
     if (availableVaultSlots <= 0 || safeQuantity > availableVaultSlots) {
@@ -1863,7 +1873,10 @@ export default function VaultControlPage() {
       return;
     }
     if (!vaultCreditQuote.has_sufficient_balance) {
-      showNotice("error", "You do not have enough Pipeline Credits for this Vault activation.");
+      showNotice(
+        "error",
+        "You do not have enough Pipeline Credits for this Vault activation. No credits were taken and no Vault block was opened."
+      );
       return;
     }
     await completeVaultActivation(vaultCreditQuote, false);
@@ -1936,7 +1949,11 @@ export default function VaultControlPage() {
       return;
     }
     if (!firstTruthy(productPrice)) {
-      setFormNotice({ tone: "error", text: "Add the price first." });
+      setFormNotice({ tone: "error", text: "Add the private negotiation price first." });
+      return;
+    }
+    if (!firstTruthy(pipelineCreditPrice)) {
+      setFormNotice({ tone: "error", text: "Add the Pipeline Credit price first. Customers use this for automatic checkout." });
       return;
     }
     if (videoSound && !videoSound.rightsConfirmed) {
@@ -2031,6 +2048,7 @@ export default function VaultControlPage() {
         description: firstTruthy(productDescription) || null,
         price: firstTruthy(productPrice),
         currency: firstTruthy(productCurrency, "NGN"),
+        pipeline_credit_price: firstTruthy(pipelineCreditPrice),
         image_url: nextImageUrl,
         video_url: nextVideoUrl,
         visibility_mode: "vault_private",
@@ -2619,9 +2637,25 @@ export default function VaultControlPage() {
                 );
               })}
             </div>
-            <div style={{ ...vaultDisciplineCard(), ...helperText() }}>
-              Use the Create lesson button above to continue free through the approved pilot. The existing pilot or quote flow opens the lesson editor after activation.
-            </div>
+            <PrimaryButton
+              onClick={() => void requestVaultCreditQuote(paymentSlots)}
+              disabled={
+                vaultFeatureOff ||
+                creatingPayment ||
+                spendingPipelineCredits ||
+                !shop?.id ||
+                (!vaultCreditPriceConfigured && !pipelinePilotWaived) ||
+                availableVaultSlots <= 0 ||
+                !pipelineQuotesEnabled ||
+                (!pipelineSpendsEnabled && !pipelinePilotWaived)
+              }
+              busy={creatingPayment || spendingPipelineCredits}
+              busyLabel={pipelinePilotWaived ? "Opening your space..." : "Getting exact cost..."}
+              style={{ ...brandActionButton("primary"), minHeight: 58, width: "100%" }}
+              debugId="vault-control.request-credit-quote"
+            >
+              {pipelinePilotWaived ? "Continue free" : "Review credit cost"}
+            </PrimaryButton>
             <div style={{ ...vaultDisciplineCard(), ...helperText() }}>
               {pipelinePilotWaived
                 ? `Future price: ${selectedVaultPaymentLabel}. Pilot charge today: 0 credits.`
@@ -3162,8 +3196,14 @@ export default function VaultControlPage() {
                   <input value={productName} onChange={(event) => setProductName(event.target.value)} placeholder="Example: Practical production lesson" style={inputStyle()} />
                 </label>
                 <label style={fieldLabelStyle()}>
-                  Price
+                  Pipeline Credit price
+                  <input value={pipelineCreditPrice} onChange={(event) => setPipelineCreditPrice(event.target.value)} inputMode="decimal" placeholder="e.g. 25" style={inputStyle()} />
+                  <span style={{ fontSize: 12, color: "rgba(255,255,255,0.72)" }}>This is the default customer checkout price.</span>
+                </label>
+                <label style={fieldLabelStyle()}>
+                  Private negotiation price
                   <input value={productPrice} onChange={(event) => setProductPrice(event.target.value)} inputMode="decimal" placeholder="0.00" style={inputStyle()} />
+                  <span style={{ fontSize: 12, color: "rgba(255,255,255,0.72)" }}>Used only if you and a customer choose to discuss a separate private arrangement.</span>
                 </label>
                 <label style={fieldLabelStyle()}>
                   Currency

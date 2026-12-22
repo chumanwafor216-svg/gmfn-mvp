@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import text
 
 from app.core.auth import get_current_user
 from app.db.database import engine
 from app.db.database import SessionLocal
+from app.db.pipeline_credit_models import PipelineCreditAccount, PipelineCreditLedgerEntry
 from app.db.models import (
     CommunityDomain,
     CommunityDomainPolicy,
@@ -22,9 +25,16 @@ from app.db.models import (
     VaultContainer,
     VaultOrder,
     VaultPrivateOffer,
+    VaultVideoEntitlement,
 )
 from app.main import app
 from app.services.vault_domain_service import vault_media_replacement_obligations
+from app.services.vault_video_entitlement_service import (
+    create_entitlement_delivery_url,
+    refund_vault_video_for_fault,
+    purchase_vault_video_with_pipeline_credits,
+    refund_vault_video_before_delivery,
+)
 
 
 def _future(days: int = 30) -> datetime:
@@ -303,6 +313,158 @@ def _seed_vault_buyers() -> None:
                 """
             )
         )
+
+
+def test_vault_video_pipeline_credit_purchase_is_idempotent(monkeypatch):
+    _seed_vault_owner(entitlement_quantity=1)
+    _seed_private_vault_product()
+    _seed_vault_buyers()
+    monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "1")
+    monkeypatch.setattr(
+        "app.services.vault_video_entitlement_service.verify_full_video_storage_ref",
+        lambda value: {
+            "storage_ref": value,
+            "content_type": "video/mp4",
+            "byte_size": 1200,
+        },
+    )
+
+    with SessionLocal() as db:
+        product = db.get(MarketplaceProduct, 1)
+        product.pipeline_credit_price = "3.50"
+        product.full_video_storage_ref = "r2://private/vault/product-1/full.mp4"
+        db.add(
+            PipelineCreditAccount(
+                account_key="customer_service:user:2",
+                account_purpose="customer_service",
+                owner_type="user",
+                owner_user_id=2,
+                currency="PC",
+                pricing_region="global",
+                balance=Decimal("10.00"),
+                version=0,
+                status="active",
+            )
+        )
+        db.flush()
+        account = db.query(PipelineCreditAccount).filter_by(account_key="customer_service:user:2").one()
+        db.add(
+            PipelineCreditLedgerEntry(
+                account_id=account.id,
+                user_id=2,
+                entry_type="allocation",
+                credit_amount=Decimal("10.00"),
+                balance_after=Decimal("10.00"),
+                workflow_key="pytest.seed",
+                idempotency_key="pytest-vault-video-seed",
+                created_by_user_id=1,
+            )
+        )
+        db.commit()
+
+        first = purchase_vault_video_with_pipeline_credits(
+            db,
+            product=product,
+            buyer_user_id=2,
+            idempotency_key="vault-video-purchase-test-1",
+        )
+        second = purchase_vault_video_with_pipeline_credits(
+            db,
+            product=product,
+            buyer_user_id=2,
+            idempotency_key="vault-video-purchase-test-1",
+        )
+
+        assert first.id == second.id
+        assert first.protected_trade_id is None
+        assert first.purchase_currency == "PC"
+        assert Decimal(str(first.purchase_amount)) == Decimal("3.50")
+        assert first.status == "paid_pending_delivery"
+        db.refresh(account)
+        assert Decimal(str(account.balance)) == Decimal("6.50")
+        assert db.query(VaultVideoEntitlement).count() == 1
+        assert db.query(PipelineCreditLedgerEntry).filter(
+            PipelineCreditLedgerEntry.workflow_key == "marketplace.vault_video.purchase"
+        ).count() == 1
+
+        refunded = refund_vault_video_before_delivery(
+            db,
+            entitlement=first,
+            reason="bought_by_mistake",
+            actor_user_id=2,
+        )
+        repeated_refund = refund_vault_video_before_delivery(
+            db,
+            entitlement=first,
+            reason="bought_by_mistake",
+            actor_user_id=2,
+        )
+        assert refunded.id == repeated_refund.id
+        assert refunded.status == "refunded"
+        assert refunded.refund_ledger_entry_id is not None
+        db.refresh(account)
+        assert Decimal(str(account.balance)) == Decimal("10.00")
+        assert db.query(PipelineCreditLedgerEntry).filter(
+            PipelineCreditLedgerEntry.workflow_key == "marketplace.vault_video.refund"
+        ).count() == 1
+
+        account_three = PipelineCreditAccount(
+            account_key="customer_service:user:3",
+            account_purpose="customer_service",
+            owner_type="user",
+            owner_user_id=3,
+            currency="PC",
+            pricing_region="global",
+            balance=Decimal("10.00"),
+            version=0,
+            status="active",
+        )
+        db.add(account_three)
+        db.flush()
+        db.add(
+            PipelineCreditLedgerEntry(
+                account_id=account_three.id,
+                user_id=3,
+                entry_type="allocation",
+                credit_amount=Decimal("10.00"),
+                balance_after=Decimal("10.00"),
+                workflow_key="pytest.seed",
+                idempotency_key="pytest-vault-video-seed-three",
+                created_by_user_id=1,
+            )
+        )
+        db.commit()
+        third_purchase = purchase_vault_video_with_pipeline_credits(
+            db,
+            product=product,
+            buyer_user_id=3,
+            idempotency_key="vault-video-purchase-test-3",
+        )
+        monkeypatch.setattr(
+            "app.services.vault_video_entitlement_service.create_presigned_download",
+            lambda storage_ref, expires: "https://downloads.example.test/full.mp4",
+        )
+        delivery_url = create_entitlement_delivery_url(db, entitlement=third_purchase)
+        assert delivery_url.endswith("full.mp4")
+        assert third_purchase.status == "active"
+        assert third_purchase.delivery_started_at is not None
+        assert third_purchase.download_count == 1
+        with pytest.raises(ValueError, match="no longer eligible"):
+            refund_vault_video_before_delivery(
+                db,
+                entitlement=third_purchase,
+                reason="bought_by_mistake",
+                actor_user_id=3,
+            )
+        fault_refund = refund_vault_video_for_fault(
+            db,
+            entitlement=third_purchase,
+            reason="content_fault",
+            actor_user_id=1,
+        )
+        assert fault_refund.status == "refunded"
+        account_three = db.get(PipelineCreditAccount, account_three.id)
+        assert Decimal(str(account_three.balance)) == Decimal("10.00")
 
 
 def test_vault_status_creates_blocks_and_syncs_legacy_entitlement(

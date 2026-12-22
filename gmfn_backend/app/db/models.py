@@ -3264,6 +3264,141 @@ class ProtectedTradeEvent(Base):
     meta = synonym("meta_json", descriptor=property(_get_meta, _set_meta))
 
 
+class VaultVideoEntitlement(Base):
+    __tablename__ = "vault_video_entitlements"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "protected_trade_id",
+            name="uq_vault_video_entitlements_trade_v1",
+        ),
+        UniqueConstraint(
+            "pipeline_credit_ledger_entry_id",
+            name="uq_vault_video_entitlements_ledger_v1",
+        ),
+        UniqueConstraint(
+            "refund_ledger_entry_id",
+            name="uq_vault_video_entitlements_refund_ledger_v1",
+        ),
+        UniqueConstraint(
+            "purchase_idempotency_key",
+            name="uq_vault_video_entitlements_purchase_idem_v1",
+        ),
+        CheckConstraint(
+            "status <> 'active' OR protected_trade_id IS NOT NULL OR pipeline_credit_ledger_entry_id IS NOT NULL",
+            name="ck_vault_video_entitlements_purchase_source_v1",
+        ),
+        Index(
+            "ix_vault_video_entitlements_buyer_status_v1",
+            "buyer_user_id",
+            "status",
+        ),
+        Index(
+            "ix_vault_video_entitlements_product_status_v1",
+            "product_id",
+            "status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    protected_trade_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("protected_trade_records.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    pipeline_credit_ledger_entry_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("pipeline_credit_ledger_entries.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+    refund_ledger_entry_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("pipeline_credit_ledger_entries.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+    purchase_idempotency_key: Mapped[Optional[str]] = mapped_column(
+        String(160),
+        nullable=True,
+        index=True,
+    )
+    purchase_amount: Mapped[Optional[Decimal]] = mapped_column(
+        Numeric(18, 2),
+        nullable=True,
+    )
+    purchase_currency: Mapped[str] = mapped_column(
+        String(8),
+        nullable=False,
+        default="PC",
+        server_default="PC",
+    )
+    delivery_started_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        index=True,
+    )
+    refunded_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        index=True,
+    )
+    refund_reason: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    product_id: Mapped[int] = mapped_column(
+        ForeignKey("marketplace_products.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    shop_id: Mapped[int] = mapped_column(
+        ForeignKey("marketplace_shops.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    seller_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    buyer_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    storage_ref: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    filename: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    content_type: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    byte_size: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="awaiting_media",
+        server_default="awaiting_media",
+        index=True,
+    )
+    granted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    download_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
+    )
+    last_downloaded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        server_default=func.now(),
+        index=True,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
 class TrustSlip(Base):
     __tablename__ = "trust_slips"
 
@@ -3677,10 +3812,12 @@ class MarketplaceProduct(Base):
         default="NGN",
         server_default="NGN",
     )
+    pipeline_credit_price: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
 
     image_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     image_urls_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     video_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    full_video_storage_ref: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     original_image_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     enhanced_image_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

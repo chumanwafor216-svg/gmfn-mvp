@@ -8134,6 +8134,7 @@ export async function createMarketplaceProduct(payload: {
   description?: string | null;
   price?: string | null;
   currency?: string | null;
+  pipeline_credit_price?: string | null;
   image_url?: string | null;
   video_url?: string | null;
 }): Promise<any> {
@@ -8296,6 +8297,112 @@ export type ProtectedTradeRecord = {
   events?: ProtectedTradeEventRecord[];
   boundary_note?: string | null;
 };
+
+export type VaultVideoEntitlement = {
+  id?: number;
+  protected_trade_id?: number;
+  pipeline_credit_ledger_entry_id?: number | null;
+  product_id?: number;
+  purchase_amount?: string | null;
+  purchase_currency?: string | null;
+  status?:
+    | "not_created"
+    | "awaiting_media"
+    | "paid_pending_delivery"
+    | "active"
+    | "refunded"
+    | "revoked"
+    | "expired"
+    | string;
+  delivery_ready?: boolean;
+  delivery_started?: boolean;
+  delivery_started_at?: string | null;
+  refund_ledger_entry_id?: number | null;
+  refunded_at?: string | null;
+  refund_reason?: string | null;
+  refund_eligible?: boolean;
+  filename?: string | null;
+  content_type?: string | null;
+  byte_size?: number | null;
+  granted_at?: string | null;
+  expires_at?: string | null;
+  download_count?: number;
+  last_downloaded_at?: string | null;
+  boundary_note?: string | null;
+  delivery_url?: string | null;
+  delivery_url_expires_in_seconds?: number;
+};
+
+export async function getVaultVideoEntitlement(
+  tradeId: number | string
+): Promise<VaultVideoEntitlement> {
+  return httpJson(
+    `/marketplace/vault-video/trades/${encodeURIComponent(String(Number(tradeId || 0)))}`,
+    "GET"
+  );
+}
+
+export async function getVaultVideoDownloadUrl(
+  tradeId: number | string
+): Promise<VaultVideoEntitlement> {
+  return httpJson(
+    `/marketplace/vault-video/trades/${encodeURIComponent(String(Number(tradeId || 0)))}\/download`,
+    "GET"
+  );
+}
+
+export async function purchaseVaultVideoWithPipelineCredit(payload: {
+  product_id: number | string;
+  idempotency_key: string;
+  vault_purchase_access_token: string;
+}): Promise<VaultVideoEntitlement> {
+  return httpJson(
+    `/marketplace/vault-video/products/${encodeURIComponent(String(Number(payload.product_id || 0)))}/purchase`,
+    "POST",
+    {
+      idempotency_key: payload.idempotency_key,
+      vault_purchase_access_token: payload.vault_purchase_access_token,
+    }
+  );
+}
+
+export async function getVaultVideoProductEntitlement(payload: {
+  product_id: number | string;
+  vault_purchase_access_token: string;
+}): Promise<VaultVideoEntitlement> {
+  return httpJson(
+    `/marketplace/vault-video/products/${encodeURIComponent(String(Number(payload.product_id || 0)))}/entitlement${buildQuery({
+      vault_purchase_access_token: payload.vault_purchase_access_token,
+    })}`,
+    "GET"
+  );
+}
+
+export async function getVaultVideoProductDownloadUrl(payload: {
+  product_id: number | string;
+  vault_purchase_access_token: string;
+}): Promise<VaultVideoEntitlement> {
+  return httpJson(
+    `/marketplace/vault-video/products/${encodeURIComponent(String(Number(payload.product_id || 0)))}/download${buildQuery({
+      vault_purchase_access_token: payload.vault_purchase_access_token,
+    })}`,
+    "GET"
+  );
+}
+
+export async function refundVaultVideoBeforeDelivery(payload: {
+  product_id: number | string;
+  vault_purchase_access_token: string;
+  reason?: "bought_by_mistake";
+}): Promise<VaultVideoEntitlement> {
+  return httpJson(
+    `/marketplace/vault-video/products/${encodeURIComponent(String(Number(payload.product_id || 0)))}/refund${buildQuery({
+      vault_purchase_access_token: payload.vault_purchase_access_token,
+    })}`,
+    "POST",
+    { reason: payload.reason || "bought_by_mistake" }
+  );
+}
 
 export type ProtectedTradePaymentReference = {
   expected_payment_id: number;
@@ -11965,8 +12072,7 @@ export type VaultShopAccessProduct = {
   vault_block_id?: number | string | null;
   name?: string | null;
   description?: string | null;
-  price?: string | null;
-  currency?: string | null;
+  pipeline_credit_price?: string | null;
   image_url?: string | null;
   video_url?: string | null;
 };
@@ -11986,6 +12092,7 @@ export type VaultBlockItem = {
 export type VaultShopStatus = {
   ok?: boolean;
   shop_id?: number | string;
+  pilot_enabled?: boolean;
   max_slots?: number;
   pilot_available?: boolean;
   active_paid_slots?: number;
@@ -12245,8 +12352,7 @@ function normalizeVaultAccessProduct(raw: any): VaultShopAccessProduct {
       src?.summary,
       src?.product_description
     ),
-    price: vaultFirstTruthy(src?.price),
-    currency: vaultFirstTruthy(src?.currency, src?.currency_code),
+    pipeline_credit_price: vaultFirstTruthy(src?.pipeline_credit_price),
     image_url: vaultFirstTruthy(
       src?.image_url,
       src?.photo_url,

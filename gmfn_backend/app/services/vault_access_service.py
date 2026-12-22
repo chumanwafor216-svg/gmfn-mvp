@@ -100,6 +100,7 @@ def _product_payload(
         "description": getattr(product, "description", None),
         "price": getattr(product, "price", None),
         "currency": getattr(product, "currency", None),
+        "pipeline_credit_price": getattr(product, "pipeline_credit_price", None),
         "image_url": image_url,
         "video_url": video_url,
         "visibility_mode": _safe_str(getattr(product, "visibility_mode", None), VISIBILITY_VAULT),
