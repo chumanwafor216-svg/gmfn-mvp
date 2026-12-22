@@ -3191,7 +3191,7 @@ export default function VaultControlPage() {
                 <label style={fieldLabelStyle()}>
                   Pipeline Credit price
                   <input value={pipelineCreditPrice} onChange={(event) => setPipelineCreditPrice(event.target.value)} inputMode="decimal" placeholder="e.g. 25" style={inputStyle()} />
-                  <span style={{ fontSize: 12, color: "rgba(255,255,255,0.72)" }}>This is the default customer checkout price.</span>
+                  <span style={{ fontSize: 12, color: "rgba(255,255,255,0.72)" }}>Separate full-lesson sale amount. It is not the creator-funded preview hosting quote.</span>
                 </label>
                 <label style={fieldLabelStyle()}>
                   Private negotiation price

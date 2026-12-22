@@ -10,6 +10,7 @@ import {
   type VaultPreviewLease,
   type VaultPreviewQuote,
 } from "../lib/api";
+import { prepareSpotlightVideoFile } from "../lib/spotlightMediaPrep";
 
 type NoticeTone = "success" | "error" | "info";
 
@@ -30,6 +31,17 @@ const RETENTION_OPTIONS = [
   { days: 30, label: "1 month" },
   { days: 365, label: "1 year" },
 ] as const;
+
+const PREVIEW_DURATION_OPTIONS = [
+  { seconds: 60, label: "1 minute" },
+  { seconds: 90, label: "1.5 minutes" },
+  { seconds: 120, label: "2 minutes" },
+  { seconds: 180, label: "3 minutes (maximum)" },
+] as const;
+
+const PREVIEW_MAX_SOURCE_BYTES = 200 * 1024 * 1024;
+const PREVIEW_MAX_SOURCE_SECONDS = 10 * 60;
+const PREVIEW_MAX_OUTPUT_BYTES = 100 * 1024 * 1024;
 
 function idempotencyKey(prefix: string): string {
   const random = typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -54,6 +66,8 @@ export default function VaultPreviewHostingPanel({
   onPublished,
 }: Props) {
   const [file, setFile] = useState<File | null>(null);
+  const [preparedFile, setPreparedFile] = useState<File | null>(null);
+  const [previewDurationSeconds, setPreviewDurationSeconds] = useState<60 | 90 | 120 | 180>(180);
   const [retentionDays, setRetentionDays] = useState<1 | 7 | 14 | 30 | 365>(7);
   const [quote, setQuote] = useState<VaultPreviewQuote | null>(null);
   const [lease, setLease] = useState<VaultPreviewLease | null>(null);
@@ -66,19 +80,43 @@ export default function VaultPreviewHostingPanel({
     onNotice?.(tone, text);
   }
 
+  async function preparePreview(): Promise<File | null> {
+    if (!file) {
+      report("error", "Choose the preview video first.");
+      return null;
+    }
+    const prepared = await prepareSpotlightVideoFile(file, {
+      maxBytes: PREVIEW_MAX_OUTPUT_BYTES,
+      maxSourceBytes: PREVIEW_MAX_SOURCE_BYTES,
+      maxDurationSeconds: previewDurationSeconds,
+      maxSourceDurationSeconds: PREVIEW_MAX_SOURCE_SECONDS,
+    });
+    if (prepared.requiresServerPreparation && !prepared.durationSeconds) {
+      report(
+        "error",
+        "This phone could not prepare the preview locally. Choose a preview of 3 minutes or less and try again."
+      );
+      return null;
+    }
+    setPreparedFile(prepared.file);
+    return prepared.file;
+  }
+
   async function requestQuote() {
     if (!file) {
-      report("error", "Choose the short preview file first.");
+      report("error", "Choose the preview video first.");
       return;
     }
     setBusy(true);
     try {
+      const previewFile = await preparePreview();
+      if (!previewFile) return;
       const response = await createVaultPreviewQuote({
         product_id: productId,
         block_id: blockId,
         retention_days: retentionDays,
         idempotency_key: idempotencyKey("vault-preview-quote"),
-        file,
+        file: previewFile,
       });
       setQuote(response.quote);
       report(
@@ -93,7 +131,8 @@ export default function VaultPreviewHostingPanel({
   }
 
   async function publishPreview() {
-    if (!quote || !file) {
+    const previewFile = preparedFile || file;
+    if (!quote || !previewFile) {
       report("error", "Request the exact preview quote first.");
       return;
     }
@@ -113,8 +152,8 @@ export default function VaultPreviewHostingPanel({
       }
       await uploadVaultPreviewToPermit({
         upload_url: permit.upload_url,
-        file,
-        content_type: file.type,
+        file: previewFile,
+        content_type: previewFile.type,
       });
       const completed = await completeVaultPreviewUpload(permit.lease_id);
       setLease(completed.lease);
@@ -191,19 +230,41 @@ export default function VaultPreviewHostingPanel({
         </div>
       </div>
       <label style={{ display: "grid", gap: 6, color: "#0B1F33", fontWeight: 850, fontSize: 13 }}>
-        Preview video
+        Preview video (advised: 3 minutes or less; maximum source: 10 minutes)
         <input
           type="file"
           accept="video/mp4,video/webm,video/quicktime"
           disabled={disabled || busy}
           onChange={(event) => {
             setFile(event.target.files?.[0] || null);
+            setPreparedFile(null);
             setQuote(null);
             setLease(null);
             setRenewalQuote(null);
             setMessage("");
           }}
         />
+      </label>
+      <label style={{ display: "grid", gap: 6, color: "#0B1F33", fontWeight: 850, fontSize: 13 }}>
+        Preview length
+        <select
+          value={previewDurationSeconds}
+          disabled={disabled || busy}
+          onChange={(event) => {
+            setPreviewDurationSeconds(Number(event.target.value) as 60 | 90 | 120 | 180);
+            setPreparedFile(null);
+            setQuote(null);
+            setRenewalQuote(null);
+          }}
+          style={{ minHeight: 44, borderRadius: 10, border: "1px solid rgba(11,31,51,0.18)", padding: "0 10px" }}
+        >
+          {PREVIEW_DURATION_OPTIONS.map((option) => (
+            <option key={option.seconds} value={option.seconds}>{option.label}</option>
+          ))}
+        </select>
+        <span style={{ color: "#536B82", fontWeight: 650, lineHeight: 1.4 }}>
+          Anything longer than the selected length is prepared down to that length. Uploads over 10 minutes are rejected.
+        </span>
       </label>
       <label style={{ display: "grid", gap: 6, color: "#0B1F33", fontWeight: 850, fontSize: 13 }}>
         Hosting duration

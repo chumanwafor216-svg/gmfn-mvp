@@ -10679,3 +10679,12 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Real acceptance passed with a `22,039`-byte synthetic MP4: quote `201` at `0.01 PC` for one day, balance `100.00` to `99.99`, spend `201`, signed upload `200`, CORS preflight `204`, completion `200` with lease `uploaded`, public playback route `200`, signed playback `200`, and exact byte/SHA-256 match. The acceptance lease is `2`; its object remains temporarily active for the physical phone test.
 - Current phone link: `http://192.168.1.11:5174/shop/GSN-VH-STAGING-CREATOR`. The local frontend returns `200`; the visitor projection contains two synthetic recorded lessons, the active free preview, and one upcoming live session. Physical phone acceptance is not claimed until the owner opens this link on the phone over the same private Wi-Fi.
 - Focused regressions after the fixes pass: `21 passed` across Vault preview hosting, R2 deletion, storage retention lifecycle, and R2 integration. No production environment, live charge, existing bucket, `main` branch, or Render deployment was changed. ASP-01 CI remains an independent unresolved release blocker.
+### 2026-12-22 - Vault Phase 1 preview preparation rule
+
+- Founder-approved Phase 1 keeps preview upload separate from future full-lesson extraction.
+- The creator is advised to upload a preview of 3 minutes or less and chooses 1, 1.5, 2, or 3 minutes as the target.
+- The browser prepares the opening segment before the existing Vault quote flow. Source previews over 10 minutes are rejected; previews between 3 and 10 minutes are reduced to the selected maximum before quote, spend, R2 upload, and playback.
+- Hosting duration and renewal remain explicit creator choices. The resulting Pipeline Credit quote is based on the prepared preview, not the original source file.
+- Full-lesson automatic extraction and intelligent best-segment selection remain deferred enhancements.
+- `frontend/src/components/VaultPreviewHostingPanel.tsx` now owns the Phase 1 preparation step; `frontend/src/lib/spotlightMediaPrep.ts` enforces the 10-minute source boundary.
+- Validation: frontend `npm run build` passed; focused Vault backend suite passed `21/21`.

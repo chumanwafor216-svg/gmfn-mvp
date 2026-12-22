@@ -423,6 +423,7 @@ export async function prepareSpotlightVideoFile(
     maxBytes?: number;
     maxSourceBytes?: number;
     maxDurationSeconds?: number;
+    maxSourceDurationSeconds?: number;
     minShortEdge?: number;
     maxAspectRatio?: number;
   }
@@ -430,6 +431,9 @@ export async function prepareSpotlightVideoFile(
   const maxBytes = Number(options?.maxBytes || 15 * 1024 * 1024);
   const maxSourceBytes = Number(options?.maxSourceBytes || 100 * 1024 * 1024);
   const maxDurationSeconds = Number(options?.maxDurationSeconds || 12);
+  const maxSourceDurationSeconds = Number(
+    options?.maxSourceDurationSeconds || 0
+  );
   const minShortEdge = Number(
     options?.minShortEdge || DEFAULT_MIN_VIDEO_SHORT_EDGE
   );
@@ -448,6 +452,17 @@ export async function prepareSpotlightVideoFile(
       maxAspectRatio,
     });
     durationSeconds = Number(inspection.durationSeconds.toFixed(2));
+
+    if (
+      maxSourceDurationSeconds > 0 &&
+      durationSeconds > maxSourceDurationSeconds + 0.05
+    ) {
+      throw new Error(
+        `This preview is longer than ${Math.round(
+          maxSourceDurationSeconds / 60
+        )} minutes. Choose a shorter preview and try again.`
+      );
+    }
 
     if (
       Number(file.size || 0) <= maxBytes &&
