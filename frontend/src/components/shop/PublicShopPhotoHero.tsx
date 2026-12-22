@@ -2,7 +2,7 @@ import React from "react";
 import GSNBrandMark from "../GSNBrandMark";
 import { GsnRealisticIcon } from "../GsnRealisticIcon";
 import type { ShopHeroSource } from "../../lib/shopHeroSelection";
-import GsnShopEntranceAnimation from "./GsnShopEntranceAnimation";
+import UniversalShopHero from "./UniversalShopHero";
 
 type PublicShopPhotoHeroProps = {
   source: ShopHeroSource;
@@ -23,7 +23,6 @@ export default function PublicShopPhotoHero({
   source,
   compact = false,
   shopName,
-  category,
   description,
   gmfnId,
   communityName,
@@ -31,6 +30,7 @@ export default function PublicShopPhotoHero({
   ownerMenu,
   connectAction,
   ownerIdentityAction,
+  onImageError,
 }: PublicShopPhotoHeroProps) {
   return (
     <section
@@ -64,10 +64,10 @@ export default function PublicShopPhotoHero({
           borderRadius: "inherit",
         }}
       >
-        <GsnShopEntranceAnimation
+        <UniversalShopHero
+          source={source}
           compact={compact}
-          fit="cover"
-          objectPosition={compact ? "center 18%" : "center 24%"}
+          onImageError={onImageError}
         />
       </div>
 
@@ -121,25 +121,32 @@ export default function PublicShopPhotoHero({
           <span style={{ display: "grid", gap: 1 }}>
             <strong
               style={{
-                color: "#F6D77A",
-                fontSize: compact ? 24 : 34,
-                lineHeight: 0.95,
+                color: "#FFFFFF",
+                fontSize: compact ? "clamp(16px, 5vw, 22px)" : "clamp(22px, 3.2vw, 32px)",
+                lineHeight: 1.02,
                 fontWeight: 950,
-                letterSpacing: -0.7,
+                letterSpacing: compact ? -0.35 : -0.6,
+                maxWidth: compact ? 210 : 360,
+                display: "-webkit-box",
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: "vertical" as const,
+                overflow: "hidden",
+                overflowWrap: "anywhere",
+                textShadow: "0 2px 4px rgba(0,0,0,0.82), 0 7px 16px rgba(0,0,0,0.34)",
               }}
             >
-              GSN
+              {shopName}
             </strong>
             <span
               style={{
                 color: "rgba(255,255,255,0.82)",
-                fontSize: compact ? 8.5 : 10.5,
+                fontSize: compact ? 8 : 9.5,
                 fontWeight: 850,
                 letterSpacing: compact ? 0.8 : 1.2,
                 textTransform: "uppercase",
               }}
             >
-              Global Support Network
+              GSN · Global Support Network
             </span>
           </span>
           </div>
@@ -200,15 +207,11 @@ export default function PublicShopPhotoHero({
           data-public-shop-identity-overlay="true"
           style={{
             display: "grid",
-            gap: compact ? (ownerIdentityAction ? 5 : 7) : 11,
+            gap: compact ? 7 : 11,
             alignSelf: "end",
             width: "100%",
             maxWidth: "none",
-            padding: compact
-              ? ownerIdentityAction
-                ? "4px 10px 0"
-                : "8px 10px 24px"
-              : "46px 14px 58px",
+            padding: compact ? "8px 10px 24px" : "46px 14px 58px",
             borderRadius: 0,
             background: "transparent",
             border: 0,
@@ -282,48 +285,6 @@ export default function PublicShopPhotoHero({
               paddingTop: compact ? 0 : 2,
             }}
           >
-            {ownerIdentityAction ? (
-              <>
-                <span
-                  style={{
-                    maxWidth: compact ? 168 : 250,
-                    minHeight: compact ? (ownerIdentityAction ? 28 : 34) : 38,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: compact ? 5 : 7,
-                    minWidth: 0,
-                    padding: compact
-                      ? ownerIdentityAction
-                        ? "3px 8px"
-                        : "5px 9px"
-                      : "7px 12px",
-                    borderRadius: 999,
-                    color: "#FFFFFF",
-                    background: "rgba(3,20,36,0.72)",
-                    border: "1px solid rgba(255,255,255,0.36)",
-                    boxShadow: "0 8px 18px rgba(0,0,0,0.20)",
-                    fontSize: compact ? 10.5 : 12.5,
-                    fontWeight: 850,
-                    lineHeight: 1.15,
-                    overflow: "hidden",
-                  }}
-                >
-                  <GsnRealisticIcon name="market-stall" size={compact ? 16 : 20} decorative />
-                  <span
-                    data-public-shop-category-text="true"
-                    style={{
-                      minWidth: 0,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {category}
-                  </span>
-                </span>
-                {ownerIdentityAction}
-              </>
-            ) : null}
             {showIdentityMeta && gmfnId ? (
               <span style={metaPillStyle(compact)}>
                 <GsnRealisticIcon name="identity-card" size={compact ? 18 : 22} decorative />
@@ -340,12 +301,11 @@ export default function PublicShopPhotoHero({
           {connectAction ? (
             <div
               style={{
-                position: ownerIdentityAction && compact ? "relative" : "absolute",
-                right: ownerIdentityAction && compact ? "auto" : compact ? 12 : 24,
-                bottom: ownerIdentityAction && compact ? "auto" : compact ? 9 : 14,
+                position: "absolute",
+                right: compact ? 12 : 24,
+                bottom: compact ? 9 : 14,
                 zIndex: 3,
                 flex: "0 0 auto",
-                justifySelf: ownerIdentityAction && compact ? "end" : undefined,
               }}
             >
               {connectAction}
