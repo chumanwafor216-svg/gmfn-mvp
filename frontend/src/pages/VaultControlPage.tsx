@@ -1968,7 +1968,7 @@ export default function VaultControlPage() {
       if (selectedVideoFile) {
         setFormNotice({
           tone: "info",
-          text: "The selected video stays local until the lesson is saved. Use the creator-funded Preview hosting panel below to validate, quote, pay and publish it publicly.",
+          text: "Video ready. Save the lesson to continue.",
         });
       }
 
@@ -2011,11 +2011,11 @@ export default function VaultControlPage() {
       setVaultWizardStep(2);
       setFormNotice({
         tone: "success",
-        text: "Lesson information saved. GSN is calculating the exact preview hosting charge below.",
+        text: "✓ Lesson saved. Next: check the preview cost.",
       });
       showNotice(
         "success",
-        `Lesson information saved to the ${VAULT_CATEGORY_OPTIONS.find((option) => option.slot === selectedSlot)?.label || `category ${selectedSlot}`} category. Review the exact preview cost below.`
+        `✓ Saved to ${VAULT_CATEGORY_OPTIONS.find((option) => option.slot === selectedSlot)?.label || `category ${selectedSlot}`}. Check the preview cost below.`
       );
     } catch (err: any) {
       if (!mountedRef.current) return;
@@ -3045,13 +3045,23 @@ export default function VaultControlPage() {
 
       {editorOpen ? (
         <section data-vault-offer-editor="true" style={{ ...vaultLightPanel(), order: isCompact ? 1 : undefined }}>
-          <div style={sectionLabel()}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+            {[
+              [1, "Lesson details"],
+              [2, "Preview & publish"],
+            ].map(([step, label]) => (
+              <div key={step} style={{ padding: "10px 12px", borderRadius: 12, background: vaultWizardStep >= Number(step) ? "#E8F2FF" : "#F4F7FA", color: vaultWizardStep >= Number(step) ? "#0B56B8" : "#536B82", fontSize: 12, fontWeight: 900 }}>
+                {vaultWizardStep > Number(step) ? "✓ " : `${step}. `}{label}
+              </div>
+            ))}
+          </div>
+          <div style={{ display: "none" }}>
             {vaultWizardStep === 1 ? "Step 1 of 2 · Lesson information" : "Step 2 of 2 · Review and finish"}
           </div>
           <div style={{ marginTop: 8, ...helperText() }}>
             {vaultWizardStep === 1
-              ? "Choose one lesson category, upload one video, and describe what it teaches. GSN calculates preview hosting separately; full lesson sales remain direct between buyer and creator."
-              : "GSN has prepared the lesson record. Review the exact preview hosting charge, choose one-time or automatic renewal, then finish the upload."}
+              ? "Choose a category, upload the lesson, and add its details."
+              : "Check the free preview, PC cost, and renewal, then publish."}
           </div>
           {vaultFeatureOff ? <div style={{ marginTop: 12, ...noticeCard("error") }}>{vaultFeatureOffText}</div> : null}
           {formNotice ? <div style={{ marginTop: 12, ...noticeCard(formNotice.tone) }}>{formNotice.text}</div> : null}
@@ -3059,7 +3069,7 @@ export default function VaultControlPage() {
             <div style={{ ...innerCard("linear-gradient(180deg, #FFFFFF 0%, #F1F7FD 100%)"), border: "1px solid rgba(23,58,92,0.14)" }}>
               <div style={{ display: "grid", gap: 12 }}>
                 <div style={{ ...fieldLabelStyle(), gap: 8 }}>
-                  Lesson category
+                  Category
                   <div style={{ display: "grid", gridTemplateColumns: isCompact ? "repeat(2, minmax(0, 1fr))" : "repeat(5, minmax(0, 1fr))", gap: 8 }}>
                     {VAULT_CATEGORY_OPTIONS.map(({ slot: slotNumber, label }) => {
                       const occupied = Boolean(vaultInnerSlots[slotNumber - 1]);
@@ -3077,14 +3087,14 @@ export default function VaultControlPage() {
                           style={{ ...slotChoiceButton(selectedSlot === slotNumber, isCompact) }}
                         >
                           <span>{label}</span>
-                          <small>{occupied ? "In use" : "Available"}</small>
+                            <small>{occupied ? "Used" : "Available"}</small>
                         </button>
                       );
                     })}
                   </div>
                 </div>
                 <label style={fieldLabelStyle()}>
-                  Public preview hosting duration
+                  Preview hosting
                   <select
                     value={vaultRetentionDays}
                     onChange={(event) => setVaultRetentionDays(Number(event.target.value) as VaultPreviewRetentionDays)}
@@ -3097,11 +3107,11 @@ export default function VaultControlPage() {
                     <option value={365}>1 year</option>
                   </select>
                   <span style={{ ...brandHelperText(), fontSize: 12 }}>
-                    GSN will calculate the exact creator-funded Pipeline Credit cost after the video and lesson details are submitted.
+                    How long should the free preview stay available?
                   </span>
                 </label>
                 <label style={fieldLabelStyle()}>
-                  Lesson video / preview source
+                  Upload lesson video
                   <input
                     data-gmfn-action-root="true"
                     data-cta-id="vault-control.editor.video-file"
@@ -3113,12 +3123,12 @@ export default function VaultControlPage() {
                   />
                 </label>
                 <div style={{ ...brandHelperText(), fontSize: 12 }}>
-                  {VAULT_VIDEO_QUALITY_GUIDANCE} Choose the source once here. GSN prepares only the selected free preview segment; uploads over 10 minutes are rejected in this first release.
+                  {VAULT_VIDEO_QUALITY_GUIDANCE} Free preview maximum: 3 minutes. Source maximum: 10 minutes.
                 </div>
                 {selectedVideoFile ? (
                   <>
                   <div style={{ ...brandHelperText(), fontSize: 12 }}>
-                    Original video length: <strong>{formatVideoDuration(originalVideoDurationSeconds)}</strong>. The free preview is selected separately and cannot exceed 3 minutes.
+                    Original length: <strong>{formatVideoDuration(originalVideoDurationSeconds)}</strong>. Preview maximum: 3 minutes.
                     {originalVideoDurationSeconds == null ? " GSN will verify the original length securely before calculating the quote." : ""}
                   </div>
                   <VideoSoundEditor
@@ -3144,19 +3154,19 @@ export default function VaultControlPage() {
                   </>
                 ) : (
                   <div style={{ ...brandHelperText(), fontSize: 12 }}>
-                    Select the actual video file. GSN will prepare the free preview from this one source.
+                    Choose the full lesson video. GSN will prepare the free preview from it.
                   </div>
                 )}
                 <label style={fieldLabelStyle()}>
-                  Lesson title
+                  Title
                   <input value={productName} onChange={(event) => setProductName(event.target.value)} placeholder="Example: Practical production lesson" style={inputStyle()} />
                 </label>
                 <label style={fieldLabelStyle()}>
-                  Short description
+                  Description
                   <textarea value={productDescription} onChange={(event) => setProductDescription(event.target.value)} placeholder="What is included and who is it for?" style={textAreaStyle()} />
                 </label>
                 <div style={{ ...fieldLabelStyle(), gap: 8 }}>
-                  Full lesson price (direct creator-to-buyer only)
+                  Full lesson price (private sale)
                   <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 120px", gap: 8 }}>
                     <input value={productPrice} onChange={(event) => setProductPrice(event.target.value)} inputMode="decimal" placeholder="Optional reference amount" style={inputStyle()} />
                     <select value={productCurrency} onChange={(event) => setProductCurrency(event.target.value)} style={inputStyle()}>
@@ -3164,7 +3174,7 @@ export default function VaultControlPage() {
                       <option value="GBP">GBP</option>
                     </select>
                   </div>
-                  <span style={{ ...brandHelperText(), fontSize: 12 }}>This is private creator-to-buyer information. GSN does not collect it, debit the buyer, hold the proceeds, or take commission.</span>
+                  <span style={{ ...brandHelperText(), fontSize: 12 }}>Private price only. GSN does not collect it or take commission.</span>
                 </div>
                 <div style={actionGrid(isCompact, 160)}>
                   <PrimaryButton
@@ -3179,14 +3189,14 @@ export default function VaultControlPage() {
                       ? "Preparing media..."
                       : savingProduct
                         ? "Saving lesson..."
-                        : "Finish lesson details"}
+                        : "Save and continue"}
                   </PrimaryButton>
                   <SecondaryButton
                     onClick={() => { resetProductForm(); setEditorOpen(false); }}
                     style={brandActionButton("secondary")}
                     debugId="vault-control.editor.close"
                   >
-                    Back to Vault lessons
+                    Back
                   </SecondaryButton>
                 </div>
               </div>

@@ -10727,3 +10727,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The creator editor now distinguishes the original uploaded lesson length from the prepared preview clip. It displays `Original video length` after file inspection instead of implying that the preview duration is the full lesson duration.
 - If a phone cannot inspect the file locally, the editor states that GSN will verify the original length securely before quote calculation. The existing 10-minute first-release source limit remains unchanged.
 - Validation: frontend production build passed (`401` modules transformed); `git diff --check` passed.
+
+### 2026-12-22 - Vault creator copy and feedback simplification
+
+- Simplified the creator lesson wizard to short action labels: `Category`, `Preview hosting`, `Upload lesson video`, `Title`, `Description`, and `Full lesson price (private sale)`.
+- Added a visible two-step progress strip: `Lesson details` then `Preview & publish`.
+- Replaced long feedback with direct states such as `✓ Lesson saved`, `Calculating PC cost`, `Publishing`, `✓ Published`, and `Add PC to continue` when the balance is insufficient. Top-up redirects now explain why they occurred before navigation.
+- Preserved the existing Pipeline Credit quote, debit, upload, renewal, and direct buyer-to-creator sale rules. No Render deployment or production payment activation was performed.
+- Validation: frontend production build passed (`401` modules transformed); `git diff --check` passed.
