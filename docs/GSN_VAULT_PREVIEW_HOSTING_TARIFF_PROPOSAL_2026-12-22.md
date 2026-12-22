@@ -13,6 +13,11 @@ pricing_mode: storage_byte_retention
 region_code: global
 credit_market: global
 storage_rate_per_gib_day: 0.02101044 PC
+storage_rate_schedule:
+  - effective_date: 2026-12-22
+    storage_rate_per_gib_day: 0.02101044 PC
+  - effective_date: 2027-03-15
+    storage_rate_per_gib_day: 0.02591355 PC
 provider_operation_cost: 0.000205 PC per preview setup/verification
 gsn_hosting_cost: 0.00 PC per preview
 margin_percent: 0.00
@@ -33,17 +38,19 @@ or if the preview lane receives dedicated capacity.
 
 - The approved regional conversion is `£1 = 50 PC`, from the founder-approved
   Pipeline Credit regional price-protection protocol.
-- Cloudflare R2 Standard storage is currently documented at `$0.015 / GB-month`
-  for existing pay-as-you-go subscriptions, with the announced `$0.0185 /
-  GB-month` rate applying to new subscriptions from 1 January 2027 and to
-  existing subscriptions from 15 March 2027. The production account's R2
-  subscription age still needs confirmation because its configured account ID
-  is malformed.
+- Cloudflare R2 Standard storage is documented at `$0.015 / GB-month` for
+  existing pay-as-you-go subscriptions until 15 March 2027, with the announced
+  `$0.0185 / GB-month` rate applying to new subscriptions from 1 January 2027
+  and existing subscriptions from 15 March 2027. The account-specific
+  subscription tier/start date still needs confirmation in Cloudflare Billing;
+  R2 credentials do not expose billing status.
 - The calculation uses the current existing-account rate, converts decimal GB
   to the code's GiB unit, uses the 18 December 2026 Bank of England spot rate
   of `£1 = $1.2777`, and divides the monthly rate by 30 days.
-- The resulting storage rate is
+- The resulting pre-change storage rate is
   `0.015 × 1.073741824 × 0.7827 × 50 ÷ 30 = 0.02101044 PC/GiB-day`.
+- The resulting post-change storage rate is
+  `0.0185 × 1.073741824 × 0.7827 × 50 ÷ 30 = 0.02591355 PC/GiB-day`.
 - The provider-operation term covers one Class A upload and two Class B
   verification operations. R2 egress is free. The resulting operation cost is
   `($4.50 + $0.36 + $0.36) / 1,000,000 × £0.7827 × 50 = 0.000205 PC`.
@@ -62,9 +69,15 @@ account R2 rate above. Each cell is the final PC quote after upward rounding.
 | 50 MB | 0.01 PC | 0.01 PC | 0.02 PC | 0.03 PC | 0.36 PC |
 
 When the announced `$0.0185 / GB-month` rate becomes applicable, the storage
-term should be versioned to `0.02591355 PC/GiB-day`; no margin or minimum should
-be added. The rate review date is 15 March 2027 unless Cloudflare confirms an
-earlier new-subscription rate for this account.
+term is versioned to `0.02591355 PC/GiB-day`; no margin or minimum is added.
+The quote engine prices each day of a long retention period against this
+schedule rather than charging the pre-change rate for all 365 days. For a quote
+created on 22 December 2026 under the existing-subscription rule, the
+rate-aware 365-day examples are 10 MB `0.09 PC`, 25 MB `0.22 PC`, and 50 MB
+`0.43 PC`. The 1/7/14/30-day examples remain `0.01/0.01/0.01/0.01 PC` for
+10 MB, `0.01/0.01/0.01/0.02 PC` for 25 MB, and `0.01/0.01/0.02/0.03 PC` for
+50 MB. A new subscription that is already on the post-change rate must seed a
+new service version with `0.02591355 PC/GiB-day` from its effective date.
 
 ## Provider-spend boundary
 
@@ -86,8 +99,12 @@ without changing it:
 - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and
   `R2_BUCKET_NAME` are present.
 - The `R2_BUCKET_NAME` has the expected bucket-name shape.
-- `R2_ACCOUNT_ID` is present but is not a 32-hex Cloudflare account ID. A real
-  R2 upload cannot succeed until the owner corrects that value.
+- The verified Cloudflare account ID supplied by the owner is
+  `4106a0b6576ee7de471a33d5810627db`. The existing R2 access key and secret
+  successfully authenticated against the existing bucket under that account.
+- A disposable real-object test completed: upload, HEAD size, signed GET,
+  byte/SHA-256 match, and cleanup all passed. This verifies R2 transport and
+  credential ownership; it does not prove the subscription billing tier.
 - `GSN_PAYMENT_OPERATIONS_ENABLED` is absent, so live payment operations remain
   fail-closed.
 - The existing R2 provider account and provider-cost settings are absent.
@@ -100,9 +117,8 @@ meter/payment switch are not activated. No production charging was performed.
 ## Acceptance evidence
 
 The isolated application tests cover validation boundaries, cost-only quote
-reproducibility, insufficient-credit top-up, one-debit idempotency, failed
-upload refund, public playback, expiry reconciliation, and manual renewal.
-An actual R2 object test was not claimed: the configured production account ID
-failed format validation before any network write. A disposable R2 prefix test
-must be rerun after the account ID is corrected, followed by the release gate;
-the object must be deleted after verification.
+reproducibility, the scheduled rate change, insufficient-credit top-up,
+one-debit idempotency, failed upload refund, public playback, expiry
+reconciliation, and manual renewal. The disposable R2 prefix test was deleted
+after upload, signed playback, byte/SHA-256 verification, and cleanup. Physical
+phone acceptance remains a release gate and has not been claimed.

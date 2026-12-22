@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 import tempfile
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_UP
 from pathlib import Path
 from typing import Any, Optional
@@ -86,6 +86,67 @@ def _terms(service: PipelineCreditServiceVersion) -> dict[str, Any]:
         return {}
     nested = parsed.get("storage_pricing")
     return nested if isinstance(nested, dict) else parsed
+
+
+def _storage_rate_for_day(
+    terms: dict[str, Any],
+    *,
+    day: date,
+    default_rate: Decimal,
+) -> Decimal:
+    raw_schedule = terms.get("storage_rate_schedule")
+    if raw_schedule is None:
+        return default_rate
+    if not isinstance(raw_schedule, list):
+        raise StorageRetentionError(
+            "storage_pricing_not_configured",
+            "storage_rate_schedule must be a list",
+        )
+    selected_rate = default_rate
+    selected_date: Optional[date] = None
+    for entry in raw_schedule:
+        if not isinstance(entry, dict):
+            raise StorageRetentionError(
+                "storage_pricing_not_configured",
+                "storage_rate_schedule entries must be objects",
+            )
+        try:
+            effective_date = date.fromisoformat(str(entry.get("effective_date") or ""))
+        except ValueError as exc:
+            raise StorageRetentionError(
+                "storage_pricing_not_configured",
+                "storage_rate_schedule effective_date must be YYYY-MM-DD",
+            ) from exc
+        rate = _positive_decimal(
+            entry.get("storage_rate_per_gib_day"),
+            field="storage_rate_schedule.storage_rate_per_gib_day",
+            allow_zero=True,
+        )
+        if effective_date <= day and (selected_date is None or effective_date >= selected_date):
+            selected_date = effective_date
+            selected_rate = rate
+    return selected_rate
+
+
+def _scheduled_storage_cost(
+    *,
+    terms: dict[str, Any],
+    size_bytes: int,
+    retention_days: int,
+    default_rate: Decimal,
+) -> tuple[Decimal, Decimal]:
+    start_date = _now().date()
+    daily_size = Decimal(size_bytes) / Decimal(1024**3)
+    total = Decimal("0")
+    for offset in range(retention_days):
+        rate = _storage_rate_for_day(
+            terms,
+            day=start_date + timedelta(days=offset),
+            default_rate=default_rate,
+        )
+        total += daily_size * rate
+    average_rate = total / Decimal(retention_days)
+    return total, average_rate
 
 
 def validate_storage_context(context: dict[str, Any]) -> dict[str, Any]:
@@ -262,11 +323,11 @@ def preview_pricing_for_service(
             "preview_pricing_not_configured",
             "Vault preview pricing needs attributable storage, operation, or hosting cost",
         )
-    storage_cost = (
-        Decimal(safe_context["size_bytes"])
-        / Decimal(1024**3)
-        * Decimal(safe_context["retention_days"])
-        * storage_rate
+    storage_cost, effective_storage_rate = _scheduled_storage_cost(
+        terms=terms,
+        size_bytes=int(safe_context["size_bytes"]),
+        retention_days=int(safe_context["retention_days"]),
+        default_rate=storage_rate,
     )
     total = (storage_cost + operation_cost + hosting_cost).quantize(
         STORAGE_CREDIT_QUANT,
@@ -274,7 +335,7 @@ def preview_pricing_for_service(
     )
     return {
         "pricing_model": "cost_only",
-        "storage_rate_per_gib_day": f"{storage_rate.quantize(STORAGE_RATE_QUANT):f}",
+        "storage_rate_per_gib_day": f"{effective_storage_rate.quantize(STORAGE_RATE_QUANT):f}",
         "provider_operation_cost": f"{operation_cost.quantize(STORAGE_CREDIT_QUANT):.2f}",
         "gsn_hosting_cost": f"{hosting_cost.quantize(STORAGE_CREDIT_QUANT):.2f}",
         "storage_cost": f"{storage_cost.quantize(STORAGE_CREDIT_QUANT, rounding=ROUND_UP):.2f}",

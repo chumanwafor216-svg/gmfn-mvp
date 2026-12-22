@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -101,6 +102,32 @@ def test_preview_tariff_is_cost_only_and_changes_with_bytes_and_retention():
     assert one_day["total_credit_cost"] == "0.03"
     assert one_week["total_credit_cost"] == "0.15"
     assert larger["total_credit_cost"] == "0.30"
+
+
+def test_preview_tariff_accounts_for_scheduled_cloudflare_rate_change(monkeypatch):
+    service = SimpleNamespace(
+        pricing_mode="storage_byte_retention",
+        terms_json=(
+            '{"storage_rate_per_gib_day":"0.02101044",'
+            '"provider_operation_cost":"0.000205",'
+            '"gsn_hosting_cost":"0.00",'
+            '"storage_rate_schedule":['
+            '{"effective_date":"2026-12-22","storage_rate_per_gib_day":"0.02101044"},'
+            '{"effective_date":"2027-03-15","storage_rate_per_gib_day":"0.02591355"}]}'
+        ),
+    )
+    monkeypatch.setattr(
+        storage_retention_service,
+        "_now",
+        lambda: datetime(2026, 12, 22, tzinfo=timezone.utc),
+    )
+
+    quote = preview_pricing_for_service(
+        service,
+        {**_preview_context(size_bytes=10 * 1000 * 1000), "retention_days": 365},
+    )
+
+    assert quote["total_credit_cost"] == "0.09"
 
 
 def test_preview_quote_spend_retries_once_and_uses_existing_upload_permit(
