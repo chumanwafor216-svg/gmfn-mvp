@@ -134,7 +134,34 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    drop_vault_video_parent_columns()
+    bind = op.get_bind()
+    table_owner = bind.execute(
+        sa.text(
+            """
+            SELECT pg_get_userbyid(c.relowner)
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public'
+              AND c.relname = 'marketplace_products'
+            """
+        )
+    ).scalar_one_or_none()
+    current_user = bind.execute(sa.text("SELECT current_user")).scalar_one()
+    if table_owner == current_user:
+        bind.execute(
+            sa.text(
+                "ALTER TABLE public.marketplace_products "
+                "DROP COLUMN IF EXISTS pipeline_credit_price"
+            )
+        )
+        bind.execute(
+            sa.text(
+                "ALTER TABLE public.marketplace_products "
+                "DROP COLUMN IF EXISTS full_video_storage_ref"
+            )
+        )
+    else:
+        drop_vault_video_parent_columns()
     for index_name in (
         "ix_vault_video_entitlements_created_at",
         "ix_vault_video_entitlements_expires_at",

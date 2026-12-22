@@ -127,6 +127,10 @@ def postgres_engine():
 
 @pytest.fixture(autouse=True)
 def clean_postgres(postgres_engine, monkeypatch):
+    monkeypatch.setenv(
+        "GSN_APPLICATION_DATABASE_ROLE",
+        str(make_url(POSTGRES_URL).username or "").strip(),
+    )
     monkeypatch.setenv("GSN_PAID_SPOTLIGHT_V1_ENABLED", "1")
     monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "1")
     monkeypatch.setenv("GSN_PAID_SPOTLIGHT_PAYMENT_OPERATIONS_ENABLED", "1")
