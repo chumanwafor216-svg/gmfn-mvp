@@ -10369,12 +10369,17 @@ export async function uploadMarketplaceImageFile(
   file: File,
   clanId?: number | null,
   deliveryProfile?: "marketplace" | "spotlight" | "vault",
-  originalFile?: File | null
+  originalFile?: File | null,
+  paidVaultPreview?: { leaseId: number; productId: number } | null,
 ): Promise<any> {
   const fd = new FormData();
   fd.append("file", file);
   if (originalFile) fd.append("original_file", originalFile);
   if (deliveryProfile) fd.append("delivery_profile", deliveryProfile);
+  if (paidVaultPreview) {
+    fd.append("vault_preview_lease_id", String(paidVaultPreview.leaseId));
+    fd.append("vault_product_id", String(paidVaultPreview.productId));
+  }
 
   const effectiveClanId = Number(clanId ?? getSelectedClanId() ?? 0);
   if (effectiveClanId > 0) {

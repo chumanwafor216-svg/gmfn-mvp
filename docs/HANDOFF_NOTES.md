@@ -10787,3 +10787,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The backend protection rule remains unchanged: Vault lesson covers must remain in protected Vault storage, and the existing authorized Vault access service signs covers for permitted viewers.
 - Verification passed: TypeScript build, Vite production bundle (`406` modules transformed), `audit:private-vault-visual-language`, `audit:shop-gallery-button-inventory`, `git diff --check`, and repository engineering preflight.
 - The correction was committed as `43ab438a95d14f8b3532caaa2dc0b0bf9576f76d`, pushed to `main`, and deployed to the frontend only. Render deployment `dep-dclbd4qvcj2c739a9b0g` is live; no live charging or backend deployment was performed.
+
+## 2026-12-22 - Expose the Vault quote before protected media upload
+
+- The reported failure was confirmed at the root: `VaultControlPage.submitProduct()` uploaded an optional poster through the generic protected-R2 provider gate before the creator could see or approve the Vault preview quote. That made Step 1 fail with `no server-side pipeline-credit account and cost are configured` and hid the payment boundary.
+- Vault Step 1 now saves lesson metadata without uploading the poster. Step 2 receives the selected video and uses the existing Vault preview quote flow, so the creator sees validation, exact PC cost, balance, and explicit confirmation before any creator debit or R2 preview upload.
+- Optional posters remain protected. After the preview lease is successfully paid, uploaded, and verified, the poster is attached through the same committed service-spend boundary and the lesson is patched with its opaque protected storage reference. This does not create a second provider or creator debit. If the optional poster fails, the already-published preview remains intact and the UI reports that no second debit was attempted.
+- Existing generic Vault cover uploads still fail closed when no committed preview lease is supplied; ordinary marketplace uploads are unchanged.
+- Validation: frontend `npm run build` passed (`406` modules transformed); `python -m pytest tests/test_vault_preview_hosting.py tests/test_marketplace_media_boundaries.py -q` passed (`18 passed`); `git diff --check` passed. No live charges, production R2 writes, `main` promotion, or deployment were performed for this fix.

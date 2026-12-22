@@ -30,7 +30,7 @@ type Props = {
   autoRenewEnabled?: boolean;
   onAutoRenewEnabledChange?: (enabled: boolean) => void;
   onNotice?: (tone: NoticeTone, text: string) => void;
-  onPublished?: (lease: VaultPreviewLease) => void;
+  onPublished?: (lease: VaultPreviewLease) => void | Promise<void>;
 };
 
 const RETENTION_OPTIONS = [
@@ -192,7 +192,7 @@ export default function VaultPreviewHostingPanel({
       setLease(completed.lease);
       setQuote(null);
       report("success", `Preview published until ${formatExpiry(completed.lease.expires_at)}.`);
-      onPublished?.(completed.lease);
+      await onPublished?.(completed.lease);
     } catch (error: any) {
       report("error", error?.message || "The preview could not be published. Any failed verification is reconciled automatically.");
     } finally {

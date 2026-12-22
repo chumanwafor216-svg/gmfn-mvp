@@ -441,6 +441,53 @@ def upload_file_to_r2(
     }
 
 
+def upload_file_to_r2_after_committed_spend(
+    *,
+    source_path: Path,
+    object_key: str,
+    content_type: str,
+) -> Dict[str, Any]:
+    """Upload a validated companion object after its service spend is committed.
+
+    The caller must authenticate and verify the committed service lease first.
+    This reuses the same paid-upload boundary as customer-funded storage and
+    deliberately does not create a second provider-spend debit.
+    """
+
+    path = Path(source_path)
+    if not path.is_file():
+        raise StorageServiceError("The validated media file is not available for protected storage.")
+    clean_key = _safe_text(object_key).lstrip("/")
+    clean_content_type = _safe_text(content_type) or "application/octet-stream"
+    if not clean_key:
+        raise StorageServiceError("object_key is required for protected R2 storage.")
+
+    try:
+        _r2_client().upload_file(
+            str(path),
+            _r2_bucket_name(),
+            clean_key,
+            ExtraArgs={"ContentType": clean_content_type},
+        )
+    except Exception as exc:
+        try:
+            delete_r2_object(object_key=clean_key)
+        except Exception:
+            pass
+        raise StorageServiceError("Protected R2 upload failed; no Vault media was published.") from exc
+
+    return {
+        "storage_ref": build_storage_reference(clean_key),
+        "object_key": clean_key,
+        "size_bytes": int(path.stat().st_size),
+        "pipeline_credit_gate": {
+            "ok": True,
+            "status": "customer_service_spend_committed",
+            "workflow_key": "storage.retained_file",
+        },
+    }
+
+
 def create_presigned_download(value: object, *, expires: int = 600) -> str:
     """Create a short-lived GET URL only after access has been authorised."""
 

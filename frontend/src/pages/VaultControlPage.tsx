@@ -41,6 +41,7 @@ import {
   type VaultLinkItem,
   type VaultShopStatus,
   type MarketplaceVideoSoundOptions,
+  type VaultPreviewLease,
 } from "../lib/api";
 import {
   communityDomainFeatureIsOff,
@@ -1966,38 +1967,11 @@ export default function VaultControlPage() {
     try {
       let nextImageUrl = firstTruthy(imageUrlInput) || null;
       let nextVideoUrl = firstTruthy(videoUrlInput) || null;
-      let uploadedImagePreviewUrl = "";
-
-      if (selectedImageFile) {
-        const uploadRes = await uploadMarketplaceImageFile(
-          selectedImageFile,
-          Number(shop.clan_id || selectedClanId || 0) || null,
-          "vault"
-        );
-        nextImageUrl = firstTruthy(
-          uploadRes?.storage_ref,
-          uploadRes?.image_url,
-          uploadRes?.url,
-          uploadRes?.file_url,
-          uploadRes?.path,
-          uploadRes?.item?.image_url,
-          uploadRes?.data?.image_url
-        );
-        uploadedImagePreviewUrl = firstTruthy(
-          uploadRes?.url,
-          uploadRes?.image_url,
-          uploadRes?.file_url,
-          uploadRes?.path
-        );
-        if (!nextImageUrl) {
-          throw new Error("Poster upload completed but no usable poster link was returned.");
-        }
-      }
 
       if (selectedVideoFile) {
         setFormNotice({
           tone: "info",
-          text: "Video ready. Save the lesson to continue.",
+          text: "Lesson details saved. GSN will show the hosting quote before any Pipeline Credits are taken.",
         });
       }
 
@@ -2036,13 +2010,7 @@ export default function VaultControlPage() {
         setEditingProductId(savedId);
       }
       setImageUrlInput(nextImageUrl || "");
-      setImagePreviewUrl(
-        firstTruthy(
-          uploadedImagePreviewUrl,
-          imagePreviewUrl
-        )
-      );
-      setSelectedImageFile(null);
+      setImagePreviewUrl(imagePreviewUrl);
       await loadPage();
       if (!mountedRef.current) return;
       setVaultWizardStep(2);
@@ -2062,6 +2030,52 @@ export default function VaultControlPage() {
         : rawText || "The video lesson could not be saved.";
       setFormNotice({ tone: "error", text });
       showNotice("error", text);
+    } finally {
+      if (mountedRef.current) setSavingProduct(false);
+    }
+  }
+
+  async function attachVaultCoverAfterPreview(lease: VaultPreviewLease) {
+    const coverFile = selectedImageFile;
+    const productId = Number(editingProductId || 0);
+    if (!coverFile || productId <= 0) return;
+
+    setSavingProduct(true);
+    try {
+      const uploadRes = await uploadMarketplaceImageFile(
+        coverFile,
+        Number(shop?.clan_id || selectedClanId || 0) || null,
+        "vault",
+        null,
+        { leaseId: Number(lease.lease_id), productId }
+      );
+      const storageRef = firstTruthy(
+        uploadRes?.storage_ref,
+        uploadRes?.image_url,
+        uploadRes?.url,
+        uploadRes?.file_url,
+        uploadRes?.path,
+        uploadRes?.item?.image_url,
+        uploadRes?.data?.image_url
+      );
+      if (!storageRef) {
+        throw new Error("The paid cover upload completed without a protected storage reference.");
+      }
+      await apiJson<any>(`/marketplace/products/${productId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          clan_id: Number(shop?.clan_id || selectedClanId || 0),
+          image_url: storageRef,
+        }),
+      });
+      setImageUrlInput(storageRef);
+      setImagePreviewUrl("");
+      setSelectedImageFile(null);
+      showNotice("success", "Preview published and the poster was attached using the same confirmed hosting spend.");
+      await loadPage();
+    } catch (err: any) {
+      const text = safeStr(err?.message) || "The preview was published, but the optional poster could not be attached.";
+      showNotice("error", `${text} The preview remains published; no second Pipeline Credit debit was attempted.`);
     } finally {
       if (mountedRef.current) setSavingProduct(false);
     }
@@ -3336,7 +3350,10 @@ export default function VaultControlPage() {
                   compact={isCompact}
                   disabled={vaultFeatureOff || savingProduct}
                   onNotice={(tone, text) => showNotice(tone, text)}
-                  onPublished={() => void loadPage()}
+                  onPublished={async (lease) => {
+                    await attachVaultCoverAfterPreview(lease);
+                    await loadPage();
+                  }}
                 />
               ) : (
                 <div style={{ ...noticeCard("error") }}>The lesson record was not returned after saving. Do not debit anything; go back and retry.</div>

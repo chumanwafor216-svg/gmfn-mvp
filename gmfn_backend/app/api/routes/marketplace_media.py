@@ -62,9 +62,11 @@ from app.services.storage_service import (
     create_presigned_upload,
     r2_configured,
     upload_file_to_r2,
+    upload_file_to_r2_after_committed_spend,
 )
 from app.services.storage_retention_service import (
     STORAGE_SERVICE_CODE,
+    VAULT_PREVIEW_SERVICE_CODE,
     StorageRetentionError,
     complete_storage_lease,
     storage_lease_download_url,
@@ -812,6 +814,8 @@ async def upload_marketplace_image(
     original_file: Optional[UploadFile] = File(default=None),
     clan_id: Optional[int] = Form(default=None),
     delivery_profile: str = Form(default="marketplace"),
+    vault_preview_lease_id: Optional[int] = Form(default=None, ge=1),
+    vault_product_id: Optional[int] = Form(default=None, ge=1),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
@@ -878,17 +882,32 @@ async def upload_marketplace_image(
                         "Protected Vault cover storage is not configured; the cover was not published."
                     )
                 filename = f"qc1_{_random_name(normalized.extension)}"
-                stored = upload_file_to_r2(
-                    source_path=filepath,
-                    object_key=f"{VAULT_PRIVATE_COVER_PREFIX}{filename}",
-                    content_type=normalized.content_type,
-                    db=db,
-                    reference_type="vault_cover_upload",
-                    reference_id=f"vault-cover:{int(current_user.id)}:{filename}",
-                    clan_id=clan_id,
-                    user_id=int(current_user.id),
-                    meta={"delivery_profile": "vault", "size_bytes": int(normalized.size_bytes)},
-                )
+                object_key = f"{VAULT_PRIVATE_COVER_PREFIX}{filename}"
+                if vault_preview_lease_id is None:
+                    stored = upload_file_to_r2(
+                        source_path=filepath,
+                        object_key=object_key,
+                        content_type=normalized.content_type,
+                        db=db,
+                        reference_type="vault_cover_upload",
+                        reference_id=f"vault-cover:{int(current_user.id)}:{filename}",
+                        clan_id=clan_id,
+                        user_id=int(current_user.id),
+                        meta={"delivery_profile": "vault", "size_bytes": int(normalized.size_bytes)},
+                    )
+                else:
+                    lease = db.get(PipelineCreditStorageLease, int(vault_preview_lease_id))
+                    if lease is None or lease.service_code != VAULT_PREVIEW_SERVICE_CODE:
+                        raise StorageServiceError("The Vault preview payment could not authorize this cover.")
+                    if int(lease.owner_user_id) != int(current_user.id) or lease.status != "uploaded":
+                        raise StorageServiceError("The Vault preview must be paid and published before its cover is attached.")
+                    if vault_product_id is None or int(lease.preview_product_id or 0) != int(vault_product_id):
+                        raise StorageServiceError("The Vault preview payment does not belong to this lesson.")
+                    stored = upload_file_to_r2_after_committed_spend(
+                        source_path=filepath,
+                        object_key=object_key,
+                        content_type=normalized.content_type,
+                    )
             except StorageServiceError as exc:
                 filepath.unlink(missing_ok=True)
                 raise HTTPException(
