@@ -2033,6 +2033,8 @@ def _publish_marketplace_product_submission(
             clan_id=int(clan_id),
             actor_user_id=int(reviewer_user_id),
         )
+        if not _safe_str(payload.get("pipeline_credit_price")):
+            raise HTTPException(status_code=422, detail="Pipeline Credit price is required for a Vault offer")
 
     public_block_number = _public_product_block_number(payload.get("description"))
     replaced_public_block_products = 0
@@ -2110,6 +2112,7 @@ def _publish_marketplace_product_submission(
         description=_safe_str(payload.get("description")) or None,
         price=_safe_str(payload.get("price")) or None,
         currency=_safe_str(payload.get("currency"), "NGN") or "NGN",
+        pipeline_credit_price=_safe_str(payload.get("pipeline_credit_price")) or None,
         image_url=_safe_str(payload.get("image_url")) or None,
         visibility_mode=visibility_mode,
         is_active=True,
@@ -4232,6 +4235,7 @@ class MarketplaceProductCreateIn(BaseModel):
     description: Optional[str] = Field(default=None, max_length=4000)
     price: Optional[str] = Field(default=None, max_length=32)
     currency: Optional[str] = Field(default="NGN", max_length=8)
+    pipeline_credit_price: Optional[str] = Field(default=None, max_length=32)
     image_url: Optional[str] = Field(default=None, max_length=4000)
     video_url: Optional[str] = Field(default=None, max_length=4000)
     visibility_mode: Optional[str] = Field(default=VISIBILITY_COMMUNITY, max_length=32)
@@ -4245,6 +4249,7 @@ class MarketplaceProductUpdateIn(BaseModel):
     description: Optional[str] = Field(default=None, max_length=4000)
     price: Optional[str] = Field(default=None, max_length=32)
     currency: Optional[str] = Field(default=None, max_length=8)
+    pipeline_credit_price: Optional[str] = Field(default=None, max_length=32)
     image_url: Optional[str] = Field(default=None, max_length=4000)
     video_url: Optional[str] = Field(default=None, max_length=4000)
     visibility_mode: Optional[str] = Field(default=None, max_length=32)
@@ -6887,6 +6892,8 @@ def create_marketplace_product(
             clan_id=resolved_clan_id,
             actor_user_id=int(current_user.id),
         )
+        if not _safe_str(payload.pipeline_credit_price):
+            raise HTTPException(status_code=400, detail="Pipeline Credit price is required for a Vault offer")
 
 
     if _marketplace_listing_requires_review(
@@ -6908,6 +6915,7 @@ def create_marketplace_product(
                 "description": _safe_str(payload.description) or None,
                 "price": _safe_str(payload.price) or None,
                 "currency": _safe_str(payload.currency, "NGN") or "NGN",
+                "pipeline_credit_price": _safe_str(payload.pipeline_credit_price) or None,
                 "image_url": _safe_str(payload.image_url) or None,
                 "video_url": verified_video_url,
                 "visibility_mode": visibility_mode,
@@ -6997,6 +7005,7 @@ def create_marketplace_product(
         description=_safe_str(payload.description) or None,
         price=_safe_str(payload.price) or None,
         currency=_safe_str(payload.currency, "NGN") or "NGN",
+        pipeline_credit_price=_safe_str(payload.pipeline_credit_price) or None,
         image_url=_safe_str(payload.image_url) or None,
         visibility_mode=visibility_mode,
         is_active=True,
@@ -7390,6 +7399,19 @@ def update_marketplace_product(
             changed = True
 
     clear_image_requested = bool(
+    if "pipeline_credit_price" in provided:
+        new_pipeline_credit_price = _safe_str(payload.pipeline_credit_price) or None
+        if current_visibility == VISIBILITY_VAULT and not new_pipeline_credit_price:
+            raise HTTPException(status_code=400, detail="Pipeline Credit price is required for a Vault offer")
+        if getattr(product, "pipeline_credit_price", None) != new_pipeline_credit_price:
+            product.pipeline_credit_price = new_pipeline_credit_price
+            changed = True
+
+    if target_visibility == VISIBILITY_VAULT and not _safe_str(
+        getattr(product, "pipeline_credit_price", None)
+    ):
+        raise HTTPException(status_code=400, detail="Pipeline Credit price is required for a Vault offer")
+
         payload.clear_image or payload.remove_image or payload.delete_image
     )
     if clear_image_requested:

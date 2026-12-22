@@ -52,8 +52,6 @@ import {
 import { structuredErrorMessage } from "../lib/structuredErrors";
 import {
   SPOTLIGHT_MAX_IMAGE_BYTES,
-  SPOTLIGHT_MAX_VIDEO_BYTES,
-  SPOTLIGHT_PILOT_MAX_VIDEO_SECONDS,
   SPOTLIGHT_VIDEO_QUALITY_GUIDANCE,
 } from "../lib/spotlightPilot";
 import {
@@ -120,6 +118,7 @@ type ProductRecord = {
   description?: string | null;
   price?: string | null;
   currency?: string | null;
+  pipeline_credit_price?: string | null;
   image_url?: string | null;
   video_url?: string | null;
   visibility_mode?: string | null;
@@ -204,6 +203,10 @@ type PipelineCreditQuote = {
 };
 
 const VAULT_SLOT_LIMIT = 2;
+const VAULT_RELEASED_PILOT_POSITIONS = 1;
+const VAULT_MAX_VIDEO_SOURCE_BYTES = 200 * 1024 * 1024;
+const VAULT_MAX_VIDEO_OUTPUT_BYTES = 100 * 1024 * 1024;
+const VAULT_MAX_VIDEO_SECONDS = 600;
 const VAULT_PAYMENT_DUE_DAYS = 7;
 const VAULT_LINK_DEFAULT_HOURS = 72;
 const VAULT_SLOT_STORAGE_PREFIX = "gmfn.vaultControl.slotMap.v1";
@@ -921,6 +924,7 @@ export default function VaultControlPage() {
   const [productDescription, setProductDescription] = useState("");
   const [productPrice, setProductPrice] = useState("");
   const [productCurrency, setProductCurrency] = useState("NGN");
+  const [pipelineCreditPrice, setPipelineCreditPrice] = useState("");
   const [imageUrlInput, setImageUrlInput] = useState("");
   const [videoUrlInput, setVideoUrlInput] = useState("");
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
@@ -1109,6 +1113,9 @@ export default function VaultControlPage() {
       ),
     [expectedPayments]
   );
+  const vaultPilotMode =
+    firstTruthy(pipelineCreditCatalogue?.commercial_control?.lifecycle_status, "research").toLowerCase() === "pilot" ||
+    vaultStatus?.pilot_enabled === true;
 
   const activeVaultSlotNumbers = useMemo(() => {
     const activeSlots = new Set<number>();
@@ -1147,7 +1154,10 @@ export default function VaultControlPage() {
     return activeSlots;
   }, [vaultPayments, vaultStatus]);
   const confirmedVaultSlots = activeVaultSlotNumbers.size;
-  const availableVaultSlots = Math.max(0, VAULT_SLOT_LIMIT - confirmedVaultSlots);
+  const maxVaultActivationSlots = vaultPilotMode
+    ? VAULT_RELEASED_PILOT_POSITIONS
+    : VAULT_SLOT_LIMIT;
+  const availableVaultSlots = Math.max(0, maxVaultActivationSlots - confirmedVaultSlots);
 
   const latestVaultPayment = vaultPayments[0] || null;
   useEffect(() => {
@@ -1234,10 +1244,11 @@ export default function VaultControlPage() {
     pipelineCommercialControl?.lifecycle_status,
     "research"
   ).toLowerCase();
-  const pipelineQuotesEnabled = pipelineCommercialControl?.quotes_enabled === true;
-  const pipelineSpendsEnabled = pipelineCommercialControl?.spends_enabled === true;
+  const vaultPilotEnabled = vaultStatus?.pilot_enabled === true;
+  const pipelineQuotesEnabled = pipelineCommercialControl?.quotes_enabled === true || vaultPilotEnabled;
+  const pipelineSpendsEnabled = pipelineCommercialControl?.spends_enabled === true || vaultPilotEnabled;
   const pipelineDebitsEnabled = pipelineCommercialControl?.debits_enabled === true;
-  const pipelinePilotWaived = pipelineCommercialStatus === "pilot";
+  const pipelinePilotWaived = vaultPilotMode || vaultPilotEnabled;
   const pipelineCommercialGuidance = pipelinePilotWaived
     ? "Free during pilot testing. No Pipeline Credits will be taken."
     : pipelineCommercialStatus === "shadow"
@@ -1306,7 +1317,10 @@ export default function VaultControlPage() {
   const activeVaultPaymentAmount = firstTruthy(activeVaultPayment?.amount);
   const activeVaultPaymentCurrency = firstTruthy(activeVaultPayment?.currency, "GBP");
   const activeVaultPaymentDueAt = firstTruthy(activeVaultPayment?.due_at);
-  const selectedVaultSlotCount = Math.min(VAULT_SLOT_LIMIT, Math.max(1, Number(paymentSlots || 1)));
+  const selectedVaultSlotCount = Math.min(
+    maxVaultActivationSlots,
+    Math.max(1, Number(paymentSlots || 1))
+  );
   const selectedVaultCreditCost = vaultCreditPriceConfigured
     ? (vaultUnitCreditCost * selectedVaultSlotCount).toFixed(2)
     : "";
@@ -1518,6 +1532,7 @@ export default function VaultControlPage() {
     setProductDescription("");
     setProductPrice("");
     setProductCurrency("NGN");
+    setPipelineCreditPrice("");
     setImageUrlInput("");
     setVideoUrlInput("");
     setSelectedImageFile(null);
@@ -1549,7 +1564,8 @@ export default function VaultControlPage() {
     setProductName(firstTruthy(item.name));
     setProductDescription(firstTruthy(item.description));
     setProductPrice(firstTruthy(item.price));
-    setProductCurrency(firstTruthy(item.currency, "NGN"));
+    setProductCurrency(firstTruthy(item.currency, "NGN").toUpperCase());
+    setPipelineCreditPrice(firstTruthy(item.pipeline_credit_price));
     setImageUrlInput(firstTruthy(item.image_url));
     setVideoUrlInput(firstTruthy(item.video_url));
     setImagePreviewUrl(firstTruthy(item.image_url));
@@ -1611,8 +1627,9 @@ export default function VaultControlPage() {
     try {
       setPreparingVideo(true);
       const prepared = await prepareSpotlightVideoFile(file, {
-        maxBytes: SPOTLIGHT_MAX_VIDEO_BYTES,
-        maxDurationSeconds: SPOTLIGHT_PILOT_MAX_VIDEO_SECONDS,
+        maxBytes: VAULT_MAX_VIDEO_OUTPUT_BYTES,
+        maxSourceBytes: VAULT_MAX_VIDEO_SOURCE_BYTES,
+        maxDurationSeconds: VAULT_MAX_VIDEO_SECONDS,
       });
       if (videoPrepJobRef.current !== job) return;
       setSelectedVideoFile(prepared.file);
@@ -1652,7 +1669,10 @@ export default function VaultControlPage() {
       showNotice("error", vaultFeatureOffText);
       return;
     }
-    const firstNewSlot = [1, 2].find((slotNumber) => !activeVaultSlotNumbers.has(slotNumber)) || 1;
+    const firstNewSlot = Array.from(
+      { length: maxVaultActivationSlots },
+      (_, index) => index + 1
+    ).find((slotNumber) => !activeVaultSlotNumbers.has(slotNumber)) || 1;
     setSpendingPipelineCredits(true);
     try {
       const result = await spendPipelineCreditServiceQuote({
@@ -1708,12 +1728,15 @@ export default function VaultControlPage() {
       showNotice("error", vaultFeatureOffText);
       return;
     }
-    const safeQuantity = Math.min(VAULT_SLOT_LIMIT, Math.max(1, Number(quantityTotal || 1)));
+    const safeQuantity = Math.min(
+      maxVaultActivationSlots,
+      Math.max(1, Number(quantityTotal || 1))
+    );
     if (availableVaultSlots <= 0 || safeQuantity > availableVaultSlots) {
       showNotice("info", `Vault has ${availableVaultSlots} available space${availableVaultSlots === 1 ? "" : "s"} right now.`);
       return;
     }
-    if (!vaultCreditPriceConfigured) {
+    if (!vaultCreditPriceConfigured && !pipelinePilotWaived) {
       showNotice("info", "The GSN operator has not configured the future Vault credit price yet.");
       return;
     }
@@ -1770,7 +1793,10 @@ export default function VaultControlPage() {
       return;
     }
     if (!vaultCreditQuote.has_sufficient_balance) {
-      showNotice("error", "You do not have enough Pipeline Credits for this Vault activation.");
+      showNotice(
+        "error",
+        "You do not have enough Pipeline Credits for this Vault activation. No credits were taken and no Vault block was opened."
+      );
       return;
     }
     await completeVaultActivation(vaultCreditQuote, false);
@@ -1805,7 +1831,11 @@ export default function VaultControlPage() {
       return;
     }
     if (!firstTruthy(productPrice)) {
-      setFormNotice({ tone: "error", text: "Add the price first." });
+      setFormNotice({ tone: "error", text: "Add the private negotiation price first." });
+      return;
+    }
+    if (!firstTruthy(pipelineCreditPrice)) {
+      setFormNotice({ tone: "error", text: "Add the Pipeline Credit price first. Customers use this for automatic checkout." });
       return;
     }
     if (videoSound && !videoSound.rightsConfirmed) {
@@ -1831,7 +1861,8 @@ export default function VaultControlPage() {
           videoDurationSeconds,
           null,
           null,
-          videoSound
+          videoSound,
+          "vault"
         );
         if (!mountedRef.current) return;
       }
@@ -1857,6 +1888,7 @@ export default function VaultControlPage() {
         description: firstTruthy(productDescription) || null,
         price: firstTruthy(productPrice),
         currency: firstTruthy(productCurrency, "NGN"),
+        pipeline_credit_price: firstTruthy(pipelineCreditPrice),
         image_url: nextImageUrl,
         video_url: nextVideoUrl,
         visibility_mode: "vault_private",
@@ -2228,10 +2260,10 @@ export default function VaultControlPage() {
                 creatingPayment ||
                 spendingPipelineCredits ||
                 !shop?.id ||
-                !vaultCreditPriceConfigured ||
+                (!vaultCreditPriceConfigured && !pipelinePilotWaived) ||
                 availableVaultSlots <= 0 ||
                 !pipelineQuotesEnabled ||
-                !pipelineSpendsEnabled
+                (!pipelineSpendsEnabled && !pipelinePilotWaived)
               }
               busy={creatingPayment || spendingPipelineCredits}
               busyLabel={pipelinePilotWaived ? "Opening your space..." : "Getting exact cost..."}
@@ -2714,8 +2746,14 @@ export default function VaultControlPage() {
                   <input value={productName} onChange={(event) => setProductName(event.target.value)} placeholder="Example: Private wholesale offer" style={inputStyle()} />
                 </label>
                 <label style={fieldLabelStyle()}>
-                  Price
+                  Pipeline Credit price
+                  <input value={pipelineCreditPrice} onChange={(event) => setPipelineCreditPrice(event.target.value)} inputMode="decimal" placeholder="e.g. 25" style={inputStyle()} />
+                  <span style={{ fontSize: 12, color: "rgba(255,255,255,0.72)" }}>This is the default customer checkout price.</span>
+                </label>
+                <label style={fieldLabelStyle()}>
+                  Private negotiation price
                   <input value={productPrice} onChange={(event) => setProductPrice(event.target.value)} inputMode="decimal" placeholder="0.00" style={inputStyle()} />
+                  <span style={{ fontSize: 12, color: "rgba(255,255,255,0.72)" }}>Used only if you and a customer choose to discuss a separate private arrangement.</span>
                 </label>
                 <label style={fieldLabelStyle()}>
                   Currency

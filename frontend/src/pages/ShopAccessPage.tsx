@@ -12,10 +12,15 @@ import {
 import {
   createMarketplacePurchaseIntention,
   getAccessToken,
+  getVaultVideoProductDownloadUrl,
+  getVaultVideoProductEntitlement,
+  purchaseVaultVideoWithPipelineCredit,
   recordVaultShopAccessOpen,
+  refundVaultVideoBeforeDelivery,
   resumeVaultShopAccess,
   type VaultShopAccessProduct,
   type VaultShopAccessView,
+  type VaultVideoEntitlement,
 } from "../lib/api";
 import { publicShopPath } from "../lib/publicLinks";
 
@@ -32,6 +37,7 @@ type VaultPurchaseDraft = {
   clientRequestId: string;
   continuationToken: string;
   purchaseAccessToken: string | null;
+  purchaseMode: "pipeline_credit" | "private_negotiation";
 };
 
 const VAULT_PURCHASE_DRAFT_KEY = "gsn.vault.purchase-draft.v1";
@@ -90,6 +96,10 @@ function readVaultPurchaseDraft(vaultToken: string): VaultPurchaseDraft | null {
       clientRequestId,
       continuationToken,
       purchaseAccessToken: safeStr(parsed?.purchaseAccessToken) || null,
+      purchaseMode:
+        parsed?.purchaseMode === "private_negotiation"
+          ? "private_negotiation"
+          : "pipeline_credit",
     };
   } catch {
     return null;
@@ -320,10 +330,80 @@ function safeDateTime(value: unknown): string {
 }
 
 function productPriceText(product: VaultShopAccessProduct): string {
-  const price = safeStr(product?.price);
-  const currency = firstTruthy(product?.currency, "NGN");
-  if (!price) return "Price shared inside this private access";
-  return `${price} ${currency}`.trim();
+  const price = safeStr(product?.pipeline_credit_price);
+  if (!price) return "Pipeline Credit price not configured";
+  return `${price} Pipeline Credits`;
+}
+
+type VaultLearningCategory = {
+  id: string;
+  label: string;
+  shortLabel: string;
+  description: string;
+  icon: GsnIconName;
+  tint: string;
+};
+
+const VAULT_LEARNING_CATEGORIES: VaultLearningCategory[] = [
+  {
+    id: "production",
+    label: "Production",
+    shortLabel: "Making and production",
+    description: "Practical demonstrations that show how a product is made from start to finish.",
+    icon: "shop",
+    tint: "#FFF3D6",
+  },
+  {
+    id: "technical-services",
+    label: "Technical Services",
+    shortLabel: "Technical services",
+    description: "Hands-on technical work, repairs, setup and service processes explained clearly.",
+    icon: "briefcase",
+    tint: "#E8F3FF",
+  },
+  {
+    id: "teaching-education",
+    label: "Teaching & Education",
+    shortLabel: "Teaching and education",
+    description: "Structured learning content for people who want to understand, practise and improve.",
+    icon: "document",
+    tint: "#F1E9FF",
+  },
+  {
+    id: "business",
+    label: "Business",
+    shortLabel: "Business skills",
+    description: "Business processes, practical ideas and guidance for building useful, sustainable work.",
+    icon: "chart",
+    tint: "#E7F8EE",
+  },
+  {
+    id: "skill-acquisition",
+    label: "Skill Acquisition",
+    shortLabel: "Learn a practical skill",
+    description: "Short demonstrations and mentoring-led content for developing a practical skill.",
+    icon: "spark",
+    tint: "#EAF2FF",
+  },
+];
+
+function vaultLearningCategoryForProduct(
+  product: VaultShopAccessProduct | null | undefined
+): string {
+  const searchText = [product?.name, product?.description].map(safeStr).join(" ").toLowerCase();
+  if (/technical|repair|installation|plumb|electri|weld|maintenan/.test(searchText)) {
+    return "technical-services";
+  }
+  if (/teach|education|lesson|course|training|seminar|mentor/.test(searchText)) {
+    return "teaching-education";
+  }
+  if (/business|marketing|sales|enterprise|finance|account/.test(searchText)) {
+    return "business";
+  }
+  if (/skill|craft|tailor|bake|cook|acquisition/.test(searchText)) {
+    return "skill-acquisition";
+  }
+  return "production";
 }
 
 export default function ShopAccessPage() {
@@ -339,6 +419,11 @@ export default function ShopAccessPage() {
     useState<VaultPurchaseDraft | null>(null);
   const [purchaseBusy, setPurchaseBusy] = useState(false);
   const [purchaseNotice, setPurchaseNotice] = useState("");
+  const [recordedVideosOpen, setRecordedVideosOpen] = useState(false);
+  const [selectedLearningCategoryId, setSelectedLearningCategoryId] =
+    useState<string | null>(null);
+  const [videoDeliveryUrls, setVideoDeliveryUrls] = useState<Record<string, string>>({});
+  const [videoEntitlements, setVideoEntitlements] = useState<Record<string, VaultVideoEntitlement>>({});
   const accessLoadSeqRef = useRef(0);
   const accessLoadContextRef = useRef("");
 
@@ -374,6 +459,8 @@ export default function ShopAccessPage() {
       setLoading(true);
       setErrorText("");
       setView(null);
+      setRecordedVideosOpen(false);
+      setSelectedLearningCategoryId(null);
 
       try {
         const savedDraft = readVaultPurchaseDraft(token);
@@ -388,10 +475,30 @@ export default function ShopAccessPage() {
             purchaseAccessToken:
               safeStr(resumed?.purchase_access_token) || null,
           };
-          writeVaultPurchaseDraft(resumedDraft);
-          setPurchaseDraft(resumedDraft);
-          setView(resumed || null);
-          return;
+        writeVaultPurchaseDraft(resumedDraft);
+        setPurchaseDraft(resumedDraft);
+        setView(resumed || null);
+        if (savedDraft.purchaseMode === "pipeline_credit") {
+          const productId = positiveNumber(savedDraft.productId);
+          const purchaseAccessToken = safeStr(resumed?.purchase_access_token);
+          if (productId && purchaseAccessToken) {
+            try {
+              const entitlement = await getVaultVideoProductEntitlement({
+                product_id: productId,
+                vault_purchase_access_token: purchaseAccessToken,
+              });
+              if (isCurrentAccessLoad()) {
+                setVideoEntitlements((current) => ({
+                  ...current,
+                  [String(productId)]: entitlement,
+                }));
+              }
+            } catch {
+              // The saved draft can outlive an entitlement; the normal purchase path remains available.
+            }
+          }
+        }
+        return;
         }
 
         const res = await recordVaultShopAccessOpen(token);
@@ -441,6 +548,29 @@ export default function ShopAccessPage() {
     [view]
   );
 
+  const featuredVaultProduct = products[0] || null;
+  const featuredLearningCategoryId = useMemo(
+    () => vaultLearningCategoryForProduct(featuredVaultProduct),
+    [featuredVaultProduct]
+  );
+  const activeLearningCategoryId =
+    selectedLearningCategoryId || featuredLearningCategoryId;
+  const activeLearningCategory =
+    VAULT_LEARNING_CATEGORIES.find(
+      (category) => category.id === activeLearningCategoryId
+    ) || VAULT_LEARNING_CATEGORIES[0];
+  const activeLearningProduct = useMemo(
+    () =>
+      products.find(
+        (product) =>
+          vaultLearningCategoryForProduct(product) === activeLearningCategoryId
+      ) || null,
+    [activeLearningCategoryId, products]
+  );
+  const selectedLearningProducts = activeLearningProduct
+    ? [activeLearningProduct]
+    : [];
+
   const publicShopRoute = useMemo(() => {
     const gmfnId = safeStr(view?.gmfn_id);
     return gmfnId ? publicShopPath(gmfnId) : "";
@@ -469,7 +599,10 @@ export default function ShopAccessPage() {
     });
   }
 
-  async function beginVaultPurchase(product: VaultShopAccessProduct) {
+  async function beginVaultPurchase(
+    product: VaultShopAccessProduct,
+    requestedMode: "auto" | "pipeline_credit" | "private_negotiation" = "auto"
+  ) {
     const productId = positiveNumber(product?.id);
     const shopId = positiveNumber(product?.shop_id || view?.shop_id);
     const clanId = positiveNumber(product?.clan_id);
@@ -484,7 +617,16 @@ export default function ShopAccessPage() {
       return;
     }
 
-    const intentType = safeStr(product?.price)
+    const isDirectVideoPurchase = Boolean(
+      safeStr(product?.video_url) && safeStr(product?.pipeline_credit_price)
+    );
+    const purchaseMode: VaultPurchaseDraft["purchaseMode"] =
+      requestedMode === "private_negotiation"
+        ? "private_negotiation"
+        : isDirectVideoPurchase
+          ? "pipeline_credit"
+          : "private_negotiation";
+    const intentType = safeStr(product?.pipeline_credit_price)
       ? "buy_now"
       : "request_quote";
     const saved = readVaultPurchaseDraft(token);
@@ -558,6 +700,26 @@ export default function ShopAccessPage() {
       if (!purchaseAccessToken) {
         throw new Error("GSN could not confirm private purchase access.");
       }
+      const isDirectVideoPurchase =
+        draft.purchaseMode === "pipeline_credit" &&
+        Boolean(safeStr(product?.video_url) && safeStr(product?.pipeline_credit_price));
+      if (isDirectVideoPurchase) {
+        const purchased = await purchaseVaultVideoWithPipelineCredit({
+          product_id: draft.productId,
+          idempotency_key: draft.clientRequestId,
+          vault_purchase_access_token: purchaseAccessToken,
+        });
+        const nextDraft = { ...draft, purchaseAccessToken };
+        writeVaultPurchaseDraft(nextDraft);
+        setPurchaseDraft(nextDraft);
+        setVideoEntitlements((current) => ({
+          ...current,
+          [String(draft.productId)]: purchased,
+        }));
+        setView(resumed);
+        setPurchaseNotice("Purchase complete. Your Pipeline Credits were used automatically. You can cancel a mistaken purchase before you accept the secure download.");
+        return;
+      }
       const created = await createMarketplacePurchaseIntention({
         product_id: draft.productId,
         shop_id: draft.shopId,
@@ -586,6 +748,66 @@ export default function ShopAccessPage() {
         (safeStr(error?.message) ||
           "GSN could not record this purchase request right now.") +
           " Your choices are still here. Retry will use the same request identity and will not intentionally create a duplicate."
+      );
+    } finally {
+      setPurchaseBusy(false);
+    }
+  }
+
+  async function acceptAndDownloadVaultVideo(product: VaultShopAccessProduct) {
+    const productId = positiveNumber(product?.id);
+    const purchaseAccessToken = safeStr(purchaseDraft?.purchaseAccessToken);
+    if (!productId || !purchaseAccessToken || purchaseBusy) return;
+    setPurchaseBusy(true);
+    setPurchaseNotice("");
+    try {
+      const delivered = await getVaultVideoProductDownloadUrl({
+        product_id: productId,
+        vault_purchase_access_token: purchaseAccessToken,
+      });
+      setVideoEntitlements((current) => ({
+        ...current,
+        [String(productId)]: delivered,
+      }));
+      const deliveryUrl = safeStr(delivered?.delivery_url);
+      if (deliveryUrl) {
+        setVideoDeliveryUrls((current) => ({
+          ...current,
+          [String(productId)]: deliveryUrl,
+        }));
+        setPurchaseNotice("Secure download prepared. Open the link below to receive the full video.");
+      }
+    } catch (error: any) {
+      setPurchaseNotice(
+        safeStr(error?.message) || "GSN could not prepare the secure download."
+      );
+    } finally {
+      setPurchaseBusy(false);
+    }
+  }
+
+  async function cancelMistakenVaultPurchase(product: VaultShopAccessProduct) {
+    const productId = positiveNumber(product?.id);
+    const purchaseAccessToken = safeStr(purchaseDraft?.purchaseAccessToken);
+    if (!productId || !purchaseAccessToken || purchaseBusy) return;
+    setPurchaseBusy(true);
+    setPurchaseNotice("");
+    try {
+      const refunded = await refundVaultVideoBeforeDelivery({
+        product_id: productId,
+        vault_purchase_access_token: purchaseAccessToken,
+      });
+      setVideoEntitlements((current) => ({
+        ...current,
+        [String(productId)]: refunded,
+      }));
+      writeVaultPurchaseDraft(null);
+      setPurchaseDraft(null);
+      setPurchaseNotice("The mistaken purchase was cancelled and the Pipeline Credits were restored.");
+    } catch (error: any) {
+      setPurchaseNotice(
+        safeStr(error?.message) ||
+          "This purchase can no longer be cancelled automatically. Use Support to report a delivery or content problem."
       );
     } finally {
       setPurchaseBusy(false);
@@ -840,31 +1062,191 @@ export default function ShopAccessPage() {
           <div
             style={{
               marginTop: 16,
+              padding: 16,
+              borderRadius: 20,
+              background:
+                "linear-gradient(180deg, #F5FAFF 0%, #EAF3FC 100%)",
+              border: "1px solid rgba(28,103,180,0.16)",
+            }}
+          >
+            <div style={sectionLabel()}>
+              {shopAccessIconText("video", "Learning space", 22)}
+            </div>
+            <div
+              style={{
+                marginTop: 8,
+                color: "#0B1F33",
+                fontSize: 24,
+                fontWeight: 1000,
+                lineHeight: 1.15,
+              }}
+            >
+              Learn through a free preview
+            </div>
+            <div style={{ marginTop: 8, ...helperText(), color: "#48657F" }}>
+              Explore the five learning areas, then open one offering to see its
+              short preview and what the full production video includes.
+            </div>
+
+            {!recordedVideosOpen ? (
+              <StableButton
+                kind="primary"
+                fullWidth
+                stableHeight={54}
+                style={{ marginTop: 14 }}
+                debugId="shop-access.recorded-videos.open"
+                onClick={() => {
+                  setRecordedVideosOpen(true);
+                  setSelectedLearningCategoryId(null);
+                }}
+              >
+                {shopAccessIconText("video", "Open the five learning areas", 22)}
+              </StableButton>
+            ) : selectedLearningCategoryId ? (
+              <div style={{ marginTop: 14 }}>
+                <StableButton
+                  kind="secondary"
+                  stableHeight={44}
+                  debugId="shop-access.recorded-videos.back-to-categories"
+                  onClick={() => setSelectedLearningCategoryId(null)}
+                >
+                  {shopAccessIconText("chevronDown", "Back to learning areas", 18)}
+                </StableButton>
+                <div
+                  style={{
+                    marginTop: 12,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 12,
+                    padding: 14,
+                    borderRadius: 18,
+                    background: activeLearningCategory.tint,
+                    border: "1px solid rgba(11,31,51,0.10)",
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 54,
+                      height: 54,
+                      borderRadius: 16,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flex: "0 0 54px",
+                      background: "rgba(255,255,255,0.74)",
+                    }}
+                  >
+                    <GsnLegacyIcon name={activeLearningCategory.icon} size={34} />
+                  </span>
+                  <div>
+                    <div style={{ color: "#0B1F33", fontSize: 21, fontWeight: 1000 }}>
+                      {activeLearningCategory.label}
+                    </div>
+                    <div style={{ marginTop: 4, ...helperText(), fontSize: 13 }}>
+                      {activeLearningCategory.description}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div
+                style={{
+                  marginTop: 14,
+                  display: "grid",
+                  gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+                  gap: 8,
+                }}
+              >
+                {VAULT_LEARNING_CATEGORIES.map((category) => {
+                  const hasOffering = products.some(
+                    (product) => vaultLearningCategoryForProduct(product) === category.id
+                  );
+                  return (
+                    <StableButton
+                      key={category.id}
+                      kind="secondary"
+                      stableHeight={112}
+                      fullWidth
+                      debugId={`shop-access.learning-category.${category.id}`}
+                      style={{
+                        minWidth: 0,
+                        padding: "8px 5px",
+                        flexDirection: "column",
+                        gap: 5,
+                        background: category.tint,
+                        color: "#0B1F33",
+                        border: "1px solid rgba(11,31,51,0.10)",
+                        fontSize: 12,
+                        fontWeight: 950,
+                      }}
+                      onClick={() => setSelectedLearningCategoryId(category.id)}
+                    >
+                      <GsnLegacyIcon name={category.icon} size={34} />
+                      <span>{category.label}</span>
+                      <span style={{ fontSize: 10, color: hasOffering ? "#176A3A" : "#6B7D90" }}>
+                        {hasOffering ? "Preview ready" : "Not published"}
+                      </span>
+                    </StableButton>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {selectedLearningCategoryId ? <div
+            style={{
+              marginTop: 16,
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
               gap: 12,
             }}
           >
-            {products.length === 0 ? (
+            {selectedLearningProducts.length === 0 ? (
               <div style={{ ...helperText(), gridColumn: "1 / -1" }}>
                 {shopAccessIconText(
                   "document",
-                  "This access link is active, but no private offers are being shown right now.",
+                  `No ${activeLearningCategory.shortLabel.toLowerCase()} offering has been published here yet.`,
                   24
                 )}
               </div>
             ) : (
-              products.map((product, index) => {
+              selectedLearningProducts.map((product, index) => {
                 const productImageUrl = resolveAssetSrc(product?.image_url);
                 const productVideoUrl = resolveAssetSrc(product?.video_url);
                 const productTitle = firstTruthy(product?.name, "Vault product");
                 const productId = positiveNumber(product?.id);
+                const isDirectVideoPurchase = Boolean(
+                  productVideoUrl && safeStr(product?.pipeline_credit_price)
+                );
+                const deliveryUrl = productId
+                  ? safeStr(videoDeliveryUrls[String(productId)])
+                  : "";
+                const directEntitlement = productId
+                  ? videoEntitlements[String(productId)]
+                  : undefined;
+                const directPurchasePending =
+                  directEntitlement?.status === "paid_pending_delivery";
+                const directPurchaseDelivered = Boolean(
+                  directEntitlement?.delivery_started
+                );
+                const directPurchaseRefunded =
+                  directEntitlement?.status === "refunded";
                 const isDraftProduct =
                   Boolean(productId) &&
                   purchaseDraft?.productId === productId;
-                const actionLabel = safeStr(product?.price)
-                  ? "Request to buy"
-                  : "Request quote";
+                const actionLabel = isDirectVideoPurchase
+                    ? directPurchaseRefunded
+                    ? "Purchase refunded"
+                    : deliveryUrl
+                    ? "Download full video"
+                    : directPurchasePending || directPurchaseDelivered
+                      ? directPurchasePending
+                        ? "Accept and download"
+                        : "Get download link"
+                    : "Buy with Pipeline Credits"
+                  : safeStr(product?.pipeline_credit_price)
+                    ? "Request to buy"
+                    : "Discuss privately";
 
                 return (
                   <div
@@ -910,10 +1292,12 @@ export default function ShopAccessPage() {
                             height: "100%",
                             objectFit: "cover",
                           }}
-                          autoPlayVideo={Boolean(productVideoUrl)}
-                          mutedVideo={Boolean(productVideoUrl)}
-                          loopVideo={Boolean(productVideoUrl)}
-                          showAudioUnlock={Boolean(productVideoUrl)}
+                          autoPlayVideo={false}
+                          mutedVideo={false}
+                          loopVideo={false}
+                          showVideoControls={Boolean(productVideoUrl)}
+                          maxVideoSeconds={productVideoUrl ? 180 : null}
+                          preloadVideo="metadata"
                           audioUnlockLabel="Sound on"
                         />
                       ) : (
@@ -929,7 +1313,7 @@ export default function ShopAccessPage() {
                       </span>
                       {productVideoUrl ? (
                         <span style={badge(false)}>
-                          {shopAccessIconText("video", "Video", 20)}
+                          {shopAccessIconText("video", "Free preview · up to 3 minutes", 20)}
                         </span>
                       ) : null}
                       {safeStr(view?.watermark_text) ? (
@@ -973,6 +1357,21 @@ export default function ShopAccessPage() {
                       {shopAccessIconText("wallet", productPriceText(product), 22)}
                     </div>
 
+                    <div
+                      style={{
+                        marginTop: 10,
+                        padding: "10px 12px",
+                        borderRadius: 12,
+                        background: "rgba(255,255,255,0.10)",
+                        color: "#D7E3F1",
+                        fontSize: 13,
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      This is a free preview of the production offering. The
+                      complete video is not included in the preview.
+                    </div>
+
                     <div style={{ marginTop: 14 }}>
                       <StableButton
                         kind="primary"
@@ -980,14 +1379,124 @@ export default function ShopAccessPage() {
                         stableHeight={52}
                         busy={purchaseBusy && isDraftProduct}
                         busyLabel="Checking private access..."
+                        disabled={directPurchaseRefunded}
                         debugId={`shop-access.product.${productId || index}.purchase`}
-                        onClick={() => beginVaultPurchase(product)}
+                        onClick={() => {
+                          if (deliveryUrl && typeof window !== "undefined") {
+                            window.open(deliveryUrl, "_blank", "noopener,noreferrer");
+                            return;
+                          }
+                          if (
+                            isDirectVideoPurchase &&
+                            (directPurchasePending || directPurchaseDelivered)
+                          ) {
+                            void acceptAndDownloadVaultVideo(product);
+                            return;
+                          }
+                          if (!directPurchaseRefunded) void beginVaultPurchase(product);
+                        }}
                       >
                         {shopAccessIconText("cart", actionLabel, 22)}
                       </StableButton>
                     </div>
 
-                    {isDraftProduct && purchaseDraft ? (
+                    {isDirectVideoPurchase && !deliveryUrl ? (
+                      <div style={{ marginTop: 10 }}>
+                        <StableButton
+                          kind="secondary"
+                          fullWidth
+                          stableHeight={46}
+                          busy={purchaseBusy && isDraftProduct && purchaseDraft?.purchaseMode === "private_negotiation"}
+                          busyLabel="Checking private access..."
+                          debugId={`shop-access.product.${productId || index}.private-negotiation`}
+                          onClick={() => void beginVaultPurchase(product, "private_negotiation")}
+                        >
+                          Discuss privately with creator
+                        </StableButton>
+                      </div>
+                    ) : null}
+
+                    {deliveryUrl ? (
+                      <div
+                        style={{
+                          marginTop: 10,
+                          padding: "10px 12px",
+                          borderRadius: 12,
+                          background: "rgba(26, 171, 91, 0.16)",
+                          color: "#DFF9E8",
+                          fontSize: 13,
+                          lineHeight: 1.5,
+                          fontWeight: 800,
+                        }}
+                      >
+                        Your full production video is ready. The secure download
+                        link expires after a short time.
+                        <a
+                          href={deliveryUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{
+                            display: "inline-block",
+                            marginTop: 8,
+                            color: "#FFFFFF",
+                            textDecoration: "underline",
+                          }}
+                        >
+                          Download full video
+                        </a>
+                      </div>
+                    ) : null}
+
+                    {isDirectVideoPurchase && directPurchasePending && isDraftProduct ? (
+                      <div
+                        style={{
+                          marginTop: 10,
+                          padding: "10px 12px",
+                          borderRadius: 12,
+                          background: "rgba(255,247,230,0.16)",
+                          color: "#FFF0C2",
+                          fontSize: 13,
+                          lineHeight: 1.5,
+                        }}
+                      >
+                        Your Pipeline Credits have been used, but delivery has not
+                        started. You may cancel this mistaken purchase before
+                        accepting the secure download.
+                        <div style={{ marginTop: 10 }}>
+                          <StableButton
+                            kind="secondary"
+                            fullWidth
+                            stableHeight={44}
+                            busy={purchaseBusy}
+                            busyLabel="Restoring credits..."
+                            debugId={`shop-access.product.${productId || index}.cancel-mistaken-purchase`}
+                            onClick={() => void cancelMistakenVaultPurchase(product)}
+                          >
+                            Cancel mistaken purchase
+                          </StableButton>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {isDirectVideoPurchase && directEntitlement?.delivery_started ? (
+                      <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
+                        <div style={{ ...helperText(), color: "#D7E3F1" }}>
+                          Delivery has started. Change-of-mind cancellation is not
+                          automatic after delivery, but content faults or a wrong
+                          video can be reported to GSN Support.
+                        </div>
+                        <StableCtaLink
+                          to="/app/support"
+                          kind="secondary"
+                          fullWidth
+                          stableHeight={44}
+                          debugId={`shop-access.product.${productId || index}.report-video-problem`}
+                        >
+                          Report a video problem
+                        </StableCtaLink>
+                      </div>
+                    ) : null}
+
                       <div
                         style={{
                           marginTop: 14,
@@ -999,80 +1508,105 @@ export default function ShopAccessPage() {
                           Check before sending
                         </div>
                         <div style={{ marginTop: 6, ...helperText() }}>
-                          Confirm this exact private offer, then send one private
-                          request to the seller.
+                          {isDirectVideoPurchase
+                            ? "Confirm this exact offer. GSN will debit your Pipeline Credit balance automatically, but the full video will not be delivered until you accept the secure download."
+                            : "Confirm this exact private offer, then send one private request to the seller."}
                         </div>
-                        <div
-                          style={{
-                            marginTop: 12,
-                            display: "grid",
-                            gridTemplateColumns:
-                              "repeat(auto-fit, minmax(150px, 1fr))",
-                            gap: 10,
-                          }}
-                        >
-                          <label style={{ display: "grid", gap: 6 }}>
-                            <span style={{ fontSize: 13, fontWeight: 900 }}>
-                              Quantity
-                            </span>
-                            <input
-                              type="number"
-                              min={1}
-                              max={99}
-                              value={purchaseDraft.quantity}
-                              onChange={(event) =>
-                                updateVaultPurchaseDraft({
-                                  quantity: Math.max(
-                                    1,
-                                    Math.min(
-                                      99,
-                                      Number(event.target.value) || 1
-                                    )
-                                  ),
-                                })
-                              }
-                              style={{
-                                minHeight: 48,
-                                borderRadius: 12,
-                                border: "1px solid rgba(11,31,51,0.18)",
-                                padding: "0 12px",
-                                fontSize: 16,
-                              }}
-                            />
-                          </label>
-                          <label style={{ display: "grid", gap: 6 }}>
-                            <span style={{ fontSize: 13, fontWeight: 900 }}>
-                              Fulfilment
-                            </span>
-                            <select
-                              value={purchaseDraft.fulfilmentMethod}
-                              onChange={(event) =>
-                                updateVaultPurchaseDraft({
-                                  fulfilmentMethod: event.target.value as
-                                    | "collection"
-                                    | "delivery"
-                                    | "on_request",
-                                })
-                              }
-                              style={{
-                                minHeight: 48,
-                                borderRadius: 12,
-                                border: "1px solid rgba(11,31,51,0.18)",
-                                padding: "0 12px",
-                                fontSize: 16,
-                                background: "#FFFFFF",
-                              }}
-                            >
-                              <option value="collection">Collection</option>
-                              <option value="delivery">Delivery</option>
-                              <option value="on_request">To be agreed</option>
-                            </select>
-                          </label>
-                        </div>
+                        {productVideoUrl ? (
+                          <div
+                            style={{
+                              marginTop: 12,
+                              padding: "12px 14px",
+                              borderRadius: 14,
+                              background: "#FFF7E6",
+                              color: "#6B4F16",
+                              fontSize: 13,
+                              lineHeight: 1.55,
+                              fontWeight: 750,
+                            }}
+                          >
+                            {isDirectVideoPurchase
+                              ? "Automatic checkout: the short preview is free. The complete production video is released only after the Pipeline Credit purchase succeeds and you accept the secure download."
+                              : "Private negotiation: the creator and customer may discuss a separate delivery arrangement outside the automatic Pipeline Credit checkout."}
+                          </div>
+                        ) : (
+                          <div
+                            style={{
+                              marginTop: 12,
+                              display: "grid",
+                              gridTemplateColumns:
+                                "repeat(auto-fit, minmax(150px, 1fr))",
+                              gap: 10,
+                            }}
+                          >
+                            <label style={{ display: "grid", gap: 6 }}>
+                              <span style={{ fontSize: 13, fontWeight: 900 }}>
+                                Quantity
+                              </span>
+                              <input
+                                type="number"
+                                min={1}
+                                max={99}
+                                value={purchaseDraft.quantity}
+                                onChange={(event) =>
+                                  updateVaultPurchaseDraft({
+                                    quantity: Math.max(
+                                      1,
+                                      Math.min(
+                                        99,
+                                        Number(event.target.value) || 1
+                                      )
+                                    ),
+                                  })
+                                }
+                                style={{
+                                  minHeight: 48,
+                                  borderRadius: 12,
+                                  border: "1px solid rgba(11,31,51,0.18)",
+                                  padding: "0 12px",
+                                  fontSize: 16,
+                                }}
+                              />
+                            </label>
+                            <label style={{ display: "grid", gap: 6 }}>
+                              <span style={{ fontSize: 13, fontWeight: 900 }}>
+                                Fulfilment
+                              </span>
+                              <select
+                                value={purchaseDraft.fulfilmentMethod}
+                                onChange={(event) =>
+                                  updateVaultPurchaseDraft({
+                                    fulfilmentMethod: event.target.value as
+                                      | "collection"
+                                      | "delivery"
+                                      | "on_request",
+                                  })
+                                }
+                                style={{
+                                  minHeight: 48,
+                                  borderRadius: 12,
+                                  border: "1px solid rgba(11,31,51,0.18)",
+                                  padding: "0 12px",
+                                  fontSize: 16,
+                                  background: "#FFFFFF",
+                                }}
+                              >
+                                <option value="collection">Collection</option>
+                                <option value="delivery">Delivery</option>
+                                <option value="on_request">To be agreed</option>
+                              </select>
+                            </label>
+                          </div>
+                        )}
                         <div style={{ marginTop: 10, ...helperText(), fontSize: 13 }}>
                           Sending this request is not an agreement. Any later
                           agreement is not payment, and a payment report is not
                           bank verification.
+                          {productVideoUrl
+                            ? isDirectVideoPurchase
+                              ? " This video uses automatic Pipeline Credit checkout; private negotiation remains a separate option."
+                              : " This video has no configured Pipeline Credit price, so use the private conversation for a separate arrangement."
+                            : " The seller will confirm the final terms in the private conversation."}
                         </div>
                         {purchaseNotice ? (
                           <div

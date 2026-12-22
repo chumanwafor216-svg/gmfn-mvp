@@ -81,6 +81,7 @@ from app.api.routes.ai_assistance import router as ai_assistance_router
 from app.api.routes.share_preview import router as share_preview_router
 from app.api.routes.vault import router as vault_router
 from app.api.routes.vault_access import router as vault_access_router
+from app.api.routes.vault_video_delivery import router as vault_video_delivery_router
 
 # =========================
 # Admin
@@ -204,6 +205,7 @@ api_router.include_router(shop_voice_router)
 api_router.include_router(ai_assistance_router)
 api_router.include_router(share_preview_router)
 api_router.include_router(vault_router)
+api_router.include_router(vault_video_delivery_router)
 api_router.include_router(vault_access_router)
 
 # ADMIN

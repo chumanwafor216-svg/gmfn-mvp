@@ -26,6 +26,7 @@ from app.services.expected_payments_service import create_expected_payment
 from app.schemas.protected_trades import ProtectedTradeCreateIn, ProtectedTradeEventIn
 from app.services.demand_supply_intelligence_service import resolve_demand_supply_trade_handoff
 from app.services.trust_events_services import log_trust_event
+from app.services.vault_video_entitlement_service import sync_vault_video_entitlement
 
 
 BOUNDARY_NOTE = (
@@ -1414,6 +1415,9 @@ def add_trade_event(
     )
     db.add(trade)
     db.add(event)
+
+    if event_key in {"payment.received", "trade.cancelled"}:
+        sync_vault_video_entitlement(db, trade=trade, commit=False)
 
     if commit:
         db.commit()
