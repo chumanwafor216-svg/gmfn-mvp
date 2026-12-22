@@ -31,20 +31,11 @@ function clean(value: unknown): string {
 
 export function selectShopHeroSource({
   shopName,
-  shopImageUrl,
+  shopImageUrl: _shopImageUrl,
   products: _products = [],
-  brokenImageUrls = {},
+  brokenImageUrls: _brokenImageUrls = {},
 }: SelectShopHeroSourceArgs): ShopHeroSource {
   const resolvedShopName = clean(shopName) || "this shop";
-  const selectedShopImage = clean(shopImageUrl);
-
-  if (selectedShopImage && !brokenImageUrls[selectedShopImage]) {
-    return {
-      kind: "shop",
-      imageUrl: selectedShopImage,
-      altText: `${resolvedShopName} shop photo`,
-    };
-  }
 
   return {
     kind: "fallback",

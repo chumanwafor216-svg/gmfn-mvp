@@ -50,8 +50,8 @@ const selectedBusinessHero = selectShopHeroSource({
   shopImageUrl: "/uploads/shop.jpg",
   products: candidates,
 });
-assert(selectedBusinessHero.kind === "product", "the first eligible public product must lead the business hero");
-assert(selectedBusinessHero.productId === 11, "the lowest public-space product must be selected deterministically");
+assert(selectedBusinessHero.kind === "fallback", "the shared GSN billboard must lead every public shop");
+assert(selectedBusinessHero.imageUrl === "", "the shared billboard must not expose owner media as its source URL");
 
 const selectedShop = selectShopHeroSource({
   shopName: "Ada Shop",
@@ -62,8 +62,8 @@ const selectedShop = selectShopHeroSource({
     "/uploads/product-2.jpg": true,
   },
 });
-assert(selectedShop.kind === "shop", "unusable product media must fall through to the owner-saved shop photo");
-assert(selectedShop.imageUrl === "/uploads/shop.jpg", "the saved shop URL must remain the second choice");
+assert(selectedShop.kind === "fallback", "owner media must remain supporting media rather than replacing the billboard");
+assert(selectedShop.imageUrl === "", "owner media must not become the public billboard source");
 
 const safeProduct = selectShopHeroSource({
   products: [
@@ -74,10 +74,7 @@ const safeProduct = selectShopHeroSource({
     { ...candidates[0], id: 34, publicBlockNumber: 5 },
   ],
 });
-assert(
-  safeProduct.productId === 34,
-  "private, draft, inactive, and known-missing media must be skipped"
-);
+assert(safeProduct.kind === "fallback", "private, draft, inactive, and missing media must never replace the shared billboard");
 
 const fallback = selectShopHeroSource({
   shopName: "Ada Shop",

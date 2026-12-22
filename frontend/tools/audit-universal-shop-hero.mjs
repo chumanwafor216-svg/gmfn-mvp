@@ -51,21 +51,15 @@ function forbidText(fileKey, text, message) {
   findings.push({ file: files[fileKey], message });
 }
 
-const productIndex = source.selector.indexOf("const selectedProduct");
-const shopIndex = source.selector.indexOf("if (selectedShopImage");
 const fallbackIndex = source.selector.lastIndexOf('kind: "fallback"');
-if (!(productIndex >= 0 && shopIndex > productIndex && fallbackIndex > shopIndex)) {
+if (fallbackIndex < 0 || !source.selector.includes('kind: "fallback"')) {
   findings.push({
     file: files.selector,
     message:
-      "Business-led hero source order must remain eligible public product photo, owner-selected shop photo, then neutral fallback.",
+      "Public shops must use the shared neutral GSN billboard instead of owner or product media.",
   });
 }
 
-requireText("selector", 'product.isActive !== false', "Inactive product media must never enter the public hero selector.");
-requireText("selector", 'publicModes.has(mode)', "Only known public visibility modes may enter the hero selector.");
-requireText("selector", "product.imageAvailable !== false", "Known-missing product media must be rejected.");
-requireText("selector", "!brokenImageUrls[imageUrl]", "Broken media must fall through deterministically.");
 for (const forbidden of ["Spotlight", "spotlight", "ShopDiary", "shopDiary", "TrustSlip", "trustSlip"]) {
   forbidText("selector", forbidden, `Universal Shop Hero selector must not depend on ${forbidden}.`);
 }
@@ -136,6 +130,6 @@ if (findings.length) {
 }
 
 console.log("Universal Shop Hero audit passed.");
-console.log("Supporting image order retained: public product photo -> shop photo -> neutral GSN fallback.");
+console.log("Supporting owner and product images remain stored separately; the public hero uses the shared GSN billboard.");
 console.log("Presentation: approved animated My GSN Shop entrance with transparent identity overlay.");
 console.log("Profile portrait: explicit consent -> ordinary preview -> existing marketplace media engine.");
