@@ -32,8 +32,8 @@ const findings = [];
 const expectedPageSourceActions = {
   PrimaryButton: 13,
   SecondaryButton: 36,
-  StableCtaLink: 11,
-  total: 60,
+  StableCtaLink: 10,
+  total: 59,
 };
 const expectedExistingWorkflowPlusShortcuts = 4;
 const expectedNativeFieldCount = 3;
@@ -229,8 +229,6 @@ const expectedActionOrder = [
   "shop-gallery.spotlight-product.share",
   "shop-gallery.spotlight-product.similar",
   "shop-gallery.vault.owner-shortcut",
-  "shop-gallery.create-first-vault-lesson",
-  "shop-gallery.open-vault-preview",
   "shop-gallery.reconnect-owner-shop",
   "shop-gallery.sign-in-reconnect-shop",
   "shop-gallery.open-marketplace-refresh",

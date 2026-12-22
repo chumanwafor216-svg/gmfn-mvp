@@ -35,6 +35,7 @@ import {
   revokeVaultShopAccessLink,
   safeCopy,
   spendPipelineCreditServiceQuote,
+  uploadMarketplaceImageFile,
   uploadVaultWelcomeVoice,
   updateVaultWelcomeMessage,
   type VaultLinkItem,
@@ -1965,6 +1966,25 @@ export default function VaultControlPage() {
       let nextImageUrl = firstTruthy(imageUrlInput) || null;
       let nextVideoUrl = firstTruthy(videoUrlInput) || null;
 
+      if (selectedImageFile) {
+        const uploadRes = await uploadMarketplaceImageFile(
+          selectedImageFile,
+          Number(shop.clan_id || selectedClanId || 0) || null,
+          "marketplace"
+        );
+        nextImageUrl = firstTruthy(
+          uploadRes?.image_url,
+          uploadRes?.url,
+          uploadRes?.file_url,
+          uploadRes?.path,
+          uploadRes?.item?.image_url,
+          uploadRes?.data?.image_url
+        );
+        if (!nextImageUrl) {
+          throw new Error("Poster upload completed but no usable poster link was returned.");
+        }
+      }
+
       if (selectedVideoFile) {
         setFormNotice({
           tone: "info",
@@ -2006,6 +2026,9 @@ export default function VaultControlPage() {
         );
         setEditingProductId(savedId);
       }
+      setImageUrlInput(nextImageUrl || "");
+      setImagePreviewUrl(nextImageUrl || "");
+      setSelectedImageFile(null);
       await loadPage();
       if (!mountedRef.current) return;
       setVaultWizardStep(2);
@@ -3111,16 +3134,47 @@ export default function VaultControlPage() {
                   </span>
                 </label>
                 <label style={fieldLabelStyle()}>
-                  Upload lesson video
+                  Make a video
                   <input
                     data-gmfn-action-root="true"
-                    data-cta-id="vault-control.editor.video-file"
+                    data-cta-id="vault-control.editor.make-video"
                     type="file"
                     accept="video/*,.mp4,.webm,.mov"
                     capture="environment"
                     onChange={(event) => void prepareVideo(event.target.files?.[0] || null)}
                     style={inputStyle()}
                   />
+                  <span style={{ ...brandHelperText(), fontSize: 12 }}>
+                    Record a new lesson video with your phone camera.
+                  </span>
+                </label>
+                <label style={fieldLabelStyle()}>
+                  Choose a video
+                  <input
+                    data-gmfn-action-root="true"
+                    data-cta-id="vault-control.editor.choose-video"
+                    type="file"
+                    accept="video/*,.mp4,.webm,.mov"
+                    onChange={(event) => void prepareVideo(event.target.files?.[0] || null)}
+                    style={inputStyle()}
+                  />
+                  <span style={{ ...brandHelperText(), fontSize: 12 }}>
+                    Upload a lesson video that is already saved on your phone or computer.
+                  </span>
+                </label>
+                <label style={fieldLabelStyle()}>
+                  Add a poster (optional)
+                  <input
+                    data-gmfn-action-root="true"
+                    data-cta-id="vault-control.editor.poster-file"
+                    type="file"
+                    accept="image/*,.jpg,.jpeg,.png,.webp"
+                    onChange={(event) => void prepareImage(event.target.files?.[0] || null)}
+                    style={inputStyle()}
+                  />
+                  <span style={{ ...brandHelperText(), fontSize: 12 }}>
+                    Attach a picture or poster to announce the lesson. The video remains optional until you are ready to add it.
+                  </span>
                 </label>
                 <div style={{ ...brandHelperText(), fontSize: 12 }}>
                   {VAULT_VIDEO_QUALITY_GUIDANCE} Free preview maximum: 3 minutes. Source maximum: 10 minutes.
@@ -3157,6 +3211,24 @@ export default function VaultControlPage() {
                     Choose the full lesson video. GSN will prepare the free preview from it.
                   </div>
                 )}
+                {selectedImageFile ? (
+                  <>
+                    <div style={{ ...brandHelperText(), fontSize: 12 }}>
+                      Poster ready: <strong>{selectedImageFile.name}</strong>
+                    </div>
+                    <SecondaryButton
+                      type="button"
+                      onClick={() => {
+                        setSelectedImageFile(null);
+                        setImagePreviewUrl(firstTruthy(imageUrlInput));
+                      }}
+                      fullWidth
+                      debugId="vault-control.editor.remove-poster"
+                    >
+                      Remove poster
+                    </SecondaryButton>
+                  </>
+                ) : null}
                 <label style={fieldLabelStyle()}>
                   Title
                   <input value={productName} onChange={(event) => setProductName(event.target.value)} placeholder="Example: Practical production lesson" style={inputStyle()} />

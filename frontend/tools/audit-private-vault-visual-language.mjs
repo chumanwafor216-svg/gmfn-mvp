@@ -50,10 +50,10 @@ assertContains(
   /signedInOwnsShop \? "MY VAULT" : "VAULT"[\s\S]*?Protected learning for authorised participants\./,
   "Public Shop must distinguish the owner My Vault heading from the visitor Vault heading"
 );
-assertContains(
+assertNotContains(
   "shopGallery",
-  /Learn skills you can use[\s\S]*?Practical lessons in making products, offering services and running a business\.[\s\S]*?data-vault-information-centre="true"/,
-  "Owner Shop must retain the approved practical-learning presentation and authoritative information-centre marker"
+  /data-vault-information-centre="true"|shop-gallery\.create-first-vault-lesson|shop-gallery\.open-vault-preview/,
+  "Shop Gallery must not retain the retired duplicate Vault information block or Open Vault action"
 );
 assertContains(
   "publicVault",
@@ -64,11 +64,6 @@ assertNotContains(
   "shopGallery",
   /data-vault-visitor-actions="true"|shop-gallery\.vault\.visitor\.follow-shop|shop-gallery\.vault\.visitor\.share-shop|shop-gallery\.vault\.visitor\.view-shop|shop-gallery\.copy-vault-request-link/,
   "Public Shop Vault must not retain the retired duplicate visitor action panel"
-);
-assertContains(
-  "shopGallery",
-  /display: signedInOwnsShop \? "grid" : "none"[\s\S]*?Secure[\s\S]*?Organised[\s\S]*?Traceable/,
-  "Owner-only Vault trust tiles must remain owner-gated"
 );
 assertNotContains(
   "shopGallery",

@@ -265,7 +265,7 @@ export default function VaultPreviewHostingPanel({
       </div>
       {!sourceFile ? (
         <label style={{ display: "grid", gap: 6, color: "#0B1F33", fontWeight: 850, fontSize: 13 }}>
-          Preview video (maximum source: 10 minutes)
+          Choose a video (maximum source: 10 minutes)
           <input
             type="file"
             accept="video/mp4,video/webm,video/quicktime"
@@ -279,6 +279,9 @@ export default function VaultPreviewHostingPanel({
               setMessage("");
             }}
           />
+          <span style={{ color: "#536B82", fontWeight: 650, lineHeight: 1.4 }}>
+            Upload a video that is already saved on your phone or computer.
+          </span>
         </label>
       ) : null}
       <label style={{ display: "grid", gap: 6, color: "#0B1F33", fontWeight: 850, fontSize: 13 }}>

@@ -10757,3 +10757,17 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Replaced long feedback with direct states such as `✓ Lesson saved`, `Calculating PC cost`, `Publishing`, `✓ Published`, and `Add PC to continue` when the balance is insufficient. Top-up redirects now explain why they occurred before navigation.
 - Preserved the existing Pipeline Credit quote, debit, upload, renewal, and direct buyer-to-creator sale rules. No Render deployment or production payment activation was performed.
 - Validation: frontend production build passed (`401` modules transformed); `git diff --check` passed.
+## 2026-12-22 - Remove duplicate owner Vault surface
+
+- Reviewed the supplied phone recording. The owner `/shop/{GSN_ID}` Vault section was rendering the retired `No lessons yet` / `Create first lesson` / `Open Vault` shell above the newer five-topic recorded-video and live-stream surface, creating a duplicate and unnecessarily long page.
+- Removed the duplicate owner actions and legacy visual presentation from the rendered path. The existing `Create Vault lesson` plus shortcut remains the single owner entry into the existing Vault Control workflow; the five category placeholders and live-stream card are now the only Vault content surface on the page.
+- Updated the focused visual-language and Shop Gallery action-inventory audits to match the deliberate removal. No backend, route, permission, Pipeline Credit, R2, or public preview contract changed.
+- Verification passed: `audit:private-vault-visual-language`, `audit:shop-gallery-button-inventory`, `git diff --check`, and the production frontend build. Physical phone acceptance and deployment remain separate steps.
+
+## 2026-12-22 - Separate Vault video creation, video selection, and poster attachment
+
+- Updated `frontend/src/pages/VaultControlPage.tsx` so the creator editor keeps the camera capture path as `Make a video`, adds a distinct `Choose a video` file picker for an already-created lesson, and adds `Add a poster (optional)` for an ordinary announcement image.
+- Poster files reuse the existing marketplace image preparation/upload contract and persist as the lesson cover; they do not replace the protected preview-video hosting flow or create a buyer charge.
+- Updated the fallback file picker in `frontend/src/components/VaultPreviewHostingPanel.tsx` to use the same `Choose a video` wording and explain that it accepts an existing phone/computer video.
+- Verification passed: TypeScript build, Vite production bundle (`406` modules transformed), `audit:private-vault-visual-language`, `audit:shop-gallery-button-inventory`, `git diff --check`, and repository engineering preflight. The older `audit:vault-control-button-inventory` baseline remains stale against the current Vault screen and was not treated as a passing result.
+- No commit, push, Render deployment, live charge, or production configuration change was made.

@@ -7380,17 +7380,6 @@ export default function ShopGalleryPage() {
     });
   }
 
-  function openPublicVaultPreview() {
-    setShopDiaryEnvironment(2);
-    if (typeof window === "undefined") return;
-    window.requestAnimationFrame(() => {
-      document.getElementById(PUBLIC_SHOP_VAULT_ANCHOR)?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    });
-  }
-
   function buildSpotlightProductShareTarget() {
     const isProductShare = spotlightProductPreferenceAvailable;
     const productTitle = firstMeaningful(
@@ -11453,105 +11442,7 @@ export default function ShopGalleryPage() {
                   />
               ) : null}
               </div>
-              <div
-                style={{
-                  display: signedInOwnsShop ? "block" : "none",
-                  marginTop: isCompact ? 4 : 8,
-                  color: "#07172C",
-                  fontSize: isCompact ? 14 : 23,
-                  fontWeight: 950,
-                  lineHeight: 1.15,
-                  whiteSpace: isCompact ? "nowrap" : undefined,
-                }}
-              >
-                Learn skills you can use
-              </div>
-              <div style={{ display: signedInOwnsShop ? "block" : "none", marginTop: isCompact ? 8 : 12, color: "#587087", fontSize: isCompact ? 11.5 : 13, lineHeight: 1.45, fontWeight: 700 }}>
-                Practical lessons in making products, offering services and running a business.
-              </div>
-              <img
-                    src={vaultProductionTeachingDemo}
-                alt="Everyday products and craft items"
-                style={{
-                  width: "100%",
-                  height: isCompact ? 156 : 250,
-                  objectFit: "cover",
-                  marginTop: isCompact ? 10 : 14,
-                  borderRadius: isCompact ? 16 : 22,
-                  display: signedInOwnsShop ? "block" : "none",
-                  border: "1px solid rgba(13,95,168,0.14)",
-                  boxShadow: "0 12px 24px rgba(8,38,67,0.12)",
-                }}
-              />
-              <div
-                data-vault-information-centre="true"
-                style={{
-                  display: signedInOwnsShop ? "grid" : "none",
-                  gap: 8,
-                  marginTop: isCompact ? 10 : 14,
-                  padding: isCompact ? 9 : 12,
-                  borderRadius: 16,
-                  background: "rgba(255,255,255,0.76)",
-                  border: "1px solid rgba(13,95,168,0.14)",
-                }}
-              >
-                <div style={{ color: "#123B63", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>
-                  {signedInOwnsShop ? "Vault lessons & sessions" : "On-demand lessons & live sessions"}
-                </div>
-                {publicVaultLearningEntries.length > 0 ? (
-                  publicVaultLearningEntries.map((entry) => (
-                    <article
-                      key={entry.id}
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: entry.cover_url ? "58px minmax(0, 1fr)" : "minmax(0, 1fr)",
-                        gap: 8,
-                        alignItems: "center",
-                        padding: 8,
-                        borderRadius: 12,
-                        background: "#F7FBFF",
-                      }}
-                    >
-                      {entry.cover_url ? (
-                        <img src={entry.cover_url} alt="" style={{ width: 58, height: 42, objectFit: "cover", borderRadius: 9 }} />
-                      ) : null}
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ color: "#07172C", fontSize: isCompact ? 10.5 : 12, fontWeight: 900 }}>
-                          {entry.title}
-                        </div>
-                        <div style={{ marginTop: 2, color: "#587087", fontSize: isCompact ? 10 : 11, lineHeight: 1.3 }}>
-                          {entry.description || "Public lesson preview. Full lesson access remains protected."}
-                        </div>
-                        {entry.preview_video_url ? (
-                          <video
-                            src={entry.preview_video_url}
-                            controls
-                            preload="metadata"
-                            playsInline
-                            style={{
-                              width: "100%",
-                              maxHeight: 150,
-                              marginTop: 7,
-                              borderRadius: 9,
-                              background: "#07172C",
-                            }}
-                          />
-                        ) : null}
-                      </div>
-                    </article>
-                  ))
-                ) : (
-                  <>
-                    <div style={{ color: "#07172C", fontSize: isCompact ? 14 : 18, lineHeight: 1.25, fontWeight: 950 }}>
-                      {signedInOwnsShop ? "No lessons yet" : "No public lesson previews yet"}
-                    </div>
-                    <div style={{ marginTop: 5, color: "#587087", fontSize: isCompact ? 10.5 : 12, lineHeight: 1.35 }}>
-                      {signedInOwnsShop
-                        ? "Add a short lesson that shows people how to do something useful."
-                        : "Public previews will appear here when the owner publishes one."}
-                    </div>
-                  </>
-                )}
+              <div style={{ display: "none" }}>
                 <div
                   data-vault-upcoming-seminar="true"
                   style={{
@@ -11581,63 +11472,6 @@ export default function ShopGalleryPage() {
                   </div>
                 </div>
               </div>
-              {signedInOwnsShop ? (
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "minmax(0, 1fr)",
-                    gap: 8,
-                    marginTop: isCompact ? 10 : 16,
-                  }}
-                >
-                  {!publicVaultLearningEntries.length ? (
-                    <StableCtaLink
-                      to={ownerVaultControlPath}
-                      minWidth={0}
-                      fullWidth
-                      stableHeight={isCompact ? 44 : 48}
-                      debugId="shop-gallery.create-first-vault-lesson"
-                      style={{
-                        ...primaryBtn(false),
-                        minHeight: isCompact ? 46 : 52,
-                        padding: isCompact ? "8px 12px" : "10px 14px",
-                        borderRadius: 999,
-                        fontSize: isCompact ? 12 : 15,
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                      }}
-                    >
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                        <span aria-hidden="true" style={{ fontSize: isCompact ? 19 : 22, lineHeight: 1 }}>+</span>
-                        Create first lesson
-                      </span>
-                    </StableCtaLink>
-                  ) : null}
-                  <SubtleButton
-                    onClick={openPublicVaultPreview}
-                    minWidth={0}
-                    fullWidth
-                    stableHeight={isCompact ? 44 : 48}
-                    debugId="shop-gallery.open-vault-preview"
-                    style={{
-                      ...secondaryBtn(false),
-                      minHeight: isCompact ? 44 : 48,
-                      padding: isCompact ? "8px 12px" : "10px 14px",
-                      borderRadius: 999,
-                      fontSize: isCompact ? 12 : 15,
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                  >
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                      {inlineShopIcon("vault", "#0B4EA2", isCompact ? 17 : 20)}
-                      Open Vault
-                    </span>
-                  </SubtleButton>
-                </div>
-              ) : null}
               <PublicVaultVisitorSurface
                   ownerPreview={signedInOwnsShop}
                   isCompact={isCompact}
