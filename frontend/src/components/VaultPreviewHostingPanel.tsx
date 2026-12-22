@@ -4,6 +4,7 @@ import {
   completeVaultPreviewUpload,
   createVaultPreviewQuote,
   createVaultPreviewRenewalQuote,
+  prepareVaultPreviewFile,
   renewVaultPreview,
   spendVaultPreviewQuote,
   uploadVaultPreviewToPermit,
@@ -91,12 +92,10 @@ export default function VaultPreviewHostingPanel({
       maxDurationSeconds: previewDurationSeconds,
       maxSourceDurationSeconds: PREVIEW_MAX_SOURCE_SECONDS,
     });
-    if (prepared.requiresServerPreparation && !prepared.durationSeconds) {
-      report(
-        "error",
-        "This phone could not prepare the preview locally. Choose a preview of 3 minutes or less and try again."
-      );
-      return null;
+    if (prepared.requiresServerPreparation) {
+      const serverPrepared = await prepareVaultPreviewFile({ file });
+      setPreparedFile(serverPrepared);
+      return serverPrepared;
     }
     setPreparedFile(prepared.file);
     return prepared.file;

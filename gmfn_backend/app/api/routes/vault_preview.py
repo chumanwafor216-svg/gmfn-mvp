@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -19,6 +21,7 @@ from app.services.marketplace_media_quality_service import (
     MediaQualityError,
     VAULT_MAX_SOURCE_VIDEO_BYTES,
     inspect_video,
+    normalize_marketplace_video,
 )
 from app.services.pipeline_credit_commerce_service import (
     PipelineCreditCommerceError,
@@ -40,6 +43,9 @@ from app.services.storage_service import StorageServiceError, build_storage_refe
 
 
 router = APIRouter(prefix="/marketplace/vault-preview", tags=["marketplace-vault-preview"])
+
+VAULT_PREVIEW_SOURCE_MAX_SECONDS = 10 * 60
+VAULT_PREVIEW_OUTPUT_SECONDS = 3 * 60
 
 ALLOWED_PREVIEW_EXTENSIONS = {".mp4", ".webm", ".mov"}
 ALLOWED_PREVIEW_CONTENT_TYPES = {"video/mp4", "video/webm", "video/quicktime"}
@@ -130,6 +136,80 @@ async def _validate_local_preview(file: UploadFile) -> dict[str, Any]:
     finally:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
+
+
+def _remove_prepared_preview(*paths: Path) -> None:
+    for path in paths:
+        path.unlink(missing_ok=True)
+
+
+@router.post("/prepare")
+async def prepare_vault_preview(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+) -> FileResponse:
+    del current_user
+    filename = Path(_clean(file.filename) or "preview.mp4").name
+    extension = Path(filename).suffix.lower()
+    content_type = _clean(file.content_type).split(";", 1)[0].lower()
+    if extension not in ALLOWED_PREVIEW_EXTENSIONS or content_type not in ALLOWED_PREVIEW_CONTENT_TYPES:
+        raise HTTPException(status_code=422, detail="Choose an MP4, WebM, or MOV video for the preview")
+
+    token = uuid4().hex
+    source_path = Path(tempfile.gettempdir()) / f"gsn-vault-preview-source-{token}{extension}"
+    output_path = Path(tempfile.gettempdir()) / f"gsn-vault-preview-prepared-{token}.mp4"
+    try:
+        size_bytes = 0
+        with source_path.open("wb") as stream:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                size_bytes += len(chunk)
+                if size_bytes > VAULT_MAX_SOURCE_VIDEO_BYTES:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"The preview is too large. Maximum is {VAULT_MAX_SOURCE_VIDEO_BYTES // (1024 * 1024)}MB.",
+                    )
+                stream.write(chunk)
+        if size_bytes <= 0:
+            raise HTTPException(status_code=422, detail="The preview video is empty")
+        try:
+            inspection = inspect_video(
+                source_path,
+                defer_min_duration_check=True,
+                defer_unknown_fps_check=True,
+            )
+        except MediaQualityError as exc:
+            raise HTTPException(status_code=422, detail={"code": exc.code, "message": str(exc)}) from exc
+        if inspection.duration_seconds > VAULT_PREVIEW_SOURCE_MAX_SECONDS + 0.05:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "preview_source_duration_exceeded",
+                    "message": "Preview uploads must be no longer than 10 minutes.",
+                },
+            )
+        try:
+            normalized = normalize_marketplace_video(
+                source_path,
+                output_path,
+                delivery_profile="vault",
+                max_duration_seconds=VAULT_PREVIEW_OUTPUT_SECONDS,
+            )
+        except MediaQualityError as exc:
+            raise HTTPException(status_code=422, detail={"code": exc.code, "message": str(exc)}) from exc
+        if normalized.output.duration_seconds > VAULT_PREVIEW_OUTPUT_SECONDS + 0.05:
+            raise HTTPException(status_code=422, detail={"code": "preview_trim_failed", "message": "GSN could not prepare the preview to 3 minutes."})
+        return FileResponse(
+            output_path,
+            media_type="video/mp4",
+            filename="gsn-vault-preview.mp4",
+            background=BackgroundTask(_remove_prepared_preview, source_path, output_path),
+        )
+    except Exception:
+        _remove_prepared_preview(source_path, output_path)
+        raise
 
 
 def _raise_commerce_error(exc: PipelineCreditCommerceError) -> None:

@@ -10688,3 +10688,4 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Full-lesson automatic extraction and intelligent best-segment selection remain deferred enhancements.
 - `frontend/src/components/VaultPreviewHostingPanel.tsx` now owns the Phase 1 preparation step; `frontend/src/lib/spotlightMediaPrep.ts` enforces the 10-minute source boundary.
 - Validation: frontend `npm run build` passed; focused Vault backend suite passed `21/21`.
+- Follow-up: if the phone cannot transcode locally, `/marketplace/vault-preview/prepare` uses the existing server media processor to trim a source up to 10 minutes to a temporary MP4 of at most 3 minutes. The temporary file is returned to the browser and removed after response; it is not written to R2 and does not debit PC before the normal quote.

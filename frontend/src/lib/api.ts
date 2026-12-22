@@ -8450,6 +8450,25 @@ export async function createVaultPreviewQuote(input: {
   return httpMultipart("/marketplace/vault-preview/quotes", form);
 }
 
+export async function prepareVaultPreviewFile(input: { file: File }): Promise<File> {
+  const form = new FormData();
+  form.set("file", input.file, input.file.name || "vault-preview.mp4");
+  const headers: Record<string, string> = { Accept: "video/mp4" };
+  const tok = getAccessToken();
+  if (tok) headers.Authorization = `Bearer ${tok}`;
+  const response = await fetchWithTimeout(
+    buildUrl("/marketplace/vault-preview/prepare"),
+    { method: "POST", headers, body: form },
+    DEFAULT_MULTIPART_TIMEOUT_MS,
+  );
+  if (!response.ok) throw new HttpStatusError(response.status, await parseError(response));
+  const blob = await response.blob();
+  return new File([blob], "gsn-vault-preview.mp4", {
+    type: blob.type || "video/mp4",
+    lastModified: Date.now(),
+  });
+}
+
 export async function spendVaultPreviewQuote(input: {
   quote_key: string;
   idempotency_key: string;

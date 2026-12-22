@@ -905,6 +905,7 @@ def normalize_marketplace_video(
     sound_path: str | Path | None = None,
     sound_mode: str | None = None,
     delivery_profile: str = 'marketplace',
+    max_duration_seconds: float | None = None,
 ) -> NormalizedVideo:
     input_path = Path(source_path)
     destination = Path(output_path)
@@ -920,13 +921,23 @@ def normalize_marketplace_video(
         SPOTLIGHT_MIN_VIDEO_SHORT_EDGE if is_spotlight_delivery else MIN_VIDEO_SHORT_EDGE
     )
     minimum_fps = SPOTLIGHT_MIN_VIDEO_FPS if is_spotlight_delivery else MIN_VIDEO_FPS
-    maximum_duration_seconds = (
+    configured_maximum_duration_seconds = (
         SPOTLIGHT_MAX_VIDEO_DURATION_SECONDS
         if is_spotlight_delivery
         else VAULT_MAX_VIDEO_DURATION_SECONDS
         if is_vault_delivery
         else MAX_VIDEO_DURATION_SECONDS
     )
+    maximum_duration_seconds = (
+        float(max_duration_seconds)
+        if max_duration_seconds is not None
+        else configured_maximum_duration_seconds
+    )
+    if maximum_duration_seconds <= 0 or maximum_duration_seconds > configured_maximum_duration_seconds:
+        raise MediaQualityError(
+            'video_duration_limit_invalid',
+            'The requested video preparation duration is not supported.',
+        )
     maximum_long_edge = (
         SPOTLIGHT_MAX_VIDEO_LONG_EDGE
         if is_spotlight_delivery
