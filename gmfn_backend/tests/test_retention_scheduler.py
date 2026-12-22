@@ -52,6 +52,15 @@ def test_spotlight_cleanup_remains_available_without_inspection_cleanup(monkeypa
     )
     monkeypatch.setattr(
         main,
+        "expire_storage_leases",
+        lambda *args, **kwargs: calls.append("storage_leases") or {
+            "scanned": 0,
+            "deleted": 0,
+            "deletion_pending": 0,
+        },
+    )
+    monkeypatch.setattr(
+        main,
         "compact_expired_spotlight_payloads",
         lambda *args, **kwargs: calls.append("spotlight")
         or {
@@ -75,4 +84,4 @@ def test_spotlight_cleanup_remains_available_without_inspection_cleanup(monkeypa
 
     main._compact_expired_spotlights_once()
 
-    assert calls == ["marketplace", "spotlight"]
+    assert calls == ["marketplace", "storage_leases", "spotlight"]

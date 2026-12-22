@@ -10647,3 +10647,9 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Isolated the Vault PostgreSQL rehearsal database in CI from the concurrency database, updated the Slice 4A fixture to restore the current application head, and changed Spotlight fixtures to explicitly labelled `global` test credits. Regional credit markets remain non-interchangeable in application code.
 - Verified against local PostgreSQL: Vault migration rehearsal `2 passed`; combined PostgreSQL concurrency checks `12 passed`; repository migration head is `20261222_vault_preview_hosting`.
 - A separate R2 staging bucket/credential set has not been created: Cloudflare cost and account-tier confirmation remain approval-gated. No production bucket write, live charging, deployment, or phone acceptance is claimed.
+
+## 2026-12-22 - GSN-VH-01 CI defect repair
+
+- GitHub run `51039363954` exposed two concrete failures: the ASP-01 rehearsal did not prepare the existing Pipeline Credit parent tables for the application owner, and the retention scheduler test double did not account for the enabled storage-lease expiry call.
+- Added the three Pipeline Credit parent tables to the disposable ASP ownership fixture and updated the scheduler assertion to cover marketplace cleanup, storage-lease expiry, and spotlight cleanup in order. No production grants, gates, or payment behavior changed.
+- Local scheduler checks pass (`2 passed`). The ASP fixture requires the CI TLS setup for a complete local rehearsal; the next pushed candidate must be validated by GitHub's PostgreSQL job before release status is upgraded.

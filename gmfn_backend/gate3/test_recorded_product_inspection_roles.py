@@ -35,6 +35,9 @@ OWNER_CONTROLLED_EXISTING_TABLES = (
     "marketplace_public_discovery_enquiries",
     "shop_voice_attachments",
     "vault_blocks",
+    "pipeline_credit_accounts",
+    "pipeline_credit_service_quotes",
+    "pipeline_credit_service_spend_orders",
 )
 RPI_TABLES = {
     "recorded_product_inspections": {"SELECT", "INSERT", "UPDATE"},
