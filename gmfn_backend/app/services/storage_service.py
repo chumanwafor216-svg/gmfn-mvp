@@ -72,6 +72,7 @@ def _r2_client():
         endpoint_url=r2_endpoint(),
         aws_access_key_id=_r2_access_key_id(),
         aws_secret_access_key=_r2_secret_access_key(),
+        region_name="auto",
         config=Config(signature_version="s3v4"),
     )
 
@@ -462,4 +463,7 @@ def delete_r2_object(*, object_key: str) -> None:
     clean_key = _safe_text(object_key).lstrip("/")
     if not clean_key:
         raise StorageServiceError("object_key is required for R2 deletion.")
-    _r2_client().delete_object(Bucket=_r2_bucket_name(), Key=clean_key)
+    try:
+        _r2_client().delete_object(Bucket=_r2_bucket_name(), Key=clean_key)
+    except Exception as exc:
+        raise StorageServiceError("The R2 object could not be deleted.") from exc

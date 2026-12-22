@@ -6086,7 +6086,7 @@ def get_public_vault_preview_by_gmfn_id(
             .filter(MarketplaceProduct.is_active.is_(True))
             .filter(
                 MarketplaceProduct.visibility_mode.in_(
-                    [VISIBILITY_COMMUNITY, "public", "community"]
+                    [VISIBILITY_VAULT, VISIBILITY_COMMUNITY, "public", "community"]
                 )
             )
             .all()

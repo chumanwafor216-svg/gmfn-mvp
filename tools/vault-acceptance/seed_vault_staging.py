@@ -141,7 +141,7 @@ def ensure_lesson(db, *, shop: MarketplaceShop, community: Clan, creator: User, 
             price="25.00",
             currency="PC",
             pipeline_credit_price="25.00",
-            visibility_mode="community_visible",
+            visibility_mode="vault_private",
             is_active=True,
         )
         db.add(product)
@@ -151,7 +151,7 @@ def ensure_lesson(db, *, shop: MarketplaceShop, community: Clan, creator: User, 
         product.price = "25.00"
         product.currency = "PC"
         product.pipeline_credit_price = "25.00"
-        product.visibility_mode = "community_visible"
+        product.visibility_mode = "vault_private"
         product.is_active = True
 
     block = (
