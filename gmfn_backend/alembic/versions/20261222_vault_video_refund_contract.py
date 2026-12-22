@@ -3,7 +3,6 @@
 from alembic import op
 import sqlalchemy as sa
 
-from app.alembic_guest_owner import drop_vault_video_parent_columns
 
 
 revision = "20261222_vault_video_refund_contract"
@@ -47,7 +46,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    drop_vault_video_parent_columns()
     op.drop_index("ix_vault_video_entitlements_refunded_at", table_name="vault_video_entitlements")
     op.drop_index("ix_vault_video_entitlements_delivery_started_at", table_name="vault_video_entitlements")
     op.drop_index("ix_vault_video_entitlements_refund_ledger_entry_id", table_name="vault_video_entitlements")

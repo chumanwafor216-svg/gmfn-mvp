@@ -3,6 +3,8 @@
 from alembic import op
 import sqlalchemy as sa
 
+from app.alembic_guest_owner import drop_vault_video_parent_columns
+
 
 revision = "20261222_vault_preview_hosting"
 down_revision = "20261222_vault_video_refund_contract"
@@ -74,6 +76,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    drop_vault_video_parent_columns()
     op.drop_index(
         "ix_pipeline_credit_storage_leases_preview_block_id",
         table_name="pipeline_credit_storage_leases",
