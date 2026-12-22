@@ -15,6 +15,8 @@ import { prepareSpotlightVideoFile } from "../lib/spotlightMediaPrep";
 
 type NoticeTone = "success" | "error" | "info";
 
+export type VaultPreviewRetentionDays = 1 | 7 | 14 | 30 | 365;
+
 type Props = {
   productId: number;
   blockId?: number | null;
@@ -23,6 +25,10 @@ type Props = {
   disabled?: boolean;
   sourceFile?: File | null;
   autoQuote?: boolean;
+  retentionDays?: VaultPreviewRetentionDays;
+  onRetentionDaysChange?: (days: VaultPreviewRetentionDays) => void;
+  autoRenewEnabled?: boolean;
+  onAutoRenewEnabledChange?: (enabled: boolean) => void;
   onNotice?: (tone: NoticeTone, text: string) => void;
   onPublished?: (lease: VaultPreviewLease) => void;
 };
@@ -67,14 +73,20 @@ export default function VaultPreviewHostingPanel({
   disabled = false,
   sourceFile = null,
   autoQuote = false,
+  retentionDays: controlledRetentionDays,
+  onRetentionDaysChange,
+  autoRenewEnabled: controlledAutoRenewEnabled,
+  onAutoRenewEnabledChange,
   onNotice,
   onPublished,
 }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [preparedFile, setPreparedFile] = useState<File | null>(null);
   const [previewDurationSeconds, setPreviewDurationSeconds] = useState<60 | 90 | 120 | 180>(180);
-  const [retentionDays, setRetentionDays] = useState<1 | 7 | 14 | 30 | 365>(7);
-  const [autoRenewEnabled, setAutoRenewEnabled] = useState(false);
+  const [uncontrolledRetentionDays, setUncontrolledRetentionDays] = useState<VaultPreviewRetentionDays>(7);
+  const [uncontrolledAutoRenewEnabled, setUncontrolledAutoRenewEnabled] = useState(false);
+  const retentionDays = controlledRetentionDays ?? uncontrolledRetentionDays;
+  const autoRenewEnabled = controlledAutoRenewEnabled ?? uncontrolledAutoRenewEnabled;
   const [quote, setQuote] = useState<VaultPreviewQuote | null>(null);
   const [lease, setLease] = useState<VaultPreviewLease | null>(null);
   const [renewalQuote, setRenewalQuote] = useState<VaultPreviewQuote | null>(null);
@@ -294,7 +306,9 @@ export default function VaultPreviewHostingPanel({
           value={retentionDays}
           disabled={disabled || busy}
           onChange={(event) => {
-            setRetentionDays(Number(event.target.value) as 1 | 7 | 14 | 30 | 365);
+            const nextRetentionDays = Number(event.target.value) as VaultPreviewRetentionDays;
+            setUncontrolledRetentionDays(nextRetentionDays);
+            onRetentionDaysChange?.(nextRetentionDays);
             setQuote(null);
             setRenewalQuote(null);
           }}
@@ -311,7 +325,9 @@ export default function VaultPreviewHostingPanel({
           value={autoRenewEnabled ? "automatic" : "one_time"}
           disabled={disabled || busy}
           onChange={(event) => {
-            setAutoRenewEnabled(event.target.value === "automatic");
+            const nextAutoRenewEnabled = event.target.value === "automatic";
+            setUncontrolledAutoRenewEnabled(nextAutoRenewEnabled);
+            onAutoRenewEnabledChange?.(nextAutoRenewEnabled);
             setQuote(null);
             setRenewalQuote(null);
           }}

@@ -15,7 +15,9 @@ import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import UnifiedVoiceTextComposer from "../components/UnifiedVoiceTextComposer";
 import VaultOwnerContextPanel from "../components/VaultOwnerContextPanel";
-import VaultPreviewHostingPanel from "../components/VaultPreviewHostingPanel";
+import VaultPreviewHostingPanel, {
+  type VaultPreviewRetentionDays,
+} from "../components/VaultPreviewHostingPanel";
 import {
   createVaultShopAccessLink,
   createPipelineCreditServiceQuote,
@@ -33,7 +35,6 @@ import {
   revokeVaultShopAccessLink,
   safeCopy,
   spendPipelineCreditServiceQuote,
-  uploadMarketplaceImageFile,
   uploadVaultWelcomeVoice,
   updateVaultWelcomeMessage,
   type VaultLinkItem,
@@ -50,7 +51,6 @@ import {
   buildGsnVaultInviteMessage,
 } from "../lib/gsnSnapshotPaper";
 import { publicFrontendUrl } from "../lib/publicLinks";
-import { createShopGalleryCoverFromVideo } from "../lib/shopGalleryMediaProtocol";
 import {
   forgetShopProductMedia,
   rememberShopProductMedia,
@@ -220,6 +220,13 @@ type PipelineCreditQuote = {
 
 const VAULT_SLOT_LIMIT = 5;
 const VAULT_RELEASED_PILOT_POSITIONS = 1;
+const VAULT_CATEGORY_OPTIONS = [
+  { slot: 1, label: "Production" },
+  { slot: 2, label: "Technical Services" },
+  { slot: 3, label: "Teaching & Education" },
+  { slot: 4, label: "Business" },
+  { slot: 5, label: "Skill Acquisition" },
+] as const;
 const VAULT_MAX_VIDEO_SOURCE_BYTES = 200 * 1024 * 1024;
 const VAULT_MAX_VIDEO_OUTPUT_BYTES = 100 * 1024 * 1024;
 const VAULT_MAX_VIDEO_SECONDS = 600;
@@ -261,6 +268,16 @@ function formatMoney(amount: unknown, currency = "GBP"): string {
   }
   const hasPence = Math.abs(n % 1) > 0;
   return `${currency} ${n.toFixed(hasPence ? 2 : 0)}`;
+}
+
+function formatVideoDuration(seconds: unknown): string {
+  const totalSeconds = Math.max(0, Math.round(Number(seconds) || 0));
+  if (!totalSeconds) return "Not detected yet";
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const remainingSeconds = totalSeconds % 60;
+  if (hours > 0) return `${hours}h ${minutes}m ${remainingSeconds}s`;
+  return `${minutes}m ${remainingSeconds}s`;
 }
 
 function safeDateTime(value: unknown): string {
@@ -423,7 +440,7 @@ function productFromVaultBlock(block: any, fallback?: ProductRecord | null): Pro
   const blockActive = state === "active";
   const hasRealProduct =
     Boolean(src?.id) &&
-    Boolean(firstTruthy(src?.name, src?.description, src?.image_url, src?.video_url, src?.price));
+    Boolean(firstTruthy(src?.name, src?.description, src?.image_url, src?.video_url));
   if (!hasRealProduct) return null;
   if (!id) return null;
   return {
@@ -929,6 +946,8 @@ export default function VaultControlPage() {
   const [paymentSlots, setPaymentSlots] = useState(1);
   const [selectedSlot, setSelectedSlot] = useState(1);
   const [vaultWizardStep, setVaultWizardStep] = useState<1 | 2>(1);
+  const [vaultRetentionDays, setVaultRetentionDays] = useState<VaultPreviewRetentionDays>(7);
+  const [vaultAutoRenewEnabled, setVaultAutoRenewEnabled] = useState(false);
   const [openVaultPanels, setOpenVaultPanels] = useState<Record<VaultPanelKey, boolean>>({
     activation: true,
     payment: false,
@@ -1583,6 +1602,8 @@ export default function VaultControlPage() {
     setVideoDurationSeconds(null);
     setImagePreviewUrl("");
     setVideoPreviewUrl("");
+    setVaultRetentionDays(7);
+    setVaultAutoRenewEnabled(false);
     setFormNotice(null);
     setVaultWizardStep(1);
   }
@@ -1628,13 +1649,9 @@ export default function VaultControlPage() {
 
   function openLessonEditorForPosition(slotNumber: number = 1) {
     const safeSlotNumber = Math.min(
-      VAULT_RELEASED_PILOT_POSITIONS,
+      VAULT_SLOT_LIMIT,
       Math.max(1, Number(slotNumber) || 1)
     );
-    if (!activeVaultSlotNumbers.has(safeSlotNumber)) {
-      void requestVaultCreditQuote(safeSlotNumber);
-      return;
-    }
 
     const existingLesson = vaultInnerSlots[safeSlotNumber - 1];
     if (existingLesson) {
@@ -1718,21 +1735,9 @@ export default function VaultControlPage() {
       setSelectedVideoFile(prepared.file);
       setVideoDurationSeconds(prepared.durationSeconds ?? null);
       setVideoPreviewUrl(URL.createObjectURL(prepared.file));
-      let coverMessage = "";
-      if (!firstTruthy(imageUrlInput, imagePreviewUrl)) {
-        const cover = await createShopGalleryCoverFromVideo(prepared.file);
-        if (videoPrepJobRef.current === job) {
-          setSelectedImageFile(cover.file);
-          setImagePreviewUrl(URL.createObjectURL(cover.file));
-          coverMessage = ` ${cover.message}`;
-        }
-      }
       setFormNotice({
         tone: "info",
-        text:
-          (prepared.message ||
-            `${safeStr(prepared.file.name) || "Selected video"} is ready for Vault.`) +
-          coverMessage,
+        text: prepared.message || `${safeStr(prepared.file.name) || "Selected video"} is ready for Vault.`,
       });
     } catch (err: any) {
       if (videoPrepJobRef.current !== job) return;
@@ -1940,16 +1945,12 @@ export default function VaultControlPage() {
       showNotice("error", vaultFeatureOffText);
       return;
     }
-    if (!confirmedVaultSlots) {
-      setFormNotice({ tone: "error", text: "Open at least one Vault space before adding an offer." });
-      return;
-    }
-    if (!editingProductId && vaultProducts.length >= confirmedVaultSlots) {
-      setFormNotice({ tone: "error", text: "All open Vault spaces are in use. Edit an offer or open another space." });
+    if (!editingProductId && vaultProducts.length >= VAULT_SLOT_LIMIT) {
+      setFormNotice({ tone: "error", text: "All five video categories are in use. Edit an existing lesson before adding another." });
       return;
     }
     if (!firstTruthy(productName)) {
-      setFormNotice({ tone: "error", text: "Add the position name first." });
+      setFormNotice({ tone: "error", text: "Add the lesson title first." });
       return;
     }
     if (videoSound && !videoSound.rightsConfirmed) {
@@ -1977,6 +1978,8 @@ export default function VaultControlPage() {
         shop_id: Number(shop.id),
         name: firstTruthy(productName),
         description: firstTruthy(productDescription) || null,
+        price: firstTruthy(productPrice) || null,
+        currency: firstTruthy(productCurrency, "NGN"),
         image_url: nextImageUrl,
         video_url: nextVideoUrl,
         visibility_mode: "vault_private",
@@ -2013,14 +2016,14 @@ export default function VaultControlPage() {
       });
       showNotice(
         "success",
-        `Lesson information saved to Vault position #${selectedSlot}. Review the exact preview cost below.`
+        `Lesson information saved to the ${VAULT_CATEGORY_OPTIONS.find((option) => option.slot === selectedSlot)?.label || `category ${selectedSlot}`} category. Review the exact preview cost below.`
       );
     } catch (err: any) {
       if (!mountedRef.current) return;
       const rawText = safeStr(err?.message);
       const text = /failed to fetch|networkerror|load failed/i.test(rawText) && !/could not reach the API endpoint/i.test(rawText)
         ? "Lesson was not saved because protected media storage could not be reached. Check the approved R2 connection, then try again."
-        : rawText || "Vault position could not be saved.";
+        : rawText || "The video lesson could not be saved.";
       setFormNotice({ tone: "error", text });
       showNotice("error", text);
     } finally {
@@ -2297,7 +2300,7 @@ export default function VaultControlPage() {
             <div style={{ color: gmfnBrand.colors.inkSoft, fontSize: 12, fontWeight: 850 }}>GSN</div>
             <div style={{ color: gmfnBrand.colors.ink, fontSize: isCompact ? 22 : 28, lineHeight: 1.05, fontWeight: 950 }}>Global Support Network</div>
           </div>
-          <span style={{ ...vaultHeroBadge(confirmedVaultSlots > 0), background: "#0B2B4A", color: "#FFE69A", border: "none" }}>{confirmedVaultSlots} / {VAULT_SLOT_LIMIT} open</span>
+          <span style={{ ...vaultHeroBadge(vaultProducts.length > 0), background: "#0B2B4A", color: "#FFE69A", border: "none" }}>{vaultProducts.length} / {VAULT_SLOT_LIMIT} lessons</span>
         </div>
         <div style={{ margin: "0 12px", borderRadius: 24, overflow: "hidden", position: "relative", minHeight: isCompact ? 260 : 330, background: "#09253F" }}>
           <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(3,19,34,0.22) 0%, rgba(3,19,34,0.78) 100%)" }} />
@@ -2331,17 +2334,17 @@ export default function VaultControlPage() {
               <div style={{ marginTop: 10, color: gmfnBrand.colors.inkSoft, fontSize: 13, lineHeight: 1.35 }}>Step-by-step teaching you can prepare and share through protected Vault access.</div>
               <StableButton kind="primary" stableHeight={44} fullWidth onClick={() => openLessonEditorForPosition(selectedSlot)} debugId="vault-control.hub.browse-recorded-lessons" style={{ marginTop: 12 }}>Open video lessons</StableButton>
             </div>
-            <div style={{ padding: 14, borderRadius: 20, border: "1px solid rgba(192,35,48,0.14)", background: "linear-gradient(145deg, #FFF2F3 0%, #FFFFFF 100%)" }}>
+            <div style={{ display: "none", padding: 14, borderRadius: 20, border: "1px solid rgba(192,35,48,0.14)", background: "linear-gradient(145deg, #FFF2F3 0%, #FFFFFF 100%)" }}>
               <div style={{ marginTop: 10, color: gmfnBrand.colors.ink, fontSize: 19, fontWeight: 950 }}>Live Teaching</div><div style={{ marginTop: 3, color: gmfnBrand.colors.inkSoft, fontSize: 12, fontWeight: 750 }}>Use an approved external meeting link.</div>
               <StableButton kind="danger" stableHeight={44} fullWidth onClick={() => openVaultHubPanel("teaching")} debugId="vault-control.hub.arrange-live-teaching" style={{ marginTop: 12 }}>Arrange teaching session</StableButton>
             </div>
           </div>
-          <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
+          <div style={{ display: "none", marginTop: 12, gap: 8 }}>
             <StableButton kind="secondary" stableHeight={56} fullWidth onClick={() => openVaultHubPanel("teaching")} debugId="vault-control.hub.teaching-sessions" style={{ justifyContent: "space-between", paddingInline: 16 }}><span>Teaching sessions</span><span aria-hidden="true">View and arrange</span></StableButton>
             <StableButton kind="secondary" stableHeight={56} fullWidth onClick={() => showNotice("info", "GSN Mentor guidance is available through the assistant. This Vault page does not invent a separate human mentor directory.")} debugId="vault-control.hub.find-mentor" style={{ justifyContent: "space-between", paddingInline: 16 }}><span>Get a Mentor</span><span aria-hidden="true">Open GSN guidance</span></StableButton>
           </div>
-          <PrimaryButton onClick={() => openLessonEditorForPosition(1)} disabled={vaultFeatureOff || creatingPayment || spendingPipelineCredits} busy={creatingPayment || spendingPipelineCredits} busyLabel="Opening lesson..." stableHeight={52} fullWidth debugId="vault-control.hub.create-lesson" style={{ marginTop: 14, background: "linear-gradient(135deg, #1976E8 0%, #0B56B8 100%)", color: "#FFFFFF" }}><span aria-hidden="true" style={{ fontSize: 21, lineHeight: 1 }}>+</span> Create lesson, arrange teaching or publish material</PrimaryButton>
-          <div style={{ marginTop: 9, color: gmfnBrand.colors.inkSoft, fontSize: 12, lineHeight: 1.35, fontWeight: 750 }}>{pipelinePilotWaived ? "Pilot position 1 is free today." : "Review the exact Pipeline Credit cost before activation."} {vaultNextStepTitle}.</div>
+          <PrimaryButton onClick={() => openLessonEditorForPosition(1)} disabled={vaultFeatureOff || creatingPayment || spendingPipelineCredits} busy={creatingPayment || spendingPipelineCredits} busyLabel="Opening lesson..." stableHeight={52} fullWidth debugId="vault-control.hub.create-lesson" style={{ marginTop: 14, background: "linear-gradient(135deg, #1976E8 0%, #0B56B8 100%)", color: "#FFFFFF" }}><span aria-hidden="true" style={{ fontSize: 21, lineHeight: 1 }}>+</span> Create a video lesson</PrimaryButton>
+          <div style={{ marginTop: 9, color: gmfnBrand.colors.inkSoft, fontSize: 12, lineHeight: 1.35, fontWeight: 750 }}>Choose a category, add the lesson information, then review the exact Pipeline Credit hosting cost before the final upload.</div>
         </div>
       </section>
 
@@ -2364,15 +2367,15 @@ export default function VaultControlPage() {
               Practical Skills &amp; Business Lessons
             </h1>
             <div style={{ marginTop: 6, color: "#D9E7F4", fontSize: 13, lineHeight: 1.35, fontWeight: 760 }}>
-              {shopName} · {confirmedVaultSlots} of {VAULT_SLOT_LIMIT} positions active.
+              {shopName} · {vaultProducts.length} of {VAULT_SLOT_LIMIT} lesson categories in use.
             </div>
             <div style={{ marginTop: 3, color: "#D9E7F4", fontSize: 12, lineHeight: 1.35, fontWeight: 700 }}>
               Learn, explore and discover something valuable. Publish focused production, service and business lessons.
             </div>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
-            <span style={vaultHeroBadge(confirmedVaultSlots > 0)}>{confirmedVaultSlots} / {VAULT_SLOT_LIMIT} positions</span>
-            <span style={vaultHeroBadge(pipelinePilotWaived)}>Position 1 pilot</span>
+            <span style={vaultHeroBadge(vaultProducts.length > 0)}>{vaultProducts.length} / {VAULT_SLOT_LIMIT} lessons</span>
+            <span style={vaultHeroBadge(pipelinePilotWaived)}>Preview hosting</span>
           </div>
         </div>
         <div data-vault-next-step="true" style={{ marginTop: 12, display: "grid", gap: 8 }}>
@@ -2396,7 +2399,7 @@ export default function VaultControlPage() {
 
       <div data-vault-workspace-group="lesson-management" style={{ display: isCompact ? "none" : undefined, ...sectionLabel(), color: gmfnBrand.colors.ink, order: 1 }}>Lesson management</div>
 
-      <section data-vault-panel="account" data-vault-account-shortcut="true" data-vault-workspace-group="account" style={{ display: isCompact && !openVaultPanels.account ? "none" : undefined, ...vaultLightPanel(), order: 1 }}>
+      <section data-vault-panel="account" data-vault-account-shortcut="true" data-vault-workspace-group="account" style={{ display: "none", ...vaultLightPanel(), order: 1 }}>
         {panelHeader("account", 0, "My profile & account", "Pipeline Credits, transactions and account settings")}
         {openVaultPanels.account ? <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
           <div style={{ ...helperText(), maxWidth: 720 }}>
@@ -2432,7 +2435,7 @@ export default function VaultControlPage() {
         </div> : null}
       </section>
 
-      <section data-vault-panel="welcome" data-vault-merchant-introduction="true" data-vault-workspace-group="welcome" style={{ display: isCompact && !openVaultPanels.welcome ? "none" : undefined, ...vaultLightPanel(), order: 1 }}>
+      <section data-vault-panel="welcome" data-vault-merchant-introduction="true" data-vault-workspace-group="welcome" style={{ display: "none", ...vaultLightPanel(), order: 1 }}>
         {panelHeader("welcome", 0, "Vault welcome", "Write or record the protected Vault welcome")}
         {openVaultPanels.welcome ? <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
           <div style={{ ...helperText(), maxWidth: 720 }}>
@@ -2482,7 +2485,7 @@ export default function VaultControlPage() {
       </section>
 
       <div data-vault-workspace-group="teaching-and-seminars" style={{ display: isCompact && !openVaultPanels.teaching ? "none" : undefined }}>
-        <section data-vault-panel="teaching" style={{ marginTop: 16, ...vaultLightPanel() }}>
+        <section data-vault-panel="teaching" style={{ display: "none", marginTop: 16, ...vaultLightPanel() }}>
           {panelHeader("teaching", 0, "Teaching, seminars & mentorship", "Keep recorded lessons, external live sessions and GSN guidance together")}
           {openVaultPanels.teaching ? (
           <>
@@ -2610,7 +2613,7 @@ export default function VaultControlPage() {
         ) : null}
       </section>
       {!pipelinePilotWaived && pipelineQuotesEnabled ? (
-      <section data-vault-panel="payment" data-vault-payment-panel="true" style={{ display: isCompact && !openVaultPanels.payment ? "none" : undefined, ...vaultLightPanel(), order: vaultPhonePanelOrder("payment") }}>
+      <section data-vault-panel="payment" data-vault-payment-panel="true" style={{ display: "none", ...vaultLightPanel(), order: vaultPhonePanelOrder("payment") }}>
         {panelHeader(
           "payment",
           2,
@@ -2757,7 +2760,7 @@ export default function VaultControlPage() {
         id="vault-private-block-room"
         data-vault-panel="blocks"
         data-vault-offer-panel="true"
-        style={{ display: isCompact && !openVaultPanels.blocks ? "none" : undefined, ...vaultLightPanel(), order: vaultPhonePanelOrder("blocks") }}
+        style={{ display: "none", ...vaultLightPanel(), order: vaultPhonePanelOrder("blocks") }}
       >
         {panelHeader(
           "blocks",
@@ -2934,7 +2937,7 @@ export default function VaultControlPage() {
       <section
         data-vault-panel="link"
         data-vault-link-panel="true"
-        style={{ display: isCompact && !openVaultPanels.link ? "none" : undefined, ...vaultLightPanel(), order: vaultPhonePanelOrder("link") }}
+        style={{ display: "none", ...vaultLightPanel(), order: vaultPhonePanelOrder("link") }}
       >
         {panelHeader(
           "link",
@@ -3048,7 +3051,7 @@ export default function VaultControlPage() {
           </div>
           <div style={{ marginTop: 8, ...helperText() }}>
             {vaultWizardStep === 1
-              ? "Choose the Vault position, add one video, and describe the lesson. GSN calculates preview hosting separately; full lesson sales remain direct between buyer and creator."
+              ? "Choose one lesson category, upload one video, and describe what it teaches. GSN calculates preview hosting separately; full lesson sales remain direct between buyer and creator."
               : "GSN has prepared the lesson record. Review the exact preview hosting charge, choose one-time or automatic renewal, then finish the upload."}
           </div>
           {vaultFeatureOff ? <div style={{ marginTop: 12, ...noticeCard("error") }}>{vaultFeatureOffText}</div> : null}
@@ -3057,31 +3060,47 @@ export default function VaultControlPage() {
             <div style={{ ...innerCard("linear-gradient(180deg, #FFFFFF 0%, #F1F7FD 100%)"), border: "1px solid rgba(23,58,92,0.14)" }}>
               <div style={{ display: "grid", gap: 12 }}>
                 <div style={{ ...fieldLabelStyle(), gap: 8 }}>
-                  Vault position
+                  Lesson category
                   <div style={{ display: "grid", gridTemplateColumns: isCompact ? "repeat(2, minmax(0, 1fr))" : "repeat(5, minmax(0, 1fr))", gap: 8 }}>
-                    {Array.from({ length: VAULT_SLOT_LIMIT }, (_, index) => index + 1).map((slotNumber) => {
-                      const active = activeVaultSlotNumbers.has(slotNumber);
+                    {VAULT_CATEGORY_OPTIONS.map(({ slot: slotNumber, label }) => {
                       const occupied = Boolean(vaultInnerSlots[slotNumber - 1]);
                       return (
                         <button
                           key={slotNumber}
                           type="button"
-                          disabled={vaultFeatureOff || !active || (occupied && Number(editingProductId || 0) !== Number(vaultInnerSlots[slotNumber - 1]?.id || 0))}
+                          disabled={vaultFeatureOff}
                           onClick={() => {
                             setSelectedSlot(slotNumber);
                             if (occupied && Number(editingProductId || 0) !== Number(vaultInnerSlots[slotNumber - 1]?.id || 0)) {
                               startEdit(vaultInnerSlots[slotNumber - 1] as ProductRecord, slotNumber);
                             }
                           }}
-                          style={{ ...slotChoiceButton(selectedSlot === slotNumber, isCompact), opacity: active ? 1 : 0.48 }}
+                          style={{ ...slotChoiceButton(selectedSlot === slotNumber, isCompact) }}
                         >
-                          <span>Position {slotNumber}</span>
-                          <small>{active ? (occupied ? "In use" : "Open") : "Locked"}</small>
+                          <span>{label}</span>
+                          <small>{occupied ? "In use" : "Available"}</small>
                         </button>
                       );
                     })}
                   </div>
                 </div>
+                <label style={fieldLabelStyle()}>
+                  Public preview hosting duration
+                  <select
+                    value={vaultRetentionDays}
+                    onChange={(event) => setVaultRetentionDays(Number(event.target.value) as VaultPreviewRetentionDays)}
+                    style={inputStyle()}
+                  >
+                    <option value={1}>1 day</option>
+                    <option value={7}>1 week</option>
+                    <option value={14}>2 weeks</option>
+                    <option value={30}>1 month</option>
+                    <option value={365}>1 year</option>
+                  </select>
+                  <span style={{ ...brandHelperText(), fontSize: 12 }}>
+                    GSN will calculate the exact creator-funded Pipeline Credit cost after the video and lesson details are submitted.
+                  </span>
+                </label>
                 <label style={fieldLabelStyle()}>
                   Lesson video / preview source
                   <input
@@ -3099,6 +3118,9 @@ export default function VaultControlPage() {
                 </div>
                 {selectedVideoFile ? (
                   <>
+                  <div style={{ ...brandHelperText(), fontSize: 12 }}>
+                    Full video length: <strong>{formatVideoDuration(videoDurationSeconds)}</strong>. The free preview is selected separately and cannot exceed 3 minutes.
+                  </div>
                   <VideoSoundEditor
                     value={videoSound}
                     onChange={setVideoSound}
@@ -3133,6 +3155,17 @@ export default function VaultControlPage() {
                   Short description
                   <textarea value={productDescription} onChange={(event) => setProductDescription(event.target.value)} placeholder="What is included and who is it for?" style={textAreaStyle()} />
                 </label>
+                <div style={{ ...fieldLabelStyle(), gap: 8 }}>
+                  Full lesson price (direct creator-to-buyer only)
+                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 120px", gap: 8 }}>
+                    <input value={productPrice} onChange={(event) => setProductPrice(event.target.value)} inputMode="decimal" placeholder="Optional reference amount" style={inputStyle()} />
+                    <select value={productCurrency} onChange={(event) => setProductCurrency(event.target.value)} style={inputStyle()}>
+                      <option value="NGN">NGN</option>
+                      <option value="GBP">GBP</option>
+                    </select>
+                  </div>
+                  <span style={{ ...brandHelperText(), fontSize: 12 }}>This is private creator-to-buyer information. GSN does not collect it, debit the buyer, hold the proceeds, or take commission.</span>
+                </div>
                 <div style={actionGrid(isCompact, 160)}>
                   <PrimaryButton
                     onClick={() => void submitProduct()}
@@ -3188,7 +3221,7 @@ export default function VaultControlPage() {
               <div style={{ ...innerCard("linear-gradient(180deg, #FFFFFF 0%, #F1F7FD 100%)"), border: "1px solid rgba(23,58,92,0.14)" }}>
                 <div style={{ color: gmfnBrand.colors.ink, fontSize: 19, fontWeight: 950 }}>{firstTruthy(productName, `Vault position #${selectedSlot}`)}</div>
                 <div style={{ marginTop: 6, ...helperText() }}>{firstTruthy(productDescription, "No lesson description added.")}</div>
-                <div style={{ marginTop: 10, ...helperText() }}>Position #{selectedSlot} · One free preview will be prepared from the selected video.</div>
+                <div style={{ marginTop: 10, ...helperText() }}>{VAULT_CATEGORY_OPTIONS.find((option) => option.slot === selectedSlot)?.label || `Category ${selectedSlot}`} · One free preview will be prepared from the selected video.</div>
               </div>
               {selectedProduct?.id && selectedProduct.vault_block_id ? (
                 <VaultPreviewHostingPanel
@@ -3197,6 +3230,10 @@ export default function VaultControlPage() {
                   productName={selectedProduct.name}
                   sourceFile={selectedVideoFile}
                   autoQuote
+                  retentionDays={vaultRetentionDays}
+                  onRetentionDaysChange={setVaultRetentionDays}
+                  autoRenewEnabled={vaultAutoRenewEnabled}
+                  onAutoRenewEnabledChange={setVaultAutoRenewEnabled}
                   compact={isCompact}
                   disabled={vaultFeatureOff || savingProduct}
                   onNotice={(tone, text) => showNotice(tone, text)}

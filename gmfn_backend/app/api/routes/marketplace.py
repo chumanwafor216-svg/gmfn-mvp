@@ -2141,10 +2141,10 @@ def _publish_marketplace_product_submission(
         expire_vault_blocks(db, shop_id=int(shop.id))
         vault_blocks = ensure_vault_blocks(db, shop_id=int(shop.id))
         requested_slot = _safe_int(payload.get("vault_slot_number"), 0)
-        active_empty_blocks = [
+        available_empty_blocks = [
             block
             for block in vault_blocks
-            if str(getattr(block, "state", "") or "") == "active"
+            if str(getattr(block, "state", "") or "") in {"active", "inactive", "expired"}
             and getattr(block, "product_id", None) is None
         ]
         if requested_slot > 0:
@@ -2152,22 +2152,19 @@ def _publish_marketplace_product_submission(
                 (block for block in vault_blocks if int(block.slot_number) == int(requested_slot)),
                 None,
             )
-            if requested is None or str(getattr(requested, "state", "") or "") != "active":
-                raise HTTPException(
-                    status_code=403,
-                    detail="Selected Vault block is not active. Activate a paid Vault slot first.",
-                )
+            if requested is None or str(getattr(requested, "state", "") or "") not in {"active", "inactive", "expired"}:
+                raise HTTPException(status_code=403, detail="Selected Vault video category is unavailable.")
             if getattr(requested, "product_id", None) is not None:
                 raise HTTPException(
                     status_code=409,
                     detail="Selected Vault block already has private content. Edit that block or choose an empty one.",
                 )
-            active_empty_blocks = [requested]
+            available_empty_blocks = [requested]
 
-        if not active_empty_blocks:
+        if not available_empty_blocks:
             raise HTTPException(
                 status_code=403,
-                detail="No active empty Vault block is available for this shop.",
+                detail="All five Vault video categories are already in use.",
             )
 
     product = MarketplaceProduct(
@@ -4701,6 +4698,7 @@ def _product_out(
     *,
     display_block_number: Optional[int] = None,
     is_saved: bool = False,
+    include_private_sale_details: bool = False,
 ) -> Dict[str, Any]:
     shop = (
         db.query(MarketplaceShop)
@@ -4763,8 +4761,8 @@ def _product_out(
         "seller_gmfn_id": _safe_str(getattr(seller, "gmfn_id", None)) or None,
         "name": getattr(product, "name", None),
         "description": product.description,
-        "price": product.price,
-        "currency": product.currency,
+        "price": product.price if visibility_mode != VISIBILITY_VAULT or include_private_sale_details else None,
+        "currency": product.currency if visibility_mode != VISIBILITY_VAULT or include_private_sale_details else None,
         "image_url": image_url,
         "image_urls": image_urls,
         "video_url": video_url,
@@ -4835,6 +4833,7 @@ def _products_out(
     *,
     assignment_products: Optional[list[MarketplaceProduct]] = None,
     saved_product_ids: Optional[set[int]] = None,
+    include_private_sale_details: bool = False,
 ) -> list[Dict[str, Any]]:
     assignments = _display_public_block_assignments(
         [
@@ -4861,6 +4860,7 @@ def _products_out(
                 int(getattr(product, "id", 0) or 0)
             ),
             is_saved=int(getattr(product, "id", 0) or 0) in (saved_product_ids or set()),
+            include_private_sale_details=include_private_sale_details,
         )
         for product in products
     ]
@@ -7239,6 +7239,7 @@ def list_marketplace_products(
                 db,
                 items,
                 assignment_products=context_items,
+                include_private_sale_details=True,
             ),
             "total": len(items),
             "clan_id": resolved_clan_id,
@@ -7450,10 +7451,10 @@ def create_marketplace_product(
         )
         expire_vault_blocks(db, shop_id=int(shop.id))
         vault_blocks = ensure_vault_blocks(db, shop_id=int(shop.id))
-        active_empty_blocks = [
+        available_empty_blocks = [
             block
             for block in vault_blocks
-            if str(getattr(block, "state", "") or "") == "active"
+            if str(getattr(block, "state", "") or "") in {"active", "inactive", "expired"}
             and getattr(block, "product_id", None) is None
         ]
         if payload.vault_slot_number is not None:
@@ -7461,22 +7462,19 @@ def create_marketplace_product(
                 (block for block in vault_blocks if int(block.slot_number) == int(payload.vault_slot_number)),
                 None,
             )
-            if requested is None or str(getattr(requested, "state", "") or "") != "active":
-                raise HTTPException(
-                    status_code=403,
-                    detail="Selected Vault block is not active. Activate a paid Vault slot first.",
-                )
+            if requested is None or str(getattr(requested, "state", "") or "") not in {"active", "inactive", "expired"}:
+                raise HTTPException(status_code=403, detail="Selected Vault video category is unavailable.")
             if getattr(requested, "product_id", None) is not None:
                 raise HTTPException(
                     status_code=400,
                     detail="Selected Vault block already has private content. Edit that block or choose an empty one.",
                 )
-            active_empty_blocks = [requested]
+            available_empty_blocks = [requested]
 
-        if not active_empty_blocks:
+        if not available_empty_blocks:
             raise HTTPException(
                 status_code=403,
-                detail="No active empty Vault block is available for this shop.",
+                detail="All five Vault video categories are already in use.",
             )
 
     product = MarketplaceProduct(
@@ -7594,7 +7592,7 @@ def create_marketplace_product(
 
     return {
         "ok": True,
-        "item": _product_out(db, product),
+        "item": _product_out(db, product, include_private_sale_details=True),
         "replaced_public_block_products": replaced_public_block_products,
         "replaced_public_block_reposts": replaced_public_block_reposts,
         "marketplace_governance_policy": marketplace_governance_policy,
@@ -8108,11 +8106,8 @@ def update_marketplace_product(
                 (block for block in vault_blocks if int(block.slot_number) == int(payload.vault_slot_number)),
                 None,
             )
-            if requested is None or str(getattr(requested, "state", "") or "") != "active":
-                raise HTTPException(
-                    status_code=403,
-                    detail="Selected Vault block is not active. Activate a paid Vault slot first.",
-                )
+            if requested is None or str(getattr(requested, "state", "") or "") not in {"active", "inactive", "expired"}:
+                raise HTTPException(status_code=403, detail="Selected Vault video category is unavailable.")
             if (
                 getattr(requested, "product_id", None) is not None
                 and int(requested.product_id) != int(product.id)
@@ -8122,14 +8117,14 @@ def update_marketplace_product(
                     detail="Selected Vault block already has private content. Edit that block or choose an empty one.",
                 )
         active_empty_exists = any(
-            str(getattr(block, "state", "") or "") == "active"
+            str(getattr(block, "state", "") or "") in {"active", "inactive", "expired"}
             and getattr(block, "product_id", None) is None
             for block in vault_blocks
         )
         if current_block is None and not active_empty_exists and payload.vault_slot_number is None:
             raise HTTPException(
                 status_code=403,
-                detail="No active empty Vault block is available for this shop.",
+                detail="All five Vault video categories are already in use.",
             )
         if (
             payload.vault_slot_number is not None
@@ -8286,7 +8281,7 @@ def update_marketplace_product(
 
     return {
         "ok": True,
-        "item": _product_out(db, product),
+        "item": _product_out(db, product, include_private_sale_details=True),
         "removed_reposts": removed_reposts,
         "replaced_public_block_products": replaced_public_block_products,
         "replaced_public_block_reposts": replaced_public_block_reposts,

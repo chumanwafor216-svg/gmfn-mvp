@@ -709,8 +709,6 @@ def attach_product_to_vault_block(
     if not block and slot_number is not None:
         requested_slot = _safe_int(slot_number, 0)
         block = next((b for b in blocks if int(b.slot_number) == requested_slot), None)
-        if block and _safe_str(block.state) != "active":
-            raise ValueError("Selected Vault block is not active")
         if block and getattr(block, "product_id", None) and int(block.product_id) != int(product.id):
             raise ValueError("Selected Vault block already has private content")
 
@@ -719,14 +717,18 @@ def attach_product_to_vault_block(
             (
                 b
                 for b in blocks
-                if _safe_str(b.state) == "active" and getattr(b, "product_id", None) in {None, int(product.id)}
+                if _safe_str(b.state) in {"active", "inactive", "expired"} and getattr(b, "product_id", None) in {None, int(product.id)}
             ),
             None,
         )
 
     if not block:
-        raise ValueError("No active empty Vault block is available")
+        raise ValueError("No empty Vault lesson category is available")
 
+    if _safe_str(block.state) != "active":
+        block.state = "active"
+        block.activated_at = _now_utc()
+        block.expires_at = None
     block.product_id = int(product.id)
     db.add(block)
 
