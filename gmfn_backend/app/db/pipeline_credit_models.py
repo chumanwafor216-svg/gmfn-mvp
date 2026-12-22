@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.database import Base
@@ -409,11 +409,20 @@ class PipelineCreditStorageLease(Base):
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
     content_type: Mapped[str] = mapped_column(String(120), nullable=False)
     media_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    service_code: Mapped[str] = mapped_column(
+        String(96), nullable=False, default="storage.retained_file", server_default="storage.retained_file"
+    )
     object_key: Mapped[str] = mapped_column(String(760), nullable=False, unique=True)
     requested_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
     actual_size_bytes: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    expected_duration_seconds: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 3), nullable=True)
+    actual_duration_seconds: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 3), nullable=True)
+    content_sha256: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     retention_days: Mapped[int] = mapped_column(Integer, nullable=False)
     quoted_credit_cost: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    preview_product_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True)
+    preview_block_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True)
+    auto_renew_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     status: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     upload_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     uploaded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy.orm import Session
 
 from app.db.bank_models import BankEvent, ExpectedPayment
+from app.db.pipeline_credit_models import PipelineCreditStorageLease
 from app.db.models import (
     MarketplaceProduct,
     ProtectedTradeRecord,
@@ -22,10 +23,12 @@ from app.db.models import (
 from app.services.feature_entitlements_service import get_active_entitlements, grant_or_extend_entitlement
 from app.services.storage_service import (
     StorageServiceError,
+    build_storage_reference,
     create_presigned_download,
     is_vault_private_media_reference,
     is_vault_private_video_reference,
 )
+from app.services.storage_retention_service import VAULT_PREVIEW_SERVICE_CODE
 from app.services.trust_events_services import log_trust_event
 
 
@@ -85,8 +88,28 @@ def _safe_str(value: Any, default: str = "") -> str:
 def _safe_int(value: Any, default: int = 0) -> int:
     try:
         return int(value)
-    except Exception:
+    except (TypeError, ValueError):
         return default
+
+
+def _active_vault_preview_video_url(db: Session, *, product_id: int) -> Optional[str]:
+    lease = (
+        db.query(PipelineCreditStorageLease)
+        .filter(PipelineCreditStorageLease.service_code == VAULT_PREVIEW_SERVICE_CODE)
+        .filter(PipelineCreditStorageLease.preview_product_id == int(product_id))
+        .filter(PipelineCreditStorageLease.status == "uploaded")
+        .filter(PipelineCreditStorageLease.expires_at > _now_utc())
+        .order_by(PipelineCreditStorageLease.created_at.desc(), PipelineCreditStorageLease.id.desc())
+        .first()
+    )
+    if lease is None:
+        return None
+    try:
+        return create_presigned_download(build_storage_reference(lease.object_key))
+    except StorageServiceError:
+        return None
+    except Exception:
+        return None
 
 
 def _d(value: Any) -> Decimal:
@@ -832,6 +855,8 @@ def vault_block_out(db: Session, block: VaultBlock) -> Dict[str, Any]:
                 product_video_url = create_presigned_download(product_video_url)
             except StorageServiceError:
                 product_video_url = None
+        if not product_video_url:
+            product_video_url = _active_vault_preview_video_url(db, product_id=int(product.id))
         product_out = {
             "id": int(product.id),
             "shop_id": int(product.shop_id),

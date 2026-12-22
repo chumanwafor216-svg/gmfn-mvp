@@ -136,7 +136,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
     )
     expected_head = _configured(
         "GSN_MIGRATION_EXPECTED_HEAD",
-        "20261222_vault_video_refund_contract",
+        "20261222_vault_preview_hosting",
     )
 
     identity = connection.execute(

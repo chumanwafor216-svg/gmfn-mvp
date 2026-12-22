@@ -15,6 +15,7 @@ import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import UnifiedVoiceTextComposer from "../components/UnifiedVoiceTextComposer";
 import VaultOwnerContextPanel from "../components/VaultOwnerContextPanel";
+import VaultPreviewHostingPanel from "../components/VaultPreviewHostingPanel";
 import {
   createVaultShopAccessLink,
   createPipelineCreditServiceQuote,
@@ -33,7 +34,6 @@ import {
   safeCopy,
   spendPipelineCreditServiceQuote,
   uploadMarketplaceImageFile,
-  uploadMarketplaceVideoFile,
   uploadVaultWelcomeVoice,
   updateVaultWelcomeMessage,
   type VaultLinkItem,
@@ -1990,29 +1990,10 @@ export default function VaultControlPage() {
         if (!mountedRef.current) return;
       }
       if (selectedVideoFile) {
-        const uploadedVideo = await uploadMarketplaceVideoFile(
-          selectedVideoFile,
-          videoDurationSeconds,
-          null,
-          null,
-          videoSound,
-          "vault",
-          vaultLessonScopeRef.current,
-          vaultUploadOperationIdRef.current
-        );
-        nextVideoUrl = firstTruthy(
-          uploadedVideo?.storage_ref,
-          uploadedVideo?.url,
-          uploadedVideo?.video_url,
-          uploadedVideo?.file_url,
-          uploadedVideo?.path,
-          uploadedVideo?.item?.video_url,
-          uploadedVideo?.data?.video_url,
-        ) || null;
-        if (!nextVideoUrl) {
-          throw new Error("Vault video preparation completed without a protected storage reference.");
-        }
-        if (!mountedRef.current) return;
+        setFormNotice({
+          tone: "info",
+          text: "The selected video stays local until the lesson is saved. Use the creator-funded Preview hosting panel below to validate, quote, pay and publish it publicly.",
+        });
       }
       if (!nextImageUrl) {
         if (selectedVideoFile) {
@@ -2402,6 +2383,18 @@ export default function VaultControlPage() {
           <div style={{ marginTop: 9, color: gmfnBrand.colors.inkSoft, fontSize: 12, lineHeight: 1.35, fontWeight: 750 }}>{pipelinePilotWaived ? "Pilot position 1 is free today." : "Review the exact Pipeline Credit cost before activation."} {vaultNextStepTitle}.</div>
         </div>
       </section>
+
+      {selectedProduct?.id && selectedProduct.vault_block_id ? (
+        <VaultPreviewHostingPanel
+          productId={Number(selectedProduct.id)}
+          blockId={Number(selectedProduct.vault_block_id)}
+          productName={selectedProduct.name}
+          compact={isCompact}
+          disabled={vaultFeatureOff || savingProduct}
+          onNotice={(tone, text) => showNotice(tone, text)}
+          onPublished={() => void loadPage()}
+        />
+      ) : null}
 
       <section
         data-vault-private-first-view="true"

@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import re
+import tempfile
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_UP
+from pathlib import Path
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
@@ -12,6 +16,11 @@ from app.db.pipeline_credit_models import (
     PipelineCreditServiceVersion,
     PipelineCreditStorageLease,
 )
+from app.services.pipeline_credit_service import (
+    ACCOUNT_PURPOSE_CUSTOMER,
+    allocate_pipeline_credits,
+)
+from app.services.marketplace_media_quality_service import inspect_video
 from app.services.storage_service import (
     StorageServiceError,
     create_paid_presigned_upload,
@@ -24,6 +33,9 @@ from app.services.storage_service import (
 
 
 STORAGE_SERVICE_CODE = "storage.retained_file"
+VAULT_PREVIEW_SERVICE_CODE = "vault.preview_hosting"
+VAULT_PREVIEW_RETENTION_DAYS = (1, 7, 14, 30, 365)
+VAULT_PREVIEW_MAX_DURATION_SECONDS = 180.0
 STORAGE_MAX_SIZE_BYTES = 10 * 1024 * 1024 * 1024
 STORAGE_MIN_RETENTION_DAYS = 1
 STORAGE_MAX_RETENTION_DAYS = 3650
@@ -115,6 +127,51 @@ def validate_storage_context(context: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def validate_vault_preview_context(context: dict[str, Any]) -> dict[str, Any]:
+    safe_context = validate_storage_context({**context, "media_type": "video"})
+    if not safe_context["content_type"].startswith("video/"):
+        raise StorageRetentionError(
+            "invalid_preview_content_type",
+            "Vault previews must use a supported video content type",
+        )
+    if safe_context["retention_days"] not in VAULT_PREVIEW_RETENTION_DAYS:
+        raise StorageRetentionError(
+            "invalid_preview_retention",
+            "Vault preview retention must be 1, 7, 14, 30, or 365 days",
+        )
+    try:
+        product_id = int(context.get("product_id") or 0)
+        duration_seconds = float(context.get("duration_seconds"))
+    except (TypeError, ValueError) as exc:
+        raise StorageRetentionError(
+            "invalid_preview_metadata",
+            "Vault preview product and duration are required",
+        ) from exc
+    content_sha256 = _clean(context.get("content_sha256")).lower()
+    if product_id < 1 or not re.fullmatch(r"[0-9a-f]{64}", content_sha256):
+        raise StorageRetentionError(
+            "invalid_preview_metadata",
+            "Vault preview product and content fingerprint are required",
+        )
+    if duration_seconds <= 0 or duration_seconds > VAULT_PREVIEW_MAX_DURATION_SECONDS + 0.05:
+        raise StorageRetentionError(
+            "preview_duration_exceeded",
+            "Vault previews must be no longer than 180 seconds",
+        )
+    block_id = int(context.get("block_id") or 0) or None
+    safe_result = {
+        **safe_context,
+        "product_id": product_id,
+        "block_id": block_id,
+        "duration_seconds": round(duration_seconds, 3),
+        "content_sha256": content_sha256,
+        "auto_renew_enabled": bool(context.get("auto_renew_enabled") is True),
+    }
+    if context.get("_renewal_lease_id") is not None:
+        safe_result["_renewal_lease_id"] = int(context["_renewal_lease_id"])
+    return safe_result
+
+
 def storage_pricing_for_service(
     service: PipelineCreditServiceVersion,
     context: dict[str, Any],
@@ -174,6 +231,60 @@ def storage_pricing_for_service(
     }
 
 
+def preview_pricing_for_service(
+    service: PipelineCreditServiceVersion,
+    context: dict[str, Any],
+) -> dict[str, str]:
+    if str(service.pricing_mode or "").strip().lower() != "storage_byte_retention":
+        raise StorageRetentionError(
+            "preview_pricing_not_configured",
+            "Vault preview hosting requires an operator-approved cost-only tariff",
+        )
+    safe_context = validate_vault_preview_context(context)
+    terms = _terms(service)
+    storage_rate = _positive_decimal(
+        terms.get("storage_rate_per_gib_day"),
+        field="storage_rate_per_gib_day",
+        allow_zero=True,
+    )
+    operation_cost = _positive_decimal(
+        terms.get("provider_operation_cost"),
+        field="provider_operation_cost",
+        allow_zero=True,
+    )
+    hosting_cost = _positive_decimal(
+        terms.get("gsn_hosting_cost"),
+        field="gsn_hosting_cost",
+        allow_zero=True,
+    )
+    if storage_rate == 0 and operation_cost == 0 and hosting_cost == 0:
+        raise StorageRetentionError(
+            "preview_pricing_not_configured",
+            "Vault preview pricing needs attributable storage, operation, or hosting cost",
+        )
+    storage_cost = (
+        Decimal(safe_context["size_bytes"])
+        / Decimal(1024**3)
+        * Decimal(safe_context["retention_days"])
+        * storage_rate
+    )
+    total = (storage_cost + operation_cost + hosting_cost).quantize(
+        STORAGE_CREDIT_QUANT,
+        rounding=ROUND_UP,
+    )
+    return {
+        "pricing_model": "cost_only",
+        "storage_rate_per_gib_day": f"{storage_rate.quantize(STORAGE_RATE_QUANT):f}",
+        "provider_operation_cost": f"{operation_cost.quantize(STORAGE_CREDIT_QUANT):.2f}",
+        "gsn_hosting_cost": f"{hosting_cost.quantize(STORAGE_CREDIT_QUANT):.2f}",
+        "storage_cost": f"{storage_cost.quantize(STORAGE_CREDIT_QUANT, rounding=ROUND_UP):.2f}",
+        "subtotal": f"{total:.2f}",
+        "margin_percent": "0.00",
+        "minimum_credit_cost": "0.00",
+        "total_credit_cost": f"{total:.2f}",
+    }
+
+
 def activate_storage_lease_after_spend(
     db: Session,
     *,
@@ -191,9 +302,33 @@ def activate_storage_lease_after_spend(
     if existing:
         return storage_lease_out(existing)
 
-    safe_context = validate_storage_context(context)
+    service_code = _clean(context.get("_storage_service_code"), STORAGE_SERVICE_CODE)
+    safe_context = (
+        validate_vault_preview_context(context)
+        if service_code == VAULT_PREVIEW_SERVICE_CODE
+        else validate_storage_context(context)
+    )
+    renewal_lease_id = int(context.get("_renewal_lease_id") or 0) if service_code == VAULT_PREVIEW_SERVICE_CODE else 0
+    if renewal_lease_id:
+        existing = db.get(PipelineCreditStorageLease, renewal_lease_id)
+        if existing is None or int(existing.owner_user_id) != int(actor_user_id):
+            raise StorageRetentionError("preview_renewal_forbidden", "This preview renewal is not owned by the creator")
+        if existing.status != "uploaded":
+            raise StorageRetentionError("preview_renewal_unavailable", "Only an active uploaded preview can be renewed")
+        existing_expiry = _aware(existing.expires_at) or _now()
+        existing.expires_at = max(existing_expiry, _now()) + timedelta(days=int(safe_context["retention_days"]))
+        existing.auto_renew_enabled = False
+        existing.updated_at = _now()
+        db.add(existing)
+        db.flush()
+        return storage_lease_out(existing)
+    object_prefix = (
+        f"vault/public-previews/product-{int(safe_context['product_id'])}"
+        if service_code == VAULT_PREVIEW_SERVICE_CODE
+        else f"marketplace/retained/{int(actor_user_id)}"
+    )
     object_key = generate_object_key(
-        f"marketplace/retained/{int(actor_user_id)}",
+        object_prefix,
         safe_context["filename"],
     )
     upload_expires_at = _now() + timedelta(minutes=STORAGE_UPLOAD_PERMIT_MINUTES)
@@ -206,11 +341,18 @@ def activate_storage_lease_after_spend(
         filename=safe_context["filename"],
         content_type=safe_context["content_type"],
         media_type=safe_context["media_type"],
+        service_code=service_code,
         object_key=object_key,
         requested_size_bytes=int(safe_context["size_bytes"]),
         actual_size_bytes=None,
+        expected_duration_seconds=safe_context.get("duration_seconds"),
+        actual_duration_seconds=None,
+        content_sha256=safe_context.get("content_sha256"),
         retention_days=int(safe_context["retention_days"]),
         quoted_credit_cost=Decimal(str(charged_credit_cost)).quantize(STORAGE_CREDIT_QUANT),
+        preview_product_id=safe_context.get("product_id"),
+        preview_block_id=safe_context.get("block_id"),
+        auto_renew_enabled=bool(safe_context.get("auto_renew_enabled") is True),
         status="upload_authorized",
         upload_expires_at=upload_expires_at,
         uploaded_at=None,
@@ -250,9 +392,23 @@ def storage_lease_out(lease: PipelineCreditStorageLease) -> dict[str, Any]:
         "filename": lease.filename,
         "content_type": lease.content_type,
         "media_type": lease.media_type,
+        "service_code": lease.service_code,
         "object_key": lease.object_key,
         "requested_size_bytes": int(lease.requested_size_bytes),
         "actual_size_bytes": int(lease.actual_size_bytes) if lease.actual_size_bytes is not None else None,
+        "actual_duration_seconds": (
+            float(lease.actual_duration_seconds)
+            if lease.actual_duration_seconds is not None
+            else None
+        ),
+        "expected_duration_seconds": (
+            float(lease.expected_duration_seconds)
+            if lease.expected_duration_seconds is not None
+            else None
+        ),
+        "preview_product_id": int(lease.preview_product_id) if lease.preview_product_id is not None else None,
+        "preview_block_id": int(lease.preview_block_id) if lease.preview_block_id is not None else None,
+        "auto_renew_enabled": bool(lease.auto_renew_enabled),
         "retention_days": int(lease.retention_days),
         "quoted_credit_cost": f"{Decimal(str(lease.quoted_credit_cost)).quantize(STORAGE_CREDIT_QUANT):.2f}",
         "upload_expires_at": lease.upload_expires_at.isoformat() if lease.upload_expires_at else None,
@@ -309,6 +465,140 @@ def complete_storage_lease(
     db.commit()
     db.refresh(lease)
     return storage_lease_out(lease)
+
+
+def _refund_vault_preview_commitment(
+    db: Session,
+    *,
+    lease: PipelineCreditStorageLease,
+    reason: str,
+    commit: bool,
+) -> None:
+    amount = Decimal(str(lease.quoted_credit_cost or 0)).quantize(STORAGE_CREDIT_QUANT)
+    if amount > Decimal("0.00"):
+        allocate_pipeline_credits(
+            db,
+            amount=amount,
+            idempotency_key=f"vault-preview-refund:{int(lease.id)}",
+            owner_type="user",
+            owner_user_id=int(lease.owner_user_id),
+            currency="PC",
+            workflow_key="marketplace.vault_preview.refund",
+            reference_type="vault_preview_hosting_lease",
+            reference_id=str(int(lease.id)),
+            note=f"Pipeline Credit restoration for failed Vault preview hosting: {reason}",
+            created_by_user_id=int(lease.owner_user_id),
+            account_purpose=ACCOUNT_PURPOSE_CUSTOMER,
+            pricing_region="global",
+            meta={"lease_id": int(lease.id), "reason": reason},
+            commit=False,
+        )
+    if commit:
+        db.commit()
+
+
+def complete_vault_preview_lease(
+    db: Session,
+    *,
+    lease: PipelineCreditStorageLease,
+    actor_user_id: int,
+) -> dict[str, Any]:
+    if lease.service_code != VAULT_PREVIEW_SERVICE_CODE:
+        raise StorageRetentionError("preview_lease_invalid", "This is not a Vault preview hosting lease")
+    if int(lease.owner_user_id) != int(actor_user_id):
+        raise StorageRetentionError("storage_lease_forbidden", "Only the preview creator can complete this upload")
+    if lease.status == "uploaded":
+        return storage_lease_out(lease)
+    if lease.status != "upload_authorized":
+        raise StorageRetentionError("storage_lease_unavailable", "This preview upload permit is no longer active")
+    upload_expires_at = _aware(lease.upload_expires_at)
+    if upload_expires_at is None or upload_expires_at <= _now():
+        lease.status = "upload_expired"
+        lease.last_error = "The temporary preview upload permit expired before completion."
+        lease.updated_at = _now()
+        _refund_vault_preview_commitment(db, lease=lease, reason="upload permit expired", commit=False)
+        db.add(lease)
+        db.commit()
+        raise StorageRetentionError("storage_upload_expired", lease.last_error)
+
+    temporary_path: Path | None = None
+    try:
+        metadata = head_r2_object(object_key=lease.object_key)
+        actual_size = int(metadata.get("content_length") or 0)
+        if actual_size != int(lease.requested_size_bytes):
+            raise StorageRetentionError(
+                "preview_size_mismatch",
+                "The uploaded preview changed after the quote was issued; no preview was published.",
+            )
+        if not _clean(metadata.get("content_type")).startswith("video/"):
+            raise StorageRetentionError(
+                "preview_content_type_mismatch",
+                "The uploaded preview is not a video; no preview was published.",
+            )
+        from app.services.storage_service import download_r2_object
+
+        with tempfile.NamedTemporaryFile(prefix="gsn-vault-preview-", suffix=".video", delete=False) as handle:
+            temporary_path = Path(handle.name)
+        download_r2_object(object_key=lease.object_key, destination=temporary_path)
+        digest = hashlib.sha256(temporary_path.read_bytes()).hexdigest()
+        if digest != _clean(lease.content_sha256).lower():
+            raise StorageRetentionError(
+                "preview_content_mismatch",
+                "The uploaded preview does not match the video that was quoted; no preview was published.",
+            )
+        inspection = inspect_video(temporary_path)
+        duration_seconds = float(inspection.duration_seconds or 0)
+        if duration_seconds <= 0 or duration_seconds > VAULT_PREVIEW_MAX_DURATION_SECONDS + 0.05:
+            raise StorageRetentionError(
+                "preview_duration_exceeded",
+                "Vault previews must be no longer than 180 seconds; no preview was published.",
+            )
+        expected_duration = float(lease.expected_duration_seconds or 0)
+        if expected_duration and abs(duration_seconds - expected_duration) > 0.2:
+            raise StorageRetentionError(
+                "preview_duration_mismatch",
+                "The uploaded preview duration does not match the quoted video.",
+            )
+        lease.actual_size_bytes = actual_size
+        lease.actual_duration_seconds = round(duration_seconds, 3)
+        lease.uploaded_at = _now()
+        lease.expires_at = lease.uploaded_at + timedelta(days=int(lease.retention_days))
+        lease.status = "uploaded"
+        lease.last_error = None
+        lease.updated_at = _now()
+        db.add(lease)
+        db.commit()
+        db.refresh(lease)
+        return storage_lease_out(lease)
+    except StorageRetentionError as exc:
+        try:
+            delete_r2_object(object_key=lease.object_key)
+        except StorageServiceError:
+            lease.status = "deletion_pending"
+        else:
+            lease.status = "rejected"
+        lease.last_error = str(exc)
+        lease.updated_at = _now()
+        _refund_vault_preview_commitment(db, lease=lease, reason=exc.code, commit=False)
+        db.add(lease)
+        db.commit()
+        raise
+    except (StorageServiceError, OSError, ValueError) as exc:
+        try:
+            delete_r2_object(object_key=lease.object_key)
+        except StorageServiceError:
+            lease.status = "deletion_pending"
+        else:
+            lease.status = "rejected"
+        lease.last_error = str(exc)[:500]
+        lease.updated_at = _now()
+        _refund_vault_preview_commitment(db, lease=lease, reason="verification failure", commit=False)
+        db.add(lease)
+        db.commit()
+        raise StorageRetentionError("preview_verification_failed", "The uploaded preview could not be verified") from exc
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
 def storage_lease_download_url(
@@ -368,8 +658,12 @@ def expire_storage_leases(db: Session, *, limit: int = 100) -> dict[str, int]:
             lease.status = "deletion_pending"
             lease.last_error = str(exc)
             lease.updated_at = now
+            if lease.service_code == VAULT_PREVIEW_SERVICE_CODE and lease.uploaded_at is None:
+                _refund_vault_preview_commitment(db, lease=lease, reason="upload permit expired", commit=False)
             pending += 1
             continue
+        if lease.service_code == VAULT_PREVIEW_SERVICE_CODE and lease.uploaded_at is None:
+            _refund_vault_preview_commitment(db, lease=lease, reason="upload permit expired", commit=False)
         lease.status = "upload_expired" if lease.uploaded_at is None else "expired"
         lease.last_error = None
         lease.updated_at = now

@@ -302,6 +302,18 @@ def head_r2_object(*, object_key: str) -> Dict[str, Any]:
     }
 
 
+def download_r2_object(*, object_key: str, destination: Path) -> None:
+    """Download one private object for server-side completion verification."""
+
+    clean_key = _safe_text(object_key).lstrip("/")
+    if not clean_key:
+        raise StorageServiceError("object_key is required for R2 object verification.")
+    try:
+        _r2_client().download_file(_r2_bucket_name(), clean_key, str(destination))
+    except Exception as exc:
+        raise StorageServiceError("The uploaded R2 object could not be read for verification.") from exc
+
+
 def build_public_url(object_key: str) -> str:
     endpoint = r2_endpoint()
     bucket = _r2_bucket_name()

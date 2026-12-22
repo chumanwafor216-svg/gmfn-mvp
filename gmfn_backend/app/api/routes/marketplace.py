@@ -56,6 +56,7 @@ from app.db.models import (
     VaultPrivateOffer,
 )
 from app.db.notification_models import Notification
+from app.db.pipeline_credit_models import PipelineCreditStorageLease
 from app.services.feature_entitlements_service import (
     consume_feature_units,
     get_active_feature_quantity,
@@ -86,9 +87,13 @@ from app.services.marketplace_media_quality_service import (
     is_verified_marketplace_video_url,
 )
 from app.services.storage_service import (
+    StorageServiceError,
+    build_storage_reference,
+    create_presigned_download,
     is_vault_private_media_reference,
     is_vault_private_video_reference,
 )
+from app.services.storage_retention_service import VAULT_PREVIEW_SERVICE_CODE
 from app.services.marketplace_shop_privacy_service import (
     ShopPrivacyDecision,
     ShopPrivacyScope,
@@ -6104,6 +6109,23 @@ def get_public_vault_preview_by_gmfn_id(
                 )
             ):
                 preview_video_url = None
+            if not preview_video_url:
+                active_preview = (
+                    db.query(PipelineCreditStorageLease)
+                    .filter(PipelineCreditStorageLease.service_code == VAULT_PREVIEW_SERVICE_CODE)
+                    .filter(PipelineCreditStorageLease.preview_product_id == int(product.id))
+                    .filter(PipelineCreditStorageLease.status == "uploaded")
+                    .filter(PipelineCreditStorageLease.expires_at > _now_utc())
+                    .order_by(PipelineCreditStorageLease.created_at.desc(), PipelineCreditStorageLease.id.desc())
+                    .first()
+                )
+                if active_preview is not None:
+                    try:
+                        preview_video_url = create_presigned_download(
+                            build_storage_reference(active_preview.object_key)
+                        )
+                    except StorageServiceError:
+                        preview_video_url = None
             public_lessons.append(
                 {
                     "id": int(product.id),

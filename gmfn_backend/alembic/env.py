@@ -92,6 +92,7 @@ def _run_migration_preflight(connection) -> None:
         if expected_head in {
             "20261221_storage_retention_leases",
             "20261222_vault_video_refund_contract",
+            "20261222_vault_preview_hosting",
         }:
             prepare_pipeline_credit_parent_references(
                 migration_role=str(
@@ -99,7 +100,10 @@ def _run_migration_preflight(connection) -> None:
                     or "gsn_migrator"
                 ).strip()
             )
-        if expected_head == "20261222_vault_video_refund_contract":
+        if expected_head in {
+            "20261222_vault_video_refund_contract",
+            "20261222_vault_preview_hosting",
+        }:
             prepare_vault_video_parent_columns()
         script_directory = ScriptDirectory.from_config(config)
         preflight = run_migration_preflight(connection, script_directory)

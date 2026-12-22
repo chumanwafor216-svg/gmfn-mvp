@@ -8404,6 +8404,110 @@ export async function refundVaultVideoBeforeDelivery(payload: {
   );
 }
 
+export type VaultPreviewLease = {
+  lease_id: number;
+  status: string;
+  filename?: string | null;
+  content_type?: string | null;
+  requested_size_bytes?: number | null;
+  actual_size_bytes?: number | null;
+  expected_duration_seconds?: number | null;
+  actual_duration_seconds?: number | null;
+  retention_days?: number | null;
+  quoted_credit_cost?: string | null;
+  upload_url?: string | null;
+  upload_expires_at?: string | null;
+  uploaded_at?: string | null;
+  expires_at?: string | null;
+  preview_product_id?: number | null;
+  auto_renew_enabled?: boolean;
+}
+
+export type VaultPreviewQuote = {
+  quote_key: string;
+  service_code: "vault.preview_hosting";
+  total_credit_cost: string;
+  balance: string;
+  resulting_balance: string;
+  has_sufficient_balance: boolean;
+  expires_at?: string | null;
+  storage_pricing?: Record<string, string> | null;
+}
+
+export async function createVaultPreviewQuote(input: {
+  product_id: number;
+  block_id?: number | null;
+  retention_days: 1 | 7 | 14 | 30 | 365;
+  idempotency_key: string;
+  file: File;
+}): Promise<{ quote: VaultPreviewQuote; validation: Record<string, any> }> {
+  const form = new FormData();
+  form.set("product_id", String(input.product_id));
+  if (input.block_id) form.set("block_id", String(input.block_id));
+  form.set("retention_days", String(input.retention_days));
+  form.set("idempotency_key", input.idempotency_key);
+  form.set("file", input.file, input.file.name || "vault-preview.mp4");
+  return httpMultipart("/marketplace/vault-preview/quotes", form);
+}
+
+export async function spendVaultPreviewQuote(input: {
+  quote_key: string;
+  idempotency_key: string;
+}): Promise<{ spend: { result: VaultPreviewLease } }> {
+  return httpJson(
+    `/marketplace/vault-preview/quotes/${encodeURIComponent(input.quote_key)}/spend`,
+    "POST",
+    { idempotency_key: input.idempotency_key, confirmed: true },
+  );
+}
+
+export async function uploadVaultPreviewToPermit(input: {
+  upload_url: string;
+  file: File;
+  content_type?: string | null;
+}): Promise<void> {
+  const response = await fetchWithTimeout(
+    input.upload_url,
+    {
+      method: "PUT",
+      headers: { "Content-Type": input.content_type || input.file.type || "video/mp4" },
+      body: input.file,
+    },
+    DEFAULT_MULTIPART_TIMEOUT_MS,
+  );
+  if (!response.ok) throw new HttpStatusError(response.status, "Vault preview upload failed");
+}
+
+export async function completeVaultPreviewUpload(leaseId: number): Promise<{ lease: VaultPreviewLease }> {
+  return httpJson(
+    `/marketplace/vault-preview/leases/${encodeURIComponent(String(leaseId))}/complete`,
+    "POST",
+  );
+}
+
+export async function createVaultPreviewRenewalQuote(input: {
+  lease_id: number;
+  idempotency_key: string;
+}): Promise<{ quote: VaultPreviewQuote }> {
+  return httpJson(
+    `/marketplace/vault-preview/leases/${encodeURIComponent(String(input.lease_id))}/renewal-quote`,
+    "POST",
+    { idempotency_key: input.idempotency_key },
+  );
+}
+
+export async function renewVaultPreview(input: {
+  lease_id: number;
+  quote_key: string;
+  idempotency_key: string;
+}): Promise<{ spend: { result: VaultPreviewLease } }> {
+  return httpJson(
+    `/marketplace/vault-preview/leases/${encodeURIComponent(String(input.lease_id))}/renew`,
+    "POST",
+    { quote_key: input.quote_key, idempotency_key: input.idempotency_key, confirmed: true },
+  );
+}
+
 export type ProtectedTradePaymentReference = {
   expected_payment_id: number;
   protected_trade_id: number;
