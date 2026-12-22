@@ -132,12 +132,12 @@ export default function PublicShopPhotoHero({
           <span style={{ display: "grid", gap: 1 }}>
             <strong
               style={{
-                color: "#FFFFFF",
-                fontSize: compact ? "clamp(16px, 5vw, 22px)" : "clamp(22px, 3.2vw, 32px)",
+                color: "#F6D77A",
+                fontSize: compact ? 18 : 24,
                 lineHeight: 1.02,
                 fontWeight: 950,
                 letterSpacing: compact ? -0.35 : -0.6,
-                maxWidth: compact ? 210 : 360,
+                maxWidth: compact ? 90 : 110,
                 display: "-webkit-box",
                 WebkitLineClamp: 2,
                 WebkitBoxOrient: "vertical" as const,
@@ -146,7 +146,7 @@ export default function PublicShopPhotoHero({
                 textShadow: "0 2px 4px rgba(0,0,0,0.82), 0 7px 16px rgba(0,0,0,0.34)",
               }}
             >
-              {shopName}
+              GSN
             </strong>
             <span
               style={{
