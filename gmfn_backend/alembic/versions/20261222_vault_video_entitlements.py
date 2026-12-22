@@ -10,12 +10,23 @@ branch_labels = None
 depends_on = None
 
 
+def _add_column_if_missing(bind, table_name: str, column: sa.Column) -> None:
+    existing_columns = {
+        item["name"] for item in sa.inspect(bind).get_columns(table_name)
+    }
+    if column.name not in existing_columns:
+        op.add_column(table_name, column)
+
+
 def upgrade() -> None:
-    op.add_column(
+    bind = op.get_bind()
+    _add_column_if_missing(
+        bind,
         "marketplace_products",
         sa.Column("full_video_storage_ref", sa.Text(), nullable=True),
     )
-    op.add_column(
+    _add_column_if_missing(
+        bind,
         "marketplace_products",
         sa.Column("pipeline_credit_price", sa.String(length=32), nullable=True),
     )

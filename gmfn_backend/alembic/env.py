@@ -34,6 +34,7 @@ from app.alembic_guest_owner import (
     prepare_vault_discussion_scope,
     prepare_vault_shop_voice_parent_kind,
     prepare_pipeline_credit_parent_references,
+    prepare_vault_video_parent_columns,
     prepare_taxonomy_parent_references,
 )
 
@@ -98,6 +99,8 @@ def _run_migration_preflight(connection) -> None:
                     or "gsn_migrator"
                 ).strip()
             )
+        if expected_head == "20261222_vault_video_refund_contract":
+            prepare_vault_video_parent_columns()
         script_directory = ScriptDirectory.from_config(config)
         preflight = run_migration_preflight(connection, script_directory)
         pending_revisions = pending_migration_revisions(
