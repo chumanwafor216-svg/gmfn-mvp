@@ -104,7 +104,21 @@ def postgres_engine():
         )
         # Keep the historical downgrade boundary, but restore the current
         # application head before exercising the current service models.
-        command.upgrade(_config(connection), MIGRATION_HEAD)
+        previous_database_url = os.environ.get("DATABASE_URL")
+        previous_application_role = os.environ.get("GSN_APPLICATION_DATABASE_ROLE")
+        os.environ["DATABASE_URL"] = POSTGRES_URL
+        os.environ["GSN_APPLICATION_DATABASE_ROLE"] = str(parsed.username or "").strip()
+        try:
+            command.upgrade(_config(connection), MIGRATION_HEAD)
+        finally:
+            if previous_database_url is None:
+                os.environ.pop("DATABASE_URL", None)
+            else:
+                os.environ["DATABASE_URL"] = previous_database_url
+            if previous_application_role is None:
+                os.environ.pop("GSN_APPLICATION_DATABASE_ROLE", None)
+            else:
+                os.environ["GSN_APPLICATION_DATABASE_ROLE"] = previous_application_role
     return engine
 
 
