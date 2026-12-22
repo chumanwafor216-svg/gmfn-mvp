@@ -11673,44 +11673,6 @@ export default function ShopGalleryPage() {
                   ) : null}
                 />
               ) : null}
-              <div
-                style={{
-                  display: signedInOwnsShop ? "grid" : "none",
-                  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-                  gap: isCompact ? 6 : 8,
-                  marginTop: isCompact ? 10 : 14,
-                }}
-              >
-                {([
-                  ["trust-shield", "Secure"],
-                  ["records-folder", "Organised"],
-                  ["qr-record", "Traceable"],
-                ] as Array<[Gsn3DIconKey, string]>).map(([icon, label]) => (
-                  <div
-                    key={label}
-                    style={{
-                      minWidth: 0,
-                      minHeight: isCompact ? 68 : 78,
-                      display: "grid",
-                      justifyItems: "center",
-                      alignContent: "center",
-                      gap: 3,
-                      padding: isCompact ? "6px 4px" : "8px 6px",
-                      borderRadius: isCompact ? 13 : 16,
-                      background: "linear-gradient(180deg, #FFFFFF 0%, #F2F6FC 100%)",
-                      border: "1px solid rgba(13,95,168,0.10)",
-                      boxShadow: "0 8px 16px rgba(8,38,67,0.10), inset 0 1px 0 rgba(255,255,255,0.94)",
-                      color: "#07172C",
-                      fontSize: isCompact ? 10 : 12,
-                      fontWeight: 900,
-                      textAlign: "center",
-                    }}
-                  >
-                    <GsnRealisticIcon name={icon} size={isCompact ? 24 : 30} decorative />
-                    <span>{label}</span>
-                  </div>
-                ))}
-              </div>
               </div>
             </div>
           </section>

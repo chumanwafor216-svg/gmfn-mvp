@@ -10739,6 +10739,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Follow-up visual completion: empty categories now use five lightweight, category-specific SVG illustrations under `frontend/src/assets/vault/`; a real creator cover still takes priority when available.
 - Follow-up validation: frontend production build passed (`406` modules transformed); no backend, production configuration, live charge, push, or deployment changed.
 
+### 2026-12-22 - Remove Vault owner assurance badges
+
+- Removed the owner-only `Secure`, `Organised`, and `Traceable` badge strip from `frontend/src/pages/ShopGalleryPage.tsx` because it was decorative and not backed by separate customer-verifiable actions.
+- Validation: frontend production build passed (`406` modules transformed); no backend, payment, or production configuration changed.
+
 ### 2026-12-22 - Vault creator copy and feedback simplification
 
 - Simplified the creator lesson wizard to short action labels: `Category`, `Preview hosting`, `Upload lesson video`, `Title`, `Description`, and `Full lesson price (private sale)`.
