@@ -10596,3 +10596,8 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Pre-delivery `bought_by_mistake` refunds restore the exact Pipeline Credits once. Change-of-mind refunds are rejected after delivery starts; content faults remain eligible for the existing support/admin fault-refund path. Private creator-customer negotiation remains separate and is not bank verification.
 - Release integration repaired the migration lineage to current `main`, preserved current media/pilot contracts, and added the protected R2 reference, metadata verification, and signed-download helpers required by the Vault delivery route.
 - Validation passed: affected backend suites (`53 passed`), Vault migration head `20261222_vault_video_refund_contract`, Python compilation, frontend production build (`375 modules`), repository preflight, and staged diff checks. Production migration, Render deployment, live R2 upload, and physical-device acceptance remain separate evidence stages.
+## 2026-12-22 - Vault release deployment correction
+
+- Release commit `b1d1cf1ad2b1a63cf4b06817eeccf6c321726272` was promoted to `main` and frontend deployment/public-shell verification passed.
+- The API Render deploy `dep-dcl2ojrtqb8s73cttcjg` failed in `pre_deploy` because the deployment contract still expected `20261221_storage_retention_leases` after the Vault refund migration made `20261222_vault_video_refund_contract` the sole Alembic head.
+- Updated the Render/workflow migration-head contract, migration preflight preparation, and related tests. The failed deployment was not retried yet; validation and a new exact-SHA deployment approval remain required.

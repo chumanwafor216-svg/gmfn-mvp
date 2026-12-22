@@ -67,7 +67,7 @@ jobs:
       POSTGRES_ADMIN_TEST_DATABASE_URL: postgresql://gmfn_test:gmfn_test_only@127.0.0.1:5432/gsn_rpi_role_rehearsal_ci?sslmode=require
       SPOTLIGHT_POSTGRES_TEST_DATABASE_URL: postgresql+psycopg://gsn_migrator:gsn_migrator_test_only@127.0.0.1:5432/gmfn_disposable_test?sslmode=require
       GSN_APPLICATION_DATABASE_ROLE: gsn_migrator
-      GSN_MIGRATION_EXPECTED_HEAD: 20261221_storage_retention_leases
+      GSN_MIGRATION_EXPECTED_HEAD: 20261222_vault_video_refund_contract
       GSN_ALLOW_DESTRUCTIVE_DISPOSABLE_DB_TESTS: "1"
 
     steps:

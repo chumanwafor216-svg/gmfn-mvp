@@ -15,7 +15,7 @@ PREVIOUS_REVISION = "20261030_market_dir_scale"
 HEAD_REVISION = "20261212_message_response_reactions"
 CURRENT_HEAD_REVISION = os.getenv(
     "GSN_MIGRATION_EXPECTED_HEAD",
-    "20261221_storage_retention_leases",
+    "20261222_vault_video_refund_contract",
 )
 
 
