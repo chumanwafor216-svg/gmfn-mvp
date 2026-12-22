@@ -1965,20 +1965,28 @@ export default function VaultControlPage() {
     try {
       let nextImageUrl = firstTruthy(imageUrlInput) || null;
       let nextVideoUrl = firstTruthy(videoUrlInput) || null;
+      let uploadedImagePreviewUrl = "";
 
       if (selectedImageFile) {
         const uploadRes = await uploadMarketplaceImageFile(
           selectedImageFile,
           Number(shop.clan_id || selectedClanId || 0) || null,
-          "marketplace"
+          "vault"
         );
         nextImageUrl = firstTruthy(
+          uploadRes?.storage_ref,
           uploadRes?.image_url,
           uploadRes?.url,
           uploadRes?.file_url,
           uploadRes?.path,
           uploadRes?.item?.image_url,
           uploadRes?.data?.image_url
+        );
+        uploadedImagePreviewUrl = firstTruthy(
+          uploadRes?.url,
+          uploadRes?.image_url,
+          uploadRes?.file_url,
+          uploadRes?.path
         );
         if (!nextImageUrl) {
           throw new Error("Poster upload completed but no usable poster link was returned.");
@@ -2027,7 +2035,12 @@ export default function VaultControlPage() {
         setEditingProductId(savedId);
       }
       setImageUrlInput(nextImageUrl || "");
-      setImagePreviewUrl(nextImageUrl || "");
+      setImagePreviewUrl(
+        firstTruthy(
+          uploadedImagePreviewUrl,
+          imagePreviewUrl
+        )
+      );
       setSelectedImageFile(null);
       await loadPage();
       if (!mountedRef.current) return;

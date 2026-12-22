@@ -696,10 +696,19 @@ async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
   }
 }
 
-async function uploadMarketplaceImageFile(file: File, clanId?: number | null): Promise<string> {
-  const data = await uploadMarketplaceImageFileApi(file, clanId ?? null);
+async function uploadMarketplaceImageFile(
+  file: File,
+  clanId?: number | null,
+  deliveryProfile: "marketplace" | "spotlight" | "vault" = "marketplace"
+): Promise<string> {
+  const data = await uploadMarketplaceImageFileApi(
+    file,
+    clanId ?? null,
+    deliveryProfile
+  );
   const url =
     firstTruthy(
+      deliveryProfile === "vault" ? data?.storage_ref : null,
       data?.image_url,
       data?.public_url,
       data?.url,
@@ -722,16 +731,22 @@ async function uploadMarketplaceImageFile(file: File, clanId?: number | null): P
 async function uploadMarketplaceImagePreparation(
   file: File,
   originalFile: File | null,
-  clanId?: number | null
+  clanId?: number | null,
+  deliveryProfile: "marketplace" | "spotlight" | "vault" = "marketplace"
 ): Promise<{ url: string; originalUrl: string }> {
   const data = await uploadMarketplaceImageFileApi(
     file,
     clanId ?? null,
-    "marketplace",
+    deliveryProfile,
     originalFile
   );
-  const url = firstTruthy(data?.enhanced_url, data?.url, data?.public_url);
-  const originalUrl = firstTruthy(data?.original_url);
+  const url = firstTruthy(
+    deliveryProfile === "vault" ? data?.storage_ref : null,
+    data?.enhanced_url,
+    data?.url,
+    data?.public_url
+  );
+  const originalUrl = deliveryProfile === "vault" ? "" : firstTruthy(data?.original_url);
   if (!url) {
     throw new Error("We could not prepare an enhanced image for this shop item.");
   }
@@ -2757,7 +2772,9 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
       if (productSelectedFile) {
         const prepared = await uploadMarketplaceImagePreparation(
           productSelectedFile,
-          productOriginalFile
+          productOriginalFile,
+          Number(activeShop?.clan_id || selectedClanId || 0) || null,
+          targetVisibility === "vault_private" ? "vault" : "marketplace"
         );
         nextImageUrl = prepared.url;
         nextEnhancedImageUrl = prepared.url;
@@ -2800,7 +2817,11 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
           try {
             const cover = await createShopGalleryCoverFromVideo(productSelectedVideoFile);
             if (!mountedRef.current) return;
-            nextImageUrl = await uploadMarketplaceImageFile(cover.file);
+            nextImageUrl = await uploadMarketplaceImageFile(
+              cover.file,
+              Number(activeShop?.clan_id || selectedClanId || 0) || null,
+              targetVisibility === "vault_private" ? "vault" : "marketplace"
+            );
             if (!mountedRef.current) return;
             showProductFormNotice("info", cover.message);
           } catch {

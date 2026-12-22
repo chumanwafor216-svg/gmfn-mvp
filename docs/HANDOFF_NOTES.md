@@ -10771,3 +10771,12 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Updated the fallback file picker in `frontend/src/components/VaultPreviewHostingPanel.tsx` to use the same `Choose a video` wording and explain that it accepts an existing phone/computer video.
 - Verification passed: TypeScript build, Vite production bundle (`406` modules transformed), `audit:private-vault-visual-language`, `audit:shop-gallery-button-inventory`, `git diff --check`, and repository engineering preflight. The older `audit:vault-control-button-inventory` baseline remains stale against the current Vault screen and was not treated as a passing result.
 - No commit, push, Render deployment, live charge, or production configuration change was made.
+
+## 2026-12-22 - Route Vault lesson posters through protected cover storage
+
+- Fixed the Vault creator editor so an attached lesson poster uses the existing `delivery_profile="vault"` image-upload contract instead of the public marketplace image profile.
+- Applied the same profile selection to the older `ShopAssetsPage` Vault-lesson entry point, including its generated video-cover fallback; ordinary Products & Services uploads continue using the marketplace profile.
+- The editor now persists the returned opaque `storage_ref` as the lesson cover, which satisfies the backend protected-cover validation. It no longer treats a protected `r2://` reference as a browser image URL after save; the selected local preview remains visible until the authorized Vault payload supplies a signed URL.
+- The backend protection rule remains unchanged: Vault lesson covers must remain in protected Vault storage, and the existing authorized Vault access service signs covers for permitted viewers.
+- Verification passed: TypeScript build, Vite production bundle (`406` modules transformed), `audit:private-vault-visual-language`, `audit:shop-gallery-button-inventory`, `git diff --check`, and repository engineering preflight.
+- This correction is local and uncommitted. The previously deployed Render commit `93bcc3342642b7fe992a420f23b241e30dc35aa6` does not contain this fix; no new deployment or live charging was performed.
