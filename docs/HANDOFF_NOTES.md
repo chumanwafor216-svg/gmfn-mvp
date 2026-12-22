@@ -10728,6 +10728,14 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - If a phone cannot inspect the file locally, the editor states that GSN will verify the original length securely before quote calculation. The existing 10-minute first-release source limit remains unchanged.
 - Validation: frontend production build passed (`401` modules transformed); `git diff --check` passed.
 
+### 2026-12-22 - Vault visitor categories and live streams
+
+- Reworked `frontend/src/components/PublicVaultVisitorSurface.tsx` so the customer-facing Vault has five explicit recorded-video topics: Production, Technical Services, Teaching & Education, Business, and Skill Acquisition.
+- Each topic uses the published lesson for its slot when available, otherwise it shows an honest placeholder and buyer-focused expectation. Selecting a topic hides the five-card overview and opens only that topic's detail view; the free preview remains playable when published.
+- Renamed and clarified the separate live card as `LIVE STREAMS`, with `LIVE NOW`, `UPCOMING`, or `COMING SOON` state, scheduled date/countdown, notification, invitation, and existing join-link behavior.
+- Public copy no longer exposes creator hosting Pipeline Credits as a buyer lesson price. Full lesson access remains a direct creator-to-buyer arrangement, with no GSN commission or automatic buyer debit added.
+- Validation: frontend production build passed (`401` modules transformed); `git diff --check` passed. No backend, production configuration, live charge, push, or deployment changed.
+
 ### 2026-12-22 - Vault creator copy and feedback simplification
 
 - Simplified the creator lesson wizard to short action labels: `Category`, `Preview hosting`, `Upload lesson video`, `Title`, `Description`, and `Full lesson price (private sale)`.

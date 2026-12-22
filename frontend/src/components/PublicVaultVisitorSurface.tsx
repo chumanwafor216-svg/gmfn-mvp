@@ -25,6 +25,65 @@ export type PublicVaultVisitorSession = {
   teaser_video_url?: string | null;
 };
 
+type VaultVisitorCategoryKey =
+  | "production"
+  | "technical-services"
+  | "teaching-education"
+  | "business"
+  | "skill-acquisition";
+
+type VaultVisitorCategory = {
+  key: VaultVisitorCategoryKey;
+  label: string;
+  shortLabel: string;
+  benefit: string;
+  expectation: string;
+  accent: string;
+};
+
+const VAULT_VISITOR_CATEGORIES: VaultVisitorCategory[] = [
+  {
+    key: "production",
+    label: "Production",
+    shortLabel: "Make and package",
+    benefit: "See useful products made step by step.",
+    expectation: "Practical demonstrations that help you understand the process before you decide whether the full lesson is right for you.",
+    accent: "#5A35A5",
+  },
+  {
+    key: "technical-services",
+    label: "Technical Services",
+    shortLabel: "Solve practical problems",
+    benefit: "Learn how skilled services are carried out.",
+    expectation: "Clear demonstrations of tools, decisions and techniques you can follow at your own pace.",
+    accent: "#0B4EA2",
+  },
+  {
+    key: "teaching-education",
+    label: "Teaching & Education",
+    shortLabel: "Understand the subject",
+    benefit: "Build knowledge through guided teaching.",
+    expectation: "Lessons designed to explain the subject clearly, with a short preview before full access is arranged.",
+    accent: "#D28B00",
+  },
+  {
+    key: "business",
+    label: "Business",
+    shortLabel: "Grow a useful venture",
+    benefit: "Learn practical ways to plan, sell and improve.",
+    expectation: "Real-world guidance that connects ideas to decisions you can use in your own work.",
+    accent: "#148A50",
+  },
+  {
+    key: "skill-acquisition",
+    label: "Skill Acquisition",
+    shortLabel: "Learn by doing",
+    benefit: "Develop a skill with real mentoring.",
+    expectation: "Step-by-step practice, examples and creator guidance to help you move from watching to doing.",
+    accent: "#1B5E9E",
+  },
+];
+
 type PublicVaultVisitorSurfaceProps = {
   isCompact: boolean;
   lessons: PublicVaultVisitorLesson[];
@@ -58,14 +117,13 @@ function lessonDuration(seconds?: number | null): string {
   return `${minutes} min`;
 }
 
-function lessonPrice(lesson: PublicVaultVisitorLesson): string {
+function lessonBuyerPrice(lesson: PublicVaultVisitorLesson): string {
   const price = String(lesson.price || "").trim();
   const currency = String(lesson.currency || "").trim().toUpperCase();
-  if (!price) return "Pipeline Credit price to be confirmed";
-  if (currency === "PC" || currency === "PIPELINE_CREDIT" || currency === "PIPELINE CREDITS") {
-    return `${price} Pipeline Credits`;
+  if (price && currency && !["PC", "PIPELINE_CREDIT", "PIPELINE CREDITS"].includes(currency)) {
+    return `Creator price: ${currency} ${price}`;
   }
-  return `${currency || "Creator"} price: ${price}`;
+  return "Full lesson arranged directly with the creator";
 }
 
 export default function PublicVaultVisitorSurface({
@@ -79,7 +137,7 @@ export default function PublicVaultVisitorSurface({
   onNotify,
   onRequestAccess,
 }: PublicVaultVisitorSurfaceProps) {
-  const [expandedLessonId, setExpandedLessonId] = useState<number | null>(null);
+  const [selectedCategoryKey, setSelectedCategoryKey] = useState<VaultVisitorCategoryKey | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const liveStatus = String(upcomingSession?.status || "").toLowerCase();
   const isLive = liveStatus === "live" || liveStatus === "in_progress" || liveStatus === "started";
@@ -99,43 +157,48 @@ export default function PublicVaultVisitorSurface({
     () => lessons.slice().sort((left, right) => Number(left.slot_number || 0) - Number(right.slot_number || 0)),
     [lessons],
   );
+  const selectedCategory = selectedCategoryKey
+    ? VAULT_VISITOR_CATEGORIES.find((category) => category.key === selectedCategoryKey) || null
+    : null;
+  const selectedCategoryIndex = selectedCategory
+    ? VAULT_VISITOR_CATEGORIES.findIndex((category) => category.key === selectedCategory.key)
+    : -1;
+  const selectedLesson = selectedCategoryIndex >= 0
+    ? sortedLessons.find((lesson) => Number(lesson.slot_number) === selectedCategoryIndex + 1) || null
+    : null;
+  const liveLabel = isLive ? "LIVE NOW" : upcomingSession ? "UPCOMING" : "COMING SOON";
 
   return (
     <div data-vault-visitor-surface="true" style={{ display: "grid", gap: isCompact ? 12 : 16, marginTop: isCompact ? 10 : 16 }}>
       <div style={{ color: "#123B63", fontSize: isCompact ? 12 : 15, fontWeight: 950 }}>
-        GSN Vault · demonstrations, live teaching and recorded mentoring
+        Learn something useful, at your pace
       </div>
       <div style={{ display: "grid", gridTemplateColumns: isCompact ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))", gap: isCompact ? 12 : 16 }}>
-        <section aria-label="Live streaming" data-vault-live-stream="true" style={{ order: 2, display: "grid", gap: 9, padding: isCompact ? 10 : 14, borderRadius: 18, background: "linear-gradient(180deg, #FFF8F5 0%, #FFF1ED 100%)", border: "1px solid rgba(219,77,52,0.16)" }}>
+        <section aria-label="Live streams" data-vault-live-stream="true" style={{ order: 2, display: "grid", gap: 9, padding: isCompact ? 10 : 14, borderRadius: 18, background: "linear-gradient(180deg, #FFF8F5 0%, #FFF1ED 100%)", border: "1px solid rgba(219,77,52,0.16)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
-            <span style={{ color: "#B12D1F", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>LIVE STREAMING</span>
-            <span style={{ color: isLive ? "#B12D1F" : "#7A5B25", fontSize: isCompact ? 10 : 11, fontWeight: 900 }}>{isLive ? "LIVE NOW" : countdown}</span>
+            <span style={{ color: "#B12D1F", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>LIVE STREAMS</span>
+            <span style={{ color: isLive ? "#B12D1F" : "#7A5B25", fontSize: isCompact ? 10 : 11, fontWeight: 900 }}>{liveLabel}</span>
           </div>
           {upcomingSession?.teaser_video_url ? (
             <video src={upcomingSession.teaser_video_url} controls preload="metadata" playsInline style={{ width: "100%", height: isCompact ? 150 : 210, objectFit: "cover", borderRadius: 14, background: "#07172C" }} />
           ) : (
-            <img src={posterUrl} alt={upcomingSession?.title ? `Live stream: ${upcomingSession.title}` : "Live stream demonstration placeholder"} style={{ width: "100%", height: isCompact ? 150 : 210, objectFit: "cover", borderRadius: 14, display: "block" }} />
+            <img src={posterUrl} alt={upcomingSession?.title ? `Live stream: ${upcomingSession.title}` : "Live stream placeholder"} style={{ width: "100%", height: isCompact ? 150 : 210, objectFit: "cover", borderRadius: 14, display: "block" }} />
           )}
           <div style={{ color: "#07172C", fontSize: isCompact ? 16 : 20, lineHeight: 1.15, fontWeight: 950 }}>
-            {upcomingSession?.title || "The owner is preparing a live demonstration"}
+            {upcomingSession?.title || "Join live demonstrations when they happen"}
           </div>
           <div style={{ color: "#587087", fontSize: isCompact ? 11 : 12, lineHeight: 1.4 }}>
-            {upcomingSession?.purpose || "A live production, service, teaching or business demonstration will appear here when published."}
+            {upcomingSession?.purpose || "Watch practical teaching, demonstrations and Q&A in real time when a session is published."}
           </div>
           <div style={{ padding: 9, borderRadius: 12, background: "rgba(255,255,255,0.72)", color: "#7A5B25", fontSize: isCompact ? 11 : 12, fontWeight: 900 }}>
-            {upcomingSession?.scheduled_at ? new Date(upcomingSession.scheduled_at).toLocaleString() : "The owner is setting up this live stream."}
+            {upcomingSession?.scheduled_at ? `${new Date(upcomingSession.scheduled_at).toLocaleString()} · ${countdown}` : "Upcoming dates will appear here."}
           </div>
           {upcomingSession?.join_url ? (
-            <a
-              href={upcomingSession.join_url}
-              target="_blank"
-              rel="noreferrer"
-              style={{ color: "#0B4EA2", fontSize: isCompact ? 11 : 12, fontWeight: 900, textDecoration: "underline" }}
-            >
+            <a href={upcomingSession.join_url} target="_blank" rel="noreferrer" style={{ color: "#0B4EA2", fontSize: isCompact ? 11 : 12, fontWeight: 900, textDecoration: "underline" }}>
               Open live-stream link
             </a>
           ) : (
-            <div style={{ color: "#7A5B25", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>The live-stream link will appear when the owner publishes it.</div>
+            <div style={{ color: "#7A5B25", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>The live-stream link will appear when the creator publishes it.</div>
           )}
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 8 }}>
             <PrimaryButton type="button" onClick={onNotify} disabled={notifyDisabled} minWidth={0} fullWidth stableHeight={isCompact ? 42 : 46} debugId="shop-gallery.vault.visitor.notify-live">
@@ -145,40 +208,54 @@ export default function PublicVaultVisitorSurface({
               Request invitation
             </SecondaryButton>
           </div>
-          <div style={{ color: "#7A5B25", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>The creator arranges invitations and any full lesson or session sale directly; GSN does not take a sales commission.</div>
+          <div style={{ color: "#7A5B25", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>Get notified when a session is scheduled. Invitations and any session arrangement stay directly with the creator.</div>
         </section>
 
         <section aria-label="Recorded videos" data-vault-recorded-lessons="true" style={{ order: 1, display: "grid", gap: 9, padding: isCompact ? 10 : 14, borderRadius: 18, background: "linear-gradient(180deg, #F4FAFF 0%, #EAF3FF 100%)", border: "1px solid rgba(13,95,168,0.16)" }}>
           <div style={{ color: "#0B4EA2", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>RECORDED VIDEOS</div>
-          <div style={{ color: "#07172C", fontSize: isCompact ? 16 : 20, lineHeight: 1.15, fontWeight: 950 }}>Learn at your own pace</div>
-          <div style={{ color: "#587087", fontSize: isCompact ? 11 : 12, lineHeight: 1.4 }}>Preview each mentoring topic, then request the full lesson through the configured access route.</div>
-          {sortedLessons.length ? sortedLessons.map((lesson) => {
-            const expanded = expandedLessonId === lesson.id;
-            return (
-              <article key={lesson.id} style={{ display: "grid", gap: 7, padding: 9, borderRadius: 13, background: "rgba(255,255,255,0.8)", border: "1px solid rgba(13,95,168,0.12)" }}>
-                <button type="button" onClick={() => setExpandedLessonId(expanded ? null : lesson.id)} aria-expanded={expanded} style={{ display: "grid", gridTemplateColumns: lesson.cover_url ? "52px minmax(0, 1fr) auto" : "minmax(0, 1fr) auto", gap: 8, alignItems: "center", border: 0, padding: 0, background: "transparent", color: "inherit", textAlign: "left", cursor: "pointer", font: "inherit" }}>
-                  {lesson.cover_url ? <img src={lesson.cover_url} alt="" style={{ width: 52, height: 42, objectFit: "cover", borderRadius: 9 }} /> : null}
-                  <span style={{ minWidth: 0 }}>
-                    <strong style={{ display: "block", color: "#07172C", fontSize: isCompact ? 11 : 13 }}>{lesson.title || `Video ${lesson.slot_number}`}</strong>
-                    <span style={{ display: "block", marginTop: 2, color: "#587087", fontSize: isCompact ? 10 : 11 }}>{lessonDuration(lesson.duration_seconds)} · {lessonPrice(lesson)}</span>
-                  </span>
-                  <span aria-hidden="true" style={{ color: "#0B4EA2", fontSize: 18 }}>{expanded ? "−" : "+"}</span>
-                </button>
-                {expanded ? (
-                  <div style={{ display: "grid", gap: 7, paddingTop: 7, borderTop: "1px solid rgba(13,95,168,0.12)" }}>
-                    {lesson.preview_video_url ? <video src={lesson.preview_video_url} controls preload="metadata" playsInline style={{ width: "100%", maxHeight: 170, borderRadius: 10, background: "#07172C" }} /> : null}
-                    <div style={{ color: "#24415C", fontSize: isCompact ? 10.5 : 12, lineHeight: 1.4 }}>{lesson.description || "The content creator has not added the lesson summary yet."}</div>
-                    <div style={{ color: "#7A5B25", fontSize: isCompact ? 10.5 : 11, fontWeight: 900 }}>{lessonPrice(lesson)}</div>
-                    <SubtleButton type="button" onClick={onRequestAccess} minWidth={0} fullWidth stableHeight={isCompact ? 40 : 44} debugId={`shop-gallery.vault.visitor.lesson.${lesson.id}.request-access`}>Request full lesson access</SubtleButton>
-                    <div style={{ color: "#587087", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>After authorised access, the existing Vault flow can provide questions, comments, ratings and likes for this lesson.</div>
-                  </div>
-                ) : null}
-              </article>
-            );
-          }) : <div style={{ padding: 12, borderRadius: 12, background: "rgba(255,255,255,0.72)", color: "#587087", fontSize: isCompact ? 11 : 12 }}>The owner has not published recorded lessons yet.</div>}
+          <div style={{ color: "#07172C", fontSize: isCompact ? 16 : 20, lineHeight: 1.15, fontWeight: 950 }}>{selectedCategory ? selectedCategory.label : "Choose a topic that helps you"}</div>
+          <div style={{ color: "#587087", fontSize: isCompact ? 11 : 12, lineHeight: 1.4 }}>{selectedCategory ? selectedCategory.benefit : "Browse five practical learning areas. Open one to see what you can expect."}</div>
+          {!selectedCategory ? (
+            <div data-vault-recorded-category-grid="true" style={{ display: "grid", gridTemplateColumns: isCompact ? "repeat(2, minmax(0, 1fr))" : "repeat(5, minmax(0, 1fr))", gap: 8 }}>
+              {VAULT_VISITOR_CATEGORIES.map((category, categoryIndex) => {
+                const lesson = sortedLessons.find((item) => Number(item.slot_number) === categoryIndex + 1);
+                return (
+                  <button key={category.key} type="button" onClick={() => setSelectedCategoryKey(category.key)} data-vault-category={category.key} style={{ display: "grid", gap: 6, minWidth: 0, padding: 0, overflow: "hidden", border: "1px solid rgba(13,95,168,0.14)", borderRadius: 14, background: "rgba(255,255,255,0.84)", color: "inherit", textAlign: "left", cursor: "pointer", font: "inherit" }}>
+                    <div style={{ position: "relative", height: isCompact ? 74 : 98, background: `linear-gradient(135deg, ${category.accent}, #07172C)` }}>
+                      <img src={lesson?.cover_url || placeholderImage} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: lesson?.cover_url ? 1 : 0.76 }} />
+                      <span style={{ position: "absolute", left: 7, bottom: 7, padding: "3px 6px", borderRadius: 999, background: "rgba(7,23,44,0.78)", color: "#FFFFFF", fontSize: isCompact ? 8.5 : 10, fontWeight: 950 }}>{lesson ? "LESSON AVAILABLE" : "COMING SOON"}</span>
+                    </div>
+                    <span style={{ display: "grid", gap: 2, padding: "0 8px 9px" }}>
+                      <strong style={{ color: "#07172C", fontSize: isCompact ? 10.5 : 12 }}>{category.label}</strong>
+                      <span style={{ color: "#587087", fontSize: isCompact ? 9.5 : 10.5, lineHeight: 1.25 }}>{lesson ? lesson.title : category.shortLabel}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <article data-vault-category-detail={selectedCategory.key} style={{ display: "grid", gap: 9, padding: 10, borderRadius: 14, background: "rgba(255,255,255,0.86)", border: `1px solid ${selectedCategory.accent}33` }}>
+              <button type="button" onClick={() => setSelectedCategoryKey(null)} style={{ justifySelf: "start", border: 0, padding: 0, background: "transparent", color: "#0B4EA2", font: "inherit", fontSize: isCompact ? 10.5 : 12, fontWeight: 950, cursor: "pointer" }}>
+                Back to all five topics
+              </button>
+              {selectedLesson?.preview_video_url ? (
+                <video src={selectedLesson.preview_video_url} controls preload="metadata" playsInline style={{ width: "100%", maxHeight: 210, borderRadius: 11, background: "#07172C" }} />
+              ) : (
+                <img src={selectedLesson?.cover_url || placeholderImage} alt={`${selectedCategory.label} preview`} style={{ width: "100%", height: isCompact ? 150 : 210, objectFit: "cover", borderRadius: 11, background: selectedCategory.accent }} />
+              )}
+              <div style={{ color: "#07172C", fontSize: isCompact ? 15 : 19, lineHeight: 1.15, fontWeight: 950 }}>{selectedLesson?.title || `${selectedCategory.label} lessons are coming soon`}</div>
+              <div style={{ color: "#24415C", fontSize: isCompact ? 10.5 : 12, lineHeight: 1.45 }}>{selectedLesson?.description || selectedCategory.expectation}</div>
+              <div style={{ display: "grid", gap: 4, padding: 9, borderRadius: 11, background: "#F4FAFF", color: "#587087", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>
+                <strong style={{ color: "#123B63" }}>What you can expect</strong>
+                <span>{selectedLesson ? "Watch the free preview first. Full lesson access is arranged directly with the creator." : selectedCategory.expectation}</span>
+                {selectedLesson ? <span>{lessonDuration(selectedLesson.duration_seconds)} · {lessonBuyerPrice(selectedLesson)}</span> : null}
+              </div>
+              {selectedLesson ? <SubtleButton type="button" onClick={onRequestAccess} minWidth={0} fullWidth stableHeight={isCompact ? 40 : 44} debugId={`shop-gallery.vault.visitor.lesson.${selectedLesson.id}.request-access`}>Ask about the full lesson</SubtleButton> : <div style={{ padding: 9, borderRadius: 11, background: "#FFF8E8", color: "#7A5B25", fontSize: isCompact ? 10 : 11, fontWeight: 900 }}>This topic will show a free preview when a creator publishes a lesson here.</div>}
+            </article>
+          )}
         </section>
       </div>
-      {voiceNote ? <section aria-label="Creator voice note" data-vault-creator-voice="true" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 10, alignItems: "center", padding: isCompact ? 10 : 12, borderRadius: 16, background: "#FFFFFF", border: "1px solid rgba(13,95,168,0.14)" }}><div><div style={{ color: "#123B63", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>Message from the creator</div><div style={{ marginTop: 3, color: "#587087", fontSize: isCompact ? 10 : 11 }}>Listen to the owner’s latest public voice note.</div></div>{voiceNote}</section> : null}
+      {voiceNote ? <section aria-label="Creator voice note" data-vault-creator-voice="true" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 10, alignItems: "center", padding: isCompact ? 10 : 12, borderRadius: 16, background: "#FFFFFF", border: "1px solid rgba(13,95,168,0.14)" }}><div><div style={{ color: "#123B63", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>Message from the creator</div><div style={{ marginTop: 3, color: "#587087", fontSize: isCompact ? 10 : 11 }}>Listen to the owner's latest public voice note.</div></div>{voiceNote}</section> : null}
     </div>
   );
 }
