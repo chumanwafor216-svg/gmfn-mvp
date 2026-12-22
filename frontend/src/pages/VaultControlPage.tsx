@@ -976,7 +976,7 @@ export default function VaultControlPage() {
   const [videoSound, setVideoSound] = useState<MarketplaceVideoSoundOptions | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState("");
   const [videoPreviewUrl, setVideoPreviewUrl] = useState("");
-  const [videoDurationSeconds, setVideoDurationSeconds] = useState<number | null>(null);
+  const [originalVideoDurationSeconds, setOriginalVideoDurationSeconds] = useState<number | null>(null);
   const [preparingImage, setPreparingImage] = useState(false);
   const [preparingVideo, setPreparingVideo] = useState(false);
   const [savingProduct, setSavingProduct] = useState(false);
@@ -1599,7 +1599,7 @@ export default function VaultControlPage() {
     setSelectedImageFile(null);
     setSelectedVideoFile(null);
     setVideoSound(null);
-    setVideoDurationSeconds(null);
+    setOriginalVideoDurationSeconds(null);
     setImagePreviewUrl("");
     setVideoPreviewUrl("");
     setVaultRetentionDays(7);
@@ -1641,7 +1641,6 @@ export default function VaultControlPage() {
     setSelectedImageFile(null);
     setSelectedVideoFile(null);
     setVideoSound(null);
-    setVideoDurationSeconds(null);
     setFormNotice(null);
     setVaultWizardStep(1);
     setEditorOpen(true);
@@ -1721,7 +1720,7 @@ export default function VaultControlPage() {
     if (!file) {
       setSelectedVideoFile(null);
       setVideoPreviewUrl(firstTruthy(videoUrlInput));
-      setVideoDurationSeconds(null);
+      setOriginalVideoDurationSeconds(null);
       return;
     }
     try {
@@ -1733,7 +1732,7 @@ export default function VaultControlPage() {
       });
       if (videoPrepJobRef.current !== job) return;
       setSelectedVideoFile(prepared.file);
-      setVideoDurationSeconds(prepared.durationSeconds ?? null);
+      setOriginalVideoDurationSeconds(prepared.sourceDurationSeconds ?? prepared.durationSeconds ?? null);
       setVideoPreviewUrl(URL.createObjectURL(prepared.file));
       setFormNotice({
         tone: "info",
@@ -1742,7 +1741,7 @@ export default function VaultControlPage() {
     } catch (err: any) {
       if (videoPrepJobRef.current !== job) return;
       setSelectedVideoFile(null);
-      setVideoDurationSeconds(null);
+      setOriginalVideoDurationSeconds(null);
       setFormNotice({
         tone: "error",
         text: safeStr(err?.message) || "This video could not be prepared for Vault.",
@@ -3119,7 +3118,8 @@ export default function VaultControlPage() {
                 {selectedVideoFile ? (
                   <>
                   <div style={{ ...brandHelperText(), fontSize: 12 }}>
-                    Full video length: <strong>{formatVideoDuration(videoDurationSeconds)}</strong>. The free preview is selected separately and cannot exceed 3 minutes.
+                    Original video length: <strong>{formatVideoDuration(originalVideoDurationSeconds)}</strong>. The free preview is selected separately and cannot exceed 3 minutes.
+                    {originalVideoDurationSeconds == null ? " GSN will verify the original length securely before calculating the quote." : ""}
                   </div>
                   <VideoSoundEditor
                     value={videoSound}
@@ -3131,7 +3131,7 @@ export default function VaultControlPage() {
                     type="button"
                     onClick={() => {
                       setSelectedVideoFile(null);
-                      setVideoDurationSeconds(null);
+                      setOriginalVideoDurationSeconds(null);
                       setVideoUrlInput("");
                       setVideoPreviewUrl("");
                       setVideoSound(null);

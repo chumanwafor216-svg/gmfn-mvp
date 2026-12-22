@@ -2,6 +2,7 @@ export type PreparedSpotlightMedia = {
   file: File;
   message: string | null;
   durationSeconds?: number | null;
+  sourceDurationSeconds?: number | null;
   requiresServerPreparation?: boolean;
 };
 
@@ -472,6 +473,7 @@ export async function prepareSpotlightVideoFile(
         file,
         message: null,
         durationSeconds,
+        sourceDurationSeconds: durationSeconds,
       };
     }
   } catch (error) {
@@ -498,6 +500,7 @@ export async function prepareSpotlightVideoFile(
     return {
       file,
       durationSeconds: null,
+      sourceDurationSeconds: null,
       requiresServerPreparation: true,
       message: `This phone could not finish checking the video details. Your selection is preserved; GSN will securely verify and prepare up to the opening ${Math.round(
         maxDurationSeconds
@@ -506,12 +509,16 @@ export async function prepareSpotlightVideoFile(
   }
 
   try {
-    return await createSpotlightReadyClip(file, {
+    const prepared = await createSpotlightReadyClip(file, {
       maxBytes,
       maxDurationSeconds,
       minShortEdge,
       maxAspectRatio,
     });
+    return {
+      ...prepared,
+      sourceDurationSeconds: durationSeconds || prepared.durationSeconds || null,
+    };
   } catch {
     if (Number(file.size || 0) > maxSourceBytes) {
       throw new Error(
@@ -526,6 +533,7 @@ export async function prepareSpotlightVideoFile(
     return {
       file,
       durationSeconds,
+      sourceDurationSeconds: durationSeconds || null,
       requiresServerPreparation: true,
       message: `Your phone could not make the smaller clip locally, so GSN will securely prepare the opening ${Math.round(
         maxDurationSeconds

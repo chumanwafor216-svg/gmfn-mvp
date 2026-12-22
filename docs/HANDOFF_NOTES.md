@@ -10721,3 +10721,9 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - After submission, the existing Vault preview engine prepares the free preview, shows the exact creator-funded Pipeline Credit quote, offers one-time or automatic renewal, debits once when confirmed, and uploads/publishes the preview. Insufficient balance still routes to the existing Pipeline Credit funding surface; GSN does not collect the full lesson sale or take commission.
 - Empty Vault categories are claimed and activated when the lesson record is saved; there is no separate pre-activation charge for a recorded lesson category. The preview hosting quote remains the only creator hosting charge.
 - Validation: frontend production build passed (`401` modules transformed); backend compilation passed; focused Vault/R2/retention suite passed (`21 passed`). This is a local candidate commit only; no production settings, live charges, main promotion, deployment, or physical-phone acceptance is claimed.
+
+### 2026-12-22 - Vault original video duration display
+
+- The creator editor now distinguishes the original uploaded lesson length from the prepared preview clip. It displays `Original video length` after file inspection instead of implying that the preview duration is the full lesson duration.
+- If a phone cannot inspect the file locally, the editor states that GSN will verify the original length securely before quote calculation. The existing 10-minute first-release source limit remains unchanged.
+- Validation: frontend production build passed (`401` modules transformed); `git diff --check` passed.
