@@ -10795,3 +10795,9 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Optional posters remain protected. After the preview lease is successfully paid, uploaded, and verified, the poster is attached through the same committed service-spend boundary and the lesson is patched with its opaque protected storage reference. This does not create a second provider or creator debit. If the optional poster fails, the already-published preview remains intact and the UI reports that no second debit was attempted.
 - Existing generic Vault cover uploads still fail closed when no committed preview lease is supplied; ordinary marketplace uploads are unchanged.
 - Validation: frontend `npm run build` passed (`406` modules transformed); `python -m pytest tests/test_vault_preview_hosting.py tests/test_marketplace_media_boundaries.py -q` passed (`18 passed`); `git diff --check` passed. No live charges, production R2 writes, `main` promotion, or deployment were performed for this fix.
+
+## 2026-12-22 - Correct stale Render migration preflight expectation
+
+- The first API deployment of the protected-upload fix reached Render but failed safely during the migration pre-deploy: `unexpected current Alembic revision`.
+- Render logs confirmed the prior live API deployment had already advanced the production database through `20261222_vault_video_refund_contract`; the workflow still expected `20261221_storage_retention_leases`.
+- Updated `.github/workflows/render-deploy.yml` to expect the actual live predecessor revision. No database stamp, schema mutation, payment activation, Vault pilot activation, or R2 change was performed.
