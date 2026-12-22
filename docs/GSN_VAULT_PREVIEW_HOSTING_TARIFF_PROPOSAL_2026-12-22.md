@@ -24,6 +24,8 @@ margin_percent: 0.00
 minimum_credit_cost: 0.00
 retention_days: 1, 7, 14, 30, 365 only
 auto_renew_enabled: false
+GSN_PAYMENT_OPERATIONS_ENABLED: 0
+GSN_VAULT_PAYMENT_OPERATIONS_ENABLED: 0 until Vault approval
 ```
 
 The `0.00 PC` GSN hosting term is deliberate. The current `gmfn-api` and
@@ -88,6 +90,10 @@ after that service spend and does not call the generic
 operation cost is already included in the creator's quote; requiring a second
 provider account debit would violate the one-charge contract.
 
+Vault uses the dedicated `GSN_VAULT_PAYMENT_OPERATIONS_ENABLED` gate,
+disabled by default, so Vault approval does not require enabling unrelated
+platform payment routes.
+
 The full lesson remains a separate protected buyer-creator Pipeline Credit
 trade. Public preview playback is free, and GSN takes zero sales commission.
 
@@ -105,14 +111,15 @@ without changing it:
 - A disposable real-object test completed: upload, HEAD size, signed GET,
   byte/SHA-256 match, and cleanup all passed. This verifies R2 transport and
   credential ownership; it does not prove the subscription billing tier.
-- `GSN_PAYMENT_OPERATIONS_ENABLED` is absent, so live payment operations remain
-  fail-closed.
+- `GSN_PAYMENT_OPERATIONS_ENABLED` remains `0`, and the Vault-only gate is also
+  `0`; live payment operations remain fail-closed.
 - The existing R2 provider account and provider-cost settings are absent.
 - No `vault.preview_hosting` production tariff exists yet.
 
 This means R2 is not wholly absent, but the current production configuration is
-not operational: the account identifier is malformed and the provider-spend
-meter/payment switch are not activated. No production charging was performed.
+not operational: the deployed account identifier still needs correction, and
+the provider-spend meter/tariff/payment switches are not activated. No
+production charging was performed.
 
 ## Acceptance evidence
 

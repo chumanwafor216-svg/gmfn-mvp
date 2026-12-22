@@ -24,7 +24,10 @@ from app.db.pipeline_credit_models import (
 )
 from app.services.advertising_revenue_service import reconcile_spotlight_booking_settlement
 from app.services.community_domain_feature_policy import require_domain_vault_enabled
-from app.services.payment_operations_policy import require_payment_operations_enabled
+from app.services.payment_operations_policy import (
+    require_payment_operations_enabled,
+    require_vault_payment_operations_enabled,
+)
 from app.services.pipeline_credit_pricing_service import (
     DEFAULT_GBP_CREDITS_PER_POUND,
     REGIONAL_PRICE_CEILING_PERCENT,
@@ -1762,7 +1765,9 @@ def spend_service_quote(
 
     ledger = None
     if not pilot_waived:
-        if quote.service_code != "paid_spotlight.day" and not _service_internal_credit_only(service):
+        if quote.service_code == VAULT_PREVIEW_SERVICE_CODE:
+            require_vault_payment_operations_enabled()
+        elif quote.service_code != "paid_spotlight.day" and not _service_internal_credit_only(service):
             require_payment_operations_enabled()
         try:
             ledger = debit_pipeline_credits(
