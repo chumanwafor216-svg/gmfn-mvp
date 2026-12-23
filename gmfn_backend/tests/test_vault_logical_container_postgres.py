@@ -70,6 +70,13 @@ def test_vault_logical_container_postgres_upgrade_backfill_and_rollback():
             assert connection.execute(text(
                 "SELECT container_id FROM vault_blocks WHERE id = 1"
             )).scalar_one() == container_id
+            sixth_slot_id = connection.execute(text(
+                "SELECT id FROM vault_blocks WHERE shop_id = 1 AND slot_number = 6"
+            )).scalar_one()
+            assert sixth_slot_id != 1
+            assert connection.execute(text(
+                "SELECT COUNT(*) FROM vault_blocks WHERE shop_id = 1"
+            )).scalar_one() == 6
 
             command.downgrade(config, PREVIOUS_REVISION)
             assert "vault_containers" not in inspect(connection).get_table_names()
@@ -78,5 +85,18 @@ def test_vault_logical_container_postgres_upgrade_backfill_and_rollback():
             }
             assert connection.execute(text("SELECT id FROM vault_blocks WHERE id = 1")).scalar_one() == 1
             assert connection.execute(text("SELECT id FROM vault_private_offers WHERE id = 1")).scalar_one() == 1
+
+            connection.execute(text(
+                "DELETE FROM vault_blocks WHERE shop_id = 1 AND slot_number = 6"
+            ))
+            command.upgrade(config, TARGET_REVISION)
+            assert connection.execute(text(
+                "SELECT id FROM vault_blocks WHERE shop_id = 1 AND slot_number = 6"
+            )).scalar_one() != 1
+            assert connection.execute(text("SELECT id FROM vault_blocks WHERE id = 1")).scalar_one() == 1
+            assert connection.execute(text("SELECT id FROM vault_private_offers WHERE id = 1")).scalar_one() == 1
+            assert connection.execute(text(
+                "SELECT COUNT(*) FROM vault_blocks WHERE shop_id = 1"
+            )).scalar_one() == 6
     finally:
         engine.dispose()

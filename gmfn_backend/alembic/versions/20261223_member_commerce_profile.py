@@ -3,6 +3,8 @@
 from alembic import op
 import sqlalchemy as sa
 
+from app.alembic_guest_owner import prepare_member_commerce_parent_references
+
 
 revision = "20261223_member_commerce_profile"
 down_revision = "20261223_unified_private_conversations"
@@ -36,6 +38,13 @@ def _grant_runtime_access(bind) -> None:
 
 def upgrade() -> None:
     bind = op.get_bind()
+    if bind.dialect.name == "postgresql":
+        prepare_member_commerce_parent_references(
+            bind,
+            migration_role=str(
+                bind.execute(sa.text("SELECT session_user")).scalar_one()
+            ).strip(),
+        )
     if not _has_column(bind, "user_settings", "demand_opportunity_alerts_enabled"):
         op.add_column(
             "user_settings",

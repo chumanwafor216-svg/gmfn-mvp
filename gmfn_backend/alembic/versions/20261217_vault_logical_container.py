@@ -4,7 +4,10 @@ from alembic import op
 import sqlalchemy as sa
 
 from app.alembic_execution import migration_preflight_enabled
-from app.alembic_guest_owner import drop_vault_logical_container
+from app.alembic_guest_owner import (
+    align_vault_logical_container_sequences,
+    drop_vault_logical_container,
+)
 
 revision = "20261217_vault_logical_container"
 down_revision = "20261215_product_media_gallery"
@@ -71,6 +74,8 @@ def upgrade() -> None:
                     nullable=True,
                 )
             )
+
+    align_vault_logical_container_sequences(bind)
 
     if _has_table(bind, "vault_blocks") and not _has_index(bind, "vault_blocks", "ix_vault_blocks_container_id"):
         op.create_index("ix_vault_blocks_container_id", "vault_blocks", ["container_id"], unique=False)

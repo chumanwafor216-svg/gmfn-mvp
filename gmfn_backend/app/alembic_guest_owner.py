@@ -494,6 +494,7 @@ def prepare_vault_logical_container() -> None:
                     "ON public.vault_blocks (container_id)"
                 )
             )
+            align_vault_logical_container_sequences(connection)
             connection.execute(
                 sa.text(
                     """
@@ -899,6 +900,84 @@ def prepare_private_conversation_schema() -> None:
             )
     finally:
         engine.dispose()
+
+
+def prepare_private_conversation_parent_references(
+    *,
+    migration_role: str,
+    owner_role: str,
+) -> None:
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", migration_role):
+        raise RuntimeError("Private conversation migration role is invalid")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", owner_role):
+        raise RuntimeError("Private conversation owner role is invalid")
+    if migration_role == owner_role:
+        return
+    engine, parent_owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                parent_owner_role,
+                table_name="clans",
+            )
+            connection.execute(
+                sa.text(
+                    "GRANT REFERENCES ON TABLE public.clans TO "
+                    f"{_quoted_role(owner_role)}"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
+def prepare_member_commerce_parent_references(
+    connection: sa.Connection,
+    *,
+    migration_role: str,
+) -> None:
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", migration_role):
+        raise RuntimeError("Member commerce migration role is invalid")
+    owner_role = str(
+        os.getenv("GSN_TAXONOMY_OWNER_ROLE", "gsn_taxonomy_owner") or ""
+    ).strip()
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", owner_role):
+        raise RuntimeError("Member commerce taxonomy owner role is invalid")
+    if migration_role == owner_role:
+        return
+    connection.execute(sa.text(f"SET LOCAL ROLE {_quoted_role(owner_role)}"))
+    try:
+        for table_name in (
+            "commerce_taxonomy_concepts",
+            "commerce_taxonomy_releases",
+        ):
+            connection.execute(
+                sa.text(
+                    "GRANT REFERENCES ON TABLE public."
+                    f"{table_name} TO {_quoted_role(migration_role)}"
+                )
+            )
+    finally:
+        connection.execute(sa.text("RESET ROLE"))
+
+
+def align_vault_logical_container_sequences(connection: sa.Connection) -> None:
+    if connection.dialect.name != "postgresql":
+        return
+    for table_name in (VAULT_CONTAINER_TABLE, VAULT_BLOCK_TABLE):
+        sequence_name = connection.execute(
+            sa.text("SELECT pg_get_serial_sequence(:table_name, 'id')"),
+            {"table_name": f"public.{table_name}"},
+        ).scalar_one_or_none()
+        if not sequence_name:
+            continue
+        connection.execute(
+            sa.text(
+                f"SELECT setval(:sequence_name, "
+                f"COALESCE((SELECT MAX(id) FROM public.{table_name}), 0) + 1, false)"
+            ),
+            {"sequence_name": sequence_name},
+        )
 
 
 def prepare_vault_video_parent_columns() -> None:

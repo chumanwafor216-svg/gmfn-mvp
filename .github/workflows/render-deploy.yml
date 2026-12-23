@@ -78,7 +78,7 @@ jobs:
       GSN_WEB_PUSH_PRIVATE_KEY: ${{ secrets.GSN_WEB_PUSH_PRIVATE_KEY }}
       GSN_WEB_PUSH_SUBJECT: ${{ secrets.GSN_WEB_PUSH_SUBJECT }}
       GSN_MIGRATION_EXPECTED_CURRENT_REVISION: 20261222_vault_preview_hosting
-      GSN_MIGRATION_EXPECTED_HEAD: 20261223_unified_private_conversations
+      GSN_MIGRATION_EXPECTED_HEAD: 20261223_member_commerce_profile
       VAULT_PILOT_ACTIVATION: ${{ github.event.inputs.vault_pilot_activation || 'none' }}
       VAULT_PILOT_AUTHORIZATION: ${{ github.event.inputs.vault_pilot_authorization || '' }}
       GMFN_AI_OPENAI_API_KEY: ${{ secrets.GMFN_AI_OPENAI_API_KEY }}

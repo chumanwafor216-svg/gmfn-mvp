@@ -23,6 +23,7 @@ from app.alembic_execution import (
     run_migration_preflight,
 )
 from app.alembic_guest_owner import (
+    application_role,
     drop_product_media_lineage,
     prepare_existing_enquiry,
     prepare_guest_messages,
@@ -36,6 +37,8 @@ from app.alembic_guest_owner import (
     prepare_pipeline_credit_parent_references,
     prepare_vault_video_parent_columns,
     prepare_taxonomy_parent_references,
+    prepare_private_conversation_parent_references,
+    prepare_member_commerce_parent_references,
     prepare_private_conversation_schema,
 )
 
@@ -101,8 +104,6 @@ def _run_migration_preflight(connection) -> None:
                     or "gsn_migrator"
                 ).strip()
             )
-        if expected_head == "20261223_unified_private_conversations":
-            prepare_private_conversation_schema()
         if expected_head in {
             "20261222_vault_video_refund_contract",
             "20261222_vault_preview_hosting",
@@ -110,6 +111,20 @@ def _run_migration_preflight(connection) -> None:
             prepare_vault_video_parent_columns()
         script_directory = ScriptDirectory.from_config(config)
         preflight = run_migration_preflight(connection, script_directory)
+        if expected_head in {
+            "20261223_unified_private_conversations",
+            "20261223_member_commerce_profile",
+        }:
+            prepare_private_conversation_parent_references(
+                migration_role=preflight["current_user"],
+                owner_role=application_role(),
+            )
+            prepare_private_conversation_schema()
+        if expected_head == "20261223_member_commerce_profile":
+            prepare_member_commerce_parent_references(
+                connection,
+                migration_role=preflight["current_user"],
+            )
         pending_revisions = pending_migration_revisions(
             script_directory,
             current_revision=preflight["current_revision"],

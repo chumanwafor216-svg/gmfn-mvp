@@ -135,7 +135,7 @@ def downgrade() -> None:
         else:
             op.drop_index("ix_marketplace_requests_private_conversation_v1", table_name="marketplace_requests")
             op.drop_constraint("fk_marketplace_requests_private_conversation_v1", "marketplace_requests", type_="foreignkey")
-            op.drop_column("private_conversation_id")
+            op.drop_column("marketplace_requests", "private_conversation_id")
     if "marketplace_private_conversations" in sa.inspect(bind).get_table_names():
         op.drop_index("ix_marketplace_private_conversations_scope_key", table_name="marketplace_private_conversations")
         op.drop_index("ix_marketplace_private_conversation_low_high_v1", table_name="marketplace_private_conversations")
