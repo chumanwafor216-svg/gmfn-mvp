@@ -6706,6 +6706,15 @@ export async function getTrustEvents(params?: {
   );
 }
 
+export async function getCommunityCommandIntelligence(
+  clanId: number | string
+): Promise<any> {
+  return httpJson(
+    `/analytics/clans/${encodeURIComponent(String(clanId))}/command-intelligence`,
+    "GET"
+  );
+}
+
 export async function getAdminPilotIntake(limit: number = 50): Promise<any> {
   return httpJson(`/admin/pilot-intake${buildQuery({ limit })}`, "GET");
 }
