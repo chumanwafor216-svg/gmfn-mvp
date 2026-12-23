@@ -34,8 +34,10 @@ from app.services.demand_supply_intelligence_service import (
     PRODUCT_VISIBLE_MODES,
     PRODUCT_VISIBILITY_COMMUNITY,
     find_demands_for_supply,
+    route_capability_match_notifications,
     find_supply_for_demand,
     resolve_demand_supply_trade_handoff,
+    summarize_capability_match_outcome,
 )
 from app.services.demand_box_access_service import (
     VISIBILITY_SCOPE_COMMUNITY,
@@ -1673,7 +1675,8 @@ def _create_marketplace_request(
         uid
         for uid in visible_user_ids
         if uid != current_user.id
-        and (not mentioned_member_ids or uid in mentioned_member_ids)
+        and mentioned_member_ids
+        and uid in mentioned_member_ids
     ]
 
     for uid in target_user_ids:
@@ -1698,6 +1701,14 @@ def _create_marketplace_request(
                 ),
             ),
             action_label="View request",
+        )
+
+    if not mentioned_member_ids and visibility_scope != VISIBILITY_SCOPE_PROTECTED_TARGET:
+        route_capability_match_notifications(
+            db,
+            demand=row,
+            requester=current_user,
+            action_url=_request_action_url(row),
         )
 
     create_notification(
@@ -1871,6 +1882,18 @@ def get_marketplace_request_supply_matches(
         count=len(items),
         matches=items,
     )
+
+
+@router.get("/{request_id}/capability-match-outcome", response_model=dict)
+def get_marketplace_request_capability_match_outcome(
+    request_id: int = Path(..., ge=1),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    row = db.get(MarketplaceRequest, int(request_id))
+    if not row or int(getattr(row, "user_id", 0) or 0) != int(current_user.id):
+        raise HTTPException(status_code=404, detail="Request not found")
+    return summarize_capability_match_outcome(db, demand_id=int(row.id))
 
 @router.post(
     "/{request_id}/supply-matches/{product_id}/purchase-intention",

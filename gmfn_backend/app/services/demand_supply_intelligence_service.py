@@ -12,13 +12,20 @@ from sqlalchemy.orm import Session
 from app.db.models import (
     Clan,
     ClanMembership,
+    DemandAudioAttachment,
     MarketplaceProduct,
     MarketplaceRequest,
     MarketplaceRequestActivity,
+    MarketplaceRequestResponse,
     MarketplaceShop,
+    MarketplaceShopCapability,
+    MarketplaceShopCapabilityAvailability,
+    MarketplaceShopCapabilityCoverage,
     OpportunityRelayRun,
     User,
+    UserSettings,
 )
+from app.db.notification_models import Notification
 
 REASON_SAME_COMMUNITY = "SAME_COMMUNITY"
 REASON_LIVE_DEMAND = "LIVE_DEMAND"
@@ -33,6 +40,10 @@ REASON_PRODUCT_DESCRIPTION_MATCH = "PRODUCT_DESCRIPTION_MATCH"
 REASON_SHOP_CONTEXT_MATCH = "SHOP_CONTEXT_MATCH"
 REASON_RELEVANCE_RELIABLE = "RELEVANCE_RELIABLE"
 REASON_PERSISTED_PURCHASE_INTENTION = "PERSISTED_PURCHASE_INTENTION"
+REASON_CAPABILITY_MATCH = "CAPABILITY_MATCH"
+REASON_CAPABILITY_AVAILABLE = "CAPABILITY_AVAILABLE"
+REASON_CAPABILITY_AREA_COMPATIBLE = "CAPABILITY_AREA_COMPATIBLE"
+REASON_CAPABILITY_OWNER_DECLARED = "CAPABILITY_OWNER_DECLARED"
 
 PRODUCT_VISIBILITY_COMMUNITY = "community_visible"
 PRODUCT_VISIBLE_MODES = {PRODUCT_VISIBILITY_COMMUNITY, "community", "public"}
@@ -253,6 +264,306 @@ def find_demands_for_supply(
         if len(matches) >= limit:
             break
     return [match.to_dict() for match in matches]
+
+
+def find_capability_recipients_for_demand(
+    db: Session,
+    *,
+    demand_id: int,
+    current_user_id: int,
+    limit: int = 25,
+    now: Optional[datetime] = None,
+) -> list[dict[str, Any]]:
+    """Find same-community members who explicitly made a capability available.
+
+    Capability descriptions and coverage are owner-declared signals. They are
+    suitable for routing a possible opportunity, not for certifying a member,
+    confirming stock, or making a recommendation.
+    """
+
+    demand = db.get(MarketplaceRequest, int(demand_id))
+    if not demand or PROTECTED_TARGET_MARKER in str(getattr(demand, "description", "") or ""):
+        return []
+    if not _is_visible_live_demand(
+        db,
+        demand,
+        current_user_id=int(current_user_id),
+        now=now,
+    ):
+        return []
+
+    current_time = _as_aware_utc(now) if now is not None else _now_utc()
+    demand_tokens = _demand_compatibility_tokens(demand)
+    if not demand_tokens:
+        return []
+    area_tokens = _tokens(getattr(demand, "area", None))
+
+    capability_rows = (
+        db.query(MarketplaceShopCapability, MarketplaceShop)
+        .join(MarketplaceShop, MarketplaceShop.id == MarketplaceShopCapability.shop_id)
+        .filter(
+            MarketplaceShopCapability.is_active.is_(True),
+            MarketplaceShopCapability.mapping_status != "rejected",
+            MarketplaceShop.is_active.is_(True),
+            MarketplaceShop.clan_id == int(demand.clan_id),
+        )
+        .all()
+    )
+    if not capability_rows:
+        return []
+
+    capability_ids = [int(capability.id) for capability, _ in capability_rows]
+    availability_by_capability = {
+        int(row.capability_id): row
+        for row in db.query(MarketplaceShopCapabilityAvailability)
+        .filter(MarketplaceShopCapabilityAvailability.capability_id.in_(capability_ids))
+        .all()
+    }
+    coverage_by_capability: dict[int, list[MarketplaceShopCapabilityCoverage]] = {}
+    for row in (
+        db.query(MarketplaceShopCapabilityCoverage)
+        .filter(MarketplaceShopCapabilityCoverage.capability_id.in_(capability_ids))
+        .all()
+    ):
+        coverage_by_capability.setdefault(int(row.capability_id), []).append(row)
+
+    owner_ids = {
+        int(getattr(shop, "owner_user_id", 0) or 0)
+        for _, shop in capability_rows
+        if int(getattr(shop, "owner_user_id", 0) or 0) > 0
+    }
+    active_member_ids = {
+        int(row.user_id)
+        for row in db.query(ClanMembership.user_id)
+        .filter(
+            ClanMembership.clan_id == int(demand.clan_id),
+            ClanMembership.left_at.is_(None),
+            ClanMembership.user_id.in_(owner_ids),
+        )
+        .distinct()
+        .all()
+    }
+    quiet_user_ids = {
+        int(row.user_id)
+        for row in db.query(UserSettings.user_id)
+        .filter(
+            UserSettings.user_id.in_(owner_ids),
+            UserSettings.quiet_notifications.is_(True),
+        )
+        .all()
+    }
+
+    matches_by_user: dict[int, dict[str, Any]] = {}
+    for capability, shop in capability_rows:
+        owner_user_id = int(getattr(shop, "owner_user_id", 0) or 0)
+        if (
+            owner_user_id <= 0
+            or owner_user_id == int(getattr(demand, "user_id", 0) or 0)
+            or owner_user_id not in active_member_ids
+            or owner_user_id in quiet_user_ids
+        ):
+            continue
+
+        availability = availability_by_capability.get(int(capability.id))
+        availability_status = str(
+            getattr(availability, "availability_status", "unspecified") or "unspecified"
+        ).lower()
+        if availability_status not in {"available", "on_request"}:
+            continue
+        available_from = getattr(availability, "available_from", None)
+        available_until = getattr(availability, "available_until", None)
+        if (
+            available_from is not None
+            and _as_aware_utc(available_from) > current_time
+        ) or (
+            available_until is not None
+            and _as_aware_utc(available_until) < current_time
+        ):
+            continue
+
+        capability_tokens = _tokens(
+            getattr(capability, "owner_description", None),
+            getattr(capability, "role_code", None),
+        )
+        overlap = demand_tokens & capability_tokens
+        if not overlap:
+            continue
+
+        area_compatible = not area_tokens
+        area_score = 0
+        for coverage in coverage_by_capability.get(int(capability.id), []):
+            scope_type = str(getattr(coverage, "scope_type", "") or "").lower()
+            if scope_type == "remote":
+                area_compatible = True
+                area_score = max(area_score, 5)
+                continue
+            coverage_tokens = _tokens(
+                getattr(coverage, "locality_name", None),
+                getattr(coverage, "region_name", None),
+                getattr(coverage, "country_code", None),
+            )
+            coverage_overlap = area_tokens & coverage_tokens
+            if coverage_overlap:
+                area_compatible = True
+                area_score = max(area_score, 20 if scope_type == "locality" else 10)
+        if not area_compatible:
+            continue
+
+        reason_codes = [
+            REASON_SAME_COMMUNITY,
+            REASON_LIVE_DEMAND,
+            REASON_CAPABILITY_MATCH,
+            REASON_CAPABILITY_AVAILABLE,
+            REASON_CAPABILITY_OWNER_DECLARED,
+        ]
+        if area_tokens:
+            reason_codes.append(REASON_CAPABILITY_AREA_COMPATIBLE)
+        ranking_score = len(overlap) * 20 + area_score + (
+            5 if availability_status == "available" else 0
+        )
+        candidate = {
+            "demand_id": int(demand.id),
+            "user_id": owner_user_id,
+            "capability_id": int(capability.id),
+            "shop_id": int(shop.id),
+            "clan_id": int(demand.clan_id),
+            "availability_status": availability_status,
+            "reason_codes": reason_codes,
+            "ranking_score": ranking_score,
+            "matched_terms": sorted(overlap),
+        }
+        prior = matches_by_user.get(owner_user_id)
+        if prior is None or int(candidate["ranking_score"]) > int(prior["ranking_score"]):
+            matches_by_user[owner_user_id] = candidate
+
+    ordered = sorted(
+        matches_by_user.values(),
+        key=lambda item: (-int(item["ranking_score"]), int(item["user_id"])),
+    )
+    return ordered[: max(int(limit), 0)]
+
+
+def route_capability_match_notifications(
+    db: Session,
+    *,
+    demand: MarketplaceRequest,
+    requester: User,
+    action_url: str,
+    limit: int = 25,
+) -> dict[str, int]:
+    """Notify eligible capability holders once for one public DemandBox request."""
+
+    if PROTECTED_TARGET_MARKER in str(getattr(demand, "description", "") or ""):
+        return {"eligible_match_count": 0, "notifications_created": 0}
+
+    from app.services.notification_service import dispatch_notification_channels, ensure_notification
+
+    matches = find_capability_recipients_for_demand(
+        db,
+        demand_id=int(demand.id),
+        current_user_id=int(requester.id),
+        limit=int(limit),
+    )
+    new_notifications: list[Notification] = []
+    request_title = _clean_text(getattr(demand, "title", None)) or "a DemandBox request"
+    area = _clean_text(getattr(demand, "area", None))
+    location = f" near {area}" if area else ""
+    message = (
+        f"A GSN member needs: {request_title}{location}. "
+        "Review the request and confirm whether you can help, your price, and your service area."
+    )
+    for match in matches:
+        notification = ensure_notification(
+            db,
+            user_id=int(match["user_id"]),
+            kind="demand_capability_match",
+            title="Possible match for your capability",
+            message=message,
+            action_url=action_url,
+            action_label="Review request",
+            commit=False,
+        )
+        if notification.id is None:
+            new_notifications.append(notification)
+
+    if new_notifications:
+        db.commit()
+        for notification in new_notifications:
+            db.refresh(notification)
+            dispatch_notification_channels(db, notification)
+
+    return {
+        "eligible_match_count": len(matches),
+        "notifications_created": len(new_notifications),
+    }
+
+
+def summarize_capability_match_outcome(
+    db: Session,
+    *,
+    demand_id: int,
+) -> dict[str, Any]:
+    """Measure delivered matches and actual replies without exposing identities."""
+
+    demand = db.get(MarketplaceRequest, int(demand_id))
+    if demand is None:
+        return {
+            "demand_id": int(demand_id),
+            "matched_recipient_count": 0,
+            "responded_recipient_count": 0,
+            "response_rate": 0.0,
+            "buyer_received_non_empty_response": False,
+            "useful_response_confirmed": False,
+        }
+
+    matched_user_ids: set[int] = set()
+    for notification in db.query(Notification).filter(
+        Notification.kind == "demand_capability_match"
+    ).all():
+        match = re.search(r"(?:[?&])demand_id=(\d+)(?:&|$)", str(notification.action_url or ""))
+        if match and int(match.group(1)) == int(demand.id):
+            matched_user_ids.add(int(notification.user_id))
+
+    response_rows = []
+    if matched_user_ids:
+        response_rows = (
+            db.query(MarketplaceRequestResponse)
+            .filter(
+                MarketplaceRequestResponse.marketplace_request_id == int(demand.id),
+                MarketplaceRequestResponse.author_user_id.in_(matched_user_ids),
+                MarketplaceRequestResponse.recipient_user_id == int(demand.user_id),
+            )
+            .all()
+        )
+    response_ids = [int(row.id) for row in response_rows]
+    audio_response_ids = set()
+    if response_ids:
+        audio_response_ids = {
+            int(row.response_id)
+            for row in db.query(DemandAudioAttachment.response_id)
+            .filter(DemandAudioAttachment.response_id.in_(response_ids))
+            .all()
+            if row.response_id is not None
+        }
+    responder_ids = {
+        int(row.author_user_id)
+        for row in response_rows
+        if _clean_text(getattr(row, "text", None)) or int(row.id) in audio_response_ids
+    }
+    matched_count = len(matched_user_ids)
+    responded_count = len(responder_ids)
+    return {
+        "demand_id": int(demand.id),
+        "matched_recipient_count": matched_count,
+        "responded_recipient_count": responded_count,
+        "response_rate": round(responded_count / matched_count, 4) if matched_count else 0.0,
+        "buyer_received_non_empty_response": bool(responded_count),
+        "useful_response_confirmed": False,
+        "measurement_note": (
+            "A non-empty private text or voice reply is measured as an actual response. "
+            "GSN does not mark it useful until the buyer confirms usefulness."
+        ),
+    }
 
 
 def resolve_demand_supply_trade_handoff(

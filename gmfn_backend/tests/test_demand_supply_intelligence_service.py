@@ -22,6 +22,10 @@ class Obj:
 
 
 from app.services.demand_supply_intelligence_service import (
+    REASON_CAPABILITY_AREA_COMPATIBLE,
+    REASON_CAPABILITY_AVAILABLE,
+    REASON_CAPABILITY_MATCH,
+    REASON_CAPABILITY_OWNER_DECLARED,
     REASON_ACTIVE_SUPPLY,
     REASON_AVAILABILITY_UNCONFIRMED,
     REASON_AREA_COMPATIBLE,
@@ -34,8 +38,11 @@ from app.services.demand_supply_intelligence_service import (
     REASON_SAME_COMMUNITY,
     REASON_SHOP_CONTEXT_MATCH,
     demand_supply_coverage_summary,
+    find_capability_recipients_for_demand,
     find_demands_for_supply,
     find_supply_for_demand,
+    route_capability_match_notifications,
+    summarize_capability_match_outcome,
 )
 
 
@@ -153,6 +160,245 @@ def _seed_request(
                 "expires_at": expires_at,
             },
         )
+
+
+def _seed_capability(
+    *,
+    capability_id: int,
+    shop_id: int = 10,
+    owner_description: str = "Plumbing repairs",
+    availability_status: str = "available",
+    scope_type: str = "locality",
+    locality_name: str | None = "Ajah",
+    region_name: str | None = "Lagos",
+    country_code: str | None = "NG",
+) -> None:
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_shop_capabilities (
+                    id, public_id, shop_id, owner_description, normalized_description,
+                    role_code, mapping_status, claim_basis, is_active, created_by_user_id,
+                    created_at, updated_at
+                )
+                VALUES (
+                    :id, :public_id, :shop_id, :description, :normalized_description,
+                    'professional_service', 'unmapped', 'owner_declared', 1, 2,
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+                )
+                """
+            ),
+            {
+                "id": capability_id,
+                "public_id": f"GSN-CAP-{capability_id}",
+                "shop_id": shop_id,
+                "description": owner_description,
+                "normalized_description": owner_description.lower(),
+            },
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_shop_capability_availability (
+                    capability_id, availability_status, updated_at
+                ) VALUES (:capability_id, :availability_status, CURRENT_TIMESTAMP)
+                """
+            ),
+            {
+                "capability_id": capability_id,
+                "availability_status": availability_status,
+            },
+        )
+        if scope_type:
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO marketplace_shop_capability_coverage (
+                        capability_id, scope_type, country_code, region_name, locality_name,
+                        created_at
+                    ) VALUES (
+                        :capability_id, :scope_type, :country_code, :region_name,
+                        :locality_name, CURRENT_TIMESTAMP
+                    )
+                    """
+                ),
+                {
+                    "capability_id": capability_id,
+                    "scope_type": scope_type,
+                    "country_code": country_code,
+                    "region_name": region_name,
+                    "locality_name": locality_name,
+                },
+            )
+
+
+def test_capability_routing_matches_available_member_in_declared_area():
+    _seed_base()
+    _seed_request(request_id=201)
+    _seed_capability(capability_id=301)
+
+    with SessionLocal() as db:
+        matches = find_capability_recipients_for_demand(
+            db,
+            demand_id=201,
+            current_user_id=1,
+        )
+
+    assert [match["user_id"] for match in matches] == [2]
+    assert matches[0]["availability_status"] == "available"
+    assert matches[0]["reason_codes"] == [
+        "SAME_COMMUNITY",
+        "LIVE_DEMAND",
+        REASON_CAPABILITY_MATCH,
+        REASON_CAPABILITY_AVAILABLE,
+        REASON_CAPABILITY_OWNER_DECLARED,
+        REASON_CAPABILITY_AREA_COMPATIBLE,
+    ]
+    assert "requester_user_id" not in matches[0]
+
+
+def test_capability_routing_rejects_wrong_area_unavailable_quiet_and_protected_requests():
+    _seed_base()
+    _seed_request(request_id=202)
+    _seed_capability(
+        capability_id=302,
+        availability_status="unavailable",
+        locality_name="Lekki",
+    )
+
+    with SessionLocal() as db:
+        assert find_capability_recipients_for_demand(
+            db,
+            demand_id=202,
+            current_user_id=1,
+        ) == []
+
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO user_settings (user_id, quiet_notifications)
+                VALUES (2, 1)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                UPDATE marketplace_shop_capability_availability
+                SET availability_status = 'available'
+                WHERE capability_id = 302
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                UPDATE marketplace_requests
+                SET description = '[GSN_VISIBILITY_SCOPE:protected_target] private request'
+                WHERE id = 202
+                """
+            )
+        )
+
+    with SessionLocal() as db:
+        assert find_capability_recipients_for_demand(
+            db,
+            demand_id=202,
+            current_user_id=1,
+        ) == []
+
+
+def test_capability_notifications_are_deduplicated_and_measure_actual_reply():
+    _seed_base()
+    _seed_request(request_id=203)
+    _seed_capability(capability_id=303)
+
+    from app.db.models import MarketplaceRequest, MarketplaceRequestResponse, User
+
+    with SessionLocal() as db:
+        demand = db.get(MarketplaceRequest, 203)
+        requester = db.get(User, 1)
+        first = route_capability_match_notifications(
+            db,
+            demand=demand,
+            requester=requester,
+            action_url="/app/demand-box?clan_id=1&queue=open&demand_id=203",
+        )
+        second = route_capability_match_notifications(
+            db,
+            demand=demand,
+            requester=requester,
+            action_url="/app/demand-box?clan_id=1&queue=open&demand_id=203",
+        )
+        assert first == {"eligible_match_count": 1, "notifications_created": 1}
+        assert second == {"eligible_match_count": 1, "notifications_created": 0}
+
+        db.add(
+            MarketplaceRequestResponse(
+                marketplace_request_id=203,
+                author_user_id=2,
+                recipient_user_id=1,
+                client_response_id="capability-reply-203",
+                text="I can help and will confirm the price shortly.",
+            )
+        )
+        db.commit()
+        outcome = summarize_capability_match_outcome(db, demand_id=203)
+
+    assert outcome["matched_recipient_count"] == 1
+    assert outcome["responded_recipient_count"] == 1
+    assert outcome["response_rate"] == 1.0
+    assert outcome["buyer_received_non_empty_response"] is True
+    assert outcome["useful_response_confirmed"] is False
+    with engine.begin() as conn:
+        assert conn.execute(
+            text(
+                """
+                SELECT COUNT(*) FROM notifications
+                WHERE kind = 'demand_capability_match' AND user_id = 2
+                """
+            )
+        ).scalar_one() == 1
+
+
+def test_demandbox_creation_routes_only_to_capability_eligible_members():
+    _seed_base()
+    _seed_capability(capability_id=304)
+
+    from app.db.models import User
+    from app.schemas.marketplace_requests import MarketplaceRequestCreate
+
+    with SessionLocal() as db:
+        response = marketplace_requests.create_marketplace_request(
+            MarketplaceRequestCreate(
+                clan_id=1,
+                title="Need urgent plumbing help",
+                description="Pipe leak near Ajah",
+                category="plumbing",
+                area="Ajah",
+            ),
+            db=db,
+            current_user=db.get(User, 1),
+        )
+
+    assert response.id == 1
+    with engine.begin() as conn:
+        notifications = conn.execute(
+            text(
+                """
+                SELECT user_id, kind
+                FROM notifications
+                ORDER BY id ASC
+                """
+            )
+        ).mappings().all()
+
+    assert [dict(row) for row in notifications] == [
+        {"user_id": 2, "kind": "demand_capability_match"},
+        {"user_id": 1, "kind": "demand_posted"},
+    ]
 
 
 def test_same_community_demand_finds_active_category_supply_with_reason_codes():

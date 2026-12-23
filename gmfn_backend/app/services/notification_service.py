@@ -28,6 +28,7 @@ ATTENTION_INFORMATIONAL_NOTIFICATION_KINDS = frozenset(
         "marketplace.shop.broadcast_created",
         "marketplace.shop.product_created",
         "demand_new",
+        "demand_capability_match",
         "demand_posted",
     }
 )

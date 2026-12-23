@@ -742,12 +742,6 @@ def test_marketplace_request_keeps_unmatched_handles_as_text_only():
     assert rows[0].queue_keys == ["for_me", "ask_community", "need_type:community_ask"]
     assert [dict(row) for row in notices] == [
         {
-            "user_id": 2,
-            "kind": "demand_new",
-            "title": "New request near you",
-            "action_url": "/app/demand-box?clan_id=1&queue=ask_community&demand_id=1",
-        },
-        {
             "user_id": 1,
             "kind": "demand_posted",
             "title": "Your request is live",
