@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { StableButton } from "./StableButton";
+import OriginLink from "./OriginLink";
 import {
   bookVaultMeeting,
   createVaultCreatorConversation,
@@ -184,9 +185,9 @@ export default function VaultContextPanel({ token, returnPath }: VaultContextPan
         <div style={{ marginTop: 18, display: "grid", gap: 8 }}>
           <div style={{ fontWeight: 900 }}>Lesson materials</div>
           {resources.map((resource) => (
-            <a
+            <OriginLink
               key={resource.id}
-              href={resource.delivery_url || undefined}
+              to={resource.delivery_url || "#"}
               target={resource.delivery_url ? "_blank" : undefined}
               rel={resource.delivery_url ? "noreferrer" : undefined}
               style={{ padding: 10, borderRadius: 12, background: "#EEF4FB", color: "#0B1F33", textDecoration: "none" }}
@@ -196,7 +197,7 @@ export default function VaultContextPanel({ token, returnPath }: VaultContextPan
                 {resource.resource_kind}{resource.access_mode === "protected" ? " · protected access" : " · free resource"}
               </span>
               {resource.description ? <span style={{ display: "block", marginTop: 4, fontSize: 13 }}>{resource.description}</span> : null}
-            </a>
+            </OriginLink>
           ))}
         </div>
       ) : null}
@@ -213,9 +214,9 @@ export default function VaultContextPanel({ token, returnPath }: VaultContextPan
                   {meeting.meeting_provider ? ` · ${meeting.meeting_provider}` : ""}
                 </div>
                 {meeting.external_meeting_url && meeting.join_available ? (
-                  <a href={meeting.external_meeting_url} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 8, color: "#0B5CAD", fontWeight: 900 }}>
+                  <OriginLink to={meeting.external_meeting_url} data-cta-id={`vault.context.join.${String(meeting.meeting_id)}`} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 8, color: "#0B5CAD", fontWeight: 900 }}>
                     Join now
-                  </a>
+                  </OriginLink>
                 ) : meeting.booking_status === "confirmed" ? (
                   <div style={{ marginTop: 8, color: "#176B45", fontWeight: 900 }}>You&apos;re booked · the join link appears shortly before the session.</div>
                 ) : (

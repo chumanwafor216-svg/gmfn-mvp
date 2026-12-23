@@ -1,5 +1,6 @@
 import type { IdentityCardConversationMessage } from "../lib/identityCardConversationMessage";
 import GSNBrandMark from "./GSNBrandMark";
+import OriginLink from "./OriginLink";
 import { TrustPaperIcon, TrustPaperWatermark } from "./TrustPaperMarks";
 
 export default function IdentityCardConversationCard({
@@ -41,14 +42,15 @@ export default function IdentityCardConversationCard({
         <TrustPaperIcon name="id" size={20} color="#0B63D1" />
         <span>{card.memberId ? `GSN ID: ${card.memberId}` : "The sender shared their GSN identity card."}</span>
       </div>
-      <a
-        href={card.url}
+      <OriginLink
+        to={card.url}
+        data-cta-id="conversation.identity-card.open"
         target="_blank"
         rel="noreferrer"
         style={{ position: "relative", zIndex: 1, display: "inline-flex", justifyContent: "center", alignItems: "center", minHeight: 38, padding: "8px 12px", borderRadius: 10, background: "linear-gradient(135deg, #0B63D1, #073E83)", color: "#FFFFFF", fontSize: 11.5, fontWeight: 1000, textDecoration: "none", boxShadow: "0 7px 14px rgba(11,99,209,0.18)" }}
       >
         Open GSN ID Card
-      </a>
+      </OriginLink>
       <div style={{ position: "relative", zIndex: 1, color: "#526579", fontSize: 9.5, lineHeight: 1.4 }}>
         This share contains the authorised identity card only. Private identity records, bank details, and protected transaction records are not included.
       </div>

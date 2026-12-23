@@ -198,10 +198,10 @@ while ((match = nativeFieldPattern.exec(dashboardSource))) {
 }
 
 const expected = {
-  StableButton: 47,
-  StableDisclosureSummary: 4,
+  StableButton: 49,
+  StableDisclosureSummary: 5,
   PictureFrameToolsControl: 3,
-  EffectiveDashboardActionRoots: 63,
+  EffectiveDashboardActionRoots: 66,
 };
 const expectedWholeMobileRouteActionRoots =
   expected.EffectiveDashboardActionRoots + expectedMobileShellActionCount;

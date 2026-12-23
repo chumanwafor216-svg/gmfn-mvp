@@ -1,6 +1,7 @@
 import type { LocationConversationMessage } from "../lib/locationConversationMessage";
 import { locationMapUrl } from "../lib/locationConversationMessage";
 import { GsnLegacyIcon } from "./GsnLegacyIcon";
+import OriginLink from "./OriginLink";
 
 export default function LocationConversationCard({
   location,
@@ -37,14 +38,15 @@ export default function LocationConversationCard({
       <div style={{ color: "#29445E", fontSize: 11.5, lineHeight: 1.45 }}>
         {location.label}. GSN rounds the location before sharing it in chat.
       </div>
-      <a
-        href={locationMapUrl(location)}
+      <OriginLink
+        to={locationMapUrl(location)}
+        data-cta-id="conversation.location.open-map"
         target="_blank"
         rel="noreferrer"
         style={{ display: "inline-flex", justifyContent: "center", alignItems: "center", minHeight: 40, padding: "8px 12px", borderRadius: 11, background: "linear-gradient(135deg, #168CFF, #0B4FA8)", color: "#FFFFFF", fontSize: 11.5, fontWeight: 950, textDecoration: "none", boxShadow: "0 6px 12px rgba(11,79,168,0.18)" }}
       >
         Open approximate map
-      </a>
+      </OriginLink>
       <div style={{ color: "#64748B", fontSize: 9.5, lineHeight: 1.4 }}>
         This is not an exact address or live location. Share a delivery address separately only when it is necessary and agreed.
       </div>

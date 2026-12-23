@@ -8,6 +8,7 @@ import {
   submitRecordedProductInspectionRecording,
   type RecordedProductInspectionItem,
 } from "../lib/api";
+import { PrimaryButton, SecondaryButton, StableButton } from "./StableButton";
 
 type Props = {
   requestId: number;
@@ -233,23 +234,23 @@ export default function RecordedProductInspectionPanel({
       {sellerPending ? (
         <div style={{ display: "grid", gap: 8 }}>
           <span style={{ color: "#49677F", fontSize: 11 }}>Record the actual item directly in the browser. Aim for about 30 seconds; imported videos are not accepted.</span>
-          {!recording && !recordingBlob ? <button type="button" onClick={() => void startRecording()} disabled={busy}>Record Video Evidence</button> : null}
-          {recording ? <><span role="status" style={{ color: "#8B5B00", fontSize: 11 }}>Recording {recordingSeconds}s / 60s</span><button type="button" onClick={stopRecording}>Stop recording</button></> : null}
-          {previewUrl && recordingBlob ? <><video controls src={previewUrl} style={{ width: "100%", borderRadius: 10 }} /><button type="button" onClick={() => void submitRecording()} disabled={busy}>Submit Video Evidence</button></> : null}
+{!recording && !recordingBlob ? <StableButton type="button" debugId="recorded-inspection.start-recording" onClick={() => void startRecording()} disabled={busy}>Record Video Evidence</StableButton> : null}
+{recording ? <><span role="status" style={{ color: "#8B5B00", fontSize: 11 }}>Recording {recordingSeconds}s / 60s</span><StableButton type="button" debugId="recorded-inspection.stop-recording" onClick={stopRecording}>Stop recording</StableButton></> : null}
+{previewUrl && recordingBlob ? <><video controls src={previewUrl} style={{ width: "100%", borderRadius: 10 }} /><PrimaryButton type="button" debugId="recorded-inspection.submit-recording" onClick={() => void submitRecording()} disabled={busy}>Submit Video Evidence</PrimaryButton></> : null}
         </div>
       ) : null}
       {!latestPending && currentUserId === requestOwnerId ? (
         <div style={{ display: "grid", gap: 8 }}>
           <textarea value={instruction} onChange={(event) => setInstruction(event.target.value)} maxLength={500} placeholder="What should the seller show? (optional)" rows={2} />
-          <button type="button" onClick={() => void requestInspection()} disabled={busy}>Request Video Evidence</button>
+<StableButton type="button" debugId="recorded-inspection.request" onClick={() => void requestInspection()} disabled={busy}>Request Video Evidence</StableButton>
         </div>
       ) : null}
       {items.filter((item) => item.status === "submitted" || item.status === "accepted" || item.status === "rejected").map((item) => (
         <div key={item.id} style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid rgba(11,78,125,0.12)" }}>
           <span style={{ color: "#49677F", fontSize: 11 }}>Video evidence {item.status}. {item.expires_at ? `Available until ${new Date(item.expires_at).toLocaleDateString()}.` : ""}</span>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
-            {item.media_status === "available" ? <><button type="button" onClick={() => void togglePlayback(item)} disabled={busy}>{playingId === item.id ? "Hide recording" : "Play recording"}</button><button type="button" onClick={() => void downloadRecording(item)} disabled={busy}>Download</button></> : null}
-            {item.status === "submitted" && currentUserId === requestOwnerId ? <><button type="button" onClick={() => void decide(item, true)} disabled={busy}>Approve evidence</button><button type="button" onClick={() => void decide(item, false)} disabled={busy}>Request another recording</button></> : null}
+{item.media_status === "available" ? <><SecondaryButton type="button" debugId={`recorded-inspection.${item.id}.toggle-playback`} onClick={() => void togglePlayback(item)} disabled={busy}>{playingId === item.id ? "Hide recording" : "Play recording"}</SecondaryButton><SecondaryButton type="button" debugId={`recorded-inspection.${item.id}.download`} onClick={() => void downloadRecording(item)} disabled={busy}>Download</SecondaryButton></> : null}
+{item.status === "submitted" && currentUserId === requestOwnerId ? <><StableButton type="button" debugId={`recorded-inspection.${item.id}.approve`} onClick={() => void decide(item, true)} disabled={busy}>Approve evidence</StableButton><SecondaryButton type="button" debugId={`recorded-inspection.${item.id}.request-another`} onClick={() => void decide(item, false)} disabled={busy}>Request another recording</SecondaryButton></> : null}
           </div>
           {playingId === item.id && previewUrl ? <video controls autoPlay src={previewUrl} style={{ width: "100%", marginTop: 7, borderRadius: 10 }} /> : null}
         </div>

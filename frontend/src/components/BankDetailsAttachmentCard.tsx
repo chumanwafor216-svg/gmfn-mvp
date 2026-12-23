@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { safeCopy, type ProtectedTradePaymentReference } from "../lib/api";
-import { SecondaryButton, StableCtaLink, StableButton } from "./StableButton";
+import { SecondaryButton, StableCtaLink, StableButton, SubtleButton } from "./StableButton";
 
 type BankDetailsAttachmentCardProps = {
   details: ProtectedTradePaymentReference | null;
@@ -134,9 +134,9 @@ export default function BankDetailsAttachmentCard({
         </StableButton>
       ) : null}
 
-      <button type="button" onClick={onClose} style={{ border: 0, background: "transparent", color: "#31506D", fontSize: 11, fontWeight: 850, cursor: "pointer", justifySelf: "start", padding: 0 }}>
+      <SubtleButton type="button" onClick={onClose} debugId="demand-box.bank-details.back-to-attachments" style={{ border: 0, background: "transparent", color: "#31506D", fontSize: 11, fontWeight: 850, cursor: "pointer", justifySelf: "start", padding: 0 }}>
         Back to attachments
-      </button>
+      </SubtleButton>
     </section>
   );
 }

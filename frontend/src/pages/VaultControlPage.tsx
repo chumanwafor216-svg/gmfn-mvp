@@ -69,6 +69,7 @@ import {
   prepareSpotlightImageFile,
   prepareSpotlightVideoFile,
 } from "../lib/spotlightMediaPrep";
+import { revealElementWithoutJump } from "../lib/mobileRevealStability";
 import {
   brandActionButton,
   brandBadge,
@@ -1672,9 +1673,13 @@ export default function VaultControlPage() {
 
   function scrollVaultElement(selector: string) {
     window.setTimeout(() => {
-      document.querySelector(selector)?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
+      const target = document.querySelector<HTMLElement>(selector);
+      if (!target) return;
+
+      revealElementWithoutJump(target, {
+        surface: "vault-control",
+        targetId: selector,
+        reason: "section-reveal",
       });
     }, 0);
   }

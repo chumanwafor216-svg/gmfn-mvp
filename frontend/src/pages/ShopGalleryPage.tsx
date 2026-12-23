@@ -8329,8 +8329,9 @@ export default function ShopGalleryPage() {
               ) : null
             }
             connectAction={
-              <button
+              <StableButton
                 type="button"
+                debugId="shop-gallery.connect.toggle"
                 onClick={toggleShopConnectPanel}
                 aria-expanded={shopConnectOpen}
                 aria-controls="public-shop-connect-panel"
@@ -8361,7 +8362,7 @@ export default function ShopGalleryPage() {
                   🔗
                 </span>
                 <span>Connect</span>
-              </button>
+              </StableButton>
             }
             ownerMenu={
               <>

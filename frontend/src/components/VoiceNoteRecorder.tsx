@@ -208,7 +208,7 @@ const VoiceNoteRecorder = React.forwardRef<
       ) : null}
 
       {heroWaveform && !value ? (
-        <button
+        <PrimaryButton
           type="button"
           onClick={() => {
             if (!recording) void startRecording();
@@ -217,6 +217,7 @@ const VoiceNoteRecorder = React.forwardRef<
           aria-label={recording ? "Recording voice note" : "Tap to record a voice note"}
           data-gsn-voice-recorder-waveform="hero"
           data-gsn-voice-recorder-waveform-state={recording ? "recording" : "ready"}
+          debugId={`${debugPrefix}.hero-start`}
           style={{
             minHeight: 92,
             padding: "12px 16px",
@@ -255,7 +256,7 @@ const VoiceNoteRecorder = React.forwardRef<
           >
             {recording ? `${seconds}s / ${maxSeconds}s` : "Tap to record"}
           </div>
-        </button>
+        </PrimaryButton>
       ) : null}
 
       {recording ? (
@@ -329,7 +330,7 @@ const VoiceNoteRecorder = React.forwardRef<
           </div>
         </>
       ) : heroWaveform || embeddedComposer ? null : (
-        <button
+        <PrimaryButton
           key="start-recording"
           type="button"
           onClick={() => void startRecording()}
@@ -337,6 +338,7 @@ const VoiceNoteRecorder = React.forwardRef<
           aria-label={startLabel}
           data-gsn-voice-recorder-waveform="standard"
           data-gsn-voice-recorder-waveform-state="ready"
+          debugId={`${debugPrefix}.start`}
           style={{
             minHeight: 72,
             width: "100%",
@@ -358,7 +360,7 @@ const VoiceNoteRecorder = React.forwardRef<
             <AudioWaveSignal mode="hero" />
           </div>
           <span>{startLabel}</span>
-        </button>
+        </PrimaryButton>
       )}
 
       {error ? (

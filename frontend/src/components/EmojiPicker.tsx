@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { SubtleButton } from "./StableButton";
 
 const EMOJI_OPTIONS = [
   ["\u{1F642}", "Smile"],
@@ -66,7 +67,7 @@ export default function EmojiPicker({ open, onClose, onSelect, debugId }: EmojiP
       }}
     >
       {EMOJI_OPTIONS.map(([emoji, label]) => (
-        <button
+        <SubtleButton
           key={emoji}
           type="button"
           aria-label={label}
@@ -83,7 +84,7 @@ export default function EmojiPicker({ open, onClose, onSelect, debugId }: EmojiP
           }}
         >
           {emoji}
-        </button>
+        </SubtleButton>
       ))}
     </div>
   );

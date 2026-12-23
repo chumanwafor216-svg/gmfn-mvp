@@ -1,3 +1,13 @@
+## 2026-12-23 - Isolated current-main validation and protected-audit reconciliation
+
+- Validated the candidate from origin/main at 363d2b68 in an isolated checkout; the dirty release root was not modified.
+- Reused mobileRevealStability.revealElementWithoutJump for Vault panel reveals so /app/vault-control no longer uses animated scrollIntoView that can shift a tapped mobile control.
+- Added missing Dashboard Market Wisdom debug IDs, reconciled Dashboard/Community Home/Shop Control inventory baselines, and aligned the Market Wisdom and Public Shop Share audits with the current approved implementations.
+- Corrected the stale migration test assertion for the intentional Blueprint/workflow revision split. Focused audits, preflight, production build, git diff --check, and 57 adjacent backend tests pass.
+- Reconciled the repository-wide raw-action audit by reusing StableButton/StableCtaLink/OriginLink across the legacy Demand Response, General Chat, Vault, media, conversation-card, marketplace, discovery, and shop controls. Added an explicit button-ref prop to StableButton so ProtectedDemandMedia retains close-button focus behavior; visible Vault file inputs now carry stable action markers.
+- Full protected-button audit now passes, including global raw-action elements, after the wrapper pass. The Shop Control visual audit initially exposed a duplicate React key warning (`0`) from the Spotlight image/video file inputs; namespacing those reset keys removes the warning. Production frontend build and repository preflight pass; Babel still reports deoptimisation notes for two large pages.
+- This candidate is not committed, deployed, or physically phone-accepted; the dirty release root remains untouched.
+
 ## 2026-12-22 - Public Vault need handoff and six-category demonstrations
 
 - Reused the existing Public Shop `What do you need?` General Chat action inside the visitor-facing Vault surface. Visitors now see one compact need handoff, while owner preview remains read-only and does not expose the visitor action.

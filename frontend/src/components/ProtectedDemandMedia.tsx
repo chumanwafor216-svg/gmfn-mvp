@@ -175,10 +175,10 @@ function ImageViewer({
       }}
     >
       <div style={{ position: "absolute", top: "max(14px, env(safe-area-inset-top, 0px))", right: 14, display: "flex", gap: 8, alignItems: "center" }}>
-        <button type="button" aria-label="Zoom out" onClick={() => setScale((current) => clampScale(current - 0.5))} style={viewerControlStyle}>−</button>
-        <button type="button" aria-label="Reset image zoom" onClick={reset} style={{ ...viewerControlStyle, width: "auto", padding: "0 12px", fontSize: 12 }}>Reset</button>
-        <button type="button" aria-label="Zoom in" onClick={() => setScale((current) => clampScale(current + 0.5))} style={viewerControlStyle}>+</button>
-        <button type="button" aria-label="Close image viewer" ref={closeButtonRef} onClick={() => onClose()} style={{ ...viewerControlStyle, marginLeft: 4, width: 42, fontSize: 24 }}>×</button>
+        <SubtleButton type="button" debugId="demand-media.viewer.zoom-out" aria-label="Zoom out" onClick={() => setScale((current) => clampScale(current - 0.5))} style={viewerControlStyle}>−</SubtleButton>
+        <SubtleButton type="button" debugId="demand-media.viewer.reset-zoom" aria-label="Reset image zoom" onClick={reset} style={{ ...viewerControlStyle, width: "auto", padding: "0 12px", fontSize: 12 }}>Reset</SubtleButton>
+        <SubtleButton type="button" debugId="demand-media.viewer.zoom-in" aria-label="Zoom in" onClick={() => setScale((current) => clampScale(current + 0.5))} style={viewerControlStyle}>+</SubtleButton>
+        <SubtleButton type="button" debugId="demand-media.viewer.close" aria-label="Close image viewer" buttonRef={closeButtonRef} onClick={() => onClose()} style={{ ...viewerControlStyle, marginLeft: 4, width: 42, fontSize: 24 }}>×</SubtleButton>
       </div>
       <div style={{ maxWidth: "100%", maxHeight: "100%", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
         <img
@@ -337,8 +337,9 @@ export default function ProtectedDemandMedia({
   const alt = attachment.original_filename || "Attached photo";
   return (
     <>
-      <button
+      <SubtleButton
         type="button"
+        debugId={`demand-media.${attachment.id}.open-image`}
         aria-label={`Open ${alt} full screen`}
         data-gsn-received-image="true"
         onPointerDown={() => { pressStartedAtRef.current = Date.now(); }}
@@ -353,7 +354,7 @@ export default function ProtectedDemandMedia({
           alt={alt}
           style={{ display: "block", width: "100%", maxHeight: compact ? 180 : 280, objectFit: "contain", borderRadius: 12, background: "#F4F8FC" }}
         />
-      </button>
+      </SubtleButton>
       {viewerOpen ? <ImageViewer source={source} alt={alt} onClose={closeViewer} /> : null}
     </>
   );
