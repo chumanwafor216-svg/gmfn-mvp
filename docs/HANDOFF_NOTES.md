@@ -10823,3 +10823,10 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Reused the existing notification, attachment, DemandBox composer, moderation, consent, and Protected Trade systems. The frontend `My Chats` projection resolves old `chat_id` values, aggregates linked messages, shows context links, and continues sending/trading through the original root request.
 - Validation passed: Protocol 111 regression plus existing chat, marketplace, and protected-trade suites (`53 passed`); frontend `npm run build` passed after installing the locked dependencies in the isolated worktree. Dependency audit reported one existing moderate npm advisory; no `npm audit fix` was run.
 - No commit, push, Render deployment, production database migration, live notification, live trade, or physical two-phone acceptance was performed. Operational acceptance and deployment remain separate approved steps.
+
+## 2026-12-23 - Protocol 111 deployment-contract correction
+
+- Before promotion, the existing Render migration contract was found to stop at `20261222_vault_preview_hosting` while Protocol 111 adds the single Alembic head `20261223_unified_private_conversations`.
+- Advanced the existing Render, CI, application-default, and migration-contract test references to the new head. Kept the verified production current-revision baseline at `20261221_storage_retention_leases`; no database stamp or production schema mutation was performed locally.
+- Validation passed after correction: focused migration/Protocol 111 checks (`18 passed`), Alembic single-head check, frontend production build (`407 modules transformed`), repository preflight, and `git diff --check`.
+- The corrected release candidate is ready for the approved `main` promotion and one exact-SHA `Trigger Render Deploy` dispatch. Render deployment, production migration, live behavior, and physical two-phone acceptance remain unverified until those steps complete.

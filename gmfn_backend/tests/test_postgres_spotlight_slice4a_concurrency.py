@@ -70,7 +70,7 @@ pytestmark = pytest.mark.skipif(
 
 
 MIGRATION_PREDECESSOR = "20261221_storage_retention_leases"
-MIGRATION_HEAD = "20261222_vault_preview_hosting"
+MIGRATION_HEAD = "20261223_unified_private_conversations"
 
 
 def _config(connection) -> Config:
