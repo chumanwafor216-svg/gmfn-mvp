@@ -59,7 +59,7 @@ assertContains(files.voiceRoute, "require_exact_shop_owner", "Only the exact sho
 assertContains(files.voiceRoute, 'pattern="^DELETE VOICE NOTE$"', "Shop Voice sender deletion must retain explicit confirmation.");
 assertContains(files.voiceMigration, 'op.create_table(\n        "shop_voice_attachments"', "Shop Voice must have an additive audited migration.");
 assertContains(files.gallery, "loadPublicShopDiaryRows", "Public Shop must fetch public diary entries from the dedicated diary API instead of relying only on product/shop payloads.");
-assertContains(files.gallery, /id=\{PUBLIC_SHOP_DIARIES_ANCHOR\}[\s\S]*?className="public-shop-product-update-ticker"[\s\S]*?data-public-shop-product-update-ticker="true"/, "The existing Shop Update anchor must remain on the integrated Products & Services update ticker.");
+assertContains(files.gallery, /id=\{PUBLIC_SHOP_DIARIES_ANCHOR\}[\s\S]*?className="public-shop-product-update-ticker public-shop-product-update-card"[\s\S]*?data-public-shop-product-update-ticker="true"/, "The existing Shop Update anchor must remain on the integrated Products & Services update card.");
 assertContains(files.route, "PUBLIC_SHOP_DIARY_LIVE_HOURS = 24", "Public Shop diary entries must expire from the public shop face after 24 hours.");
 assertContains(files.route, ".filter(ShopDiaryEntry.occurred_at >= live_cutoff)", "Public Shop diary API must not replay expired historical entries.");
 assertContains(files.gallery, "liveShopDiaryEntries", "Public Shop must filter the diary shelf to one current live update.");
@@ -78,7 +78,7 @@ assertContains(files.gallery, /data-public-shop-product-update-ticker="true"[\s\
 assertNotContains(files.gallery, 'data-public-shop-merchant-voice="true"', "Public Shop must not render a second independent merchant voice block.");
 assertNotContains(files.gallery, 'className="public-shop-section public-shop-diary"', "Public Shop must not render a duplicate lower Shop Update card.");
 assertContains(files.gallery, 'label="Product or service voice note"', "Opened products/services must expose deliberate item voice playback.");
-assertContains(files.gallery, "Products &amp; Services update", "The integrated update label must speak to visitors in the Products & Services section.");
+assertContains(files.gallery, "P&amp;S Update", "The integrated update label must speak to visitors in the Products & Services section.");
 assertNotContains(files.gallery, "recentDiaryEntries", "Public Shop diary must not render a recent-updates trail.");
 assertContains(files.gallery, /Products & Services[\s\S]*?visibleProducts\.map/, "Old product blocks must remain as Products & Services below diary.");
 assertNotContains(files.gallery, "imageUrl={featuredDiaryEntry.image_url", "Public Shop diary must not render diary pictures as a second product gallery.");

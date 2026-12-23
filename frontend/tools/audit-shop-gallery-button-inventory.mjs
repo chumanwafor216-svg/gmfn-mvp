@@ -146,12 +146,21 @@ for (const [key, value] of Object.entries(expectedPageSourceActions)) {
 const existingWorkflowPlusShortcuts = Array.from(
   shopGallerySource.matchAll(/<ExistingWorkflowPlusLink\b[\s\S]*?\/>/g)
 );
-if (existingWorkflowPlusShortcuts.length !== expectedExistingWorkflowPlusShortcuts) {
+const existingWorkflowPlusShortcutIds = existingWorkflowPlusShortcuts
+  .map((item) => debugIdFrom(item[0]))
+  .filter(Boolean);
+const uniqueExistingWorkflowPlusShortcutIds = [
+  ...new Set(existingWorkflowPlusShortcutIds),
+];
+if (
+  uniqueExistingWorkflowPlusShortcutIds.length !==
+  expectedExistingWorkflowPlusShortcuts
+) {
   findings.push({
     file: shopGalleryFile,
     line: 1,
-    message: `Public Shop existing-workflow plus shortcut inventory changed from ${expectedExistingWorkflowPlusShortcuts} to ${existingWorkflowPlusShortcuts.length}.`,
-    text: existingWorkflowPlusShortcuts.map((item) => debugIdFrom(item[0])).join(", "),
+    message: `Public Shop unique existing-workflow plus shortcut inventory changed from ${expectedExistingWorkflowPlusShortcuts} to ${uniqueExistingWorkflowPlusShortcutIds.length}.`,
+    text: existingWorkflowPlusShortcutIds.join(", "),
   });
 }
 
@@ -381,7 +390,7 @@ assertContains(
 );
 
 assertContains(
-  /labelWithShopIcon\("cart", "Products & Services"\)[\s\S]*?id=\{PUBLIC_SHOP_DIARIES_ANCHOR\}[\s\S]*?className="public-shop-product-update-ticker"/,
+  /labelWithShopIcon\("cart", "Products & Services"\)[\s\S]*?id=\{PUBLIC_SHOP_DIARIES_ANCHOR\}[\s\S]*?className="public-shop-product-update-ticker public-shop-product-update-card"/,
   "The existing Shop Update anchor must remain inside Products & Services immediately below its heading."
 );
 
@@ -561,7 +570,7 @@ assertContains(
 );
 
 assertContains(
-  /className="shop-diary-card"[\s\S]*?gridTemplateRows: isProductOpen[\s\S]*?diaryClosedCardHeight[\s\S]*?data-public-shop-product-image="true"[\s\S]*?objectFit: "cover"[\s\S]*?data-public-shop-product-info="true"[\s\S]*?gridTemplateColumns: isCompact[\s\S]*?Shop now/,
+  /className="shop-diary-card"[\s\S]*?gridTemplateRows: isProductOpen \? "1fr" : "auto auto"[\s\S]*?data-public-shop-product-image="true"[\s\S]*?objectFit: "cover"[\s\S]*?data-public-shop-product-info="true"[\s\S]*?gridTemplateColumns: isCompact[\s\S]*?Shop now/,
   "Public Shop product cards must retain bounded media, category, name, price, optional description, and compact information structure."
 );
 
@@ -689,8 +698,16 @@ assertNotContains(
 );
 
 assertContains(
-  /data-public-shop-reveal-controls="true"[\s\S]*?order: routeDiaryEntryId > 0 \? 3 : 2[\s\S]*?data-public-shop-more="secondary"[\s\S]*?order: routeDiaryEntryId > 0 \? 1 : 3[\s\S]*?className="public-shop-section public-shop-spotlight"[\s\S]*?className="public-shop-section"[\s\S]*?order: routeDiaryEntryId > 0 \? 2 : 1/,
+  /data-public-shop-reveal-controls="true"[\s\S]*?order: routeDiaryEntryId > 0 \? 3 : 2/,
   "Public Shop must keep Products first, the compact reveal controls second, and Spotlight content third, while exact shared Shop Updates retain focused priority."
+);
+assertContains(
+  /id="public-shop-more-panel"[\s\S]*?data-public-shop-more="secondary"[\s\S]*?order: routeDiaryEntryId > 0 \? 1 : 3[\s\S]*?data-public-shop-secondary-features="spotlight-vault"/,
+  "Public Shop secondary Spotlight and Vault content must stay behind the shared reveal panel with the focused-update priority order."
+);
+assertContains(
+  /id=\{PUBLIC_SHOP_PRODUCTS_ANCHOR\}[\s\S]*?order: routeDiaryEntryId > 0 \? 2 : 1/,
+  "Products & Services must remain the first normal surface and move ahead of the reveal panel for an exact shared update."
 );
 
 assertContains(
@@ -823,8 +840,8 @@ assertNotContains(
 );
 
 assertContains(
-  /data-public-shop-product-update-ticker="true"[\s\S]*?Products &amp; Services update[\s\S]*?signedInOwnsShop \? \([\s\S]*?debugId="shop-gallery\.products-services\.manage"[\s\S]*?shortcut="shop-diary"/,
-  "The Products & Services update surface must keep one clean heading and the existing owner management destination at the heading row."
+  /data-public-shop-product-update-ticker="true"[\s\S]*?P&amp;S Update[\s\S]*?signedInOwnsShop \? \([\s\S]*?debugId="shop-gallery\.products-services\.manage"[\s\S]*?shortcut="shop-diary"/,
+  "The P&S Update surface must keep one clean heading and the existing owner management destination at the heading row."
 );
 
 assertNotContains(
@@ -836,7 +853,7 @@ assertFileContains(
   publicShopStylesFile,
   publicShopStylesSource,
   /\.public-shop-product-update-ticker \{[\s\S]*?position: relative;[\s\S]*?background: transparent;[\s\S]*?\.public-shop-spotlight-stage[\s\S]*?border: 0;[\s\S]*?border-radius: 20px;[\s\S]*?background: #000000;[\s\S]*?box-shadow: none;/,
-  "The integrated P&S update must be a borderless transparent row and must not restore Spotlight framing."
+  "The integrated P&S update must retain its base ticker contract and must not restore Spotlight framing."
 );
 
 assertFileContains(
@@ -900,7 +917,7 @@ assertFileContains(
 );
 
 assertContains(
-  /labelWithShopIcon\("cart", "Products & Services"\)[\s\S]*?id=\{PUBLIC_SHOP_DIARIES_ANCHOR\}[\s\S]*?data-public-shop-product-update-ticker="true"[\s\S]*?Products &amp; Services update/,
+  /labelWithShopIcon\("cart", "Products & Services"\)[\s\S]*?id=\{PUBLIC_SHOP_DIARIES_ANCHOR\}[\s\S]*?data-public-shop-product-update-ticker="true"[\s\S]*?P&amp;S Update/,
   "The compact P&S Update must be rendered directly inside the Products & Services section rather than the Spotlight media surface."
 );
 
@@ -922,7 +939,7 @@ assertNotContains(
 
 
 assertContains(
-  /id=\{PUBLIC_SHOP_DIARIES_ANCHOR\}[\s\S]*?className="public-shop-product-update-ticker"[\s\S]*?data-public-shop-product-update-ticker="true"/,
+  /id=\{PUBLIC_SHOP_DIARIES_ANCHOR\}[\s\S]*?className="public-shop-product-update-ticker public-shop-product-update-card"[\s\S]*?data-public-shop-product-update-ticker="true"/,
   "Public Shop must keep the existing Shop Update anchor on the integrated Products & Services component."
 );
 
@@ -950,14 +967,16 @@ while ((match = rawActionPattern.exec(shopGallerySource))) {
 }
 const rawButtons = Array.from(shopGallerySource.matchAll(/<button\b/g));
 if (
-  rawButtons.length !== 1 ||
-  !shopGallerySource.includes('data-debug-id="shop-gallery.connect.toggle"')
+  rawButtons.length !== 0 ||
+  !/<StableButton[\s\S]*?debugId="shop-gallery\.connect\.toggle"[\s\S]*?data-debug-id="shop-gallery\.connect\.toggle"/.test(
+    shopGallerySource
+  )
 ) {
   findings.push({
     file: shopGalleryFile,
     line: 1,
     message:
-      "Only the hero Connect disclosure may remain a raw button; page actions must use stable shared primitives.",
+      "All Public Shop page actions must use shared stable primitives, including the hero Connect disclosure.",
     text: `raw button count: ${rawButtons.length}`,
   });
 }

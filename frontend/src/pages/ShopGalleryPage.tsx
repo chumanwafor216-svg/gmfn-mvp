@@ -11553,7 +11553,7 @@ export default function ShopGalleryPage() {
         </details>
         <section
           id={PUBLIC_SHOP_PRODUCTS_ANCHOR}
-          className="public-shop-section"
+          className="public-shop-section public-shop-products-services"
           style={{
             display: shopDiaryEnvironment === 0 ? "block" : "none",
             order: routeDiaryEntryId > 0 ? 2 : 1,
@@ -11566,7 +11566,7 @@ export default function ShopGalleryPage() {
           }}
         >
           <div
-            className="shop-diaries-header"
+            className="shop-diaries-header public-shop-products-services-header"
             style={{
               display: "grid",
               gridTemplateColumns: "minmax(0, 1fr) auto",
@@ -11624,18 +11624,17 @@ export default function ShopGalleryPage() {
           {!focusedBlockLinkActive ? (
             <div
               id={PUBLIC_SHOP_DIARIES_ANCHOR}
-              className="public-shop-product-update-ticker"
+              className="public-shop-product-update-ticker public-shop-product-update-card"
               data-public-shop-product-update-ticker="true"
               role="note"
               aria-label={`Products & Services update${productsServicesTickerMessages.length > 0 ? `: ${productsServicesUpdateText}` : publicShopTickerVoice ? ": recorded message" : ""}`}
             >
               <span className="public-shop-product-update-heading">
                 <span className="public-shop-product-update-label">
-                  <span aria-hidden="true">{inlineShopIcon("cart", "#8C6829", 12)}</span>
                   <span className="public-shop-product-update-label-copy">
-                    <strong>Products &amp; Services update</strong>
-                    <span style={{ display: "block", marginTop: 2, fontSize: isCompact ? 10 : 11, fontWeight: 800 }}>
-                      Find something you need.
+                    <strong>P&amp;S Update</strong>
+                    <span className="public-shop-product-update-helper">
+                      Add a welcome message from the shop owner.
                     </span>
                   </span>
                 </span>
@@ -11656,6 +11655,9 @@ export default function ShopGalleryPage() {
                     }}
                   />
                 ) : null}
+                <span className="public-shop-product-update-chevron" aria-hidden="true">
+                  ›
+                </span>
               </span>
               {productsServicesTickerMessages.length > 0 ? (
                 <span
@@ -11695,26 +11697,19 @@ export default function ShopGalleryPage() {
           {!focusedBlockLinkActive ? (
             <div
               data-public-shop-demand-entry="true"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 10,
-                marginTop: isCompact ? 8 : 12,
-                marginBottom: isCompact ? 10 : 14,
-                padding: isCompact ? "9px 10px" : "11px 12px",
-                borderRadius: 14,
-                border: "1px solid rgba(11,45,74,0.14)",
-                background: "linear-gradient(135deg, #F7FBFF 0%, #EDF5FF 100%)",
-              }}
+              className="public-shop-demand-entry"
             >
-              <div style={{ minWidth: 0 }}>
-                <div style={{ color: "#07172C", fontSize: isCompact ? 12 : 13, fontWeight: 950 }}>
+              <span className="public-shop-demand-icon" aria-hidden="true">
+                <GsnRealisticIcon name="audio-speaker" size={isCompact ? 46 : 54} decorative />
+              </span>
+              <div className="public-shop-demand-copy">
+                <div className="public-shop-demand-title">
                   Can&apos;t find it? I can help.
                 </div>
-                <div style={{ marginTop: 2, color: "#617085", fontSize: isCompact ? 10.5 : 12, fontWeight: 700 }}>
+                <div className="public-shop-demand-helper">
                   Open a private General Chat with this merchant.
                 </div>
+                <div className="public-shop-demand-cta-label">What do you need?</div>
               </div>
               <PrimaryButton
                 type="button"
@@ -11723,18 +11718,10 @@ export default function ShopGalleryPage() {
                 minWidth={0}
                 debugId="shop-gallery.shop-diary.what-do-you-need"
                 aria-label="What do you need?"
-                style={{
-                  flexShrink: 0,
-                  minWidth: isCompact ? 142 : 166,
-                  padding: "7px 12px",
-                  borderRadius: 999,
-                  fontSize: isCompact ? 11.5 : 13,
-                  whiteSpace: "nowrap",
-                  background: "linear-gradient(180deg, #0C5E9C 0%, #073B68 100%)",
-                  border: "1px solid rgba(7,59,104,0.78)",
-                }}
+                className="public-shop-demand-action"
+                style={{ flexShrink: 0 }}
               >
-                What do you need?
+                ›
               </PrimaryButton>
             </div>
           ) : null}
@@ -11992,8 +11979,6 @@ export default function ShopGalleryPage() {
                     : `${diaryActionWidth}px`
                   : `${diaryActionWidth}px`;
                 const diaryMediaControlHeight = isCompact ? 34 : 38;
-                const diaryClosedDockHeight = isCompact ? 60 : 88;
-                const diaryClosedCardHeight = isCompact ? 252 : 300;
                 const existingOpenProductHeight = isCompact ? 430 : 380;
                 const visitorOpenProductInfoHeight = Math.round(
                   existingOpenProductHeight * 0.2
@@ -12023,11 +12008,7 @@ export default function ShopGalleryPage() {
                       display:
                         openProductId !== null && !isProductOpen ? "none" : "grid",
                       gridColumn: isProductOpen ? "1 / -1" : undefined,
-                      gridTemplateRows: isProductOpen
-                        ? "1fr"
-                        : isCompact
-                        ? `minmax(0, 1fr) ${diaryClosedDockHeight}px`
-                        : "auto auto",
+                      gridTemplateRows: isProductOpen ? "1fr" : "auto auto",
                       gap: 0,
                       borderRadius: 12,
                       border: "1px solid #E5E7EB",
@@ -12039,10 +12020,10 @@ export default function ShopGalleryPage() {
                       boxSizing: "border-box",
                       minHeight: isProductOpen
                         ? existingOpenProductHeight + diaryOpenDockHeight
-                        : diaryClosedCardHeight,
+                        : undefined,
                       height: isProductOpen
                         ? existingOpenProductHeight + diaryOpenDockHeight
-                        : diaryClosedCardHeight,
+                        : "auto",
                       position: "relative",
                     }}
                   >
@@ -12062,8 +12043,9 @@ export default function ShopGalleryPage() {
                       style={{
                         display: isProductOpen ? "none" : "grid",
                         width: "100%",
-                        height: isCompact ? "100%" : 300,
-                        minHeight: isCompact ? 0 : 300,
+                        height: isCompact ? "auto" : 300,
+                        minHeight: 0,
+                        aspectRatio: isCompact ? "1 / 1" : undefined,
                         placeItems: "center",
                         padding: 0,
                         boxSizing: "border-box",
@@ -12157,15 +12139,15 @@ export default function ShopGalleryPage() {
                       data-public-shop-product-info="true"
                       style={{
                         display: isProductOpen ? "none" : "grid",
-                        minHeight: diaryClosedDockHeight,
-                        height: isCompact ? diaryClosedDockHeight : undefined,
-                        alignContent: "center",
-                        gap: 0,
+                        minHeight: 0,
+                        height: "auto",
+                        alignContent: "start",
+                        gap: isCompact ? 6 : 8,
                         gridTemplateColumns: isCompact
                           ? "minmax(0, 1fr)"
                           : undefined,
-                        gridTemplateRows: isCompact ? "13px 12px 34px" : undefined,
-                        padding: isCompact ? "2px 8px 4px" : "8px 10px 9px",
+                        gridTemplateRows: isCompact ? "auto auto auto" : undefined,
+                        padding: isCompact ? "10px 8px 10px" : "8px 10px 9px",
                         boxSizing: "border-box",
                         background: "#FFFFFF",
                       }}
@@ -12221,7 +12203,7 @@ export default function ShopGalleryPage() {
                             ...primaryBtn(false, "buy"),
                             width: "100%",
                             minHeight: 34,
-                            margin: isCompact ? 0 : "4px 0 0",
+                            margin: 0,
                             gridColumn: isCompact ? "1 / -1" : undefined,
                             gridRow: isCompact ? "3" : undefined,
                             borderRadius: 8,
