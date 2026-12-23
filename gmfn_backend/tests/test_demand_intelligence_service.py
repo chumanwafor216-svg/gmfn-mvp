@@ -17,6 +17,7 @@ from app.services.demand_intelligence_service import (
     TRUTH_RECURRING_REQUEST_PATTERN,
     TRUTH_RESOLUTION_EVIDENCE_AVAILABLE,
     DemandIntelligencePolicy,
+    build_command_centre_intelligence_for_community,
     build_demand_intelligence_for_community,
 )
 
@@ -206,6 +207,16 @@ def _policy() -> DemandIntelligencePolicy:
 def _build() -> dict:
     with SessionLocal() as db:
         return build_demand_intelligence_for_community(
+            db,
+            current_user_id=1,
+            clan_id=1,
+            policy=_policy(),
+        )
+
+
+def _build_command_centre() -> dict:
+    with SessionLocal() as db:
+        return build_command_centre_intelligence_for_community(
             db,
             current_user_id=1,
             clan_id=1,
@@ -415,3 +426,58 @@ def test_demand_intelligence_read_model_creates_no_rows_or_events():
 
     after = {table: _table_count(table) for table in before}
     assert after == before
+
+
+def test_command_centre_intelligence_aggregates_capabilities_and_activity_without_identity_leak():
+    _seed_base()
+    _seed_request(request_id=1, user_id=1)
+    _seed_request(request_id=2, user_id=3)
+    _seed_request(request_id=3, user_id=4)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_request_activities (
+                    id, marketplace_request_id, actor_user_id, event_type, detail, created_at
+                )
+                VALUES
+                    (1, 1, 2, 'response_added', 'Seller responded', CURRENT_TIMESTAMP),
+                    (2, 2, 2, 'response_added', 'Seller responded', CURRENT_TIMESTAMP),
+                    (3, 1, 1, 'direct_chat_opened', 'Chat opened', CURRENT_TIMESTAMP)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_shop_capabilities (
+                    id, public_id, shop_id, concept_id, taxonomy_release_id,
+                    owner_description, normalized_description, role_code,
+                    mapping_status, claim_basis, is_active, created_by_user_id,
+                    created_at, updated_at
+                )
+                VALUES (
+                    1, 'cap-test-1', 10, NULL, NULL,
+                    'Emergency plumbing repair', 'emergency plumbing repair', 'repairs',
+                    'unmapped', 'owner_declared', 1, 2,
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+                )
+                """
+            )
+        )
+
+    result = _build_command_centre()
+
+    assert result["visibility_authorized"] is True
+    assert result["capability_summary"]["active_shop_count"] == 1
+    assert result["capability_summary"]["active_capability_count"] == 1
+    assert result["capability_summary"]["role_counts"] == [
+        {"role_code": "repairs", "declaration_count": 1}
+    ]
+    assert result["activity_summary"]["event_count"] == 3
+    assert result["activity_summary"]["request_count"] == 2
+    assert result["demand_intelligence"]["category_count"] == 1
+    serialized = json.dumps(result).lower()
+    assert "member@example.com" not in serialized
+    assert "gsn-u-member" not in serialized
+    assert "requester_ids" not in serialized

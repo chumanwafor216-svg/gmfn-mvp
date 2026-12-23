@@ -7,11 +7,15 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.db.models import (
     ClanMembership,
     MarketplaceRequest,
+    MarketplaceRequestActivity,
+    MarketplaceShop,
+    MarketplaceShopCapability,
     ProtectedTradeEvent,
     ProtectedTradeRecord,
 )
@@ -290,6 +294,216 @@ def build_demand_intelligence_for_community(
             "frontend_surface": False,
             "social_ranking": False,
             "paid_priority": False,
+        },
+    }
+
+
+def build_command_centre_intelligence_for_community(
+    db: Session,
+    *,
+    current_user_id: int,
+    clan_id: int,
+    policy: DemandIntelligencePolicy | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Return an aggregate capability and DemandBox activity map for one community.
+
+    This deliberately reports community-level operating evidence only. It does not
+    rank members, expose identities, infer qualifications, or certify stock.
+    """
+
+    active_policy = policy or DemandIntelligencePolicy.from_env()
+    current = _as_aware_utc(now or _now_utc())
+    window_start = current - timedelta(days=int(active_policy.window_days))
+    safe_clan_id = int(clan_id)
+    safe_user_id = int(current_user_id)
+
+    if not _has_active_membership(db, user_id=safe_user_id, clan_id=safe_clan_id):
+        return _command_centre_intelligence_result(
+            clan_id=safe_clan_id,
+            policy=active_policy,
+            now=current,
+            window_start=window_start,
+            visibility_authorized=False,
+            demand_intelligence=_empty_result(
+                clan_id=safe_clan_id,
+                policy=active_policy,
+                now=current,
+                window_start=window_start,
+                visibility_authorized=False,
+            ),
+            activity_rows=[],
+            capability_rows=[],
+            shop_count=0,
+            activity_request_count=0,
+            activity_actor_count=0,
+        )
+
+    demand_intelligence = build_demand_intelligence_for_community(
+        db,
+        current_user_id=safe_user_id,
+        clan_id=safe_clan_id,
+        policy=active_policy,
+        now=current,
+    )
+    shop_count = (
+        db.query(func.count(MarketplaceShop.id))
+        .filter(
+            MarketplaceShop.clan_id == safe_clan_id,
+            MarketplaceShop.is_active.is_(True),
+        )
+        .scalar()
+        or 0
+    )
+    capability_rows = (
+        db.query(MarketplaceShopCapability)
+        .join(MarketplaceShop, MarketplaceShop.id == MarketplaceShopCapability.shop_id)
+        .filter(
+            MarketplaceShop.clan_id == safe_clan_id,
+            MarketplaceShop.is_active.is_(True),
+            MarketplaceShopCapability.is_active.is_(True),
+        )
+        .all()
+    )
+    activity_rows = (
+        db.query(
+            MarketplaceRequestActivity.event_type,
+            func.count(MarketplaceRequestActivity.id),
+            func.count(func.distinct(MarketplaceRequestActivity.marketplace_request_id)),
+            func.count(func.distinct(MarketplaceRequestActivity.actor_user_id)),
+        )
+        .join(
+            MarketplaceRequest,
+            MarketplaceRequest.id == MarketplaceRequestActivity.marketplace_request_id,
+        )
+        .filter(
+            MarketplaceRequest.clan_id == safe_clan_id,
+            MarketplaceRequestActivity.created_at >= window_start,
+        )
+        .group_by(MarketplaceRequestActivity.event_type)
+        .order_by(func.count(MarketplaceRequestActivity.id).desc())
+        .all()
+    )
+    activity_totals = (
+        db.query(
+            func.count(func.distinct(MarketplaceRequestActivity.marketplace_request_id)),
+            func.count(func.distinct(MarketplaceRequestActivity.actor_user_id)),
+        )
+        .join(
+            MarketplaceRequest,
+            MarketplaceRequest.id == MarketplaceRequestActivity.marketplace_request_id,
+        )
+        .filter(
+            MarketplaceRequest.clan_id == safe_clan_id,
+            MarketplaceRequestActivity.created_at >= window_start,
+        )
+        .first()
+    )
+
+    return _command_centre_intelligence_result(
+        clan_id=safe_clan_id,
+        policy=active_policy,
+        now=current,
+        window_start=window_start,
+        visibility_authorized=True,
+        demand_intelligence=demand_intelligence,
+        activity_rows=activity_rows,
+        capability_rows=capability_rows,
+        shop_count=int(shop_count),
+        activity_request_count=int(activity_totals[0] or 0) if activity_totals else 0,
+        activity_actor_count=int(activity_totals[1] or 0) if activity_totals else 0,
+    )
+
+
+def _command_centre_intelligence_result(
+    *,
+    clan_id: int,
+    policy: DemandIntelligencePolicy,
+    now: datetime,
+    window_start: datetime,
+    visibility_authorized: bool,
+    demand_intelligence: dict[str, Any],
+    activity_rows: list[Any],
+    capability_rows: list[MarketplaceShopCapability],
+    shop_count: int,
+    activity_request_count: int,
+    activity_actor_count: int,
+) -> dict[str, Any]:
+    role_counts: dict[str, int] = {}
+    description_counts: dict[str, int] = {}
+    mapped_count = 0
+    for capability in capability_rows:
+        role = _safe_str(getattr(capability, "role_code", None)) or "other"
+        role_counts[role] = int(role_counts.get(role, 0)) + 1
+        description = _safe_str(getattr(capability, "owner_description", None))
+        if description:
+            description_counts[description] = int(description_counts.get(description, 0)) + 1
+        if _safe_str(getattr(capability, "mapping_status", None)) in {
+            "owner_selected",
+            "admin_approved",
+        }:
+            mapped_count += 1
+
+    activity_summary = [
+        {
+            "event_type": _safe_str(row[0]) or "unknown",
+            "event_count": int(row[1] or 0),
+            "request_count": int(row[2] or 0),
+            "actor_count": int(row[3] or 0),
+        }
+        for row in activity_rows
+    ]
+    declared_capabilities = [
+        {"description": description, "declaration_count": count}
+        for description, count in sorted(
+            description_counts.items(),
+            key=lambda item: (-item[1], item[0].lower()),
+        )[:12]
+    ]
+
+    return {
+        "community_id": int(clan_id),
+        "visibility_authorized": bool(visibility_authorized),
+        "analysis_window": _analysis_window(
+            policy=policy,
+            now=now,
+            window_start=window_start,
+        ),
+        "capability_summary": {
+            "active_shop_count": int(shop_count),
+            "active_capability_count": len(capability_rows),
+            "mapped_capability_count": int(mapped_count),
+            "unmapped_capability_count": max(0, len(capability_rows) - mapped_count),
+            "role_counts": [
+                {"role_code": role, "declaration_count": count}
+                for role, count in sorted(
+                    role_counts.items(),
+                    key=lambda item: (-item[1], item[0]),
+                )
+            ],
+            "declared_capabilities": declared_capabilities,
+            "boundary_note": (
+                "Capabilities are owner-declared operating descriptions. They are not "
+                "proof of stock, qualification, availability, or completed work."
+            ),
+        },
+        "activity_summary": {
+            "event_count": sum(item["event_count"] for item in activity_summary),
+            "request_count": int(activity_request_count),
+            "actor_count": int(activity_actor_count),
+            "event_types": activity_summary,
+            "boundary_note": (
+                "DemandBox activity is aggregated for operational planning. It does not "
+                "rank members, expose identities, or create trust evidence."
+            ),
+        },
+        "demand_intelligence": demand_intelligence,
+        "deferred_scope": {
+            "individual_member_profiling": False,
+            "provider_ranking": False,
+            "stock_or_qualification_certification": False,
+            "cross_community_aggregation": False,
+            "notifications": False,
         },
     }
 

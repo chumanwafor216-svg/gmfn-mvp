@@ -22,7 +22,10 @@ from app.services.invite_analytics_service import (
 )
 from app.services.evidence_pack_pdf_service import build_clan_evidence_pack_pdf
 from app.services.loan_evidence_pack_pdf_service import build_loan_evidence_pack_pdf
-from app.services.demand_intelligence_service import build_demand_intelligence_for_community
+from app.services.demand_intelligence_service import (
+    build_command_centre_intelligence_for_community,
+    build_demand_intelligence_for_community,
+)
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -161,6 +164,25 @@ def community_demand_intelligence(
         clan_id=int(clan_id),
     )
     return build_demand_intelligence_for_community(
+        db,
+        current_user_id=int(visibility_user_id),
+        clan_id=int(clan_id),
+    )
+
+
+@router.get("/clans/{clan_id}/command-intelligence", response_model=dict[str, Any])
+def community_command_centre_intelligence(
+    clan_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    _ensure_clan_admin_or_platform_admin(db, current_user=user, clan_id=int(clan_id))
+    visibility_user_id = _demand_intelligence_visibility_user_id(
+        db,
+        current_user=user,
+        clan_id=int(clan_id),
+    )
+    return build_command_centre_intelligence_for_community(
         db,
         current_user_id=int(visibility_user_id),
         clan_id=int(clan_id),

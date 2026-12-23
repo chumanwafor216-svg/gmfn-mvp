@@ -7,6 +7,7 @@ import {
   institutionalPageCard,
 } from "../lib/institutionalSurface";
 import {
+  getCommunityCommandIntelligence,
   getCurrentClan,
   getSelectedClanId,
   listTrustEvents,
@@ -426,6 +427,8 @@ export default function TrustAnalyticsPage() {
   const [loading, setLoading] = useState(true);
   const [currentClan, setCurrentClan] = useState<any>(null);
   const [events, setEvents] = useState<TrustEventRow[]>([]);
+  const [commandIntelligence, setCommandIntelligence] = useState<any>(null);
+  const [commandIntelligenceOpen, setCommandIntelligenceOpen] = useState(false);
   const timelineSectionRef = useRef<HTMLElement | null>(null);
   const notesSectionRef = useRef<HTMLElement | null>(null);
   const analyticsLoadSeqRef = useRef(0);
@@ -467,20 +470,25 @@ export default function TrustAnalyticsPage() {
       setLoading(true);
       setCurrentClan(null);
       setEvents([]);
+      setCommandIntelligence(null);
 
       try {
-        const [clanRes, eventsRes] = await Promise.all([
+        const [clanRes, eventsRes, commandIntelligenceRes] = await Promise.all([
           getCurrentClan().catch(() => null),
           listTrustEvents({
             clan_id: selectedClanId || undefined,
             limit: 120,
           }).catch(() => ({ items: [] })),
+          selectedClanId
+            ? getCommunityCommandIntelligence(selectedClanId).catch(() => null)
+            : Promise.resolve(null),
         ]);
 
         if (!isCurrentAnalyticsLoad()) return;
 
         setCurrentClan(clanRes || null);
         setEvents(rowsOf<TrustEventRow>(eventsRes));
+        setCommandIntelligence(commandIntelligenceRes);
       } finally {
         if (isCurrentAnalyticsLoad()) setLoading(false);
       }
@@ -592,6 +600,14 @@ export default function TrustAnalyticsPage() {
         .slice(0, 4),
     [normalizedRows]
   );
+
+  const capabilitySummary = commandIntelligence?.capability_summary || {};
+  const activitySummary = commandIntelligence?.activity_summary || {};
+  const demandSummary = commandIntelligence?.demand_intelligence || {};
+  const capabilityRoles = rowsOf<any>(capabilitySummary.role_counts);
+  const declaredCapabilities = rowsOf<any>(capabilitySummary.declared_capabilities);
+  const activityTypes = rowsOf<any>(activitySummary.event_types);
+  const demandCategories = rowsOf<any>(demandSummary.categories);
 
   function toggleSection(key: keyof CollapseState) {
     setCollapsed((prev) => ({
@@ -721,6 +737,162 @@ export default function TrustAnalyticsPage() {
         >
           {labelWithIcon(summary.total > 0 ? "calendar" : "document", summary.total > 0 ? "Review recent timeline" : "Read the guide")}
         </PrimaryButton>
+      </section>
+
+      <section
+        data-gsn-command-centre-intelligence="true"
+        style={pageCard("linear-gradient(180deg, #FFFDF5 0%, #FFFFFF 100%)")}
+      >
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            gap: 12,
+            alignItems: "center",
+            flexWrap: "wrap",
+          }}
+        >
+          <div>
+            <div>{sectionLabelWithIcon("chart", "Community capability and demand map")}</div>
+            <div style={{ marginTop: 8, ...helperText() }}>
+              A governed aggregate view of what participating shops declare they do and how DemandBox is being used.
+            </div>
+          </div>
+
+          <SecondaryButton
+            onClick={() => setCommandIntelligenceOpen((open) => !open)}
+            stableHeight={52}
+            debugId="trust-analytics.toggle.command-intelligence"
+            style={collapseToggle()}
+          >
+            {labelWithIcon(
+              commandIntelligenceOpen ? "chevronUp" : "chevronDown",
+              commandIntelligenceOpen ? "Hide" : "Open"
+            )}
+          </SecondaryButton>
+        </div>
+
+        {commandIntelligenceOpen ? (
+          <div style={{ marginTop: 14, display: "grid", gap: 12 }}>
+            {!commandIntelligence ? (
+              <div style={innerCard("#FFF7ED")}>
+                <div style={{ color: "#7C2D12", fontWeight: 800 }}>
+                  The aggregate map is not available for this community yet.
+                </div>
+                <div style={{ marginTop: 8, ...helperText() }}>
+                  This does not mean that members have no capabilities or DemandBox activity; it means the read model could not be loaded.
+                </div>
+              </div>
+            ) : (
+              <>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: isCompact ? "1fr 1fr" : "repeat(4, minmax(0, 1fr))",
+                    gap: 10,
+                  }}
+                >
+                  {[
+                    ["Active shops", capabilitySummary.active_shop_count ?? 0],
+                    ["Declared capabilities", capabilitySummary.active_capability_count ?? 0],
+                    ["DemandBox events", activitySummary.event_count ?? 0],
+                    ["Recurring demand", demandSummary.category_count ?? 0],
+                  ].map(([label, value]) => (
+                    <div key={String(label)} style={{ ...innerCard("#FFFFFF"), minWidth: 0 }}>
+                      <div style={sectionLabel()}>{label}</div>
+                      <div style={{ marginTop: 7, color: "#0B1F33", fontSize: 22, fontWeight: 900 }}>
+                        {value}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: isCompact ? "1fr" : "1fr 1fr",
+                    gap: 12,
+                  }}
+                >
+                  <div style={innerCard("#F8FBFF")}>
+                    <div style={{ color: "#0B1F33", fontWeight: 900 }}>Declared operating roles</div>
+                    <div style={{ marginTop: 10, display: "grid", gap: 7 }}>
+                      {capabilityRoles.length === 0 ? (
+                        <div style={helperText()}>No active capability declarations are recorded.</div>
+                      ) : (
+                        capabilityRoles.map((role) => (
+                          <div key={String(role.role_code)} style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                            <span style={{ color: "#334155" }}>{String(role.role_code).replace(/_/g, " ")}</span>
+                            <strong style={{ color: "#0B1F33" }}>{role.declaration_count}</strong>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  <div style={innerCard("#FFFFFF")}>
+                    <div style={{ color: "#0B1F33", fontWeight: 900 }}>DemandBox activity</div>
+                    <div style={{ marginTop: 10, display: "grid", gap: 7 }}>
+                      {activityTypes.length === 0 ? (
+                        <div style={helperText()}>No DemandBox activity is recorded in this window.</div>
+                      ) : (
+                        activityTypes.slice(0, 6).map((activity) => (
+                          <div key={String(activity.event_type)} style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                            <span style={{ color: "#334155" }}>{String(activity.event_type).replace(/_/g, " ")}</span>
+                            <strong style={{ color: "#0B1F33" }}>{activity.event_count}</strong>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={innerCard("#FFFFFF")}>
+                  <div style={{ color: "#0B1F33", fontWeight: 900 }}>Signals that can feed DemandBox planning</div>
+                  <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
+                    {demandCategories.length === 0 ? (
+                      <div style={helperText()}>No privacy-threshold demand category is available yet.</div>
+                    ) : (
+                      demandCategories.slice(0, 6).map((category) => (
+                        <div key={String(category.safe_category)} style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                          <span style={{ color: "#334155" }}>{category.safe_category}</span>
+                          <strong style={{ color: "#0B1F33" }}>{category.legitimate_request_count}</strong>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                {declaredCapabilities.length > 0 ? (
+                  <div style={innerCard("#F8FBFF")}>
+                    <div style={{ color: "#0B1F33", fontWeight: 900 }}>Top declared capabilities</div>
+                    <div style={{ marginTop: 10, display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      {declaredCapabilities.map((capability) => (
+                        <span
+                          key={String(capability.description)}
+                          style={{
+                            padding: "8px 10px",
+                            borderRadius: 999,
+                            background: "#E8F0F8",
+                            color: "#0B1F33",
+                            fontSize: 13,
+                            fontWeight: 800,
+                          }}
+                        >
+                          {capability.description} · {capability.declaration_count}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                <div style={{ ...innerCard("#FFFBEF"), color: "#6B4E00", lineHeight: 1.6 }}>
+                  This is aggregate operating evidence only. Owner-declared capabilities are not verified stock, qualifications, availability, completed work, or a member ranking. No personal identities are exposed here.
+                </div>
+              </>
+            )}
+          </div>
+        ) : null}
       </section>
 
       <section data-gsn-trust-analytics-mix="true" style={pageCard("#FFFFFF")}>
