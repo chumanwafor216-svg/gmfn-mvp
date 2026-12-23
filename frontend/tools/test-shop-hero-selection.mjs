@@ -50,8 +50,8 @@ const selectedBusinessHero = selectShopHeroSource({
   shopImageUrl: "/uploads/shop.jpg",
   products: candidates,
 });
-assert(selectedBusinessHero.kind === "product", "the first eligible public product must lead the business hero");
-assert(selectedBusinessHero.productId === 11, "the lowest public-space product must be selected deterministically");
+assert(selectedBusinessHero.kind === "shop", "the saved shop billboard must lead the business hero");
+assert(selectedBusinessHero.imageUrl === "/uploads/shop.jpg", "the saved shop billboard must be selected first");
 
 const selectedShop = selectShopHeroSource({
   shopName: "Ada Shop",
@@ -62,8 +62,8 @@ const selectedShop = selectShopHeroSource({
     "/uploads/product-2.jpg": true,
   },
 });
-assert(selectedShop.kind === "shop", "unusable product media must fall through to the owner-saved shop photo");
-assert(selectedShop.imageUrl === "/uploads/shop.jpg", "the saved shop URL must remain the second choice");
+assert(selectedShop.kind === "shop", "the saved shop billboard must remain selected when product media is unusable");
+assert(selectedShop.imageUrl === "/uploads/shop.jpg", "the saved shop URL must remain the first choice");
 
 const safeProduct = selectShopHeroSource({
   products: [
@@ -91,5 +91,12 @@ const fallback = selectShopHeroSource({
 });
 assert(fallback.kind === "fallback", "all unusable media must reach the neutral fallback");
 assert(fallback.imageUrl === "", "the neutral fallback must not fabricate an image URL");
+
+const productFallback = selectShopHeroSource({
+  shopName: "Ada Shop",
+  products: candidates,
+});
+assert(productFallback.kind === "product", "a shop without saved artwork must retain its product fallback");
+assert(productFallback.productId === 11, "the product fallback must remain deterministic");
 
 console.log("Shop hero selector tests passed.");

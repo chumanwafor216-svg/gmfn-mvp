@@ -19,6 +19,7 @@ export default function UniversalShopHero({
     <div
       data-universal-shop-hero="true"
       data-shop-hero-source={source.kind}
+      data-shop-hero-artwork={source.kind === "shop" && source.imageUrl ? "true" : "false"}
       style={{
         position: "relative",
         width: "100%",
@@ -69,7 +70,9 @@ export default function UniversalShopHero({
           inset: 0,
           pointerEvents: "none",
           background: source.imageUrl
-            ? "linear-gradient(180deg, rgba(2,12,27,0.02) 44%, rgba(2,12,27,0.34) 100%)"
+            ? source.kind === "shop"
+              ? "transparent"
+              : "linear-gradient(180deg, rgba(2,12,27,0.02) 44%, rgba(2,12,27,0.34) 100%)"
             : "linear-gradient(135deg, rgba(246,215,122,0.10), transparent 58%)",
           boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.18)",
         }}

@@ -29,6 +29,10 @@ for (const { assetPath, minimumBytes } of [
     assetPath: "public/branding/gsn-shop-entrance-approved-poster.jpg",
     minimumBytes: 100_000,
   },
+  {
+    assetPath: "public/branding/gsn-blessed-satch-marketplace-billboard.webp",
+    minimumBytes: 200_000,
+  },
 ]) {
   const absolutePath = join(frontendRoot, assetPath);
   if (!existsSync(absolutePath)) {
@@ -51,14 +55,14 @@ function forbidText(fileKey, text, message) {
   findings.push({ file: files[fileKey], message });
 }
 
-const productIndex = source.selector.indexOf("const selectedProduct");
 const shopIndex = source.selector.indexOf("if (selectedShopImage");
+const productIndex = source.selector.indexOf("const selectedProduct");
 const fallbackIndex = source.selector.lastIndexOf('kind: "fallback"');
-if (!(productIndex >= 0 && shopIndex > productIndex && fallbackIndex > shopIndex)) {
+if (!(shopIndex >= 0 && productIndex > shopIndex && fallbackIndex > productIndex)) {
   findings.push({
     file: files.selector,
     message:
-      "Business-led hero source order must remain eligible public product photo, owner-selected shop photo, then neutral fallback.",
+      "Merchant-led hero source order must remain owner-selected shop photo, eligible public product photo, then neutral fallback.",
   });
 }
 
@@ -72,6 +76,7 @@ for (const forbidden of ["Spotlight", "spotlight", "ShopDiary", "shopDiary", "Tr
 
 requireText("component", 'data-universal-shop-hero="true"', "The shared hero component contract is missing.");
 requireText("component", "onError={() => onImageError?.(source.imageUrl)}", "Hero image failures must trigger fallback selection.");
+requireText("component", 'data-shop-hero-artwork={source.kind === "shop" && source.imageUrl ? "true" : "false"}', "Merchant artwork mode is missing.");
 requireText("component", 'name="shop-storefront"', "Neutral GSN storefront fallback is missing.");
 requireText("entrance", 'data-gsn-shop-entrance-animation="true"', "The approved shared shop-entrance contract is missing.");
 requireText("entrance", 'data-gsn-shop-entrance-video="true"', "The approved shop entrance must render as video.");
@@ -87,10 +92,12 @@ requireText("entrance", "/branding/gsn-shop-entrance-approved.mp4", "The approve
 requireText("entrance", "/branding/gsn-shop-entrance-approved-poster.jpg", "The approved storefront poster fallback is missing.");
 requireText("publicHero", 'data-public-shop-photo-hero="true"', "The full-width Public Shop photo hero contract is missing.");
 requireText("publicHero", 'data-shop-hero-boundary="single-neon"', "Public Shop must keep one restrained neon hero boundary.");
-requireText("publicHero", "<GsnShopEntranceAnimation", "Public Shop must reuse the approved animated entrance.");
-requireText("publicHero", 'fit="cover"', "The approved entrance must fill the hero without artificial letterboxing.");
-requireText("publicHero", 'aspectRatio: "430 / 414"', "The hero must preserve the approved entrance proportions.");
-requireText("publicHero", 'minHeight: compact ? 348 : 500', "The Public Shop hero must reserve enough space for the animated entrance.");
+requireText("publicHero", "<UniversalShopHero", "Public Shop must reuse the shared hero renderer.");
+requireText("publicHero", 'data-public-shop-artwork-mode={hasMerchantArtwork ? "merchant" : "fallback"}', "Public Shop must distinguish saved merchant artwork from fallback presentation.");
+requireText("publicHero", 'aspectRatio: hasMerchantArtwork ? "3 / 2" : "430 / 414"', "Saved merchant artwork must preserve the approved billboard proportions.");
+requireText("publicHero", 'data-public-shop-accessible-name="true"', "Merchant artwork must retain the real shop name as accessible text.");
+requireText("publicHero", 'data-public-shop-category-text="true"', "Shop category must remain real text outside the artwork.");
+requireText("publicHero", "ownerAction", "Owner controls must remain connected to the shared hero.");
 requireText("publicHero", 'data-public-shop-identity-overlay="true"', "The transparent shop-identity overlay contract is missing.");
 requireText("publicHero", 'data-public-shop-identity-actions="true"', "Shop category and owner Edit Shop must share one compact identity-action row.");
 requireText("publicHero", 'flexWrap: compact ? "nowrap" : "wrap"', "The phone identity actions must not stack over the shop entrance.");
@@ -116,7 +123,12 @@ requireText("assets", '<GsnShopEntranceAnimation compact fit="cover" />', "The o
 requireText("assets", 'data-shop-supporting-picture-preview="true"', "The existing owner-selected shop picture must remain visibly reviewable.");
 requireText(
   "assets",
-  "will not\n                            change automatically when your profile portrait changes",
+  "shop picture will not",
+  "Portrait reuse must explain that the shop picture does not silently track profile changes."
+);
+requireText(
+  "assets",
+  "change automatically when your profile portrait changes",
   "Portrait consent copy must explain that shop media does not silently track profile changes."
 );
 
@@ -129,6 +141,6 @@ if (findings.length) {
 }
 
 console.log("Universal Shop Hero audit passed.");
-console.log("Supporting image order retained: public product photo -> shop photo -> neutral GSN fallback.");
-console.log("Presentation: approved animated My GSN Shop entrance with transparent identity overlay.");
+console.log("Supporting image order: owner-selected shop artwork -> public product photo -> neutral GSN fallback.");
+console.log("Presentation: merchant artwork preserves its 3:2 billboard proportions without a dark blanket overlay.");
 console.log("Profile portrait: explicit consent -> ordinary preview -> existing marketplace media engine.");

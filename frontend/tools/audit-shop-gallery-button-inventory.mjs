@@ -31,9 +31,9 @@ const findings = [];
 
 const expectedPageSourceActions = {
   PrimaryButton: 11,
-  SecondaryButton: 27,
-  StableCtaLink: 8,
-  total: 46,
+  SecondaryButton: 29,
+  StableCtaLink: 10,
+  total: 50,
 };
 const expectedExistingWorkflowPlusShortcuts = 4;
 const expectedNativeFieldCount = 3;
@@ -230,6 +230,7 @@ const expectedActionOrder = [
   "shop-gallery.vault.owner-shortcut",
   "shop-gallery.ask-vault-access",
   "shop-gallery.copy-vault-request-link",
+  "shop-gallery.category.${category.toLowerCase()}",
   "shop-gallery.reconnect-owner-shop",
   "shop-gallery.sign-in-reconnect-shop",
   "shop-gallery.open-marketplace-refresh",
@@ -420,7 +421,7 @@ assertNotContains(
 );
 
 assertContains(
-  /const GALLERY_STANDARD_SLOTS_TOTAL = 12;[\s\S]*?const GALLERY_EXTRA_SLOTS_LIMIT = 0;[\s\S]*?const GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT = 6;[\s\S]*?products\.slice\(0, GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT\)[\s\S]*?const nextEmptyProductSlot = useMemo\([\s\S]*?Array\.from\([\s\S]*?find\(\(slotNumber\) => !occupiedSlots\.has\(slotNumber\)\)[\s\S]*?const hiddenProductCount =[\s\S]*?products\.length - GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT[\s\S]*?const ownerProgressiveEmptySlotVisible = Boolean\([\s\S]*?showAllProducts \|\| hiddenProductCount === 0[\s\S]*?const ownerEmptyProductSlots =[\s\S]*?\[nextEmptyProductSlot\]/,
+  /const GALLERY_STANDARD_SLOTS_TOTAL = 12;[\s\S]*?const GALLERY_EXTRA_SLOTS_LIMIT = 0;[\s\S]*?const GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT = 6;[\s\S]*?categoryFilteredProducts\.slice\(0, GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT\)[\s\S]*?const nextEmptyProductSlot = useMemo\([\s\S]*?Array\.from\([\s\S]*?find\(\(slotNumber\) => !occupiedSlots\.has\(slotNumber\)\)[\s\S]*?const hiddenProductCount =[\s\S]*?categoryFilteredProducts\.length - GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT[\s\S]*?const ownerProgressiveEmptySlotVisible = Boolean\([\s\S]*?showAllProducts \|\| hiddenProductCount === 0[\s\S]*?const ownerEmptyProductSlots =[\s\S]*?\[nextEmptyProductSlot\]/,
   "Public Shop must include all 12 spaces, show six real products first, and keep the owner's progressive space after hidden real products."
 );
 
@@ -457,8 +458,13 @@ assertFileContains(
 );
 
 assertContains(
-  /const hiddenProductCount =[\s\S]*?Math\.max\(0, products\.length - GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT\)[\s\S]*?const hiddenShelfEntryCount =[\s\S]*?hiddenProductCount[\s\S]*?signedInOwnsShop &&[\s\S]*?nextEmptyProductSlot > 0 &&[\s\S]*?hiddenProductCount > 0[\s\S]*?hiddenShelfEntryCount > 0 \|\| showAllProducts[\s\S]*?`Show \$\{hiddenShelfEntryCount\} more`/,
+  /const hiddenProductCount =[\s\S]*?Math\.max\([\s\S]*?categoryFilteredProducts\.length - GALLERY_INITIAL_VISIBLE_PRODUCT_COUNT[\s\S]*?const hiddenShelfEntryCount =[\s\S]*?hiddenProductCount[\s\S]*?signedInOwnsShop &&[\s\S]*?nextEmptyProductSlot > 0 &&[\s\S]*?hiddenProductCount > 0[\s\S]*?hiddenShelfEntryCount > 0 \|\| showAllProducts[\s\S]*?`Show \$\{hiddenShelfEntryCount\} more`/,
   "Show more must count hidden real products plus the owner's hidden progressive card, while visitors count only hidden real products."
+);
+
+assertContains(
+  /const SHOP_PRODUCT_CATEGORY_OPTIONS = \[[\s\S]*?"Fashion"[\s\S]*?"Electronics"[\s\S]*?"Home"[\s\S]*?"Business"[\s\S]*?"More"[\s\S]*?aria-label="Product categories"[\s\S]*?role="tablist"[\s\S]*?shop-gallery\.category\.\$\{category\.toLowerCase\(\)\}/,
+  "Public Shop must expose compact product-category shortcuts without creating a second catalogue route."
 );
 
 assertNotContains(
@@ -610,9 +616,9 @@ assertContains(
 );
 
 assertContains(
-  /className="public-shop-action-row"[\s\S]*?gridTemplateColumns: "repeat\(3, minmax\(0, 1fr\)\)"[\s\S]*?\{renderShopShareButton\(\)\}[\s\S]*?debugId="shop-gallery\.verify-shop\.toggle"[\s\S]*?debugId="shop-gallery\.owner-contact\.choose"[\s\S]*?0 10px 0 rgba\(4,72,35,0\.28\)/,
-  "Owners and visitors must retain one aligned Share, Verify, and WhatsApp action row."
-);
+  /className="public-shop-action-row"[\s\S]*?gridTemplateColumns: "repeat\(4, minmax\(0, 1fr\)\)"[\s\S]*?\{renderShopShareButton\(\)\}[\s\S]*?\{renderShopCopyButton\(\)\}[\s\S]*?debugId="shop-gallery\.verify-shop\.toggle"[\s\S]*?debugId="shop-gallery\.owner-contact\.choose"/,
+  "Owners and visitors must retain one aligned Share, Copy, Verify, and WhatsApp action row."
+)
 
 assertContains(
   /!isCompact \? \([\s\S]*?className="public-shop-status-strip"[\s\S]*?Community Record[\s\S]*?Shop items[\s\S]*?Private Vault[\s\S]*?Trust Identity[\s\S]*?\) : null/,
@@ -879,8 +885,8 @@ assertContains(
 );
 
 assertContains(
-  /className="shop-diary-card"[\s\S]*?border: "1px solid rgba\(255,255,255,0\.92\)"[\s\S]*?0 0 0 4px rgba\(255,255,255,0\.42\)/,
-  "Public Shop diary cards must keep white product-frame borders instead of heavy dark outlines."
+  /className="shop-diary-card"[\s\S]*?border: "1px solid rgba\(13,95,168,0\.16\)"[\s\S]*?0 8px 18px rgba\(8,38,67,0\.10\)/,
+  "Public Shop product cards must keep the thinner light border and restrained shadow treatment."
 );
 
 assertContains(

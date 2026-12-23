@@ -139,11 +139,11 @@ const shop = {
   gmfn_id: "GMFN-U-DIARY",
   owner_gmfn_id: "GMFN-U-DIARY",
   owner_display_name: "Diary Owner",
-  name: "Diary Kitchen",
-  shop_name: "Diary Kitchen",
+  name: "Blessed Satch Marketplace",
+  shop_name: "Blessed Satch Marketplace",
   description: "A community food shop used for the Shop Diary Phase 1 visual check.",
   whatsapp_number: "+447900000001",
-  image_url: imageDataUrl,
+  image_url: "/branding/gsn-blessed-satch-marketplace-billboard.webp",
   is_active: true,
   shop_product_slots_total: 11,
   voice_attachment_id: 901,
@@ -244,10 +244,16 @@ let activeScenario = "image";
 let activeAuthenticated = true;
 let activeSpotlight = false;
 let activeShopName = shop.name;
+let activeShopImageUrl = shop.image_url;
 let activeViewerGmfnId = "GMFN-U-DIARY";
 
 function currentShop() {
-  return { ...shop, name: activeShopName, shop_name: activeShopName };
+  return {
+    ...shop,
+    name: activeShopName,
+    shop_name: activeShopName,
+    image_url: activeShopImageUrl,
+  };
 }
 
 function serveDist() {
@@ -493,6 +499,8 @@ async function collectMetrics(page) {
       (node) => node.getBoundingClientRect()
     );
     const shopEntranceVideo = document.querySelector('[data-gsn-shop-entrance-video="true"]');
+    const shopArtwork = document.querySelector('[data-shop-hero-artwork="true"]');
+    const shopArtworkImage = shopArtwork?.querySelector("img");
     const shopEntranceRect = shopEntranceVideo?.getBoundingClientRect();
     const shopEntranceStyle = shopEntranceVideo
       ? getComputedStyle(shopEntranceVideo)
@@ -688,6 +696,8 @@ async function collectMetrics(page) {
         ? Math.round(productUpdateLabelRect.width)
         : null,
       shopEntranceVideoPresent: shopEntranceVideo instanceof HTMLVideoElement,
+      shopArtworkPresent: Boolean(shopArtwork),
+      shopArtworkSrc: shopArtworkImage?.getAttribute("src") || null,
       shopEntranceWidth: shopEntranceRect ? Math.round(shopEntranceRect.width) : null,
       shopEntranceHeight: shopEntranceRect ? Math.round(shopEntranceRect.height) : null,
       shopEntranceReadyState:
@@ -766,17 +776,18 @@ async function run() {
       { name: "11-public-shop-multiple-chronology-390", scenario: "text", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 390, expect: "Opened bookings", authenticated: false },
       { name: "12-public-shop-confirmed-activity-430", scenario: "confirmed", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 430, expect: "Work completed", authenticated: false },
       { name: "13-public-shop-weak-data-diary-360", scenario: "weak", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 360, expect: "weak supporting media", authenticated: false },
-      { name: "14-public-shop-logged-out-open-product-390", scenario: "image", route: "/shop/GMFN-U-DIARY?product_id=2#product-2", width: 390, expect: "Diary Kitchen. Ask about stock.", authenticated: false },
+      { name: "14-public-shop-logged-out-open-product-390", scenario: "image", route: "/shop/GMFN-U-DIARY?product_id=2#product-2", width: 390, expect: "Blessed Satch Marketplace. Ask about stock.", authenticated: false },
       { name: "15-shop-control-share-update-390", scenario: "text", route: "/app/shop-control#shop-assets-diary", width: 390, expect: "Choose channel", openShare: true },
       { name: "16-public-shop-exact-update-390", scenario: "text", route: "/shop/GMFN-U-DIARY?diary_entry_id=704#shop-diaries", width: 390, expect: "Opened bookings" },
       { name: "17-public-shop-live-spotlight-360", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 360, height: 780, expect: "Baby skin care set.", spotlight: true },
       { name: "17-public-shop-live-spotlight-390", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 390, height: 844, expect: "Baby skin care set.", spotlight: true },
       { name: "17-public-shop-live-spotlight-430", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 430, height: 932, expect: "Baby skin care set.", spotlight: true },
       { name: "18-shop-picture-entrance-390", scenario: "image", route: "/app/shop-control#shop-assets-picture", width: 390, expect: "Every public shop uses the approved My GSN Shop entrance." },
-      { name: "19-public-shop-alternate-owner-360", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 360, expect: "Ardent Ebony Uplift LTD", shopName: "Ardent Ebony Uplift LTD" },
+      { name: "19-public-shop-alternate-owner-360-fallback", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 360, expect: "Ardent Ebony Uplift LTD", shopName: "Ardent Ebony Uplift LTD" },
       { name: "20-public-shop-desktop-1024", scenario: "image", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 1024, height: 900, expect: "Shop Update", authenticated: false },
       { name: "21-public-shop-verify-compact-390", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Request TrustSlip", authenticated: false, openVerify: true },
       { name: "22-public-shop-signed-in-visitor-return-390", scenario: "image", route: "/shop/GMFN-U-DIARY?clan_id=44#shop-diaries", width: 390, expect: "Back to Marketplace", viewerGmfnId: "GMFN-U-VISITOR" },
+      { name: "23-public-shop-owner-billboard-390", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Products & Services" },
     ];
     const requestedCases = String(process.env.GSN_SHOP_VISUAL_CASES || "")
       .split(",")
@@ -790,6 +801,7 @@ async function run() {
       activeScenario = item.scenario;
       activeSpotlight = Boolean(item.spotlight);
       activeShopName = item.shopName || shop.name;
+      activeShopImageUrl = item.shopName ? "" : shop.image_url;
       const page = await preparePage(
         browser,
         item.width,
@@ -1009,6 +1021,22 @@ async function run() {
             })
         );
       }
+      if (item.name === "03-public-shop-image-diary-360") {
+        const beforeRefresh = await page
+          .locator('[data-shop-hero-artwork="true"] img')
+          .getAttribute("src");
+        await page.reload({ waitUntil: "networkidle", timeout: 60000 });
+        await page.waitForTimeout(700);
+        const afterRefresh = await page
+          .locator('[data-shop-hero-artwork="true"] img')
+          .getAttribute("src");
+        if (beforeRefresh !== afterRefresh || !String(afterRefresh || "").includes("gsn-blessed-satch-marketplace-billboard.webp")) {
+          throw new Error(
+            `${item.name} did not retain the merchant billboard after refresh: ` +
+              JSON.stringify({ beforeRefresh, afterRefresh })
+          );
+        }
+      }
       const screenshot = await capture(page, item.name);
       let returnMarketplaceUrl = null;
       if (item.name === "22-public-shop-signed-in-visitor-return-390") {
@@ -1023,7 +1051,7 @@ async function run() {
       if (metrics.scrollWidth > metrics.innerWidth) {
         throw new Error(`${item.name} widened horizontally: ${metrics.scrollWidth} > ${metrics.innerWidth}`);
       }
-      if (item.route.startsWith("/shop/") || item.route.includes("#shop-assets-picture")) {
+      if (item.route.includes("#shop-assets-picture")) {
         const minimumEntranceWidth = item.route.includes("#shop-assets-picture") ? 220 : 250;
         const minimumEntranceHeight = item.route.includes("#shop-assets-picture") ? 180 : 220;
         if (!metrics.shopEntranceVideoPresent) {
@@ -1054,11 +1082,25 @@ async function run() {
           throw new Error(`${item.name} changed the muted inline looping entrance contract.`);
         }
       }
+      if (item.route.startsWith("/shop/")) {
+        if (
+          (!item.shopName && (!metrics.shopArtworkPresent || !String(metrics.shopArtworkSrc || "").includes("gsn-blessed-satch-marketplace-billboard.webp"))) ||
+          (item.shopName && metrics.shopArtworkPresent)
+        ) {
+          throw new Error(
+            `${item.name} did not preserve merchant-specific artwork isolation: ` +
+              JSON.stringify({
+                shopName: item.shopName || shop.name,
+                artworkPresent: metrics.shopArtworkPresent,
+                artworkSrc: metrics.shopArtworkSrc,
+              })
+          );
+        }
+      }
       if (item.name.includes("public-shop")) {
         const maximumIdentityOverlayHeight = item.width <= 520 ? 120 : 160;
         if (
           metrics.shopHeroBoundary !== "single-neon" ||
-          metrics.shopEntranceObjectFit !== "cover" ||
           metrics.shopSignboardPadding !== "0px" ||
           metrics.shopSignboardBorderWidth !== "0px" ||
           metrics.shopSignboardOutlineWidth !== "0px" ||
@@ -1071,7 +1113,6 @@ async function run() {
             `${item.name} restored an artificial Shop frame or asymmetric hero boundary: ` +
               JSON.stringify({
                 boundary: metrics.shopHeroBoundary,
-                objectFit: metrics.shopEntranceObjectFit,
                 signboardPadding: metrics.shopSignboardPadding,
                 signboardBorder: metrics.shopSignboardBorderWidth,
                 signboardOutline: metrics.shopSignboardOutlineWidth,
@@ -1115,18 +1156,21 @@ async function run() {
         if (metrics.openShopPanelTop !== null || metrics.openShopHref !== null) {
           throw new Error(`${item.name} restored the redundant Open Shop panel.`);
         }
-        if (
+        if (!metrics.shopArtworkPresent && (
           metrics.shopIdentityOverlayHeight === null ||
           metrics.shopIdentityOverlayHeight > maximumIdentityOverlayHeight ||
           !String(metrics.shopIdentityOverlayBackground || "").includes("0.25")
-        ) {
+        )) {
           throw new Error(
-            `${item.name} did not keep the shop identity in a shallow see-through caption: ` +
+            `${item.name} did not keep the fallback shop identity in a shallow see-through caption: ` +
               JSON.stringify({
                 height: metrics.shopIdentityOverlayHeight,
                 background: metrics.shopIdentityOverlayBackground,
               })
           );
+        }
+        if (metrics.shopArtworkPresent && metrics.shopIdentityOverlayHeight !== null) {
+          throw new Error(`${item.name} duplicated the merchant name over the saved billboard artwork.`);
         }
       }
       if (item.name === "05-public-shop-normal-visitor-430") {

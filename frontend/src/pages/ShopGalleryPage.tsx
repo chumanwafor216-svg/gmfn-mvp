@@ -1145,6 +1145,10 @@ function resolveImageSrc(raw: any): string {
     return value;
   }
 
+  if (value.startsWith("/branding/")) {
+    return value;
+  }
+
   if (value.startsWith("/")) {
     return `${apiOrigin()}${value}`;
   }
@@ -2100,6 +2104,22 @@ function secondaryBtn(disabled = false): React.CSSProperties {
     hyphens: "none",
     boxShadow:
       "0 8px 18px rgba(8,38,67,0.08), inset 0 1px 0 rgba(255,255,255,0.82)",
+  };
+}
+
+function shopHeroMenuItemStyle(compact: boolean): React.CSSProperties {
+  return {
+    minHeight: compact ? 42 : 46,
+    justifyContent: "flex-start",
+    gap: compact ? 7 : 9,
+    padding: compact ? "6px 9px" : "8px 11px",
+    borderRadius: compact ? 12 : 14,
+    color: "#FFFFFF",
+    background: "rgba(255,255,255,0.08)",
+    border: "1px solid rgba(246,215,122,0.24)",
+    fontSize: compact ? 11.5 : 13,
+    fontWeight: 900,
+    textAlign: "left",
   };
 }
 
@@ -8063,6 +8083,144 @@ export default function ShopGalleryPage() {
             description={showShopHeroDescription ? shopDescriptionText : undefined}
             gmfnId={shopGmfnText}
             communityName={shopCommunityText}
+            connectAction={
+              <StableButton
+                type="button"
+                onClick={() => {
+                  setShopOptionsOpen(true);
+                  document
+                    .getElementById("public-shop-actions")
+                    ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+                aria-label="Open shop connection actions"
+                aria-controls="public-shop-actions"
+                debugId="shop-gallery.connect.toggle"
+                style={{
+                  width: isCompact ? "min(142px, 40vw)" : "min(220px, 34vw)",
+                  maxWidth: "100%",
+                  minHeight: isCompact ? 36 : 44,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: isCompact ? 4 : 7,
+                  padding: isCompact ? "5px 9px" : "8px 14px",
+                  borderRadius: 999,
+                  color: "#FFFFFF",
+                  background:
+                    "linear-gradient(100deg, #075ED7 0%, #0D8EFF 52%, #9B2CFF 100%)",
+                  border: "1px solid rgba(255,255,255,0.76)",
+                  boxShadow:
+                    "0 6px 16px rgba(2,33,106,0.22), inset 0 1px 0 rgba(255,255,255,0.42)",
+                  fontSize: isCompact ? 11.5 : 14,
+                  fontWeight: 950,
+                  letterSpacing: 0.1,
+                  cursor: "pointer",
+                }}
+              >
+                <span aria-hidden="true" style={{ fontSize: isCompact ? 16 : 20, lineHeight: 1 }}>
+                  🔗
+                </span>
+                <span>Connect</span>
+              </StableButton>
+            }
+            ownerMenu={
+              <>
+                <StableButton
+                  type="button"
+                  onClick={() => {
+                    setShopOptionsOpen(true);
+                    document
+                      .getElementById("public-shop-actions")
+                      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  }}
+                  fullWidth
+                  stableHeight={isCompact ? 42 : 46}
+                  debugId="shop-gallery.owner-menu.connect"
+                  style={shopHeroMenuItemStyle(isCompact)}
+                >
+                  {inlineShopIcon("shop", "#F6D77A", isCompact ? 12 : 15)}
+                  <span>Connect</span>
+                </StableButton>
+                <StableButton
+                  type="button"
+                  onClick={() => {
+                    if (!shopFollowSignedIn) {
+                      setNotice({
+                        tone: "error",
+                        text: "Sign in to follow this shop and keep it in your GSN updates.",
+                      });
+                      return;
+                    }
+                    if (shopFollowState.isFollowing) {
+                      void handleUnfollowShop();
+                    } else {
+                      void handleFollowShop();
+                    }
+                  }}
+                  disabled={
+                    shopFollowButtonDisabled ||
+                    (shopFollowSignedIn && !shopFollowState.isFollowing && !shopFollowState.canFollow)
+                  }
+                  aria-pressed={shopFollowState.isFollowing}
+                  aria-label={shopFollowState.isFollowing ? "Unfollow shop" : "Follow shop"}
+                  fullWidth
+                  stableHeight={isCompact ? 42 : 46}
+                  debugId="shop-gallery.owner-menu.follow-shop"
+                  style={shopHeroMenuItemStyle(isCompact)}
+                >
+                  {inlineShopIcon(
+                    shopFollowState.isFollowing ? "shield" : "user",
+                    "#F6D77A",
+                    isCompact ? 12 : 15
+                  )}
+                  <span>{shopFollowState.isFollowing ? "Following" : "Follow shop"}</span>
+                </StableButton>
+                {shopOptionsOwner ? (
+                  <>
+                    <StableCtaLink
+                      to={ownerShopAnalyticsPath}
+                      fullWidth
+                      stableHeight={isCompact ? 42 : 46}
+                      debugId="shop-gallery.owner-menu.shop-analytics"
+                      aria-label="Open owner shop analytics"
+                      style={shopHeroMenuItemStyle(isCompact)}
+                    >
+                      {inlineShopIcon("chart", "#F6D77A", isCompact ? 12 : 15)}
+                      <span>Shop analytics</span>
+                    </StableCtaLink>
+                    <StableCtaLink
+                      to={ownerShopEditPath}
+                      fullWidth
+                      stableHeight={isCompact ? 42 : 46}
+                      debugId="shop-gallery.owner-menu.edit-shop"
+                      aria-label="Edit shop"
+                      style={shopHeroMenuItemStyle(isCompact)}
+                    >
+                      {inlineShopIcon("pen", "#F6D77A", isCompact ? 12 : 15)}
+                      <span>Edit shop</span>
+                    </StableCtaLink>
+                    <StableButton
+                      type="button"
+                      onClick={() => void toggleShopVisibility()}
+                      disabled={shopVisibilitySaving}
+                      aria-pressed={shopVisibilityEnabled}
+                      aria-label={shopVisibilityEnabled ? "Hide public shop" : "Show public shop"}
+                      fullWidth
+                      stableHeight={isCompact ? 42 : 46}
+                      debugId="shop-gallery.owner-menu.shop-settings"
+                      style={shopHeroMenuItemStyle(isCompact)}
+                    >
+                      {inlineShopIcon(
+                        shopVisibilityEnabled ? "eye" : "vault",
+                        "#F6D77A",
+                        isCompact ? 12 : 15
+                      )}
+                      <span>Shop settings</span>
+                    </StableButton>
+                  </>
+                ) : null}
+              </>
+            }
             ownerAction={
               signedInOwnsShop ? (
                 <StableCtaLink
@@ -8668,6 +8826,7 @@ export default function ShopGalleryPage() {
           </div>
           <div
             className="public-shop-action-row"
+            id="public-shop-actions"
             style={{
               position: "relative",
               display: "grid",
@@ -10111,7 +10270,16 @@ export default function ShopGalleryPage() {
                       shortcut="spotlight"
                       data-public-shop-neon-action="true"
                       data-spotlight-shortcut-mode={ownerSpotlightShortcutMode}
-                      style={{ gridColumn: "-2 / -1", justifySelf: "center" }}
+                      style={{
+                        gridColumn: "-2 / -1",
+                        justifySelf: "center",
+                        color: "#FFFFFF",
+                        background:
+                          "linear-gradient(145deg, #FF5B63 0%, #D62828 58%, #A91F1F 100%)",
+                        border: "1px solid rgba(255,255,255,0.74)",
+                        boxShadow:
+                          "0 0 0 1px rgba(255,74,92,0.62), 0 0 12px rgba(255,63,92,0.58), 0 5px 12px rgba(166,31,31,0.32), inset 0 1px 0 rgba(255,255,255,0.42)",
+                      }}
                     />
                   ) : null}
                 </div>
