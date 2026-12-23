@@ -2,7 +2,9 @@ import React from "react";
 import GSNBrandMark from "../GSNBrandMark";
 import { GsnRealisticIcon } from "../GsnRealisticIcon";
 import type { ShopHeroSource } from "../../lib/shopHeroSelection";
-import GsnShopEntranceAnimation from "./GsnShopEntranceAnimation";
+import GsnShopEntranceAnimation, {
+  GSN_SHOP_ENTRANCE_POSTER,
+} from "./GsnShopEntranceAnimation";
 import UniversalShopHero from "./UniversalShopHero";
 
 type PublicShopPhotoHeroProps = {
@@ -116,6 +118,44 @@ export default function PublicShopPhotoHero({
             pointerEvents: "none",
           }}
         />
+      ) : null}
+      {usesSharedBillboard ? (
+        <div
+          aria-hidden="true"
+          data-shared-shop-billboard-bag="true"
+          style={{
+            position: "absolute",
+            zIndex: 4,
+            top: compact ? 28 : 38,
+            right: compact ? 10 : 18,
+            width: compact ? 66 : 104,
+            height: compact ? 72 : 112,
+            pointerEvents: "none",
+            filter: "drop-shadow(0 0 7px rgba(255,38,219,0.88)) drop-shadow(0 0 16px rgba(255,159,35,0.5))",
+          }}
+        >
+          <svg
+            viewBox="0 0 120 140"
+            width="100%"
+            height="100%"
+            role="presentation"
+            focusable="false"
+            style={{ overflow: "visible" }}
+          >
+            <defs>
+              <linearGradient id="gsn-neon-bag-fill" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="#24156d" stopOpacity="0.82" />
+                <stop offset="1" stopColor="#72004f" stopOpacity="0.56" />
+              </linearGradient>
+            </defs>
+            <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M35 43 C35 17 85 17 85 43" stroke="#FFC52B" strokeWidth="6" />
+              <path d="M26 39 L94 48 L84 124 L16 115 Z" fill="url(#gsn-neon-bag-fill)" stroke="#FF26DB" strokeWidth="5" />
+              <path d="M29 43 L89 51" stroke="#FF84EE" strokeWidth="2.2" />
+              <path d="M51 76 C51 67 66 66 66 76 C66 66 81 68 79 78 C77 89 64 98 64 98 C64 98 51 87 51 76 Z" stroke="#FF35E2" strokeWidth="4" />
+            </g>
+          </svg>
+        </div>
       ) : null}
       <div
         style={{
@@ -279,14 +319,21 @@ export default function PublicShopPhotoHero({
             <div
               data-shared-shop-billboard-title="true"
               style={{
-                color: "#FFE5AA",
+                color: "#FFE7A6",
                 fontFamily: "'Inter', 'Segoe UI', 'Arial Black', Arial, sans-serif",
                 fontSize: compact ? "clamp(25px, 8vw, 34px)" : "clamp(34px, 4.4vw, 50px)",
                 lineHeight: 0.96,
                 fontWeight: 950,
                 letterSpacing: compact ? -1.1 : -1.4,
+                WebkitTextStroke: "1px rgba(255,218,130,0.72)",
+                filter: "drop-shadow(0 0 7px rgba(255,179,51,0.82)) drop-shadow(0 0 18px rgba(255,111,0,0.34))",
+                backgroundImage:
+                  "linear-gradient(180deg, #FFF7D6 0%, #FFE6A0 24%, #FFC95C 48%, #F39421 72%, #9B4A0D 100%)",
+                WebkitBackgroundClip: "text",
+                backgroundClip: "text",
+                WebkitTextFillColor: "transparent",
                 textShadow:
-                  "0 2px 0 rgba(112,54,10,0.96), 0 4px 0 rgba(75,33,7,0.78), 0 8px 18px rgba(0,0,0,0.58)",
+                  "0 2px 0 rgba(255,225,145,0.95), 0 4px 0 rgba(188,100,17,0.98), 0 6px 0 rgba(99,43,8,0.92), 0 0 10px rgba(255,194,65,0.94), 0 0 24px rgba(255,127,0,0.54), 0 10px 20px rgba(0,0,0,0.58)",
                 overflowWrap: "anywhere",
               }}
             >
