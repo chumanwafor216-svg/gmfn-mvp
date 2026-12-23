@@ -83,6 +83,9 @@ requireText("entrance", "/branding/gsn-shop-entrance-approved-poster.jpg", "The 
 requireText("publicHero", 'data-public-shop-photo-hero="true"', "The full-width Public Shop photo hero contract is missing.");
 requireText("publicHero", 'data-shared-shop-billboard-mask="true"', "The shared billboard must mask its baked generic title.");
 requireText("publicHero", 'data-shared-shop-billboard-identity="true"', "The shared billboard must render the dynamic customer identity.");
+requireText("publicHero", 'data-shared-shop-billboard-title="true"', "The shared billboard must render the dynamic system signboard title.");
+requireText("publicHero", "{shopName}", "The shared billboard title must use the existing marketplace-facing shop name, not a hard-coded generic title.");
+requireText("publicHero", 'rgba(52,156,255,0.96)', "The shared fallback billboard must retain the approved electric-blue system rim.");
 forbidText("publicHero", 'data-shop-hero-boundary="single-neon"', "Public Shop must not restore the retired neon hero boundary.");
 requireText("publicHero", "<GsnShopEntranceAnimation", "Public Shop must reuse the approved animated entrance.");
 requireText("publicHero", 'fit="cover"', "The approved entrance must fill the hero without artificial letterboxing.");

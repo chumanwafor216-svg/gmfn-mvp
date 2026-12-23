@@ -1,3 +1,11 @@
+## 2026-12-23 - Public Shop fallback billboard matched to supplied neon reference
+
+- Investigated the canonical `/shop/GMFN-U-63655DE6` flow before editing: `ShopGalleryPage` selects `PublicShopPhotoHero`, which reuses the approved `GsnShopEntranceAnimation` when the saved shop image is absent.
+- Read-only production API verification confirmed that the live shop payload currently has empty `image_url`, `photo_url`, `cover_image_url`, `banner_url`, `logo_url`, and `shop_logo_url` values. The exact supplied customer artwork is therefore not persisted in the live record; a CSS-only change cannot truthfully claim pixel identity with that missing asset.
+- Updated `frontend/src/components/shop/PublicShopPhotoHero.tsx` only: the existing fallback now carries the reference's electric-blue/violet rim, stronger top signboard mask, gold dimensional customer title, and split `GSN / GLOBAL SUPPORT NETWORK` identity while retaining the existing approved poster/video, Connect action, owner menu, and route behavior.
+- Validation passed: `npm run audit:universal-shop-hero`, frontend production build (`407` modules transformed), repository engineering preflight, and `git diff --check`. The initial sandbox build hit an `EPERM` while updating generated `tsconfig.tsbuildinfo`; the same build passed with elevated filesystem access.
+- This is an uncommitted isolated candidate in `C:\tmp\gsn-protocol-111`. The correction is system-level: no shop-specific image upload is required for the fallback presentation. No push, promotion, Render deployment, backend mutation, image upload, or physical phone acceptance is claimed. Exact screenshot parity remains limited by the API title's lowercase `family` spelling and the fact that the reference artwork is not a persisted customer asset.
+
 ## 2026-12-23 - Isolated current-main validation and protected-audit reconciliation
 
 - Validated the candidate from origin/main at 363d2b68 in an isolated checkout; the dirty release root was not modified.

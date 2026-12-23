@@ -56,8 +56,14 @@ export default function PublicShopPhotoHero({
         borderRadius: compact ? 18 : 22,
         color: "#FFFFFF",
         background: "#041425",
-        border: "1px solid rgba(255,255,255,0.22)",
-        boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
+        border:
+          source.kind === "fallback"
+            ? "1px solid rgba(52,156,255,0.96)"
+            : "1px solid rgba(255,255,255,0.22)",
+        boxShadow:
+          source.kind === "fallback"
+            ? "0 0 0 1px rgba(104,48,255,0.42), 0 0 18px rgba(0,119,255,0.72), 0 0 34px rgba(205,34,255,0.30), 0 12px 28px rgba(0,0,0,0.28)"
+            : "0 8px 24px rgba(0,0,0,0.18)",
       }}
     >
       <div
@@ -106,7 +112,7 @@ export default function PublicShopPhotoHero({
             right: 0,
             height: compact ? 178 : 270,
             background:
-              "linear-gradient(180deg, rgba(4,20,37,0.97) 0%, rgba(4,20,37,0.90) 66%, rgba(4,20,37,0.22) 100%)",
+              "linear-gradient(180deg, rgba(4,20,37,0.99) 0%, rgba(4,20,37,0.96) 70%, rgba(4,20,37,0.26) 100%)",
             pointerEvents: "none",
           }}
         />
@@ -243,7 +249,7 @@ export default function PublicShopPhotoHero({
               left: compact ? 14 : 24,
               right: compact ? 58 : 70,
               display: "grid",
-              gap: compact ? 5 : 8,
+              gap: compact ? 4 : 8,
               pointerEvents: "none",
             }}
           >
@@ -253,7 +259,7 @@ export default function PublicShopPhotoHero({
                 alignItems: "center",
                 gap: compact ? 7 : 10,
                 color: "#F6D77A",
-                fontSize: compact ? 12 : 16,
+                fontSize: compact ? 11 : 15,
                 fontWeight: 950,
                 letterSpacing: compact ? 0.7 : 1.1,
                 textTransform: "uppercase",
@@ -261,17 +267,26 @@ export default function PublicShopPhotoHero({
               }}
             >
               <GSNBrandMark width={compact ? 20 : 26} height={compact ? 25 : 33} />
-              <span>GSN · Global Support Network</span>
+              <span style={{ display: "grid", gap: 1, lineHeight: 1 }}>
+                <strong style={{ fontSize: compact ? 15 : 20, letterSpacing: compact ? 0 : 0.2 }}>
+                  GSN
+                </strong>
+                <span style={{ fontSize: compact ? 7 : 9, letterSpacing: compact ? 0.8 : 1.2 }}>
+                  GLOBAL SUPPORT NETWORK
+                </span>
+              </span>
             </div>
             <div
+              data-shared-shop-billboard-title="true"
               style={{
-                color: "#FFFFFF",
+                color: "#FFE5AA",
                 fontFamily: "'Inter', 'Segoe UI', 'Arial Black', Arial, sans-serif",
-                fontSize: compact ? "clamp(22px, 7vw, 30px)" : "clamp(34px, 4.4vw, 50px)",
-                lineHeight: 1.02,
+                fontSize: compact ? "clamp(25px, 8vw, 34px)" : "clamp(34px, 4.4vw, 50px)",
+                lineHeight: 0.96,
                 fontWeight: 950,
-                letterSpacing: compact ? -0.8 : -1.4,
-                textShadow: "0 3px 5px rgba(0,0,0,0.94), 0 10px 22px rgba(0,0,0,0.42)",
+                letterSpacing: compact ? -1.1 : -1.4,
+                textShadow:
+                  "0 2px 0 rgba(112,54,10,0.96), 0 4px 0 rgba(75,33,7,0.78), 0 8px 18px rgba(0,0,0,0.58)",
                 overflowWrap: "anywhere",
               }}
             >
