@@ -15,7 +15,7 @@ PREVIOUS_REVISION = "20261030_market_dir_scale"
 HEAD_REVISION = "20261212_message_response_reactions"
 CURRENT_HEAD_REVISION = os.getenv(
     "GSN_MIGRATION_EXPECTED_HEAD",
-    "20261223_unified_private_conversations",
+    "20261223_member_commerce_profile",
 )
 
 
@@ -159,5 +159,89 @@ def test_downgrade_refuses_to_destroy_taxonomy_data(tmp_path) -> None:
                 _downgrade(conn, PREVIOUS_REVISION)
 
         assert EXPECTED_TABLES.issubset(set(inspect(isolated_engine).get_table_names()))
+    finally:
+        isolated_engine.dispose()
+
+
+def test_member_commerce_rollback_preserves_member_shop_product_and_trade_records(tmp_path) -> None:
+    database_path = tmp_path / "member-commerce-rollback.db"
+    isolated_engine = create_engine(f"sqlite:///{database_path.as_posix()}")
+    candidate_parent = "20261223_unified_private_conversations"
+    try:
+        with isolated_engine.begin() as conn:
+            _upgrade(conn, CURRENT_HEAD_REVISION)
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO users (id, email, hashed_password, role, gmfn_id)
+                    VALUES
+                        (1, 'member@example.invalid', 'hashed', 'member', 'GMFN-U-MEMBER'),
+                        (2, 'seller@example.invalid', 'hashed', 'member', 'GMFN-U-SELLER')
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO clans (id, name, marketplace_name, invite_code)
+                    VALUES (1, 'Rollback Community', 'Rollback Market', 'ROLLBACK')
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO marketplace_shops (
+                        id, clan_id, owner_user_id, shop_name, description, is_active
+                    ) VALUES (1, 1, 2, 'Existing Trade Shop', 'Must survive', 1)
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO marketplace_products (
+                        id, clan_id, shop_id, seller_user_id, title, description,
+                        visibility_mode, is_active
+                    ) VALUES (
+                        1, 1, 1, 2, 'Existing trade offer', 'Must survive',
+                        'community_visible', 1
+                    )
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO protected_trade_records (
+                        id, trade_code, clan_id, creator_user_id, seller_user_id,
+                        buyer_user_id, shop_id, product_id, currency, status,
+                        payment_status, release_status, receipt_status, dispute_status
+                    ) VALUES (
+                        1, 'TR-ROLLBACK-1', 1, 1, 2, 1, 1, 1, 'GBP', 'draft',
+                        'not_started', 'not_requested', 'not_confirmed', 'none'
+                    )
+                    """
+                )
+            )
+
+        with isolated_engine.begin() as conn:
+            _downgrade(conn, candidate_parent)
+
+        with isolated_engine.connect() as conn:
+            assert conn.execute(text("SELECT email FROM users WHERE id = 1")).scalar_one() == "member@example.invalid"
+            assert conn.execute(text("SELECT shop_name FROM marketplace_shops WHERE id = 1")).scalar_one() == "Existing Trade Shop"
+            assert conn.execute(text("SELECT title FROM marketplace_products WHERE id = 1")).scalar_one() == "Existing trade offer"
+            assert conn.execute(text("SELECT trade_code FROM protected_trade_records WHERE id = 1")).scalar_one() == "TR-ROLLBACK-1"
+            assert "marketplace_member_capabilities" not in set(inspect(isolated_engine).get_table_names())
+            assert "marketplace_member_recurring_needs" not in set(inspect(isolated_engine).get_table_names())
+
+        with isolated_engine.begin() as conn:
+            _upgrade(conn, CURRENT_HEAD_REVISION)
+
+        with isolated_engine.connect() as conn:
+            assert conn.execute(text("SELECT trade_code FROM protected_trade_records WHERE id = 1")).scalar_one() == "TR-ROLLBACK-1"
+            assert "marketplace_member_capabilities" in set(inspect(isolated_engine).get_table_names())
+            assert "marketplace_member_recurring_needs" in set(inspect(isolated_engine).get_table_names())
     finally:
         isolated_engine.dispose()

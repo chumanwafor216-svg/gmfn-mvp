@@ -1,0 +1,103 @@
+{
+  "package_version": 1,
+  "status": "review_required",
+  "source_note": "Derived from the existing 2026-12-15 review-only taxonomy draft, repository fixtures and the synthetic furniture acceptance journey. No concept or alias in this file is production-approved.",
+  "release": {
+    "public_id": "GSN-TAX-R-COMMERCE-V1",
+    "version_number": 1,
+    "languages": ["en", "en-NG"],
+    "steward_user_id": null,
+    "backup_steward_name": null,
+    "safety_reviewer_name": null
+  },
+  "concepts": [
+    {
+      "public_id": "GSN-TAX-C-FURNITURE",
+      "canonical_label": "Furniture",
+      "description": "Furniture products offered by a merchant; the taxonomy does not assert stock, quality, price or availability.",
+      "concept_kind": "product",
+      "sensitivity": "standard",
+      "coverage_domains": ["product"]
+    },
+    {
+      "public_id": "GSN-TAX-C-TIMBER",
+      "canonical_label": "Timber",
+      "description": "Timber and prepared wood treated as a business input; the taxonomy does not assert grade, quantity, legality or supply.",
+      "concept_kind": "product",
+      "sensitivity": "standard",
+      "coverage_domains": ["product", "business_input"]
+    },
+    {
+      "public_id": "GSN-TAX-C-FURNITURE-MAKING",
+      "canonical_label": "Furniture making",
+      "description": "A furniture-making service declared by a member or shop; it is not proof of qualification or completed work.",
+      "concept_kind": "service",
+      "sensitivity": "standard",
+      "coverage_domains": ["occupation", "service"]
+    },
+    {
+      "public_id": "GSN-TAX-C-CARPENTRY",
+      "canonical_label": "Carpentry",
+      "description": "Carpentry services declared by a member or shop; it is not proof of qualification or completed work.",
+      "concept_kind": "service",
+      "sensitivity": "standard",
+      "coverage_domains": ["occupation", "service"]
+    },
+    {
+      "public_id": "GSN-TAX-C-PLUMBING-REPAIR",
+      "canonical_label": "Plumbing repair",
+      "description": "Plumbing repair services declared by a member or shop; declarations do not establish licensing or safety compliance.",
+      "concept_kind": "service",
+      "sensitivity": "standard",
+      "coverage_domains": ["service"]
+    },
+    {
+      "public_id": "GSN-TAX-C-CARPENTRY-TRAINING",
+      "canonical_label": "Carpentry training",
+      "description": "Teaching or training related to carpentry declared by a member or shop; it is not an accreditation claim.",
+      "concept_kind": "service",
+      "sensitivity": "standard",
+      "coverage_domains": ["teaching_subject", "service"]
+    },
+    {
+      "public_id": "GSN-TAX-C-RICE",
+      "canonical_label": "Rice",
+      "description": "Rice products observed in the existing review-only draft; the taxonomy does not assert stock, quality, price or availability.",
+      "concept_kind": "product",
+      "sensitivity": "standard",
+      "coverage_domains": ["product"]
+    }
+  ],
+  "terms": [
+    {"concept_public_id": "GSN-TAX-C-FURNITURE", "locale": "en", "term": "Furniture", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-FURNITURE", "locale": "en-NG", "term": "Furniture", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-FURNITURE", "locale": "en", "term": "Home furniture", "term_kind": "alias"},
+    {"concept_public_id": "GSN-TAX-C-FURNITURE", "locale": "en-NG", "term": "Home furniture", "term_kind": "alias"},
+    {"concept_public_id": "GSN-TAX-C-TIMBER", "locale": "en", "term": "Timber", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-TIMBER", "locale": "en-NG", "term": "Timber", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-TIMBER", "locale": "en", "term": "Wood", "term_kind": "alias"},
+    {"concept_public_id": "GSN-TAX-C-TIMBER", "locale": "en-NG", "term": "Wood", "term_kind": "alias"},
+    {"concept_public_id": "GSN-TAX-C-FURNITURE-MAKING", "locale": "en", "term": "Furniture making", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-FURNITURE-MAKING", "locale": "en-NG", "term": "Furniture making", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-FURNITURE-MAKING", "locale": "en", "term": "Furniture production", "term_kind": "alias"},
+    {"concept_public_id": "GSN-TAX-C-FURNITURE-MAKING", "locale": "en-NG", "term": "Furniture production", "term_kind": "alias"},
+    {"concept_public_id": "GSN-TAX-C-FURNITURE-MAKING", "locale": "en", "term": "Furniture maker", "term_kind": "alias"},
+    {"concept_public_id": "GSN-TAX-C-FURNITURE-MAKING", "locale": "en-NG", "term": "Furniture maker", "term_kind": "alias"},
+    {"concept_public_id": "GSN-TAX-C-CARPENTRY", "locale": "en", "term": "Carpentry", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-CARPENTRY", "locale": "en-NG", "term": "Carpentry", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-CARPENTRY", "locale": "en", "term": "Carpenter", "term_kind": "alias"},
+    {"concept_public_id": "GSN-TAX-C-CARPENTRY", "locale": "en-NG", "term": "Carpenter", "term_kind": "alias"},
+    {"concept_public_id": "GSN-TAX-C-PLUMBING-REPAIR", "locale": "en", "term": "Plumbing repair", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-PLUMBING-REPAIR", "locale": "en-NG", "term": "Plumbing repair", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-PLUMBING-REPAIR", "locale": "en", "term": "Pipe repair", "term_kind": "alias"},
+    {"concept_public_id": "GSN-TAX-C-PLUMBING-REPAIR", "locale": "en-NG", "term": "Pipe repair", "term_kind": "alias"},
+    {"concept_public_id": "GSN-TAX-C-CARPENTRY-TRAINING", "locale": "en", "term": "Carpentry training", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-CARPENTRY-TRAINING", "locale": "en-NG", "term": "Carpentry training", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-CARPENTRY-TRAINING", "locale": "en", "term": "Carpentry teaching", "term_kind": "alias"},
+    {"concept_public_id": "GSN-TAX-C-CARPENTRY-TRAINING", "locale": "en-NG", "term": "Carpentry teaching", "term_kind": "alias"},
+    {"concept_public_id": "GSN-TAX-C-RICE", "locale": "en", "term": "Rice", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-RICE", "locale": "en-NG", "term": "Rice", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-RICE", "locale": "en", "term": "Rice bag", "term_kind": "alias"},
+    {"concept_public_id": "GSN-TAX-C-RICE", "locale": "en-NG", "term": "Rice bag", "term_kind": "alias"}
+  ]
+}

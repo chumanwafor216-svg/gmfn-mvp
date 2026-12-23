@@ -21,6 +21,7 @@ from app.db.models import (
     ProtectedTradeEvent,
     ProtectedTradeRecord,
 )
+from app.db.notification_models import Notification
 from app.services.demand_supply_intelligence_service import find_supply_for_demand
 from app.services.protected_trade_service import derive_protected_trade_outcome
 
@@ -273,6 +274,44 @@ def build_demand_intelligence_for_community(
         )
     )
 
+    demand_ids = {int(row.id) for row in rows}
+    matched_request_ids: set[int] = set()
+    for notification in db.query(Notification.action_url).filter(
+        Notification.kind == "demand_capability_match"
+    ).all():
+        match = re.search(r"(?:[?&])demand_id=(\d+)(?:&|$)", str(notification.action_url or ""))
+        if match and int(match.group(1)) in demand_ids:
+            matched_request_ids.add(int(match.group(1)))
+    response_activity_rows = (
+        db.query(MarketplaceRequestActivity.marketplace_request_id)
+        .filter(
+            MarketplaceRequestActivity.marketplace_request_id.in_(demand_ids or {-1}),
+            MarketplaceRequestActivity.event_type == "response_added",
+            MarketplaceRequestActivity.created_at >= window_start,
+        )
+        .distinct()
+        .all()
+    )
+    helpful_response_count = 0
+    for activity in db.query(MarketplaceRequestActivity.detail).filter(
+        MarketplaceRequestActivity.marketplace_request_id.in_(demand_ids or {-1}),
+        MarketplaceRequestActivity.event_type == "buyer_outcome_recorded",
+        MarketplaceRequestActivity.created_at >= window_start,
+    ).all():
+        try:
+            detail = json.loads(str(activity.detail or "{}"))
+        except (TypeError, ValueError):
+            detail = {}
+        if detail.get("outcome") == "helpful":
+            helpful_response_count += 1
+    fulfilled_request_count = sum(
+        1 for row in rows if _safe_str(getattr(row, "status", None)).lower() == FULFILLED_STATUS
+    )
+    evidenced_transaction_count = sum(
+        _confirmed_resolution_count_for_demand(db, demand_id=int(demand_id))
+        for demand_id in demand_ids
+    )
+
     return {
         "community_id": safe_clan_id,
         "visibility_authorized": True,
@@ -290,6 +329,18 @@ def build_demand_intelligence_for_community(
         "category_count": len(categories),
         "categories": categories,
         "suppression_summary": _suppression_summary(suppression_counts),
+        "outcome_totals": {
+            "matched_request_count": len(matched_request_ids),
+            "received_reply_count": len(response_activity_rows),
+            "helpful_reply_count": helpful_response_count,
+            "fulfilled_request_count": fulfilled_request_count,
+            "evidenced_transaction_count": evidenced_transaction_count,
+            "boundary_note": (
+                "A matched request is an eligible capability notification, a received reply is a recorded "
+                "DemandBox response, a helpful reply is buyer-confirmed, fulfillment is the request status, "
+                "and an evidenced transaction requires protected-trade resolution evidence."
+            ),
+        },
         "deferred_scope": {
             "cross_community_o3_aggregation": False,
             "notifications": False,
@@ -597,6 +648,18 @@ def _empty_result(
         "category_count": 0,
         "categories": [],
         "suppression_summary": [],
+        "outcome_totals": {
+            "matched_request_count": 0,
+            "received_reply_count": 0,
+            "helpful_reply_count": 0,
+            "fulfilled_request_count": 0,
+            "evidenced_transaction_count": 0,
+            "boundary_note": (
+                "A matched request is an eligible capability notification, a received reply is a recorded "
+                "DemandBox response, a helpful reply is buyer-confirmed, fulfillment is the request status, "
+                "and an evidenced transaction requires protected-trade resolution evidence."
+            ),
+        },
         "deferred_scope": {
             "cross_community_o3_aggregation": False,
             "notifications": False,

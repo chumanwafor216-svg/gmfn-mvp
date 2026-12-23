@@ -14,6 +14,7 @@ from app.services.member_commerce_profile_service import (
     replace_member_commerce_profile,
     resolve_member_clan_id,
 )
+from app.services.demand_supply_intelligence_service import find_suppliers_for_recurring_need
 
 
 router = APIRouter(prefix="/member-commerce-profile", tags=["member-commerce-profile"])
@@ -63,14 +64,24 @@ def confirm_recurring_need_supplier_search(
     row.seeking_suppliers = bool(payload.seeking_suppliers)
     db.add(row)
     db.commit()
+    supplier_options = (
+        find_suppliers_for_recurring_need(
+            db,
+            need_id=int(row.id),
+            current_user_id=int(current_user.id),
+        )
+        if row.seeking_suppliers
+        else []
+    )
     return {
         "ok": True,
         "need_id": int(row.id),
         "seeking_suppliers": bool(row.seeking_suppliers),
+        "supplier_option_count": len(supplier_options),
+        "supplier_options": supplier_options,
         "message": (
-            "Supplier search confirmed. Create a DemandBox request when you want replies."
+            "Supplier search confirmed. GSN found eligible options without creating a public DemandBox request."
             if row.seeking_suppliers
             else "Supplier search paused. This recurring need remains private to your profile."
         ),
     }
-

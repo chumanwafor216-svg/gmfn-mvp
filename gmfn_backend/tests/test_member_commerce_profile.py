@@ -6,7 +6,10 @@ from app.db.database import SessionLocal, engine
 from app.db.models import MarketplaceMemberCapability, MarketplaceMemberRecurringNeed, User
 from app.schemas.member_commerce import MemberCapabilityInput, MemberCommerceProfilePatch, MemberRecurringNeedInput
 from app.services.demand_intelligence_service import build_command_centre_intelligence_for_community
-from app.services.demand_supply_intelligence_service import find_capability_recipients_for_demand
+from app.services.demand_supply_intelligence_service import (
+    find_capability_recipients_for_demand,
+    find_suppliers_for_recurring_need,
+)
 from app.services.member_commerce_profile_service import (
     activate_pending_member_commerce_profile,
     get_member_commerce_profile,
@@ -250,5 +253,107 @@ def test_command_centre_counts_member_capabilities_without_exposing_identity():
     assert result["capability_summary"]["active_member_capability_count"] == 1
     assert result["capability_summary"]["active_recurring_need_count"] == 1
     assert result["capability_summary"]["recurring_needs_seeking_suppliers_count"] == 1
+    assert result["demand_intelligence"]["outcome_totals"] == {
+        "matched_request_count": 0,
+        "received_reply_count": 0,
+        "helpful_reply_count": 0,
+        "fulfilled_request_count": 0,
+        "evidenced_transaction_count": 0,
+        "boundary_note": result["demand_intelligence"]["outcome_totals"]["boundary_note"],
+    }
     assert "member@example.com" not in str(result)
     assert "GSN-U-MEMBER" not in str(result)
+
+
+def test_explicit_recurring_supplier_search_reuses_capability_resolver_and_deduplicates():
+    _seed()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO users (id, email, hashed_password, role, gmfn_id, display_name, trust_score)
+                VALUES (3, 'supplier@example.com', 'hashed', 'member', 'GSN-U-SUPPLIER', 'Supplier', 50)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO clan_memberships (id, clan_id, user_id, role, personal_pool_balance)
+                VALUES (3, 1, 3, 'member', 0)
+                """
+            )
+        )
+
+    with SessionLocal() as db:
+        maker = db.get(User, 2)
+        supplier = db.get(User, 3)
+        replace_member_commerce_profile(
+            db,
+            user=maker,
+            payload=MemberCommerceProfilePatch(
+                capabilities=[
+                    MemberCapabilityInput(
+                        description="Furniture making",
+                        role_code="manufactures",
+                        availability_status="available",
+                        coverage_scope_type="locality",
+                        locality_name="Ajah",
+                    )
+                ],
+                recurring_needs=[
+                    MemberRecurringNeedInput(
+                        title="Timber",
+                        category="business input",
+                        area="Ajah",
+                        seeking_suppliers=True,
+                    )
+                ],
+                demand_opportunity_alerts_enabled=True,
+            ),
+        )
+        replace_member_commerce_profile(
+            db,
+            user=supplier,
+            payload=MemberCommerceProfilePatch(
+                capabilities=[
+                    MemberCapabilityInput(
+                        description="Timber",
+                        role_code="sells",
+                        availability_status="available",
+                        coverage_scope_type="locality",
+                        locality_name="Ajah",
+                    )
+                ],
+                recurring_needs=[],
+                demand_opportunity_alerts_enabled=True,
+            ),
+        )
+        db.commit()
+        need = db.query(MarketplaceMemberRecurringNeed).one()
+        options = find_suppliers_for_recurring_need(
+            db,
+            need_id=int(need.id),
+            current_user_id=2,
+        )
+        assert len(options) == 1
+        assert options[0]["user_id"] == 3
+        assert options[0]["source"] == "member_profile"
+        assert options[0]["need_id"] == int(need.id)
+
+        supplier_profile = MemberCommerceProfilePatch(
+            capabilities=[
+                MemberCapabilityInput(
+                    description="Timber",
+                    role_code="sells",
+                    availability_status="available",
+                    coverage_scope_type="locality",
+                    locality_name="Ajah",
+                )
+            ],
+            recurring_needs=[],
+            demand_opportunity_alerts_enabled=False,
+        )
+        replace_member_commerce_profile(db, user=supplier, payload=supplier_profile)
+        db.commit()
+        assert find_suppliers_for_recurring_need(db, need_id=int(need.id), current_user_id=2) == []

@@ -103,6 +103,14 @@ def _seed_base() -> None:
         conn.execute(
             text(
                 """
+                INSERT INTO user_settings (user_id, demand_opportunity_alerts_enabled)
+                VALUES (2, 1)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
                 INSERT INTO marketplace_products (
                     id, clan_id, shop_id, seller_user_id, title, description,
                     price, currency, image_url, video_url, visibility_mode, is_active, created_at
@@ -278,8 +286,9 @@ def test_capability_routing_rejects_wrong_area_unavailable_quiet_and_protected_r
         conn.execute(
             text(
                 """
-                INSERT INTO user_settings (user_id, quiet_notifications)
-                VALUES (2, 1)
+                UPDATE user_settings
+                SET quiet_notifications = 1
+                WHERE user_id = 2
                 """
             )
         )
@@ -420,8 +429,10 @@ def test_buyer_outcome_separates_reply_usefulness_and_completion():
         db.commit()
         completed = summarize_capability_match_outcome(db, demand_id=205)
 
-    assert completed["transaction_status"] == "completed"
-    assert completed["completed_transaction"] is True
+    assert completed["transaction_status"] == "fulfilled_not_evidenced"
+    assert completed["fulfilled_request"] is True
+    assert completed["evidenced_transaction"] is False
+    assert completed["completed_transaction"] is False
 
 
 def test_demandbox_creation_routes_only_to_capability_eligible_members():

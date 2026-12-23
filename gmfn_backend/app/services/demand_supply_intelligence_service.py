@@ -18,11 +18,14 @@ from app.db.models import (
     MarketplaceRequestActivity,
     MarketplaceRequestResponse,
     MarketplaceMemberCapability,
+    MarketplaceMemberRecurringNeed,
     MarketplaceShop,
     MarketplaceShopCapability,
     MarketplaceShopCapabilityAvailability,
     MarketplaceShopCapabilityCoverage,
     OpportunityRelayRun,
+    ProtectedTradeEvent,
+    ProtectedTradeRecord,
     User,
     UserSettings,
 )
@@ -363,6 +366,15 @@ def find_capability_recipients_for_demand(
         )
         .all()
     }
+    opted_in_user_ids = {
+        int(row.user_id)
+        for row in db.query(UserSettings.user_id)
+        .filter(
+            UserSettings.user_id.in_(all_candidate_user_ids),
+            UserSettings.demand_opportunity_alerts_enabled.is_(True),
+        )
+        .all()
+    }
 
     matches_by_user: dict[int, dict[str, Any]] = {}
     for capability, shop in capability_rows:
@@ -372,6 +384,7 @@ def find_capability_recipients_for_demand(
             or owner_user_id == int(getattr(demand, "user_id", 0) or 0)
             or owner_user_id not in active_member_ids
             or owner_user_id in quiet_user_ids
+            or owner_user_id not in opted_in_user_ids
         ):
             continue
 
@@ -454,15 +467,6 @@ def find_capability_recipients_for_demand(
             str(getattr(capability, "normalized_description", "") or ""),
         )
         for capability, shop in capability_rows
-    }
-    opted_in_user_ids = {
-        int(row.user_id)
-        for row in db.query(UserSettings.user_id)
-        .filter(
-            UserSettings.user_id.in_(all_candidate_user_ids),
-            UserSettings.demand_opportunity_alerts_enabled.is_(True),
-        )
-        .all()
     }
     for capability in member_capability_rows:
         owner_user_id = int(getattr(capability, "user_id", 0) or 0)
@@ -547,6 +551,222 @@ def find_capability_recipients_for_demand(
     return ordered[: max(int(limit), 0)]
 
 
+def find_suppliers_for_recurring_need(
+    db: Session,
+    *,
+    need_id: int,
+    current_user_id: int,
+    limit: int = 25,
+) -> list[dict[str, Any]]:
+    """Resolve explicit recurring supplier searches without creating DemandBox requests."""
+
+    need = db.get(MarketplaceMemberRecurringNeed, int(need_id))
+    if (
+        need is None
+        or int(getattr(need, "user_id", 0) or 0) != int(current_user_id)
+        or not bool(getattr(need, "seeking_suppliers", False))
+        or str(getattr(need, "status", "active") or "active") != "active"
+        or not _has_active_clan_membership(
+            db,
+            current_user_id=int(current_user_id),
+            clan_id=int(need.clan_id),
+        )
+    ):
+        return []
+
+    current_time = _now_utc()
+    need_tokens = _tokens(
+        getattr(need, "title", None),
+        getattr(need, "description", None),
+        getattr(need, "category", None),
+    )
+    if not need_tokens:
+        return []
+    area_tokens = _tokens(getattr(need, "area", None))
+
+    shop_rows = (
+        db.query(MarketplaceShopCapability, MarketplaceShop)
+        .join(MarketplaceShop, MarketplaceShop.id == MarketplaceShopCapability.shop_id)
+        .filter(
+            MarketplaceShopCapability.is_active.is_(True),
+            MarketplaceShopCapability.mapping_status != "rejected",
+            MarketplaceShop.is_active.is_(True),
+            MarketplaceShop.clan_id == int(need.clan_id),
+        )
+        .all()
+    )
+    shop_capability_ids = [int(capability.id) for capability, _ in shop_rows]
+    shop_availability = {
+        int(row.capability_id): row
+        for row in db.query(MarketplaceShopCapabilityAvailability)
+        .filter(MarketplaceShopCapabilityAvailability.capability_id.in_(shop_capability_ids))
+        .all()
+    }
+    shop_coverage: dict[int, list[MarketplaceShopCapabilityCoverage]] = {}
+    for row in (
+        db.query(MarketplaceShopCapabilityCoverage)
+        .filter(MarketplaceShopCapabilityCoverage.capability_id.in_(shop_capability_ids))
+        .all()
+    ):
+        shop_coverage.setdefault(int(row.capability_id), []).append(row)
+
+    member_rows = (
+        db.query(MarketplaceMemberCapability)
+        .filter(
+            MarketplaceMemberCapability.clan_id == int(need.clan_id),
+            MarketplaceMemberCapability.is_active.is_(True),
+            MarketplaceMemberCapability.lifecycle_status == "active",
+            MarketplaceMemberCapability.mapping_status != "rejected",
+        )
+        .all()
+    )
+    owner_ids = {
+        int(getattr(shop, "owner_user_id", 0) or 0)
+        for _, shop in shop_rows
+        if int(getattr(shop, "owner_user_id", 0) or 0) > 0
+    } | {
+        int(getattr(capability, "user_id", 0) or 0)
+        for capability in member_rows
+        if int(getattr(capability, "user_id", 0) or 0) > 0
+    }
+    active_member_ids = {
+        int(row.user_id)
+        for row in db.query(ClanMembership.user_id)
+        .filter(
+            ClanMembership.clan_id == int(need.clan_id),
+            ClanMembership.left_at.is_(None),
+            ClanMembership.user_id.in_(owner_ids),
+        )
+        .distinct()
+        .all()
+    }
+    opted_in_user_ids = {
+        int(row.user_id)
+        for row in db.query(UserSettings.user_id)
+        .filter(
+            UserSettings.user_id.in_(owner_ids),
+            UserSettings.demand_opportunity_alerts_enabled.is_(True),
+            or_(
+                UserSettings.quiet_notifications.is_(False),
+                UserSettings.quiet_notifications.is_(None),
+            ),
+        )
+        .all()
+    }
+
+    candidates: dict[int, dict[str, Any]] = {}
+
+    def consider(
+        *,
+        owner_user_id: int,
+        capability_id: int,
+        shop_id: int | None,
+        description: object,
+        role_code: object,
+        availability_status: object,
+        available_from: object,
+        available_until: object,
+        scope_type: object,
+        coverage_values: Iterable[object],
+        source: str,
+    ) -> None:
+        if (
+            owner_user_id <= 0
+            or owner_user_id == int(current_user_id)
+            or owner_user_id not in active_member_ids
+            or owner_user_id not in opted_in_user_ids
+        ):
+            return
+        status = str(availability_status or "unspecified").lower()
+        if status not in {"available", "on_request"}:
+            return
+        if (
+            available_from is not None
+            and _as_aware_utc(available_from) > current_time
+        ) or (
+            available_until is not None
+            and _as_aware_utc(available_until) < current_time
+        ):
+            return
+        overlap = need_tokens & _tokens(description, role_code)
+        if not overlap:
+            return
+        scope = str(scope_type or "remote").lower()
+        coverage_tokens = _tokens(*coverage_values)
+        area_compatible = not area_tokens or scope == "remote" or bool(area_tokens & coverage_tokens)
+        if not area_compatible:
+            return
+        area_score = 20 if area_tokens and scope == "locality" and area_tokens & coverage_tokens else 10 if area_tokens and coverage_tokens else 5 if scope == "remote" else 0
+        candidate = {
+            "need_id": int(need.id),
+            "user_id": owner_user_id,
+            "capability_id": int(capability_id),
+            "shop_id": shop_id,
+            "clan_id": int(need.clan_id),
+            "availability_status": status,
+            "source": source,
+            "reason_codes": [
+                REASON_SAME_COMMUNITY,
+                REASON_ACTIVE_SUPPLY,
+                REASON_CAPABILITY_MATCH,
+                REASON_CAPABILITY_AVAILABLE,
+                REASON_CAPABILITY_OWNER_DECLARED,
+            ] + ([REASON_CAPABILITY_AREA_COMPATIBLE] if area_tokens else []),
+            "ranking_score": len(overlap) * 20 + area_score + (5 if status == "available" else 0),
+            "matched_terms": sorted(overlap),
+        }
+        prior = candidates.get(owner_user_id)
+        if prior is None or int(candidate["ranking_score"]) > int(prior["ranking_score"]):
+            candidates[owner_user_id] = candidate
+
+    for capability, shop in shop_rows:
+        availability = shop_availability.get(int(capability.id))
+        coverage = shop_coverage.get(int(capability.id), [])
+        coverage_rows = coverage or [None]
+        for coverage_row in coverage_rows:
+            consider(
+                owner_user_id=int(getattr(shop, "owner_user_id", 0) or 0),
+                capability_id=int(capability.id),
+                shop_id=int(shop.id),
+                description=getattr(capability, "owner_description", None),
+                role_code=getattr(capability, "role_code", None),
+                availability_status=getattr(availability, "availability_status", "unspecified"),
+                available_from=getattr(availability, "available_from", None),
+                available_until=getattr(availability, "available_until", None),
+                scope_type=getattr(coverage_row, "scope_type", "remote"),
+                coverage_values=[
+                    getattr(coverage_row, "locality_name", None),
+                    getattr(coverage_row, "region_name", None),
+                    getattr(coverage_row, "country_code", None),
+                ],
+                source="shop_capability",
+            )
+
+    for capability in member_rows:
+        consider(
+            owner_user_id=int(getattr(capability, "user_id", 0) or 0),
+            capability_id=int(capability.id),
+            shop_id=None,
+            description=getattr(capability, "owner_description", None),
+            role_code=getattr(capability, "role_code", None),
+            availability_status=getattr(capability, "availability_status", "unspecified"),
+            available_from=getattr(capability, "available_from", None),
+            available_until=getattr(capability, "available_until", None),
+            scope_type=getattr(capability, "coverage_scope_type", "remote"),
+            coverage_values=[
+                getattr(capability, "locality_name", None),
+                getattr(capability, "region_name", None),
+                getattr(capability, "country_code", None),
+            ],
+            source="member_profile",
+        )
+
+    return sorted(
+        candidates.values(),
+        key=lambda item: (-int(item["ranking_score"]), int(item["user_id"])),
+    )[: max(int(limit), 0)]
+
+
 def route_capability_match_notifications(
     db: Session,
     *,
@@ -622,6 +842,9 @@ def summarize_capability_match_outcome(
             "reply_status": "no_reply",
             "buyer_outcome": None,
             "transaction_status": "unknown",
+            "fulfilled_request": False,
+            "evidenced_transaction": False,
+            "evidenced_transaction_count": 0,
             "completed_transaction": False,
         }
 
@@ -685,11 +908,22 @@ def summarize_capability_match_outcome(
             outcome = detail["outcome"]
             outcome_response_id = int(detail["response_id"]) if detail.get("response_id") else None
     request_status = str(getattr(demand, "status", "open") or "open").lower()
-    transaction_status = {
-        "fulfilled": "completed",
-        "cancelled": "cancelled",
-        "expired": "expired",
-    }.get(request_status, "open")
+    fulfilled_request = request_status == "fulfilled"
+    evidenced_transaction_count = _evidenced_transaction_count_for_demand(
+        db,
+        demand_id=int(demand.id),
+    )
+    evidenced_transaction = evidenced_transaction_count > 0
+    if request_status == "cancelled":
+        transaction_status = "cancelled"
+    elif request_status == "expired":
+        transaction_status = "expired"
+    elif fulfilled_request and evidenced_transaction:
+        transaction_status = "evidenced"
+    elif fulfilled_request:
+        transaction_status = "fulfilled_not_evidenced"
+    else:
+        transaction_status = "open"
     return {
         "demand_id": int(demand.id),
         "matched_recipient_count": matched_count,
@@ -702,13 +936,34 @@ def summarize_capability_match_outcome(
         "buyer_outcome": outcome,
         "buyer_outcome_response_id": outcome_response_id,
         "transaction_status": transaction_status,
-        "completed_transaction": transaction_status == "completed",
+        "fulfilled_request": fulfilled_request,
+        "evidenced_transaction": evidenced_transaction,
+        "evidenced_transaction_count": evidenced_transaction_count,
+        "completed_transaction": evidenced_transaction,
         "measurement_note": (
             "A capability notification is a match, a non-empty private text or voice reply is a reply, "
-            "Helpful is buyer-confirmed usefulness, and completed transaction is represented by the existing "
-            "fulfilled request status."
+            "Helpful is buyer-confirmed usefulness, fulfilled is the buyer request status, and an evidenced "
+            "transaction requires the existing protected-trade evidence state."
         ),
     }
+
+
+def _evidenced_transaction_count_for_demand(db: Session, *, demand_id: int) -> int:
+    count = 0
+    for trade in db.query(ProtectedTradeRecord).all():
+        meta = _meta_dict(getattr(trade, "meta", None), getattr(trade, "meta_json", None))
+        if int(meta.get("source_demand_id") or 0) != int(demand_id):
+            continue
+        events = (
+            db.query(ProtectedTradeEvent)
+            .filter(ProtectedTradeEvent.trade_id == int(trade.id))
+            .order_by(ProtectedTradeEvent.created_at.asc(), ProtectedTradeEvent.id.asc())
+            .all()
+        )
+        outcome = derive_protected_trade_outcome(trade, events=events)
+        if outcome.get("derived_outcome_state") == MUTUALLY_CONFIRMED_STATE:
+            count += 1
+    return count
 
 
 def resolve_demand_supply_trade_handoff(

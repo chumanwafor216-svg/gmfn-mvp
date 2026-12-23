@@ -18,6 +18,22 @@ def _has_column(bind, table_name: str, column_name: str) -> bool:
     return column_name in {item["name"] for item in sa.inspect(bind).get_columns(table_name)}
 
 
+def _grant_runtime_access(bind) -> None:
+    if bind.dialect.name != "postgresql":
+        return
+    for table_name in ("marketplace_member_capabilities", "marketplace_member_recurring_needs"):
+        op.execute(
+            f"GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.{table_name} TO gsn_runtime"
+        )
+    for sequence_name in (
+        "marketplace_member_capabilities_id_seq",
+        "marketplace_member_recurring_needs_id_seq",
+    ):
+        op.execute(
+            f"GRANT USAGE, SELECT ON SEQUENCE public.{sequence_name} TO gsn_runtime"
+        )
+
+
 def upgrade() -> None:
     bind = op.get_bind()
     if not _has_column(bind, "user_settings", "demand_opportunity_alerts_enabled"):
@@ -158,6 +174,8 @@ def upgrade() -> None:
             ["user_id"],
         )
 
+    _grant_runtime_access(bind)
+
 
 def downgrade() -> None:
     bind = op.get_bind()
@@ -187,4 +205,3 @@ def downgrade() -> None:
         op.drop_table("marketplace_member_capabilities")
     if _has_column(bind, "user_settings", "demand_opportunity_alerts_enabled"):
         op.drop_column("user_settings", "demand_opportunity_alerts_enabled")
-
