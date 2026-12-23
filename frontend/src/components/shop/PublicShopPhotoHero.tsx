@@ -346,6 +346,7 @@ export default function PublicShopPhotoHero({
                   fontSize: compact ? 10 : 13,
                   fontWeight: 850,
                   letterSpacing: compact ? 0.2 : 0.4,
+                  marginTop: compact ? 8 : 14,
                   textShadow: "0 2px 5px rgba(0,0,0,0.82)",
                 }}
               >
