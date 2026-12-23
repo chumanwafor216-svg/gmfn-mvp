@@ -6,7 +6,7 @@
 - Corrected the stale migration test assertion for the intentional Blueprint/workflow revision split. Focused audits, preflight, production build, git diff --check, and 57 adjacent backend tests pass.
 - Reconciled the repository-wide raw-action audit by reusing StableButton/StableCtaLink/OriginLink across the legacy Demand Response, General Chat, Vault, media, conversation-card, marketplace, discovery, and shop controls. Added an explicit button-ref prop to StableButton so ProtectedDemandMedia retains close-button focus behavior; visible Vault file inputs now carry stable action markers.
 - Full protected-button audit now passes, including global raw-action elements, after the wrapper pass. The Shop Control visual audit initially exposed a duplicate React key warning (`0`) from the Spotlight image/video file inputs; namespacing those reset keys removes the warning. Production frontend build and repository preflight pass; Babel still reports deoptimisation notes for two large pages.
-- This candidate is not committed, deployed, or physically phone-accepted; the dirty release root remains untouched.
+- The validated batch was rebased onto current `main` as commit `0753fffaf9ad9e09d786ac8584690e7de5e0ea9f`, promoted unchanged to `main`, and deployed through workflow `51309407334`. Render accepted frontend deploy `dep-dclq4guq1p3s73c239p0`; the public Decision Pack build marker and no-store shell-cache verification passed, and backend deployment was explicitly skipped. Physical phone acceptance remains outstanding; the dirty release root remains untouched.
 
 ## 2026-12-22 - Public Vault need handoff and six-category demonstrations
 
