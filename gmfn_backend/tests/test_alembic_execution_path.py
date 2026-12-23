@@ -147,7 +147,7 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
         welcome_contents,
     ).group(1)
 
-    assert current_revision == "20261221_storage_retention_leases"
+    assert current_revision == "20261222_vault_preview_hosting"
     assert expected_head == "20261223_unified_private_conversations"
     assert workflow_current_revision == current_revision
     assert workflow_expected_head == expected_head

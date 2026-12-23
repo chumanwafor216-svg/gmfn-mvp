@@ -21,7 +21,7 @@ services:
       - key: GSN_MIGRATION_DATABASE_URL
         sync: false
       - key: GSN_MIGRATION_EXPECTED_CURRENT_REVISION
-        value: 20261221_storage_retention_leases
+        value: 20261222_vault_preview_hosting
       - key: GSN_MIGRATION_EXPECTED_HEAD
         value: 20261223_unified_private_conversations
       - key: GSN_VAULT_PILOT_ENABLED

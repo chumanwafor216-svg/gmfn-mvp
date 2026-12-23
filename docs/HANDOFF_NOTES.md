@@ -10840,6 +10840,12 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Advanced the existing Render, CI, application-default, and migration-contract test references to the new head. Kept the verified production current-revision baseline at `20261221_storage_retention_leases`; no database stamp or production schema mutation was performed locally.
 - Validation passed after correction: focused migration/Protocol 111 checks (`18 passed`), Alembic single-head check, frontend production build (`407 modules transformed`), repository preflight, and `git diff --check`.
 - The corrected release candidate is ready for the approved `main` promotion and one exact-SHA `Trigger Render Deploy` dispatch. Render deployment, production migration, live behavior, and physical two-phone acceptance remain unverified until those steps complete.
+
+## 2026-12-23 - Protocol 111 deployment preflight correction
+
+- The first exact-SHA deployment workflow was run once for `20a5f15e` (`51323797950`). Frontend Render deployment and public-shell checks passed, while the API pre-deploy failed closed with `unexpected current Alembic revision`; no Protocol 111 schema mutation occurred.
+- Read-only Render deployment history shows the last successful `gmfn-api` deploy was `9304a132` after Vault preview hosting, so the live database baseline is `20261222_vault_preview_hosting`, not `20261221_storage_retention_leases`.
+- Advanced the existing Render migration contract current revision to `20261222_vault_preview_hosting`; the target head remains `20261223_unified_private_conversations`. No production data or migration state was changed by this correction.
 ## 2026-12-23 - Restore saved customer shop billboard after phone mismatch
 
 - Physical phone screenshots showed the deployed `/shop/GMFN-U-63655DE6` route using the generic shared `My GSN Shop` entrance treatment when the expected customer billboard image was available. The regression was introduced by the recent public-shop hero commits that intentionally ignored `effectiveShop.imageUrl` and always selected the fallback source.
