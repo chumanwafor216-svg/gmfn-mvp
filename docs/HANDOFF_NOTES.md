@@ -10834,3 +10834,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Updated the focused selector test and Universal Shop Hero audit to protect the saved-image-first contract. No backend, schema, storage, permission, payment, or route changes were made.
 - Validation passed: focused shop-hero selector test, Universal Shop Hero audit, frontend production build (`407` modules transformed), public buyer continuity audit, Private Vault visual-language audit, repository engineering preflight, and `git diff --check`.
 - The aggregate protected-button audit still prints the pre-existing Shop Gallery inventory failure because its baseline requires one raw `<button>` while both the deployed baseline and this worktree have zero raw buttons; this correction did not change `ShopGalleryPage.tsx`. No commit, push, Render deployment, or physical acceptance is claimed for this correction yet.
+
+## 2026-12-23 - Deploy saved customer shop billboard correction
+
+- Committed the photo-1 correction as `707ced67578c0e08cdba9f71164ef458254b64dc` (`fix: restore saved public shop billboard`) and promoted that exact SHA to `main` and `release/validated-action-stability-20261223-r2`.
+- Dispatched exactly one `Trigger Render Deploy` workflow for the frontend-only correction: run `51313248143`. Render deploy `dep-dclqdruc6qcc73e8lcgg` reached `live` for the exact commit.
+- GitHub verification passed: the public URL served the Decision Pack build marker, frontend HTML/service-worker shell responses retained `Cache-Control: no-store`, and backend deploy need was `false`.
+- This proves source promotion and deployment acceptance, not physical phone acceptance. The owner must reopen `/shop/GMFN-U-63655DE6` with a hard refresh and confirm that photo 1, the customer category/Edit shop row, and Connect are visible on the target device.
+- The aggregate protected-button audit remains red only on the pre-existing Shop Gallery inventory baseline mismatch described above; focused hero checks, production build, preflight, continuity, private Vault visual-language, and diff checks passed.
