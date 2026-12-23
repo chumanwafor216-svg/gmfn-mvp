@@ -176,6 +176,10 @@ export default function PublicShopPhotoHero({
             gap: compact ? 9 : 12,
             width: "100%",
             justifyContent: "space-between",
+            position: usesCustomerBillboard ? "absolute" : undefined,
+            right: usesCustomerBillboard ? (compact ? 12 : 24) : undefined,
+            bottom: usesCustomerBillboard ? (compact ? 112 : 150) : undefined,
+            zIndex: usesCustomerBillboard ? 4 : undefined,
           }}
         >
           <div style={{ display: usesCustomerBillboard || usesSharedBillboard ? "none" : "flex", alignItems: "center", gap: compact ? 9 : 12 }}>
@@ -359,12 +363,23 @@ export default function PublicShopPhotoHero({
         <div
           data-public-shop-identity-overlay="true"
           style={{
-            display: usesCustomerBillboard ? "block" : "grid",
+            position: usesCustomerBillboard ? "absolute" : undefined,
+            left: usesCustomerBillboard ? 0 : undefined,
+            right: usesCustomerBillboard ? 0 : undefined,
+            bottom: usesCustomerBillboard ? 0 : undefined,
+            zIndex: usesCustomerBillboard ? 3 : undefined,
+            display: usesCustomerBillboard ? "grid" : "grid",
             gap: compact ? 7 : 11,
-            alignSelf: "end",
+            alignSelf: usesCustomerBillboard ? undefined : "end",
             width: "100%",
             maxWidth: "none",
-            padding: compact ? "8px 10px 24px" : "46px 14px 58px",
+            padding: usesCustomerBillboard
+              ? compact
+                ? "0 12px 12px"
+                : "0 18px 18px"
+              : compact
+                ? "8px 10px 24px"
+                : "46px 14px 58px",
             borderRadius: 0,
             background: "transparent",
             border: 0,
@@ -435,6 +450,7 @@ export default function PublicShopPhotoHero({
               display: usesCustomerBillboard ? "flex" : "none",
               flexWrap: compact ? "nowrap" : "wrap",
               alignItems: "center",
+              justifyContent: usesCustomerBillboard ? "flex-start" : undefined,
               gap: compact ? 6 : 9,
               paddingTop: compact ? 0 : 2,
             }}
@@ -493,12 +509,13 @@ export default function PublicShopPhotoHero({
           {connectAction ? (
             <div
               style={{
-                position: ownerIdentityAction && compact ? "relative" : "absolute",
-                right: ownerIdentityAction && compact ? "auto" : compact ? 12 : 24,
-                bottom: ownerIdentityAction && compact ? "auto" : compact ? 9 : 14,
+                position: usesCustomerBillboard || (ownerIdentityAction && compact) ? "relative" : "absolute",
+                right: usesCustomerBillboard || (ownerIdentityAction && compact) ? "auto" : compact ? 12 : 24,
+                bottom: usesCustomerBillboard || (ownerIdentityAction && compact) ? "auto" : compact ? 9 : 14,
                 zIndex: 3,
                 flex: "0 0 auto",
-                justifySelf: ownerIdentityAction && compact ? "end" : undefined,
+                justifySelf: usesCustomerBillboard || (ownerIdentityAction && compact) ? "end" : undefined,
+                marginTop: usesCustomerBillboard ? (compact ? 7 : 10) : undefined,
               }}
             >
               {connectAction}
