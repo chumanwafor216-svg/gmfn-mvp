@@ -21,6 +21,7 @@ from app.services.notification_service import (
     dispatch_notification_channels,
     ensure_notification,
 )
+from app.services.private_conversation_service import ensure_private_conversation
 
 router = APIRouter(prefix="/direct-chats", tags=["direct-chats"])
 
@@ -74,6 +75,11 @@ def _out(db: Session, row: MarketplaceRequest, current_user: User) -> DirectChat
         peer_profile_image_url=getattr(peer, "profile_image_url", None),
         unread_count=int(unread_count),
         created_at=row.created_at, title=str(row.title or "General chat"),
+        private_conversation_id=(
+            int(row.private_conversation_id)
+            if getattr(row, "private_conversation_id", None) is not None
+            else None
+        ),
     )
 
 
@@ -134,6 +140,7 @@ def create_direct_chat(payload: DirectChatCreate, db: Session = Depends(get_db),
     )
     db.add(row)
     db.flush()
+    ensure_private_conversation(db, request=row)
     db.add(MarketplaceRequestActivity(
         marketplace_request_id=int(row.id), actor_user_id=int(current_user.id),
         event_type="direct_chat_requested", detail="Private member chat requested.",

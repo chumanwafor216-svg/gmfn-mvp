@@ -46,6 +46,7 @@ from app.services.marketplace_media_quality_service import (
     VAULT_MAX_SOURCE_VIDEO_BYTES,
     normalize_marketplace_video,
 )
+from app.services.private_conversation_service import ensure_private_conversation
 
 
 router = APIRouter(prefix="/vault", tags=["vault-context"])
@@ -389,6 +390,7 @@ def create_vault_creator_conversation(
     )
     db.add(row)
     db.flush()
+    conversation = ensure_private_conversation(db, request=row)
     response = MarketplaceRequestResponse(
         marketplace_request_id=int(row.id),
         author_user_id=int(current_user.id),
@@ -397,6 +399,7 @@ def create_vault_creator_conversation(
         text=payload.message.strip(),
         show_sender_photo=False,
         delivered_at=datetime.now().astimezone(),
+        private_conversation_id=(int(conversation.id) if conversation else None),
     )
     db.add(response)
     db.add(

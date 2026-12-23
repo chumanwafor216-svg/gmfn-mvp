@@ -11671,8 +11671,50 @@ export type DirectChatItem = {
   title: string;
 };
 
+export type PrivateConversationContextItem = {
+  request_id: number;
+  kind: "conversation" | "spotlight" | "lesson" | "product" | "need" | string;
+  title: string;
+  category?: string | null;
+  conversation_kind?: string | null;
+  path: string;
+};
+
+export type PrivateConversationItem = DirectChatItem & {
+  private_conversation_id: number;
+  root_request_id: number;
+  direct_chat_id?: number | null;
+  context_request_ids: number[];
+  latest_message?: string;
+  latest_message_at?: string;
+  contexts: PrivateConversationContextItem[];
+};
+
 export async function listDirectChats(): Promise<DirectChatItem[]> {
   return httpJson("/direct-chats", "GET");
+}
+
+export async function listPrivateConversations(): Promise<PrivateConversationItem[]> {
+  return httpJson("/private-conversations", "GET");
+}
+
+export async function listPrivateConversationMessages(
+  conversationId: number,
+): Promise<MarketplaceRequestResponseItem[]> {
+  return httpJson(
+    `/private-conversations/${encodeURIComponent(String(conversationId))}/messages`,
+    "GET",
+  );
+}
+
+export async function markPrivateConversationRead(
+  conversationId: number,
+): Promise<{ private_conversation_id: number; marked_read: number }> {
+  return httpJson(
+    `/private-conversations/${encodeURIComponent(String(conversationId))}/read`,
+    "POST",
+    {},
+  );
 }
 
 export async function createDirectChat(payload: {

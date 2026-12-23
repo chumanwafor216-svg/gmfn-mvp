@@ -76,6 +76,7 @@ from app.services.notification_service import (
     dispatch_notification_channels,
     ensure_notification,
 )
+from app.services.private_conversation_service import ensure_private_conversation
 
 
 router = APIRouter(prefix="/demand-box", tags=["demand-box-interactions"])
@@ -839,6 +840,7 @@ async def create_request_response(
         raise HTTPException(status_code=409, detail="This request is already closed.")
 
     payload = _parse_response_payload(payload_json)
+    conversation = ensure_private_conversation(db, request=demand)
     existing = (
         db.query(MarketplaceRequestResponse)
         .filter(
@@ -848,6 +850,9 @@ async def create_request_response(
         .first()
     )
     if existing:
+        if conversation is not None and existing.private_conversation_id is None:
+            existing.private_conversation_id = int(conversation.id)
+            db.flush()
         if int(existing.marketplace_request_id) != int(demand.id):
             raise HTTPException(status_code=409, detail="Reply key already used.")
         is_general_chat = str(getattr(demand, "conversation_kind", "demand") or "demand") == "general_chat"
@@ -943,6 +948,7 @@ async def create_request_response(
             text=response_text,
             show_sender_photo=bool(payload.show_sender_photo),
             delivered_at=datetime.now(timezone.utc),
+            private_conversation_id=(int(conversation.id) if conversation else None),
         )
         db.add(row)
         db.flush()

@@ -22,6 +22,7 @@ from app.api.routes.marketplace_requests import router as marketplace_requests_r
 from app.api.routes.demand_box_interactions import router as demand_box_interactions_router
 from app.api.routes.recorded_product_inspections import router as recorded_product_inspections_router
 from app.api.routes.direct_chats import router as direct_chats_router
+from app.api.routes.private_conversations import router as private_conversations_router
 from app.api.routes.opportunity_relays import router as opportunity_relays_router
 from app.api.routes.daily_insight import router as daily_insight_router
 from app.api.routes.member_credits import router as member_credits_router
@@ -160,6 +161,7 @@ api_router.include_router(marketplace_requests_router)
 api_router.include_router(demand_box_interactions_router)
 api_router.include_router(recorded_product_inspections_router)
 api_router.include_router(direct_chats_router)
+api_router.include_router(private_conversations_router)
 api_router.include_router(opportunity_relays_router)
 api_router.include_router(daily_insight_router)
 api_router.include_router(member_credits_router)

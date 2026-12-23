@@ -61,6 +61,7 @@ from app.services.marketplace_shop_privacy_service import (
     resolve_shop_privacy_decision,
 )
 from app.services.vault_access_service import resolve_vault_purchase_access
+from app.services.private_conversation_service import ensure_private_conversation
 from app.schemas.marketplace_requests import (
     DemandSupplyMatchesOut,
     DemandSupplyMatchOut,
@@ -848,6 +849,9 @@ def _ensure_product_transaction_private_thread(
         .first()
     )
     if existing:
+        conversation = ensure_private_conversation(db, request=demand)
+        if conversation is not None and existing.private_conversation_id is None:
+            existing.private_conversation_id = int(conversation.id)
         if (
             int(existing.marketplace_request_id) != int(demand.id)
             or int(existing.recipient_user_id) != int(seller.id)
@@ -858,6 +862,8 @@ def _ensure_product_transaction_private_thread(
             )
         return existing
 
+    conversation = ensure_private_conversation(db, request=demand)
+
     row = MarketplaceRequestResponse(
         marketplace_request_id=int(demand.id),
         author_user_id=int(buyer.id),
@@ -866,6 +872,7 @@ def _ensure_product_transaction_private_thread(
         text=initial_text[:1500],
         show_sender_photo=False,
         delivered_at=datetime.now(timezone.utc),
+        private_conversation_id=(int(conversation.id) if conversation else None),
     )
     db.add(row)
     db.add(

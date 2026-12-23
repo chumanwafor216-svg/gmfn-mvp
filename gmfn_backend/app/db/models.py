@@ -5879,6 +5879,44 @@ class FeatureUsageEvent(Base):
     )
 
 
+class MarketplacePrivateConversation(Base):
+    __tablename__ = "marketplace_private_conversations"
+    __table_args__ = (
+        UniqueConstraint(
+            "participant_low_user_id",
+            "participant_high_user_id",
+            "scope_key",
+            name="uq_marketplace_private_conversation_pair_scope_v1",
+        ),
+        Index(
+            "ix_marketplace_private_conversation_low_high_v1",
+            "participant_low_user_id",
+            "participant_high_user_id",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    participant_low_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    participant_high_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    clan_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("clans.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    scope_key: Mapped[str] = mapped_column(String(48), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="active", server_default="active", index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
 class MarketplaceRequest(Base):
     __tablename__ = "marketplace_requests"
     __table_args__ = (
@@ -5919,6 +5957,11 @@ class MarketplaceRequest(Base):
     )
     direct_recipient_user_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    private_conversation_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("marketplace_private_conversations.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
@@ -6028,6 +6071,11 @@ class MarketplaceRequestResponse(Base):
     marketplace_request_id: Mapped[int] = mapped_column(
         ForeignKey("marketplace_requests.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
+    )
+    private_conversation_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("marketplace_private_conversations.id", ondelete="SET NULL"),
+        nullable=True,
         index=True,
     )
     author_user_id: Mapped[int] = mapped_column(

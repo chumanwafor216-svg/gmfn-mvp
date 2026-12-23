@@ -12,8 +12,10 @@ import {
   createTrustSlipShareInvitation,
   getMyTrustSlip,
   listMarketplaceRequestResponses,
+  listPrivateConversationMessages,
   listProtectedTrades,
   markMarketplaceRequestResponsesRead,
+  markPrivateConversationRead,
   markMarketplaceRequestResponseVoicePlayed,
   removeMarketplaceRequestResponseReaction,
   publishMarketplaceConversationActivity,
@@ -117,6 +119,7 @@ function attachmentTileStyle(
 
 type DemandResponsePanelProps = {
   requestId: number;
+  privateConversationId?: number | null;
   ownerUserId: number;
   currentUser: any;
   isOwner: boolean;
@@ -516,6 +519,7 @@ function publicShopOwnerId(pathOrUrl: unknown): string {
 
 export default function DemandResponsePanel({
   requestId,
+  privateConversationId = null,
   ownerUserId,
   currentUser,
   isOwner,
@@ -700,7 +704,9 @@ export default function DemandResponsePanel({
       }
     }
     try {
-      const result: any = await listMarketplaceRequestResponses(requestId);
+      const result: any = privateConversationId
+        ? await listPrivateConversationMessages(privateConversationId)
+        : await listMarketplaceRequestResponses(requestId);
       if (!mountedRef.current || loadSequenceRef.current !== loadSequence) return;
       const nextRows = normalizedRows(result);
       const previousIds = new Set(rowsRef.current.map((row) => Number(row.id)));
@@ -733,14 +739,14 @@ export default function DemandResponsePanel({
 
   useEffect(() => {
     void load();
-  }, [requestId]);
+  }, [privateConversationId, requestId]);
 
   useEffect(() => {
     setSelectedMessageId(null);
     setReactionPickerMessageId(null);
     setReactionError("");
     clearMessageLongPress();
-  }, [requestId]);
+  }, [privateConversationId, requestId]);
 
   useEffect(() => () => clearMessageLongPress(), []);
 
@@ -2505,7 +2511,10 @@ export default function DemandResponsePanel({
   useEffect(() => {
     if (!activePeerUserId || !visibleRows.some((row) => row.is_unread)) return;
     let cancelled = false;
-    void markMarketplaceRequestResponsesRead(requestId, activePeerUserId)
+    const markRead = privateConversationId
+      ? markPrivateConversationRead(privateConversationId)
+      : markMarketplaceRequestResponsesRead(requestId, activePeerUserId);
+    void markRead
       .then(() => {
         if (cancelled) return;
         setRows((current) => {
@@ -2524,7 +2533,7 @@ export default function DemandResponsePanel({
     return () => {
       cancelled = true;
     };
-  }, [activePeerUserId, currentUserId, onUnreadChanged, requestId, visibleRows]);
+  }, [activePeerUserId, currentUserId, onUnreadChanged, privateConversationId, requestId, visibleRows]);
 
   async function send() {
     if (voiceRecording) {
