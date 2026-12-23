@@ -10547,6 +10547,26 @@ export default function ShopGalleryPage() {
                         {spotlightPrimaryActionLabel}
                       </span>
                     </PrimaryButton>
+                    {signedInOwnsShop ? (
+                      <ExistingWorkflowPlusLink
+                        to={ownerSpotlightControlPath}
+                        label="Manage Spotlight"
+                        debugId="shop-gallery.spotlight.owner-shortcut"
+                        shortcut="spotlight"
+                        data-public-shop-neon-action="true"
+                        style={{
+                          width: isCompact ? 44 : 48,
+                          height: isCompact ? 44 : 48,
+                          minWidth: isCompact ? 44 : 48,
+                          minHeight: isCompact ? 44 : 48,
+                          maxWidth: isCompact ? 44 : 48,
+                          maxHeight: isCompact ? 44 : 48,
+                          padding: 0,
+                          borderRadius: 999,
+                          fontSize: isCompact ? 24 : 26,
+                        }}
+                      />
+                    ) : null}
                     </>
                   )) : null}
                 </div>

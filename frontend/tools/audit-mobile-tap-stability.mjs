@@ -603,6 +603,21 @@ if (
 }
 
 if (
+  !/if \(ctaId\.startsWith\("shop-gallery\.member-nav\."\)\) return !isDisabledAction\(root\);/.test(
+    mobileTapGuardSource
+  )
+) {
+  findings.push({
+    file: relative(frontendRoot, mobileTapGuardPath),
+    line: 1,
+    label:
+      "Public Shop owner shortcuts must remain trusted mobile navigation actions",
+    text:
+      "The mobile tap guard must preserve enabled shop-gallery.member-nav links instead of excluding them from trusted-click recovery.",
+  });
+}
+
+if (
   !/type PointerContext = \{[\s\S]*?let lastPointerContext: PointerContext \| null = null;[\s\S]*?function handlePointerCancel\(event: PointerEvent\): void \{[\s\S]*?cancelledAt: nowMs\(\)[\s\S]*?function handleClick\(event: MouseEvent\): void \{[\s\S]*?if \(!activeTap && endRoot && lastPointerContext\) \{[\s\S]*?click-after-cancel-suppressed[\s\S]*?click-orphan-mismatch-suppressed[\s\S]*?event\.preventDefault\(\);[\s\S]*?event\.stopPropagation\(\);[\s\S]*?commitOriginalAction\(intendedRoot, reason[\s\S]*?click-orphan-mismatch-no-commit/.test(
     mobileTapGuardSource
   )

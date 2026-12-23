@@ -644,6 +644,7 @@ export default function DemandResponsePanel({
   const composerRef = useRef<HTMLDivElement | null>(null);
   const scrollOwnerRef = useRef<HTMLElement | null>(null);
   const tradeStepsRef = useRef<HTMLDetailsElement | null>(null);
+  const videoEvidencePanelRef = useRef<HTMLDivElement | null>(null);
   const tradeDocumentRef = useRef<HTMLDetailsElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
@@ -1056,6 +1057,26 @@ export default function DemandResponsePanel({
     window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[data-gsn-demand-link-input="${requestId}"]`)?.focus());
   }
 
+  function openVideoEvidenceAction() {
+    const nextOpen = !videoEvidenceOpen;
+    setVideoEvidenceOpen(nextOpen);
+    if (!nextOpen) return;
+    setBankDetailsAttachmentOpen(false);
+    setPaymentRequestPreview(null);
+    setAttachmentTool("none");
+    setTrustSlipPreview(null);
+    setConversationActionNotice("");
+    window.requestAnimationFrame(() => {
+      const target = videoEvidencePanelRef.current;
+      if (!target) return;
+      revealElementWithoutJump(target, {
+        surface: "demand-response",
+        targetId: `video-evidence-${requestId}`,
+        reason: "video-evidence-open",
+      });
+    });
+  }
+
   async function prepareTrustSlipShare() {
     if (trustSlipBusy) return;
     setTrustSlipBusy(true);
@@ -1144,22 +1165,30 @@ export default function DemandResponsePanel({
 
   function openBankDetailsAction() {
     if (!tradeContextAvailable) {
-      setConversationActionNotice("Bank details are available only inside an accepted protected Trade Record.");
+      setConversationActionNotice("Bank details attach only to an accepted protected Trade Record. Use Invoice & Agreement first.");
+      setBankDetailsAttachmentOpen(false);
+      setVideoEvidenceOpen(false);
+      setAttachmentsOpen(true);
       return;
     }
     if (!matchedProtectedTrade?.id) {
-      setConversationActionNotice("Prepare and accept the protected Trade Record before opening its private bank-details attachment.");
-      if (isGeneralChatTrade || !isOwner) {
-        void openAgreementAction();
-      }
+      setConversationActionNotice("Create and accept the protected Trade Record first. Bank details cannot be attached before the agreement is accepted.");
+      setBankDetailsAttachmentOpen(false);
+      setVideoEvidenceOpen(false);
+      setAttachmentsOpen(true);
       return;
     }
     if (!tradeAgreementAccepted) {
       setConversationActionNotice("The invoice must be accepted before bank details can be requested or sent.");
+      setBankDetailsAttachmentOpen(false);
+      setVideoEvidenceOpen(false);
+      setAttachmentsOpen(true);
       setTradeStepsOpen(true);
       revealTradeSteps("payment-details-required");
       return;
     }
+    setConversationActionNotice("");
+    setVideoEvidenceOpen(false);
     setBankDetailsAttachmentOpen(true);
     setAttachmentsOpen(true);
     setAttachmentTool("none");
@@ -3641,6 +3670,11 @@ export default function DemandResponsePanel({
               <div style={{ color: "#587087", fontSize: 10.5, lineHeight: 1.35 }}>
                 Photo, video, document or link attachments stay in this private conversation.
               </div>
+              {conversationActionNotice ? (
+                <div data-gsn-demand-attachment-notice="true" role="status" style={{ color: "#6E4D0A", fontSize: 11, fontWeight: 850, lineHeight: 1.35, padding: "7px 8px", borderRadius: 10, background: "#FFF8E8", border: "1px solid rgba(214,170,69,0.32)" }}>
+                  {conversationActionNotice}
+                </div>
+              ) : null}
               {bankDetailsAttachmentOpen ? (
                 <BankDetailsAttachmentCard
                   details={paymentRequestPreview}
@@ -3671,7 +3705,7 @@ export default function DemandResponsePanel({
                 <SecondaryButton type="button" debugId="demand-box.attachments.camera" onClick={() => openAttachmentPicker("camera")} aria-label="Camera" style={attachmentTileStyle("#F3F6FA", "#28384D", "#17263D")}><GsnLegacyIcon name="image" size={24} decorative />Camera</SecondaryButton>
                 <SecondaryButton type="button" debugId="demand-box.attachments.media" onClick={() => openAttachmentPicker("media")} aria-label="Media" style={attachmentTileStyle("#F4EEFF", "#7042C9", "#4B238C")}><GsnLegacyIcon name="video" size={24} decorative />Media</SecondaryButton>
                 {String(import.meta.env.VITE_RECORDED_PRODUCT_INSPECTION_ENABLED || "").trim().toLowerCase() === "true" ? (
-                  <SecondaryButton type="button" debugId="demand-box.attachments.video-evidence" onClick={() => setVideoEvidenceOpen((current) => !current)} aria-label="Video Evidence" aria-expanded={videoEvidenceOpen} data-gsn-demand-attachment-tool="video-evidence" style={attachmentTileStyle("#FFF7E6", "#9A6A00", "#6B4800")}><GsnLegacyIcon name="video" size={24} decorative />{videoEvidenceOpen ? "Hide Video Evidence" : "Video Evidence"}</SecondaryButton>
+                  <SecondaryButton type="button" debugId="demand-box.attachments.video-evidence" onClick={openVideoEvidenceAction} aria-label="Video Evidence" aria-expanded={videoEvidenceOpen} data-gsn-demand-attachment-tool="video-evidence" style={attachmentTileStyle("#FFF7E6", "#9A6A00", "#6B4800")}><GsnLegacyIcon name="video" size={24} decorative />{videoEvidenceOpen ? "Hide Video Evidence" : "Video Evidence"}</SecondaryButton>
                 ) : null}
                 <SecondaryButton type="button" debugId="demand-box.attachments.documents" onClick={() => openAttachmentPicker("documents")} aria-label="Documents" style={attachmentTileStyle("#F4F8FE", "#0B73D1", "#17263D")}><GsnLegacyIcon name="document" size={24} decorative />Documents</SecondaryButton>
                 <SecondaryButton type="button" debugId="demand-box.attachments.links" onClick={openAttachmentLink} aria-label="Links" style={attachmentTileStyle("#EEF7FF", "#0B73D1", "#07558D")}><GsnLegacyIcon name="globe" size={24} decorative />Links</SecondaryButton>
@@ -3680,7 +3714,7 @@ export default function DemandResponsePanel({
                 <SecondaryButton type="button" debugId="demand-box.attachments.bank-details" onClick={openBankDetailsAction} aria-label="Bank details" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="bank" size={24} decorative />Bank details</SecondaryButton>
                 <SecondaryButton type="button" debugId="demand-box.attachments.agreement" onClick={openAgreementAction} aria-label="Invoice & Agreement" style={attachmentTileStyle("#F6EEFF", "#7F53C2", "#4B238C")}><GsnLegacyIcon name="certificate" size={24} decorative />Invoice &amp; Agreement</SecondaryButton>
                 {videoEvidenceOpen && String(import.meta.env.VITE_RECORDED_PRODUCT_INSPECTION_ENABLED || "").trim().toLowerCase() === "true" ? (
-                  <div style={{ gridColumn: "1 / -1" }}>
+                  <div ref={videoEvidencePanelRef} data-gsn-demand-video-evidence-panel="true" style={{ gridColumn: "1 / -1" }}>
                   <RecordedProductInspectionPanel
                     requestId={requestId}
                     currentUserId={currentUserId}
@@ -3869,11 +3903,6 @@ export default function DemandResponsePanel({
                       </div>
                     </div>
                   ) : null}
-                </div>
-              ) : null}
-              {conversationActionNotice ? (
-                <div role="status" style={{ color: "#17663D", fontSize: 11, fontWeight: 850, lineHeight: 1.35 }}>
-                  {conversationActionNotice}
                 </div>
               ) : null}
               <div style={{ display: "grid", gap: 7, marginTop: 8 }}>

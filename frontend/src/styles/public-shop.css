@@ -225,6 +225,26 @@
   box-shadow: none !important;
 }
 
+.shop-diary-environment-tabs button {
+  border: 1px solid rgba(28, 99, 174, 0.42) !important;
+  background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 44%, #dce9f8 100%) !important;
+  box-shadow:
+    0 4px 0 rgba(104, 135, 174, 0.52),
+    0 10px 18px rgba(8, 38, 67, 0.18),
+    inset 0 2px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -2px 0 rgba(128, 157, 194, 0.28) !important;
+}
+
+.shop-diary-environment-tabs button[aria-selected="true"] {
+  border-color: rgba(85, 232, 255, 0.68) !important;
+  background: linear-gradient(180deg, #2b8df2 0%, #0757bc 58%, #06438f 100%) !important;
+  box-shadow:
+    0 4px 0 rgba(3, 43, 104, 0.72),
+    0 10px 20px rgba(4, 67, 151, 0.32),
+    inset 0 2px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -2px 0 rgba(1, 36, 91, 0.42) !important;
+}
+
 .shop-diary-environment-tabs small {
   max-width: 100%;
   overflow: hidden;

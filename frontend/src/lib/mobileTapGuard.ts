@@ -337,7 +337,7 @@ function isTrustedPublicShopAction(root: Element | null): boolean {
   const ctaId = root?.getAttribute("data-cta-id") || "";
 
   if (!ctaId.startsWith("shop-gallery.")) return false;
-  if (ctaId.startsWith("shop-gallery.member-nav.")) return false;
+  if (ctaId.startsWith("shop-gallery.member-nav.")) return !isDisabledAction(root);
   if (ctaId.includes(".paid-placement")) return false;
 
   return !isDisabledAction(root);
