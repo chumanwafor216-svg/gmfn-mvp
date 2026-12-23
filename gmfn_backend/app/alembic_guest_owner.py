@@ -27,6 +27,10 @@ PIPELINE_CREDIT_PARENT_TABLES = (
     "pipeline_credit_service_quotes",
     "pipeline_credit_service_spend_orders",
 )
+PRIVATE_CONVERSATION_PARENT_TABLES = (
+    "users",
+    "clans",
+)
 
 
 def _quoted_role(role: str) -> str:
@@ -796,6 +800,32 @@ def prepare_pipeline_credit_parent_references(migration_role: str) -> None:
     try:
         with engine.begin() as connection:
             for table_name in PIPELINE_CREDIT_PARENT_TABLES:
+                _verify_owner_connection(
+                    connection,
+                    owner_role,
+                    table_name=table_name,
+                )
+                connection.execute(
+                    sa.text(
+                        "GRANT REFERENCES ON TABLE public."
+                        f"{table_name} TO {_quoted_role(migration_role)}"
+                    )
+                )
+    finally:
+        engine.dispose()
+
+
+def prepare_private_conversation_parent_references(migration_role: str) -> None:
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", migration_role):
+        raise RuntimeError("Private conversation migration role is invalid")
+    if migration_role == application_role():
+        raise RuntimeError(
+            "Private conversation parent reference preparation requires a distinct migration role"
+        )
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            for table_name in PRIVATE_CONVERSATION_PARENT_TABLES:
                 _verify_owner_connection(
                     connection,
                     owner_role,

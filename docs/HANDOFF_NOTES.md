@@ -10846,6 +10846,13 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The first exact-SHA deployment workflow was run once for `20a5f15e` (`51323797950`). Frontend Render deployment and public-shell checks passed, while the API pre-deploy failed closed with `unexpected current Alembic revision`; no Protocol 111 schema mutation occurred.
 - Read-only Render deployment history shows the last successful `gmfn-api` deploy was `9304a132` after Vault preview hosting, so the live database baseline is `20261222_vault_preview_hosting`, not `20261221_storage_retention_leases`.
 - Advanced the existing Render migration contract current revision to `20261222_vault_preview_hosting`; the target head remains `20261223_unified_private_conversations`. No production data or migration state was changed by this correction.
+
+## 2026-12-23 - Protocol 111 API migration privilege correction
+
+- The corrected exact-SHA deployment workflow for `ddd50d122a2d8526a0657305539091f82adc954a` was run once (`51326066805`). Frontend deployment and public-shell checks passed, but the API migration failed at `CREATE TABLE marketplace_private_conversations` with PostgreSQL `permission denied for table clans`.
+- The failed migration transaction rolled back before the Alembic revision advanced; Render logs show no Protocol 111 schema mutation was committed.
+- Reused the existing owner-mediated migration pipeline by adding `prepare_private_conversation_parent_references()` for `users` and `clans`, invoking it only for the Protocol 111 head, and adding a migration-contract regression assertion. No direct privilege bypass, schema weakening, or production data change was made.
+- Validation passed after the correction: focused migration/Protocol 111 checks (`15 passed`), Alembic single-head check, repository preflight, and `git diff --check`. The privilege correction is validated locally but not yet promoted or redeployed.
 ## 2026-12-23 - Restore saved customer shop billboard after phone mismatch
 
 - Physical phone screenshots showed the deployed `/shop/GMFN-U-63655DE6` route using the generic shared `My GSN Shop` entrance treatment when the expected customer billboard image was available. The regression was introduced by the recent public-shop hero commits that intentionally ignored `effectiveShop.imageUrl` and always selected the fallback source.
