@@ -435,6 +435,33 @@ def test_buyer_outcome_separates_reply_usefulness_and_completion():
     assert completed["completed_transaction"] is False
 
 
+def test_public_reply_is_counted_without_capability_notification():
+    _seed_base()
+    _seed_request(request_id=204)
+
+    from app.db.models import MarketplaceRequestResponse
+
+    with SessionLocal() as db:
+        db.add(
+            MarketplaceRequestResponse(
+                marketplace_request_id=204,
+                author_user_id=2,
+                recipient_user_id=1,
+                client_response_id="public-reply-204",
+                text="The public reply is available.",
+            )
+        )
+        db.commit()
+        outcome = summarize_capability_match_outcome(db, demand_id=204)
+
+    assert outcome["matched_recipient_count"] == 0
+    assert outcome["responded_recipient_count"] == 1
+    assert outcome["response_rate"] == 0.0
+    assert outcome["buyer_received_non_empty_response"] is True
+    assert outcome["match_status"] == "no_match"
+    assert outcome["reply_status"] == "reply_received"
+
+
 def test_demandbox_creation_routes_only_to_capability_eligible_members():
     _seed_base()
     _seed_capability(capability_id=304)

@@ -867,6 +867,15 @@ def summarize_capability_match_outcome(
             )
             .all()
         )
+    else:
+        response_rows = (
+            db.query(MarketplaceRequestResponse)
+            .filter(
+                MarketplaceRequestResponse.marketplace_request_id == int(demand.id),
+                MarketplaceRequestResponse.recipient_user_id == int(demand.user_id),
+            )
+            .all()
+        )
     response_ids = [int(row.id) for row in response_rows]
     audio_response_ids = set()
     if response_ids:
