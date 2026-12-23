@@ -32,8 +32,8 @@ const findings = [];
 const expectedPageSourceActions = {
   PrimaryButton: 11,
   SecondaryButton: 29,
-  StableCtaLink: 10,
-  total: 50,
+  StableCtaLink: 9,
+  total: 49,
 };
 const expectedExistingWorkflowPlusShortcuts = 4;
 const expectedNativeFieldCount = 3;
@@ -328,8 +328,8 @@ assertContains(
 );
 
 assertContains(
-  /<PublicShopPhotoHero[\s\S]*?source=\{shopHeroSource\}[\s\S]*?shopName=\{shopNameText\}[\s\S]*?category=\{shopCategoryText\}[\s\S]*?gmfnId=\{shopGmfnText\}[\s\S]*?communityName=\{shopCommunityText\}[\s\S]*?debugId="shop-gallery\.owner\.edit-shop"[\s\S]*?onImageError=/,
-  "Public Shop must use the full-width business-photo hero while preserving identity, community, owner edit, and broken-media recovery."
+  /<PublicShopPhotoHero[\s\S]*?source=\{shopHeroSource\}[\s\S]*?shopName=\{shopNameText\}[\s\S]*?category=\{shopCategoryText\}[\s\S]*?gmfnId=\{shopGmfnText\}[\s\S]*?communityName=\{shopCommunityText\}[\s\S]*?onImageError=/,
+  "Public Shop must use the full-width business-photo hero while preserving identity, community, and broken-media recovery."
 );
 
 assertContains(

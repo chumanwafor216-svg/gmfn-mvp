@@ -344,18 +344,6 @@ export default function PublicShopPhotoHero({
               borderTop: "1px solid rgba(83,189,255,0.66)",
             }}
           >
-            <span
-              data-public-shop-category-text="true"
-              style={{
-                minWidth: 0,
-                color: "#F6D77A",
-                fontSize: compact ? 11 : 13,
-                fontWeight: 850,
-                letterSpacing: 0.35,
-              }}
-            >
-              {category}
-            </span>
             {ownerAction}
             {connectAction}
           </div>
