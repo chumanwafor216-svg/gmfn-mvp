@@ -220,6 +220,52 @@ def test_pending_join_profile_activates_only_after_membership_approval_boundary(
         assert db.query(MarketplaceMemberCapability).one().lifecycle_status == "active"
 
 
+def test_member_can_save_free_form_activity_and_classify_it_later_without_a_shop():
+    _seed()
+    with SessionLocal() as db:
+        user = db.get(User, 2)
+        first = replace_member_commerce_profile(
+            db,
+            user=user,
+            payload=MemberCommerceProfilePatch(
+                capabilities=[
+                    MemberCapabilityInput(
+                        description="I repair solar cold room systems",
+                        role_code="other",
+                        availability_status="on_request",
+                    )
+                ],
+                recurring_needs=[],
+            ),
+        )
+        db.commit()
+        assert first["capabilities"][0]["description"] == "I repair solar cold room systems"
+        assert first["capabilities"][0]["concept_id"] is None
+        assert db.execute(text("SELECT COUNT(*) FROM marketplace_shops")).scalar_one() == 0
+
+        later = replace_member_commerce_profile(
+            db,
+            user=user,
+            payload=MemberCommerceProfilePatch(
+                capabilities=[
+                    MemberCapabilityInput(
+                        description="I repair solar cold room systems",
+                        role_code="professional_service",
+                        concept_id=808,
+                        taxonomy_release_id=7,
+                        availability_status="on_request",
+                    )
+                ],
+                recurring_needs=[],
+            ),
+        )
+        db.commit()
+
+    assert later["capabilities"][0]["description"] == "I repair solar cold room systems"
+    assert later["capabilities"][0]["concept_id"] == 808
+    assert later["capabilities"][0]["taxonomy_release_id"] == 7
+
+
 def test_command_centre_counts_member_capabilities_without_exposing_identity():
     _seed()
     with SessionLocal() as db:

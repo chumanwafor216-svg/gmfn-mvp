@@ -1,3 +1,11 @@
+## 2026-12-23 - Commercial intelligence final acceptance candidate
+
+- Continued isolated candidate `46352c08c5c46d6de75cae7a4a006040e704ff11` on branch `codex/member-capability-candidate-20261223`; the original mixed worktree at `C:\Users\chukwuma pc\gmfn_mvp` remains untouched.
+- Added review-only `docs/taxonomy/GSN_COMMERCE_TAXONOMY_REVIEW_SET_V2.json`. It retains the seven V1 stable IDs and proposes eight additional concepts with 32 English/Nigerian-English candidate terms. No production seed loader, database row, feature switch or publication state changed. Igbo remains pending named fluent review; no automatic translation or fabricated alias was added.
+- Confirmed the existing profile contract already accepts and preserves a member's free-form activity without a Shop, keeps the activity valid while unclassified, and supports a later reviewed mapping. Added regression coverage for save-now/classify-later behavior.
+- Focused backend acceptance passed `57 tests`, including member profiles, recurring supplier resolution, DemandBox matching/outcomes, voice/reply behavior and taxonomy seed safeguards. No push, promotion, deployment, production migration, taxonomy publication or physical two-phone acceptance was performed.
+- Remaining release gate: founder must review the V1/V2 taxonomy proposal, perform the two-phone journey using isolated synthetic accounts, capture 360px/390px/430px/desktop screenshots, and approve any production activation separately.
+
 ## 2026-12-23 - Private chat evidence and bank-details attachment reachability
 
 - Reviewed the supplied `WhatsApp Video 2026-12-23 at 13.23.36.mp4`. The tap on `Video Evidence` did not navigate to TrustSlip; it expanded the existing inspection panel below the attachment grid, leaving the TrustSlip tile visible first and making the intended destination look wrong on phone.

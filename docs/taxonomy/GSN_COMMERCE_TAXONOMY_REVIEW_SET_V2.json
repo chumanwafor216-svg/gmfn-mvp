@@ -1,0 +1,137 @@
+{
+  "package_version": 2,
+  "status": "review_required",
+  "review_only": true,
+  "source_note": "Candidate extension requested by Protocol 111. This package preserves the seven stable concept IDs in GSN_COMMERCE_TAXONOMY_SEED_PROPOSAL_V1.json and proposes an additional reviewed set. No concept, term, alias, Nigerian-English wording or Igbo wording in this file is approved for publication.",
+  "predecessor_package": "docs/taxonomy/GSN_COMMERCE_TAXONOMY_SEED_PROPOSAL_V1.json",
+  "release": {
+    "public_id": "GSN-TAX-R-COMMERCE-V2-REVIEW",
+    "version_number": 2,
+    "languages": ["en", "en-NG", "ig"],
+    "steward_user_id": null,
+    "backup_steward_name": null,
+    "safety_reviewer_name": null
+  },
+  "retained_concept_ids": [
+    "GSN-TAX-C-FURNITURE",
+    "GSN-TAX-C-TIMBER",
+    "GSN-TAX-C-FURNITURE-MAKING",
+    "GSN-TAX-C-CARPENTRY",
+    "GSN-TAX-C-PLUMBING-REPAIR",
+    "GSN-TAX-C-CARPENTRY-TRAINING",
+    "GSN-TAX-C-RICE"
+  ],
+  "additional_concepts": [
+    {
+      "public_id": "GSN-TAX-C-TRADING",
+      "canonical_label": "Trading",
+      "description": "Trading or selling goods declared by a member or shop; the taxonomy does not assert stock, price, quality or availability.",
+      "concept_kind": "service",
+      "sensitivity": "standard",
+      "coverage_domains": ["occupation", "service"]
+    },
+    {
+      "public_id": "GSN-TAX-C-MANUFACTURING",
+      "canonical_label": "Manufacturing",
+      "description": "Manufacturing or production activity declared by a member or shop; it is not proof of capacity, quality, compliance or completed work.",
+      "concept_kind": "service",
+      "sensitivity": "standard",
+      "coverage_domains": ["occupation", "service"]
+    },
+    {
+      "public_id": "GSN-TAX-C-EQUIPMENT-REPAIR",
+      "canonical_label": "Equipment repair",
+      "description": "Repair of equipment or machinery declared by a member or shop; it does not establish licensing, safety compliance or successful repair.",
+      "concept_kind": "service",
+      "sensitivity": "standard",
+      "coverage_domains": ["occupation", "service"]
+    },
+    {
+      "public_id": "GSN-TAX-C-PROFESSIONAL-SERVICES",
+      "canonical_label": "Professional services",
+      "description": "A professional service declared by a member or shop; it is not an accreditation, licence or competence claim.",
+      "concept_kind": "service",
+      "sensitivity": "standard",
+      "coverage_domains": ["occupation", "service"]
+    },
+    {
+      "public_id": "GSN-TAX-C-MATHEMATICS-TEACHING",
+      "canonical_label": "Mathematics teaching",
+      "description": "Mathematics teaching or tutoring declared by a member or shop; it is not an accreditation or outcome guarantee.",
+      "concept_kind": "service",
+      "sensitivity": "standard",
+      "coverage_domains": ["occupation", "teaching_subject", "service"]
+    },
+    {
+      "public_id": "GSN-TAX-C-AGRICULTURE",
+      "canonical_label": "Agriculture",
+      "description": "Agricultural or farming activity declared by a member or shop; the taxonomy does not assert land rights, harvest, quality or supply.",
+      "concept_kind": "service",
+      "sensitivity": "standard",
+      "coverage_domains": ["occupation", "service"]
+    },
+    {
+      "public_id": "GSN-TAX-C-EQUIPMENT",
+      "canonical_label": "Equipment",
+      "description": "Equipment or machinery offered or sought as a product or business input; the taxonomy does not assert ownership, condition, price or availability.",
+      "concept_kind": "product",
+      "sensitivity": "standard",
+      "coverage_domains": ["product", "business_input"]
+    },
+    {
+      "public_id": "GSN-TAX-C-RAW-MATERIALS",
+      "canonical_label": "Raw materials",
+      "description": "Raw materials or production materials offered or sought as business inputs; the taxonomy does not assert grade, quantity, legality or supply.",
+      "concept_kind": "product",
+      "sensitivity": "standard",
+      "coverage_domains": ["product", "business_input"]
+    }
+  ],
+  "term_candidates": [
+    {"concept_public_id": "GSN-TAX-C-TRADING", "locale": "en", "term": "Trading", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-TRADING", "locale": "en-NG", "term": "Trading", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-TRADING", "locale": "en", "term": "Trader", "term_kind": "alias", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-TRADING", "locale": "en-NG", "term": "Selling goods", "term_kind": "alias", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-MANUFACTURING", "locale": "en", "term": "Manufacturing", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-MANUFACTURING", "locale": "en-NG", "term": "Manufacturing", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-MANUFACTURING", "locale": "en", "term": "Production", "term_kind": "alias", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-MANUFACTURING", "locale": "en-NG", "term": "Making products", "term_kind": "alias", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-EQUIPMENT-REPAIR", "locale": "en", "term": "Equipment repair", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-EQUIPMENT-REPAIR", "locale": "en-NG", "term": "Equipment repair", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-EQUIPMENT-REPAIR", "locale": "en", "term": "Machinery repair", "term_kind": "alias", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-EQUIPMENT-REPAIR", "locale": "en-NG", "term": "Repairs equipment", "term_kind": "alias", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-PROFESSIONAL-SERVICES", "locale": "en", "term": "Professional services", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-PROFESSIONAL-SERVICES", "locale": "en-NG", "term": "Professional services", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-PROFESSIONAL-SERVICES", "locale": "en", "term": "Business services", "term_kind": "alias", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-PROFESSIONAL-SERVICES", "locale": "en-NG", "term": "Consulting", "term_kind": "alias", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-MATHEMATICS-TEACHING", "locale": "en", "term": "Mathematics teaching", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-MATHEMATICS-TEACHING", "locale": "en-NG", "term": "Mathematics teaching", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-MATHEMATICS-TEACHING", "locale": "en", "term": "Maths teaching", "term_kind": "alias", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-MATHEMATICS-TEACHING", "locale": "en-NG", "term": "Mathematics tutor", "term_kind": "alias", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-AGRICULTURE", "locale": "en", "term": "Agriculture", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-AGRICULTURE", "locale": "en-NG", "term": "Agriculture", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-AGRICULTURE", "locale": "en", "term": "Farming", "term_kind": "alias", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-AGRICULTURE", "locale": "en-NG", "term": "Agricultural production", "term_kind": "alias", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-EQUIPMENT", "locale": "en", "term": "Equipment", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-EQUIPMENT", "locale": "en-NG", "term": "Equipment", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-EQUIPMENT", "locale": "en", "term": "Tools and equipment", "term_kind": "alias", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-EQUIPMENT", "locale": "en-NG", "term": "Machinery", "term_kind": "alias", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-RAW-MATERIALS", "locale": "en", "term": "Raw materials", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-RAW-MATERIALS", "locale": "en-NG", "term": "Raw materials", "term_kind": "canonical", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-RAW-MATERIALS", "locale": "en", "term": "Production materials", "term_kind": "alias", "review_status": "review_required"},
+    {"concept_public_id": "GSN-TAX-C-RAW-MATERIALS", "locale": "en-NG", "term": "Business inputs", "term_kind": "alias", "review_status": "review_required"}
+  ],
+  "language_review": {
+    "en": "candidate terms require steward and independent review",
+    "en-NG": "candidate regional wording requires named reviewer confirmation",
+    "ig": "no Igbo term is proposed without a named fluent reviewer; automatic translation is prohibited"
+  },
+  "member_wording_policy": {
+    "unknown_activity_allowed": true,
+    "preserve_original_description": true,
+    "unclassified_status": "review_required",
+    "publication_effect": "none until a reviewed mapping is explicitly approved",
+    "invalid_business_inference": false,
+    "proposal_route": "existing governed taxonomy review path"
+  }
+}
