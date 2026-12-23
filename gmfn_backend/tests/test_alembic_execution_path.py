@@ -210,9 +210,10 @@ def test_storage_migration_uses_owner_mediated_pipeline_credit_parent_grants():
         "pipeline_credit_service_spend_orders",
     }.issubset(EXPECTED_PARENT_TABLES)
     assert "prepare_pipeline_credit_parent_references" in env_contents
-    assert "prepare_private_conversation_parent_references" in env_contents
+    assert "prepare_private_conversation_schema" in env_contents
     assert "GRANT REFERENCES ON TABLE public." in owner_contents
-    assert "PRIVATE_CONVERSATION_PARENT_TABLES" in owner_contents
+    assert "CREATE TABLE IF NOT EXISTS public.marketplace_private_conversations" in owner_contents
+    assert "ADD COLUMN IF NOT EXISTS private_conversation_id INTEGER" in owner_contents
 
 
 def test_required_migration_mode_enables_database_preflight(monkeypatch):

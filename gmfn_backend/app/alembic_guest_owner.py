@@ -27,12 +27,6 @@ PIPELINE_CREDIT_PARENT_TABLES = (
     "pipeline_credit_service_quotes",
     "pipeline_credit_service_spend_orders",
 )
-PRIVATE_CONVERSATION_PARENT_TABLES = (
-    "users",
-    "clans",
-)
-
-
 def _quoted_role(role: str) -> str:
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", role):
         raise RuntimeError("Guest continuity database role is invalid")
@@ -815,28 +809,94 @@ def prepare_pipeline_credit_parent_references(migration_role: str) -> None:
         engine.dispose()
 
 
-def prepare_private_conversation_parent_references(migration_role: str) -> None:
-    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", migration_role):
-        raise RuntimeError("Private conversation migration role is invalid")
-    if migration_role == application_role():
-        raise RuntimeError(
-            "Private conversation parent reference preparation requires a distinct migration role"
-        )
+def prepare_private_conversation_schema() -> None:
     engine, owner_role = _owner_engine()
     try:
         with engine.begin() as connection:
-            for table_name in PRIVATE_CONVERSATION_PARENT_TABLES:
-                _verify_owner_connection(
-                    connection,
-                    owner_role,
-                    table_name=table_name,
-                )
-                connection.execute(
-                    sa.text(
-                        "GRANT REFERENCES ON TABLE public."
-                        f"{table_name} TO {_quoted_role(migration_role)}"
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name="marketplace_requests",
+            )
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name="marketplace_request_responses",
+            )
+            connection.execute(
+                sa.text(
+                    """
+                    CREATE TABLE IF NOT EXISTS public.marketplace_private_conversations (
+                        id SERIAL PRIMARY KEY,
+                        participant_low_user_id INTEGER NOT NULL REFERENCES
+                            public.users(id) ON DELETE CASCADE,
+                        participant_high_user_id INTEGER NOT NULL REFERENCES
+                            public.users(id) ON DELETE CASCADE,
+                        clan_id INTEGER REFERENCES public.clans(id) ON DELETE SET NULL,
+                        scope_key VARCHAR(48) NOT NULL,
+                        status VARCHAR(20) NOT NULL DEFAULT 'active',
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        CONSTRAINT uq_marketplace_private_conversation_pair_scope_v1
+                            UNIQUE (participant_low_user_id, participant_high_user_id, scope_key)
                     )
+                    """
                 )
+            )
+            for statement in (
+                "CREATE INDEX IF NOT EXISTS "
+                "ix_marketplace_private_conversation_low_high_v1 "
+                "ON public.marketplace_private_conversations "
+                "(participant_low_user_id, participant_high_user_id)",
+                "CREATE INDEX IF NOT EXISTS "
+                "ix_marketplace_private_conversations_scope_key "
+                "ON public.marketplace_private_conversations (scope_key)",
+                "ALTER TABLE public.marketplace_requests "
+                "ADD COLUMN IF NOT EXISTS private_conversation_id INTEGER",
+                "ALTER TABLE public.marketplace_request_responses "
+                "ADD COLUMN IF NOT EXISTS private_conversation_id INTEGER",
+                "CREATE INDEX IF NOT EXISTS "
+                "ix_marketplace_requests_private_conversation_v1 "
+                "ON public.marketplace_requests (private_conversation_id)",
+                "CREATE INDEX IF NOT EXISTS "
+                "ix_marketplace_responses_private_conversation_v1 "
+                "ON public.marketplace_request_responses (private_conversation_id)",
+            ):
+                connection.execute(sa.text(statement))
+            connection.execute(
+                sa.text(
+                    """
+                    DO $$
+                    BEGIN
+                        IF NOT EXISTS (
+                            SELECT 1
+                            FROM pg_constraint
+                            WHERE conname = 'fk_marketplace_requests_private_conversation_v1'
+                              AND conrelid = 'public.marketplace_requests'::regclass
+                        ) THEN
+                            ALTER TABLE public.marketplace_requests
+                                ADD CONSTRAINT fk_marketplace_requests_private_conversation_v1
+                                FOREIGN KEY (private_conversation_id)
+                                REFERENCES public.marketplace_private_conversations(id)
+                                ON DELETE SET NULL;
+                        END IF;
+                        IF NOT EXISTS (
+                            SELECT 1
+                            FROM pg_constraint
+                            WHERE conname = 'fk_marketplace_responses_private_conversation_v1'
+                              AND conrelid = 'public.marketplace_request_responses'::regclass
+                        ) THEN
+                            ALTER TABLE public.marketplace_request_responses
+                                ADD CONSTRAINT fk_marketplace_responses_private_conversation_v1
+                                FOREIGN KEY (private_conversation_id)
+                                REFERENCES public.marketplace_private_conversations(id)
+                                ON DELETE SET NULL;
+                        END IF;
+                    END
+                    $$
+                    """
+                )
+            )
     finally:
         engine.dispose()
 

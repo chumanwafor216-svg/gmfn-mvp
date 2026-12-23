@@ -36,7 +36,7 @@ from app.alembic_guest_owner import (
     prepare_pipeline_credit_parent_references,
     prepare_vault_video_parent_columns,
     prepare_taxonomy_parent_references,
-    prepare_private_conversation_parent_references,
+    prepare_private_conversation_schema,
 )
 
 
@@ -102,12 +102,7 @@ def _run_migration_preflight(connection) -> None:
                 ).strip()
             )
         if expected_head == "20261223_unified_private_conversations":
-            prepare_private_conversation_parent_references(
-                migration_role=str(
-                    os.getenv("GSN_MIGRATION_EXPECTED_ROLE", "gsn_migrator")
-                    or "gsn_migrator"
-                ).strip()
-            )
+            prepare_private_conversation_schema()
         if expected_head in {
             "20261222_vault_video_refund_contract",
             "20261222_vault_preview_hosting",

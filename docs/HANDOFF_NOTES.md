@@ -10853,6 +10853,12 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - The failed migration transaction rolled back before the Alembic revision advanced; Render logs show no Protocol 111 schema mutation was committed.
 - Reused the existing owner-mediated migration pipeline by adding `prepare_private_conversation_parent_references()` for `users` and `clans`, invoking it only for the Protocol 111 head, and adding a migration-contract regression assertion. No direct privilege bypass, schema weakening, or production data change was made.
 - Validation passed after the correction: focused migration/Protocol 111 checks (`15 passed`), Alembic single-head check, repository preflight, and `git diff --check`. The privilege correction is validated locally but not yet promoted or redeployed.
+
+## 2026-12-23 - Protocol 111 API ownership correction
+
+- The promoted privilege correction reached the `users`/`clans` foreign keys but failed when the migrator attempted `ALTER TABLE marketplace_requests`, because the existing request tables are owner-controlled by the application role (`dep-dclribivcj2c739orj1g`, workflow `51327545547`).
+- The owner-mediated helper now prepares the complete Protocol 111 schema: the canonical conversation table, its indexes, both existing-table link columns, link indexes, and idempotent foreign-key constraints. Alembic then observes the prepared schema and advances the revision without granting the migrator ownership of existing tables.
+- This preserves the existing owner-mediated architecture and keeps the migration transaction safe. The failed deploy rolled back; no Protocol 111 revision was stamped and no committed production data mutation is claimed.
 ## 2026-12-23 - Restore saved customer shop billboard after phone mismatch
 
 - Physical phone screenshots showed the deployed `/shop/GMFN-U-63655DE6` route using the generic shared `My GSN Shop` entrance treatment when the expected customer billboard image was available. The regression was introduced by the recent public-shop hero commits that intentionally ignored `effectiveShop.imageUrl` and always selected the fallback source.
