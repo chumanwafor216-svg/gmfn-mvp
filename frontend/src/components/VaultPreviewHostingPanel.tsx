@@ -66,6 +66,14 @@ function formatExpiry(value?: string | null): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
+function formatPreviewDuration(seconds?: number | null): string {
+  const safeSeconds = Math.max(0, Math.round(Number(seconds || 0)));
+  if (!safeSeconds) return "not verified yet";
+  const minutes = Math.floor(safeSeconds / 60);
+  const remainder = safeSeconds % 60;
+  return remainder ? `${minutes}m ${remainder}s` : `${minutes} minutes`;
+}
+
 export default function VaultPreviewHostingPanel({
   productId,
   blockId,
@@ -89,6 +97,7 @@ export default function VaultPreviewHostingPanel({
   const retentionDays = controlledRetentionDays ?? uncontrolledRetentionDays;
   const autoRenewEnabled = controlledAutoRenewEnabled ?? uncontrolledAutoRenewEnabled;
   const [quote, setQuote] = useState<VaultPreviewQuote | null>(null);
+  const [validatedDurationSeconds, setValidatedDurationSeconds] = useState<number | null>(null);
   const [lease, setLease] = useState<VaultPreviewLease | null>(null);
   const [renewalQuote, setRenewalQuote] = useState<VaultPreviewQuote | null>(null);
   const [busy, setBusy] = useState(false);
@@ -99,6 +108,7 @@ export default function VaultPreviewHostingPanel({
     setFile(sourceFile);
     setPreparedFile(null);
     setQuote(null);
+    setValidatedDurationSeconds(null);
     setLease(null);
     setRenewalQuote(null);
     setMessage("The lesson video is ready. Choose the free preview length and hosting duration below.");
@@ -152,6 +162,11 @@ export default function VaultPreviewHostingPanel({
         file: previewFile,
       });
       setQuote(response.quote);
+      setValidatedDurationSeconds(
+        Number(response.validation?.duration_seconds) > 0
+          ? Number(response.validation.duration_seconds)
+          : previewDurationSeconds,
+      );
       report(
         "info",
         `The preview passed validation. Review ${response.quote.total_credit_cost} Pipeline Credits before payment.`,
@@ -277,6 +292,7 @@ export default function VaultPreviewHostingPanel({
               setFile(event.target.files?.[0] || null);
               setPreparedFile(null);
               setQuote(null);
+              setValidatedDurationSeconds(null);
               setLease(null);
               setRenewalQuote(null);
               setMessage("");
@@ -296,6 +312,7 @@ export default function VaultPreviewHostingPanel({
             setPreviewDurationSeconds(Number(event.target.value) as 60 | 90 | 120 | 180);
             setPreparedFile(null);
             setQuote(null);
+            setValidatedDurationSeconds(null);
             setRenewalQuote(null);
           }}
           style={{ minHeight: 44, borderRadius: 10, border: "1px solid rgba(11,31,51,0.18)", padding: "0 10px" }}
@@ -308,6 +325,44 @@ export default function VaultPreviewHostingPanel({
           Free preview only. Maximum 3 minutes.
         </span>
       </label>
+      <div
+        data-vault-preview-cost-summary="true"
+        style={{
+          display: "grid",
+          gridTemplateColumns: compact ? "1fr" : "repeat(3, minmax(0, 1fr))",
+          gap: 8,
+          padding: 12,
+          borderRadius: 12,
+          background: "#EEF6FF",
+          color: "#0B1F33",
+          fontSize: 12,
+        }}
+      >
+        <div>
+          <div style={{ color: "#536B82", fontWeight: 800 }}>Payable PC</div>
+          <strong style={{ display: "block", marginTop: 3, fontSize: 16 }}>
+            {quote
+              ? `${quote.total_credit_cost} PC`
+              : busy && autoQuote
+                ? "Calculating..."
+                : "Not calculated"}
+          </strong>
+        </div>
+        <div>
+          <div style={{ color: "#536B82", fontWeight: 800 }}>Preview duration</div>
+          <strong style={{ display: "block", marginTop: 3, fontSize: 16 }}>
+            {formatPreviewDuration(
+              validatedDurationSeconds || previewDurationSeconds,
+            )}
+          </strong>
+        </div>
+        <div>
+          <div style={{ color: "#536B82", fontWeight: 800 }}>Hosting duration</div>
+          <strong style={{ display: "block", marginTop: 3, fontSize: 16 }}>
+            {RETENTION_OPTIONS.find((option) => option.days === retentionDays)?.label}
+          </strong>
+        </div>
+      </div>
       <label style={{ display: "grid", gap: 6, color: "#0B1F33", fontWeight: 850, fontSize: 13 }}>
         Keep preview for
         <select
@@ -350,7 +405,7 @@ export default function VaultPreviewHostingPanel({
       </label>
       {quote ? (
         <div style={{ padding: 12, borderRadius: 12, background: "#FFF8E8", color: "#6B4F16", fontSize: 13, lineHeight: 1.5 }}>
-          <strong>{quote.total_credit_cost} PC</strong> for {RETENTION_OPTIONS.find((option) => option.days === retentionDays)?.label}. Balance after: {quote.resulting_balance} PC.
+          <strong>{quote.total_credit_cost} PC payable</strong> for a {formatPreviewDuration(validatedDurationSeconds || previewDurationSeconds)} free preview hosted for {RETENTION_OPTIONS.find((option) => option.days === retentionDays)?.label}. Balance after: {quote.resulting_balance} PC.
         </div>
       ) : null}
       {lease ? (

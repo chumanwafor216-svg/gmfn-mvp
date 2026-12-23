@@ -10882,3 +10882,11 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - GitHub verification passed: the public URL served the Decision Pack build marker, frontend HTML/service-worker shell responses retained `Cache-Control: no-store`, and backend deploy need was `false`.
 - This proves source promotion and deployment acceptance, not physical phone acceptance. The owner must reopen `/shop/GMFN-U-63655DE6` with a hard refresh and confirm that photo 1, the customer category/Edit shop row, and Connect are visible on the target device.
 - The aggregate protected-button audit remains red only on the pre-existing Shop Gallery inventory baseline mismatch described above; focused hero checks, production build, preflight, continuity, private Vault visual-language, and diff checks passed.
+
+## 2026-12-23 - Vault lesson preview and PC quote visibility correction
+
+- Physical testing reported that the Vault lesson editor did not visibly show the payable Pipeline Credit amount and duration, and its local preview was not running. The existing reusable path was confirmed as `VaultControlPage` -> `VaultPreviewHostingPanel` -> `/marketplace/vault-preview/quotes`; no new pricing, storage, or media service was introduced.
+- The hosting panel now always exposes a compact summary for payable PC, verified preview duration, and hosting duration. After the server quote returns, the exact validated duration and exact `total_credit_cost` are shown together before publication.
+- The editor's local Vault media frame now starts muted, loops, preloads, and keeps controls/audio unlock available. This is scoped to the Vault lesson editor and does not change the shared media frame's defaults or other routes.
+- Validation passed: frontend production build (`407 modules transformed`), repository engineering preflight, Vault Control button inventory audit, Private Vault visual-language audit, and `git diff --check`.
+- This correction is currently uncommitted and not pushed, promoted, deployed, or physically re-accepted. Production remains on accepted main commit `d54a8d9dc59f34849663c6231aaef2490abb021f` until the product owner approves publishing this correction.

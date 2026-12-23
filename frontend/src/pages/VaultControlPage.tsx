@@ -3328,6 +3328,10 @@ export default function VaultControlPage() {
                     alt={firstTruthy(productName, "Vault preview")}
                     frameStyle={{ width: "100%", minHeight: 220, height: 220, borderRadius: 18, border: "none" }}
                     mediaStyle={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    autoPlayVideo
+                    mutedVideo
+                    loopVideo
+                    preloadVideo="auto"
                     showVideoControls
                     showAudioUnlock
                     audioUnlockLabel="Sound on"
