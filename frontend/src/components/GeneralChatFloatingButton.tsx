@@ -2,6 +2,7 @@
 import { useNavigate } from "react-router-dom";
 import { getSelectedClanId } from "../lib/api";
 import { APP_ROUTES } from "../lib/appRoutes";
+import { StableButton } from "./StableButton";
 
 type Props = { communityId?: number | null; isCompact: boolean };
 type FloatingPosition = { x: number; y: number };
@@ -139,6 +140,6 @@ export default function GeneralChatFloatingButton({ communityId, isCompact }: Pr
     dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, currentX: event.clientX, currentY: event.clientY, x: bounds.left, y: bounds.top, moved: false };
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
   }} style={{ position: "fixed", left: position ? position.x : undefined, right: position ? undefined : isCompact ? 14 : 26, top: position ? position.y : undefined, bottom: position ? undefined : isCompact ? "calc(104px + env(safe-area-inset-bottom, 0px))" : 26, zIndex: 212, width: size, height: size, touchAction: "none", cursor: dragging ? "grabbing" : "grab", userSelect: "none" }}>
-    <button type="button" data-gsn-general-chat-floating="true" aria-label="Open General Chat members directory. Drag to move." title="General Chat. Drag to move." onClick={openChatDirectory} style={{ width: size, height: size, minWidth: size, borderRadius: "50%", border: "2px solid rgba(242,209,111,.92)", background: "linear-gradient(145deg,#1268d4 0%,#0a4caa 58%,#073875 100%)", color: "#fff", boxShadow: dragging ? "0 18px 42px rgba(2,20,38,.48)" : "0 0 0 4px rgba(35,218,255,.16),0 14px 30px rgba(2,20,38,.38)", cursor: "inherit", display: "grid", placeItems: "center", padding: 0 }}><ChatBubbleIcon size={isCompact ? 34 : 38} /></button>
+    <StableButton type="button" debugId="general-chat.floating-launcher" data-gsn-general-chat-floating="true" aria-label="Open General Chat members directory. Drag to move." title="General Chat. Drag to move." onClick={openChatDirectory} style={{ width: size, height: size, minWidth: size, borderRadius: "50%", border: "2px solid rgba(242,209,111,.92)", background: "linear-gradient(145deg,#1268d4 0%,#0a4caa 58%,#073875 100%)", color: "#fff", boxShadow: dragging ? "0 18px 42px rgba(2,20,38,.48)" : "0 0 0 4px rgba(35,218,255,.16),0 14px 30px rgba(2,20,38,.38)", cursor: "inherit", display: "grid", placeItems: "center", padding: 0 }}><ChatBubbleIcon size={isCompact ? 34 : 38} /></StableButton>
   </div>;
 }

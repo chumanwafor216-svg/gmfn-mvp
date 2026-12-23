@@ -1,3 +1,13 @@
+## 2026-12-23 - Isolated current-main validation and protected-audit reconciliation
+
+- Validated the candidate from origin/main at 363d2b68 in an isolated checkout; the dirty release root was not modified.
+- Reused mobileRevealStability.revealElementWithoutJump for Vault panel reveals so /app/vault-control no longer uses animated scrollIntoView that can shift a tapped mobile control.
+- Added missing Dashboard Market Wisdom debug IDs, reconciled Dashboard/Community Home/Shop Control inventory baselines, and aligned the Market Wisdom and Public Shop Share audits with the current approved implementations.
+- Corrected the stale migration test assertion for the intentional Blueprint/workflow revision split. Focused audits, preflight, production build, git diff --check, and 57 adjacent backend tests pass.
+- Reconciled the repository-wide raw-action audit by reusing StableButton/StableCtaLink/OriginLink across the legacy Demand Response, General Chat, Vault, media, conversation-card, marketplace, discovery, and shop controls. Added an explicit button-ref prop to StableButton so ProtectedDemandMedia retains close-button focus behavior; visible Vault file inputs now carry stable action markers.
+- Full protected-button audit now passes, including global raw-action elements, after the wrapper pass. The Shop Control visual audit initially exposed a duplicate React key warning (`0`) from the Spotlight image/video file inputs; namespacing those reset keys removes the warning. Production frontend build and repository preflight pass; Babel still reports deoptimisation notes for two large pages.
+- The validated batch was rebased onto current `main` as commit `0753fffaf9ad9e09d786ac8584690e7de5e0ea9f`, promoted unchanged to `main`, and deployed through workflow `51309407334`. Render accepted frontend deploy `dep-dclq4guq1p3s73c239p0`; the public Decision Pack build marker and no-store shell-cache verification passed, and backend deployment was explicitly skipped. Physical phone acceptance remains outstanding; the dirty release root remains untouched.
+
 ## 2026-12-22 - Public Vault need handoff and six-category demonstrations
 
 - Reused the existing Public Shop `What do you need?` General Chat action inside the visitor-facing Vault surface. Visitors now see one compact need handoff, while owner preview remains read-only and does not expose the visitor action.
@@ -10830,3 +10840,19 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Advanced the existing Render, CI, application-default, and migration-contract test references to the new head. Kept the verified production current-revision baseline at `20261221_storage_retention_leases`; no database stamp or production schema mutation was performed locally.
 - Validation passed after correction: focused migration/Protocol 111 checks (`18 passed`), Alembic single-head check, frontend production build (`407 modules transformed`), repository preflight, and `git diff --check`.
 - The corrected release candidate is ready for the approved `main` promotion and one exact-SHA `Trigger Render Deploy` dispatch. Render deployment, production migration, live behavior, and physical two-phone acceptance remain unverified until those steps complete.
+## 2026-12-23 - Restore saved customer shop billboard after phone mismatch
+
+- Physical phone screenshots showed the deployed `/shop/GMFN-U-63655DE6` route using the generic shared `My GSN Shop` entrance treatment when the expected customer billboard image was available. The regression was introduced by the recent public-shop hero commits that intentionally ignored `effectiveShop.imageUrl` and always selected the fallback source.
+- `selectShopHeroSource()` now restores the existing safe order for this surface: use the valid saved shop image first; if it is missing or recorded as broken, use the approved shared GSN entrance fallback. Product media remains supporting gallery media and was not promoted into the hero.
+- `PublicShopPhotoHero` restores the existing owner-only category / `Edit shop` identity row for the saved customer billboard while keeping the fallback billboard's dynamic identity mask, Connect action, Vault surface, route, and permissions unchanged.
+- Updated the focused selector test and Universal Shop Hero audit to protect the saved-image-first contract. No backend, schema, storage, permission, payment, or route changes were made.
+- Validation passed: focused shop-hero selector test, Universal Shop Hero audit, frontend production build (`407` modules transformed), public buyer continuity audit, Private Vault visual-language audit, repository engineering preflight, and `git diff --check`.
+- The aggregate protected-button audit still prints the pre-existing Shop Gallery inventory failure because its baseline requires one raw `<button>` while both the deployed baseline and this worktree have zero raw buttons; this correction did not change `ShopGalleryPage.tsx`. No commit, push, Render deployment, or physical acceptance is claimed for this correction yet.
+
+## 2026-12-23 - Deploy saved customer shop billboard correction
+
+- Committed the photo-1 correction as `707ced67578c0e08cdba9f71164ef458254b64dc` (`fix: restore saved public shop billboard`) and promoted that exact SHA to `main` and `release/validated-action-stability-20261223-r2`.
+- Dispatched exactly one `Trigger Render Deploy` workflow for the frontend-only correction: run `51313248143`. Render deploy `dep-dclqdruc6qcc73e8lcgg` reached `live` for the exact commit.
+- GitHub verification passed: the public URL served the Decision Pack build marker, frontend HTML/service-worker shell responses retained `Cache-Control: no-store`, and backend deploy need was `false`.
+- This proves source promotion and deployment acceptance, not physical phone acceptance. The owner must reopen `/shop/GMFN-U-63655DE6` with a hard refresh and confirm that photo 1, the customer category/Edit shop row, and Connect are visible on the target device.
+- The aggregate protected-button audit remains red only on the pre-existing Shop Gallery inventory baseline mismatch described above; focused hero checks, production build, preflight, continuity, private Vault visual-language, and diff checks passed.

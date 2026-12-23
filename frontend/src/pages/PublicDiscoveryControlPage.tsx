@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import PageTopNav from "../components/PageTopNav";
 import { StableButton } from "../components/StableButton";
+import OriginLink from "../components/OriginLink";
 import {
   getPublicDiscoveryOwnerEnquiries,
   getPublicDiscoveryOwnerPreview,
@@ -271,14 +272,14 @@ export default function PublicDiscoveryControlPage() {
                   {whatsappUrl || phoneUrl ? (
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 4 }}>
                       {whatsappUrl ? (
-                        <a href={whatsappUrl} target="_blank" rel="noreferrer" style={{ color: gmfnBrand.colors.accent, fontWeight: 900 }}>
+                        <OriginLink to={whatsappUrl} data-cta-id="public-discovery.enquiry.reply-whatsapp" target="_blank" rel="noreferrer" style={{ color: gmfnBrand.colors.accent, fontWeight: 900 }}>
                           Reply on WhatsApp
-                        </a>
+                        </OriginLink>
                       ) : null}
                       {phoneUrl ? (
-                        <a href={phoneUrl} style={{ color: gmfnBrand.colors.accent, fontWeight: 900 }}>
+                        <OriginLink to={phoneUrl} data-cta-id="public-discovery.enquiry.call-buyer" style={{ color: gmfnBrand.colors.accent, fontWeight: 900 }}>
                           Call buyer
-                        </a>
+                        </OriginLink>
                       ) : null}
                       <span style={{ color: gmfnBrand.colors.inkSoft, fontSize: 12 }}>
                         External reply only; a private GSN conversation still requires an account.

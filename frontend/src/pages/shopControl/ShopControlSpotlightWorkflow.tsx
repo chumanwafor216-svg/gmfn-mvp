@@ -1035,7 +1035,7 @@ export default function ShopControlSpotlightWorkflow(props: ShopControlSpotlight
                 ) : null}
                 <input
                   id="shop-control-spotlight-image-file"
-                  key={spotlightImageInputKey}
+                  key={`shop-control-spotlight-image-${spotlightImageInputKey}`}
                   type="file"
                   data-gmfn-action-root="true"
                   data-cta-id="shop-control.spotlight.image-file"
@@ -1055,7 +1055,7 @@ export default function ShopControlSpotlightWorkflow(props: ShopControlSpotlight
                 />
                 <input
                   id="shop-control-spotlight-video-file"
-                  key={spotlightVideoInputKey}
+                  key={`shop-control-spotlight-video-${spotlightVideoInputKey}`}
                   type="file"
                   data-gmfn-action-root="true"
                   data-cta-id="shop-control.spotlight.video-file"

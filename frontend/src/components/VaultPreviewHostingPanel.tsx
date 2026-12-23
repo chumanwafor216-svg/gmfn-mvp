@@ -12,6 +12,7 @@ import {
   type VaultPreviewQuote,
 } from "../lib/api";
 import { prepareSpotlightVideoFile } from "../lib/spotlightMediaPrep";
+import { PrimaryButton, SecondaryButton } from "./StableButton";
 
 type NoticeTone = "success" | "error" | "info";
 
@@ -266,9 +267,11 @@ export default function VaultPreviewHostingPanel({
       {!sourceFile ? (
         <label style={{ display: "grid", gap: 6, color: "#0B1F33", fontWeight: 850, fontSize: 13 }}>
           Choose a video (maximum source: 10 minutes)
-          <input
-            type="file"
-            accept="video/mp4,video/webm,video/quicktime"
+            <input
+              type="file"
+              accept="video/mp4,video/webm,video/quicktime"
+              data-gmfn-action-root="true"
+              data-cta-id="vault-preview-hosting.video-file"
             disabled={disabled || busy}
             onChange={(event) => {
               setFile(event.target.files?.[0] || null);
@@ -356,48 +359,52 @@ export default function VaultPreviewHostingPanel({
         </div>
       ) : null}
       {lease ? (
-        <button
+        <SecondaryButton
           type="button"
+          debugId="vault-preview-hosting.renew-quote"
           disabled={disabled || busy}
           onClick={() => void requestRenewalQuote()}
           style={{ minHeight: 44, border: "1px solid rgba(20,83,45,0.25)", borderRadius: 12, background: "#FFFFFF", color: "#14532D", fontWeight: 900, cursor: "pointer", opacity: disabled || busy ? 0.55 : 1 }}
         >
           {busy && !renewalQuote ? "Checking renewal..." : "Renew manually"}
-        </button>
+        </SecondaryButton>
       ) : null}
       {renewalQuote ? (
         <div style={{ display: "grid", gap: 8 }}>
           <div style={{ padding: 12, borderRadius: 12, background: "#FFF8E8", color: "#6B4F16", fontSize: 13, lineHeight: 1.5 }}>
             Renewal: <strong>{renewalQuote.total_credit_cost} PC</strong>. Balance after: {renewalQuote.resulting_balance} PC.
           </div>
-          <button
+          <SecondaryButton
             type="button"
+            debugId="vault-preview-hosting.renew"
             disabled={disabled || busy}
             onClick={() => void renewPreview()}
             style={{ minHeight: 46, border: "1px solid rgba(20,83,45,0.35)", borderRadius: 12, background: renewalQuote.has_sufficient_balance ? "#198754" : "#EEF4FB", color: renewalQuote.has_sufficient_balance ? "#FFFFFF" : "#0B4C9B", fontWeight: 900, cursor: "pointer", opacity: disabled || busy ? 0.55 : 1 }}
           >
             {busy ? "Renewing..." : renewalQuote.has_sufficient_balance ? `Confirm renewal · ${renewalQuote.total_credit_cost} PC` : "Add PC to continue"}
-          </button>
+          </SecondaryButton>
         </div>
       ) : null}
       {message ? <div style={{ color: "#536B82", fontSize: 13 }}>{message}</div> : null}
-      <button
+      <PrimaryButton
         type="button"
+        debugId="vault-preview-hosting.calculate-cost"
         disabled={disabled || busy || !file}
         onClick={() => void requestQuote()}
         style={{ minHeight: 46, border: 0, borderRadius: 12, background: "#0B5ED7", color: "#FFFFFF", fontWeight: 900, cursor: "pointer", opacity: disabled || busy || !file ? 0.55 : 1 }}
       >
         {busy && !quote ? "Checking video..." : autoQuote && !quote ? "Calculating PC cost..." : "Calculate PC cost"}
-      </button>
+      </PrimaryButton>
       {quote ? (
-        <button
+        <SecondaryButton
           type="button"
+          debugId="vault-preview-hosting.publish"
           disabled={disabled || busy}
           onClick={() => void publishPreview()}
           style={{ minHeight: 46, border: "1px solid rgba(11,94,215,0.35)", borderRadius: 12, background: quote.has_sufficient_balance ? "#FFFFFF" : "#EEF4FB", color: "#0B4C9B", fontWeight: 900, cursor: "pointer", opacity: disabled || busy ? 0.55 : 1 }}
         >
           {busy ? "Publishing..." : quote.has_sufficient_balance ? `Publish · debit ${quote.total_credit_cost} PC` : "Add PC to continue"}
-        </button>
+        </SecondaryButton>
       ) : null}
     </div>
   );

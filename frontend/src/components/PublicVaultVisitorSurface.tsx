@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { PrimaryButton, SecondaryButton, SubtleButton } from "./StableButton";
+import OriginLink from "./OriginLink";
 import productionCategoryPlaceholder from "../assets/vault/vault-category-production.svg";
 import technicalCategoryPlaceholder from "../assets/vault/vault-category-technical-services.svg";
 import teachingCategoryPlaceholder from "../assets/vault/vault-category-teaching-education.svg";
@@ -230,9 +231,9 @@ export default function PublicVaultVisitorSurface({
             {upcomingSession?.scheduled_at ? `${new Date(upcomingSession.scheduled_at).toLocaleString()} · ${countdown}` : "Upcoming dates will appear here."}
           </div>
           {upcomingSession?.join_url ? (
-            <a href={upcomingSession.join_url} target="_blank" rel="noreferrer" style={{ color: "#0B4EA2", fontSize: isCompact ? 11 : 12, fontWeight: 900, textDecoration: "underline" }}>
+            <OriginLink to={upcomingSession.join_url} data-cta-id="shop-gallery.vault.visitor.open-live-stream" target="_blank" rel="noreferrer" style={{ color: "#0B4EA2", fontSize: isCompact ? 11 : 12, fontWeight: 900, textDecoration: "underline" }}>
               Open live-stream link
-            </a>
+            </OriginLink>
           ) : (
             <div style={{ color: "#7A5B25", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>The live-stream link will appear when the creator publishes it.</div>
           )}
@@ -262,7 +263,7 @@ export default function PublicVaultVisitorSurface({
               {VAULT_VISITOR_CATEGORIES.map((category, categoryIndex) => {
                 const lesson = sortedLessons.find((item) => Number(item.slot_number) === categoryIndex + 1);
                 return (
-                  <button key={category.key} type="button" onClick={() => setSelectedCategoryKey(category.key)} data-vault-category={category.key} style={{ display: "grid", gap: 6, minWidth: 0, padding: 0, overflow: "hidden", border: "1px solid rgba(13,95,168,0.14)", borderRadius: 14, background: "rgba(255,255,255,0.84)", color: "inherit", textAlign: "left", cursor: "pointer", font: "inherit" }}>
+                  <SubtleButton key={category.key} type="button" debugId={`shop-gallery.vault.visitor.category.${category.key}`} onClick={() => setSelectedCategoryKey(category.key)} data-vault-category={category.key} style={{ display: "grid", gap: 6, minWidth: 0, padding: 0, overflow: "hidden", border: "1px solid rgba(13,95,168,0.14)", borderRadius: 14, background: "rgba(255,255,255,0.84)", color: "inherit", textAlign: "left", cursor: "pointer", font: "inherit" }}>
                     <div style={{ position: "relative", height: isCompact ? 74 : 98, background: `linear-gradient(135deg, ${category.accent}, #07172C)` }}>
                       <img src={lesson?.cover_url || category.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: lesson?.cover_url ? 1 : 0.9 }} />
                       <span style={{ position: "absolute", left: 7, bottom: 7, padding: "3px 6px", borderRadius: 999, background: "rgba(7,23,44,0.78)", color: "#FFFFFF", fontSize: isCompact ? 8.5 : 10, fontWeight: 950 }}>{lesson ? "LESSON AVAILABLE" : "COMING SOON"}</span>
@@ -271,15 +272,15 @@ export default function PublicVaultVisitorSurface({
                       <strong style={{ color: "#07172C", fontSize: isCompact ? 10.5 : 12 }}>{category.label}</strong>
                       <span style={{ color: "#587087", fontSize: isCompact ? 9.5 : 10.5, lineHeight: 1.25 }}>{lesson ? lesson.title : category.shortLabel}</span>
                     </span>
-                  </button>
+                  </SubtleButton>
                 );
               })}
             </div>
           ) : (
             <article data-vault-category-detail={selectedCategory.key} style={{ display: "grid", gap: 9, padding: 10, borderRadius: 14, background: "rgba(255,255,255,0.86)", border: `1px solid ${selectedCategory.accent}33` }}>
-              <button type="button" onClick={() => setSelectedCategoryKey(null)} style={{ justifySelf: "start", border: 0, padding: 0, background: "transparent", color: "#0B4EA2", font: "inherit", fontSize: isCompact ? 10.5 : 12, fontWeight: 950, cursor: "pointer" }}>
+              <SubtleButton type="button" debugId="shop-gallery.vault.visitor.back-to-topics" onClick={() => setSelectedCategoryKey(null)} style={{ justifySelf: "start", border: 0, padding: 0, background: "transparent", color: "#0B4EA2", font: "inherit", fontSize: isCompact ? 10.5 : 12, fontWeight: 950, cursor: "pointer" }}>
                 Back to all six topics
-              </button>
+              </SubtleButton>
               {selectedLesson?.preview_video_url ? (
                 <video src={selectedLesson.preview_video_url} controls preload="metadata" playsInline style={{ width: "100%", maxHeight: 210, borderRadius: 11, background: "#07172C" }} />
               ) : (
