@@ -363,6 +363,67 @@ def test_capability_notifications_are_deduplicated_and_measure_actual_reply():
         ).scalar_one() == 1
 
 
+def test_buyer_outcome_separates_reply_usefulness_and_completion():
+    _seed_base()
+    _seed_request(request_id=205)
+    _seed_capability(capability_id=306)
+
+    from app.db.models import MarketplaceRequest, MarketplaceRequestResponse, User
+    from app.schemas.marketplace_requests import MarketplaceRequestBuyerOutcomeCreate
+
+    with SessionLocal() as db:
+        demand = db.get(MarketplaceRequest, 205)
+        requester = db.get(User, 1)
+        route_capability_match_notifications(
+            db,
+            demand=demand,
+            requester=requester,
+            action_url="/app/demand-box?clan_id=1&queue=open&demand_id=205",
+        )
+        response = MarketplaceRequestResponse(
+            marketplace_request_id=205,
+            author_user_id=2,
+            recipient_user_id=1,
+            client_response_id="capability-reply-205",
+            text="I can help with this repair.",
+        )
+        db.add(response)
+        db.commit()
+        db.refresh(response)
+
+        still_looking = marketplace_requests.record_marketplace_request_capability_match_outcome(
+            MarketplaceRequestBuyerOutcomeCreate(
+                outcome="still_looking",
+                response_id=response.id,
+            ),
+            request_id=205,
+            db=db,
+            current_user=requester,
+        )
+        assert still_looking["buyer_outcome"] == "still_looking"
+        assert still_looking["useful_response_confirmed"] is False
+        assert still_looking["reply_status"] == "reply_received"
+
+        helpful = marketplace_requests.record_marketplace_request_capability_match_outcome(
+            MarketplaceRequestBuyerOutcomeCreate(
+                outcome="helpful",
+                response_id=response.id,
+            ),
+            request_id=205,
+            db=db,
+            current_user=requester,
+        )
+        assert helpful["buyer_outcome"] == "helpful"
+        assert helpful["useful_response_confirmed"] is True
+
+        demand.status = "fulfilled"
+        db.commit()
+        completed = summarize_capability_match_outcome(db, demand_id=205)
+
+    assert completed["transaction_status"] == "completed"
+    assert completed["completed_transaction"] is True
+
+
 def test_demandbox_creation_routes_only_to_capability_eligible_members():
     _seed_base()
     _seed_capability(capability_id=304)

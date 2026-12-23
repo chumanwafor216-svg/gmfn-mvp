@@ -35,6 +35,7 @@ DEFAULT_SETTINGS = {
     "preferredLandingTab": "guide",
     "notificationsMode": "summary",
     "quietNotifications": False,
+    "demandOpportunityAlertsEnabled": False,
     "whatsappAlertsEnabled": False,
     "soundEnabled": False,
     "unreadFirst": True,
@@ -67,6 +68,7 @@ class SettingsPatchIn(BaseModel):
 
     notificationsMode: Optional[Literal["summary", "detailed"]] = None
     quietNotifications: Optional[bool] = None
+    demandOpportunityAlertsEnabled: Optional[bool] = None
     whatsappAlertsEnabled: Optional[bool] = None
     soundEnabled: Optional[bool] = None
     unreadFirst: Optional[bool] = None
@@ -136,6 +138,9 @@ def _row_to_payload(row: UserSettings) -> dict:
         "preferredLandingTab": row.preferred_landing_tab or DEFAULT_SETTINGS["preferredLandingTab"],
         "notificationsMode": row.notifications_mode or DEFAULT_SETTINGS["notificationsMode"],
         "quietNotifications": bool(row.quiet_notifications),
+        "demandOpportunityAlertsEnabled": bool(
+            getattr(row, "demand_opportunity_alerts_enabled", False)
+        ),
         "whatsappAlertsEnabled": bool(getattr(row, "whatsapp_alerts_enabled", False)),
         "soundEnabled": bool(row.sound_enabled),
         "unreadFirst": bool(row.unread_first),
@@ -161,6 +166,7 @@ def _apply_defaults(row: UserSettings) -> UserSettings:
     row.preferred_landing_tab = "guide"
     row.notifications_mode = "summary"
     row.quiet_notifications = False
+    row.demand_opportunity_alerts_enabled = False
     row.whatsapp_alerts_enabled = False
     row.whatsapp_alerts_enabled_at = None
     row.whatsapp_alerts_disabled_at = None
@@ -241,6 +247,9 @@ def update_my_settings(
 
     if "quietNotifications" in data:
         row.quiet_notifications = bool(data["quietNotifications"])
+
+    if "demandOpportunityAlertsEnabled" in data:
+        row.demand_opportunity_alerts_enabled = bool(data["demandOpportunityAlertsEnabled"])
 
 
     if "whatsappAlertsEnabled" in data:

@@ -2369,6 +2369,23 @@ export async function submitJoinRequest(
     note?: string | null;
     rules_accepted?: boolean | null;
     governance_preset_key_acknowledged?: string | null;
+    commerce_profile?: {
+      capabilities?: Array<{
+        description: string;
+        role_code?: string;
+        availability_status?: string;
+        coverage_scope_type?: string;
+      }>;
+      recurring_needs?: Array<{
+        title: string;
+        description?: string | null;
+        category?: string | null;
+        area?: string | null;
+        cadence?: string | null;
+        seeking_suppliers?: boolean;
+      }>;
+      demand_opportunity_alerts_enabled?: boolean;
+    };
   },
   options?: { includeAuth?: boolean }
 ): Promise<any> {
@@ -6277,6 +6294,7 @@ export type MySettingsPayload = {
   preferredLandingTab: "guide" | "settings";
   notificationsMode: "summary" | "detailed";
   quietNotifications: boolean;
+  demandOpportunityAlertsEnabled: boolean;
   whatsappAlertsEnabled: boolean;
   soundEnabled: boolean;
   unreadFirst: boolean;
@@ -6300,6 +6318,7 @@ const DEFAULT_MY_SETTINGS: MySettingsPayload = {
   preferredLandingTab: "guide",
   notificationsMode: "summary",
   quietNotifications: false,
+  demandOpportunityAlertsEnabled: false,
   whatsappAlertsEnabled: false,
   soundEnabled: false,
   unreadFirst: true,
@@ -6408,6 +6427,10 @@ function normalizeMySettingsPayload(input: any): MySettingsPayload {
       src.quietNotifications ?? src.quiet_notifications,
       DEFAULT_MY_SETTINGS.quietNotifications
     ),
+    demandOpportunityAlertsEnabled: normalizeBooleanSetting(
+      src.demandOpportunityAlertsEnabled ?? src.demand_opportunity_alerts_enabled,
+      DEFAULT_MY_SETTINGS.demandOpportunityAlertsEnabled
+    ),
     whatsappAlertsEnabled: normalizeBooleanSetting(
       src.whatsappAlertsEnabled ?? src.whatsapp_alerts_enabled,
       DEFAULT_MY_SETTINGS.whatsappAlertsEnabled
@@ -6478,6 +6501,61 @@ export async function resetMySettings(): Promise<MySettingsPayload> {
   const next = { ...DEFAULT_MY_SETTINGS };
   writeLocalMySettings(next);
   return next;
+}
+
+export type MemberCommerceCapability = {
+  id: number;
+  public_id: string;
+  clan_id: number;
+  description: string;
+  role_code: string;
+  availability_status: string;
+  coverage_scope_type: string;
+  country_code?: string | null;
+  region_name?: string | null;
+  locality_name?: string | null;
+  lifecycle_status: string;
+  is_active: boolean;
+};
+
+export type MemberRecurringNeed = {
+  id: number;
+  public_id: string;
+  clan_id: number;
+  title: string;
+  description?: string | null;
+  category?: string | null;
+  area?: string | null;
+  cadence?: string | null;
+  seeking_suppliers: boolean;
+  status: string;
+};
+
+export type MemberCommerceProfile = {
+  capabilities: MemberCommerceCapability[];
+  recurring_needs: MemberRecurringNeed[];
+  demand_opportunity_alerts_enabled: boolean;
+};
+
+export async function getMyMemberCommerceProfile(): Promise<MemberCommerceProfile> {
+  return httpJson("/member-commerce-profile/me", "GET");
+}
+
+export async function updateMyMemberCommerceProfile(
+  payload: Record<string, unknown>
+): Promise<MemberCommerceProfile> {
+  return httpJson("/member-commerce-profile/me", "PATCH", payload);
+}
+
+export async function confirmRecurringNeedSupplierSearch(
+  needId: number | string,
+  seekingSuppliers: boolean
+): Promise<Record<string, unknown>> {
+  return httpJson(
+    `/member-commerce-profile/me/recurring-needs/${encodeURIComponent(String(needId))}/seek-suppliers`,
+    "POST",
+    { seeking_suppliers: Boolean(seekingSuppliers) }
+  );
 }
 
 export type MemberCreditLedgerEntry = {
@@ -11448,6 +11526,41 @@ export type MarketplaceRequestResponseItem = {
   is_unread?: boolean;
   is_mine?: boolean;
 };
+
+export type CapabilityMatchOutcome = {
+  demand_id: number;
+  matched_recipient_count: number;
+  responded_recipient_count: number;
+  response_rate: number;
+  buyer_received_non_empty_response: boolean;
+  useful_response_confirmed: boolean;
+  match_status: "matched" | "no_match";
+  reply_status: "reply_received" | "no_reply";
+  buyer_outcome: "helpful" | "still_looking" | null;
+  buyer_outcome_response_id?: number | null;
+  transaction_status: "open" | "completed" | "cancelled" | "expired" | "unknown";
+  completed_transaction: boolean;
+  measurement_note?: string;
+};
+
+export async function getCapabilityMatchOutcome(requestId: number): Promise<CapabilityMatchOutcome> {
+  return httpJson(
+    `/marketplace/requests/${encodeURIComponent(String(requestId))}/capability-match-outcome`,
+    "GET",
+  );
+}
+
+export async function recordCapabilityMatchOutcome(
+  requestId: number,
+  outcome: "helpful" | "still_looking",
+  responseId?: number,
+): Promise<CapabilityMatchOutcome> {
+  return httpJson(
+    `/marketplace/requests/${encodeURIComponent(String(requestId))}/capability-match-outcome`,
+    "POST",
+    { outcome, ...(responseId ? { response_id: responseId } : {}) },
+  );
+}
 
 export type MarketplaceRequestResponseReaction = {
   emoji: string;

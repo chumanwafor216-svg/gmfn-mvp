@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.db.models import (
     ClanMembership,
+    MarketplaceMemberCapability,
+    MarketplaceMemberRecurringNeed,
     MarketplaceRequest,
     MarketplaceRequestActivity,
     MarketplaceShop,
@@ -334,6 +336,8 @@ def build_command_centre_intelligence_for_community(
             ),
             activity_rows=[],
             capability_rows=[],
+            member_capability_rows=[],
+            recurring_need_rows=[],
             shop_count=0,
             activity_request_count=0,
             activity_actor_count=0,
@@ -362,6 +366,24 @@ def build_command_centre_intelligence_for_community(
             MarketplaceShop.clan_id == safe_clan_id,
             MarketplaceShop.is_active.is_(True),
             MarketplaceShopCapability.is_active.is_(True),
+        )
+        .all()
+    )
+    member_capability_rows = (
+        db.query(MarketplaceMemberCapability)
+        .filter(
+            MarketplaceMemberCapability.clan_id == safe_clan_id,
+            MarketplaceMemberCapability.is_active.is_(True),
+            MarketplaceMemberCapability.lifecycle_status == "active",
+            MarketplaceMemberCapability.mapping_status != "rejected",
+        )
+        .all()
+    )
+    recurring_need_rows = (
+        db.query(MarketplaceMemberRecurringNeed)
+        .filter(
+            MarketplaceMemberRecurringNeed.clan_id == safe_clan_id,
+            MarketplaceMemberRecurringNeed.status == "active",
         )
         .all()
     )
@@ -409,6 +431,8 @@ def build_command_centre_intelligence_for_community(
         demand_intelligence=demand_intelligence,
         activity_rows=activity_rows,
         capability_rows=capability_rows,
+        member_capability_rows=member_capability_rows,
+        recurring_need_rows=recurring_need_rows,
         shop_count=int(shop_count),
         activity_request_count=int(activity_totals[0] or 0) if activity_totals else 0,
         activity_actor_count=int(activity_totals[1] or 0) if activity_totals else 0,
@@ -425,6 +449,8 @@ def _command_centre_intelligence_result(
     demand_intelligence: dict[str, Any],
     activity_rows: list[Any],
     capability_rows: list[MarketplaceShopCapability],
+    member_capability_rows: list[MarketplaceMemberCapability],
+    recurring_need_rows: list[MarketplaceMemberRecurringNeed],
     shop_count: int,
     activity_request_count: int,
     activity_actor_count: int,
@@ -432,7 +458,9 @@ def _command_centre_intelligence_result(
     role_counts: dict[str, int] = {}
     description_counts: dict[str, int] = {}
     mapped_count = 0
+    canonical_keys: set[tuple[int, str, str]] = set()
     for capability in capability_rows:
+        owner_user_id = int(getattr(capability, "created_by_user_id", 0) or 0)
         role = _safe_str(getattr(capability, "role_code", None)) or "other"
         role_counts[role] = int(role_counts.get(role, 0)) + 1
         description = _safe_str(getattr(capability, "owner_description", None))
@@ -443,6 +471,32 @@ def _command_centre_intelligence_result(
             "admin_approved",
         }:
             mapped_count += 1
+        canonical_keys.add(
+            (owner_user_id, role, _safe_str(getattr(capability, "normalized_description", None)))
+        )
+
+    member_capability_count = 0
+    member_mapped_count = 0
+    for capability in member_capability_rows:
+        key = (
+            int(getattr(capability, "user_id", 0) or 0),
+            _safe_str(getattr(capability, "role_code", None)) or "other",
+            _safe_str(getattr(capability, "normalized_description", None)),
+        )
+        if key in canonical_keys:
+            continue
+        canonical_keys.add(key)
+        member_capability_count += 1
+        role = _safe_str(getattr(capability, "role_code", None)) or "other"
+        role_counts[role] = int(role_counts.get(role, 0)) + 1
+        description = _safe_str(getattr(capability, "owner_description", None))
+        if description:
+            description_counts[description] = int(description_counts.get(description, 0)) + 1
+        if _safe_str(getattr(capability, "mapping_status", None)) in {
+            "owner_selected",
+            "admin_approved",
+        }:
+            member_mapped_count += 1
 
     activity_summary = [
         {
@@ -471,9 +525,19 @@ def _command_centre_intelligence_result(
         ),
         "capability_summary": {
             "active_shop_count": int(shop_count),
-            "active_capability_count": len(capability_rows),
-            "mapped_capability_count": int(mapped_count),
-            "unmapped_capability_count": max(0, len(capability_rows) - mapped_count),
+            "active_member_capability_count": int(member_capability_count),
+            "active_capability_count": len(capability_rows) + int(member_capability_count),
+            "mapped_capability_count": int(mapped_count) + int(member_mapped_count),
+            "unmapped_capability_count": max(
+                0,
+                len(capability_rows) + int(member_capability_count)
+                - int(mapped_count)
+                - int(member_mapped_count),
+            ),
+            "active_recurring_need_count": len(recurring_need_rows),
+            "recurring_needs_seeking_suppliers_count": sum(
+                1 for row in recurring_need_rows if bool(getattr(row, "seeking_suppliers", False))
+            ),
             "role_counts": [
                 {"role_code": role, "declaration_count": count}
                 for role, count in sorted(

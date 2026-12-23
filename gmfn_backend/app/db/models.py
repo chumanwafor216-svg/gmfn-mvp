@@ -7173,6 +7173,12 @@ class UserSettings(Base):
         default=False,
         server_default="0",
     )
+    demand_opportunity_alerts_enabled: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="0",
+    )
     whatsapp_alerts_enabled: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,
@@ -7722,6 +7728,168 @@ class MarketplaceShopCapabilityCoverage(Base):
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
+    )
+
+
+class MarketplaceMemberCapability(Base):
+    __tablename__ = "marketplace_member_capabilities"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "clan_id",
+            "role_code",
+            "normalized_description",
+            name="uq_marketplace_member_capability_identity_v1",
+        ),
+        CheckConstraint(
+            "role_code IN ('manufactures', 'sells', 'repairs', 'installs', 'delivers', 'rents', 'teaches_trains', 'professional_service', 'other')",
+            name="ck_marketplace_member_capability_role_v1",
+        ),
+        CheckConstraint(
+            "mapping_status IN ('unmapped', 'owner_selected', 'admin_approved', 'rejected')",
+            name="ck_marketplace_member_capability_mapping_v1",
+        ),
+        CheckConstraint(
+            "claim_basis = 'member_declared'",
+            name="ck_marketplace_member_capability_claim_basis_v1",
+        ),
+        CheckConstraint(
+            "lifecycle_status IN ('pending', 'active', 'paused')",
+            name="ck_marketplace_member_capability_lifecycle_v1",
+        ),
+        CheckConstraint(
+            "availability_status IN ('available', 'on_request', 'unavailable', 'unspecified')",
+            name="ck_marketplace_member_capability_availability_v1",
+        ),
+        CheckConstraint(
+            "coverage_scope_type IN ('locality', 'region', 'country', 'remote')",
+            name="ck_marketplace_member_capability_coverage_scope_v1",
+        ),
+        CheckConstraint(
+            "((coverage_scope_type = 'remote' AND country_code IS NULL AND region_name IS NULL AND locality_name IS NULL) OR "
+            "(coverage_scope_type = 'country' AND country_code IS NOT NULL AND region_name IS NULL AND locality_name IS NULL) OR "
+            "(coverage_scope_type = 'region' AND country_code IS NOT NULL AND region_name IS NOT NULL AND locality_name IS NULL) OR "
+            "(coverage_scope_type = 'locality' AND country_code IS NOT NULL AND region_name IS NOT NULL AND locality_name IS NOT NULL))",
+            name="ck_marketplace_member_capability_coverage_fields_v1",
+        ),
+        CheckConstraint(
+            "available_until IS NULL OR available_from IS NULL OR available_until >= available_from",
+            name="ck_marketplace_member_capability_availability_dates_v1",
+        ),
+        Index(
+            "ix_marketplace_member_capability_lookup_v1",
+            "clan_id",
+            "lifecycle_status",
+            "is_active",
+            "role_code",
+        ),
+        Index(
+            "ix_marketplace_member_capability_concept_v1",
+            "concept_id",
+            "is_active",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    public_id: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    clan_id: Mapped[int] = mapped_column(
+        ForeignKey("clans.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    concept_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("commerce_taxonomy_concepts.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+    taxonomy_release_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("commerce_taxonomy_releases.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+    owner_description: Mapped[str] = mapped_column(String(240), nullable=False)
+    normalized_description: Mapped[str] = mapped_column(String(240), nullable=False, index=True)
+    role_code: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    mapping_status: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="unmapped", server_default="unmapped", index=True
+    )
+    claim_basis: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="member_declared", server_default="member_declared"
+    )
+    lifecycle_status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="active", server_default="active", index=True
+    )
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="1", index=True
+    )
+    availability_status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="unspecified", server_default="unspecified", index=True
+    )
+    available_from: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    available_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    coverage_scope_type: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="remote", server_default="remote", index=True
+    )
+    country_code: Mapped[Optional[str]] = mapped_column(String(2), nullable=True, index=True)
+    region_name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True, index=True)
+    locality_name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class MarketplaceMemberRecurringNeed(Base):
+    __tablename__ = "marketplace_member_recurring_needs"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "clan_id",
+            "normalized_title",
+            name="uq_marketplace_member_recurring_need_identity_v1",
+        ),
+        CheckConstraint(
+            "status IN ('active', 'paused')",
+            name="ck_marketplace_member_recurring_need_status_v1",
+        ),
+        Index(
+            "ix_marketplace_member_recurring_need_lookup_v1",
+            "clan_id",
+            "status",
+            "seeking_suppliers",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    public_id: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    clan_id: Mapped[int] = mapped_column(
+        ForeignKey("clans.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    normalized_title: Mapped[str] = mapped_column(String(180), nullable=False, index=True)
+    description: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    category: Mapped[Optional[str]] = mapped_column(String(80), nullable=True, index=True)
+    area: Mapped[Optional[str]] = mapped_column(String(120), nullable=True, index=True)
+    cadence: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    seeking_suppliers: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="0", index=True
+    )
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="active", server_default="active", index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
 
 

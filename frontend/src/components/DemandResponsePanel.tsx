@@ -8,6 +8,7 @@ import {
   previewProtectedTradePaymentReference,
   getProtectedTrade,
   getDemandSupplyTradeHandoff,
+  getCapabilityMatchOutcome,
   getMarketplaceConversationActivity,
   createTrustSlipShareInvitation,
   getMyTrustSlip,
@@ -19,9 +20,11 @@ import {
   markMarketplaceRequestResponseVoicePlayed,
   removeMarketplaceRequestResponseReaction,
   publishMarketplaceConversationActivity,
+  recordCapabilityMatchOutcome,
   safeCopy,
   setMarketplaceRequestResponseReaction,
   type MarketplaceRequestResponseItem,
+  type CapabilityMatchOutcome,
   type ProtectedTradePaymentReference,
   type ProtectedTradeRecord,
 } from "../lib/api";
@@ -589,6 +592,10 @@ export default function DemandResponsePanel({
     isOwner ? Number(preferredRecipientUserId || 0) : 0
   );
   const [error, setError] = useState("");
+  const [capabilityOutcome, setCapabilityOutcome] = useState<CapabilityMatchOutcome | null>(null);
+  const [buyerOutcomeBusy, setBuyerOutcomeBusy] = useState(false);
+  const [buyerOutcomeError, setBuyerOutcomeError] = useState("");
+  const [buyerOutcomeNotice, setBuyerOutcomeNotice] = useState("");
   const [newMessageCount, setNewMessageCount] = useState(0);
   const [attachmentsOpen, setAttachmentsOpen] = useState(false);
   const [bankDetailsAttachmentOpen, setBankDetailsAttachmentOpen] = useState(false);
@@ -668,6 +675,15 @@ export default function DemandResponsePanel({
   const currentUserId = Number(currentUser?.id || currentUser?.user_id || 0);
   const pageScrollMode = conversationScrollMode === "page";
   const canSharePhoto = Boolean(String(currentUser?.profile_image_url || "").trim());
+  const latestExternalResponseId = useMemo(() => {
+    const externalRows = rows.filter(
+      (row) => Number(row.author_user_id) !== currentUserId && Number(row.recipient_user_id) === currentUserId
+    );
+    return externalRows.reduce(
+      (latest, row) => (Number(row.id) > latest ? Number(row.id) : latest),
+      0,
+    );
+  }, [currentUserId, rows]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -742,6 +758,48 @@ export default function DemandResponsePanel({
   useEffect(() => {
     void load();
   }, [privateConversationId, requestId]);
+
+  useEffect(() => {
+    if (!isOwner || privateConversationId || !requestId) {
+      setCapabilityOutcome(null);
+      return;
+    }
+    let active = true;
+    void getCapabilityMatchOutcome(requestId)
+      .then((result) => {
+        if (active) setCapabilityOutcome(result);
+      })
+      .catch(() => {
+        if (active) setCapabilityOutcome(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOwner, privateConversationId, requestId, rows.length]);
+
+  async function submitBuyerOutcome(outcome: "helpful" | "still_looking") {
+    if (!latestExternalResponseId) return;
+    setBuyerOutcomeBusy(true);
+    setBuyerOutcomeError("");
+    setBuyerOutcomeNotice("");
+    try {
+      const result = await recordCapabilityMatchOutcome(
+        requestId,
+        outcome,
+        latestExternalResponseId,
+      );
+      setCapabilityOutcome(result);
+      setBuyerOutcomeNotice(
+        outcome === "helpful"
+          ? "Thanks — GSN recorded that this reply was useful."
+          : "Thanks — GSN recorded that you are still looking.",
+      );
+    } catch (err: any) {
+      setBuyerOutcomeError(String(err?.message || "The buyer outcome could not be recorded."));
+    } finally {
+      setBuyerOutcomeBusy(false);
+    }
+  }
 
   useEffect(() => {
     setSelectedMessageId(null);
@@ -2671,6 +2729,62 @@ export default function DemandResponsePanel({
           Replies stay private between the requester and each responding member.
         </div>
       </div> : null}
+
+      {isOwner && !privateConversationId && latestExternalResponseId > 0 && capabilityOutcome?.matched_recipient_count ? (
+        <div
+          data-gsn-demand-buyer-outcome="true"
+          style={{
+            display: "grid",
+            gap: 8,
+            padding: "11px 12px",
+            borderRadius: 14,
+            border: "1px solid rgba(214,170,69,0.34)",
+            background: "linear-gradient(135deg, #FFFDF4 0%, #F7FBFF 100%)",
+          }}
+        >
+          <div style={{ color: "#0B1F33", fontSize: 13, fontWeight: 950 }}>
+            Did this response help?
+          </div>
+          <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.4 }}>
+            Your answer measures a useful reply separately from a completed transaction.
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+            <PrimaryButton
+              type="button"
+              disabled={buyerOutcomeBusy}
+              busy={buyerOutcomeBusy && capabilityOutcome.buyer_outcome !== "helpful"}
+              busyLabel="Saving"
+              onClick={() => void submitBuyerOutcome("helpful")}
+              debugId={`demand-box.response.${requestId}.buyer-outcome.helpful`}
+              data-gsn-demand-buyer-outcome-action="helpful"
+              stableHeight={38}
+              style={{ borderRadius: 11, fontSize: 11.5 }}
+            >
+              Helpful
+            </PrimaryButton>
+            <SecondaryButton
+              type="button"
+              disabled={buyerOutcomeBusy}
+              busy={buyerOutcomeBusy && capabilityOutcome.buyer_outcome !== "still_looking"}
+              busyLabel="Saving"
+              onClick={() => void submitBuyerOutcome("still_looking")}
+              debugId={`demand-box.response.${requestId}.buyer-outcome.still-looking`}
+              data-gsn-demand-buyer-outcome-action="still_looking"
+              stableHeight={38}
+              style={{ borderRadius: 11, fontSize: 11.5 }}
+            >
+              Still looking
+            </SecondaryButton>
+          </div>
+          {capabilityOutcome.buyer_outcome ? (
+            <div style={{ color: "#24577A", fontSize: 10.5, fontWeight: 850 }}>
+              Current outcome: {capabilityOutcome.buyer_outcome === "helpful" ? "Helpful" : "Still looking"}
+            </div>
+          ) : null}
+          {buyerOutcomeNotice ? <div role="status" style={{ color: "#17663D", fontSize: 10.5, fontWeight: 850 }}>{buyerOutcomeNotice}</div> : null}
+          {buyerOutcomeError ? <div role="alert" style={{ color: "#B42318", fontSize: 10.5, fontWeight: 850 }}>{buyerOutcomeError}</div> : null}
+        </div>
+      ) : null}
 
       {conversationAccess === "available" && ((!focusedPresentation && isOwner && participantThreads.length > 0) || showFocusedParticipantSelection) ? (
         <div data-gsn-demand-thread-list="true" style={{ display: "grid", gap: 7 }}>

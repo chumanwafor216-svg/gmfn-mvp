@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 import unicodedata
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -360,6 +360,16 @@ class MarketplaceRequestResponseReadOut(BaseModel):
     marketplace_request_id: int
     peer_user_id: Optional[int] = None
     marked_read: int = 0
+
+
+class MarketplaceRequestBuyerOutcomeCreate(BaseModel):
+    outcome: Literal["helpful", "still_looking"]
+    response_id: Optional[int] = Field(default=None, ge=1)
+
+    @field_validator("response_id", mode="before")
+    @classmethod
+    def _reject_malformed_integer_controls(cls, value: Any, info: Any) -> Any:
+        return _reject_bool_integer(value, info.field_name)
 
 
 class MarketplaceRequestResponsePlaybackOut(BaseModel):

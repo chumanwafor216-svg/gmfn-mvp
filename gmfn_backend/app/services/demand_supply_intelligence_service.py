@@ -17,6 +17,7 @@ from app.db.models import (
     MarketplaceRequest,
     MarketplaceRequestActivity,
     MarketplaceRequestResponse,
+    MarketplaceMemberCapability,
     MarketplaceShop,
     MarketplaceShopCapability,
     MarketplaceShopCapabilityAvailability,
@@ -309,9 +310,6 @@ def find_capability_recipients_for_demand(
         )
         .all()
     )
-    if not capability_rows:
-        return []
-
     capability_ids = [int(capability.id) for capability, _ in capability_rows]
     availability_by_capability = {
         int(row.capability_id): row
@@ -327,18 +325,31 @@ def find_capability_recipients_for_demand(
     ):
         coverage_by_capability.setdefault(int(row.capability_id), []).append(row)
 
+    member_capability_rows = (
+        db.query(MarketplaceMemberCapability)
+        .filter(
+            MarketplaceMemberCapability.clan_id == int(demand.clan_id),
+            MarketplaceMemberCapability.is_active.is_(True),
+            MarketplaceMemberCapability.lifecycle_status == "active",
+            MarketplaceMemberCapability.mapping_status != "rejected",
+        )
+        .all()
+    )
+    member_user_ids = {int(row.user_id) for row in member_capability_rows}
+
     owner_ids = {
         int(getattr(shop, "owner_user_id", 0) or 0)
         for _, shop in capability_rows
         if int(getattr(shop, "owner_user_id", 0) or 0) > 0
     }
+    all_candidate_user_ids = owner_ids | member_user_ids
     active_member_ids = {
         int(row.user_id)
         for row in db.query(ClanMembership.user_id)
         .filter(
             ClanMembership.clan_id == int(demand.clan_id),
             ClanMembership.left_at.is_(None),
-            ClanMembership.user_id.in_(owner_ids),
+            ClanMembership.user_id.in_(all_candidate_user_ids),
         )
         .distinct()
         .all()
@@ -347,7 +358,7 @@ def find_capability_recipients_for_demand(
         int(row.user_id)
         for row in db.query(UserSettings.user_id)
         .filter(
-            UserSettings.user_id.in_(owner_ids),
+            UserSettings.user_id.in_(all_candidate_user_ids),
             UserSettings.quiet_notifications.is_(True),
         )
         .all()
@@ -436,6 +447,99 @@ def find_capability_recipients_for_demand(
         if prior is None or int(candidate["ranking_score"]) > int(prior["ranking_score"]):
             matches_by_user[owner_user_id] = candidate
 
+    shop_capability_keys = {
+        (
+            int(getattr(shop, "owner_user_id", 0) or 0),
+            str(getattr(capability, "role_code", "other") or "other"),
+            str(getattr(capability, "normalized_description", "") or ""),
+        )
+        for capability, shop in capability_rows
+    }
+    opted_in_user_ids = {
+        int(row.user_id)
+        for row in db.query(UserSettings.user_id)
+        .filter(
+            UserSettings.user_id.in_(all_candidate_user_ids),
+            UserSettings.demand_opportunity_alerts_enabled.is_(True),
+        )
+        .all()
+    }
+    for capability in member_capability_rows:
+        owner_user_id = int(getattr(capability, "user_id", 0) or 0)
+        if (
+            owner_user_id <= 0
+            or owner_user_id == int(getattr(demand, "user_id", 0) or 0)
+            or owner_user_id not in active_member_ids
+            or owner_user_id in quiet_user_ids
+            or owner_user_id not in opted_in_user_ids
+        ):
+            continue
+
+        capability_key = (
+            owner_user_id,
+            str(getattr(capability, "role_code", "other") or "other"),
+            str(getattr(capability, "normalized_description", "") or ""),
+        )
+        if capability_key in shop_capability_keys:
+            continue
+
+        availability_status = str(
+            getattr(capability, "availability_status", "unspecified") or "unspecified"
+        ).lower()
+        if availability_status not in {"available", "on_request"}:
+            continue
+        available_from = getattr(capability, "available_from", None)
+        available_until = getattr(capability, "available_until", None)
+        if (
+            available_from is not None and _as_aware_utc(available_from) > current_time
+        ) or (
+            available_until is not None and _as_aware_utc(available_until) < current_time
+        ):
+            continue
+
+        capability_tokens = _tokens(
+            getattr(capability, "owner_description", None),
+            getattr(capability, "role_code", None),
+        )
+        overlap = demand_tokens & capability_tokens
+        if not overlap:
+            continue
+
+        coverage_tokens = _tokens(
+            getattr(capability, "locality_name", None),
+            getattr(capability, "region_name", None),
+            getattr(capability, "country_code", None),
+        )
+        scope_type = str(getattr(capability, "coverage_scope_type", "remote") or "remote").lower()
+        area_compatible = not area_tokens or scope_type == "remote" or bool(area_tokens & coverage_tokens)
+        if not area_compatible:
+            continue
+        area_score = 20 if area_tokens and scope_type == "locality" and area_tokens & coverage_tokens else 10 if area_tokens and coverage_tokens else 5 if scope_type == "remote" else 0
+        reason_codes = [
+            REASON_SAME_COMMUNITY,
+            REASON_LIVE_DEMAND,
+            REASON_CAPABILITY_MATCH,
+            REASON_CAPABILITY_AVAILABLE,
+            REASON_CAPABILITY_OWNER_DECLARED,
+        ]
+        if area_tokens:
+            reason_codes.append(REASON_CAPABILITY_AREA_COMPATIBLE)
+        candidate = {
+            "demand_id": int(demand.id),
+            "user_id": owner_user_id,
+            "capability_id": int(capability.id),
+            "shop_id": None,
+            "clan_id": int(demand.clan_id),
+            "availability_status": availability_status,
+            "reason_codes": reason_codes,
+            "ranking_score": len(overlap) * 20 + area_score + (5 if availability_status == "available" else 0),
+            "matched_terms": sorted(overlap),
+            "source": "member_profile",
+        }
+        prior = matches_by_user.get(owner_user_id)
+        if prior is None or int(candidate["ranking_score"]) > int(prior["ranking_score"]):
+            matches_by_user[owner_user_id] = candidate
+
     ordered = sorted(
         matches_by_user.values(),
         key=lambda item: (-int(item["ranking_score"]), int(item["user_id"])),
@@ -514,6 +618,11 @@ def summarize_capability_match_outcome(
             "response_rate": 0.0,
             "buyer_received_non_empty_response": False,
             "useful_response_confirmed": False,
+            "match_status": "no_match",
+            "reply_status": "no_reply",
+            "buyer_outcome": None,
+            "transaction_status": "unknown",
+            "completed_transaction": False,
         }
 
     matched_user_ids: set[int] = set()
@@ -552,16 +661,52 @@ def summarize_capability_match_outcome(
     }
     matched_count = len(matched_user_ids)
     responded_count = len(responder_ids)
+    outcome = None
+    outcome_response_id = None
+    latest_outcome = (
+        db.query(MarketplaceRequestActivity)
+        .filter(
+            MarketplaceRequestActivity.marketplace_request_id == int(demand.id),
+            MarketplaceRequestActivity.actor_user_id == int(demand.user_id),
+            MarketplaceRequestActivity.event_type == "buyer_outcome_recorded",
+        )
+        .order_by(
+            MarketplaceRequestActivity.created_at.desc(),
+            MarketplaceRequestActivity.id.desc(),
+        )
+        .first()
+    )
+    if latest_outcome:
+        try:
+            detail = json.loads(str(latest_outcome.detail or "{}"))
+        except (TypeError, ValueError):
+            detail = {}
+        if detail.get("outcome") in {"helpful", "still_looking"}:
+            outcome = detail["outcome"]
+            outcome_response_id = int(detail["response_id"]) if detail.get("response_id") else None
+    request_status = str(getattr(demand, "status", "open") or "open").lower()
+    transaction_status = {
+        "fulfilled": "completed",
+        "cancelled": "cancelled",
+        "expired": "expired",
+    }.get(request_status, "open")
     return {
         "demand_id": int(demand.id),
         "matched_recipient_count": matched_count,
         "responded_recipient_count": responded_count,
         "response_rate": round(responded_count / matched_count, 4) if matched_count else 0.0,
         "buyer_received_non_empty_response": bool(responded_count),
-        "useful_response_confirmed": False,
+        "useful_response_confirmed": outcome == "helpful",
+        "match_status": "matched" if matched_count else "no_match",
+        "reply_status": "reply_received" if responded_count else "no_reply",
+        "buyer_outcome": outcome,
+        "buyer_outcome_response_id": outcome_response_id,
+        "transaction_status": transaction_status,
+        "completed_transaction": transaction_status == "completed",
         "measurement_note": (
-            "A non-empty private text or voice reply is measured as an actual response. "
-            "GSN does not mark it useful until the buyer confirms usefulness."
+            "A capability notification is a match, a non-empty private text or voice reply is a reply, "
+            "Helpful is buyer-confirmed usefulness, and completed transaction is represented by the existing "
+            "fulfilled request status."
         ),
     }
 

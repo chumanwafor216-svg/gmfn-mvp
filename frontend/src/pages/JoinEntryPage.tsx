@@ -2342,6 +2342,10 @@ export default function JoinEntryPage() {
       const safeSurname = cleanText(nameParts.surname);
       const safePhone = cleanText(phone);
       const safeCountry = cleanText(country);
+      const declaredActivity = [cleanText(workCategory), cleanText(workDetail)]
+        .filter(Boolean)
+        .join(": ")
+        .trim();
 
       if (!safeInviteCode) {
         throw new Error("Invite code is missing from this join link.");
@@ -2374,6 +2378,19 @@ export default function JoinEntryPage() {
           rules_accepted: joinRequiresRulesAcceptance ? rulesAccepted : undefined,
           governance_preset_key_acknowledged: joinRequiresRulesAcceptance
             ? cleanText(inviteGovernanceProfile?.preset_key) || undefined
+            : undefined,
+          commerce_profile: declaredActivity
+            ? {
+                capabilities: [
+                  {
+                    description: declaredActivity,
+                    role_code: "other",
+                    availability_status: "unspecified",
+                    coverage_scope_type: "remote",
+                  },
+                ],
+                recurring_needs: [],
+              }
             : undefined,
         },
         {

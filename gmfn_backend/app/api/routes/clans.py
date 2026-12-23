@@ -55,6 +55,7 @@ from app.db.models import (
     UserSettings,
 )
 from app.db.verification_models import IdentityVerificationCheck
+from app.schemas.member_commerce import MemberCommerceProfilePatch
 from app.api.routes.entry import (
     _find_existing_user_by_identity_profile_checks,
     _identity_profile_payload_for_entry,
@@ -66,6 +67,10 @@ from app.services.invites_service import (
     create_clan_invite,
 )
 from app.services.global_identity_service import ensure_user_gmfn_id
+from app.services.member_commerce_profile_service import (
+    activate_pending_member_commerce_profile,
+    replace_member_commerce_profile,
+)
 from app.services.account_activation_service import (
     authorize_join_activation_grant,
     confirm_assisted_activation_challenge,
@@ -504,6 +509,7 @@ class JoinApplicationIn(BaseModel):
     note: Optional[str] = Field(default=None, max_length=500)
     rules_accepted: Optional[bool] = None
     governance_preset_key_acknowledged: Optional[str] = Field(default=None, max_length=96)
+    commerce_profile: Optional[MemberCommerceProfilePatch] = None
 
     @field_validator(
         "invite_code",
@@ -3789,6 +3795,12 @@ def _approve_join_request(
         refresh=False,
     )
 
+    activate_pending_member_commerce_profile(
+        db,
+        user_id=int(applicant.id),
+        clan_id=int(clan.id),
+    )
+
     db.commit()
     db.refresh(join_request)
     db.refresh(membership)
@@ -5787,6 +5799,16 @@ def create_join_request(
                     and int(current_user.id) == int(existing_request.applicant_user_id)
                 ),
             ),
+        )
+
+    if payload.commerce_profile is not None:
+        replace_member_commerce_profile(
+            db,
+            user=applicant_user,
+            payload=payload.commerce_profile,
+            lifecycle_status="pending",
+            recurring_status="paused",
+            pending_clan_id=int(clan.id),
         )
 
     join_request = ClanJoinRequest(

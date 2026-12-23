@@ -76,6 +76,7 @@ from app.schemas.marketplace_requests import (
     MarketplaceProductEnquiryCreate,
     MarketplacePurchaseIntentionCreate,
     MarketplacePurchaseContinuationOut,
+    MarketplaceRequestBuyerOutcomeCreate,
     MarketplaceRequestCreate,
     MarketplaceRequestOut,
     MarketplaceRequestUpdateStatus,
@@ -1894,6 +1895,54 @@ def get_marketplace_request_capability_match_outcome(
     if not row or int(getattr(row, "user_id", 0) or 0) != int(current_user.id):
         raise HTTPException(status_code=404, detail="Request not found")
     return summarize_capability_match_outcome(db, demand_id=int(row.id))
+
+
+@router.post("/{request_id}/capability-match-outcome", response_model=dict)
+def record_marketplace_request_capability_match_outcome(
+    payload: MarketplaceRequestBuyerOutcomeCreate,
+    request_id: int = Path(..., ge=1),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    row = db.get(MarketplaceRequest, int(request_id))
+    if not row or int(getattr(row, "user_id", 0) or 0) != int(current_user.id):
+        raise HTTPException(status_code=404, detail="Request not found")
+    response_query = (
+        db.query(MarketplaceRequestResponse)
+        .filter(
+            MarketplaceRequestResponse.marketplace_request_id == int(row.id),
+            MarketplaceRequestResponse.recipient_user_id == int(current_user.id),
+            MarketplaceRequestResponse.author_user_id != int(current_user.id),
+        )
+        .order_by(
+            MarketplaceRequestResponse.created_at.desc(),
+            MarketplaceRequestResponse.id.desc(),
+        )
+    )
+    if payload.response_id:
+        response_query = response_query.filter(
+            MarketplaceRequestResponse.id == int(payload.response_id)
+        )
+    response = response_query.first()
+    if not response:
+        raise HTTPException(
+            status_code=409,
+            detail="Record the outcome after a member has replied to this request.",
+        )
+    db.add(
+        MarketplaceRequestActivity(
+            marketplace_request_id=int(row.id),
+            actor_user_id=int(current_user.id),
+            event_type="buyer_outcome_recorded",
+            detail=json.dumps(
+                {"outcome": payload.outcome, "response_id": int(response.id)},
+                separators=(",", ":"),
+            ),
+        )
+    )
+    db.commit()
+    return summarize_capability_match_outcome(db, demand_id=int(row.id))
+
 
 @router.post(
     "/{request_id}/supply-matches/{product_id}/purchase-intention",

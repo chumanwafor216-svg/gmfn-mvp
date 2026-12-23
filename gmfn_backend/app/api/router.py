@@ -121,6 +121,7 @@ from app.api.routes.support_cases import router as support_cases_router
 from app.api.routes.web_push import router as web_push_router
 from app.api.routes.identity_risk import router as identity_risk_router
 from app.api.routes.settings import router as settings_router
+from app.api.routes.member_commerce_profile import router as member_commerce_profile_router
 
 # =========================
 # Revenue / Earnings / Status
@@ -248,6 +249,7 @@ api_router.include_router(support_cases_router)
 api_router.include_router(web_push_router)
 api_router.include_router(identity_risk_router)
 api_router.include_router(settings_router)
+api_router.include_router(member_commerce_profile_router)
 
 # REVENUE / EARNINGS / STATUS
 api_router.include_router(revenue_allocation_router)

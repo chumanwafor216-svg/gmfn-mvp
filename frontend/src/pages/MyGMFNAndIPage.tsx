@@ -4,6 +4,7 @@ import NextActionGuide, {
   type NextActionGuideItem,
 } from "../components/NextActionGuide";
 import GsnInstallPrompt from "../components/GsnInstallPrompt";
+import MemberCommerceProfileCard from "../components/MemberCommerceProfileCard";
 import MyPipelineCreditsSection from "../components/MyPipelineCreditsSection";
 import PageTopNav from "../components/PageTopNav";
 import {
@@ -55,6 +56,7 @@ type SettingsState = {
   unreadFirst: boolean;
   openActionsDirectly: boolean;
   whatsappAlertsEnabled: boolean;
+  demandOpportunityAlertsEnabled: boolean;
   tonePreset: "balanced-default" | "cooperative-warm" | "enterprise-green";
   preferredCurrency: string;
 };
@@ -232,6 +234,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   unreadFirst: true,
   openActionsDirectly: true,
   whatsappAlertsEnabled: false,
+  demandOpportunityAlertsEnabled: false,
   tonePreset: "balanced-default",
   preferredCurrency: "NGN",
 };
@@ -1507,6 +1510,11 @@ function normalizeSettings(raw: any): SettingsState {
     ),
     whatsappAlertsEnabled: Boolean(
       raw?.whatsappAlertsEnabled ?? raw?.whatsapp_alerts_enabled ?? false
+    ),
+    demandOpportunityAlertsEnabled: Boolean(
+      raw?.demandOpportunityAlertsEnabled ??
+        raw?.demand_opportunity_alerts_enabled ??
+        false
     ),
     tonePreset:
       tone === "cooperative-warm" || tone === "enterprise-green"
@@ -2819,6 +2827,7 @@ export default function MyGMFNAndIPage() {
         openActionsDirectly: settings.openActionsDirectly,
         open_actions_directly: settings.openActionsDirectly,
         whatsappAlertsEnabled: settings.whatsappAlertsEnabled,
+        demandOpportunityAlertsEnabled: settings.demandOpportunityAlertsEnabled,
         tonePreset: settings.tonePreset,
         tone_preset: settings.tonePreset,
       };
@@ -5214,6 +5223,19 @@ export default function MyGMFNAndIPage() {
                 </div>
 
                 <div style={innerCard()}>
+                  <div style={sectionLabel()}>Member capabilities and recurring needs</div>
+                  <div style={{ marginTop: 8, ...helperText() }}>
+                    Tell GSN what you can offer and what you regularly need. A shop is not required, and recurring needs do not create a DemandBox request until you choose to seek suppliers.
+                  </div>
+                  <div style={{ marginTop: 14 }}>
+                    <MemberCommerceProfileCard
+                      clanId={selectedClanId || undefined}
+                      compact={isCompact}
+                    />
+                  </div>
+                </div>
+
+                <div style={innerCard()}>
                   <div style={sectionLabel()}>Notification reading mode</div>
 
                   {!isCompact ? (
@@ -5289,6 +5311,23 @@ export default function MyGMFNAndIPage() {
                         {isCompact
                           ? "WhatsApp GSN alerts"
                           : "Send a WhatsApp alert if an important DemandBox or accepted General Chat notification is still unread after a short delay. Requires a verified phone number."}
+                      </span>
+                    </label>
+                    <label style={checkboxRow()}>
+                      <input
+                        type="checkbox"
+                        checked={settings.demandOpportunityAlertsEnabled}
+                        onChange={(e) =>
+                          setSettings((prev) => ({
+                            ...prev,
+                            demandOpportunityAlertsEnabled: e.target.checked,
+                          }))
+                        }
+                      />
+                      <span data-my-gsn-demand-opportunity-alerts-label={isCompact ? "compact" : "full"}>
+                        {isCompact
+                          ? "Notify me about work I offer"
+                          : "Notify me when someone needs what I offer. This is separate from being available to work."}
                       </span>
                     </label>
                   </div>
