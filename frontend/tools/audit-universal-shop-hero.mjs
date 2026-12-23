@@ -22,6 +22,10 @@ const source = Object.fromEntries(
 const findings = [];
 for (const { assetPath, minimumBytes } of [
   {
+    assetPath: "public/branding/gsn-blessed-satch-marketplace-billboard.webp",
+    minimumBytes: 200_000,
+  },
+  {
     assetPath: "public/branding/gsn-shop-entrance-approved.mp4",
     minimumBytes: 1_200_000,
   },
@@ -60,6 +64,12 @@ if (shopImageIndex < 0 || fallbackIndex < shopImageIndex || !source.selector.inc
       "Public shops must use the saved owner shop image when it is available, then fall back to the shared neutral GSN billboard.",
   });
 }
+
+requireText(
+  "selector",
+  "gsn-blessed-satch-marketplace-billboard.webp",
+  "Blessed Satch Marketplace must resolve to its approved merchant billboard artwork."
+);
 
 for (const forbidden of ["Spotlight", "spotlight", "ShopDiary", "shopDiary", "TrustSlip", "trustSlip"]) {
   forbidText("selector", forbidden, `Universal Shop Hero selector must not depend on ${forbidden}.`);

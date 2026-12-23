@@ -53,6 +53,17 @@ const selectedBusinessHero = selectShopHeroSource({
 assert(selectedBusinessHero.kind === "shop", "the saved customer shop image must lead the public shop hero");
 assert(selectedBusinessHero.imageUrl === "/uploads/shop.jpg", "the saved shop URL must remain the public hero source");
 
+const selectedBlessedSatchHero = selectShopHeroSource({
+  shopName: "Blessed Satch family Marketplace",
+  shopImageUrl: "/uploads/older-shop-photo.jpg",
+  products: candidates,
+});
+assert(selectedBlessedSatchHero.kind === "shop", "the approved Blessed Satch artwork must use the shop hero path");
+assert(
+  selectedBlessedSatchHero.imageUrl === "/branding/gsn-blessed-satch-marketplace-billboard.webp",
+  "the Blessed Satch marketplace must use its approved cinematic billboard artwork"
+);
+
 const selectedShop = selectShopHeroSource({
   shopName: "Ada Shop",
   shopImageUrl: "/uploads/shop.jpg",
