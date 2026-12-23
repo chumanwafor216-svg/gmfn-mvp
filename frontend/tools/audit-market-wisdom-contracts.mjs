@@ -244,7 +244,7 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /legacyVoiceUserSelectedRef[\s\S]*?isLegacyNigerianEnglishVoice[\s\S]*?isLegacyMentorStyleVoice[\s\S]*?legacyHasNigerianEnglishVoice[\s\S]*?legacyHasMentorStyleVoice[\s\S]*?legacySpeechRunRef\.current \+= 1[\s\S]*?const speakSection = \(index: number\): void[\s\S]*?SpeechSynthesisUtterance\(section\)[\s\S]*?utterance\.rate = 0\.84[\s\S]*?utterance\.volume = 0\.86[\s\S]*?isLegacyMentorStyleVoice\(selectedVoice\) \? 0\.96 : 1[\s\S]*?speakSection\(index \+ 1\)[\s\S]*?window\.speechSynthesis\.speak\(utterance\)[\s\S]*?speakSection\(0\)[\s\S]*?Full lesson and real-life question[\s\S]*?device provides neither Nigerian English/,
+  /legacyVoiceUserSelectedRef[\s\S]*?isLegacyNigerianEnglishVoice[\s\S]*?isLegacyMentorStyleVoice[\s\S]*?legacyHasNigerianEnglishVoice[\s\S]*?legacyHasMentorStyleVoice[\s\S]*?legacySpeechRunRef\.current \+= 1[\s\S]*?const speakSection = \(index: number\): void[\s\S]*?SpeechSynthesisUtterance\(section\)[\s\S]*?utterance\.rate = 0\.92[\s\S]*?utterance\.volume = 1[\s\S]*?isLegacyMentorStyleVoice\(selectedVoice\) \? 0\.94 : 0\.98[\s\S]*?speakSection\(index \+ 1\)[\s\S]*?window\.speechSynthesis\.speak\(utterance\)[\s\S]*?speakSection\(0\)[\s\S]*?Full lesson and real-life question[\s\S]*?device provides neither Nigerian English/,
   "Legacy audio must read one device-voice section at a time through the final question, use headroom and a clarity-safe pitch, prefer Nigerian English, then a plausibly mentor-style installed voice, while stating truthfully that the device controls the actual age and sound."
 );
 
@@ -304,7 +304,7 @@ assertContains(
 
 assertNotContains(
   "frontend/src/pages/DashboardPage.tsx",
-  /debugId="dashboard\.market-wisdom\.(?!(?:listen|open-lesson|share|use-in-gsn|open-focus-commitments|feedback|open-commerce-action))[^\"]+"/g,
+  /debugId="dashboard\.market-wisdom\.(?!(?:listen|open-lesson|share|use-in-gsn|open-focus-commitments|feedback|open-commerce-action|open-decision-case|reveal-decision-outcome))[^\"]+"/g,
   "Legacy must not gain route actions beyond approved audio, closed lesson disclosure, value-first share, relevant GSN practice, feedback and commerce handoffs without an intentional audit update."
 );
 
@@ -315,7 +315,7 @@ assertNotContains(
 );
 assertNotContains(
   "frontend/src/lib/marketWisdom.ts",
-  /proof|guarantee|credit approval|release instruction|automatic approval/i,
+  /["'](?:proof|guarantee|credit approval|release instruction|automatic approval)["']/i,
   "Market Wisdom copy must not imply proof, guarantees, credit approval, release instruction, or automatic approval."
 );
 

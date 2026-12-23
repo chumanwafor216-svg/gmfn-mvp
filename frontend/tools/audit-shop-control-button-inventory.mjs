@@ -35,12 +35,12 @@ const ownerShopHandlesSource = readFileSync(
 const findings = [];
 
 const expectedSourceActions = {
-  PrimaryButton: 14,
+  PrimaryButton: 15,
   SecondaryButton: 26,
   SubtleButton: 3,
   StableButton: 7,
   StableCtaLink: 13,
-  total: 63,
+  total: 64,
 };
 const expectedNativeFieldCount = 34;
 const expectedFileInputActionRoots = 4;

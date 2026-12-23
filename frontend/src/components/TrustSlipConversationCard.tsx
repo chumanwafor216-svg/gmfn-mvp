@@ -1,5 +1,6 @@
 import type { TrustSlipConversationMessage } from "../lib/trustSlipConversationMessage";
 import GSNBrandMark from "./GSNBrandMark";
+import OriginLink from "./OriginLink";
 import { TrustPaperIcon, TrustPaperWatermark } from "./TrustPaperMarks";
 
 export default function TrustSlipConversationCard({
@@ -58,8 +59,9 @@ export default function TrustSlipConversationCard({
       >
         <span style={{ display: "block", color: "#526579", fontSize: 9.5, fontWeight: 900, marginBottom: 2 }}>TrustSlip reference</span>{share.code}
       </div>
-      <a
-        href={share.url}
+      <OriginLink
+        to={share.url}
+        data-cta-id="conversation.trust-slip.open"
         target="_blank"
         rel="noreferrer"
         style={{
@@ -79,7 +81,7 @@ export default function TrustSlipConversationCard({
         }}
       >
         Open public TrustSlip
-      </a>
+      </OriginLink>
       <div style={{ position: "relative", zIndex: 1, color: "#526579", fontSize: 9.5, lineHeight: 1.35 }}>
         Public view only. Private conversation, bank details, and protected transaction records remain excluded.
       </div>

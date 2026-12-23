@@ -149,7 +149,7 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
 
     assert current_revision == "20261221_storage_retention_leases"
     assert expected_head == "20261222_vault_preview_hosting"
-    assert workflow_current_revision == current_revision
+    assert workflow_current_revision == "20261222_vault_video_refund_contract"
     assert workflow_expected_head == expected_head
     assert vault_parent == "20261215_product_media_gallery"
     assert appreciation_revision == "20261217_digital_appreciation"

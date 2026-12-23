@@ -1482,8 +1482,9 @@ export default function ShopAccessPage() {
                       >
                         Your full production video is ready. The secure download
                         link expires after a short time.
-                        <a
-                          href={deliveryUrl}
+                        <StableCtaLink
+                          to={deliveryUrl}
+                          debugId={`shop-access.product.${productId || index}.download-full-video`}
                           target="_blank"
                           rel="noreferrer"
                           style={{
@@ -1494,7 +1495,7 @@ export default function ShopAccessPage() {
                           }}
                         >
                           Download full video
-                        </a>
+                        </StableCtaLink>
                       </div>
                     ) : null}
 

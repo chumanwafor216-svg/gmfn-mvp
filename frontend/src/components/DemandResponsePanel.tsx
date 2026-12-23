@@ -77,6 +77,7 @@ import {
   StableDisclosureSummary,
   SubtleButton,
 } from "./StableButton";
+import OriginLink from "./OriginLink";
 import VoiceNoteRecorder from "./VoiceNoteRecorder";
 
 const SELLER_QUICK_REPLIES = [
@@ -3125,9 +3126,10 @@ export default function DemandResponsePanel({
                         }}
                       >
                         {MESSAGE_REACTION_QUICK_OPTIONS.map((emoji) => (
-                          <button
+                          <SubtleButton
                             key={emoji}
                             type="button"
+                            debugId={`demand-box.response.${messageId}.reaction.${emoji}`}
                             aria-label={`React ${emoji}`}
                             data-gsn-message-reaction={emoji}
                             onClick={() => void setMessageReaction(messageId, emoji)}
@@ -3144,11 +3146,12 @@ export default function DemandResponsePanel({
                             }}
                           >
                             {emoji}
-                          </button>
+                          </SubtleButton>
                         ))}
                         <div style={{ position: "relative" }}>
-                          <button
+                          <SubtleButton
                             type="button"
+                            debugId={`demand-box.response.${messageId}.reaction-picker-toggle`}
                             aria-label="Choose another reaction"
                             aria-expanded={reactionPickerMessageId === messageId}
                             onClick={() => setReactionPickerMessageId((current) => current === messageId ? null : messageId)}
@@ -3165,7 +3168,7 @@ export default function DemandResponsePanel({
                             }}
                           >
                             +
-                          </button>
+                          </SubtleButton>
                           <EmojiPicker
                             open={reactionPickerMessageId === messageId}
                             onClose={() => setReactionPickerMessageId(null)}
@@ -3174,8 +3177,9 @@ export default function DemandResponsePanel({
                           />
                         </div>
                         {myReaction ? (
-                          <button
+                          <SubtleButton
                             type="button"
+                            debugId={`demand-box.response.${messageId}.reaction-remove`}
                             aria-label="Remove my reaction"
                             onClick={() => void removeMessageReaction(messageId)}
                             disabled={reactionBusyMessageId !== null}
@@ -3192,7 +3196,7 @@ export default function DemandResponsePanel({
                             }}
                           >
                             Remove
-                          </button>
+                          </SubtleButton>
                         ) : null}
                         {reactionBusyMessageId === messageId ? (
                           <span role="status" style={{ color: "#536A81", fontSize: 10, fontWeight: 850 }}>
@@ -3352,9 +3356,10 @@ export default function DemandResponsePanel({
                         style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center" }}
                       >
                         {row.reactions.map((reaction) => (
-                          <button
+                          <SubtleButton
                             key={reaction.emoji}
                             type="button"
+                            debugId={`demand-box.response.${messageId}.reaction-summary.${reaction.emoji}`}
                             aria-label={`${reaction.emoji} reaction, ${reaction.count}`}
                             onClick={() => void setMessageReaction(messageId, reaction.emoji)}
                             disabled={reactionBusyMessageId !== null}
@@ -3373,7 +3378,7 @@ export default function DemandResponsePanel({
                             }}
                           >
                             {reaction.emoji} {reaction.count}
-                          </button>
+                          </SubtleButton>
                         ))}
                       </div>
                     ) : null}
@@ -3653,18 +3658,18 @@ export default function DemandResponsePanel({
                   gap: 6,
                 }}
               >
-                <button type="button" onClick={() => openAttachmentPicker("photos")} aria-label="Photos" style={attachmentTileStyle("#EEF7FF", "#0B73D1", "#0B73D1")}><GsnLegacyIcon name="image" size={24} decorative />Photos</button>
-                <button type="button" onClick={() => openAttachmentPicker("camera")} aria-label="Camera" style={attachmentTileStyle("#F3F6FA", "#28384D", "#17263D")}><GsnLegacyIcon name="image" size={24} decorative />Camera</button>
-                <button type="button" onClick={() => openAttachmentPicker("media")} aria-label="Media" style={attachmentTileStyle("#F4EEFF", "#7042C9", "#4B238C")}><GsnLegacyIcon name="video" size={24} decorative />Media</button>
+                <SecondaryButton type="button" debugId="demand-box.attachments.photos" onClick={() => openAttachmentPicker("photos")} aria-label="Photos" style={attachmentTileStyle("#EEF7FF", "#0B73D1", "#0B73D1")}><GsnLegacyIcon name="image" size={24} decorative />Photos</SecondaryButton>
+                <SecondaryButton type="button" debugId="demand-box.attachments.camera" onClick={() => openAttachmentPicker("camera")} aria-label="Camera" style={attachmentTileStyle("#F3F6FA", "#28384D", "#17263D")}><GsnLegacyIcon name="image" size={24} decorative />Camera</SecondaryButton>
+                <SecondaryButton type="button" debugId="demand-box.attachments.media" onClick={() => openAttachmentPicker("media")} aria-label="Media" style={attachmentTileStyle("#F4EEFF", "#7042C9", "#4B238C")}><GsnLegacyIcon name="video" size={24} decorative />Media</SecondaryButton>
                 {String(import.meta.env.VITE_RECORDED_PRODUCT_INSPECTION_ENABLED || "").trim().toLowerCase() === "true" ? (
-                  <button type="button" onClick={() => setVideoEvidenceOpen((current) => !current)} aria-label="Video Evidence" aria-expanded={videoEvidenceOpen} data-gsn-demand-attachment-tool="video-evidence" style={attachmentTileStyle("#FFF7E6", "#9A6A00", "#6B4800")}><GsnLegacyIcon name="video" size={24} decorative />{videoEvidenceOpen ? "Hide Video Evidence" : "Video Evidence"}</button>
+                  <SecondaryButton type="button" debugId="demand-box.attachments.video-evidence" onClick={() => setVideoEvidenceOpen((current) => !current)} aria-label="Video Evidence" aria-expanded={videoEvidenceOpen} data-gsn-demand-attachment-tool="video-evidence" style={attachmentTileStyle("#FFF7E6", "#9A6A00", "#6B4800")}><GsnLegacyIcon name="video" size={24} decorative />{videoEvidenceOpen ? "Hide Video Evidence" : "Video Evidence"}</SecondaryButton>
                 ) : null}
-                <button type="button" onClick={() => openAttachmentPicker("documents")} aria-label="Documents" style={attachmentTileStyle("#F4F8FE", "#0B73D1", "#17263D")}><GsnLegacyIcon name="document" size={24} decorative />Documents</button>
-                <button type="button" onClick={openAttachmentLink} aria-label="Links" style={attachmentTileStyle("#EEF7FF", "#0B73D1", "#07558D")}><GsnLegacyIcon name="globe" size={24} decorative />Links</button>
-                <button type="button" onClick={() => void openIdentityCardAction()} aria-label="GSN ID card" style={attachmentTileStyle("#F2F0FF", "#6650C8", "#432E9A")}><GsnLegacyIcon name="identity-card" size={24} decorative />GSN ID card</button>
-                <button type="button" onClick={() => void shareLocationInConversation()} disabled={locationBusy} aria-label="Location" style={attachmentTileStyle("#EEF7FF", "#2A9BD6", "#07558D", locationBusy)}><GsnLegacyIcon name="navigation" size={24} decorative />{locationBusy ? "Preparing..." : "Location"}</button>
-                <button type="button" onClick={openBankDetailsAction} aria-label="Bank details" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="bank" size={24} decorative />Bank details</button>
-                <button type="button" onClick={openAgreementAction} aria-label="Invoice & Agreement" style={attachmentTileStyle("#F6EEFF", "#7F53C2", "#4B238C")}><GsnLegacyIcon name="certificate" size={24} decorative />Invoice &amp; Agreement</button>
+                <SecondaryButton type="button" debugId="demand-box.attachments.documents" onClick={() => openAttachmentPicker("documents")} aria-label="Documents" style={attachmentTileStyle("#F4F8FE", "#0B73D1", "#17263D")}><GsnLegacyIcon name="document" size={24} decorative />Documents</SecondaryButton>
+                <SecondaryButton type="button" debugId="demand-box.attachments.links" onClick={openAttachmentLink} aria-label="Links" style={attachmentTileStyle("#EEF7FF", "#0B73D1", "#07558D")}><GsnLegacyIcon name="globe" size={24} decorative />Links</SecondaryButton>
+                <SecondaryButton type="button" debugId="demand-box.attachments.identity-card" onClick={() => void openIdentityCardAction()} aria-label="GSN ID card" style={attachmentTileStyle("#F2F0FF", "#6650C8", "#432E9A")}><GsnLegacyIcon name="identity-card" size={24} decorative />GSN ID card</SecondaryButton>
+                <SecondaryButton type="button" debugId="demand-box.attachments.location" onClick={() => void shareLocationInConversation()} disabled={locationBusy} aria-label="Location" style={attachmentTileStyle("#EEF7FF", "#2A9BD6", "#07558D", locationBusy)}><GsnLegacyIcon name="navigation" size={24} decorative />{locationBusy ? "Preparing..." : "Location"}</SecondaryButton>
+                <SecondaryButton type="button" debugId="demand-box.attachments.bank-details" onClick={openBankDetailsAction} aria-label="Bank details" style={attachmentTileStyle("#FFFDF4", "#B98A1F", "#5D4310")}><GsnLegacyIcon name="bank" size={24} decorative />Bank details</SecondaryButton>
+                <SecondaryButton type="button" debugId="demand-box.attachments.agreement" onClick={openAgreementAction} aria-label="Invoice & Agreement" style={attachmentTileStyle("#F6EEFF", "#7F53C2", "#4B238C")}><GsnLegacyIcon name="certificate" size={24} decorative />Invoice &amp; Agreement</SecondaryButton>
                 {videoEvidenceOpen && String(import.meta.env.VITE_RECORDED_PRODUCT_INSPECTION_ENABLED || "").trim().toLowerCase() === "true" ? (
                   <div style={{ gridColumn: "1 / -1" }}>
                   <RecordedProductInspectionPanel
@@ -3677,7 +3682,7 @@ export default function DemandResponsePanel({
                   />
                   </div>
                 ) : null}
-                <button type="button" onClick={() => void prepareTrustSlipShare()} disabled={trustSlipBusy} aria-label="TrustSlip" style={{ ...attachmentTileStyle("#F1FFF4", "#4DA467", "#17663D"), gridColumn: "span 2" }}>{trustSlipBusy ? <span>Preparing...</span> : <><GsnLegacyIcon name="shield" size={24} decorative /><span>TrustSlip</span></>}</button>
+                <SecondaryButton type="button" debugId="demand-box.attachments.trust-slip" onClick={() => void prepareTrustSlipShare()} disabled={trustSlipBusy} aria-label="TrustSlip" style={{ ...attachmentTileStyle("#F1FFF4", "#4DA467", "#17663D"), gridColumn: "span 2" }}>{trustSlipBusy ? <span>Preparing...</span> : <><GsnLegacyIcon name="shield" size={24} decorative /><span>TrustSlip</span></>}</SecondaryButton>
               </div>
               : null}
               {!bankDetailsAttachmentOpen && attachmentTool === "none" ? <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Choose an option. Invoice & Agreement and bank details stay inside the protected business record. GSN does not hold money or mark payment as complete.</div> : null}
@@ -3685,7 +3690,7 @@ export default function DemandResponsePanel({
                 <div data-gsn-demand-trustslip-preview="true" style={{ display: "grid", gap: 7, padding: 9, borderRadius: 12, border: "1px solid #B9D8C5", background: "#F4FBF6", color: "#17324A", fontSize: 11, lineHeight: 1.4 }}>
                   <strong>Authorised TrustSlip preview</strong>
                   <span>Code: {trustSlipPreview.code}</span>
-                  <a href={trustSlipPreview.url} target="_blank" rel="noreferrer" style={{ color: "#0B4FA8", overflowWrap: "anywhere" }}>Open authorised public verification</a>
+                  <OriginLink to={trustSlipPreview.url} data-cta-id="demand-box.trust-slip.open-verification" target="_blank" rel="noreferrer" style={{ color: "#0B4FA8", overflowWrap: "anywhere" }}>Open authorised public verification</OriginLink>
                   <PrimaryButton type="button" onClick={() => void shareTrustSlipInConversation()} busy={sending} busyLabel="Sharing" stableHeight={38} style={{ borderRadius: 10, fontSize: 11 }}>Share in conversation</PrimaryButton>
                 </div>
               ) : null}

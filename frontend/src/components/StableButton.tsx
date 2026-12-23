@@ -18,6 +18,7 @@ type StableActionProps = {
   debugId?: string;
   style?: React.CSSProperties;
   className?: string;
+  buttonRef?: React.Ref<HTMLButtonElement>;
 };
 
 type StableButtonProps = StableActionProps &
@@ -154,6 +155,7 @@ export function StableButton({
   debugId,
   style,
   className,
+  buttonRef,
   onClick,
   onClickCapture,
   onPointerDown,
@@ -246,6 +248,7 @@ export function StableButton({
   return (
     <button
       {...rest}
+      ref={buttonRef}
       type={type}
       data-gmfn-action-root="true"
       data-cta-id={resolvedDebugId}

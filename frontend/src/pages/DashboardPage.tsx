@@ -12089,6 +12089,7 @@ export default function DashboardPage() {
                         <StableButton
                           key={choiceId}
                           type="button"
+                          debugId={`dashboard.market-wisdom.decision-choice.${choiceId}`}
                           aria-pressed={selected}
                           onClick={() => setMarketWisdomCaseChoice(choiceId)}
                           onPointerDown={consumeDashboardPointerEvent}
@@ -12114,6 +12115,7 @@ export default function DashboardPage() {
                   </div>
                   <StableButton
                     type="button"
+                    debugId="dashboard.market-wisdom.reveal-decision-outcome"
                     aria-expanded={marketWisdomCaseRevealed}
                     onClick={() => setMarketWisdomCaseRevealed((current) => !current)}
                     onPointerDown={consumeDashboardPointerEvent}

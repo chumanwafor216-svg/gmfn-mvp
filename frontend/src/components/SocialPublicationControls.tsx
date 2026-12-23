@@ -309,7 +309,7 @@ export default function SocialPublicationControls({
                 <input type="checkbox" checked={selectedConnectionIds.includes(connection.id)} onChange={() => setSelectedConnectionIds((current) => current.includes(connection.id) ? current.filter((id) => id !== connection.id) : [...current, connection.id])} disabled={busy || connection.status !== "connected"} />
                 <span>{providerLabel(connection.provider)}: {connection.destination_name || "Connected destination"}</span>
               </label>
-              <button type="button" onClick={() => void disconnectSocialPublicationConnection(connection.id).then(refresh)} disabled={busy} style={{ border: 0, background: "transparent", color: "#8D3B32", fontWeight: 800, cursor: "pointer" }}>Disconnect</button>
+            <SecondaryButton type="button" debugId={`shop-assets.social.disconnect.${connection.id}`} onClick={() => void disconnectSocialPublicationConnection(connection.id).then(refresh)} disabled={busy} style={{ border: 0, background: "transparent", color: "#8D3B32", fontWeight: 800, cursor: "pointer" }}>Disconnect</SecondaryButton>
             </div>
           ))}
         </div>

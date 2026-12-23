@@ -165,7 +165,7 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
             {kind === "link" ? (
               <input value={resourceUrl} onChange={(event) => setResourceUrl(event.target.value)} placeholder="https://..." type="url" required style={{ padding: 10, borderRadius: 10, border: "1px solid #CBD5E1" }} />
             ) : (
-              <input type="file" required={!file} onChange={(event) => setFile(event.target.files?.[0] || null)} />
+            <input type="file" required={!file} data-gmfn-action-root="true" data-cta-id="vault-owner.resource.file" onChange={(event) => setFile(event.target.files?.[0] || null)} />
             )}
             <StableButton kind="primary" type="submit" stableHeight={44} busy={busy === "resource"} disabled={disabled} debugId="vault-control.context.publish-resource">
               Publish material
@@ -181,8 +181,8 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
               <option value="microsoft_teams">Microsoft Teams link</option>
             </select>
             <input value={meetingUrl} onChange={(event) => setMeetingUrl(event.target.value)} placeholder="HTTPS Zoom, Teams or meeting link" type="url" required style={{ padding: 10, borderRadius: 10, border: "1px solid #CBD5E1" }} />
-            <label style={{ color: "#51657A", fontSize: 12, fontWeight: 800 }}>Live poster image (optional)<input type="file" accept="image/*" onChange={(event) => setMeetingPosterFile(event.target.files?.[0] || null)} style={{ display: "block", marginTop: 5 }} /></label>
-            <label style={{ color: "#51657A", fontSize: 12, fontWeight: 800 }}>Short live teaser video (optional)<input type="file" accept="video/*" onChange={(event) => setMeetingTeaserFile(event.target.files?.[0] || null)} style={{ display: "block", marginTop: 5 }} /></label>
+          <label style={{ color: "#51657A", fontSize: 12, fontWeight: 800 }}>Live poster image (optional)<input type="file" accept="image/*" data-gmfn-action-root="true" data-cta-id="vault-owner.meeting.poster" onChange={(event) => setMeetingPosterFile(event.target.files?.[0] || null)} style={{ display: "block", marginTop: 5 }} /></label>
+          <label style={{ color: "#51657A", fontSize: 12, fontWeight: 800 }}>Short live teaser video (optional)<input type="file" accept="video/*" data-gmfn-action-root="true" data-cta-id="vault-owner.meeting.teaser" onChange={(event) => setMeetingTeaserFile(event.target.files?.[0] || null)} style={{ display: "block", marginTop: 5 }} /></label>
             <StableButton kind="secondary" type="submit" stableHeight={44} busy={busy === "meeting"} disabled={disabled} debugId="vault-control.context.arrange-meeting">
               Arrange teaching session
             </StableButton>
@@ -275,8 +275,8 @@ export default function VaultOwnerContextPanel({ token, shopId, blockId, disable
               <option value="microsoft_teams">Microsoft Teams link</option>
             </select>
             <input value={meetingUrl} onChange={(event) => setMeetingUrl(event.target.value)} placeholder="HTTPS Zoom, Teams or meeting link" type="url" required style={{ padding: 10, borderRadius: 10, border: "1px solid #CBD5E1" }} />
-            <label style={{ color: "#51657A", fontSize: 12, fontWeight: 800 }}>Live poster image (optional)<input type="file" accept="image/*" onChange={(event) => setMeetingPosterFile(event.target.files?.[0] || null)} style={{ display: "block", marginTop: 5 }} /></label>
-            <label style={{ color: "#51657A", fontSize: 12, fontWeight: 800 }}>Short live teaser video (optional)<input type="file" accept="video/*" onChange={(event) => setMeetingTeaserFile(event.target.files?.[0] || null)} style={{ display: "block", marginTop: 5 }} /></label>
+          <label style={{ color: "#51657A", fontSize: 12, fontWeight: 800 }}>Live poster image (optional)<input type="file" accept="image/*" data-gmfn-action-root="true" data-cta-id="vault-owner.meeting.poster.edit" onChange={(event) => setMeetingPosterFile(event.target.files?.[0] || null)} style={{ display: "block", marginTop: 5 }} /></label>
+          <label style={{ color: "#51657A", fontSize: 12, fontWeight: 800 }}>Short live teaser video (optional)<input type="file" accept="video/*" data-gmfn-action-root="true" data-cta-id="vault-owner.meeting.teaser.edit" onChange={(event) => setMeetingTeaserFile(event.target.files?.[0] || null)} style={{ display: "block", marginTop: 5 }} /></label>
             <StableButton kind="secondary" type="submit" stableHeight={44} busy={busy === "meeting"} disabled={disabled} debugId="vault-control.context.arrange-meeting-draft">
               Save teaching draft
             </StableButton>
