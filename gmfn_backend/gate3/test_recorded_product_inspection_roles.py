@@ -30,6 +30,7 @@ PARENT_TABLES = (
     "marketplace_shops",
     "protected_trade_records",
     "users",
+    "clans",
 )
 OWNER_CONTROLLED_EXISTING_TABLES = (
     "marketplace_public_discovery_enquiries",

@@ -538,17 +538,32 @@ def prepare_vault_logical_container() -> None:
             connection.execute(
                 sa.text(
                     """
+                    WITH candidates AS (
+                        SELECT
+                            container.shop_id,
+                            container.id AS container_id,
+                            ROW_NUMBER() OVER (ORDER BY container.id) AS row_number
+                        FROM public.vault_containers container
+                        WHERE NOT EXISTS (
+                            SELECT 1
+                            FROM public.vault_blocks existing
+                            WHERE existing.shop_id = container.shop_id
+                              AND existing.slot_number = 6
+                        )
+                    ), current_max AS (
+                        SELECT COALESCE(MAX(id), 0) AS max_id
+                        FROM public.vault_blocks
+                    )
                     INSERT INTO public.vault_blocks (
-                        shop_id, container_id, slot_number, state
+                        id, shop_id, container_id, slot_number, state
                     )
-                    SELECT container.shop_id, container.id, 6, 'inactive'
-                    FROM public.vault_containers container
-                    WHERE NOT EXISTS (
-                        SELECT 1
-                        FROM public.vault_blocks existing
-                        WHERE existing.shop_id = container.shop_id
-                          AND existing.slot_number = 6
-                    )
+                    SELECT current_max.max_id + candidates.row_number,
+                           candidates.shop_id,
+                           candidates.container_id,
+                           6,
+                           'inactive'
+                    FROM candidates
+                    CROSS JOIN current_max
                     """
                 )
             )
