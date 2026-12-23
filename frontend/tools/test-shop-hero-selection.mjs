@@ -50,8 +50,8 @@ const selectedBusinessHero = selectShopHeroSource({
   shopImageUrl: "/uploads/shop.jpg",
   products: candidates,
 });
-assert(selectedBusinessHero.kind === "fallback", "the shared GSN billboard must lead every public shop");
-assert(selectedBusinessHero.imageUrl === "", "the shared billboard must not expose owner media as its source URL");
+assert(selectedBusinessHero.kind === "shop", "the saved customer shop image must lead the public shop hero");
+assert(selectedBusinessHero.imageUrl === "/uploads/shop.jpg", "the saved shop URL must remain the public hero source");
 
 const selectedShop = selectShopHeroSource({
   shopName: "Ada Shop",
@@ -62,8 +62,8 @@ const selectedShop = selectShopHeroSource({
     "/uploads/product-2.jpg": true,
   },
 });
-assert(selectedShop.kind === "fallback", "owner media must remain supporting media rather than replacing the billboard");
-assert(selectedShop.imageUrl === "", "owner media must not become the public billboard source");
+assert(selectedShop.kind === "shop", "a usable saved shop image must replace the generic fallback");
+assert(selectedShop.imageUrl === "/uploads/shop.jpg", "the usable saved shop URL must be selected");
 
 const safeProduct = selectShopHeroSource({
   products: [
@@ -74,7 +74,7 @@ const safeProduct = selectShopHeroSource({
     { ...candidates[0], id: 34, publicBlockNumber: 5 },
   ],
 });
-assert(safeProduct.kind === "fallback", "private, draft, inactive, and missing media must never replace the shared billboard");
+assert(safeProduct.kind === "fallback", "private, draft, inactive, and missing media must never replace the saved shop image or fallback");
 
 const fallback = selectShopHeroSource({
   shopName: "Ada Shop",

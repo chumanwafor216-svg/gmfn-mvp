@@ -52,11 +52,12 @@ function forbidText(fileKey, text, message) {
 }
 
 const fallbackIndex = source.selector.lastIndexOf('kind: "fallback"');
-if (fallbackIndex < 0 || !source.selector.includes('kind: "fallback"')) {
+const shopImageIndex = source.selector.indexOf("const selectedShopImage");
+if (shopImageIndex < 0 || fallbackIndex < shopImageIndex || !source.selector.includes('kind: "shop"')) {
   findings.push({
     file: files.selector,
     message:
-      "Public shops must use the shared neutral GSN billboard instead of owner or product media.",
+      "Public shops must use the saved owner shop image when it is available, then fall back to the shared neutral GSN billboard.",
   });
 }
 
@@ -132,6 +133,6 @@ if (findings.length) {
 }
 
 console.log("Universal Shop Hero audit passed.");
-console.log("Supporting owner and product images remain stored separately; the public hero uses the shared GSN billboard.");
+console.log("Public hero order: saved customer shop image -> shared GSN entrance fallback.");
 console.log("Presentation: approved animated My GSN Shop entrance with transparent identity overlay.");
 console.log("Profile portrait: explicit consent -> ordinary preview -> existing marketplace media engine.");
