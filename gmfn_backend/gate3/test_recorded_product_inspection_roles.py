@@ -353,6 +353,24 @@ def _assert_migration_contract(admin_url: URL) -> None:
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
         ).fetchone()[0] == EXPECTED_MIGRATION_HEAD
+        commerce_tables = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT table_name
+                FROM information_schema.tables
+                WHERE table_schema = 'public'
+                  AND table_name IN (
+                      'marketplace_member_capabilities',
+                      'marketplace_member_recurring_needs'
+                  )
+                """
+            )
+        }
+        assert commerce_tables == {
+            "marketplace_member_capabilities",
+            "marketplace_member_recurring_needs",
+        }
         owners = {
             row[0]: row[1]
             for row in connection.execute(

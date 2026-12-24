@@ -2,6 +2,7 @@
 
 import os
 import re
+from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy import text
@@ -331,3 +332,22 @@ def run_migration_preflight(connection: Any, script_directory: Any) -> dict[str,
     finally:
         if preflight_started_transaction and connection.in_transaction():
             connection.rollback()
+
+
+def run_alembic_preparation(
+    connection: Any,
+    preparation: Callable[[], None],
+    *,
+    caller_supplied_connection: bool,
+) -> None:
+    """Run connection preparation without taking ownership from the caller.
+
+    Alembic's CLI connection is owned by this module, so a preparation that
+    triggers SQLAlchemy autobegin must be committed before Alembic opens the
+    migration transaction. An injected connection remains under its caller's
+    transaction boundary; Alembic will reuse that transaction when present.
+    """
+
+    preparation()
+    if not caller_supplied_connection and connection.in_transaction():
+        connection.commit()

@@ -10,6 +10,7 @@ from app.alembic_execution import (
     database_url_from_environment,
     migration_preflight_enabled,
     pending_migration_revisions,
+    run_alembic_preparation,
     run_migration_preflight,
     verify_migration_preflight,
 )
@@ -393,3 +394,59 @@ def test_preflight_rolls_back_only_its_autobegin_transaction(monkeypatch):
     run_migration_preflight(external_connection, object())
     assert external_connection.rollback_count == 0
     assert external_connection.in_transaction() is True
+
+
+class _PreparationTransactionConnection:
+    def __init__(self, in_transaction=False):
+        self._in_transaction = in_transaction
+        self.commit_count = 0
+
+    def in_transaction(self):
+        return self._in_transaction
+
+    def commit(self):
+        self.commit_count += 1
+        self._in_transaction = False
+
+
+def _autobegin_preparation(connection):
+    connection._in_transaction = True
+
+
+def test_cli_preparation_commits_only_its_owned_transaction():
+    connection = _PreparationTransactionConnection()
+
+    run_alembic_preparation(
+        connection,
+        lambda: _autobegin_preparation(connection),
+        caller_supplied_connection=False,
+    )
+
+    assert connection.commit_count == 1
+    assert connection.in_transaction() is False
+
+
+def test_injected_preparation_preserves_the_callers_transaction():
+    connection = _PreparationTransactionConnection(in_transaction=True)
+
+    run_alembic_preparation(
+        connection,
+        lambda: _autobegin_preparation(connection),
+        caller_supplied_connection=True,
+    )
+
+    assert connection.commit_count == 0
+    assert connection.in_transaction() is True
+
+
+def test_injected_fresh_connection_keeps_preparation_inside_caller_boundary():
+    connection = _PreparationTransactionConnection()
+
+    run_alembic_preparation(
+        connection,
+        lambda: _autobegin_preparation(connection),
+        caller_supplied_connection=True,
+    )
+
+    assert connection.commit_count == 0
+    assert connection.in_transaction() is True

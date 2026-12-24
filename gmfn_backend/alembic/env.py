@@ -20,6 +20,7 @@ from app.alembic_execution import (
     database_url_from_environment,
     migration_preflight_enabled,
     pending_migration_revisions,
+    run_alembic_preparation,
     run_migration_preflight,
 )
 from app.alembic_guest_owner import (
@@ -86,7 +87,11 @@ def _database_url_from_env() -> str:
     return database_url_from_environment()
 
 
-def _run_migration_preflight(connection) -> None:
+def _run_migration_preflight(
+    connection,
+    *,
+    caller_supplied_connection: bool,
+) -> None:
     if migration_preflight_enabled():
         expected_head = str(
             os.getenv("GSN_MIGRATION_EXPECTED_HEAD", "") or ""
@@ -121,9 +126,13 @@ def _run_migration_preflight(connection) -> None:
             )
             prepare_private_conversation_schema()
         if expected_head == "20261223_member_commerce_profile":
-            prepare_member_commerce_parent_references(
+            run_alembic_preparation(
                 connection,
-                migration_role=preflight["current_user"],
+                lambda: prepare_member_commerce_parent_references(
+                    connection,
+                    migration_role=preflight["current_user"],
+                ),
+                caller_supplied_connection=caller_supplied_connection,
             )
         pending_revisions = pending_migration_revisions(
             script_directory,
@@ -198,7 +207,10 @@ def run_migrations_online() -> None:
         config.set_main_option("sqlalchemy.url", alembic_config_url(db_url))
 
     if connection is not None:
-        _run_migration_preflight(connection)
+        _run_migration_preflight(
+            connection,
+            caller_supplied_connection=True,
+        )
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
@@ -214,7 +226,10 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        _run_migration_preflight(connection)
+        _run_migration_preflight(
+            connection,
+            caller_supplied_connection=False,
+        )
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
