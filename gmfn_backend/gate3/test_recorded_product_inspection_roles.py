@@ -494,31 +494,6 @@ def test_recorded_product_inspection_role_separation() -> None:
         expected_current_revision="20261214_asp01_sources",
     )
     assert migrated.returncode == 0, migrated.stdout + migrated.stderr
-    with psycopg.connect(_psycopg_dsn(admin_url)) as connection:
-        print(
-            "ASP version rows:",
-            connection.execute(
-                "SELECT version_num FROM public.alembic_version ORDER BY version_num"
-            ).fetchall(),
-        )
-        print(
-            "ASP version tables:",
-            connection.execute(
-                """
-                SELECT n.nspname, c.relname
-                FROM pg_class c
-                JOIN pg_namespace n ON n.oid = c.relnamespace
-                WHERE c.relname = 'alembic_version'
-                ORDER BY n.nspname
-                """
-            ).fetchall(),
-        )
-        print(
-            "ASP migrator version privileges:",
-            connection.execute(
-                "SELECT has_table_privilege('gsn_migrator', 'public.alembic_version', 'SELECT,INSERT,UPDATE,DELETE')"
-            ).fetchone(),
-        )
     _assert_migration_contract(admin_url)
     _assert_role_boundaries(migrator_url, application_url)
     _assert_media_lineage_contract(application_url)
