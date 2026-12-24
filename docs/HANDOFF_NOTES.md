@@ -1,3 +1,10 @@
+## 2026-12-24 - Alembic transaction ownership and role-separated rehearsal
+
+- Continued isolated branch `codex/ci-fix-2eb60f42` without modifying the mixed worktree. `prepare_member_commerce_parent_references()` now commits only a CLI-owned preparation transaction; injected caller connections retain their transaction boundary. Migration preflight applies the same explicit ownership rule and handles Alembic's callable downgrade command form.
+- Moved PostgreSQL owner-mediated downgrade teardowns out of the Alembic migration transaction for product media, Vault voice/logical/welcome/contextual/discussion resources, private conversations and Vault video parent columns. The individual revisions now return during PostgreSQL preflight so owner work is not duplicated or lock-blocked.
+- Added regression coverage for CLI versus injected connections, callable versus legacy command metadata, independent migration-head/table verification, and timeout diagnostics. Local focused Alembic tests pass `19`; repository preflight passes.
+- Final candidate `63851737ec8f350b6645dc143cf966972d2bf4f3` passed CI run `51590937591`: full backend tests, ASP-01 role-separated upgrade/downgrade/re-upgrade, Vault PostgreSQL `2 passed / 0 skipped`, PostgreSQL concurrency `12 passed / 0 skipped`, and repository engineering preflight. No production migration, promotion or deployment was performed.
+
 ## 2026-12-23 - Commercial intelligence final acceptance candidate
 
 - Continued isolated candidate `46352c08c5c46d6de75cae7a4a006040e704ff11` on branch `codex/member-capability-candidate-20261223`; the original mixed worktree at `C:\Users\chukwuma pc\gmfn_mvp` remains untouched.
