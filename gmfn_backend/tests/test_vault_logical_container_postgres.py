@@ -36,7 +36,10 @@ def test_vault_logical_container_postgres_upgrade_backfill_and_rollback():
             command.upgrade(config, PREVIOUS_REVISION)
             connection.execute(text(
                 "INSERT INTO users (id, email, hashed_password, display_name, role, gmfn_id) "
-                "VALUES (1, 'vault-pg-owner@example.com', 'hashed', 'Vault PG Owner', 'user', 'GSN-U-PG')"
+                "VALUES "
+                "(1, 'vault-pg-owner@example.com', 'hashed', 'Vault PG Owner', 'user', 'GSN-U-PG'), "
+                "(2, 'vault-pg-sparse@example.com', 'hashed', 'Vault PG Sparse', 'user', 'GSN-U-PG-2'), "
+                "(3, 'vault-pg-five@example.com', 'hashed', 'Vault PG Five', 'user', 'GSN-U-PG-3')"
             ))
             connection.execute(text(
                 "INSERT INTO clans (id, name, marketplace_name, invite_code) "
@@ -44,7 +47,10 @@ def test_vault_logical_container_postgres_upgrade_backfill_and_rollback():
             ))
             connection.execute(text(
                 "INSERT INTO marketplace_shops (id, clan_id, owner_user_id, shop_name, description, is_active) "
-                "VALUES (1, 1, 1, 'Vault PG Shop', 'Migration fixture', true)"
+                "VALUES "
+                "(1, 1, 1, 'Vault PG Shop', 'Migration fixture', true), "
+                "(2, 1, 2, 'Vault PG Sparse Shop', 'Sparse migration fixture', true), "
+                "(3, 1, 3, 'Vault PG Five Shop', 'Five-position migration fixture', true)"
             ))
             connection.execute(text(
                 "INSERT INTO marketplace_products "
@@ -56,6 +62,19 @@ def test_vault_logical_container_postgres_upgrade_backfill_and_rollback():
                 "(id, shop_id, slot_number, state, product_id, activated_at, expires_at) "
                 "VALUES (1, 1, 1, 'active', 1, :activated_at, :expires_at)"
             ), {"activated_at": now, "expires_at": now + timedelta(days=30)})
+            connection.execute(text(
+                "INSERT INTO vault_blocks (id, shop_id, slot_number, state) "
+                "VALUES (2, 2, 1, 'inactive'), "
+                "(3, 3, 1, 'inactive'), "
+                "(4, 3, 2, 'inactive'), "
+                "(5, 3, 3, 'inactive'), "
+                "(6, 3, 4, 'inactive'), "
+                "(7, 3, 5, 'inactive')"
+            ))
+            legacy_block = connection.execute(text(
+                "SELECT product_id, state, activated_at, expires_at "
+                "FROM vault_blocks WHERE id = 1"
+            )).mappings().one()
             connection.execute(text(
                 "INSERT INTO vault_private_offers "
                 "(id, block_id, shop_id, product_id, media_type, media_url, status) "
@@ -77,6 +96,25 @@ def test_vault_logical_container_postgres_upgrade_backfill_and_rollback():
             assert connection.execute(text(
                 "SELECT COUNT(*) FROM vault_blocks WHERE shop_id = 1"
             )).scalar_one() == 6
+            assert connection.execute(text(
+                "SELECT ARRAY_AGG(slot_number ORDER BY slot_number) "
+                "FROM vault_blocks WHERE shop_id = 1"
+            )).scalar_one() == [1, 2, 3, 4, 5, 6]
+            for shop_id in (2, 3):
+                assert connection.execute(text(
+                    "SELECT COUNT(*) FROM vault_blocks WHERE shop_id = :shop_id"
+                ), {"shop_id": shop_id}).scalar_one() == 6
+                assert connection.execute(text(
+                    "SELECT COUNT(DISTINCT slot_number) FROM vault_blocks "
+                    "WHERE shop_id = :shop_id AND slot_number BETWEEN 1 AND 6"
+                ), {"shop_id": shop_id}).scalar_one() == 6
+            assert connection.execute(text(
+                "SELECT product_id, state, activated_at, expires_at "
+                "FROM vault_blocks WHERE id = 1"
+            )).mappings().one() == legacy_block
+            assert connection.execute(text(
+                "SELECT status FROM vault_private_offers WHERE id = 1"
+            )).scalar_one() == "published"
 
             command.downgrade(config, PREVIOUS_REVISION)
             assert "vault_containers" not in inspect(connection).get_table_names()

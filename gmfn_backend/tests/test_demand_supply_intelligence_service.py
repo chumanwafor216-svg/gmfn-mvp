@@ -412,6 +412,7 @@ def test_buyer_outcome_separates_reply_usefulness_and_completion():
         assert still_looking["buyer_outcome"] == "still_looking"
         assert still_looking["useful_response_confirmed"] is False
         assert still_looking["reply_status"] == "reply_received"
+        assert still_looking["buyer_outcome_response_origin"] == "notified_provider"
 
         helpful = marketplace_requests.record_marketplace_request_capability_match_outcome(
             MarketplaceRequestBuyerOutcomeCreate(
@@ -424,6 +425,7 @@ def test_buyer_outcome_separates_reply_usefulness_and_completion():
         )
         assert helpful["buyer_outcome"] == "helpful"
         assert helpful["useful_response_confirmed"] is True
+        assert helpful["buyer_outcome_response_origin"] == "notified_provider"
 
         demand.status = "fulfilled"
         db.commit()
@@ -460,6 +462,26 @@ def test_public_reply_is_counted_without_capability_notification():
     assert outcome["buyer_received_non_empty_response"] is True
     assert outcome["match_status"] == "no_match"
     assert outcome["reply_status"] == "reply_received"
+
+    from app.db.models import MarketplaceRequestResponse, User
+    from app.schemas.marketplace_requests import MarketplaceRequestBuyerOutcomeCreate
+
+    with SessionLocal() as db:
+        requester = db.get(User, 1)
+        response = db.query(MarketplaceRequestResponse).filter(
+            MarketplaceRequestResponse.marketplace_request_id == 204,
+        ).one()
+        helpful = marketplace_requests.record_marketplace_request_capability_match_outcome(
+            MarketplaceRequestBuyerOutcomeCreate(
+                outcome="helpful",
+                response_id=response.id,
+            ),
+            request_id=204,
+            db=db,
+            current_user=requester,
+        )
+        assert helpful["buyer_outcome"] == "helpful"
+        assert helpful["buyer_outcome_response_origin"] == "organic_reply"
 
 
 def test_demandbox_creation_routes_only_to_capability_eligible_members():

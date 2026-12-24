@@ -128,13 +128,24 @@ def upgrade() -> None:
                     SELECT
                         container.shop_id,
                         container.id AS container_id,
-                        ROW_NUMBER() OVER (ORDER BY container.id) AS row_number
+                        slots.slot_number,
+                        ROW_NUMBER() OVER (
+                            ORDER BY container.id, slots.slot_number
+                        ) AS row_number
                     FROM vault_containers container
+                    CROSS JOIN (
+                        SELECT 1 AS slot_number
+                        UNION ALL SELECT 2
+                        UNION ALL SELECT 3
+                        UNION ALL SELECT 4
+                        UNION ALL SELECT 5
+                        UNION ALL SELECT 6
+                    ) slots
                     WHERE NOT EXISTS (
                         SELECT 1
                         FROM vault_blocks existing
                         WHERE existing.shop_id = container.shop_id
-                          AND existing.slot_number = 6
+                          AND existing.slot_number = slots.slot_number
                     )
                 ), current_max AS (
                     SELECT COALESCE(MAX(id), 0) AS max_id
@@ -144,7 +155,7 @@ def upgrade() -> None:
                 SELECT current_max.max_id + candidates.row_number,
                        candidates.shop_id,
                        candidates.container_id,
-                       6,
+                       candidates.slot_number,
                        'inactive'
                 FROM candidates
                 CROSS JOIN current_max

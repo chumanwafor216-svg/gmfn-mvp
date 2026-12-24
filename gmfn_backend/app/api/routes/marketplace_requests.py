@@ -35,6 +35,7 @@ from app.services.demand_supply_intelligence_service import (
     PRODUCT_VISIBILITY_COMMUNITY,
     find_demands_for_supply,
     route_capability_match_notifications,
+    demand_response_origin,
     find_supply_for_demand,
     resolve_demand_supply_trade_handoff,
     summarize_capability_match_outcome,
@@ -1935,7 +1936,15 @@ def record_marketplace_request_capability_match_outcome(
             actor_user_id=int(current_user.id),
             event_type="buyer_outcome_recorded",
             detail=json.dumps(
-                {"outcome": payload.outcome, "response_id": int(response.id)},
+                {
+                    "outcome": payload.outcome,
+                    "response_id": int(response.id),
+                    "response_origin": demand_response_origin(
+                        db,
+                        demand_id=int(row.id),
+                        responder_user_id=int(response.author_user_id),
+                    ),
+                },
                 separators=(",", ":"),
             ),
         )

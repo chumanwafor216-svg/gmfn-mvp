@@ -822,6 +822,27 @@ def route_capability_match_notifications(
     }
 
 
+def demand_response_origin(
+    db: Session,
+    *,
+    demand_id: int,
+    responder_user_id: int,
+) -> str:
+    """Classify a real reply without making capability notification mandatory."""
+
+    for notification in db.query(Notification).filter(
+        Notification.kind == "demand_capability_match",
+        Notification.user_id == int(responder_user_id),
+    ).all():
+        match = re.search(
+            r"(?:[?&])demand_id=(\d+)(?:&|$)",
+            str(notification.action_url or ""),
+        )
+        if match and int(match.group(1)) == int(demand_id):
+            return "notified_provider"
+    return "organic_reply"
+
+
 def summarize_capability_match_outcome(
     db: Session,
     *,
@@ -841,6 +862,7 @@ def summarize_capability_match_outcome(
             "match_status": "no_match",
             "reply_status": "no_reply",
             "buyer_outcome": None,
+            "buyer_outcome_response_origin": None,
             "transaction_status": "unknown",
             "fulfilled_request": False,
             "evidenced_transaction": False,
@@ -895,6 +917,7 @@ def summarize_capability_match_outcome(
     responded_count = len(responder_ids)
     outcome = None
     outcome_response_id = None
+    outcome_response_origin = None
     latest_outcome = (
         db.query(MarketplaceRequestActivity)
         .filter(
@@ -916,6 +939,9 @@ def summarize_capability_match_outcome(
         if detail.get("outcome") in {"helpful", "still_looking"}:
             outcome = detail["outcome"]
             outcome_response_id = int(detail["response_id"]) if detail.get("response_id") else None
+            outcome_response_origin = detail.get("response_origin")
+            if outcome_response_origin not in {"organic_reply", "notified_provider"}:
+                outcome_response_origin = None
     request_status = str(getattr(demand, "status", "open") or "open").lower()
     fulfilled_request = request_status == "fulfilled"
     evidenced_transaction_count = _evidenced_transaction_count_for_demand(
@@ -944,6 +970,7 @@ def summarize_capability_match_outcome(
         "reply_status": "reply_received" if responded_count else "no_reply",
         "buyer_outcome": outcome,
         "buyer_outcome_response_id": outcome_response_id,
+        "buyer_outcome_response_origin": outcome_response_origin,
         "transaction_status": transaction_status,
         "fulfilled_request": fulfilled_request,
         "evidenced_transaction": evidenced_transaction,
