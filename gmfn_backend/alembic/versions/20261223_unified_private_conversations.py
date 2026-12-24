@@ -4,7 +4,6 @@ from alembic import op
 import sqlalchemy as sa
 
 from app.alembic_execution import migration_preflight_enabled
-from app.alembic_guest_owner import drop_private_conversation_schema
 
 
 revision = "20261223_unified_private_conversations"
@@ -19,6 +18,8 @@ def _has_column(bind, table_name: str, column_name: str) -> bool:
 
 def upgrade() -> None:
     bind = op.get_bind()
+    if bind.dialect.name == "postgresql" and migration_preflight_enabled():
+        return
     inspector = sa.inspect(bind)
     if "marketplace_private_conversations" not in inspector.get_table_names():
         op.create_table(
@@ -120,7 +121,6 @@ def upgrade() -> None:
 def downgrade() -> None:
     bind = op.get_bind()
     if bind.dialect.name == "postgresql" and migration_preflight_enabled():
-        drop_private_conversation_schema()
         return
     if _has_column(bind, "marketplace_request_responses", "private_conversation_id"):
         if bind.dialect.name == "sqlite":

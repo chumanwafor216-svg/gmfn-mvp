@@ -41,6 +41,7 @@ from app.alembic_guest_owner import (
     prepare_private_conversation_parent_references,
     prepare_member_commerce_parent_references,
     prepare_private_conversation_schema,
+    drop_private_conversation_schema,
 )
 
 
@@ -87,6 +88,14 @@ def _database_url_from_env() -> str:
     return database_url_from_environment()
 
 
+def _alembic_command_name() -> str:
+    command_options = getattr(config, "cmd_opts", None)
+    command = getattr(command_options, "cmd", None)
+    if isinstance(command, (tuple, list)) and command:
+        return str(getattr(command[0], "__name__", "") or "")
+    return ""
+
+
 def _run_migration_preflight(
     connection,
     *,
@@ -116,16 +125,20 @@ def _run_migration_preflight(
             prepare_vault_video_parent_columns()
         script_directory = ScriptDirectory.from_config(config)
         preflight = run_migration_preflight(connection, script_directory)
+        is_downgrade = _alembic_command_name() == "downgrade"
         if expected_head in {
             "20261223_unified_private_conversations",
             "20261223_member_commerce_profile",
         }:
-            prepare_private_conversation_parent_references(
-                migration_role=preflight["current_user"],
-                owner_role=application_role(),
-            )
-            prepare_private_conversation_schema()
-        if expected_head == "20261223_member_commerce_profile":
+            if is_downgrade:
+                drop_private_conversation_schema()
+            else:
+                prepare_private_conversation_parent_references(
+                    migration_role=preflight["current_user"],
+                    owner_role=application_role(),
+                )
+                prepare_private_conversation_schema()
+        if expected_head == "20261223_member_commerce_profile" and not is_downgrade:
             run_alembic_preparation(
                 connection,
                 lambda: prepare_member_commerce_parent_references(

@@ -234,6 +234,7 @@ def test_private_conversation_downgrade_uses_existing_owner_mediated_path():
 
     assert "drop_private_conversation_schema" in migration_contents
     assert "migration_preflight_enabled()" in migration_contents
+    assert "if bind.dialect.name == \"postgresql\" and migration_preflight_enabled():\n        return" in migration_contents
     assert "DROP INDEX IF EXISTS public." in owner_contents
     assert "DROP TABLE IF EXISTS public.marketplace_private_conversations" in owner_contents
 
