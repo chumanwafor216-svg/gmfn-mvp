@@ -49,7 +49,6 @@ def upgrade() -> None:
 def downgrade() -> None:
     bind = op.get_bind()
     if bind.dialect.name == "postgresql" and migration_preflight_enabled():
-        drop_vault_contextual_resources()
         return
     op.drop_index("ix_vault_educational_resources_created_at", table_name="vault_educational_resources")
     op.drop_index("ix_vault_educational_resources_status", table_name="vault_educational_resources")

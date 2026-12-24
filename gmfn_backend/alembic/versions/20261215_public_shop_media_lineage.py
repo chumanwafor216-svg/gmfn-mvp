@@ -61,7 +61,6 @@ def downgrade() -> None:
         op.get_bind().dialect.name == "postgresql"
         and migration_preflight_enabled()
     ):
-        drop_product_media_lineage()
         return
     op.drop_column("marketplace_products", "media_enhancement_reverted_at")
     op.drop_column("marketplace_products", "media_enhancement_approved_at")

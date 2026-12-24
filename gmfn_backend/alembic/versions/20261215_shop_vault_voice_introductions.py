@@ -38,7 +38,6 @@ def upgrade() -> None:
 def downgrade() -> None:
     bind = op.get_bind()
     if bind.dialect.name == "postgresql" and migration_preflight_enabled():
-        drop_vault_shop_voice_parent_kind()
         return
     remaining = bind.execute(
         sa.text(

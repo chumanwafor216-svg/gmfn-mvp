@@ -35,7 +35,6 @@ def upgrade() -> None:
 def downgrade() -> None:
     bind = op.get_bind()
     if bind.dialect.name == "postgresql" and migration_preflight_enabled():
-        drop_vault_discussion_scope()
         return
     with op.batch_alter_table("marketplace_requests") as batch_op:
         batch_op.drop_index("ix_marketplace_requests_vault_block_id")

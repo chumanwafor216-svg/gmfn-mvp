@@ -49,7 +49,6 @@ def upgrade() -> None:
 def downgrade() -> None:
     bind = op.get_bind()
     if bind.dialect.name == "postgresql" and migration_preflight_enabled():
-        drop_product_media_lineage()
         return
     columns = {
         column["name"]

@@ -24,6 +24,12 @@ from app.alembic_execution import (
     run_migration_preflight,
 )
 from app.alembic_guest_owner import (
+    drop_product_media_lineage,
+    drop_vault_contextual_resources,
+    drop_vault_discussion_scope,
+    drop_vault_logical_container,
+    drop_vault_shop_voice_parent_kind,
+    drop_vault_welcome_message,
     application_role,
     drop_product_media_lineage,
     prepare_existing_enquiry,
@@ -149,6 +155,21 @@ def _run_migration_preflight(
             "20261222_vault_video_entitlements",
         }:
             drop_vault_video_parent_columns()
+        if is_downgrade and downgrade_revisions & {
+            "20261215_product_media_gallery",
+            "20261215_public_shop_media_lineage",
+        }:
+            drop_product_media_lineage()
+        if is_downgrade and "20261215_shop_vault_voice_introductions" in downgrade_revisions:
+            drop_vault_shop_voice_parent_kind()
+        if is_downgrade and "20261217_vault_logical_container" in downgrade_revisions:
+            drop_vault_logical_container()
+        if is_downgrade and "20261217_vault_welcome_message" in downgrade_revisions:
+            drop_vault_welcome_message()
+        if is_downgrade and "20261217_vault_contextual_resources" in downgrade_revisions:
+            drop_vault_contextual_resources()
+        if is_downgrade and "20261217_vault_discussion_scope" in downgrade_revisions:
+            drop_vault_discussion_scope()
         if expected_head in {
             "20261223_unified_private_conversations",
             "20261223_member_commerce_profile",

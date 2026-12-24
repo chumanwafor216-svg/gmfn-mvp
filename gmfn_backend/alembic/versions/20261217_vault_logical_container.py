@@ -168,7 +168,6 @@ def downgrade() -> None:
     bind = op.get_bind()
 
     if bind.dialect.name == "postgresql" and migration_preflight_enabled():
-        drop_vault_logical_container()
         return
     if _has_table(bind, "vault_blocks") and _has_index(bind, "vault_blocks", "ix_vault_blocks_container_id"):
         op.drop_index("ix_vault_blocks_container_id", table_name="vault_blocks")
