@@ -93,18 +93,12 @@ def _run_migration_preflight(connection) -> None:
                     or "gsn_migrator"
                 ).strip()
             )
-        if expected_head in {
-            "20261221_storage_retention_leases",
-            "20261222_vault_video_refund_contract",
-            "20261222_vault_preview_hosting",
-            "20261223_member_commerce_profile",
-        }:
-            prepare_pipeline_credit_parent_references(
-                migration_role=str(
-                    os.getenv("GSN_MIGRATION_EXPECTED_ROLE", "gsn_migrator")
-                    or "gsn_migrator"
-                ).strip()
-            )
+        prepare_pipeline_credit_parent_references(
+            migration_role=str(
+                os.getenv("GSN_MIGRATION_EXPECTED_ROLE", "gsn_migrator")
+                or "gsn_migrator"
+            ).strip()
+        )
         if expected_head in {
             "20261222_vault_video_refund_contract",
             "20261222_vault_preview_hosting",
