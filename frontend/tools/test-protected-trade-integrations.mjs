@@ -164,22 +164,22 @@ async function installTradeScenario(page, mode, state) {
       }));
     }
     if (path === `/demand-box/requests/${fixture.requestId}/responses` && method === "GET") {
-      return route.fulfill(json([
-        {
-          id: 8801,
-          marketplace_request_id: fixture.requestId,
-          author_user_id: fixture.sellerUserId,
-          recipient_user_id: fixture.buyerUserId,
-          author_display_name: "Seller Account",
-          author_gmfn_id: `GSN-U-${fixture.sellerUserId}`,
-          author_profile_image_url: "/src/assets/dashboard/dashboard-trustslip-verification.jpg",
-          text: fixture.message,
-          created_at: "2026-12-05T09:30:00Z",
-          read_at: null,
-          is_unread: false,
-          is_mine: mode === "seller",
-        },
-      ]));
+      return route.fulfill(json(Array.from({ length: 18 }, (_, index) => ({
+        id: 8801 + index,
+        marketplace_request_id: fixture.requestId,
+        author_user_id: fixture.sellerUserId,
+        recipient_user_id: fixture.buyerUserId,
+        author_display_name: "Seller Account",
+        author_gmfn_id: `GSN-U-${fixture.sellerUserId}`,
+        author_profile_image_url: "/src/assets/dashboard/dashboard-trustslip-verification.jpg",
+        text: index === 17
+          ? fixture.message
+          : `Conversation history ${index + 1}: synthetic private message retained for layout regression.`,
+        created_at: `2026-12-05T09:${String(30 + index).padStart(2, "0")}:00Z`,
+        read_at: null,
+        is_unread: false,
+        is_mine: mode === "seller",
+      }))));
     }
     if (path === `/protected-trades/${fixture.trade.id}/events` && method === "POST") {
       const body = request.postDataJSON() || {};
@@ -219,35 +219,76 @@ async function assertMobileComposer(page, conversation) {
   const inputShell = row.locator('[data-gsn-demand-message-input="true"]');
   const textarea = inputShell.locator('textarea[aria-label="Private message"]');
   await row.waitFor();
-  const metrics = await row.evaluate((element) => {
-    const input = element.querySelector('[data-gsn-demand-message-input="true"]');
-    const textarea = element.querySelector('textarea[aria-label="Private message"]');
-    const attachment = element.querySelector('[aria-label="Add attachment"]');
-    const sendOrVoice = element.querySelector('[aria-label="Send message"], [aria-label="Record voice note"]');
-    const emoji = input?.querySelector('[aria-label="Add emoji"]');
-    const rowRect = element.getBoundingClientRect();
-    const inputRect = input?.getBoundingClientRect();
-    return {
-      rowRight: rowRect.right,
-      viewportWidth: window.innerWidth,
-      inputWidth: inputRect?.width || 0,
-      attachmentWidth: attachment?.getBoundingClientRect().width || 0,
-      sendWidth: sendOrVoice?.getBoundingClientRect().width || 0,
-      emojiInsideInput: Boolean(emoji),
-      composerPosition: getComputedStyle(element.parentElement).position,
-      resize: textarea ? getComputedStyle(textarea).resize : "",
-    };
-  });
-  if (metrics.rowRight > metrics.viewportWidth + 1) throw new Error("Mobile composer overflows the viewport.");
-  if (metrics.inputWidth <= metrics.attachmentWidth || metrics.inputWidth <= metrics.sendWidth) throw new Error("Mobile message input did not receive the available horizontal space.");
-  if (!metrics.emojiInsideInput) throw new Error("Emoji control is not inside the mobile message input.");
-  if (metrics.composerPosition !== "sticky") throw new Error("Mobile composer is not sticky above the conversation viewport.");
-  if (metrics.resize !== "none") throw new Error("Mobile message textarea still exposes a manual resize handle.");
-  await textarea.fill("First line\nSecond line");
-  await page.waitForTimeout(100);
-  const multilineHeight = await textarea.evaluate((element) => element.getBoundingClientRect().height);
-  if (multilineHeight <= 42) throw new Error("Mobile message textarea did not expand for multiline input.");
-  await textarea.fill("");
+  const privateReplies = page.locator('[data-gsn-demand-private-replies="true"]').first();
+  const conversationScroll = conversation.locator('[data-gsn-demand-conversation="whatsapp-like"]').first();
+  for (const width of [360, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.waitForTimeout(100);
+    const metrics = await row.evaluate((element) => {
+      const input = element.querySelector('[data-gsn-demand-message-input="true"]');
+      const textarea = element.querySelector('textarea[aria-label="Private message"]');
+      const attachment = element.querySelector('[aria-label="Add attachment"]');
+      const sendOrVoice = element.querySelector('[aria-label="Send message"], [aria-label="Record voice note"]');
+      const emoji = input?.querySelector('[aria-label="Add emoji"]');
+      const rowRect = element.getBoundingClientRect();
+      const inputRect = input?.getBoundingClientRect();
+      return {
+        rowRight: rowRect.right,
+        viewportWidth: window.innerWidth,
+        inputWidth: inputRect?.width || 0,
+        attachmentWidth: attachment?.getBoundingClientRect().width || 0,
+        sendWidth: sendOrVoice?.getBoundingClientRect().width || 0,
+        emojiInsideInput: Boolean(emoji),
+        composerPosition: getComputedStyle(element.parentElement).position,
+        resize: textarea ? getComputedStyle(textarea).resize : "",
+        rowTop: rowRect.top,
+      };
+    });
+    const presentation = await privateReplies.getAttribute("data-gsn-demand-presentation");
+    if (metrics.rowRight > metrics.viewportWidth + 1) throw new Error(`Mobile composer overflows the viewport at ${width}px.`);
+    if (metrics.inputWidth <= metrics.attachmentWidth || metrics.inputWidth <= metrics.sendWidth) throw new Error(`Mobile message input did not receive available width at ${width}px.`);
+    if (!metrics.emojiInsideInput) throw new Error(`Emoji control is not inside the mobile message input at ${width}px.`);
+    if (metrics.composerPosition !== "sticky") throw new Error(`Mobile composer is not sticky at ${width}px.`);
+    if (metrics.resize !== "none") throw new Error(`Mobile message textarea exposes a resize handle at ${width}px.`);
+    const scrollMetrics = await page.evaluate(() => {
+      const composer = document.querySelector('[data-gsn-demand-composer-row="compact"]');
+      const thread = document.querySelector('[data-gsn-demand-conversation="whatsapp-like"]');
+      let owner = thread?.parentElement || null;
+      while (owner && owner !== document.body && owner !== document.documentElement) {
+        const style = getComputedStyle(owner);
+        const overflowY = `${style.overflowY || ""} ${style.overflow || ""}`;
+        if (/(auto|scroll|overlay)/.test(overflowY) && owner.scrollHeight > owner.clientHeight + 8) break;
+        owner = owner.parentElement;
+      }
+      const scrollTarget = owner && owner !== document.body && owner !== document.documentElement
+        ? owner
+        : document.scrollingElement;
+      const beforeScroll = scrollTarget?.scrollTop || 0;
+      const maxScroll = Math.max(0, (scrollTarget?.scrollHeight || 0) - (scrollTarget?.clientHeight || window.innerHeight));
+      const firstScroll = Math.max(0, maxScroll - 240);
+      if (scrollTarget) scrollTarget.scrollTop = firstScroll;
+      const firstTop = composer?.getBoundingClientRect().top || 0;
+      if (scrollTarget) scrollTarget.scrollTop = maxScroll;
+      const lastTop = composer?.getBoundingClientRect().top || 0;
+      return {
+        pageScrollable: maxScroll > 0,
+        beforeScroll,
+        firstTop,
+        lastTop,
+        viewportHeight: window.innerHeight,
+        scrollOwner: scrollTarget?.tagName || "none",
+      };
+    });
+    if (!scrollMetrics.pageScrollable) throw new Error(`Long conversation did not create a scrollable page at ${width}px: ${JSON.stringify(scrollMetrics)}`);
+    if (scrollMetrics.firstTop < -1 || scrollMetrics.firstTop > scrollMetrics.viewportHeight + 1 || scrollMetrics.lastTop < -1 || scrollMetrics.lastTop > scrollMetrics.viewportHeight + 1) {
+      throw new Error(`Composer left the viewport while scrolling the conversation at ${width}px: ${JSON.stringify(scrollMetrics)}`);
+    }
+    await textarea.fill("First line\nSecond line");
+    await page.waitForTimeout(100);
+    const multilineHeight = await textarea.evaluate((element) => element.getBoundingClientRect().height);
+    if (multilineHeight <= 42) throw new Error(`Mobile message textarea did not expand at ${width}px.`);
+    await textarea.fill("");
+  }
 }
 
 async function run() {

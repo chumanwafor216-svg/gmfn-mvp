@@ -53,6 +53,7 @@ PRODUCT_VISIBILITY_COMMUNITY = "community_visible"
 PRODUCT_VISIBLE_MODES = {PRODUCT_VISIBILITY_COMMUNITY, "community", "public"}
 OPEN_DEMAND_STATUS = "open"
 PROTECTED_TARGET_MARKER = "[GSN_VISIBILITY_SCOPE:protected_target]"
+MUTUALLY_CONFIRMED_STATE = "MUTUALLY_CONFIRMED"
 
 _TOKEN_PATTERN = re.compile(r"[a-z0-9]+")
 _HANDLE_PATTERN = re.compile(r"@([A-Za-z0-9._-]{3,})")
@@ -102,6 +103,20 @@ _GENERIC_CATEGORY_TOKENS = {
     "services",
     "support",
 }
+
+
+def _meta_dict(*values: Any) -> dict[str, Any]:
+    for value in values:
+        if isinstance(value, dict):
+            return value
+        if isinstance(value, str) and value.strip():
+            try:
+                parsed = json.loads(value)
+            except Exception:
+                continue
+            if isinstance(parsed, dict):
+                return parsed
+    return {}
 
 
 @dataclass(frozen=True)
@@ -985,6 +1000,8 @@ def summarize_capability_match_outcome(
 
 
 def _evidenced_transaction_count_for_demand(db: Session, *, demand_id: int) -> int:
+    from app.services.protected_trade_service import derive_protected_trade_outcome
+
     count = 0
     for trade in db.query(ProtectedTradeRecord).all():
         meta = _meta_dict(getattr(trade, "meta", None), getattr(trade, "meta_json", None))
