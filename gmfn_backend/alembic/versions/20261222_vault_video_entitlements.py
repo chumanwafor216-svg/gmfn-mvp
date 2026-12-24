@@ -139,7 +139,10 @@ def downgrade() -> None:
         column["name"]
         for column in sa.inspect(bind).get_columns("marketplace_products")
     }
-    if {"pipeline_credit_price", "full_video_storage_ref"} & existing_columns:
+    if not (
+        bind.dialect.name == "postgresql"
+        and migration_preflight_enabled()
+    ) and {"pipeline_credit_price", "full_video_storage_ref"} & existing_columns:
         table_owner = bind.execute(
             sa.text(
                 """
