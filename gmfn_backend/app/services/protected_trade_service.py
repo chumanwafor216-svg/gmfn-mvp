@@ -47,6 +47,7 @@ DERIVED_SETTLEMENT_BOUNDARY_NOTE = (
 )
 
 TERMINAL_STATUSES = {"closed", "cancelled"}
+FULFILMENT_METHODS = {"collection", "delivery", "on_request"}
 TRADE_EVENT_PREFIX = "protected_trade."
 TRADE_ACTION_FINGERPRINT_META_KEY = "protected_trade_action_fingerprint"
 REPEATABLE_EVENT_KEYS = {"community.note_added", "dispute.note_added", "evidence.attached"}
@@ -162,6 +163,11 @@ def _now_utc() -> datetime:
 def _safe_str(value: Any, default: str = "") -> str:
     text = str(value or "").strip()
     return text or default
+
+
+def _fulfilment_method(value: Any) -> str:
+    method = _safe_str(value).lower()
+    return method if method in FULFILMENT_METHODS else ""
 
 
 def _json(value: Optional[Dict[str, Any]]) -> Optional[str]:
@@ -1009,6 +1015,11 @@ def create_trade(
             },
         )
 
+    create_meta = _merge_meta(source_meta, payload.meta)
+    requested_fulfilment_method = _safe_str(create_meta.get("fulfilment_method"))
+    if requested_fulfilment_method and not _fulfilment_method(requested_fulfilment_method):
+        raise ValueError("fulfilment_method must be collection, delivery, or on_request")
+
     trade = ProtectedTradeRecord(
         trade_code=_source_trade_code(source_identity) if source_identity else _make_trade_code(),
         clan_id=clan_id,
@@ -1032,7 +1043,7 @@ def create_trade(
         release_status="not_requested",
         receipt_status="not_confirmed",
         dispute_status="none",
-        meta_json=_json(_merge_meta(source_meta, payload.meta)),
+        meta_json=_json(create_meta),
         created_at=_now_utc(),
         updated_at=_now_utc(),
     )
@@ -1314,6 +1325,12 @@ def add_trade_event(
         quantity = _safe_str(revision.get("quantity"))[:120]
         terms_summary = _safe_str(revision.get("terms_summary"))
         payment_timing = _safe_str(revision.get("payment_timing"), "pay_now").lower()
+        requested_fulfilment_method = _safe_str(revision.get("fulfilment_method"))
+        if requested_fulfilment_method and not _fulfilment_method(requested_fulfilment_method):
+            raise ValueError("fulfilment_method must be collection, delivery, or on_request")
+        fulfilment_method = _fulfilment_method(requested_fulfilment_method) or _fulfilment_method(
+            (trade.meta if isinstance(trade.meta, dict) else {}).get("fulfilment_method")
+        )
         amount = _amount(revision.get("amount"))
         currency = _currency(revision.get("currency"))
         if not item_title or not quantity or not terms_summary or amount is None:
@@ -1324,15 +1341,18 @@ def add_trade_event(
         trade.terms_summary = terms_summary
         trade.amount = amount
         trade.currency = currency
+        revision_meta = {
+            "quantity": quantity,
+            "payment_timing": payment_timing,
+            "deferred_credit": payment_timing == "deferred_credit",
+            "merchant_verification_relevant": payment_timing == "deferred_credit",
+        }
+        if fulfilment_method:
+            revision_meta["fulfilment_method"] = fulfilment_method
         trade.meta = _merge_meta(
             trade.meta if isinstance(trade.meta, dict) else {},
             revision,
-            {
-                "quantity": quantity,
-                "payment_timing": payment_timing,
-                "deferred_credit": payment_timing == "deferred_credit",
-                "merchant_verification_relevant": payment_timing == "deferred_credit",
-            },
+            revision_meta,
         )
 
     if payload.expected_payment_id is not None:
@@ -1370,6 +1390,15 @@ def add_trade_event(
     if trade.status in TERMINAL_STATUSES and trade.closed_at is None:
         trade.closed_at = _now_utc()
     trade.updated_at = _now_utc()
+
+    persisted_fulfilment_method = _fulfilment_method(
+        (trade.meta if isinstance(trade.meta, dict) else {}).get("fulfilment_method")
+    )
+    if persisted_fulfilment_method:
+        event_meta = _merge_meta(
+            event_meta,
+            {"fulfilment_method": persisted_fulfilment_method},
+        )
 
     meta = _merge_meta(
         {

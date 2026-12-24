@@ -16,7 +16,7 @@ function json(body, status = 200) {
   return { status, contentType: "application/json", body: JSON.stringify(body) };
 }
 
-function agreementMessage({ tradeId, tradeCode, item, quantity, amount, currency, terms, version }) {
+function agreementMessage({ tradeId, tradeCode, item, quantity, amount, currency, terms, version, fulfilmentMethod }) {
   return [
     "GSN Trade Record agreement",
     `Trade ID: ${tradeId}`,
@@ -25,6 +25,7 @@ function agreementMessage({ tradeId, tradeCode, item, quantity, amount, currency
     `Quantity: ${quantity}`,
     `Amount: ${currency} ${amount}`,
     "Payment timing: pay_now",
+    fulfilmentMethod ? `Fulfilment method: ${fulfilmentMethod}` : "",
     `Terms: ${terms}`,
     `Agreement version: ${version}`,
     "Buyer: accept or request changes before the trade continues.",
@@ -69,6 +70,7 @@ function tradeFixture(mode) {
       source_match_shop_id: shopId,
       quantity: buyerView ? "one freezer repair visit" : "1 weekday school run",
       payment_timing: "pay_now",
+      fulfilment_method: buyerView ? "collection" : "delivery",
       agreement_version: "AGR-V2-CANONICAL",
     },
     updated_at: "2026-12-05T10:00:00Z",
@@ -82,6 +84,7 @@ function tradeFixture(mode) {
     currency: trade.currency,
     terms,
     version: trade.agreement_version,
+    fulfilmentMethod: trade.meta.fulfilment_method,
   });
   const request = {
     id: requestId,
@@ -180,6 +183,20 @@ async function installTradeScenario(page, mode, state) {
         is_unread: false,
         is_mine: mode === "seller",
       }))));
+    }
+    if (path === `/marketplace/requests/${fixture.requestId}/capability-match-outcome` && method === "GET") {
+      return route.fulfill(json(state.capabilityOutcome));
+    }
+    if (path === `/marketplace/requests/${fixture.requestId}/capability-match-outcome` && method === "POST") {
+      const body = request.postDataJSON() || {};
+      state.outcomeBodies.push(body);
+      state.capabilityOutcome = {
+        ...state.capabilityOutcome,
+        buyer_outcome: body.outcome,
+        buyer_outcome_response_id: body.response_id,
+        buyer_outcome_response_origin: "organic",
+      };
+      return route.fulfill(json(state.capabilityOutcome));
     }
     if (path === `/protected-trades/${fixture.trade.id}/events` && method === "POST") {
       const body = request.postDataJSON() || {};
@@ -301,7 +318,14 @@ async function run() {
     const baseURL = `http://127.0.0.1:${port}`;
     browser = await chromium.launch({ headless: true });
 
-    const buyerState = { apiCalls: { sellerContactGets: 0 }, eventBodies: [], previewCalls: 0, sendCalls: 0 };
+    const buyerState = {
+      apiCalls: { sellerContactGets: 0 },
+      eventBodies: [],
+      outcomeBodies: [],
+      capabilityOutcome: { matched_recipient_count: 0, buyer_outcome: null, buyer_outcome_response_id: null, buyer_outcome_response_origin: null },
+      previewCalls: 0,
+      sendCalls: 0,
+    };
     const buyerPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, extraHTTPHeaders: { "x-gsn-trade-integration": "buyer" } });
     await buyerPage.addInitScript(() => {
       localStorage.setItem("access_token", "local-trade-integration-token");
@@ -316,6 +340,19 @@ async function run() {
     const buyerConversation = buyerCard.locator('[data-gsn-demand-conversations="integrated"]');
     await buyerConversation.waitFor();
     await assertMobileComposer(buyerPage, buyerConversation);
+    const helpfulButton = buyerConversation.getByRole("button", { name: "Helpful", exact: true });
+    const stillLookingButton = buyerConversation.getByRole("button", { name: "Still looking", exact: true });
+    assert(await helpfulButton.count() === 1 && await stillLookingButton.count() === 1, "A genuine incoming reply must expose both feedback buttons even without a capability match count.");
+    await helpfulButton.click();
+    await buyerPage.waitForTimeout(400);
+    assert(buyerState.outcomeBodies.at(-1)?.response_id === 8818, "Helpful must submit the exact latest incoming response ID.");
+    await buyerPage.reload({ waitUntil: "domcontentloaded" });
+    const reloadedConversation = buyerPage.locator('[data-gsn-demand-conversations="integrated"]');
+    await reloadedConversation.waitFor();
+    await reloadedConversation.getByText("Current outcome: Helpful", { exact: true }).waitFor({ state: "visible", timeout: 5000 });
+    await reloadedConversation.getByRole("button", { name: "Still looking", exact: true }).click();
+    await buyerPage.waitForTimeout(400);
+    assert(buyerState.outcomeBodies.at(-1)?.response_id === 8818 && buyerState.outcomeBodies.at(-1)?.outcome === "still_looking", "Still looking must use the same exact incoming response ID.");
     const buyerTradeSteps = buyerConversation.locator('[data-gsn-demand-trade-steps]').first();
     if ((await buyerTradeSteps.getAttribute("data-gsn-demand-trade-steps")) === "collapsed") await buyerTradeSteps.locator("summary").first().click();
     const agreementCard = buyerConversation.locator('[data-gsn-demand-protected-trade-card="GSN-TRADE-BUYER-V2"]');
@@ -333,10 +370,12 @@ async function run() {
       const agreement = module.agreementFromProtectedTrade(trade);
       const serialized = agreement ? module.serializeProtectedTradeAgreementMessage(agreement) : "";
       const parsed = module.parseProtectedTradeAgreementMessage(serialized);
-      return { version: parsed?.agreementVersion || "", serialized };
+      return { version: parsed?.agreementVersion || "", fulfilment: parsed?.fulfilmentMethod || "", serialized };
     }, buyerFixture.trade);
     assert(chain.version === "AGR-V2-CANONICAL", "The executable conversion chain did not preserve the server agreement version.");
-    assert(chain.serialized.includes("Agreement version: AGR-V2-CANONICAL"), "Serialized card omitted the canonical agreement version.");    const legacy = await buyerPage.evaluate(async () => {
+    assert(chain.serialized.includes("Agreement version: AGR-V2-CANONICAL"), "Serialized card omitted the canonical agreement version.");
+    assert(chain.fulfilment === "collection" && chain.serialized.includes("Fulfilment method: collection"), "Serialized card omitted the structured fulfilment method.");
+    const legacy = await buyerPage.evaluate(async () => {
       const module = await import("/src/lib/protectedTradeAgreementMessage.ts");
       return module.parseProtectedTradeAgreementMessage([
         module.PROTECTED_TRADE_AGREEMENT_TITLE,
@@ -354,7 +393,14 @@ async function run() {
     assert(legacy && legacy.agreementVersion === undefined, "Legacy agreement cards must remain parseable without inventing a version.");
     await buyerPage.close();
 
-    const sellerState = { apiCalls: { sellerContactGets: 0 }, eventBodies: [], previewCalls: 0, sendCalls: 0 };
+    const sellerState = {
+      apiCalls: { sellerContactGets: 0 },
+      eventBodies: [],
+      outcomeBodies: [],
+      capabilityOutcome: { matched_recipient_count: 0, buyer_outcome: null, buyer_outcome_response_id: null, buyer_outcome_response_origin: null },
+      previewCalls: 0,
+      sendCalls: 0,
+    };
     const sellerPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, extraHTTPHeaders: { "x-gsn-trade-integration": "seller" } });
     await sellerPage.addInitScript(() => {
       localStorage.setItem("access_token", "local-trade-integration-token");

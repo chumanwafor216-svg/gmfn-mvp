@@ -228,9 +228,16 @@ function preparedTradeAmount(unitPrice: unknown, quantity: unknown): string {
   return (numericPrice * multiplier).toFixed(2);
 }
 
+type FulfilmentMethod = "collection" | "delivery" | "on_request";
+
+function normalizeFulfilmentMethod(value: unknown): FulfilmentMethod | "" {
+  return value === "collection" || value === "delivery" || value === "on_request" ? value : "";
+}
+
 function fulfilmentLabel(value: unknown): string {
   if (value === "delivery") return "Delivery";
   if (value === "collection") return "Collection";
+  if (value === "on_request") return "On request";
   return "To be agreed";
 }
 
@@ -292,6 +299,7 @@ function agreementSignature(agreement: ProtectedTradeAgreementMessage | null): s
     currency: agreement.currency.trim().toUpperCase(),
     termsSummary: agreement.termsSummary.trim(),
     paymentTiming: agreement.paymentTiming,
+    fulfilmentMethod: agreement.fulfilmentMethod || "",
     agreementVersion: String(agreement.agreementVersion || "").trim(),
   });
 }
@@ -637,6 +645,8 @@ export default function DemandResponsePanel({
     currency: "",
     termsSummary: "",
     paymentTiming: "pay_now" as "pay_now" | "deferred_credit",
+    fulfilmentMethod: "" as FulfilmentMethod | "",
+    fulfilmentConfirmed: false,
   });
   const [protectedTrades, setProtectedTrades] = useState<ProtectedTradeRecord[]>([]);
   const [tradeStateAccess, setTradeStateAccess] = useState<"loading" | "available" | "uncertain">("loading");
@@ -1578,7 +1588,8 @@ export default function DemandResponsePanel({
     : !isOwner;
   const matchedPaymentReference = String(matchedTradeMeta.payment_reference || "").trim();
   const matchedAgreement = agreementFromProtectedTrade(matchedProtectedTrade);
-  const matchedTradeSnapshot = matchedProtectedTrade ? buildProtectedTradeSnapshot(matchedProtectedTrade, { buyerName: documentBuyerName, sellerName: documentSellerName, shopName: transactionContext?.shopName, fulfilmentMethod: transactionContext?.fulfilmentMethod }) : null;
+  const matchedFulfilmentMethod = normalizeFulfilmentMethod(matchedTradeMeta.fulfilment_method);
+  const matchedTradeSnapshot = matchedProtectedTrade ? buildProtectedTradeSnapshot(matchedProtectedTrade, { buyerName: documentBuyerName, sellerName: documentSellerName, shopName: transactionContext?.shopName, fulfilmentMethod: matchedFulfilmentMethod || transactionContext?.fulfilmentMethod }) : null;
   const currentAgreementCard = matchedProtectedTrade?.id
     ? latestAgreementByTrade.get(Number(matchedProtectedTrade.id))?.agreement || null
     : null;
@@ -1593,7 +1604,9 @@ export default function DemandResponsePanel({
     protectedTradeDraft.quantity.trim() &&
     protectedTradeDraft.amount.trim() &&
     protectedTradeDraft.currency.trim() &&
-    protectedTradeDraft.termsSummary.trim()
+    protectedTradeDraft.termsSummary.trim() &&
+    Boolean(normalizeFulfilmentMethod(protectedTradeDraft.fulfilmentMethod)) &&
+    protectedTradeDraft.fulfilmentConfirmed
   );
   const protectedTradeTotalLabel =
     protectedTradeDraft.amount.trim() && protectedTradeDraft.currency.trim()
@@ -2039,6 +2052,8 @@ export default function DemandResponsePanel({
         currency: String(matchedProtectedTrade.currency || "").toUpperCase(),
         termsSummary: String(matchedProtectedTrade.terms_summary || ""),
         paymentTiming: meta.payment_timing === "deferred_credit" ? "deferred_credit" : "pay_now",
+        fulfilmentMethod: normalizeFulfilmentMethod(meta.fulfilment_method),
+        fulfilmentConfirmed: false,
       });
       return;
     }
@@ -2059,6 +2074,8 @@ export default function DemandResponsePanel({
         currency: String(transactionContext?.currency || "NGN").trim().toUpperCase(),
         termsSummary: "Confirm the work or item, timing, completion method, and any related charge in this conversation.",
         paymentTiming: "pay_now",
+        fulfilmentMethod: "",
+        fulfilmentConfirmed: false,
       });
       setProtectedTradeFormOpen(true);
       return;
@@ -2082,6 +2099,8 @@ export default function DemandResponsePanel({
         currency: String(transactionContext?.currency || "").trim().toUpperCase(),
         termsSummary: preparedTerms(transactionContext?.fulfilmentMethod),
         paymentTiming: "pay_now",
+        fulfilmentMethod: normalizeFulfilmentMethod(transactionContext?.fulfilmentMethod),
+        fulfilmentConfirmed: false,
       });
       setProtectedTradeFormOpen(true);
     } catch (err: any) {
@@ -2098,8 +2117,9 @@ export default function DemandResponsePanel({
     const amount = protectedTradeDraft.amount.trim();
     const currency = protectedTradeDraft.currency.trim().toUpperCase();
     const termsSummary = protectedTradeDraft.termsSummary.trim();
-    if (!itemTitle || !quantity || !amount || !currency || !termsSummary) {
-      setError("Check the prepared quantity, final total, currency, and terms before confirming this record.");
+    const fulfilmentMethod = normalizeFulfilmentMethod(protectedTradeDraft.fulfilmentMethod);
+    if (!itemTitle || !quantity || !amount || !currency || !termsSummary || !fulfilmentMethod || !protectedTradeDraft.fulfilmentConfirmed) {
+      setError("Select and confirm the fulfilment method, then check the quantity, final total, currency, and terms before confirming this record.");
       return;
     }
     creatingProtectedTradeRef.current = true;
@@ -2122,7 +2142,7 @@ export default function DemandResponsePanel({
             currency,
             terms_summary: termsSummary,
             payment_timing: protectedTradeDraft.paymentTiming,
-            fulfilment_method: transactionContext?.fulfilmentMethod || "on_request",
+            fulfilment_method: fulfilmentMethod,
             listed_unit_price: transactionContext?.unitPrice || null,
             request_id: requestId,
           },
@@ -2164,7 +2184,7 @@ export default function DemandResponsePanel({
             payment_timing: protectedTradeDraft.paymentTiming,
             deferred_credit: protectedTradeDraft.paymentTiming === "deferred_credit",
             merchant_verification_relevant: protectedTradeDraft.paymentTiming === "deferred_credit",
-            fulfilment_method: transactionContext?.fulfilmentMethod || "on_request",
+            fulfilment_method: fulfilmentMethod,
             listed_unit_price: transactionContext?.unitPrice || null,
             prepared_from_request: true,
             not_escrow: true,
@@ -2187,6 +2207,8 @@ export default function DemandResponsePanel({
         currency: "",
         termsSummary: "",
         paymentTiming: "pay_now",
+        fulfilmentMethod: "",
+        fulfilmentConfirmed: false,
       });
       stickToLatestRef.current = true;
       await load();
@@ -2236,7 +2258,7 @@ export default function DemandResponsePanel({
         buyerName: documentBuyerName,
         sellerName: documentSellerName,
         shopName: transactionContext?.shopName,
-        fulfilmentMethod: transactionContext?.fulfilmentMethod,
+        fulfilmentMethod: matchedFulfilmentMethod || transactionContext?.fulfilmentMethod,
       });
       const versionKey = shortStableTextKey(
         String(trade.updated_at || "") + "|" + String(trade.status || "") + "|" + String(trade.meta?.agreement_version || "")
@@ -2730,7 +2752,7 @@ export default function DemandResponsePanel({
         </div>
       </div> : null}
 
-      {isOwner && !privateConversationId && latestExternalResponseId > 0 && capabilityOutcome?.matched_recipient_count ? (
+      {isOwner && !privateConversationId && latestExternalResponseId > 0 ? (
         <div
           data-gsn-demand-buyer-outcome="true"
           style={{
@@ -2752,7 +2774,7 @@ export default function DemandResponsePanel({
             <PrimaryButton
               type="button"
               disabled={buyerOutcomeBusy}
-              busy={buyerOutcomeBusy && capabilityOutcome.buyer_outcome !== "helpful"}
+              busy={buyerOutcomeBusy && capabilityOutcome?.buyer_outcome !== "helpful"}
               busyLabel="Saving"
               onClick={() => void submitBuyerOutcome("helpful")}
               debugId={`demand-box.response.${requestId}.buyer-outcome.helpful`}
@@ -2765,7 +2787,7 @@ export default function DemandResponsePanel({
             <SecondaryButton
               type="button"
               disabled={buyerOutcomeBusy}
-              busy={buyerOutcomeBusy && capabilityOutcome.buyer_outcome !== "still_looking"}
+              busy={buyerOutcomeBusy && capabilityOutcome?.buyer_outcome !== "still_looking"}
               busyLabel="Saving"
               onClick={() => void submitBuyerOutcome("still_looking")}
               debugId={`demand-box.response.${requestId}.buyer-outcome.still-looking`}
@@ -2776,7 +2798,7 @@ export default function DemandResponsePanel({
               Still looking
             </SecondaryButton>
           </div>
-          {capabilityOutcome.buyer_outcome ? (
+          {capabilityOutcome?.buyer_outcome ? (
             <div style={{ color: "#24577A", fontSize: 10.5, fontWeight: 850 }}>
               Current outcome: {capabilityOutcome.buyer_outcome === "helpful" ? "Helpful" : "Still looking"}
             </div>
@@ -4322,7 +4344,7 @@ export default function DemandResponsePanel({
                               ["Quantity / scope", protectedTradeDraft.quantity || "Add this"],
                               ["Final total", protectedTradeTotalLabel],
                               ["Payment", protectedTradePaymentLabel],
-                              ["Delivery / completion", fulfilmentLabel(transactionContext?.fulfilmentMethod)],
+                              ["Delivery / completion", fulfilmentLabel(protectedTradeDraft.fulfilmentMethod)],
                             ].map(([label, value]) => (
                               <span key={label} style={{ minWidth: 0, display: "grid", gap: 2, padding: "7px 8px", borderRadius: 10, background: "#F6F9FC" }}>
                                 <span style={{ color: "#64748B", fontSize: 9.5, fontWeight: 900 }}>{label}</span>
@@ -4397,6 +4419,34 @@ export default function DemandResponsePanel({
                                 <option value="pay_now">Payment due now</option>
                                 <option value="deferred_credit">Deferred payment / credit</option>
                               </select>
+                            </label>
+                            <label style={{ display: "grid", gap: 5, color: "#17324A", fontSize: 11.5, fontWeight: 900 }}>
+                              Fulfilment method
+                              <select
+                                value={protectedTradeDraft.fulfilmentMethod}
+                                onChange={(event) => setProtectedTradeDraft((current) => ({
+                                  ...current,
+                                  fulfilmentMethod: normalizeFulfilmentMethod(event.target.value),
+                                  fulfilmentConfirmed: false,
+                                }))}
+                                aria-label="Fulfilment method"
+                                style={{ minHeight: 40, borderRadius: 11, border: "1px solid rgba(13,95,168,0.18)", padding: "8px 10px", font: "inherit", background: "#FFFFFF" }}
+                              >
+                                <option value="">Choose a method</option>
+                                <option value="collection">Collection</option>
+                                <option value="delivery">Delivery</option>
+                                <option value="on_request">On request</option>
+                              </select>
+                            </label>
+                            <label style={{ display: "flex", alignItems: "center", gap: 7, color: "#17324A", fontSize: 11, lineHeight: 1.35 }}>
+                              <input
+                                type="checkbox"
+                                checked={protectedTradeDraft.fulfilmentConfirmed}
+                                disabled={!protectedTradeDraft.fulfilmentMethod}
+                                onChange={(event) => setProtectedTradeDraft((current) => ({ ...current, fulfilmentConfirmed: event.target.checked }))}
+                                aria-label="Confirm fulfilment method"
+                              />
+                              I confirm this fulfilment method
                             </label>
                             <label style={{ display: "grid", gap: 5, color: "#17324A", fontSize: 11.5, fontWeight: 900 }}>
                               Terms to confirm
@@ -4475,7 +4525,7 @@ export default function DemandResponsePanel({
                         buyerName={documentBuyerName}
                         sellerName={documentSellerName}
                         shopName={transactionContext?.shopName}
-                        fulfilmentMethod={transactionContext?.fulfilmentMethod}
+                        fulfilmentMethod={matchedFulfilmentMethod || transactionContext?.fulfilmentMethod}
                       />
                     </div>
                   </details>
@@ -4597,7 +4647,7 @@ export default function DemandResponsePanel({
                     ) : fulfilmentReady ? (
                       <div style={{ display: "grid", gap: 7 }}>
                         <div data-gsn-demand-fulfilment-next-step="seller" style={{ display: "grid", gap: 3, padding: 9, borderRadius: 12, background: "#F7FAFD", border: "1px solid rgba(13,95,168,0.14)" }}>
-                          <strong style={{ color: "#17324A", fontSize: 12 }}>Next step: {fulfilmentNextAction(transactionContext?.fulfilmentMethod)}</strong>
+                          <strong style={{ color: "#17324A", fontSize: 12 }}>Next step: {fulfilmentNextAction(matchedFulfilmentMethod || transactionContext?.fulfilmentMethod)}</strong>
                           <span style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Use the Trade Record and any agreed evidence before recording the release.</span>
                         </div>
                         {creditRiskAccepted ? (
@@ -4682,7 +4732,7 @@ export default function DemandResponsePanel({
                     ) : matchedTradeStatus === "payment_received" ? (
                       <div style={{ display: "grid", gap: 3, padding: 9, borderRadius: 12, background: "#F7FAFD", border: "1px solid rgba(13,95,168,0.14)" }}>
                         <strong style={{ color: "#17663D", fontSize: 11.5 }}>Seller acknowledged payment.</strong>
-                        <span style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Waiting for the seller to {fulfilmentNextAction(transactionContext?.fulfilmentMethod)}.</span>
+                        <span style={{ color: "#587087", fontSize: 11, lineHeight: 1.35 }}>Waiting for the seller to {fulfilmentNextAction(matchedFulfilmentMethod || transactionContext?.fulfilmentMethod)}.</span>
                       </div>
                     ) : null}
                     {matchedFinalOutcome ? (
