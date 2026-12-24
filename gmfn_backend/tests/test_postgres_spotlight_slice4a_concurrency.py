@@ -70,7 +70,7 @@ pytestmark = pytest.mark.skipif(
 
 
 MIGRATION_PREDECESSOR = "20261221_storage_retention_leases"
-MIGRATION_HEAD = "20261223_member_commerce_profile"
+MIGRATION_HEAD = "20261224_marketplace_request_activity_detail"
 
 
 def _config(connection) -> Config:

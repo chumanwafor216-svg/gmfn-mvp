@@ -1647,6 +1647,8 @@ def _create_marketplace_request(
                 "from this community before they can be posted."
             ),
         )
+    if visibility_scope == VISIBILITY_SCOPE_PROTECTED_TARGET:
+        row.direct_recipient_user_id = next(iter(mentioned_member_ids))
     db.add(row)
     db.flush()
     db.add(

@@ -580,6 +580,12 @@ def test_marketplace_request_protected_target_is_only_visible_to_owner_and_match
             text("SELECT description FROM marketplace_requests WHERE id = :id"),
             {"id": data["id"]},
         ).scalar_one()
+        direct_recipient_user_id = conn.execute(
+            text(
+                "SELECT direct_recipient_user_id FROM marketplace_requests WHERE id = :id"
+            ),
+            {"id": data["id"]},
+        ).scalar_one()
         notices = conn.execute(
             text(
                 """
@@ -594,6 +600,7 @@ def test_marketplace_request_protected_target_is_only_visible_to_owner_and_match
     assert data["source"] == "ask_person"
     assert data["source_label"] == "Ask Person"
     assert data["routing_status"] == "protected_member_targeted"
+    assert direct_recipient_user_id == 2
     assert data["routing_hint"] == "Protected request: visible only to the requester and matched target member."
     assert "protected_target" in data["queue_keys"]
     assert "GSN_VISIBILITY_SCOPE" not in (data["description"] or "")

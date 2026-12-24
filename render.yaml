@@ -23,7 +23,7 @@ services:
       - key: GSN_MIGRATION_EXPECTED_CURRENT_REVISION
         value: 20261222_vault_preview_hosting
       - key: GSN_MIGRATION_EXPECTED_HEAD
-        value: 20261223_member_commerce_profile
+        value: 20261224_marketplace_request_activity_detail
       - key: GSN_VAULT_PILOT_ENABLED
         sync: false
       - key: GSN_VAULT_PILOT_SHOP_IDS

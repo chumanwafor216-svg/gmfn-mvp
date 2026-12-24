@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      GSN_MIGRATION_EXPECTED_HEAD: 20261223_member_commerce_profile
+      GSN_MIGRATION_EXPECTED_HEAD: 20261224_marketplace_request_activity_detail
 
     defaults:
       run:
@@ -69,7 +69,7 @@ jobs:
     env:
       POSTGRES_ADMIN_TEST_DATABASE_URL: postgresql://gmfn_test:gmfn_test_only@127.0.0.1:5432/gsn_rpi_role_rehearsal_ci?sslmode=require
       SPOTLIGHT_POSTGRES_TEST_DATABASE_URL: postgresql+psycopg://gsn_migrator:gsn_migrator_test_only@127.0.0.1:5432/gmfn_disposable_test?sslmode=require
-      GSN_MIGRATION_EXPECTED_HEAD: 20261223_member_commerce_profile
+      GSN_MIGRATION_EXPECTED_HEAD: 20261224_marketplace_request_activity_detail
       GSN_ALLOW_DESTRUCTIVE_DISPOSABLE_DB_TESTS: "1"
 
     steps:

@@ -6360,7 +6360,7 @@ class MarketplaceRequestActivity(Base):
         index=True,
     )
     event_type: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
-    detail: Mapped[Optional[str]] = mapped_column(String(240), nullable=True)
+    detail: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

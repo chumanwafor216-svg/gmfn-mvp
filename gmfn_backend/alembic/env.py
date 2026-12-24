@@ -173,6 +173,7 @@ def _run_migration_preflight(
         if expected_head in {
             "20261223_unified_private_conversations",
             "20261223_member_commerce_profile",
+            "20261224_marketplace_request_activity_detail",
         }:
             if is_downgrade and "20261223_unified_private_conversations" in downgrade_revisions:
                 drop_private_conversation_schema()
@@ -182,7 +183,10 @@ def _run_migration_preflight(
                     owner_role=application_role(),
                 )
                 prepare_private_conversation_schema()
-        if expected_head == "20261223_member_commerce_profile" and not is_downgrade:
+        if expected_head in {
+            "20261223_member_commerce_profile",
+            "20261224_marketplace_request_activity_detail",
+        } and not is_downgrade:
             run_alembic_preparation(
                 connection,
                 lambda: prepare_member_commerce_parent_references(
