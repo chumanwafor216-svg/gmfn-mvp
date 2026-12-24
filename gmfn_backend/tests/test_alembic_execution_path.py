@@ -179,6 +179,8 @@ def test_vault_migration_uses_existing_owner_mediated_render_path():
     assert "prepare_vault_logical_container" in env_contents
     assert "prepare_vault_welcome_message" in env_contents
     assert "OWNER_MEDIATED_VAULT_REVISIONS" in env_contents
+    assert "OWNER_MEDIATED_VAULT_VIDEO_REVISIONS" in env_contents
+    assert "prepare_vault_video_parent_columns()" in env_contents
     assert "migration_preflight_enabled()" in migration_contents
     assert "drop_vault_logical_container" in migration_contents
     welcome_migration_contents = (

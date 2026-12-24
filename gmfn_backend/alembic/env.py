@@ -75,6 +75,11 @@ OWNER_MEDIATED_VAULT_REVISIONS = frozenset(
         "20261217_vault_discussion_scope",
     }
 )
+OWNER_MEDIATED_VAULT_VIDEO_REVISIONS = frozenset(
+    {
+        "20261222_vault_video_entitlements",
+    }
+)
 
 
 def _database_url_from_env() -> str:
@@ -125,6 +130,8 @@ def _run_migration_preflight(connection) -> None:
             current_revision=preflight["current_revision"],
             head_revision=preflight["pending_revision"],
         )
+        if pending_revisions & OWNER_MEDIATED_VAULT_VIDEO_REVISIONS:
+            prepare_vault_video_parent_columns()
         asp_revision = script_directory.get_revision("20261214_asp01_sources")
         prepare_owner_columns = getattr(
             asp_revision.module,
