@@ -127,7 +127,11 @@ def _run_migration_preflight(
         }:
             prepare_vault_video_parent_columns()
         script_directory = ScriptDirectory.from_config(config)
-        preflight = run_migration_preflight(connection, script_directory)
+        preflight = run_migration_preflight(
+            connection,
+            script_directory,
+            caller_supplied_connection=caller_supplied_connection,
+        )
         is_downgrade = _alembic_command_name() == "downgrade"
         downgrade_revisions = frozenset()
         if is_downgrade:

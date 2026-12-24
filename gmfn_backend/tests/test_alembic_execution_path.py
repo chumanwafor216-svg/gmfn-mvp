@@ -426,6 +426,15 @@ def test_preflight_rolls_back_only_its_autobegin_transaction(monkeypatch):
     assert external_connection.rollback_count == 0
     assert external_connection.in_transaction() is True
 
+    cli_connection = _PreflightTransactionConnection(in_transaction=True)
+    run_migration_preflight(
+        cli_connection,
+        object(),
+        caller_supplied_connection=False,
+    )
+    assert cli_connection.rollback_count == 1
+    assert cli_connection.in_transaction() is False
+
 
 class _PreparationTransactionConnection:
     def __init__(self, in_transaction=False):
