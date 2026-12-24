@@ -3,6 +3,7 @@
 from alembic import op
 import sqlalchemy as sa
 
+from app.alembic_execution import migration_preflight_enabled
 from app.alembic_guest_owner import drop_vault_video_parent_columns
 
 
@@ -76,7 +77,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    drop_vault_video_parent_columns()
+    bind = op.get_bind()
+    if not (bind.dialect.name == "postgresql" and migration_preflight_enabled()):
+        drop_vault_video_parent_columns()
     op.drop_index(
         "ix_pipeline_credit_storage_leases_preview_block_id",
         table_name="pipeline_credit_storage_leases",

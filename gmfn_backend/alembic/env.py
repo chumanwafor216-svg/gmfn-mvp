@@ -37,6 +37,7 @@ from app.alembic_guest_owner import (
     prepare_vault_shop_voice_parent_kind,
     prepare_pipeline_credit_parent_references,
     prepare_vault_video_parent_columns,
+    drop_vault_video_parent_columns,
     prepare_taxonomy_parent_references,
     prepare_private_conversation_parent_references,
     prepare_member_commerce_parent_references,
@@ -126,11 +127,27 @@ def _run_migration_preflight(
         script_directory = ScriptDirectory.from_config(config)
         preflight = run_migration_preflight(connection, script_directory)
         is_downgrade = _alembic_command_name() == "downgrade"
+        downgrade_revisions = frozenset()
+        if is_downgrade:
+            target_revision = str(
+                getattr(getattr(config, "cmd_opts", None), "revision", "") or ""
+            ).strip()
+            if target_revision and target_revision not in {"base", "-1"}:
+                downgrade_revisions = pending_migration_revisions(
+                    script_directory,
+                    current_revision=target_revision,
+                    head_revision=preflight["current_revision"],
+                )
+        if is_downgrade and downgrade_revisions & {
+            "20261222_vault_preview_hosting",
+            "20261222_vault_video_entitlements",
+        }:
+            drop_vault_video_parent_columns()
         if expected_head in {
             "20261223_unified_private_conversations",
             "20261223_member_commerce_profile",
         }:
-            if is_downgrade:
+            if is_downgrade and "20261223_unified_private_conversations" in downgrade_revisions:
                 drop_private_conversation_schema()
             else:
                 prepare_private_conversation_parent_references(
