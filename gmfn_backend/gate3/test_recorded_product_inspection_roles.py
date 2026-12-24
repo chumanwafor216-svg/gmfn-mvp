@@ -187,15 +187,24 @@ def _run_alembic(
         environment["GSN_APPLICATION_DATABASE_ROLE"] = application_role
     else:
         environment.pop("GSN_APPLICATION_DATABASE_ROLE", None)
-    return subprocess.run(
-        [sys.executable, "-m", "alembic", operation, target],
-        cwd=backend_root,
-        env=environment,
-        text=True,
-        capture_output=True,
-        check=False,
-        timeout=240,
-    )
+    try:
+        return subprocess.run(
+            [sys.executable, "-m", "alembic", operation, target],
+            cwd=backend_root,
+            env=environment,
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=240,
+        )
+    except subprocess.TimeoutExpired as exc:
+        stderr = exc.stderr.decode(errors="replace") if isinstance(exc.stderr, bytes) else str(exc.stderr or "")
+        stdout = exc.output.decode(errors="replace") if isinstance(exc.output, bytes) else str(exc.output or "")
+        raise AssertionError(
+            f"Alembic {operation} {target} timed out.\n"
+            f"stdout:\n{stdout[-4000:]}\n"
+            f"stderr:\n{stderr[-12000:]}"
+        ) from exc
 
 
 def _prepare_parent_ownership_and_references(admin_url: URL) -> None:
