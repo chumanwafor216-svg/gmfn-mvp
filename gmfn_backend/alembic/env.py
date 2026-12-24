@@ -92,6 +92,8 @@ def _database_url_from_env() -> str:
 def _alembic_command_name() -> str:
     command_options = getattr(config, "cmd_opts", None)
     command = getattr(command_options, "cmd", None)
+    if callable(command):
+        return str(getattr(command, "__name__", "") or "")
     if isinstance(command, (tuple, list)) and command:
         return str(getattr(command[0], "__name__", "") or "")
     return ""

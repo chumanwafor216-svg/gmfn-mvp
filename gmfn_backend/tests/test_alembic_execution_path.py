@@ -241,6 +241,15 @@ def test_private_conversation_downgrade_uses_existing_owner_mediated_path():
     assert "DROP TABLE IF EXISTS public.marketplace_private_conversations" in owner_contents
 
 
+def test_alembic_command_detection_supports_callable_and_legacy_sequence_forms():
+    env_contents = (
+        Path(__file__).resolve().parents[1] / "alembic" / "env.py"
+    ).read_text(encoding="utf-8")
+
+    assert "if callable(command):" in env_contents
+    assert "isinstance(command, (tuple, list))" in env_contents
+
+
 def test_required_migration_mode_enables_database_preflight(monkeypatch):
     monkeypatch.setenv("GSN_MIGRATION_REQUIRED", "1")
     assert migration_preflight_enabled() is True
