@@ -928,6 +928,62 @@ def prepare_private_conversation_schema() -> None:
         engine.dispose()
 
 
+def drop_private_conversation_schema() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name="marketplace_requests",
+            )
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name="marketplace_request_responses",
+            )
+            for table_name, constraint_name in (
+                (
+                    "marketplace_request_responses",
+                    "fk_marketplace_responses_private_conversation_v1",
+                ),
+                (
+                    "marketplace_requests",
+                    "fk_marketplace_requests_private_conversation_v1",
+                ),
+            ):
+                connection.execute(
+                    sa.text(
+                        f"ALTER TABLE public.{table_name} "
+                        f"DROP CONSTRAINT IF EXISTS {constraint_name}"
+                    )
+                )
+            for index_name in (
+                "ix_marketplace_responses_private_conversation_v1",
+                "ix_marketplace_requests_private_conversation_v1",
+            ):
+                connection.execute(
+                    sa.text(f"DROP INDEX IF EXISTS public.{index_name}")
+                )
+            for table_name in (
+                "marketplace_request_responses",
+                "marketplace_requests",
+            ):
+                connection.execute(
+                    sa.text(
+                        f"ALTER TABLE public.{table_name} "
+                        "DROP COLUMN IF EXISTS private_conversation_id"
+                    )
+                )
+            connection.execute(
+                sa.text(
+                    "DROP TABLE IF EXISTS public.marketplace_private_conversations"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
 def prepare_private_conversation_parent_references(
     *,
     migration_role: str,

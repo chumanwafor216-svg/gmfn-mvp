@@ -219,6 +219,25 @@ def test_storage_migration_uses_owner_mediated_pipeline_credit_parent_grants():
     assert "ADD COLUMN IF NOT EXISTS private_conversation_id INTEGER" in owner_contents
 
 
+def test_private_conversation_downgrade_uses_existing_owner_mediated_path():
+    repository_root = Path(__file__).resolve().parents[2]
+    migration_contents = (
+        repository_root
+        / "gmfn_backend"
+        / "alembic"
+        / "versions"
+        / "20261223_unified_private_conversations.py"
+    ).read_text(encoding="utf-8")
+    owner_contents = (
+        repository_root / "gmfn_backend" / "app" / "alembic_guest_owner.py"
+    ).read_text(encoding="utf-8")
+
+    assert "drop_private_conversation_schema" in migration_contents
+    assert "migration_preflight_enabled()" in migration_contents
+    assert "DROP INDEX IF EXISTS public." in owner_contents
+    assert "DROP TABLE IF EXISTS public.marketplace_private_conversations" in owner_contents
+
+
 def test_required_migration_mode_enables_database_preflight(monkeypatch):
     monkeypatch.setenv("GSN_MIGRATION_REQUIRED", "1")
     assert migration_preflight_enabled() is True
