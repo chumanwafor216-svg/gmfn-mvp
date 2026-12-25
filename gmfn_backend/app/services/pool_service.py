@@ -76,9 +76,13 @@ def _snapshot_bank_fields(snapshot: Dict[str, object]) -> Dict[str, str]:
 def _required_bank_field(*, currency: str, country: object) -> str:
     ccy = _ccy(currency)
     region = str(country or "").strip().upper()
-    if ccy == "GBP" or region in {"GB", "UK", "UNITED KINGDOM"}:
+    if ccy == "GBP":
         return "sort_code"
-    if ccy == "NGN" or region in {"NG", "NIGERIA"}:
+    if ccy == "NGN":
+        return "routing_number"
+    if region in {"GB", "UK", "UNITED KINGDOM"}:
+        return "sort_code"
+    if region in {"NG", "NIGERIA"}:
         return "routing_number"
     return ""
 

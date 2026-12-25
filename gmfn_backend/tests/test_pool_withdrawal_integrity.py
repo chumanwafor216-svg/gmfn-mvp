@@ -38,10 +38,10 @@ def test_pending_withdrawal_reduces_next_withdrawable_amount():
                 """
                 INSERT INTO user_payout_destinations
                     (user_id, destination_name, bank_name, account_number, country, currency,
-                     verification_status, verified_at)
+                     verification_status, verified_at, note)
                 VALUES
-                    (1, 'Pool Owner', 'Verified Bank', '12345678', 'GB', 'NGN',
-                     'bank_verified', CURRENT_TIMESTAMP)
+                        (1, 'Pool Owner', 'Verified Bank', '12345678', 'GB', 'NGN',
+                         'bank_verified', CURRENT_TIMESTAMP, 'Routing number: 044')
                 """
             )
         )
