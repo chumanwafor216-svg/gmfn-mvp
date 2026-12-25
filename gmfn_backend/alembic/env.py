@@ -174,6 +174,7 @@ def _run_migration_preflight(
             "20261223_unified_private_conversations",
             "20261223_member_commerce_profile",
             "20261224_marketplace_request_activity_detail",
+            "20261225_pool_disbursement_bank_evidence",
         }:
             if is_downgrade and "20261223_unified_private_conversations" in downgrade_revisions:
                 drop_private_conversation_schema()
@@ -186,6 +187,7 @@ def _run_migration_preflight(
         if expected_head in {
             "20261223_member_commerce_profile",
             "20261224_marketplace_request_activity_detail",
+            "20261225_pool_disbursement_bank_evidence",
         } and not is_downgrade:
             run_alembic_preparation(
                 connection,

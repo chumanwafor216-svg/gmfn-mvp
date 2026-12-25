@@ -12,7 +12,7 @@ from app.db.database import engine
 
 PREVIOUS_REVISION = "20261030_market_dir_scale"
 HEAD_REVISION = "20261212_message_response_reactions"
-CURRENT_HEAD_REVISION = "20261224_marketplace_request_activity_detail"
+CURRENT_HEAD_REVISION = "20261225_pool_disbursement_bank_evidence"
 
 
 EXPECTED_TABLES = {

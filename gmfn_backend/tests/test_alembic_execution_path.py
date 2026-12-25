@@ -149,7 +149,7 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
     ).group(1)
 
     assert current_revision == "20261222_vault_preview_hosting"
-    assert expected_head == "20261224_marketplace_request_activity_detail"
+    assert expected_head == "20261225_pool_disbursement_bank_evidence"
     assert workflow_current_revision == current_revision
     assert workflow_expected_head == expected_head
     assert vault_parent == "20261215_product_media_gallery"
@@ -336,11 +336,12 @@ class _FakeRevision:
 class _FakeScriptDirectory:
     def get_heads(self):
         return (
-            os.getenv("GSN_MIGRATION_EXPECTED_HEAD", "20261224_marketplace_request_activity_detail"),
+            os.getenv("GSN_MIGRATION_EXPECTED_HEAD", "20261225_pool_disbursement_bank_evidence"),
         )
 
     def get_revision(self, revision):
         revisions = {
+            "20261225_pool_disbursement_bank_evidence": "20261224_marketplace_request_activity_detail",
             "20261224_marketplace_request_activity_detail": "20261223_member_commerce_profile",
             "20261223_member_commerce_profile": "20261223_unified_private_conversations",
             "20261223_unified_private_conversations": "20261222_vault_preview_hosting",
@@ -362,7 +363,7 @@ def test_required_preflight_checks_identity_grants_and_pending_revision(monkeypa
 
     assert result["database"] == "gmfn"
     assert result["current_user"] == "gsn_migrator"
-    assert result["pending_revision"] == "20261224_marketplace_request_activity_detail"
+    assert result["pending_revision"] == "20261225_pool_disbursement_bank_evidence"
     assert connection.session_commands == [
         'SET ROLE "gsn_taxonomy_owner"',
         "RESET ROLE",
