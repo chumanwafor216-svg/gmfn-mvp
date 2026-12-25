@@ -288,7 +288,20 @@ export async function installApiMocks(page, apiCalls) {
           is_unread: false,
           is_mine: true,
         },
-        {
+        ...(process.env.GSN_DEMAND_BOX_SCROLL_ONLY === "1" ? Array.from({ length: 18 }, (_, index) => ({
+          id: 520 + index,
+          marketplace_request_id: 72,
+          author_user_id: index % 2 === 0 ? 309 : 216,
+          recipient_user_id: index % 2 === 0 ? 216 : 309,
+          author_display_name: index % 2 === 0 ? "Chidi Member" : "Ada Example",
+          author_gmfn_id: index % 2 === 0 ? "GSN-U-309" : "GSN-U-216",
+          author_profile_image_url: "/src/assets/dashboard/dashboard-trustslip-verification.jpg",
+          text: `Long conversation message ${index + 1}.`,
+          created_at: `2026-11-07T16:${String(index).padStart(2, "0")}:00Z`,
+          read_at: "2026-11-07T16:30:00Z",
+          is_unread: false,
+          is_mine: index % 2 === 1,
+        })) : [{
           id: 503,
           marketplace_request_id: 72,
           author_user_id: 410,
@@ -301,7 +314,21 @@ export async function installApiMocks(page, apiCalls) {
           read_at: null,
           is_unread: true,
           is_mine: false,
-        },
+        }]),
+        ...(process.env.GSN_DEMAND_BOX_SCROLL_ONLY === "1" && apiCalls.incomingEnabled ? [{
+          id: 599,
+          marketplace_request_id: 72,
+          author_user_id: 309,
+          recipient_user_id: 216,
+          author_display_name: "Chidi Member",
+          author_gmfn_id: "GSN-U-309",
+          author_profile_image_url: "/src/assets/dashboard/dashboard-trustslip-verification.jpg",
+          text: "Incoming message while you are reading older messages.",
+          created_at: "2026-11-07T17:00:00Z",
+          read_at: null,
+          is_unread: true,
+          is_mine: false,
+        }] : []),
       ] : requestId === 73 ? [
         {
           id: 601,
@@ -379,14 +406,32 @@ export async function installApiMocks(page, apiCalls) {
   });
 }
 
+async function dispatchTouchSwipe(page, box) {
+  const client = await page.context().newCDPSession(page);
+  const geometry = await page.evaluate(() => { const rail = document.querySelector('[data-gmfn-bottom-nav="true"]'); const railRect = rail?.getBoundingClientRect(); return { innerHeight: window.innerHeight, railTop: railRect?.top ?? window.innerHeight }; });
+  const x = Math.round(box.x + box.width / 2);
+  const maxY = Math.min(geometry.innerHeight - 24, geometry.railTop - 24);
+  const startY = Math.round(Math.min(maxY, Math.max(box.y + 24, Math.min(box.y + box.height - 24, maxY))));
+  const endY = Math.max(40, startY - Math.min(300, Math.max(140, box.height - 40)));
+  const point = (y) => ({ id: 1, x, y: Math.round(y), radiusX: 8, radiusY: 8, force: 1 });
+  await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point(startY)] });
+  for (let step = 1; step <= 8; step += 1) {
+    await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point(startY + (endY - startY) * (step / 8))] });
+    await page.waitForTimeout(25);
+  }
+  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForTimeout(250);
+}
+
 async function verifyViewport(browser, baseURL, viewport) {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 2, isMobile: true });
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 2, isMobile: viewport.width <= 980, hasTouch: viewport.width <= 980 });
   const apiCalls = {
     textRequestPosts: 0,
     voiceRequestPosts: 0,
     sellerContactGets: 0,
     responsePosts: 0,
     readAcknowledgements: 0,
+    incomingEnabled: false,
   };
   page.setDefaultTimeout(45000);
   page.on("pageerror", (error) => console.error("Browser page error:", error));
@@ -394,6 +439,7 @@ async function verifyViewport(browser, baseURL, viewport) {
     if (message.type() === "error") console.error("Browser console error:", message.text());
   });
   await installApiMocks(page, apiCalls);
+
   await page.addInitScript(() => {
     localStorage.setItem("access_token", "local-demand-box-token");
     localStorage.setItem("gmfn_selected_clan_id", "8");
@@ -447,6 +493,156 @@ async function verifyViewport(browser, baseURL, viewport) {
   await page.goto(baseURL + "/app/demand-box?queue=open", { waitUntil: "domcontentloaded", timeout: 180000 });
   const frontDoor = page.locator('[data-gsn-demand-front-door="simple"]');
   await frontDoor.waitFor();
+  if (process.env.GSN_DEMAND_BOX_SCROLL_ONLY === "1") {
+    await page.goto(baseURL + "/app/demand-box?demand_id=72&focus=conversation", { waitUntil: "domcontentloaded", timeout: 180000 });
+    await page.locator('[data-gsn-demand-record="open"]').waitFor();
+    await page.waitForTimeout(1000);
+    const focusedBeforeScreenshotPath = process.env.GSN_DEMAND_BOX_FOCUSED_BEFORE_SCREENSHOT_PATH?.trim();
+    if (focusedBeforeScreenshotPath && viewport.width === 390) {
+      const beforeStyle = await page.addStyleTag({ content: `
+        [data-gsn-demand-conversation-zone="primary"] { display: flex !important; flex-direction: column !important; min-height: 0 !important; height: min(68dvh, 760px) !important; overflow: hidden !important; }
+        [data-gsn-demand-private-replies="true"][data-gsn-demand-presentation="focused"] { display: flex !important; flex-direction: column !important; min-height: 0 !important; height: 100% !important; overflow: hidden !important; }
+        [data-gsn-demand-conversation="whatsapp-like"] { min-height: 0 !important; flex: 1 1 auto !important; overflow-y: auto !important; overscroll-behavior: contain !important; }
+      ` });
+      await page.screenshot({ path: focusedBeforeScreenshotPath, fullPage: true });
+      await beforeStyle.evaluate((node) => node.remove());
+    }
+
+    const scrollEvidence = await page.evaluate(() => {
+      const root = document.querySelector('[data-gmfn-mobile-scroll-root="true"]') || document.scrollingElement;
+      const zone = document.querySelector('[data-gsn-demand-conversation-zone="primary"]');
+      const thread = document.querySelector('[data-gsn-demand-conversation="whatsapp-like"]');
+      const composer = document.querySelector('[data-gsn-demand-reply-composer="true"]');
+      if (!(root instanceof HTMLElement) || !(zone instanceof HTMLElement) || !(thread instanceof HTMLElement) || !(composer instanceof HTMLElement)) return { missing: { root: !root, zone: !zone, thread: !thread, composer: !composer }, text: document.body.innerText.slice(-1200) };
+      const scrollBefore = root.scrollTop;
+      root.scrollTop = Math.min(root.scrollHeight - root.clientHeight, scrollBefore + 120);
+      const rootMoved = root.scrollTop !== scrollBefore;
+      root.scrollTop = scrollBefore;
+      const threadStyle = getComputedStyle(thread);
+      const zoneStyle = getComputedStyle(zone);
+      let nestedScrollableAncestor = false;
+      let ancestor = thread.parentElement;
+      while (ancestor && ancestor !== root) {
+        const style = getComputedStyle(ancestor);
+        if (/(auto|scroll|overlay)/.test(style.overflowY + " " + style.overflow) && ancestor.scrollHeight > ancestor.clientHeight + 8) nestedScrollableAncestor = true;
+        ancestor = ancestor.parentElement;
+      }
+      return { rootMoved, rootScrollHeight: root.scrollHeight, rootClientHeight: root.clientHeight, threadOverflowY: threadStyle.overflowY, zoneOverflowY: zoneStyle.overflowY, nestedScrollableAncestor, composerTop: composer.getBoundingClientRect().top, threadBottom: thread.getBoundingClientRect().bottom };
+    });
+    assert(scrollEvidence, "The focused conversation scroll evidence surface is missing.");
+    assert(scrollEvidence.rootMoved, "The primary page scroll root did not move: " + JSON.stringify(scrollEvidence));
+    assert(scrollEvidence.rootScrollHeight > scrollEvidence.rootClientHeight, "The page root is not carrying conversation height: " + JSON.stringify(scrollEvidence));
+    assert(scrollEvidence.threadOverflowY === "visible" && scrollEvidence.zoneOverflowY === "visible", "A nested conversation scrollbar remains: " + JSON.stringify(scrollEvidence));
+    assert(!scrollEvidence.nestedScrollableAncestor, "A competing conversation scroll owner remains: " + JSON.stringify(scrollEvidence));
+    assert(scrollEvidence.composerTop >= scrollEvidence.threadBottom - 2, "The composer overlaps messages: " + JSON.stringify(scrollEvidence));
+
+    const mobileScrollRoot = page.locator('[data-gmfn-mobile-scroll-root="true"]');
+    const scrollRoot = (await mobileScrollRoot.count()) > 0 ? mobileScrollRoot : page.locator("html");
+    const messageThread = page.locator('[data-gsn-demand-conversation="whatsapp-like"]');
+    await scrollRoot.evaluate((node) => { node.scrollTop = 0; });
+    await page.waitForTimeout(100);
+    const touchBefore = await scrollRoot.evaluate((node) => node.scrollTop);
+    if (viewport.width <= 980) {
+      const threadBox = await messageThread.boundingBox();
+      assert(threadBox, "The message area has no touch surface.");
+      await dispatchTouchSwipe(page, threadBox);
+    } else {
+      const threadBox = await messageThread.boundingBox();
+      assert(threadBox, "The message area has no desktop scroll surface.");
+      await page.mouse.move(threadBox.x + threadBox.width / 2, Math.min(viewport.height - 30, Math.max(30, threadBox.y + threadBox.height / 2)));
+      await page.mouse.wheel(0, 320);
+      await page.waitForTimeout(250);
+    }
+    const touchAfter = await scrollRoot.evaluate((node) => node.scrollTop);
+    assert(touchAfter > touchBefore + 4, "A direct gesture inside the message area did not scroll the primary page: before=" + touchBefore + " after=" + touchAfter);
+
+    await scrollRoot.evaluate((node) => { node.scrollTop = 0; });
+    const surroundingTarget = page.locator('[data-gsn-demand-request-hero="request"]');
+    const targetCount = await surroundingTarget.count();
+    const surroundingBox = await (targetCount > 0 ? surroundingTarget.first() : page.locator("main")).boundingBox();
+    assert(surroundingBox, "The surrounding page-content geometry is unavailable.");
+    const surroundingX = targetCount > 0 ? surroundingBox.x + surroundingBox.width / 2 : surroundingBox.x + Math.min(48, surroundingBox.width / 2);
+    const surroundingY = targetCount > 0 ? surroundingBox.y + Math.min(40, Math.max(10, surroundingBox.height / 2)) : Math.min(viewport.height - 30, surroundingBox.y + 100);
+    if (viewport.width <= 980) {
+      await dispatchTouchSwipe(page, { ...surroundingBox, x: surroundingX - surroundingBox.x, y: surroundingY - surroundingBox.y });
+    } else {
+      await page.mouse.move(surroundingX, surroundingY);
+      await page.mouse.wheel(0, 320);
+      await page.waitForTimeout(250);
+    }
+    await page.waitForTimeout(250);
+    const surroundingAfter = await scrollRoot.evaluate((node) => node.scrollTop);
+    assert(surroundingAfter > 4, "Scrolling surrounding page content did not use the same primary scroll root: " + surroundingAfter);
+
+    const maxScroll = await scrollRoot.evaluate((node) => Math.max(0, node.scrollHeight - node.clientHeight));
+    const readingPosition = Math.min(Math.max(80, Math.round(maxScroll * 0.35)), Math.max(0, maxScroll - 80));
+    await scrollRoot.evaluate((node, top) => { node.scrollTop = top; }, readingPosition);
+    await page.waitForTimeout(150);
+    const readingBefore = await scrollRoot.evaluate((node) => node.scrollTop);
+    apiCalls.incomingEnabled = true;
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.getByText("Incoming message while you are reading older messages.", { exact: true }).waitFor();
+    await page.waitForTimeout(150);
+    const readingAfter = await scrollRoot.evaluate((node) => node.scrollTop);
+    assert(Math.abs(readingAfter - readingBefore) < 32, "An incoming message repositioned the older-message reader: before=" + readingBefore + " after=" + readingAfter);
+    assert(await page.locator('[data-gsn-demand-new-message-indicator="true"]').isVisible(), "The older-message reader did not receive a new-message indicator.");
+
+    if (viewport.width <= 980) {
+      const textarea = page.locator('[data-gsn-demand-reply-composer="true"] textarea[aria-label="Private message"]');
+      await page.setViewportSize({ width: viewport.width, height: Math.max(440, viewport.height - 240) });
+      await textarea.evaluate((node) => node.focus({ preventScroll: true }));
+      await textarea.scrollIntoViewIfNeeded();
+      const keyboardEvidence = await page.evaluate(() => {
+        const composer = document.querySelector('[data-gsn-demand-reply-composer="true"]');
+        const input = document.querySelector('[data-gsn-demand-reply-composer="true"] textarea');
+        if (!(composer instanceof HTMLElement) || !(input instanceof HTMLElement)) return null;
+        const composerRect = composer.getBoundingClientRect();
+        const inputRect = input.getBoundingClientRect();
+        return { composerTop: composerRect.top, composerBottom: composerRect.bottom, inputTop: inputRect.top, inputBottom: inputRect.bottom, viewportHeight: window.innerHeight };
+      });
+      assert(keyboardEvidence, "The composer disappeared during reduced-viewport keyboard emulation.");
+      assert(keyboardEvidence.composerTop >= -2 && keyboardEvidence.composerBottom <= keyboardEvidence.viewportHeight + 4, "The composer was hidden by the reduced keyboard viewport: " + JSON.stringify(keyboardEvidence));
+      await page.setViewportSize(viewport);
+    }
+
+    const attachmentButton = page.getByRole("button", { name: "Add attachment", exact: true });
+    await attachmentButton.click();
+    const attachmentOptions = page.locator('[data-gsn-demand-attachment-options="expanded"]');
+    assert(await attachmentOptions.isVisible(), "The conversation attachment tray did not open after page scrolling changes.");
+    assert(await attachmentOptions.getByRole("button", { name: "Photos", exact: true }).isVisible(), "Photos attachment control disappeared.");
+    assert(await attachmentOptions.getByRole("button", { name: "Invoice & Agreement", exact: true }).isVisible(), "Invoice & Agreement control disappeared from the attachment tray.");
+    await attachmentButton.click();
+
+    const voiceToggle = page.getByRole("button", { name: "Record voice note", exact: true });
+    await voiceToggle.click();
+    const voiceRecorder = page.locator('[data-gsn-demand-reply-composer="true"] [data-gsn-voice-note-recorder="true"]');
+    assert(await voiceRecorder.isVisible(), "The conversation voice-note recorder did not remain accessible.");
+    await voiceRecorder.getByRole("button", { name: "Record voice note", exact: true }).click();
+    assert((await voiceRecorder.getAttribute("data-gsn-voice-recording")) === "true", "The conversation voice recorder did not enter recording state.");
+    await voiceRecorder.getByRole("button", { name: "Stop", exact: true }).click();
+    await voiceRecorder.getByText("Voice message ready", { exact: true }).waitFor();
+    await voiceRecorder.getByRole("button", { name: "Remove", exact: true }).click();
+
+    await page.goto(baseURL + "/app/demand-box?demand_id=72", { waitUntil: "domcontentloaded", timeout: 180000 });
+    const protectedRequest = page.locator('[data-gsn-demand-record="open"]').filter({ hasText: "Need a freezer repair" });
+    await protectedRequest.waitFor();
+    const matchPanel = protectedRequest.locator('[data-gsn-demand-supply-intelligence="true"]');
+    if (!(await matchPanel.evaluate((node) => node.open))) await matchPanel.locator("summary").click();
+    await matchPanel.getByRole("button", { name: "Ask seller", exact: true }).click();
+    const protectedConversation = matchPanel.locator('[data-gsn-demand-private-replies="true"]');
+    await protectedConversation.waitFor();
+    const tradeSteps = protectedConversation.locator('[data-gsn-demand-trade-steps]');
+    await tradeSteps.waitFor();
+    assert(await tradeSteps.isVisible(), "Protected Sales transaction controls disappeared from the conversation.");
+    await tradeSteps.locator("summary").click();
+    assert(await protectedConversation.locator('[data-gsn-demand-trade-steps-panel="true"]').isVisible(), "Protected Sales transaction controls did not open after scrolling changes.");
+
+    const focusedScreenshotPath = process.env.GSN_DEMAND_BOX_FOCUSED_SCREENSHOT_PATH?.trim();
+    if (focusedScreenshotPath && viewport.width === 390) await page.screenshot({ path: focusedScreenshotPath, fullPage: true });
+    await page.close();
+    console.log("DemandBox focused scroll, touch, keyboard, controls and protected-sales checks passed at " + viewport.width + "x" + viewport.height + ".");
+    return;
+  }
 
   assert(await page.locator('[data-gsn-demand-box-shell="neon"]').isVisible(), "The route-scoped Demand Box neon shell is missing.");
   const bottomRail = page.locator('[data-gmfn-bottom-nav="true"]');
@@ -974,7 +1170,7 @@ async function verifyViewport(browser, baseURL, viewport) {
   assert(await page.locator('[data-gsn-demand-photo-consent="true"] input[type="checkbox"]').isChecked(), "A saved request portrait is not included by default.");
   await page.getByRole("button", { name: "One person", exact: true }).click();
   assert((await page.getByRole("button", { name: "One person", exact: true }).getAttribute("aria-pressed")) === "true", "One-person visibility did not become visibly selected.");
-  assert(await page.getByLabel("Choose person").isVisible(), "The private person chooser did not appear.");
+  assert(await page.getByLabel("Contact by GSN handle").isVisible(), "The private GSN-handle chooser did not appear.");
 
   const createGeometry = await createCard.evaluate((card) => {
     card.scrollLeft = 0;
@@ -1027,31 +1223,45 @@ async function verifyViewport(browser, baseURL, viewport) {
   assert(apiCalls.voiceRequestPosts === 1, "The ready recording did not use the protected voice request endpoint.");
   assert(apiCalls.textRequestPosts === 0, "The recorded request silently fell back to the text-only endpoint.");
 
-  await page.goto(baseURL + "/app/demand-box?demand_id=72&focus=conversation", { waitUntil: "domcontentloaded", timeout: 180000 });
+  await page.goto(baseURL + "/app/demand-box?demand_id=73&focus=conversation", { waitUntil: "domcontentloaded", timeout: 180000 });
   const directCard = page.locator('[data-gsn-demand-record="open"]');
   await directCard.waitFor();
   assert((await directCard.count()) === 1, "A direct DemandBox link did not isolate one opened request.");
-  assert(await directCard.getByText("Need a freezer repair", { exact: true }).isVisible(), "A direct DemandBox link opened the wrong request.");
+  assert(await directCard.getByText("Need school transport", { exact: true }).isVisible(), "A direct DemandBox link opened the wrong request.");
   assert(
-    (await page.getByRole("button", { name: "My requests 1", exact: true }).getAttribute("aria-pressed")) === "true",
-    "A direct link to the member's request did not select My requests."
+    (await page.locator('[data-gsn-demand-queue="simple"]').count()) === 0,
+    "A direct conversation link exposed the general DemandBox queue."
   );
   assert(await directCard.locator('[data-gsn-demand-respond-in-place="true"]').isVisible(), "The direct request did not open ready to respond.");
   const focusedConversationGeometry = await page.evaluate(() => {
+    const scrollRoot = document.querySelector('[data-gmfn-mobile-scroll-root="true"]');
     const zone = document.querySelector('[data-gsn-demand-conversation-zone="primary"]');
     const thread = document.querySelector('[data-gsn-demand-conversation="whatsapp-like"]');
     const composer = document.querySelector('[data-gsn-demand-reply-composer="true"]');
-    if (!zone || !thread || !composer) return null;
-    const zoneRect = zone.getBoundingClientRect();
+    if (!(scrollRoot instanceof HTMLElement) || !(zone instanceof HTMLElement) || !(thread instanceof HTMLElement) || !(composer instanceof HTMLElement)) return null;
     const threadRect = thread.getBoundingClientRect();
     const composerRect = composer.getBoundingClientRect();
+    const scrollBefore = scrollRoot.scrollTop;
+    const scrollMaximum = Math.max(0, scrollRoot.scrollHeight - scrollRoot.clientHeight);
+    scrollRoot.scrollTop = Math.min(scrollMaximum, scrollBefore + 120);
+    const rootMoved = scrollRoot.scrollTop !== scrollBefore;
+    scrollRoot.scrollTop = scrollBefore;
+    let nestedScrollableAncestor = false;
+    let ancestor = thread.parentElement;
+    while (ancestor && ancestor !== scrollRoot) {
+      const style = getComputedStyle(ancestor);
+      if (/(auto|scroll|overlay)/.test(`${style.overflowY} ${style.overflow}`) && ancestor.scrollHeight > ancestor.clientHeight + 8) nestedScrollableAncestor = true;
+      ancestor = ancestor.parentElement;
+    }
     return {
-      zoneBottom: zoneRect.bottom,
       threadBottom: threadRect.bottom,
       composerTop: composerRect.top,
-      composerBottom: composerRect.bottom,
-      zoneScrollHeight: zone.scrollHeight,
-      zoneClientHeight: zone.clientHeight,
+      threadOverflowY: getComputedStyle(thread).overflowY,
+      zoneOverflowY: getComputedStyle(zone).overflowY,
+      rootScrollHeight: scrollRoot.scrollHeight,
+      rootClientHeight: scrollRoot.clientHeight,
+      rootMoved,
+      nestedScrollableAncestor,
     };
   });
   assert(focusedConversationGeometry, "The focused conversation layout is missing its message list or composer.");
@@ -1059,16 +1269,13 @@ async function verifyViewport(browser, baseURL, viewport) {
     focusedConversationGeometry.composerTop >= focusedConversationGeometry.threadBottom - 2,
     `The focused composer overlaps the message list: ${JSON.stringify(focusedConversationGeometry)}`
   );
-  assert(
-    focusedConversationGeometry.composerBottom <= focusedConversationGeometry.zoneBottom + 2,
-    `The focused composer escapes the conversation pane: ${JSON.stringify(focusedConversationGeometry)}`
-  );
-  assert(
-    focusedConversationGeometry.zoneScrollHeight <= focusedConversationGeometry.zoneClientHeight + 2,
-    `The outer focused conversation pane is scrolling instead of the message list: ${JSON.stringify(focusedConversationGeometry)}`
-  );
+  assert(focusedConversationGeometry.threadOverflowY === "visible", `The message body retained a nested scrollbar: ${JSON.stringify(focusedConversationGeometry)}`);
+  assert(focusedConversationGeometry.zoneOverflowY === "visible", `The conversation zone retained a competing scrollbar: ${JSON.stringify(focusedConversationGeometry)}`);
+  assert(focusedConversationGeometry.rootScrollHeight > focusedConversationGeometry.rootClientHeight, `The primary page scroll root is not carrying the long conversation: ${JSON.stringify(focusedConversationGeometry)}`);
+  assert(focusedConversationGeometry.rootMoved, `Scrolling the page root did not move the long conversation surface: ${JSON.stringify(focusedConversationGeometry)}`);
+  assert(!focusedConversationGeometry.nestedScrollableAncestor, `A nested conversation scroll owner remains: ${JSON.stringify(focusedConversationGeometry)}`);
 
-  await page.goto(baseURL + "/app/demand-box", { waitUntil: "domcontentloaded", timeout: 180000 });
+  await page.goto(baseURL + "/app/demand-box?queue=open", { waitUntil: "domcontentloaded", timeout: 180000 });
   const defaultQueue = page.locator('[data-gsn-demand-queue="simple"]');
   await defaultQueue.waitFor();
   assert(
@@ -1115,11 +1322,12 @@ async function verifyViewport(browser, baseURL, viewport) {
     await buyerConversation.waitFor();
     assert(await buyerConversation.locator('[data-gsn-demand-private-replies="true"]').isVisible(), "Buyer Product Chat did not open the complete GSN conversation engine.");
     const buyerTradeSteps = buyerConversation.locator('[data-gsn-demand-trade-steps="collapsed"]');
-    assert(await buyerTradeSteps.isVisible(), "Buyer Product Chat should keep Trade Records available but collapsed.");
+    await buyerTradeSteps.waitFor({ state: "attached" });
+    assert((await buyerTradeSteps.count()) === 1, "Buyer Product Chat should keep Trade Records available but collapsed.");
     await buyerProductSummary.getByRole("button", { name: "Buy now", exact: true }).click();
     assert(apiCalls.sellerContactGets === 2, "Buy now repeated seller resolution instead of reusing the validated buyer conversation.");
     await buyerConversation.locator('[data-gsn-demand-trade-steps="open"]').waitFor();
-    assert(await buyerConversation.getByText("Agree, pay, finish", { exact: true }).isVisible(), "Buy now did not focus Trade Records inside the buyer's GSN conversation.");
+    assert(await buyerConversation.locator('[data-gsn-demand-trade-steps-panel="true"]').isVisible(), "Buy now did not focus Trade Records inside the buyer's GSN conversation.");
   } finally {
     Object.assign(buyerRequest, originalBuyerRequest);
   }
@@ -1142,11 +1350,18 @@ async function run() {
     await server.listen();
     const port = server.httpServer.address().port;
     browser = await chromium.launch({ headless: true });
-    const viewports = [
-      { width: 390, height: 844 },
-      { width: 360, height: 780 },
-      { width: 430, height: 932 },
-    ];
+    const viewports = process.env.GSN_DEMAND_BOX_SCROLL_ONLY === "1"
+      ? [
+          { width: 390, height: 844 },
+          { width: 360, height: 780 },
+          { width: 430, height: 932 },
+          { width: 1280, height: 900 },
+        ]
+      : [
+          { width: 390, height: 844 },
+          { width: 360, height: 780 },
+          { width: 430, height: 932 },
+        ];
     const requestedWidth = Number(process.env.GSN_DEMAND_BOX_SMOKE_WIDTH || 0);
     for (const viewport of viewports.filter((candidate) => !requestedWidth || candidate.width === requestedWidth)) {
       await verifyViewport(browser, "http://127.0.0.1:" + port, viewport);

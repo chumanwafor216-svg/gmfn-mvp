@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import PageTopNav from "../components/PageTopNav";
 import DemandResponsePanel from "../components/DemandResponsePanel";
 import DemandHistoryCard from "../components/DemandHistoryCard";
+import SocialPublicationControls, { type SocialPublicationSource } from "../components/SocialPublicationControls";
 import SimpleCommunityInviteCard from "../components/SimpleCommunityInviteCard";
 import ProtectedVoiceNotePlayer from "../components/ProtectedVoiceNotePlayer";
 import ProtectedDemandMedia from "../components/ProtectedDemandMedia";
@@ -86,6 +87,7 @@ type DemandRow = {
   whatsapp_number?: string | null;
   payment_mode?: string | null;
   allow_trust_credit?: boolean;
+  external_publication_authorized?: boolean;
   relay_consent_granted?: boolean;
   relay_consent_version?: number;
   relay_consent_scope?: string | null;
@@ -2950,7 +2952,7 @@ export default function DemandBoxPage() {
     row: DemandRow,
     scope: DemandPaperScope,
     debugBase: string,
-    options: { canClose?: boolean; index?: number } = {}
+    options: { canClose?: boolean; index?: number; focusConversation?: boolean } = {}
   ): React.ReactElement {
     const fallbackIndex = Number(options.index || 0);
     const index = fallbackIndex;
@@ -2961,7 +2963,7 @@ export default function DemandBoxPage() {
     const sellerConversationExpanded =
       positiveNumber(sellerContactHandoff?.demand_id) === rowId;
     const conversationFocused =
-      isCompact && focusedConversationRequestId === rowId;
+      isCompact && (options.focusConversation === true || focusedConversationRequestId === rowId);
     const focusedRequestDetailsOpen = conversationFocused && focusedConversationTab === "details";
     const focusedContact =
       positiveNumber(focusedProductContact?.demand_id) === rowId
@@ -3016,7 +3018,9 @@ export default function DemandBoxPage() {
       setFocusedProductContact(null);
       setFocusedMatchRequestId(0);
       setFocusedTradeRequestId(0);
-      setFocusedConversationRequestId(rowId);
+      setFocusedConversationRequestId(
+        compactProductEnquiry || isMineRow(row, me) ? 0 : rowId
+      );
       setOpenDemandRecordKey(recordOpen ? "" : rowKey);
     };
     const handleClosedRecordKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -4629,6 +4633,24 @@ export default function DemandBoxPage() {
       ) : null}
 
       {notice ? <div style={noticeCard(notice.tone)}>{notice.text}</div> : null}
+      {myOpenRows.some((row) => row.visibility_scope === "public" && row.external_publication_authorized === true) ? (
+        <SocialPublicationControls
+          compact={isCompact}
+          sources={[
+            { key: "public-shop", source_type: "public_shop", label: "My GSN Shop", description: "The rich public shop preview." },
+            ...myOpenRows
+              .filter((row) => row.visibility_scope === "public" && row.external_publication_authorized === true && Number(row.id || 0) > 0)
+              .map<SocialPublicationSource>((row) => ({
+                key: `demand-box:${row.id}`,
+                source_type: "demand_box",
+                source_id: Number(row.id),
+                label: `Public DemandBox: ${safeStr(row.title) || `Request ${row.id}`}`,
+                description: "Externally publishable only while public, authorised and open.",
+              })),
+          ]}
+          onNotice={(tone, text) => showNotice(tone === "error" ? "error" : "success", text)}
+        />
+      ) : null}
       {purchaseContinuation ? (
         <div
           data-demand-box-purchase-continuation="reused"
@@ -5363,7 +5385,7 @@ export default function DemandBoxPage() {
 
                 {visibilityScope === DEMAND_VISIBILITY_PROTECTED ? (
                   <div style={{ gridColumn: isCompact ? "auto" : "1 / span 2" }}>
-                    <label htmlFor="demand-box-person" style={sectionLabel()}>Choose person</label>
+                    <label htmlFor="demand-box-person" style={sectionLabel()}>Contact by GSN handle</label>
                     <input
                       id="demand-box-person"
                       value={targetHandle}
@@ -5724,6 +5746,7 @@ export default function DemandBoxPage() {
               {
                 canClose: isMineRow(directConversationRow, me),
                 index: 0,
+                focusConversation: true,
               }
             )
           ) : (

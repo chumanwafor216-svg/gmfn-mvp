@@ -20,6 +20,275 @@
 - Unabated limitation: the full-video upload still depends on configured private R2 storage and the existing provider-spend gate; Pipeline Credit prices must be configured per Vault offer and customer balances must already be funded. The optional private negotiation lane remains seller/customer controlled and is not bank verification.
 - No commit, push, `main` promotion, Render dispatch, deployment, or physical-phone acceptance was performed. The worktree already contains many unrelated modified and untracked paths; only the focused page change belongs to this slice.
 
+## 2026-12-21 - Customer-funded retained storage lifecycle
+
+- Added the server-owned retained-storage contract: quote by bytes × retention plus provider operation cost and operator margin, require sufficient customer Pipeline Credit, debit once through the existing commerce service, then issue a temporary R2 upload permit.
+- Added completion verification, retention expiry metadata, short-lived owner access URLs, and retention-worker cleanup with deletion-pending visibility. Upload permits expire without starting retention when completion is not verified.
+- Added `POST /marketplace/media/storage/quotes`, `POST /marketplace/media/storage/quotes/{quote_key}/spend`, `POST /marketplace/media/storage/leases/{lease_id}/complete`, `GET /marketplace/media/storage/leases/{lease_id}`, and `GET /marketplace/media/storage/leases/{lease_id}/access`.
+- Added migration `20261221_storage_retention_leases` and updated migration-head contracts. Existing local marketplace upload screens remain unchanged; no new UX screen was invented or wired without an approved screen specification.
+- Owner-approved launch tariff is now recorded in `docs/GSN_PIPELINE_CREDIT_AND_MODULE_PRICING_DECISION_REGISTER_2026-10-27.md`: `0.025 PC/GiB-day`, `2.50 PC` provider-operation allocation, `25%` margin, and `3.13 PC` minimum. The exact formula uses binary GiB and upward cent rounding; the earlier approximate examples were corrected to `3.13`, `3.14`, `3.40`, `4.07`, and `117.19 PC` for the documented cases.
+- The tariff is validated through the existing versioned service-price contract and is not hardcoded as an automatic production seed. Live registration still requires an operator/admin action after R2 private-bucket policy, customer Pipeline Credit funding, and deployment controls are independently verified.
+- An isolated empty SQLite database upgraded through the complete Alembic graph to `20261221_storage_retention_leases`, then was removed. This validates migration ordering and the new table path only; it does not substitute for the controlled Render PostgreSQL migration preflight, which still requires the configured migration database, role, TLS, privileges, and expected current revision.
+- Focused validation passed in the clean implementation clone: storage lifecycle and commerce tests (`22`), media/storage regression tests (`24`), migration-head checks (`2`), compilation, and repository engineering preflight. After branch-specific transfer, the original workspace reran the lifecycle/commerce subset (`20 passed`), media/storage regression subset (`21 passed`), compilation, single-head check, and repository engineering preflight. The full backend suite timed out at approximately `33%` after `240` seconds; it is not reported as green.
+- Live activation remains intentionally blocked: no R2 private-bucket/read policy, live database registration of the approved tariff, customer Pipeline Credit funding/balance, or production deployment was configured or claimed. The tariff decision is approved; infrastructure, live configuration, and release evidence remain required before activation.
+
+## 2026-12-21 - Clean current-main candidate validation
+
+- Created a temporary archive of `origin/main` at `7ec78688ed67ee8f10539ebcfcec734e45486307` because the repository worktree mechanism was unavailable. The isolated old release batch did not apply cleanly across the diverged lineage, so no force-merge or wholesale cherry-pick was attempted.
+- Re-ported only evidence-backed contracts already present in the validated dirty worktree: Vault two-position limit, DemandBox private attachment/record wording, Marketplace identity precedence, canonical invite/share fallback, public Shop block/product focus and source-contact handling, and the current Welcome installation boundary. The stale `origin/main` Welcome audit was reconciled to the current contract: installation stays outside the create/find/sign-in decision.
+- Candidate verification passed: bounded frontend release-gate audits across Entry, DemandBox, Marketplace, Vault, routes, actions, and surface ownership; TypeScript/Vite production build (`399` modules transformed); and repository engineering preflight. The first build exposed and then corrected a malformed DemandBox attachment JSX fragment before the passing rebuild.
+- This evidence proves source contracts and compilation only. The candidate was never committed, pushed, promoted to `main`, dispatched to Render, or live/physical-phone verified. The main worktree still contains `115` mixed paths and the full backend suite previously timed out; deployment remains blocked until a coherent batch is selected, independently reviewed, and explicitly approved for release.
+
+## 2026-12-21 - Release batch portability check against current main
+
+- Isolated the validated Vault/Entry/Marketplace/DemandBox batch to eight code/audit files, excluding the unrelated `frontend/src/lib/api.ts` social/public-guest diff and unrelated dirty paths.
+- Tested that isolated patch against `origin/main` in a detached temporary worktree. Git rejected the batch across all selected files because the release branch is an older incompatible lineage; `origin/main` already contains newer partial equivalents for Vault and DemandBox transaction behavior. The temporary worktree and patch were removed; the main worktree was not reset or altered.
+- Release decision remains blocked: do not force-merge or deploy this branch. The safe next action is a deliberate re-port/reconciliation onto current `origin/main`, followed by the full release gates and explicit owner approval. No commit, push, `main` promotion, Render dispatch, or deployment occurred.
+
+## 2026-12-21 - Deployment-readiness cleanup review
+
+- Restored the only obvious worktree corruption: `gmfn_backend/tests/test_marketplace_public_shop.py` had been truncated from roughly 6,590 lines to the final seven lines and is now back at `HEAD`. The file compiles and its public-shop suite passes (`74 passed`).
+- Release validation: bounded frontend gates passed across Entry, DemandBox, Marketplace, Vault, shared actions, routes, and ownership. Bounded backend suites passed: Pipeline Credit `14`, Vault `11`, Marketplace media `35`, Marketplace public discovery `18`, General Chat `12`, and Marketplace public shop `74`. `git diff --check` passes with existing line-ending and inaccessible temporary-directory warnings.
+- Readiness remains blocked honestly: the full backend suite timed out after five minutes; the working branch is `269` commits behind `origin/main` and `7` ahead; the worktree still contains `115` mixed modified/untracked paths, including unrelated backend, migration, documentation, and generated artifacts. No safe batch separation can be inferred from Git state alone.
+- No commit, push, `main` promotion, Render dispatch, or deployment was performed. Before release, the product owner must select the exact coherent batch/base, authorize reconciliation of the branch divergence, and complete physical-phone/live verification.
+
+## 2026-12-21 - DemandBox transaction document and continuation contract
+
+- Completed the isolated DemandBox transaction slice in `frontend/src/components/GsnTradeRecordDocument.tsx`: the private record now exports the derived outcome, seller evidence, buyer evidence, settlement state, deferred-credit separation, explicit privacy boundary, and deliberate print/save plus record-share actions.
+- Tightened `frontend/src/components/DemandResponsePanel.tsx` without adding a parallel transaction engine: deferred-credit continuation, one shared bank-details/payment-code action, seller-issued source identity, duplicate-safe agreement-card recovery, prepared-agreement disclosure, and photo/video/document/link attachment support are now explicit in the existing conversation flow. Updated `frontend/tools/audit-demand-box-front-package.mjs` only where the current approved architecture required a more accurate source contract.
+- Verification: DemandBox front-package audit passed, frontend production build passed (`372` modules), and repository preflight passed. This proves structural and compile contracts only; no physical-phone acceptance, live deployment, or actual transaction outcome is claimed. No commit, push, Render promotion, or deployment was performed.
+
+## 2026-12-21 - Entry authentication and Marketplace release-hardening continuation
+
+- Restored the existing local API fallback in `frontend/src/lib/api.ts`: non-Vite local frontend ports such as `5174` now call `http://127.0.0.1:8012` instead of dead-ending at `/api/auth/login`. Entry-auth, entry-flow-polish, existing-community-invite-line, simple-community-invite, and the production build passed (`372` modules).
+- Corrected Marketplace member-row identity precedence in `frontend/src/pages/MarketplacePage.tsx` so a valid public shop name is shown before member fallback labels. Updated the existing Marketplace and link audits to inspect the extracted `MarketplaceToolsSection` architecture and to avoid false failures on `=>` inside stable-button handlers; Marketplace actions, Marketplace front package, link contracts, three-plus-shortcuts, and production build passed.
+- DemandBox's focused transaction front-package audit now passes after the isolated document and continuation-contract corrections. It remains part of the combined release gate because physical-phone acceptance, live deployment, and actual transaction outcomes are still unverified; no DemandBox commit, push, deployment, or production claim was made.
+- Release decision remains unchanged: no commit, push, Render promotion, or deployment. The combined platform batch and physical-phone acceptance must pass before release approval.
+
+## 2026-12-21 - Vault priority release gate and platform usability audit reconciliation
+
+- Vault remains the release priority and deployment remains intentionally gated: no commit, push, Render promotion, or production claim was made in this slice.
+- Reconciled `frontend/src/pages/VaultControlPage.tsx` back to the frozen two-position private-block MVP: removed the unapproved lesson shortcut grid, Creator Gift account surface, lesson editor copy, and five-position exposure; retained the existing backend-authoritative access flow, scoped owner links, media quality limits, pilot gating, and no-credit/no-open-block insufficient-balance response. Restored `frontend/tools/audit-vault-control-button-inventory.mjs` and `frontend/tools/audit-private-vault-visual-language.mjs` to the frozen private-block audit baseline rather than weakening the audits to fit the rejected redesign.
+- Verification: action-response, share/tag, three-plus-shortcuts, Vault Control button inventory, private-Vault visual-language, Vault access-integrity, Vault trust actions, media-quality, link contracts, route fallthrough, surface ownership, authenticated mobile rail, core marketplace/finance/member-entry/community/notification/phone checks, production build (`372` modules), repository preflight, and focused backend Pipeline Credit tests (`14 passed`) passed. The selected broader batch still has known dirty-tree blockers in entry-auth, action surfaces, marketplace actions, DemandBox package, one unrelated Public TrustSlip pattern, Community Home inventory, and Dashboard actions/inventory; physical-phone acceptance, live deployment, and actual user outcome remain unverified.
+- Release decision: finish the Vault end-to-end acceptance path and the remaining platform usability batch first; deploy only after the combined batch passes its checks and the product owner explicitly approves the release.
+
+## 2026-12-21 - Invite preview and canonical fallback split repaired
+
+- Restored the existing API-backed `/share/join/{code}` gateway for native/social invite previews in `frontend/src/lib/joinLinks.ts`; the backend route supplies authoritative metadata and redirects humans to the canonical invite destination.
+- Corrected `joinInvitePreviewOnlyMessage` to keep copied and WhatsApp fallback messages on the canonical public `/start/join/{code}` URL instead of leaking the social preview URL.
+- Added a link-audit regression guard for that split in `frontend/tools/audit-link-contracts.mjs`.
+- Verification: focused invite audits passed, frontend TypeScript/Vite production build passed, backend join-preview tests passed (`6 passed`), and `git diff --check` passed. The broad link audit still reports the pre-existing Shop Gallery source-pattern mismatch; no production deployment or physical-phone acceptance was performed.
+
+## 2026-12-21 - Public Shop exact-link audit contract reconciled
+
+- The Public Shop implementation already honored the approved boundary: explicit product/block links focus one resolved product, while ordinary browsing retains category filtering and progressive reveal.
+- Updated the existing `frontend/tools/audit-link-contracts.mjs` expectation from the retired unfiltered `products` branches to the current `categoryFilteredProducts` branches. No Shop route, link builder, permission, or visual behavior changed.
+- Verification: full link-contract audit, Public Shop button inventory, Shop Diary Phase 1, Shop Diary Phase 2, and `git diff --check` passed. No production deployment or physical-device acceptance was performed.
+
+## 2026-12-16 - Shop Gallery media framing and update-line correction (local only)
+
+- Preserved Spotlight behavior and changed only the existing Products & Services shelf presentation in `frontend/src/pages/ShopGalleryPage.tsx` and `frontend/src/styles/public-shop.css`.
+- Compact closed product cards now use a fixed `0.86 / 1` frame, `252px` minimum height, and a `64px` action dock so the visible media/content split measures approximately `74:26` to `75:25` across phone widths. Product media keeps cover fitting inside a scoped media surface, with a restrained `1.04` crop to reduce source-image white margins without changing product data or actions.
+- The compact `P&S Update` ticker now uses shorter visible copy such as `10 items listed · ask about availability`; the existing fuller update text remains available to the accessible shop-update label. No Spotlight media component or delivery logic changed.
+- The inherited owner compact signboard audit failure is resolved without removing owner visibility: follower count and Analytics use equal phone columns, while visibility remains a full-width owner control below them. The neon shell guard also retains its protected solid mobile background and valid desktop gradient.
+- Verification: frontend build passed with 371 modules; final targeted visual harness passed at 430px normal visitor and 390px logged-out open product; focused button inventory, Shop Diary Phase 1, Shop Diary Phase 2, and 390px slot-replacement smoke passed. The separate signed-in visitor return case still reports its pre-existing hash-navigation assertion after the visual checks; it is outside this media/card correction.
+- Release boundary: frontend-only commit `9f4b865c` was created and pushed to `release/general-member-chat-20261206`; no backend files or production data were changed. Promotion was not performed because `origin/main` is a newer, diverged Shop Gallery lineage and the clean cherry-pick conflicted in `ShopGalleryPage.tsx`; force-push and cross-lineage conflict resolution were refused. Render/frontend deployment and physical-phone acceptance remain outstanding.
+
+## 2026-12-13 - ASP-01 release-candidate wiring and validation boundary
+
+- Restored the authoritative notification helpers from the existing transaction-safe implementation: `dispatch_notification_channels`, `ensure_notification`, and conversation-kind deduplication. Backend application import now succeeds (`787` routes) with `GMFN_DEV_MODE=1`.
+- Integrated `Connect Accounts`, `Share to All`, and `Automatic Sharing` into the existing Shop Diary sharing surface through `SocialPublicationControls`. The component reuses the existing Public Shop preview/link and keeps schedules paused unless the merchant explicitly enables them; the worker flag remains off by default.
+- Added OAuth session selection/return handling and the single provider readiness register at `docs/GSN_ASP_01_PROVIDER_READINESS_REGISTER_2026-12-13.md`. No provider credentials, application registrations, external connection, publication, commit, push or deployment occurred.
+- Frontend production build passed. Backend compile and application startup import passed. The focused General Chat suite ran with 10 passing tests and 2 failures caused by the existing development traceback middleware converting intentionally raised notification-persistence test faults into HTTP 500 responses; this is unrelated dirty-tree work and was not changed.
+- PostgreSQL 18 validation remains blocked honestly: no local `psql`/`postgres` runtime is installed and Docker is present without a running daemon. SQLite migration-chain and persistence checks remain the only completed database validation; no PostgreSQL or production migration claim is made.
+- Existing physical-phone acceptance remains `Untested`; Spotlight retention, WhatsApp fallback, RPI and ASP-01 automatic publication remain disabled.
+
+## 2026-12-11 - First Circle voice UI release and physical acceptance reconciliation
+
+- PR #11 merged through the protected process as merge commit `7b7778497b85a9086e03e3c06aea6a1940ff537b`; its rebased release commit was `9228abf1282def9902e3cf9590914fe941780104` and its complete PR inventory was only `frontend/src/pages/BuildFirstCirclePage.tsx` (35 additions, 35 deletions).
+- Root cause: the approved voice introduction block had been nested under `showLegacyFirstCirclePanels = false`; Rollup removed the unreachable JSX, so the deployed bundle did not expose the feature. The correction moves the existing recorder and URL-only billboard share controls into the active invite surface and leaves the legacy panel disabled.
+- Validation: focused invite, existing-community invite, action-response, and identity audits passed; isolated frontend production build passed; generated First Circle chunk contained all five voice markers; protected repository preflight passed after merge.
+- Frontend-only Render workflow `48816284392` succeeded for exact main SHA `7b7778497b85a9086e03e3c06aea6a1940ff537b`; Render deploy id `dep-dce1j4l9fdbs73b7k550`. Backend deploy needed: `false`. The static shell cache policy and live public URL checks passed.
+- Live verification: frontend `200`; approved `GSN Shop` title and poster remain present; service worker remains `gsn-pwa-shell-v23`; API `/health` remains `{"ok":true,"dev_mode":false}`; live asset crawl found `Optional voice introduction`, `Record voice introduction`, `Share invite + voice`, `not uploaded to GSN`, `data-gsn-voice-note-recorder`, `data-spotlight-transition-bridge`, and `data-gsn-identity-card-qr-value`.
+- Candidate reconciliation: PWA standalone guard hunk is behaviorally redundant because `isIosInstalledShortcut()` already requires standalone; the deployed PWA shell and recovery contract remain unchanged. The dirty Shop synchronization hunk would undo the deployed public-product reset-loop guard and remains excluded. Spotlight expiry bridge correction is already in `origin/main` and live. Downloaded identity QR correction is already in the deployed identity renderer ancestry and live markers; physical QR scanning remains untested.
+- Physical acceptance register reconciliation: all rows remain `Untested` until two authorised physical phones execute them. No automated or live HTTP evidence is promoted to physical `Pass`. Message `Sent`, `Delivered` (not currently represented), `Read`, and recipient voice playback remain separate; the local voice player is not a playback receipt. Princess Joy's incident remains open.
+
+## 2026-12-11 - Controlled application release deployed
+
+- Governance PR #9 merged through the protected process as merge commit 92492a5333e37e10762093f7f4b6716cb6ed9bd1. No Render deployment was triggered by that documentation-only merge.
+- Communication accessibility PR #10 merged through the protected process as merge commit 21115ba03bbf26ee667711205e85e7493169c524. The release commit was b7558d29ccaeecd029e5652e58d3e54b390ed79a and contained only frontend/src/lib/joinInviteShare.ts, frontend/src/pages/BuildFirstCirclePage.tsx, and frontend/src/pages/GeneralChatPage.tsx.
+- Frontend-only Render workflow 48810213426 succeeded for exact main SHA 21115ba03bbf26ee667711205e85e7493169c524. Render deploy id: dep-dce146s9v7es73emivc0. Service is gmfn-frontend static_site. Backend deploy needed: false.
+- Live checks: frontend 200; API /health ok; API /system-status reported production database ok; existing /share/join/review-invite returned the public preview HTML and card route remained reachable. Live General Chat bundle marker was verified. The live static shell retains approved GSN Shop metadata and artwork.
+- Local validation: frontend production build passed; invitation journey review passed; focused invitation, share/tag, identity, and action-response audits passed. Broader link-contract, PWA, voice-chat, and composer audits retain inherited failures and were not weakened.
+- The live optional voice-introduction UI was not claimed as verified because the generated First Circle chunk did not expose the expected voice-copy marker during non-physical bundle inspection. Physical WhatsApp preview, two-phone registration/navigation, chat response, voice introduction, notifications, attachments, DemandBox, Protected Sales, Trade Records, and receipt acceptance remain in the physical register.
+- Excluded primary-worktree invitation server/static-shell attempt, PWA change, Shop synchronization hunk, audit edits, generated evidence, and untracked worktrees remain untouched and undeployed.
+## 2026-12-13 - ASP-01 execution slice prepared
+
+- Added the provider-neutral ASP-01 execution slice: encrypted OAuth state/token persistence, Facebook Page and LinkedIn Organization connection routes, explicit Public Shop publication, per-destination provider IDs/read-back confirmation, idempotency, disconnect state, schedule creation/pause, and a disabled-by-default recurring dispatcher.
+- Added migration `20261213_social_publication`; the complete Alembic chain reached the new tables in an isolated SQLite validation database. No production migration, provider call, secret entry, commit, push, or deployment was performed.
+- The new worker is controlled only by `GSN_ENABLE_SOCIAL_PUBLICATION_LOOP`, which defaults off when unset. Existing Spotlight retention, WhatsApp fallback, and RPI safeguards remain unchanged.
+- Focused compilation, route import, encryption, migration-table, and isolated persistence/idempotency checks passed. Full application import remains blocked by unrelated dirty-tree state: `demand_box_interactions.py` imports missing `dispatch_notification_channels` from `notification_service.py`; that unrelated mismatch was not changed.
+- Founder actions are consolidated: provide approved Meta/LinkedIn app IDs, redirect URIs, production scopes/review state, encryption-key custody, and authorised founder Page/Organization test destinations through the approved secret-management/dashboard route; then complete the existing two-physical-phone release register before production deployment and external publication.
+
+## 2026-12-13 - ASP-01 Facebook Pages and LinkedIn decision package
+
+- Consolidated `docs/GSN_ASP_01_SOCIAL_PUBLICATION_CAPABILITY_ASSESSMENT_2026-12-13.md` into the single scoped decision package for ASP-01: existing GSN Public Shop payload/link only, first candidates Facebook Pages and LinkedIn Organization pages.
+- Repository investigation confirms current Facebook/LinkedIn behavior is manual share-intent/open behavior; no provider OAuth flow, external-social token vault, provider publication adapter, external-social outcome ledger, separate worker, or durable scheduler is present. Existing Meta WhatsApp fallback code and disabled flags remain separate and unchanged.
+- No ASP-01 implementation, provider registration, credential change, schema change, feature-flag change, commit, push, deployment, or external publication was performed.
+- The canonical physical-phone register below remains `Untested`; automated checks, browser/HTTP evidence, builds, and Render health cannot close it. Implementation remains held pending two authorised physical phones/accounts and the founder approval record specified in the decision package.
+
+## 2026-12-11 - Consolidated physical-phone acceptance register
+
+This is the single customer-facing acceptance record for live GSN journeys. Automated browser checks, local builds, screenshots, and Render health checks do not count as physical-phone acceptance. Mark each row exactly Pass, Fail, Blocked, or Untested, and record device, account role, timestamp, entry URL, and screenshot/video evidence. Use two authorised test accounts on two physical phones. Do not request or record production passwords in chat. Princess Joy remains a separate open incident until an authorised privacy-minimised identifier or timestamp is supplied and her experience is confirmed.
+
+### Live entry points
+
+- Frontend: https://gmfn-frontend.onrender.com/
+- Invitation creation: https://gmfn-frontend.onrender.com/app/build-first-circle
+- Human invitation: https://gmfn-frontend.onrender.com/start/join/{fresh-code}
+- Existing preview gateway: https://gmfn-api.onrender.com/share/join/{fresh-code}
+- General Chat: https://gmfn-frontend.onrender.com/app/chat
+- DemandBox: https://gmfn-frontend.onrender.com/app/demand-box
+- Notifications: https://gmfn-frontend.onrender.com/app/notifications
+- Marketplace: https://gmfn-frontend.onrender.com/app/marketplace
+- Identity: https://gmfn-frontend.onrender.com/app/identity
+- Finance / Trade Records: https://gmfn-frontend.onrender.com/app/finance
+
+{fresh-code} is a placeholder. Record the exact freshly generated URL in evidence.
+
+### Setup
+
+- Record phone models, OS, browser and WhatsApp versions, network, account roles, community, test time, and observed deployed commit.
+- Enable notifications and grant microphone/attachment access only when needed. Capture notification timestamps.
+- Start with an authorised fresh test fixture. Record reset limitations as Blocked, never delete unrelated production data.
+- Preserve exact links and screenshots needed to reproduce every result.
+
+### Invitation links and WhatsApp previews
+
+| ID | Action and expected result | Status | Evidence |
+|---|---|---|---|
+| INV-01 | Phone A creates a fresh invitation and opens native sharing. Approved GSN Shop artwork, QR announcement path, and URL-only sharing remain present. | Pass / Fail / Blocked / Untested | |
+| INV-02 | Send to Phone B in WhatsApp. Preview shows approved GSN Shop artwork and quiet invitation copy; no private member data appears. | Pass / Fail / Blocked / Untested | |
+| INV-03 | Phone B taps the preview/card and reaches the exact human invitation destination, not generic home or an unrelated page. | Pass / Fail / Blocked / Untested | |
+| INV-04 | New member registers under admission policy and arrives in the invited community; original community code survives registration. | Pass / Fail / Blocked / Untested | |
+| INV-05 | Existing authorised member follows the same invitation to the intended community without create-community or wrong-community routing. | Pass / Fail / Blocked / Untested | |
+| INV-06 | If QR is used, scan with Phone B and confirm the same intended destination. | Pass / Fail / Blocked / Untested | |
+
+### General Chat
+
+| ID | Action and expected result | Status | Evidence |
+|---|---|---|---|
+| CHAT-01 | Phone A initiates chat with the exact authorised member or GSN ID. Consent/membership rules hold and no unrelated conversation opens. | Pass / Fail / Blocked / Untested | |
+| CHAT-02 | Phone B receives phone notification, taps it, and lands in the exact originating conversation. | Pass / Fail / Blocked / Untested | |
+| CHAT-03 | Exchange text both ways. Sent is visible after submit; record any separate delivery state. | Pass / Fail / Blocked / Untested | |
+| CHAT-04 | Delivered check: current UI has no message-delivered state. Mark Untested / Not represented unless an approved implementation exists; never infer delivery from Sent. | Pass / Fail / Blocked / Untested | |
+| CHAT-05 | B opens the conversation and A verifies the existing Read state where supported. Do not call Read provider delivery confirmation. | Pass / Fail / Blocked / Untested | |
+| CHAT-06 | Exchange an attachment and test cancelled/failed upload recovery. | Pass / Fail / Blocked / Untested | |
+| CHAT-07 | Send and play a voice note. Expected sequence: Tap to listen -> Opening... -> Playing -> Ready, or an honest failure state. | Pass / Fail / Blocked / Untested | |
+
+### DemandBox request and response
+
+| ID | Action and expected result | Status | Evidence |
+|---|---|---|---|
+| DB-01 | Phone A creates a controlled request. Saved request remains discoverable if notification delivery is delayed. | Pass / Fail / Blocked / Untested | |
+| DB-02 | Phone B notification opens the exact request, not only DemandBox home. | Pass / Fail / Blocked / Untested | |
+| DB-03 | B accepts/responds under policy; both accounts exchange messages without bypassing consent/authorization. | Pass / Fail / Blocked / Untested | |
+| DB-04 | Exchange text, attachment, and voice note; record Sent, delivery limitation, Read, and playback separately. | Pass / Fail / Blocked / Untested | |
+| DB-05 | Swipe inside a long message area. Primary page moves naturally like General Chat; no trapped nested scrollbar; composer reachable; keyboard does not hide it. | Pass / Fail / Blocked / Untested | |
+| DB-06 | While B reads older messages, A sends a new one. B is not repositioned unless already at latest position. | Pass / Fail / Blocked / Untested | |
+
+### Protected Sales and Trade Records
+
+| ID | Action and expected result | Status | Evidence |
+|---|---|---|---|
+| SALES-01 | Ordinary member-owned offer follows Protected Sales; no unconditional external WhatsApp redirect. | Pass / Fail / Blocked / Untested | |
+| SALES-02 | Progress unified Invoice / Transaction Agreement / Trade Record; retry creates no duplicate financial record. | Pass / Fail / Blocked / Untested | |
+| SALES-03 | Verify payment reference, evidence-derived outcome, deferred-settlement state where applicable, and non-custodial disclosure. Buyer report is never called independently verified by GSN. | Pass / Fail / Blocked / Untested | |
+| SALES-04 | Reopen agreement from notification or conversation after refresh/relogin; community, product, parties, and transaction remain attached. | Pass / Fail / Blocked / Untested | |
+| SALES-05 | GSN House advertising uses only authorised stored destination; missing/invalid destination fails safely. Ordinary member Spotlight remains Protected Sales. | Pass / Fail / Blocked / Untested | |
+
+### Notifications, receipts, and failures
+
+| ID | Action and expected result | Status | Evidence |
+|---|---|---|---|
+| OPS-01 | Trigger invitation, Chat, DemandBox, and Protected Sales notifications. Each opens exact originating target and does not leak unsafe private content. | Pass / Fail / Blocked / Untested | |
+| OPS-02 | Record Sent after submit; Delivered is not represented by current UI and must not be claimed; Read only after recipient opens; voice playback separately. | Pass / Fail / Blocked / Untested | |
+| OPS-03 | Where environment permits, observe notification failure. Saved request remains discoverable, retry is understandable/safe, and no duplicate records are created. | Pass / Fail / Blocked / Untested | |
+| OPS-04 | Test denied microphone, attachment, notification, consent, or membership permissions. UI explains restriction and offers recovery without bypassing safeguards. | Pass / Fail / Blocked / Untested | |
+
+### Six commercial preservation boundaries
+
+These six boundaries are consolidated from existing handoff records; no separate canonical six-item source list was found:
+
+1. Ordinary member-owned offers retain Protected Sales.
+2. Invoice, Transaction Agreement, and Trade Record remain one unified record.
+3. Payment references and evidence-derived outcomes remain authoritative; GSN never claims independent verification from a buyer report.
+4. Attachments, voice notes, and TrustSlip remain within private conversation controls.
+5. Ordinary member Spotlight offers do not receive unconditional WhatsApp redirects; GSN House uses only its authorised stored destination and missing destinations fail safely.
+6. Invitation, public-shop, QR, admission, privacy, and exact-destination link contracts remain continuous.
+
+### Acceptance rules
+
+- Pass requires the expected physical result and reproducible evidence.
+- Fail records actual result, account/role, timestamp, and screenshot/video; do not silently retry until passing.
+- Blocked records the unavailable account, permission, fixture, device capability, service, or decision and the minimum unblocker.
+- Untested means no valid physical attempt occurred; automated evidence cannot make it Pass.
+- Record Sent, whether delivery is represented (currently no), Read, and voice playback separately.
+- This register does not close Princess Joy, fresh-session governance verification, inherited audit debt, missing shop blocks, or any other blocker without required evidence.
+
+## 2026-12-11 - DemandBox focused scrolling acceptance validation (local, not deployed)
+
+- Independent focused regression now passes at 390x844, 360x780, 430x932, and 1280x900 in the exact clean candidate containing only the three scoped files over HEAD. It verifies direct touch movement from the message area, surrounding-content movement, no competing conversation scrollbar, older-reader stability during an incoming refresh, reduced-viewport composer visibility, attachment tray, voice recording, and Protected Sales disclosure.
+- Rendered General Chat comparison with the same long-message fixture and emulated touch: General Chat thread scrollTop moved from 0 to 241 while the page root stayed at 0; DemandBox page-root scrolling moved the primary root while its thread remained `overflow-y: visible`. The user gesture moves conversation content directly in both experiences.
+- Clean candidate build passed (`tsc -b`, Vite 369 modules). The broad DemandBox smoke remains separately blocked by the inherited redundant Conversations-row assertion; no assertion was weakened.
+- No commit, push, deployment, or physical-device acceptance was performed. Generated before/after evidence remains explicitly reconstructed/after-render evidence under `tmp/demand-scroll-evidence/`.
+## 2026-12-11 - DemandBox page-owned conversation scrolling (local, not deployed)
+
+- Reused the existing `DemandResponsePanel` and `AppLayout` primary scroll root. DemandBox now passes `conversationScrollMode="page"`; the focused bounded zone/fixed thread overflow was removed. General Chat keeps its default bounded behavior.
+- Page mode preserves latest-stick behavior, avoids repositioning a user reading older messages, and keeps the composer below the conversation for page scrolling. Transaction, payment, agreement, attachment, TrustSlip, voice, delivery, identity, and routing handlers were not changed.
+- Validation: `npm.cmd run build` passed; isolated DemandBox browser scroll checks passed at 390x844, 360x780, 430x932, and 1280x900. Generated evidence is in `tmp/demand-scroll-evidence/`; the before image is a reconstructed historical layout, not an old production capture.
+- The default broad smoke still stops on the inherited product-enquiry Conversations-row failure; existing General Chat and DemandBox audits retain inherited source-contract failures. No commit, push, deployment, or physical-device verification was performed.
+## 2026-12-11 - Approved invitation, shop-copy, and Spotlight reliability batch (local only)
+
+- Phase 0 enforcement is active in `AGENTS.md`, the GSN Engineering Constitution change-control protocol, and `docs/GSN_PRODUCTION_POLISH_STANDARD.md`. The repository preflight tool and GitHub workflow require the six-field investigation declaration and implementation-report evidence before future work is accepted.
+- Phase 1 reuses the deployed Node frontend gateway and existing backend `/share/join/{code}` and `/share/join/{code}/card.png` routes. `frontend/server.mjs` proxies preview/card requests to the API and falls back to the approved static poster; `frontend/src/lib/joinLinks.ts` keeps canonical frontend registration destinations while using the API gateway for social preview metadata. No service or endpoint was added.
+- Phase 2 adds the existing-utility `Copy link` action to Public Shop. It uses canonical public-shop construction and `safeCopy`, blocks failed/stale links, and leaves Share chooser, QR, and artwork paths unchanged.
+- Phase 3 wires the existing Spotlight decision matrix to a named source-aware contact helper. Linked member products remain in Protected Sales; unlinked member Spotlight remains `View shop`; GSN House uses only its stored advertiser phone and fails safely when absent. Ordinary member-owned offers are not unconditionally redirected to WhatsApp.
+- Phase 4 reconciles the outstanding link-contract audit with the current behavioral implementation. The focused `npm run audit:link-contracts` passes. The action inventory baseline now records the approved Copy action.
+- Validation: frontend production build passed (369 modules); backend invitation preview tests passed (`8 passed, 27 deselected`); focused Spotlight/product/link audits passed. Physical WhatsApp, two-phone registration/navigation, and production post-deployment evidence remain outstanding. This batch is local only: not committed, pushed, or deployed.
+## 2026-12-11 - Phase 0 permanent engineering enforcement strengthened
+
+- Replaced the narrow Protocol 16 pre-task wording with a mandatory principle
+  applying to every GSN engineering task: new work, fixes, UX, architecture,
+  integrations, refactoring, configuration, testing/audit corrections,
+  deployment investigations, resumed sessions, and delegated work.
+- Added the six-field preflight declaration: existing functionality discovered;
+  current operational/deployment status; infrastructure to reuse; genuine
+  changes required; existing functionality at risk; and verification/regression
+  plan.
+- Cross-referenced the requirement in the existing docs/GSN_PRODUCTION_POLISH_STANDARD.md.
+- Extended the objective preflight to require the constitutional wording and
+  Production Polish cross-reference. No application functionality, invitation
+  behavior, artwork, QR behavior, routes, APIs, schemas, or deployment
+  configuration changed.
+- Local validation is required before Phase 1 product implementation proceeds.
+## 2026-12-11 - Repository-wide engineering preflight is now mandatory
+
+- Added the permanent repository-wide pre-task protocol to `AGENTS.md` and
+  Protocol 16, the existing GSN engineering constitution and change-control
+  standard. The protocol requires architecture discovery, equivalent-capability
+  search, relevant history review, production-operational verification,
+  reuse/repair/configuration/extension analysis, a pre-implementation
+  declaration, and accountable implementation reporting before code changes.
+- Added `tools/preflight-repository-engineering.mjs` and the repository-wide
+  `.github/workflows/repository-preflight.yml`. The objective preflight checks
+  required instruction/standard files, required protocol markers, and any
+  nested `AGENTS.md` acknowledgement of the root protocol.
+- This enforcement does not pretend to prove architecture reuse, production
+  correctness, functional correctness, or physical-device acceptance. Those
+  remain evidence-based human/agent responsibilities.
+- No application functionality, routes, APIs, schemas, permissions, artwork,
+  sharing behaviour, QR behaviour, or deployment configuration was changed.
 ## 2026-12-11 - GSN Shop invite preview keeps the quiet WhatsApp finish
 
 - Corrected the invite-share regression identified from the founder's phone evidence: the current GSN Shop artwork remains the preview image, while static preview metadata now says `Join the GSN marketplace community. Tap the card to open.`
@@ -127,7 +396,7 @@
 
 - Approved behavior: serious unread GSN notifications can queue one delayed WhatsApp reminder for a verified, opted-in recipient.
 - Updated gmfn_backend/app/services/whatsapp_notification_service.py with the centralized WHATSAPP_SERIOUS_NOTIFICATION_KINDS policy, including approvals, verification, support, financial/ROSCA, community confirmation, serious demand, accepted direct-chat, and participant ROSCA invitation events.
-- WhatsApp template body parameters now produce the generic message “You have a message on GSN.” and “Open GSN to read it.”, followed by the absolute in-app action URL.
+- WhatsApp template body parameters now produce the generic message â€œYou have a message on GSN.â€ and â€œOpen GSN to read it.â€, followed by the absolute in-app action URL.
 - The worker backfills eligible unread serious notifications so notification creation paths that commit later are not missed. Existing five-minute delay, unread cancellation, verified-phone, explicit opt-in, and conversation deduplication remain.
 - Tests: python -m pytest tests/test_whatsapp_notification_fallback.py -q -> 16 passed.
 - No real WhatsApp message was sent. Meta credentials, approved template, webhook registration, and loop enablement remain deployment-owner actions.
@@ -173,15 +442,15 @@
 - Validation passed: 10 focused foundation tests plus 6 adjacent public-discovery tests; Python compilation; Alembic clean-database upgrade -> downgrade -> upgrade; and `git diff --check`. Ruff is not installed in this environment, so no Ruff result is claimed.
 - Unabated truth: this is only the private identity/publication substrate. It is feature-gated off by default, has no public user value until later packages are approved, and has not been deployed.
 
-# 2026-12-01 — Public buyer, Entrepreneur Market and institution verification implementation map
+# 2026-12-01 â€” Public buyer, Entrepreneur Market and institution verification implementation map
 
 - Added `docs/GSN_PUBLIC_BUYER_ENTREPRENEUR_MARKET_IMPLEMENTATION_MAP_2026-12-01.md` as the executable sequence for the current-revision audit. It maps approval gates, dependencies, exact frontend/backend touchpoints, proposed contracts, tests, rollback boundaries and controlled rollout evidence.
 - Kept the architecture honest: public buying, entrepreneur/institution discovery and Demand Box are three user intentions over existing GSN infrastructure, not three new platforms.
-- Recorded the institution-verification reuse boundary. The implementation should reuse the community verification request → authorised responder → response → audit interaction pattern, but must use separate institution, officer-authority, certificate-claim, request, response and outcome records because community-member confirmation encodes the wrong subject and truth claim.
+- Recorded the institution-verification reuse boundary. The implementation should reuse the community verification request â†’ authorised responder â†’ response â†’ audit interaction pattern, but must use separate institution, officer-authority, certificate-claim, request, response and outcome records because community-member confirmation encodes the wrong subject and truth claim.
 - Defined the first safe executable slice as production proof plus public discovery entry, signed-out intent preservation and zero-result Demand Box handoff. Institution schema work follows only after identity, authority, privacy, retention, correction, revocation and commercial decisions are approved.
 - No runtime code, database migration, production data, feature flag, commit, push or deployment was performed.
 
-# 2026-12-01 — Public buyer and Entrepreneur Market current-revision audit
+# 2026-12-01 â€” Public buyer and Entrepreneur Market current-revision audit
 
 - Added `docs/GSN_PUBLIC_BUYER_AND_ENTREPRENEUR_MARKET_CURRENT_REVISION_AUDIT_2026-12-01.md` after reconciling the founder's public-buyer and Entrepreneur Market directives with current frontend, backend, models and tests.
 - Confirmed the strongest current public path is the direct Shop/product purchase draft through sign-in into one protected Demand Box conversation and the existing Protected Trade lifecycle.
@@ -7955,7 +8224,7 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Honest residual: the screenshots do not expose the failed request status or selected file size, and Render log access had no confirmed workspace in this session. The exact production request failure therefore remains unproven; the reported handset/file should be retried after deployment to confirm the live network path.
 - The protected browser sweep passes but still logs the unrelated pre-existing duplicate React-key warning.
 
-# 2026-11-20 Ã¢â‚¬â€ Brainstorming record reconciled with canonical commercial summary
+# 2026-11-20 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Brainstorming record reconciled with canonical commercial summary
 
 - Reconciled the supplied `GSN Brainstorming Summary and Working Decision Record` against the existing commercial, Spotlight, financial-engine, and TrustSlip records.
 - Added `docs/GSN_BRAINSTORMING_RECONCILIATION_AND_WORKING_DECISION_RECORD_2026-11-20.md` as the consolidated management record.
@@ -7966,7 +8235,7 @@ under `docs/` or `docs/archive/`, then link that file here.
 - No product behaviour, payment state, schema, forecast, external communication, or deployment changed.
 - Security boundary: the supplied attachment included an unrelated session/account dump. It was excluded completely and no sensitive material was copied into the repository. The exposed session should be revoked by the product owner.
 
-# 2026-11-20 Ã¢â‚¬â€ Public discovery, Spotlight and merchant-pilot current-revision audit
+# 2026-11-20 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Public discovery, Spotlight and merchant-pilot current-revision audit
 
 - Audited the supplied Public Discovery, Spotlight and Merchant Pilot Protocol against revision `cabbfb04048e418a86ef16390c32cfa685dead5c` without changing product behavior, payment state, environment, forecast, external communication or deployment.
 - Added `docs/GSN_PUBLIC_DISCOVERY_SPOTLIGHT_MERCHANT_PILOT_CURRENT_REVISION_AUDIT_2026-11-20.md` with a preservation map, proposed decision defaults, minimal implementation sequence, test advertiser report, metric dictionary, negative purchase/remedy trace, Community Domain service sheet, Demand Box recommendation, Scottish pilot design and sponsor boundary.
@@ -7986,7 +8255,7 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Updated the frozen screen specification and freeze policy to supersede the earlier owner numbered-position presentation detail without changing the twelve-space capacity or exact write target.
 - Verification passed: focused ESLint, Public Shop button inventory audit, the focused 390x844 progressive-shelf browser smoke, TypeScript and the 329-module production build, the isolated Dashboard passport guard, and the complete protected-button-freeze suite. The protected browser sweep still logs its unrelated pre-existing duplicate React-key warning while passing.
 
-# 2026-11-20 Ã¢â‚¬â€ Corrected Public Discovery, Spotlight and Merchant Pilot implementation protocol
+# 2026-11-20 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Corrected Public Discovery, Spotlight and Merchant Pilot implementation protocol
 
 - Added `docs/GSN_PUBLIC_DISCOVERY_SPOTLIGHT_MERCHANT_PILOT_CORRECTED_IMPLEMENTATION_PROTOCOL_2026-11-20.md` as the sanitized version 1.1 implementation handoff.
 - The protocol corrects commercial interpretation without rewriting the completed source audit: GBP 0.50 buys one Pipeline Credit and 30 genuine scheduled opportunities split 10/10/10; mere consideration is not supplied delivery; the five-view founder threshold is preserved; entitlement, genuine supply, impressions, shortfall and remedy remain separate evidence.
@@ -7996,7 +8265,7 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Existing audit facts and no-release verdict remain valid: public cross-community shop/offer search and the complete canonical paid Spotlight chain are not implemented, and live payment remains unapproved.
 - Security boundary: the supplied attachment contained a live account/session export after the protocol. It was excluded completely. The product owner should revoke the exposed session, remove unsafe copies and sign in again before treating the account as secure.
 
-# 2026-11-20 Ã¢â‚¬â€ Public merchant discovery Slice 1 candidate
+# 2026-11-20 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Public merchant discovery Slice 1 candidate
 
 - Implemented the authorized public merchant discovery slice as a separate explicit publication authority. Legacy products receive no publication row and remain excluded until their owner confirms them product by product.
 - Added anonymous `GET /marketplace/public-discovery`, owner preview and owner publication-state endpoints. Search fails closed unless both `GSN_PUBLIC_MERCHANT_DISCOVERY_V1_ENABLED` and `GSN_SHOP_PRIVACY_AUTHORITY_V1_ENABLED` are enabled.
@@ -8233,7 +8502,7 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Verification passed: DemandBox phone smoke at 360/390/430, DemandBox front-package audit, DemandBox expanded-search audit, Community Home button inventory, Community Home phone-button audit, production frontend build and the complete protected-button freeze suite.
 - The protected suite still emits the pre-existing duplicate React key 0 browser warnings and Babel large-file notes outside this DemandBox correction; all protected contracts passed.
 - No push, merge, migration, production deployment or environment change was performed.
-## Enugu CDW adoption pilot candidate â€” 23 November 2026
+## Enugu CDW adoption pilot candidate Ã¢â‚¬â€ 23 November 2026
 
 - Isolated branch: `codex/enugu-cdw-adoption-pilot`; based on `origin/main` plus the accepted DemandBox relevance and compact-row commits.
 - Added authenticated requester-only **Ask seller** handoff from a reliable DemandBox match, preserving validated demand/product/Shop context in a prepared WhatsApp draft.
@@ -8477,7 +8746,7 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Frontend production build remains blocked because this worktree has no installed `tsc`/`node_modules`. No commit, push, main promotion or deployment is claimed at this checkpoint.
 # DemandBox seller-direct payment reference - 2026-11-26
 
-- The seller—not the community—receives the buyer's transfer directly into the seller's saved account. The buyer cannot generate or retrieve the seller's payment instruction through the endpoint.
+- The sellerâ€”not the communityâ€”receives the buyer's transfer directly into the seller's saved account. The buyer cannot generate or retrieve the seller's payment instruction through the endpoint.
 - A seller-only internal `protected_trade` endpoint reuses the established code generator to create one idempotent bank-safe `GSNTP` reference tied to the Trade Record, demand, item, buyer and seller. It snapshots only the seller account fields needed for the transfer.
 - The conversation sends one compact payment-details message and renders it for both parties as a compact card containing item, exact amount/currency, account name/number, bank, optional sort code and the shared copyable payment code.
 - The generated code is persisted in the Trade Record metadata and evidence paper for later identification. Per the owner's correction, this flow uses the generator only and does not connect the seller-direct payment to GSN bank reconciliation or Pipeline Credits.
@@ -8778,7 +9047,7 @@ under `docs/` or `docs/archive/`, then link that file here.
 - The broad protected-button audit still reports unrelated pre-existing failures in DemandBox/Spotlight smooth scrolling, Marketplace overscroll, raw VoiceNoteRecorder buttons and port-5173 visual checks; this fix did not touch those files and they are not represented as passing.
 - This correction is not deployed. Deployment still requires the product owner's explicit request.
 
-## 2026-12-01 — Customer journey simplicity trace and focused commerce continuation
+## 2026-12-01 â€” Customer journey simplicity trace and focused commerce continuation
 
 - Added `docs/GSN_END_TO_END_JOURNEY_SIMPLICITY_TRACE_2026-12-01.md` to map Spotlight, Shop, Vault, Community Marketplace and Demand Box entry paths through agreement, payment, delivery, completion, referral and interruption recovery.
 - Confirmed the existing canonical commerce spine uses protected Demand Box requests, private conversations, Trade Records, coded direct-seller payment instructions and Merchant Verification.
@@ -8786,9 +9055,9 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Changed `frontend/src/pages/ShopGalleryPage.tsx` so Spotlight sign-in preserves the source advert, in-app enquiry/purchase opens the exact conversation, and authenticated failures no longer silently switch to WhatsApp.
 - Extended the Demand Box and Spotlight audits to guard the focused handoff and explicit-channel boundary.
 - Remaining truth: completion actions exist but are not yet one obvious final step inside the private conversation; referral is currently sharing rather than a verified post-completion recommendation workflow.
-- Deployment was not requested for this change. Do not promote or deploy it without the product owner’s explicit instruction.
+- Deployment was not requested for this change. Do not promote or deploy it without the product ownerâ€™s explicit instruction.
 
-## 2026-12-01 — Commerce completion and referral gap map
+## 2026-12-01 â€” Commerce completion and referral gap map
 
 - Added `docs/GSN_COMMERCE_COMPLETION_AND_REFERRAL_GAP_MAP_2026-12-01.md` after tracing the protected sale from private Demand Box conversation through Trade Record agreement, payment, dispatch, release, receipt, evidence outcome and sharing.
 - Corrected the earlier broad assessment: product-linked private conversations already implement agreement, seller payment details and code, buyer payment claim and seller payment acknowledgement. Protected release, receipt, not-received, dispute and close events also exist.
@@ -8890,7 +9159,7 @@ under `docs/` or `docs/archive/`, then link that file here.
 - The public discovery path remains an enquiry handoff, not anonymous payment or full two-way chat. Seller ownership, notification navigation, pause persistence and stale-offer rejection remain enforced.
 - Campaign assets remain on `globalsupportnetwork.org`; forwarding into the founder Gmail mailbox is external configuration and still requires a real delivery test.
 
-## 2026-12-04 — Legacy mentor voice playback refinement
+## 2026-12-04 â€” Legacy mentor voice playback refinement
 
 - Updated `frontend/src/pages/DashboardPage.tsx` so Legacy prefers available natural English mentor voices, deprioritises Microsoft George when alternatives exist, uses a steadier 0.92 speech rate, full volume, and a slightly lowered pitch.
 - Split long Legacy audio sections into sentence-sized browser speech units so mobile playback is less likely to sound rushed or distorted.
@@ -8898,7 +9167,7 @@ under `docs/` or `docs/archive/`, then link that file here.
 - Browser speech synthesis remains device-dependent; a consistent licensed voice would require a later audio-service decision.
 - Main-branch release preparation only; no API or database changes are included.
 
-## 2026-12-04 — Legacy decision case integration
+## 2026-12-04 â€” Legacy decision case integration
 
 - Ported the approved first Legacy decision case, `The Door You Cannot Open`, onto the current `origin/main` codebase without merging the stale divergent feature branch.
 - Added nullable Market Wisdom case fields (`story`, `case_status`, `decision_prompt`, `decision_choices_json`, `outcome`, `mechanism`, `proof_next_week`) and idempotent migrations `20261204_market_wisdom_decision_case`, `20261205_market_wisdom_story`, and merge revision `20261207_merge_market_wisdom_story_whatsapp`.
@@ -8909,14 +9178,14 @@ under `docs/` or `docs/archive/`, then link that file here.
 - `pytest` could not run because the command is not installed in this environment. No disposable database or production deployment was touched.
 - The case is a synthetic local pilot test; it does not prove real buyer behaviour, seller response, completed sales, or willingness to pay.
 
-## 2026-12-04 — Backend CI telemetry compatibility
+## 2026-12-04 â€” Backend CI telemetry compatibility
 
 - Pinned `gmfn_backend/requirements.txt` to `fastapi>=0.142.3,<0.143.0` because CI resolved FastAPI 0.142.2 and failed request handling in FastAPI native telemetry when OpenTelemetry logging was present.
 - The upstream FastAPI fix is released in 0.142.3; this is a dependency compatibility correction, not a test suppression or application workaround.
 - Local targeted validation passed: `python -m pytest -q tests/test_market_wisdom_engine.py` (`30 passed`), backend syntax compilation, and `git diff --check`.
 - The previous backend CI run failed broadly on the telemetry TypeError, and the previous API Render deploy timed out in `update_in_progress`; rerun CI and deployment after this pin before claiming production health.
 
-## 2026-12-04 — Backend dependency compatibility
+## 2026-12-04 â€” Backend dependency compatibility
 
 - Pinned `gmfn_backend/requirements.txt` to `fastapi>=0.141.1,<0.142.0` because FastAPI 0.142 introduced native OpenTelemetry request telemetry that is not used by this app and is incompatible with the current OpenTelemetry logger API resolved in CI.
 - Local targeted validation passed: `python -m pytest -q tests/test_market_wisdom_engine.py` (`30 passed`), backend syntax compilation, and `git diff --check`.
@@ -8932,20 +9201,20 @@ under `docs/` or `docs/archive/`, then link that file here.
 ## 2026-12-04 - Audited Legacy for appropriate enhancement
 
 Added an appropriate-enhancement audit to `docs/GSN_LEGACY_OUTCOME_AUDIT_2026-12-04.md`. The audit confirms that Legacy's compact first view and closed decision case are directionally correct, while the real gap is proof of changed capability: the current `proof_next_week` is guidance text, not captured evidence. The recommended next step is one bounded evidence-return loop tested with people outside the GSN team; do not add a course catalogue, score engine, subscription logic, or more visible controls yet. No runtime, schema, deployment, or production changes were made in this audit pass.
-## 4 December 2026 — Legacy objective evidence boundary
+## 4 December 2026 â€” Legacy objective evidence boundary
 
 Implemented the smallest no-new-button improvement for Legacy decision cases. Added optional `completion_boundary` to the Market Wisdom model, API inputs, governed seed/update flow, and migration `gmfn_backend/alembic/versions/20261208_market_wisdom_completion_boundary.py`. The existing Legacy reveal and audio now label the evidence check as **Bring back next week** and show **Done when** when the case defines it. The synthetic seller-handoff case now states the exact completion evidence: identify the stuck point, test the repair, and check whether a new person passes unaided.
 
 Validation: frontend `npm run build` passed; backend Python compile passed; `git diff --check` and literal-newline marker checks passed. This work is local only; it has not been committed, migrated against a live database, or deployed. The remaining product proof is still an outside-user/week-later evidence loop, not another control on the screen.
-## 4 December 2026 — Legacy inclusion wording
+## 4 December 2026 â€” Legacy inclusion wording
 
 Tightened the existing synthetic case copy rather than adding controls. The action now says to use one existing promotion and an ordinary phone, not to buy more traffic, and to record the first blocked handoff. The next-week check asks for three facts and accepts **not enough evidence** when no one tried it. Backend compile and diff checks passed. No commit or deployment performed.
-## 4 December 2026 — TrustSlip evidence and community decision corrections
+## 4 December 2026 â€” TrustSlip evidence and community decision corrections
 
 - Added privacy-safe evidence_records to the existing scoped TrustSlip Decision Pack categories. Each record is limited to a plain fact label, recorded date, coarse scope, source state, and GSN platform record provenance; private metadata is not exposed.
-- Removed the unsupported public employment conclusion “Suitable for employment screening”. The paper now tells the recipient to review recorded work evidence and states that the TrustSlip is not a hiring decision.
+- Removed the unsupported public employment conclusion â€œSuitable for employment screeningâ€. The paper now tells the recipient to review recorded work evidence and states that the TrustSlip is not a hiring decision.
 - Replaced configured-category counts and activity over-interpretation with recorded-fact language, explicit scope/date cues, and honest missing-state wording.
-- Moved the community confirmation decision controls directly below Decision Summary. The existing decision contract remains unchanged: deferred is still “Ask for evidence”, explicitly not an objection; closed or expired requests show no decision buttons. The lower section now contains saved decision history and request-status controls.
+- Moved the community confirmation decision controls directly below Decision Summary. The existing decision contract remains unchanged: deferred is still â€œAsk for evidenceâ€, explicitly not an objection; closed or expired requests show no decision buttons. The lower section now contains saved decision history and request-status controls.
 - Validation passed: frontend npm run build, backend python -m py_compile app/services/trust_slip_decision_packs.py, and git diff --check.
 - This work is local only. No database migration, commit, push, Render deployment, or live account verification was performed. The public outcome page still cannot show private subject identity/facts from a public token unless the authorized inbox payload supplies them; that is an intentional privacy boundary, not evidence that those facts exist publicly.
 
@@ -9093,7 +9362,7 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 
 ## 2026-12-06 - WhatsApp fallback race and recovery checks
 
-- Replaced the dispatcher�s read-then-write claim with a conditional database update. A worker may send only after it atomically changes a due `queued` row, or an expired `sending` row, to `sending`; a competing worker therefore observes zero affected rows and does not call Meta for the same delivery.
+- Replaced the dispatcherï¿½s read-then-write claim with a conditional database update. A worker may send only after it atomically changes a due `queued` row, or an expired `sending` row, to `sending`; a competing worker therefore observes zero affected rows and does not call Meta for the same delivery.
 - Added a local SQLite transaction-lock fallback for the recipient-row enqueue critical section. Production PostgreSQL still uses the recipient row lock; the local disposable test now exercises concurrent same-conversation enqueue attempts rather than relying only on sequential calls.
 - Added a post-claim eligibility check and committed cancellation paths. A notification read or WhatsApp opt-out already committed before the provider call cancels the claimed row. Provider-not-configured state is also persisted rather than left only in the session.
 - Added executable regressions for two workers claiming one reminder, concurrent enqueue attempts for one recipient/conversation, a worker crash after claim followed by stale-row recovery, read/opt-out cancellation, provider failure/retry exhaustion, and no duplicate provider call.
@@ -9101,7 +9370,7 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - No deployment was performed. Runtime remains unconfigured: `access_token`, `graph_version`, `phone_number_id`, `public_app_url`, `template_language`, and `template_name` are missing; the fallback loop is disabled. No Meta request or real delivery was claimed.
 - Remaining reliability boundary: if a worker or network fails after Meta accepts a message but before the provider id is recorded, internal row claiming cannot prove whether Meta sent it. A provider-supported idempotency key or reconciliation endpoint is still required to guarantee no duplicate external send in that narrow crash window. Manual `wa.me` links remain separate from automatic reminders.
 
-## 2026-12-06 � General member chat
+## 2026-12-06 ï¿½ General member chat
 
 - Added authenticated `/app/chat` for member-to-member private chat by GSN/GMFN ID, with recipient accept/decline consent and optional community membership binding from Community Home.
 - Reused the existing request/response conversation storage while marking these threads as `general_chat`; they are excluded from DemandBox summaries and use direct-chat notification routing.
@@ -9110,7 +9379,7 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Validation: focused backend test passed (`1 passed`), frontend production build passed, Python compilation passed, and the remaining diff check is being rerun after EOF cleanup.
 - Not deployed and not committed in this task. Live phone, WhatsApp and cross-device acceptance remain unverified.
 
-## 2026-12-06 � General member chat safety gate
+## 2026-12-06 ï¿½ General member chat safety gate
 
 - Hardened authenticated member-to-member chat with recipient consent, participant-only access, optional same-community membership checks, block/report/terminate controls, and status-aware send protection.
 - Deduplicated unread direct-message notifications by recipient, conversation and action URL; direct threads remain excluded from DemandBox unread counts. Fixed the unread-summary query to join the conversation table explicitly.
@@ -9127,7 +9396,7 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Automatic WhatsApp, external payments, production databases, and provider integrations are disabled by the harness.
 - No browser, physical-phone, commit, push, or deployment evidence is claimed by the local harness.
 
-## 2026-12-07 � Community-first floating General Chat
+## 2026-12-07 ï¿½ Community-first floating General Chat
 
 - Added the authenticated-shell floating General Chat launcher as a separate control from the GSN Personal Assistant. It reuses the selected community from the existing URL/local-storage selection state; with no selected community it opens Community Home's existing selector.
 - The launcher deep-links to the existing Marketplace member directory for the selected community. The directory now focuses on member name/GSN ID search, active membership status, optional Shop Gallery action, and consent-protected chat action. No second directory, chat store, or community selector was introduced.
@@ -9135,7 +9404,7 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Validation: frontend `npm run build` passed (`tsc -b` and Vite, 361 modules); `git diff --check` passed. Real-browser and physical-phone acceptance remain intentionally deferred by the founder. Automatic WhatsApp delivery remains disabled.
 - Release status: feature is locally validated but not yet committed, pushed, promoted to `main`, or deployed in this handoff entry.
 
-## 2026-12-07 — General Chat reference layout and full composer
+## 2026-12-07 â€” General Chat reference layout and full composer
 
 - Reworked `/app/chat` into the approved community-first directory layout: selected-community header, Members/My Chats tabs, name-only member search, compact active/inactive rows, Shop Gallery action only when available, chat bubble action, member-detail GSN ID disclosure, and global GSN ID entry.
 - The floating launcher now uses the separate overlapping chat-bubble icon and opens the canonical `/app/chat` directory for the authoritative selected community. The AI Mentor and five-button navigation remain unchanged.
@@ -9179,14 +9448,14 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Validation: `gmfn_backend/python -m pytest -q tests/test_general_chat.py tests/test_protected_trades.py tests/test_demand_box_media.py tests/test_demand_box_voice_and_responses.py` passed (29 tests); `frontend/npm run build` passed; `frontend/npm run test:protected-trade-integrations` passed; `git diff --check` passed.
 - Release approval received from the product owner. Physical two-phone acceptance remains a separate founder-owned acceptance item and is not claimed here.
 
-## 2026-12-07 � Owner shop visibility control
+## 2026-12-07 ï¿½ Owner shop visibility control
 
 - Added an owner-only `Shop visible` / `Shop hidden` control to the existing Public Shop `Shop options` grid beside Followers and Shop analytics. It uses the existing `/settings/me` `showShopPublic` contract; visitors and non-owners do not receive the control.
 - Preserved default-on behavior in the backend privacy authority when a user has no settings row yet. Existing explicit opt-outs remain off, and the authenticated owner can reopen a hidden shop to turn visibility back on without exposing it to other viewers.
 - Validation: frontend `npm run build` passed; focused privacy suite passed `8`; combined shop privacy/public-shop regression suite passed `82`; `git diff --check` passed.
 - This batch is locally validated only. No push, promotion, Render deployment, or physical-device acceptance is claimed.
 
-## 2026-12-07 — Legacy daily lesson rotation correction (local, not deployed)
+## 2026-12-07 â€” Legacy daily lesson rotation correction (local, not deployed)
 
 - Founder reported that Legacy remained on `The Door You Cannot Open` for three days.
 - Root cause: `get_daily_market_wisdom()` always selected the first approved entry with a non-empty `case_status`, so the first decision case permanently overrode the daily rotation.
@@ -9383,7 +9652,7 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - High-severity findings are `ISS-008`, `ISS-010`, `ISS-011`, `ISS-012`, and `ISS-014`. The existing `ISS-001` remains a separate earlier Decision Pack QR/public-link issue.
 - Validation: frontend `npm run build` passed after the shared-renderer extraction. No commit, push, promotion, deployment or production smoke test was performed. Founder visual approval is still required.
 - Unabated truth: the local browser evidence must be recaptured after this route change to prove that an actual `/id/:gmfnId` render now shows the landscape card. The existing pre-change evidence is not sufficient for this correction.
-- Follow-up consistency correction: the landscape card’s visible QR now targets the existing `/id/:gmfnId/profile` verification summary, while the conversation/share URL remains `/id/:gmfnId` and opens the landscape card. The focused Identity Integrity audit was updated to inspect the extracted shared renderer and passed.
+- Follow-up consistency correction: the landscape cardâ€™s visible QR now targets the existing `/id/:gmfnId/profile` verification summary, while the conversation/share URL remains `/id/:gmfnId` and opens the landscape card. The focused Identity Integrity audit was updated to inspect the extracted shared renderer and passed.
 - Final validation after this follow-up: frontend `npm run build`, `node tools/audit-identity-integrity-front-package.mjs`, and `git diff --check` passed.
 
 ## 2026-12-09 - Downloaded credential verification QR correction (local, not deployed)
@@ -9426,7 +9695,7 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 
 - Replaced confirmed smooth post-action `scrollIntoView` calls with the existing `revealElementWithoutJump` helper in `DemandResponsePanel.tsx`, `DemandBoxPage.tsx`, `PublicDiscoveryControlPage.tsx`, and `shopControl/SpotlightGuidedAssistant.tsx`.
 - Added `/app/chat` to the existing mobile visual sweep route list; no new route or product behavior was introduced.
-- Corrected the Marketplace tap-stability audit�s scope so it checks only `joinShareMessageCardStyle`; the saved-items list�s intentional bounded overscroll remains unchanged.
+- Corrected the Marketplace tap-stability auditï¿½s scope so it checks only `joinShareMessageCardStyle`; the saved-items listï¿½s intentional bounded overscroll remains unchanged.
 - Validation passed: mobile tap stability, mobile visual route coverage (62 route keys), focused General Chat, phone surface simplicity, authenticated mobile tab rail, TypeScript project check, audit script syntax, and `git diff --check`.
 - Full Vite build was attempted but could not start esbuild in this environment (`spawn EPERM`). No browser visual sweep, commit, push, promotion or deployment occurred. Existing focused conversation polish and unrelated worktree changes remain local and unstaged.
 - Correction to the earlier audit note: `MarketplacePage.tsx:3310-3318` did not contain `overscrollBehavior`; the original audit regex incorrectly matched the later saved-items list. No Marketplace runtime code was changed.
@@ -9461,3 +9730,915 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Updated the related invite audit contract and added a backend regression test for `open_marketplace` expiry, unlimited uses, and instant mode.
 - Validation passed: focused backend pytest (`2 passed`), `npm run build`, `npm run audit:simple-community-invite`, `npm run audit:existing-community-invite-line`, `npm run audit:membership-admission-policy`, and `git diff --check`.
 - No database mutation, commit, push, promotion, or deployment was performed. The unrelated WhatsApp/admin/temp worktree changes remain untouched.
+## 2026-12-11 - CRDAP 2.0 provisional operational acceptance
+
+- Accepted local governance commit: `1c4efcb9a1294cbb07fbd3470ca6eb9ecf20a7b4` (`governance: integrate CRDAP 2.0 decision assurance into Protocol 16`). It contains only `AGENTS.md`, the Engineering Constitution protocol, the Production Polish Standard, and `tools/preflight-repository-engineering.mjs`.
+- Behavioural evidence records six clean passes (B, C, D, E, G, H) and two qualified passes (A, F). A and F incorrectly reported the existing repository preflight as unavailable; the existing CRDAP evidence requirements are sufficient to address this deficiency, so no duplicate rule was added.
+- Sanitized evidence was copied and verified at `C:\Users\chukwuma pc\Documents\GSN\CRDAP-evidence\2026-12-11`; the original files at `C:\tmp\crdap-evidence-2026-12-11` remain intact. The destination manifest contains SHA-256 records for every copied response file.
+- Outstanding governance limitations: GitHub authentication is invalid; the configured proxy prevented GitHub API access; branch-protection required-check status and remote integration remain unverified; the repository-local `gpt-5.5` model configuration is inaccessible; global instruction loading is behaviorally indicated but not directly exposed by the ephemeral session manifest; and the isolated no-global comparison could not run because its temporary Codex home lacked authentication, so causal attribution and comparative effectiveness remain unproven.
+- No credentials, permissions, model settings, application functionality, push, or deployment were changed. These limitations remain recorded here rather than in a new tracking framework.
+## 2026-12-11 - Priority recovery: DemandBox scroll release and Princess Joy investigation
+
+- Reconciled the primary worktree, local branches, active worktrees, release history, handoff records, and live Render services. The frontend is a Render static site and the backend is a Render web service; both were live on c5a6de8e7d27f2e70e4a7c43a522eb562a412b1b before this release.
+- The focused DemandBox page-scroll correction was isolated from the dirty worktree into application-only PR #5. The release contains only frontend/src/components/DemandResponsePanel.tsx and frontend/src/pages/DemandBoxPage.tsx.
+- Clean origin/main candidate build passed. The focused mocked browser journey passed at 390x844, 360x780, 430x932, and 1280x900, covering primary scrolling, direct in-thread touch scrolling, keyboard/composer behavior, incoming-message reading position, attachments, voice notes, and Protected Sales controls. Existing broader DemandBox and General Chat audit failures remain separate inherited debt.
+- Protected merge completed as 5a1754af1b4db84a9f4d145926fb2f53dfea7575 through PR #5 after the required Repository engineering preflight passed. Render workflow 48783784293 completed successfully. Frontend deploy dep-dcdus73ncjis73dse7ig is live for 5a1754af; backend deployment was correctly skipped because no backend files changed and backend remains live on c5a6de8e.
+- Post-deployment public checks returned frontend 200, backend health 200 with dev_mode=false, and the deployed frontend bundles contain the DemandBox page-scroll markers. Physical-device acceptance remains outstanding.
+- Princess Joy could not be identified or marked resolved: no authorized Princess Joy record exists in the repository support/handoff files, Render request logs retained no relevant DemandBox, direct-chat, or notification events, and no authorized production account identifier or test-account credentials were available. The implementation trace confirms exact GSN-ID lookup, optional community co-membership, recipient consent/acceptance, participant-only response access, and private notification routing. No privacy or authorization bypass was attempted.
+- Required follow-up: provide an authorized, privacy-minimized Princess Joy identifier or incident timestamp plus two authorized test accounts; then trace the live DemandBox request, notification, conversation state, General Chat request, and response permission. Technical deployment recovery is complete for the scroll batch, but the member�s personal incident is not resolved until the journey is reproduced and Princess Joy confirms recovery.
+
+## 2026-12-11 - Communication recovery and governance reconciliation
+
+- Public production checks confirmed frontend/API availability and database health, while `/direct-chats`, `/notifications/me`, `/system/diagnostics`, and support queue routes correctly require authentication. No member or message data was accessed.
+- The existing communication path is consent- and membership-gated: General Chat requires exact GSN/GMFN ID resolution, optional same-community active membership, recipient acceptance, and participant-only message access. DemandBox replies require request access, active membership or protected-target visibility, an open request, and the existing seller/requester rules.
+- A shared reliability risk remains unproven for Princess Joy but is technically present in the current sequencing: General Chat creation and DemandBox response data are committed before `create_notification`. If notification persistence fails, the request/reply can remain saved without an actionable notification; the known duplicate-response path can then return without recreating a failed notification. This requires an authorized production reproduction before correction.
+- The current DemandBox audit script reports 13 DemandBox failures plus one General Chat failure, although the inherited handoff/user wording says 12 DemandBox failures. This count discrepancy is preserved rather than hidden. Several failures are brittle source-shape checks whose current code has equivalent markers or behavior; the deleted-voice compact waveform and exported Trade Record evidence/settlement/privacy omissions remain credible functional candidates requiring behavioral tests.
+- CRDAP governance was integrated through protected PR #6. Merge commit `8fbcabe6388ba2859e04b883be714dff47f97771` changed exactly `AGENTS.md`, `docs/GSN_ENGINEERING_CONSTITUTION_CHANGE_CONTROL_IMPLEMENTATION_ORDER_PROTOCOL_2026-06-30.md`, `docs/GSN_PRODUCTION_POLISH_STANDARD.md`, and `tools/preflight-repository-engineering.mjs`. Both required Repository engineering preflight runs passed; no Render deployment was needed.
+- No additional application change, commit, application deployment, or privacy/authorization bypass was performed in this investigation. Remaining local candidates and older branches remain unmerged pending focused acceptance.
+
+## 2026-12-11 - Communication reliability P0 and Trade Record correction candidate
+
+- The selected correction reuses the existing notification_service.py and existing web-push/WhatsApp delivery functions. General Chat request creation, acceptance/decline, and DemandBox response creation now stage the business row, activity row, and in-app notification in one database transaction; optional provider dispatch occurs only after commit and remains best-effort. No notification engine, outbox service, monitoring service, or parallel message engine was introduced.
+- Controlled fault injection passed in the isolated candidate: notification persistence failure rolls back General Chat creation, General Chat acceptance, and DemandBox response creation; retry succeeds; provider failures do not block the committed in-app record; duplicate request/response retries preserve one business row and repair a deliberately deleted notification. Focused backend suites: 35 passed.
+- /system-status now derives mode from the existing GMFN_DEV_MODE runtime flag rather than hardcoding dev. Focused status test passed for both production and development modes.
+- The unified Trade Record now reuses existing authoritative fields for payment reference, evidence-derived outcome, seller evidence, buyer evidence, fulfilment evidence, deferred settlement state/evidence, and non-custodial disclosure. The same recordText feeds the visible paper card, print path, native share payload, and copy fallback. Focused browser verification passed with a controlled deferred-credit fixture. The existing protected-trade harness still fails its inherited mobile-composer position: sticky assertion before its later checks; that assertion was not weakened.
+- Audit accountability: the repository's current DemandBox audit exposes 12 checks plus one General Chat check, while earlier handoff/user wording refers to 14 (and one earlier report said 13 DemandBox plus one General Chat). The discrepancy is preserved. Historical private transaction document separation is now satisfied; three Trade Record wording assertions were updated only after the focused browser evidence above. The current audit still reports nine DemandBox failures and one General Chat failure.
+- Remaining audit ledger:
+  1. Compact request cards/conversation panel: existing conditional implementation is present; the static pattern is brittle and no new change was justified.
+  2. Product-enquiry description/phone block: existing compact-enquiry branch suppresses the duplicate description; static pattern remains brittle.
+  3. Deleted voice-note hero waveform: not independently proven in this candidate; retain as a validation item and preserve the compact voice design.
+  4. Deferred-credit continuation controls: source contains the staged payment/report/acknowledgement path, but this candidate did not run a dedicated end-to-end deferred-credit control journey; retain as validation debt.
+  5. Shared payment code: existing compact seller payment card and payment-reference path remain; the broader harness was blocked by the composer assertion, so do not claim full runtime acceptance.
+  6. Prepared agreement wording: current implementation uses the approved invoice language and collapsed corrections; the audit searches for retired Check agreement/Send agreement wording.
+  7. Seller-issued Trade Record source selection: existing validated Shop/private-response branches remain; no regression evidence was found and no change was made.
+  8. Missing agreement-card resend: existing duplicate-safe restore function remains; the audit searches for the retired label Send agreement card while the approved UI says Send invoice.
+  9. Private composer attachments: existing photo, video, document, and link controls remain; full journey validation remains coupled to the inherited composer assertion.
+  10. Evidence-derived outcome and separate participant evidence: corrected and browser-verified; audit assertion reconciled.
+  11. Fulfilment versus deferred settlement separation: current document audit check passes after the corrected evidence output.
+  12. Share privacy/non-custodial boundary: corrected and browser-verified; audit assertion reconciled.
+  13. Deliberate print/save and share actions: browser-verified; audit assertion reconciled to the current Share invoice copy label.
+  14. General Chat composer audit: the assertion requires position: sticky, while the accepted natural page-scroll implementation uses focused-mode relative positioning; resize suppression and auto-grow remain present, but the existing harness does not accept this intentional implementation difference.
+- Princess Joy remains open. No authorized identifier or incident timestamp was supplied, so no member record, private message, or production account was correlated. The P0 reliability weakness is architecturally reproducible in the old sequencing, but it is not evidence that this caused her personal incident.
+- Production monitoring remains limited to existing authenticated Command Center/diagnostic routes and database records. No new correlation endpoint was introduced. Physical two-account and two-phone acceptance, live deployment, protected PR checks, and actual customer confirmation remain outstanding for this candidate.
+## 2026-12-11 - Communication reliability candidate production evidence
+
+- The candidate was merged through protected PR #7 as `14a51f98f3005d388c34d4b26f3ea2bc9b4b8ba8` and deployed once through the existing `Trigger Render Deploy` workflow run `48791451645`. Frontend deployment: `dep-dcdvieo473hc73a2i81g`; API deployment: `dep-dcdvjb0u01pc73brt3t0`. Both deployments reported the merge SHA.
+- Live read-only checks passed: frontend `200`; `/health` returned `{"ok":true,"dev_mode":false}`; `/system-status` returned `ok:true`, `database:"ok"`, `mode:"production"`; `/openapi.json` returned `200`. The deployed Trade Record markers were found in the lazy `DemandResponsePanel-DFvn_st6.js` chunk.
+- Unauthenticated `/direct-chats`, `/notifications/me`, and `/system/diagnostics` requests each returned `401`; no private member or message data was used during verification.
+- The existing deployment workflow deploys frontend before API; no backend-only path was available through the repository workflow. This ordering limitation is recorded; no additional deployment service was introduced.
+- Princess Joy remains unresolved pending an authorised identifier or incident timestamp and personal confirmation. Physical two-account/two-phone acceptance remains outstanding. The previous live versions for independent rollback remain frontend deploy `dep-dcdus73ncjis73dse7ig` at `5a1754af` and API deploy `dep-dcdro3mk1f9s739n0kk0` at `c5a6de8e7d27f2e70e4a7c43a522eb562a412b1b`.
+
+## 2026-12-11 - Production recovery and commercial readiness
+
+- The dependency candidate was isolated from the dirty primary worktree, committed as `530c9447870411162790ba6d9820359a81a9e3e1`, merged through protected PR #8 as `909fdfac8bfab5eedd7edf7c00a63cbca5267637`, and deployed only to the static frontend. Exactly `frontend/package.json` and `frontend/package-lock.json` were included; no backend deployment was required.
+- Required repository preflight checks passed. Render workflow `48797392857` succeeded for exact SHA `909fdfac`; frontend deployment `dep-dce035l9fdbs73b32lvg` became live. The workflow verified the public build, `Cache-Control: no-store`, and `Backend deploy needed: false`. Live checks returned frontend `200`, `/health` `ok:true/dev_mode:false`, and `/system-status` `ok:true/database:ok/mode:production`.
+- Frontend dependency audit moved from 18 findings (`1 low, 3 moderate, 13 high, 1 critical`) to `0 vulnerabilities` after controlled lockfile remediation and the supported `typescript-eslint` 8.x update. The isolated `npm ci`, `npm audit --audit-level=moderate`, production build (369 modules), protected-trade correction audit, and `git diff --check` passed. This is dependency remediation evidence, not proof of every application journey.
+- Backend dependency review found three known no-fix findings in the resolved scan: `python-jose` asymmetric-key validation advisory and transitive `ecdsa` P-256 timing advisory. Current production code explicitly signs and decodes JWTs with `HS256`, restricts decode algorithms to `HS256`, and fails closed without a production secret; the affected asymmetric path was not evidenced as reachable. Backend requirements remain broadly unpinned, so reproducibility is a residual supply-chain risk.
+- Focused backend validation passed `32` tests for General Chat, DemandBox voice/response recovery, protected trades and deferred-credit gates; media/voice suites passed `6` tests. The independent protected-trade journey passed for agreement conversion, canonical version payload, payment-reference review, Trade Record review and cancellation when the inherited composer-position assertion was excluded only in a temporary harness. The repository harness still stops at that inherited assertion and was not weakened.
+- Current audit inventory is `9` DemandBox front-package failures plus `1` General Chat composer failure. The separate audio audit repeats two source-shape failures for the conditional deleted-voice hero waveform and conditional `26/30px` delete action. These are not reported as fixed: source inspection indicates brittle literal-pattern assertions, while dedicated behavioral evidence for deleted-voice presentation remains incomplete. Existing focused browser evidence covers attachments, voice controls, Protected Sales controls, payment/Trade Record review, privacy and deferred-credit document output; a complete independent two-account commercial journey remains outstanding.
+- Communication persistence feedback is explicit and safe: failed replies report that the reply was not sent; saved Trade Records whose chat card was not confirmed tell the member not to create another record and to retry the existing repair/send action; agreement restoration and transaction-update failures give retry guidance. Fault-injection tests confirmed rollback/retry and duplicate-safe notification repair in the deployed communication candidate, but Princess Joy's personal incident is not causally attributed or resolved.
+- Release reconciliation: PR #7 communication/Trade Record recovery and PR #5 DemandBox scrolling are live; the dependency correction is now live; physical acceptance remains outstanding. Invitation/server metadata, PWA, Shop/Spotlight, open-marketplace policy, downloaded identity QR, focused attachment/agreement/presentation/scroll follow-ups, audit-script edits, and older branch/worktree candidates remain local or historical and were not indiscriminately staged or deployed. `frontend/server.mjs` remains excluded because production frontend is static. Princess Joy remains open pending an authorised privacy-minimized identifier or timestamp, two authorised test accounts, and her confirmation.
+- Minimum before independent customer testing: execute the two-account/two-phone procedure for DemandBox, General Chat, notifications, attachments, voice notes, Protected Sales and Trade Records; independently exercise the remaining deferred-credit/agreement-recovery controls without the composer assertion; correlate Princess Joy only after authorised identifying data is supplied; and retain the no-fix backend advisories and audit debt in the existing register. Wider promotion should wait for those acceptance results, not for every historical brittle audit to be rewritten.
+
+## 2026-12-11 — Immediate General Chat Contact Candidate (local only)
+
+- Scope: `frontend/src/pages/GeneralChatPage.tsx`, `gmfn_backend/app/api/routes/direct_chats.py`, `gmfn_backend/app/api/routes/demand_box_interactions.py`, and `gmfn_backend/tests/test_general_chat.py` only. No commit, push, or deployment was performed.
+- Behaviour: eligible exact-ID General Chat contacts are exposed as active to the frontend without changing legacy pending rows in storage; messages, voice/media endpoints, and recipient access are allowed while the row is pending or accepted. Decline, block, report, and terminate controls remain protected; a recipient decline action is visible for active contact.
+- Preservation: the PR #7 transaction-safe notification creation, durable notification retry/repair paths, provider-failure isolation, and related tests were restored and retained. Commercial DemandBox authorization remains unchanged.
+- Validation: isolated `origin/main` candidate backend `tests/test_general_chat.py` passed `12 passed`; isolated frontend `npm.cmd run build` passed (`tsc -b && vite build`, 369 modules); `audit:spotlight-presentation-contract`, `audit:identity-integrity-front-package`, and `audit:action-response-protocol` passed; target `git diff --check` passed.
+- First Circle: `origin/main`/PR #11 keeps the voice-introduction section outside `showLegacyFirstCirclePanels = false`; the isolated bundle contains the voice recorder/share markers. The primary dirty worktree deletes that section and must not be staged.
+- PWA: focused audit reports only a brittle `gsn-pwa-shell-v22` expectation while the current worker is v23 and still caches successful navigations at `/cover`; no PWA file was included in this chat candidate. Physical/browser freshness verification remains outstanding.
+- Shop/preview preservation: `publicProductCollectionsMatch` is present in the protected baseline; the dirty Shop hunk removes that guard and must remain excluded. The dirty generic `index.html` preview metadata, `server.mjs`, notification-service deletion, system-status change, audit-tool edits, PWA edits, and generated/untracked files remain unrelated and unstaged.
+- Live/physical blockers: network access is blocked by the configured proxy (`127.0.0.1:9`), so live Render versions, logs, deployment IDs, WhatsApp rendering, locked-screen notifications, valid voice attachment, QR scan, PWA freshness, Shop synchronization, and customer confirmation are unverified. Princess Joy remains open.
+- Release state: corrected locally and validated in isolation; awaiting protected review/deployment and mandatory two-phone acceptance. Do not claim production recovery from this local evidence.
+## 2026-12-11 - Immediate General Chat recovery candidate and access boundary
+
+- Preserved the validated immediate-chat commit `edbd9f11782bf9adf2096bcd370ca752581d2e5f` in the isolated release workspace `C:\tmp\gsn-immediate-general-chat-release-20261211`. A bounded follow-up commit `ba7793ec` adds a sender-side throttle for new direct-chat introductions while preserving duplicate/idempotent retries. Neither commit has been pushed, submitted as a PR, merged, deployed, or live-verified.
+- The candidate preserves the exact-ID route, open-contact behaviour, closed-chat safety, private notifications, DemandBox boundaries, and existing message/media/voice paths. The follow-up reuses the existing in-memory `rate_limiter` at 10 new introductions per sender per 10 minutes; it is a proportionate MVP guard, not a durable distributed abuse-control solution. Terminated conversations can still be re-initiated because the existing pair lookup excludes terminated rows; this remains a policy question and was not changed.
+- Isolated verification: repository preflight passed; `13` focused General Chat tests passed at `ba7793ec` after the required narrow ACL elevation; `git diff --check` passed. The exact isolated frontend build could not be rerun because the copied candidate workspace has no installed Node dependencies (`tsc` was unavailable); no dependency installation was attempted. The earlier frontend build evidence applies to the unchanged frontend dependency/source baseline, but is not misrepresented as a fresh build of `ba7793ec`.
+- Access investigation found process-scoped `HTTP_PROXY`, `HTTPS_PROXY`, and `ALL_PROXY` set to `http://127.0.0.1:9`; Windows user/machine proxy variables, WinHTTP, Internet Settings, and searched PowerShell profiles did not contain that proxy. `gh auth status` reports the active GitHub keyring token as invalid, and `git ls-remote` cannot connect through the injected proxy. No credentials, permissions, proxy settings, or security safeguards were changed.
+- Required founder intervention: restore an approved outbound route for the Codex execution process or remove the stale process proxy injection through the authorised execution boundary; then re-authenticate GitHub CLI using the approved browser/device flow (`gh auth refresh -h github.com`) without sending a token in chat. After that, verify `git ls-remote`, remote baseline, protected checks, PR submission, and the normal Render workflow before claiming release access.
+- Parallel recovery evidence: Community Home billboard and phone-button audits pass; Companion interruption audit passes; Spotlight controls, completion, presentation contract, intelligence coaching, quota, and public product-action audits pass; identity front-package and PWA publish-readiness audits pass. The Community Home browser smoke, Spotlight owner smoke, and Mentor smoke are blocked by absent local Playwright packages despite those packages being declared in `frontend/package.json` and locked in `frontend/package-lock.json`.
+- Existing phone-notification infrastructure is present: Companion polls the existing notification feed, offers internal pop-up/toast recovery, and synchronises the existing Web Push subscription; the service worker and backend Web Push routes remain the only push path. Live Web Push proof is blocked by missing authorised live auth/configuration. The notice-board phone audit is a stale implementation-shape failure because the bounded composer now lives in shared `UnifiedVoiceTextComposer` (78-190px growth, `resize: none`, overflow recovery); it was not weakened or rewritten. Provider-backed WhatsApp/email delivery remains unverified and must not be claimed operational.
+- Other inherited audit results remain separate: Community Home button inventory has a source-count drift (`41` expected vs `43` observed), PWA boot audit retains its stale `v22` expectation while the current worker is `v23`, Spotlight premium-media fails against the dirty `ShopGalleryPage.tsx` state, and Spotlight system-feed assertions remain unresolved. These findings are not included in the immediate-chat candidate and were not altered.
+- Princess Joy remains open. The minimum privacy-preserving founder input is one authorised GSN/member identifier, exact incident timestamp with timezone, or request/notification ID; do not send passwords or private message content. Two authorised disposable test accounts are additionally required for controlled reproduction. No causal link to the shared notification risk is claimed without correlation.
+## 2026-12-11 - Requirements 41-135 reconciliation
+
+The existing `docs/HANDOFF_NOTES.md` physical acceptance register remains the single repository handoff/register. No separate numbered 41-135 register was found, so no competing tracker was created. The following grouped reconciliation preserves the protocol's original ranges and records only evidence available in this run:
+
+| Requirements | Current evidence and decision | Status / blocker | Next action |
+|---|---|---|---|
+| 41-47 | Spotlight controls, completion, presentation contract, quota, public-product actions, and intelligence coaching audits pass. Immediate member contact is implemented in isolated commits `edbd9f11` and `ba7793ec`; existing closed-chat and DemandBox boundaries remain preserved. | Locally validated; release blocked by network/auth; physical acceptance untested. | Restore approved outbound access, submit protected PR, then test exact-ID contact and abuse boundaries on two phones. |
+| 48-57 | Existing commercial and authenticity safeguards remain in the protected baseline. No new commercial redirect or duplicate trade engine was introduced in this recovery candidate. | Recorded; broader commercial runtime evidence remains incomplete. | Use the existing physical register for Protected Sales, Trade Records, advertiser routing, and missing-destination cases. |
+| 58-71 | PR #7 communication persistence/retry work and PR #11 First Circle release are recorded as deployed historically; immediate chat is local-only. Sent/Read and local voice playback exist, while Delivered and recipient playback receipts are not represented. Princess Joy is open and uncorrelated. | Mixed deployed/local; outcome and physical acceptance unverified. | Correlate only after an authorised identifier/timestamp/request ID and use two authorised test accounts. |
+| 72-80 | Premium chat and visual distinction were not changed by this candidate. Existing Spotlight presentation contract passes; premium-media audit remains affected by dirty ShopGallery state. | Investigating / inherited audit debt; no release inclusion. | Isolate the relevant historical candidate before any correction; do not stage the dirty Shop hunk. |
+| 81-90 | Community Home phone/button audits, identity front-package, and PWA publish-readiness checks pass. Browser smoke is blocked by missing Playwright; PWA boot retains a stale v22 assertion against current v23; Shop synchronization and QR physical scanning remain unverified. | Mixed locally validated, blocked, and physically untested. | Re-run browser/phone evidence when dependencies and devices are available; keep unrelated dirty changes excluded. |
+| 91-97 | Mentor registry and intent/knowledge implementation exist in `GsnMentorPublicRegistry.ts` and `GsnMentorKnowledge.ts`; the Mentor smoke cannot run because local Playwright is absent. | Recorded / investigating; runtime synchronization not proven. | Install dependencies only through the approved access path, then run the existing smoke and compare source/runtime results. |
+| 98-102 | Community Home defers nonessential work after first usable state; billboard and phone-button audits pass. Button inventory has an inherited count drift (`41` expected vs `43` observed); browser smoke is dependency-blocked. | Locally inspected; inherited audit mismatch; browser acceptance blocked. | Reconcile the assertion against rendered behaviour rather than altering counts blindly. |
+| 103-114 | Companion phone polling and existing Web Push registration exist. Live Web Push proof lacks authorised token/configuration; provider-backed WhatsApp/email delivery remains unverified and no provider credentials were changed. | Implemented locally / blocked operationally. | Restore authorised live access and provider configuration evidence before claiming background or locked-screen delivery. |
+| 115-125 | Companion interruption audit passes; internal toast actions, dismissals, focus/visibility refresh, and notification-feed polling are present. Physical notification delivery and tester retention remain untested. | Locally validated; physical/live outcome unverified. | Use the two-phone register and record exact notification/deep-link results. |
+| 126-135 | Repository preflight passes; candidate compatibility tests pass `13/13`; process proxy and invalid GitHub keyring token block remote baseline, protected PR, and Render verification. No safeguards, credentials, or permissions were changed. | Locally validated; deployment access blocked. | Founder restores approved process network route and re-authenticates GitHub CLI, then protected release verification proceeds. |
+
+This is a truthful grouped reconciliation, not a claim that every individual identifier has independent evidence. The protocol's requested per-ID fields (priority, affected files, commit/PR, deployment, physical acceptance, expenditure, and next action) still require an explicit numbered ledger if the founder requires that granularity; creating one without authoritative per-ID definitions would risk inventing requirements and duplicating the existing handoff system.
+## 2026-12-11 - Browser environment restored and Spotlight refill correction
+
+- Restored the already-declared browser test environment offline with `npm.cmd install --offline --ignore-scripts --no-audit --no-fund` in `frontend`; `@playwright/test` 1.60.0 and its locked Playwright packages are present. `package.json` and `package-lock.json` remained unchanged. Chromium 1223 was already installed; no new dependency or browser engine was introduced.
+- Browser evidence after restoration: `smoke:gsn-mentor-intent` passed; `smoke:community-home-simple-phone` passed; `test:spotlight-presentation-policy` passed with 8 cases.
+- The delayed-video Spotlight case initially failed once with `qualifyCalls=0`, then passed three repeated targeted trials. The temporary diagnostic showed the media element progressing from pending load to `currentTime=2.91`, duration 12, and the case qualified once. Treat the first result as timing-sensitive test flakiness, not proof of a production failure.
+- The full Spotlight owner/visibility suite then exposed a deterministic duplicate-refill defect: after a duplicate/no-new canonical response set the existing empty-window cooldown, successful qualification reset that cooldown and immediately re-requested the same campaign (`calls=3` instead of `2`). The minimal correction in `frontend/src/pages/ShopGalleryPage.tsx` preserves the cooldown while still requesting immediately when no cooldown exists.
+- Verification after the correction: focused `duplicateRefillCooldown` passed with `canonicalCalls=2`, `qualifyCalls=1`, `impressionCalls=1`; complete `smoke:spotlight-owner-visibility` passed all listed scenarios, including delayed video readiness, failed-video fallback, media-aware dwell, phone widths, replay accounting, refresh failure, duplicate refill cooldown and expiry.
+- The existing unrelated Shop product synchronization hunk in `frontend/src/pages/ShopGalleryPage.tsx` remains dirty and was not removed or staged. No commit, push, PR or deployment was performed.
+- Existing requirements 41-135 remain tracked in this handoff; no duplicate register was created. The immediate-chat commits `edbd9f11` and `ba7793ec` remain preserved in their isolated worktree and are not mixed into this application worktree.
+## 2026-12-11 - Individual founder-defect verification and requirements 136-175 reconciliation
+
+- Community Home immediate navigation: the focused `audit:community-home-phone-buttons` passed, the existing `smoke:community-home-simple-phone` passed, and a disposable 390x844 touch probe clicked the expanded `Manage shop` row once and reached `/app/shop-control?community=8`. The probe used mocked local API responses, emitted unrelated proxy-to-local-API errors for unmocked requests, was deleted after the run, and is not production evidence.
+- Community Home button inventory still fails its inherited source-count contract (`41` expected versus `43` observed). The Community Home file is not modified in the current worktree; this is recorded as audit debt, not silently converted into a product pass.
+- Spotlight: `audit:spotlight-controls` and `test:spotlight-presentation-policy` passed. The completed owner/visibility browser suite passed the fullscreen/cover geometry case, including the absolute action-row positioning assertion. The separate premium-media audit still fails its existing `background: "#020C1B"` and `objectFit: "contain"` source-shape expectations against the current `ShopGalleryPage.tsx`; no unrelated media correction was staged.
+- Chat visual distinction: the current General Chat focused route renders its own white full-height shell and the shared panel uses focused/embedded-specific presentation styling. The direct `audit-general-chat-focused.mjs` still fails one inherited keyboard-safe composer source assertion because the focused composer has `data-gsn-demand-reply-composer` but no literal `position: "sticky"`/`resize: "none"`/`overflowY: "hidden"` combination in that extracted block. This does not independently prove the founder's reported background defect; a physical/live visual comparison remains outstanding.
+- Watermark and Companion: `tools/audit-sharp-faint-watermarks.mjs` passed, confirming the shared composer, announcement, DemandBox and dashboard watermark contracts. `audit:companion-completed-activation` passed, confirming stale activation filtering, bounded repeat/daily interruption limits, dashboard de-duplication, and existing focus/visibility polling; physical notification delivery and founder-reported interruption behaviour remain unverified.
+- Limiter assessment: the isolated `ba7793ec` candidate reuses `InMemoryRateLimiter` at 10 new introductions per sender per 10 minutes. It is adequate only as a small single-process pilot guard. It resets on process restart and is not shared across Render workers/instances, so it cannot provide a production-wide abuse limit. The existing-pair lookup remains before the limiter, preserving duplicate/idempotent retries; ordinary existing-conversation messages are not throttled by this guard. No new infrastructure was introduced.
+- Requirements 136-175: no authoritative numbered 136-175 definitions, register section, or handoff entry were found in the repository. The existing master `docs/GSN_PHILOSOPHY_AND_DECISION_REGISTER_CURRENT.md` covers related themes through existing entries for commercial intelligence/economic outcomes, bounded AI-provider preparation and cost controls, voice limitations, native social sharing versus unimplemented direct publication, and the progression hypothesis. Exact per-requirement reconciliation is blocked until the authoritative 136-175 source is supplied; inventing IDs or creating another register would violate the existing register rule.
+- Access remains blocked exactly at the execution boundary: process `HTTP_PROXY`, `HTTPS_PROXY`, and `ALL_PROXY` are set (values withheld), `gh auth status` reports the active keyring token invalid, and `git ls-remote` cannot reach GitHub through `127.0.0.1:9`. Founder action remains: restore an approved outbound route for this Codex process, then run `gh auth refresh -h github.com` through the approved device/browser flow without sending credentials in chat. No credentials, permissions, proxy settings, provider spend, or deployment state were changed.
+
+- Follow-up rendered General Chat probe: at 390x844 with mocked local API data, focused `/app/chat?clan_id=8&chat_id=42` rendered successfully. Computed surfaces were distinct: main `rgb(255,255,255)`, focused panel gradient, conversation `rgb(234,242,235)`, and composer `rgb(248,251,255)`; one `[data-gsn-faint-watermark-field]` was rendered. This is local mocked browser evidence only, not production or physical-phone acceptance.
+
+## 2026-12-11 - Operational architecture and candidate reconciliation follow-up
+
+- Live Render account verification: workspace GMFN Pilot contains gmfn-api as a web_service and gmfn-frontend as a static_site. The API is on main, has one instance, uses uvicorn app.main:app --host 0.0.0.0 --port $PORT with no configured worker multiplier, and has no separate Render background worker or cron service. The frontend is served from the static publish path; frontend/server.mjs is not executed in production.
+- Live deployments remain API e7c979b77b1e6cd8b921c7afae06a88384ba4b69 / dep-dce3mhu7bikc73fm7eh0 and frontend dbf5e5ac8368f2b4504e1b3c44ab81e003c5971d / dep-dce3us59el5s73euv6fg. /health and /system-status returned healthy production responses.
+- The process-local introduction limiter is adequate only as a single-instance pilot guard. It protects the current one-process service until restart, does not cover future workers/instances, and does not survive restarts. Ordinary existing-conversation messages remain outside this introduction limiter.
+- Production environment key inspection returned Web Push VAPID keys, but no WhatsApp provider keys or WhatsApp fallback-loop flag were present on the live API service. The repository blueprint keeps WhatsApp fallback disabled. Transactional email remains not wired. The authenticated API-readiness endpoint was not accessed without member/admin credentials; no credentials or private data were used.
+- Existing notification architecture remains the source of truth: database notification rows and web push dispatch are in the API process; optional WhatsApp fallback is queued but depends on a disabled loop/provider configuration. No new notification engine was introduced.
+- Current communication receipts expose unread/read state (read_at); no separate Delivered receipt or sender-visible recipient voice-note playback receipt was found in the message contract. Local audio playback is not evidence of recipient playback confirmation.
+- PWA candidate 04e30d39 passed its branch-local entry audits, PWA audit, production build, corrected-entry smoke, and PWA boot smoke. It is not release-ready against current origin/main: cherry-pick onto dbf5e5ac conflicts in frontend/src/components/GsnInstallPrompt.tsx, docs/SCREEN_SPECS.md, and docs/HANDOFF_NOTES.md because current main contains newer shortcut/install and governance changes. The disposable port was aborted; the original candidate remains untouched.
+- No application files were staged, committed, pushed, merged, or deployed during this follow-up. Primary dirty and untracked worktree changes remain preserved.
+## 2026-12-12 - Release #28 live verification and messaging backlog continuity
+
+- Release #28 was merged as `07e8f2ad09660ef4e93dcd02202343056ee85e0c` from candidate `0aeb466b15a9306c5d56ceb60dec04fb12ca2b22`.
+- The established Render workflow `49002262655` completed successfully. Frontend deploy `dep-dceo0vks728c738rtn0g` and backend deploy `dep-dceo1r6gekts73cg8uf0` reached live status. Frontend public-build, shell-cache, API health, live API identity, and public-route presence checks passed.
+- Deployment verification is not physical-phone acceptance. Physical phone testing remains separately unverified and must not be inferred from CI, Render health, bundle markers, or HTTP checks. The deployed release is the rollback reference until a later approved release supersedes it.
+- PR #27 remains draft and unmerged at `a578e8f12150cc9dbc33aee356bcf617f9f22952`. Its Public Demand taxonomy migration, approved taxonomy publication, production authority provisioning, readiness activation, and physical operational acceptance remain held behind their existing safeguards.
+
+### Numbered messaging backlog
+
+- **Task 12 — Full-screen received-image viewing and zoom:** provide full-screen viewing and zoom for received images while preserving the existing working download and copy functions.
+- **Task 13 — Conversation media/message continuity:** investigate missing or inconsistent conversation messages, attachments, and profile pictures across the relevant conversation surfaces and delivery/reload paths.
+- **Task 14 — Shared GSN ID Card identity binding:** the shared card must open the recipient's identity only when the sender's authorised card is the intended payload. Investigate identity binding, shared-card payload construction, viewer routing, and QR verification; fail closed when the intended cardholder cannot be established.
+- Priority order: Task 14 first, Task 13 second, then Task 12 and cosmetic improvements. These are backlog requirements only; no implementation is claimed by this entry.
+
+## 2026-12-12 - Development storage reserve amendment (GSN-EIP-RPI-01-S03)
+
+- Founder decision: the mandatory local development storage reserve is now **2 GiB**, superseding the prior 5 GiB reserve for current GSN engineering protocols and implementation gates.
+- The previously recommended 20 GiB target remains advisory only. It must not independently block safe engineering work.
+- Before Git synchronisation, dependency installation, database/browser tests, production builds, media generation, or evidence generation, estimate the operation's storage use and recheck available space at consequential stages. Stop only the affected operation if projected or actual free space would fall below 2 GiB.
+- This is a local-development reserve only. It does not change production storage requirements, retention policy, database safeguards, deployment controls, primary-worktree protection, or Public Demand gates.
+- At amendment recording, available C: space was approximately 4.04 GiB. The authoritative baseline discrepancy and invalid GitHub authentication remain separate blockers; no implementation, production change, or destructive cleanup is authorised by this entry.
+## 2026-12-13 - ASP-01 PostgreSQL evidence and release-candidate boundary
+
+- Reused the exact PostgreSQL role-rehearsal procedure from PR #38 commit `6233880816ae6afb906d2887f21aba0588f303d4`, rather than using the live database or creating another environment. The authoritative procedure is `gmfn_backend/gate3/test_recorded_product_inspection_roles.py`: it requires a localhost-only disposable database named `gsn_rpi_role_rehearsal_*`, constructs separate psycopg URLs for `gsn_migrator` and `gmfn`, runs Alembic in a subprocess with `GSN_MIGRATION_REQUIRED=1` and `GSN_MIGRATION_DATABASE_URL`, checks role boundaries, table ownership, grants, repeated migration idempotency, and application data through a fresh connection.
+- The corresponding GitHub Actions run `49146971424` completed successfully for that exact SHA. Both `test` and `postgres-concurrency` jobs passed, including role preparation, twelve PostgreSQL tests with none skipped, and the full backend suite. The workflow declares `postgres:18`; GitHub job logs are not readable with the current account (`HTTP 403`), so PostgreSQL `18.7` is recorded as the founder-provided rehearsal result, not independently inferred from the tag. No production database was used.
+- Local execution of the exact role rehearsal remains unavailable because Docker has no running daemon and no local PostgreSQL server is installed. No new PostgreSQL environment was requested or created. The ASP-01 candidate has therefore not been claimed as PostgreSQL-validated; its local SQLite chain reaches `20261213_social_publication`, compilation passes, startup exposes the social routes, and `GSN_ENABLE_SOCIAL_PUBLICATION_LOOP` remains disabled.
+- Material release boundary found: the dirty ASP-01 migration `gmfn_backend/alembic/versions/20261213_social_publication.py:8` currently descends from `20261211_general_chat_safety`, while the approved release target `main`/PR #38 lineage has `20261212_recorded_product_inspection` as its current head. This working-tree candidate is not yet a release-target-based candidate and must be rebased/reconciled before PostgreSQL validation, commit, push, or deployment. No migration parent was changed blindly in the older dirty worktree.
+- The two reported General Chat failures are inherited test-mode semantics, not application failures: with `GMFN_DEV_MODE=1`, the development traceback middleware converts the intentionally injected `RuntimeError` into HTTP 500, so `TestClient` does not re-raise. With the normal test environment, the complete `tests/test_general_chat.py` passes `12 passed`; no unrelated middleware or test changes were made.
+- No provider credential, OAuth connection, external publication, production migration, push, deployment, or automatic-publication activation occurred. Physical-phone acceptance remains `Untested`; Spotlight retention, WhatsApp fallback, RPI activation, and ASP-01 automatic publication remain disabled.
+
+## 2026-12-15 - Public DemandBox external publication reconciliation (local only)
+
+- Reconciled Public DemandBox with the existing social-publication engine rather than creating a second publication path. Owners can now explicitly authorise an eligible public DemandBox request for read-only external publication; protected responses remain inside GSN DemandBox.
+- Added the missing `marketplace_requests.visibility_scope` and `external_publication_authorized` ORM/schema contract, fail-closed public DemandBox share preview, source-aware social publication and scheduling for Public Shop, Shop Diary, and DemandBox, plus the DemandBox owner control surface and API helpers.
+- Added migration `20261215_public_demand_authorization`, including the prerequisite visibility column because this branch's existing route/model contract depended on it without a migration. Alembic reports one head: `20261215_public_demand_authorization`.
+- Verification: focused Public DemandBox authorization/share-boundary tests `2 passed`; existing marketplace request suite `24 passed`; Python compilation passed; frontend `npm run build` passed after an escalated retry because the restricted sandbox could not resolve the spaced Windows user path.
+- Verification limits: repository preflight is blocked by the same Node `EPERM` path-resolution failure; the broader share-preview suite is blocked by its existing SQLite/temp-directory fixture setup. No external provider, database, Render deployment, live publication, physical-device acceptance, commit, or push was performed.
+- Release boundary: this is a branch-local behavioural reconciliation, not a rebase or merge with the newer `origin/main` ASP-01 lineage. Production migration/authority review and independent operational acceptance remain required before release.
+
+## 2026-12-15 - Public DemandBox reconciliation and focused release-candidate verification
+
+- Fetched `origin/main` at `2face105eaae2134c7863b662809e095eb664526` and compared it with the dirty `release/general-member-chat-20261206` worktree without replacing or cleaning unrelated changes. Ported the newer ASP-01 migration lineage and targeted production corrections: owner-controlled marketplace-column preparation, controlled Alembic preflight, recorded-inspection/message migration dependencies, provider-subject/deletion safeguards, direct-recipient privacy, and source-aware publication rechecks.
+- Removed the redundant branch-local `20261215_public_demand_authorization` migration. The reconciled Alembic graph now has one head, `20261214_asp01_sources`, and the migration preflight contract explicitly checks PostgreSQL 18, TLS, expected database and roles, table ownership, application grants, `REFERENCES` privileges, taxonomy-owner `SET ROLE`, the current Alembic revision, and the sole expected migration head.
+- Public DemandBox remains fail-closed and reuses the existing social-publication engine. A share is only eligible when the request is open, unexpired, public, explicitly externally authorised, not `general_chat`, and not marked as a protected target. External social publication remains disabled; no provider credentials, OAuth connection, production ownership, permissions, migration, deployment, commit, or push were changed.
+- Focused verification passed in the previously successful unrestricted test environment: `26 passed` for Public DemandBox plus marketplace requests; `35 passed` for `tests/test_share_preview.py`; `13 passed` for the consolidated discovery, public-identity, notification, private-response, verified-notification, and protected-trade journey slice; Python compilation passed; Alembic reported `20261214_asp01_sources (head)`; repository preflight passed; frontend production build passed.
+- Privacy evidence specifically covers public discovery/enquiry, public identity projection, private DemandBox response/repost, notification queueing for verified opt-in recipients, and protected-trade lifecycle. It does not prove a real external provider, real SMS/WhatsApp delivery, guest phone verification/claiming, or physical two-device acceptance.
+- PostgreSQL ownership/runtime/upgrade/ASP-01 rehearsal remains unverified locally. Docker provides a client but no running daemon, the active checkout does not contain the existing `gate3/test_recorded_product_inspection_roles.py` harness, and no local PostgreSQL server was used. No production migration or ownership/permission change was attempted.
+- The approved Public Commercial Continuity values (14-day guest-link validity, 90-day unclaimed guest-message retention, verified phone identity/claiming, mandatory guest reply notifications, and a 3–5 consenting-merchant pilot) remain release policy, but the current Public DemandBox/Public Discovery model and routes do not expose an explicit 14-day guest-link field, 90-day unclaimed-message retention field, or guest identity-claim lifecycle. This is recorded as an unresolved release-contract gap, not silently inferred from generic `public_id`, `created_at`, or notification rows.
+- Release status: release candidate prepared for founder review, not production-ready and not deployed. Founder approval is required before any production migration or deployment, and approval should be withheld until the PostgreSQL role rehearsal is run and the guest-link/retention/claiming contract is either located in the approved existing implementation or separately authorised for a minimal scoped completion.
+- Physical acceptance still requires the approved 3–5-merchant pilot on real phones: public discovery and preview; guest enquiry and reply; verified phone identity and claiming; mandatory guest reply notification; protected commercial conversation; existing transaction path where applicable; expiry at 14 days; unclaimed-message retention at 90 days; private/community restriction attempts; and evidence that no external social publication occurs without explicit authorisation.
+## 2026-12-15 - Public Commercial Continuity completion candidate
+
+- Located the authoritative ASP-01 PostgreSQL role-rehearsal harness through Git history and the recovery lineage: `gmfn_backend/gate3/test_recorded_product_inspection_roles.py`, with the related workflow in `.github/workflows/tests.yml`. The existing CI route provisions PostgreSQL 18 with TLS, prepares separate migrator/runtime/taxonomy roles, runs the role-separated migration rehearsal, checks ownership/grants/`SET ROLE`, and runs the PostgreSQL concurrency suite. No new database, service, credential, or parallel rehearsal was introduced.
+- The exact current candidate rehearsal was not executed: the local Docker client has no running daemon, no local PostgreSQL server is available, and the accessible GitHub run listing returned no run for the recovery refs. This remains a genuine PostgreSQL evidence blocker. The CI route is prepared for an authorised run against the eventual candidate commit; no production database, owner, runtime permission, migration, commit, push, or deployment was touched.
+- Completed the minimum approved guest continuity implementation using the existing marketplace, protected conversation, notification, phone-verification, and retention infrastructure. `gmfn_backend/app/services/public_guest_continuity_service.py` sets guest-link validity to 14 days and unclaimed guest-message retention to 90 days, stores only a token digest, rejects expired/revoked links, and purges only unclaimed enquiries with no protected conversation linkage.
+- Guest claiming is guarded by a genuinely verified account phone matching the enquiry contact. Claiming creates the existing protected general-chat conversation, copies the guest and merchant messages into the existing response model, records the continuity linkage, revokes the guest token/subscriptions, and sends existing notification events. It cannot claim an already claimed or transaction-linked enquiry and does not destroy the protected conversation or transaction record when a guest link expires.
+- Guest replies use scoped Web Push subscriptions and the existing notification dispatch path. Registration, rotation, deactivation, claim-time revocation, dispatch status, and failure logging are covered; missing provider configuration is reported as unavailable rather than simulated as success. The retention job redacts unclaimed guest PII and deletes the short-lived bridge only when no legitimate claimed or transaction-linked record requires continued retention.
+- Repaired the three recovery-snapshot frontend files through bounded lossless chunks after an output-limit corruption was detected. Repository preflight passed; Python compilation passed; Alembic reports one head, `20261214_public_guest_notifications`; frontend `npm run build` passed with 371 modules transformed. Earlier focused backend evidence remains: `18 passed` public discovery/guest continuity, `26 passed` Public DemandBox/marketplace, `35 passed` share-preview, and `6 passed` identity/notification/private/protected-trade journey tests. The previously reported 74 passing results remain baseline evidence; these are rerun affected slices, not 74 newly unique tests.
+- Privacy and publication safeguards remain fail-closed: private/vault/community-restricted demands are excluded from public discovery/share preview, protected responses remain inside GSN, and the social-publication loop remains disabled by default. `render.yaml` currently keeps public discovery, pilot restriction, and guest-retention activation disabled; controlled deployment therefore requires explicit founder approval to enable discovery with exact 3-5 consenting merchant/listing IDs and to enable the retention worker. No external social publication was activated.
+- Release boundary: candidate is suitable for founder review for controlled deployment preparation, not yet PostgreSQL-validated, deployed, operationally accepted, or generally released. Before controlled deployment, founder approval is required for the exact candidate commit, PostgreSQL role rehearsal, migration execution, and bounded pilot configuration. After deployment, physical two-device acceptance with 3-5 consenting merchants must verify discovery/preview, guest enquiry, verified phone claiming, guest reply notifications, protected commercial conversation, existing transactions, 14-day expiry, 90-day unclaimed retention, private/community restrictions, notification failure recovery, and absence of unauthorised external publication. General public release remains blocked until that operational acceptance succeeds.
+## 2026-12-15 - Mentor knowledge synchronisation against production commit 881073886
+
+- Audited the existing deterministic Mentor infrastructure: `frontend/src/components/GsnMentorPublicRegistry.ts` is the reviewed browser-safe registry, `frontend/src/components/GsnMentorKnowledge.ts` resolves intent and builds answers, and `frontend/src/components/GsnPersonalAssistant.tsx` provides the existing shell. No second knowledge engine or service was introduced.
+- The deployed commit `881073886b9031542bdc1d287a42810b4b948115` carried registry version `2026-12-08.1`. Its existing knowledge covered Shop Diary, Action Inbox, Demand Box, protected sales and ordinary authenticated Marketplace, but Marketplace/onboarding wording could still imply public discovery and guest enquiries were generally available.
+- Updated the local registry to version `2026-12-15.1`. It now records implemented/deployed/enabled/operational-acceptance state and adds bounded guidance for public discovery, guest enquiries, 14-day guest-link continuity, 90-day unclaimed-message policy, verified-phone claiming, guest reply notifications, private/community-restricted demands and external social publication.
+- Corrected stale public guidance: public discovery and guest enquiries are explicitly restricted/disabled in current production; protected sales requires an authenticated account; guest claiming never bypasses permissions; private demands remain inside their authorised audience; Shop Diary points to the existing Shop Control route and respects owner visibility; external social publication remains disabled.
+- Focused Mentor smoke coverage was extended for public discovery, guest claiming, guest reply notifications, private-demand privacy, protected continuity and Shop Diary navigation. No provider, pilot allowlist, retention flag or external publication flag was activated.
+- Verification: `npm.cmd run build` passed with 371 modules transformed; the focused Vite-loaded resolver check passed for public discovery, guest claiming, guest notifications, private-demand privacy, protected sales and Shop Diary; restricted entries exposed no navigation target. The long existing browser smoke remains harness-flaky after the expanded sequence (panel reset/clear timing); it was not weakened. The existing global assistant audit remains red on its pre-existing missing `data-gsn-assistant-primary-paths` marker, outside this knowledge correction.
+- Read-only Render verification confirms API deployment `dep-dcgg5imc6qcc73eqrc70` and frontend deployment `dep-dcgg7legekts73et7oi0` are live on `881073886b9031542bdc1d287a42810b4b948115`; both services remain main-only with auto-deploy off. This proves the deployed baseline, not deployment of this local registry correction.
+- Verification boundary: the deployed frontend does not need a separate Mentor deployment because Mentor is bundled into the frontend build. The registry correction is local and not yet deployed; production therefore still contains the prior `2026-12-08.1` knowledge until this scoped frontend change is promoted through the normal main-only release process. Current production feature availability remains unchanged: authenticated protected journeys and Shop Diary are available; public discovery, guest continuity/claiming/guest notifications, automatic retention and external social publication remain restricted or disabled; physical operational acceptance remains outstanding.
+## 2026-12-15 - Products & Services enhancement protocol audit
+
+- Read `GSN_Products_Services_Enhancement_Protocol_v1.1.docx` in full: nine pages, eight explicit page breaks, and five embedded visual references. Visual Concept C is the accepted direction; the written protocol remains authoritative for actual listing data, behaviour, and safeguards.
+- Audited the latest repository baseline `origin/main` at `ee79fce7bf552604a9b99607f29572b4b599dd1f` against the deployed Shop implementation. Existing infrastructure includes the public Shop/Shop Control/Vault/Spotlight separation, six-item two-column Shop shelf, protected purchase and agreement journeys, media normalization/preparation, Vault privacy filters, and the approved commerce taxonomy.
+- Recorded the full requirement classification in `docs/GSN_PRODUCTS_SERVICES_ENHANCEMENT_GAP_MATRIX_2026-12-15.md`. The material gaps are Shop-level taxonomy projection/filtering, explicit product-versus-service semantics/actions, and merchant-approved promotional derivative workflow with original retention and revert. Existing media normalization is not equivalent to that workflow.
+- Physical acceptance remains explicitly `Untested` in the canonical handoff. Because the governing protocol requires physical acceptance and outcome assurance and forbids declaring completion from mockup/build evidence alone, no code, schema, migration, commit, push, deployment, provider activation, public-discovery activation, retention activation, or external publication was performed for this enhancement.
+- The current workspace remains dirty with unrelated work preserved. The next implementation batch must be isolated and must reuse the existing marketplace, taxonomy, media, protected-commerce, Mentor, and capabilities infrastructure; Command Center occupational analytics, Spotlight enhancement, Vault expansion, and external publication remain outside this programme.
+## 2026-12-15 - Shop Gallery category shortcuts and lighter product framing
+
+- Updated the existing authenticated Public Shop / `ShopGalleryPage` product shelf only; no new screen, route, backend endpoint, schema, purchase flow, save/follow behavior, Spotlight behavior, Vault behavior, or Dashboard/Market Wisdom surface changed.
+- Added compact `All`, `Fashion`, `Electronics`, `Home`, `Business`, and `More` category tabs. The UI uses a future category field when supplied and otherwise derives a display category from existing product name/description text; owner-entered category persistence is not yet part of the current product schema.
+- Thinned the product shelf and product-card border/shadow framing while preserving stable opened/closed geometry and the existing product action dock.
+- Updated the existing Shop Gallery inventory audit for the new category action and lighter card contract. Audit result: the inherited owner compact signboard expectation remains red; this change did not alter that signboard.
+- Verification: frontend production build passed (`371` modules); Shop slot-replacement smoke passed at `390px`; `git diff --check` passed for the changed Shop files. Live public-shop block check remains red for the existing fixture because blocks `#4` and `#5` are missing (`10/12` products). This is local-only: no commit, push, deployment, or production data change.
+
+## 2026-12-17 - Emergency storage recovery closure and prevention controls
+
+- Closed the founder-authorised snapshot consolidation. Retired `126` identical temporary snapshot trees through same-volume quarantine and non-force deletion after exact-path, file-count/byte, archive-restoration, and controlled-batch checks. Retained both unique outlier trees.
+- Logical recovery was `28,687,023,036` bytes; measured physical recovery was `28,721,848,320` bytes. Final available C: storage was `32,620,818,432` bytes.
+- The canonical encrypted archive remains at `C:\tmp\gsn-snapshot-canonical-20261217\artifacts\gsn-snapshot-canonical-20261217.tar.gz.fernet`, size `50,091,704` bytes, SHA-256 `c6ec738c421f2a86151a93aac79626309ea79ed0cdd27a6238789fe2859886df`, with owner-only Google Drive verification. Canonical manifests and the execution log remain preserved under `C:\tmp\gsn-snapshot-canonical-20261217`.
+- Cloud download, decrypt, decompress, and restoration passed for `21` payloads, `13,405` paths, and `128` tree records. No Render, backend, production, customer, Codex database, or encryption-key data changed.
+- The repository worktree remains protected with `45` tracked and `29` untracked changes; no reset, clean, discard, commit, push, or deployment was performed as part of storage recovery.
+- Prevention now uses the existing repository preflight to enforce the 2 GiB reserve and report the advisory 50 GB target. Existing protocol and freeze controls now require hash-first canonical media snapshots, workspace reuse, post-acceptance retirement, supported encrypted archival, and weekly storage reporting.
+- Deferred work remains: external-SSD backup, large-conversation archival, historical development-video review, and pursuing the 50 GB operational target. The in-repo application has no snapshot creator to patch; these safeguards cannot by themselves control Codex or externally generated temporary repositories.
+
+## 2026-12-17 - Storage governance reconciliation
+
+- Scoped governance changes are limited to `tools/preflight-repository-engineering.mjs`, `docs/PROJECT_PROTOCOL.md`, `docs/FREEZE_POLICY.md`, and this handoff file. No files were staged, committed, reset, cleaned, pushed, or deployed.
+- The preflight reserve comparison was checked at `2 GiB - 1` byte (`FAILED`), exactly `2 GiB` (`satisfied`), `2 GiB + 1` byte (`satisfied`), and `50 GiB` (`reserve=satisfied`, target=`met`). The target remains advisory below 50 GiB.
+- The repository contains no current snapshot-generation utility or weekly storage scheduler. The historical marketplace snapshot trees originated from external/local freeze or recovery operations; enforcement is therefore placed at the existing preflight and documented operation boundaries.
+- The weekly review is now explicitly defined as a lightweight weekly preflight plus free-space comparison recorded in this existing handoff, with no new service, scheduler, or competing governance system.
+- The current dirty workspace remains protected. Governance changes must be committed separately from the unrelated frontend, backend, worktree, fixture, media, and evidence changes listed by `git status`.
+- Large historical conversation archival remains deferred until the ordered external SSD arrives.
+
+## 2026-12-17 - Vault controlled media pilot implementation (local only)
+
+- Implemented the approved Vault-specific media profile on the existing marketplace media engine: validation-first compatible MP4 passthrough, 600-second maximum duration, 200 MiB source ceiling, 100 MiB processed-output ceiling, 1280px long-edge ceiling, bounded FFmpeg timeout, and temporary-file cleanup. Ordinary Marketplace and Spotlight profiles remain on their existing policies.
+- Extended the existing Vault status model to five designed video positions while keeping only position one available to new Pipeline Credit pilot activation. Existing active legacy positions remain visible and usable; positions two through five are server-locked for new pilot activation. Historical bank-transfer order validation remains bounded to the former 1–2-slot contract.
+- Updated the existing owner control to display five positions, offer only the released pilot position for new activation, and upload Vault videos through the Vault delivery profile. Added an opt-in `GSN_SHOP_PILOT_SHOP_IDS` capacity gate for one public Shop listing; unset by default so existing shop capacity is not changed.
+- Focused verification passed: Vault/media backend tests `19 passed` and `35 passed`; Vault pilot policy smoke passed; Python compilation passed. Frontend build and static audits were attempted but are blocked by the current workspace: `tsc` is absent from the existing `node_modules`, and Node-based commands fail with Windows `EPERM` resolving the spaced user path. No packages were installed.
+- This is local implementation/testing only. No database migration, charging activation, pilot activation, commit, push, production migration, Render deployment, or backend production change occurred. Physical owner/visitor acceptance remains outstanding.
+
+## 2026-12-17 - Vault logical-container correction and validation boundary
+
+- Confirmed the architectural gap: the prior pilot represented positions as separate shop-scoped `VaultBlock` rows, so it did not yet expose one authoritative logical Vault container per merchant.
+- Added `VaultContainer`, uniquely keyed by `shop_id`, and a nullable `VaultBlock.container_id` association. Existing block, offer, access-link, entitlement, order, and customer-right identifiers remain unchanged; legacy rows are grouped during migration/service reconciliation rather than copied or deleted.
+- Added reversible migration candidate `gmfn_backend/alembic/versions/20261217_vault_logical_container.py`. It creates one container per existing shop, backfills all existing position rows, uses SQLite-safe batch alteration, and downgrades by removing only the grouping association. It has not been run against production.
+- `vault_status_for_shop` now proves one container, five position records, position-to-container identity, and the server-side released/locked boundary. Existing Vault access/link and permanent-delete tests continue to pass against the migrated test schema.
+- Validation: `19 passed` Vault/domain/Pipeline Credit tests; `35 passed` media-quality tests; `7 passed` permanent-delete tests; `9 passed` ordinary media-boundary tests; Python compilation passed; Vault access-integrity, private Vault visual-language, and updated control-inventory audits passed.
+- Frontend build remains unverified for environmental reasons, not a claimed application pass: direct TypeScript invocation reports missing installed `@types/*` entrypoints, and Vite reports the missing optional `@rollup/rollup-win32-x64-msvc` package. No package installation or dependency upgrade was performed. The control-inventory audit was updated only to reflect the approved five-position/pilot-position terminology.
+- Remaining material safeguards are not silently claimed complete: the current product update path has no bounded Vault media-version ledger, and the existing R2 presigned path is fail-closed pending storage configuration and Pipeline Credit spend gating. Production cost evidence, migration rehearsal, protected replacement semantics, build completion, deployment, charging, pilot activation, and physical owner/visitor acceptance remain outstanding.
+
+## 2026-12-17 - Vault Stage 3 final local validation boundary
+
+- Repaired only the frontend dependency tree from the existing `frontend/package-lock.json` with `npm ci --ignore-scripts --no-audit --no-fund`; `frontend/package.json` and the lockfile remain unchanged. The old tree was quarantined temporarily but could not be fully removed because an unrelated temporary Vite process still holds its Rollup native module; no source files were affected.
+- Frontend validation now passes: TypeScript `tsc -b`, Vite production build (`371` modules), Vault access-integrity audit, private Vault visual-language audit, and Vault control-inventory audit.
+- Reused existing customer-rights records for Vault media replacement. Active, unexpired, unexhausted Vault access links and non-terminal or disputed `ProtectedTradeRecord` rows now block destructive Vault video replacement with a `409`; expired/revoked/exhausted links and closed, resolved trades do not. Failed video validation occurs before product mutation. No version ledger was added.
+- Added `tests/test_vault_logical_container_migration.py`, which upgrades an isolated SQLite database from `20261214_public_guest_notifications`, verifies one container backfill and legacy IDs, then downgrades successfully. The migration downgrade now uses SQLite-safe batch alteration.
+- Focused backend validation passed: `72` tests covering Vault domain/container behavior, migration, media quality/boundaries, permanent deletion, and Pipeline Credit; Python compilation passed.
+- R2 remains correctly fail-closed. The existing `storage_service.py` requires all four R2 configuration values and debits the existing Pipeline Credit spend gate before presigning; no R2 configuration or credentials were changed. The current environment has no configured R2/Pipeline Credit variables, so live provider validation and production cost evidence remain blocked.
+- Stage 3 is locally implementation-complete for the scoped container/replacement/build work, but not production-ready: no production migration, deployment, charging, pilot activation, credential change, or physical owner/visitor acceptance was performed. The dirty workspace and unrelated handoff changes remain protected.
+
+## 2026-12-17 - Vault Stage 3 local acceptance boundary
+
+- Re-ran the focused customer-rights and media-boundary suite: `20 passed`. Coverage now explicitly confirms that expired, revoked, and exhausted access links do not block or authorize replacement, while an independent outstanding `ProtectedTradeRecord` still blocks destructive replacement; closed trades remain releasable.
+- Rehearsed the logical-container migration against the isolated SQLite fallback with a writable repository-local pytest base: `1 passed`. The established PostgreSQL rehearsal is defined in `.github/workflows/tests.yml` and `gate3/test_recorded_product_inspection_roles.py`, but was not executable locally because Docker Desktop has no running daemon and no disposable PostgreSQL endpoint/client is configured. This is not PostgreSQL evidence.
+- Read-only R2 readiness remains fail-closed: `render.yaml` declares the four R2 secrets, `storage_service.py` requires all four and the existing Pipeline Credit provider-spend debit before presigning, and no local R2/Pipeline Credit values are present. GitHub/Render read-only verification is currently blocked by an invalid local GitHub token; no credentials were printed or changed.
+- The quarantined `frontend/node_modules.pre-ci-20261217` Rollup native module remains locked by an unrelated process and was not force-deleted. No production migration, deployment, charging, pilot activation, or additional expenditure occurred.
+## 2026-12-17 - Time-bound Vault rental doctrine recorded
+
+- Recorded the founder-directed commercial-space model in the existing Vault,
+  Pipeline Credit, philosophy, commercial reconciliation and customer-discovery
+  records. The intended rental periods are one day, one week, one month and one
+  year, paid once through Pipeline Credits; the first pilot position is free
+  only within a defined pilot.
+- Preserved the current runtime truth: operator-configured `vault.slot`,
+  30-day default, existing entitlement/expiry/access-rights infrastructure,
+  and no active four-period catalogue or validated tariff.
+- No code, schema, price activation, charging, deployment, migration or
+  production configuration changed. No canonical Marketing Strategy, Business
+  Model Canvas or CWCDW file was found; no replacement document was created.
+- Outstanding evidence: period-specific quote/entitlement behavior,
+  pre-expiry notifications, provider-cost attribution, customer-discovery
+  results, rights-preserving expiry cleanup, and release approval.
+
+## 2026-12-17 - Digital appreciation practice slice (local only)
+
+- Added a practice-only digital appreciation contract on top of the existing
+  Pipeline Credit ledger: free reactions, synthetic premium emblems, atomic
+  sender debit plus recipient Gift Account receipt, session/context references,
+  and idempotent replay protection.
+- Kept purchased Pipeline Credits, gift transactions, creator receipts and
+  reconciliation status as separate records. Cash redemption, settlement and
+  real-money activation remain disabled by design.
+- Added synthetic reconciliation that records historical value as reconciled
+  without creating a payable balance or settlement transfer.
+- Existing Shop Following is already operational and was not duplicated or
+  changed. Ordinary Community Notice reactions remain disabled; the new route
+  is limited to explicitly enabled practice contexts.
+- New local-only scope: `gmfn_backend/app/api/routes/digital_appreciation.py`,
+  `gmfn_backend/app/services/digital_appreciation_service.py`,
+  `gmfn_backend/app/db/digital_appreciation_models.py`, migration
+  `20261217_digital_appreciation.py`, and focused tests.
+- Validation passed: focused appreciation tests `2 passed`; combined digital
+  appreciation, Vault, Pipeline Credit and community-following suite `23
+  passed`; Python compilation passed; repository engineering preflight passed.
+- No frontend surface, production configuration, pricing activation, monetary
+  settlement, commit, push, migration against production, or deployment was
+  performed. A physical phone cannot exercise this slice until a deliberate
+  frontend surface and practice-enabled acceptance environment are prepared.
+
+## 2026-12-17 - Digital appreciation Vault-only frontend completion boundary
+
+- Corrected the practice safety defect before frontend integration: premium
+  appreciation now uses a separate synthetic practice-credit account and never
+  debits purchased Pipeline Credits or creates a settlement obligation.
+- Gift and free-reaction requests now carry a protected Vault access token; the
+  backend resolves the active link's shop owner and Vault context server-side.
+  Arbitrary client-supplied recipient IDs are no longer accepted by these
+  public routes, and non-Vault contexts are rejected.
+- Added the compact `Show appreciation` panel to `ShopAccessPage` only, with
+  free reactions, Rose/Goat/Diamond practice emblems, synthetic prices,
+  balance, clear success/failure messaging, and login continuation. Added the
+  private owner Gift Account card to `VaultControlPage` with totals, symbols,
+  reconciliation state and history from the existing backend contract.
+- Validation passed: combined backend suite `23 passed`, frontend TypeScript
+  and Vite production build passed, repository preflight passed, and the
+  existing Vault access, control-inventory and private-visual-language audits
+  passed.
+- This remains local and non-production. No production migration, charging,
+  pilot activation, commit, push, Render deployment or physical-phone
+  acceptance was performed. Live R2 validation remains separately blocked by
+  the existing fail-closed configuration boundary.
+
+## 2026-12-18 - Vault learning presentation and scoped pilot correction
+
+- Reused existing Vault, Pipeline Credit, Gift Account and media components for
+  a practical Production/Teaching/Business learning presentation; the existing
+  Plus-driven upload and publication journey remains the management path.
+- Added a shop-scoped, zero-deduction Vault pilot fallback through the existing
+  Pipeline Credit service engine. It is gated by explicit Vault pilot shop and
+  owner allowlists and does not enable global commercial controls.
+- Gift Account loading now distinguishes loading, retryable API failure and an
+  empty account. API reads retain the existing authenticated route with a
+  compatibility fallback for the deployed prefix.
+- Validation passed locally: scoped and full Pipeline Credit commerce tests,
+  Vault domain tests, frontend TypeScript/Vite build, Vault access and visual
+  audits, control inventory audit and repository engineering preflight.
+- No commit, push, migration, deployment or physical-phone acceptance was
+  performed. Live R2 upload/playback remains unverified and fail-closed because
+  the required runtime provider configuration is not available in this local
+  execution context.
+
+## 2026-12-19 - Quick Lesson surface clarification
+
+- Reused the existing Vault lesson editor, verified media pipeline, Vault
+  positions, private access links and publication flow; no new lesson engine or
+  storage contract was introduced.
+- The existing owner action is now labelled `Create quick lesson`, the editor
+  identifies the selected position as a Quick Lesson, and the guidance explains
+  the current title, cover, video or picture, description, preview and publish
+  journey while retaining the ten-minute video limit.
+- Validation passed: repository engineering preflight, Vault Control button
+  inventory audit, TypeScript and Vite production build.
+- This remains a local UI clarification only. No production configuration,
+  pricing, migration, deployment or charging behavior changed.
+
+## 2026-12-19 - Quick Lesson shortcut visibility correction
+
+- The primary `Create Quick Lesson` shortcut now scrolls to the opened editor
+  instead of leaving the newly opened form below the current viewport.
+- Vault status handling now falls back to the reported active-slot count when a
+  status response contains an empty block list, so an active Position 1 is not
+  incorrectly sent to activation instead of the lesson editor.
+- Locked positions remain protected and continue to use the existing activation
+  guidance rather than allowing an invalid content save.
+- Validation passed again: repository preflight, Vault Control button inventory
+  audit, TypeScript and Vite production build.
+
+## 2026-12-19 - Local API fetch prevention
+
+- Root cause: the frontend converted `/api` into a direct browser call to
+  `http://127.0.0.1:8012` on non-5173 local ports, creating avoidable CORS and
+  stale-port failures during local acceptance.
+- `frontend/src/lib/api.ts` now preserves the same-origin `/api` path for local
+  browser sessions. The existing Vite proxy remains responsible for forwarding
+  API calls to the local backend.
+- This prevents the browser from depending on a specific frontend port or on a
+  matching backend CORS allowlist. It does not change production API routing.
+- Validation passed: direct-source fallback check and frontend production build
+  (`373` modules transformed).
+
+## 2026-12-19 - Creator Gift Account visibility restoration
+
+- The existing `CreatorGiftAccountCard` and digital-appreciation API were still
+  present on `/app/vault-control`, but there was no explicit action to locate
+  the account. The Vault action grid now includes `Creator Gift Account` and
+  scrolls to the existing card anchor.
+- Existing gift-account loading, reconciliation, ledger behavior and pricing
+  were not changed. The card now explains that reconciliation remains separate
+  from cash earnings.
+- The supplied historical directive describes a 20-gift catalogue, but the
+  current source still defines only the original three practice emblems and no
+  matching approved image-asset set was found. That catalogue expansion remains
+  a separate implementation decision; it was not silently fabricated here.
+- Validation passed: repository engineering preflight and frontend production
+  build (`373` modules transformed). No production data, deployment or charging
+  behavior changed.
+
+## 2026-12-19 - Approved 20-gift catalogue restoration
+
+- Extended the existing practice-only digital appreciation seed catalogue from
+  three emblems to the approved 20 gifts across Appreciation, Recognition,
+  Support, Honour, Excellence and Legacy. Existing gift transactions retain
+  their stored historical unit and total values; no migration or new ledger was
+  introduced.
+- The existing Vault appreciation panel now exposes category filtering, the
+  complete catalogue, quantity choices of 1/2/5/10, a calculated PC total and
+  explicit confirmation before the existing idempotent gift endpoint is called.
+- The current practice-only cash separation and creator reconciliation rules
+  remain unchanged. Catalogue values follow the supplied directive: 0.50,
+  1.00, 1.50, 2.00, 2.50 and 3.00 PC by grade.
+- Validation passed: `tests/test_digital_appreciation.py` (`4 passed`) and the
+  frontend production build (`373` modules transformed). No production data,
+  migration, deployment or charging action occurred.
+- No approved 20-image asset set was present in the repository. This pass uses
+  lightweight existing-symbol rendering; photographic gift assets remain a
+  separate visual-asset task rather than being fabricated or fetched into the
+  release.
+
+## 2026-12-19 - Quick Lesson editor reachability correction
+
+- `Create Quick Lesson` now opens and scrolls to the existing lesson editor even
+  when local Vault status data has not yet reported Position 1 as active.
+- Existing save-time guards remain in place: inactive or locked positions cannot
+  be saved, and the user receives activation guidance instead of bypassing the
+  Vault release path.
+- Frontend production build passed (`373` modules transformed). No backend,
+  production, charging or migration behavior changed.
+
+## 2026-12-20 - Local runtime database continuity correction
+
+- The local API was initially started with implicit `GMFN_DEV_MODE=true`, which
+  selected `gmfn_backend/gmfn.db`. That restored database has an empty
+  `alembic_version` table and is missing `74` current ORM columns, causing
+  `POST /auth/login` to return `500` with `no such column: users.professional_headline`.
+- The existing `gmfn_backend/vault-local.db` is the schema-complete local runtime
+  database: current metadata comparison reports zero missing tables and zero
+  missing columns. The local API must therefore run with
+  `DATABASE_URL=sqlite:///./vault-local.db` and `GMFN_DEV_MODE=true`; do not
+  silently fall back to `gmfn.db` for local acceptance.
+- No migration, reset, production data change, or source-code change was used
+  to repair this incident. Verification: `/health` returned `200`, the former
+  login failure returned the expected `401` for invalid credentials, and the
+  frontend `/api/health` proxy returned `200`.
+- The normal repository path still triggers the known Windows/Node `EPERM`
+  resolution failure. Local visual acceptance is currently opened from the
+  temporary `C:\tmp\gmfn-local-run-20261220` frontend mirror on port `5174`;
+  edits to the repository do not hot-reload into that mirror.
+
+## 2026-12-20 - Quick Lesson price/currency grouping
+
+- The existing Vault Quick Lesson editor now presents supporting-material
+  price and currency as one responsive control group. Currency uses a scrollable
+  selector with `NGN`, `GBP`, `USD`, and `EUR` labels; an unfamiliar existing
+  currency is preserved during edits rather than silently replaced.
+- The existing upload preparation, sound-rights confirmation,
+  `SpotlightMediaFrame` preview with video controls/audio unlock, and
+  `/api/marketplace/products` POST/PATCH save path were reused. No new endpoint,
+  media engine, payment rail, or publish/deploy action was added.
+- Verification passed in a temporary `C:\tmp` copy: TypeScript compilation,
+  Vault button/media structural audit, and Vite production build (`373`
+  modules). The local frontend URL and backend `/health` both returned `200`,
+  and the correct Vault URL was opened in a new Chrome window.
+- Actual physical video playback was not claimed: the browser automation bridge
+  had no available browser session and no selected lesson video was submitted.
+  The preview wiring is verified structurally; manual play/sound acceptance is
+  still required before publishing.
+- Existing behavior remains that the submit handler requires a price even though
+  the current label says “optional.” That mismatch was deliberately not changed
+  in this focused pass because it is a pricing-policy decision, not a selector
+  layout fix.
+
+## 2026-12-20 - Command Centre Pipeline Credit enforcement switch
+
+- Reused the existing versioned commercial-control engine and added explicit
+  operator controls to `frontend/src/pages/PipelineCreditPricingPage.tsx`.
+- `Turn OFF - Pilot zero debit` maps to the existing `pilot` lifecycle: connected
+  pilot services may fulfil, the exact quote remains visible, and no Pipeline
+  Credit ledger debit occurs. `Turn ON - Require credits` maps to `enforced`:
+  the quote must be sufficient and the existing atomic debit path is used.
+- Provider safety controls, payment-operations suspension, unconnected-service
+  protections, idempotency, and immutable commercial versions remain unchanged.
+- Backend verification: `tests/test_pipeline_credit_commerce.py` and
+  `tests/test_digital_appreciation.py` passed (`14 passed`). Vault structural
+  audits passed in the temporary acceptance mirror.
+- Full frontend build remains blocked by the known Windows Node `EPERM` path
+  failure and existing repository-wide TypeScript unused-symbol errors when
+  checked without emit. No deployment or production migration was performed.
+
+## 2026-12-20 - Pipeline Credit service fulfilment adapters
+
+- Connected the existing Pipeline Credit quote/spend gate to the existing
+  `FeatureEntitlement` engine for `paid_repost.reach`,
+  `merchant_verification.period`, `community.member_capacity`,
+  `community_domain.period`, `community.rosca_service`, and
+  `community.meeting_pack`. Paid Repost reuses the existing
+  `spotlight_priority` entitlement consumed by the Network Spotlight route;
+  no parallel repost engine was created.
+- Community-admin, shop-owner, and Community Domain-owner scope checks run
+  before a quote is issued. Spend fulfilment is atomic with the Pipeline
+  Credit debit: Pilot creates the real entitlement with `0.00` debit, while
+  Enforced requires sufficient balance and records the debit.
+- Community Domain Pipeline Credit fulfilment reuses the existing domain
+  record and marks an eligible draft domain active. It does not invent renewal,
+  tax, refund, or external payment-provider behaviour.
+- `shop.extra_space` remains intentionally disconnected/retired because the
+  existing marketplace contract includes all 12 public shop spaces without an
+  extra payment. `paid_spotlight.day` remains subject to the explicit
+  `GSN_PAID_SPOTLIGHT_V1_ENABLED` runtime readiness flag in addition to the
+  Command Centre commercial switch.
+- Verification: the focused Pipeline Credit, package, meeting, merchant, and
+  ROSCA suite passed (`54 passed`), including new zero-debit entitlement and
+  enforced domain debit/activation assertions. No deployment, migration, or
+  production data change was performed.
+
+## 2026-12-20 - Pipeline Credit acquisition boundary correction
+
+- The canonical acquisition path is confirmed as a versioned, cash-backed
+  acquisition instruction that uses the existing expected-payment and bank
+  reconciliation services, then allocates the exact pack quantity into the
+  customer-service Pipeline Credit account. It is not an online checkout and
+  does not perform automatic collection.
+- Corrected `pricing_catalogue()` so `acquisition_checkout_connected` is
+  `false` and the response separately reports the connected
+  `acquisition_instruction_connected` boundary. This removes a misleading
+  catalogue claim; the existing Finance top-up path remains unsuitable for
+  paid Spotlight because it allocates cash amount numerically rather than the
+  approved pack quantity.
+- Combined backend verification passed: `80 passed` across Pipeline Credit
+  commerce/top-up, Spotlight commercial acquisition/payment, community
+  package/meeting, merchant verification, and ROSCA suites.
+- Production remains unverified. Online checkout/provider configuration,
+  payment-operations runtime enablement, tax/refund/accounting acceptance,
+  and independent willingness-to-pay evidence remain separate release gates.
+
+## 2026-12-20 - Pipeline Credit release checks
+
+- `frontend` production build passed with TypeScript and Vite (`373 modules`).
+- The focused frontend `audit:my-pipeline-credits` command remains blocked by
+  the known Windows/Node `EPERM` resolution failure at `C:\Users\chukwuma pc`;
+  this is an environment limitation, not a reported application assertion.
+- No commit, push, Render deployment, runtime payment enablement, or live
+  acceptance was performed in this batch.
+
+## 2026-12-20 - Customer-paid Pipeline Credit acquisition connector
+
+- Reused the existing versioned acquisition order, expected-payment reference,
+  automatic bank reconciliation, idempotent bank application, and
+  `customer_service` Pipeline Credit account infrastructure.
+- Added `customer_paid` as a self-funded acquisition classification. The new
+  `POST /pipeline-credits/acquisitions/customer` route binds purchaser and
+  beneficiary to the authenticated user; it cannot credit another user or use
+  a phone number as the sole authority.
+- Added the frontend API connector
+  `createPipelineCreditCustomerAcquisition()` without creating a second wallet,
+  payment engine, or manual reconciliation workflow.
+- Credit allocation still occurs only after the automatic reconciliation path
+  confirms the exact generated reference, currency, and amount. Repeated
+  application remains idempotent.
+- Verification passed: repository engineering preflight and the focused
+  Pipeline Credit payment suite (`8 passed`).
+- Not deployed or production-enabled. A current acquisition pack, settlement
+  account configuration, payment-operations runtime enablement, and live
+  end-to-end bank evidence remain required before accepting real money.
+
+## 2026-12-20 - Approved 50-PC denomination and regional price guard
+
+- Founder approval recorded for the official starting denomination: **£1 = 50
+  Pipeline Credits (PC)**. The rate remains versioned and adjustable from the
+  existing Command Centre `Pipeline Credit Pricing` screen; no new pricing
+  engine was created.
+- Added the shared pricing contract in
+  `gmfn_backend/app/services/pipeline_credit_pricing_service.py`. Pilot and
+  enforced acquisition packs must be priced between 10% and 100% of the
+  policy-derived base cash value for their PC quantity. A 50 PC pack therefore
+  has a £1.00 base and a £0.10 minimum under the approved starting policy.
+- Replaced the acquisition service's hardcoded two-PC-per-pound check with the
+  active versioned policy. Paid Spotlight now requires an active GBP policy
+  instead of the retired hardcoded two-PC tariff.
+- Extended
+  `frontend/src/pages/PipelineCreditPricingPage.tsx` with the editable GBP
+  rate control, the 10%-100% pack rule explanation and a live pack percentage
+  preview. Existing service pricing, lifecycle switch, pack versioning and
+  reconciliation paths remain in use.
+- Added regression coverage for the 50 PC allocation and the 10% floor / 100%
+  ceiling. Focused backend result: `22 passed`.
+- Added immutable `credit_market` provenance to every Pipeline Credit ledger
+  entry, with grouped market balances on customer accounts. Acquisition entries
+  use the immutable pack `profile_code`; refunds reverse only the same market
+  bucket and preserve original-currency recording boundaries.
+- Added operator-configured service market terms. Quotes store the server-
+  selected market, show the matching bucket balance, and service debits reject
+  cross-market spending. The Command Centre service-price editor now exposes
+  the market bucket and the catalogue reports transfer and creator-settlement
+  boundaries. IP/VPN/location is deliberately not treated as an authority.
+- No ordinary user-to-user Pipeline Credit transfer endpoint exists, and
+  creator cash settlement remains separate from non-cashable Pipeline Credits.
+- Focused backend result after the protection tests: `33 passed`.
+- The detailed boundary and release gates are recorded in
+  `docs/GSN_PIPELINE_CREDIT_REGIONAL_PRICE_PROTECTION_PROTOCOL_2026-12-20.md`.
+- This batch is local only: no production database mutation, commit, push,
+  Render deployment, payment enablement or live charging was performed.
+
+## 2026-12-20 - R2 provider-gate acceptance and Command Centre readiness
+
+- Confirmed the existing design has two deliberately separate controls:
+  customer service debits use the Pipeline Credit commercial lifecycle, while
+  real provider spend (including Cloudflare R2 presigned URL creation) must
+  independently pass the server-side provider account, cost, balance and
+  payment-operations gates.
+- Did not weaken the R2 gate or make Safe Pilot OFF issue unpaid real provider
+  access. That would create unmetered provider spend and contradict the stated
+  zero-debit safety objective.
+- Added a read-only provider readiness panel to the existing Command Centre
+  Pipeline Credit Pricing screen. It uses the existing
+  `GET /pipeline-credits/provider-gates` endpoint and reports the R2 blocker
+  without exposing provider secrets. It explicitly distinguishes meter
+  readiness from provider activation.
+- Added a marketplace R2 route regression proving that missing server-side
+  account/cost configuration returns `503`, creates no presigned URL and does
+  not reach the provider client.
+- Verification passed: focused R2/media/provider tests `29 passed`; broader
+  Pipeline Credit suite `54 passed`; frontend TypeScript/Vite build passed;
+  repository engineering preflight passed; `git diff --check` passed.
+- Production remains unverified and unchanged. Render still requires the
+  genuine R2 secrets, the intended provider-operations Pipeline Credit account
+  id, the approved R2 cost-per-attempt, sufficient account balance, payment
+  operations enablement, migration application and a live upload/download
+  acceptance test. No commit, push or deployment was performed.
+- Additional deployment-drift finding: the checked-in authenticated
+  `POST /marketplace/media/image` route performs the verified local image
+  preparation path and does not call R2; the R2-metered path is the separate
+  `POST /marketplace/media/r2-upload-url` route. If the live phone reports an
+  R2 error while using `/marketplace/media/image`, the live frontend/API pair
+  is not serving this repository’s current route contract (or the configured
+  API base points elsewhere). Treat that as deployment/API-target drift, not
+  as evidence to weaken the local image-quality route.
+
+## 2026-12-20 - R2 deployment contract made explicit
+
+- Added the existing R2 provider-gate variables to `render.yaml` and
+  `gmfn_backend/.env.production.example`:
+  `GSN_PIPELINE_CREDIT_ACCOUNT_ID_STORAGE_CLOUDFLARE_R2_PRESIGNED_UPLOAD` and
+  `GSN_PIPELINE_CREDIT_COST_STORAGE_CLOUDFLARE_R2_PRESIGNED_UPLOAD`.
+- Added `GSN_PAYMENT_OPERATIONS_ENABLED=0` to the Blueprint default so a future
+  Render service cannot accidentally enable paid operations merely by adopting
+  the Blueprint. Real values must be entered in Render only after the provider
+  account, approved cost and live-test decision are recorded.
+- Added the two R2 meter variables to the Render deployment checklist. This is
+  configuration discoverability only; no secrets, account id, balance or live
+  provider spend was changed.
+
+## 2026-12-20 - Live Pipeline Credit configuration audit
+
+- Render `gmfn-api` was inspected without exposing secret values. The four R2
+  secret keys exist, but the production database currently contains only
+  `customer_service:user:13` (account id `1`, balance `0`) and no
+  `provider_operations` account. That customer account must not be reused for
+  provider spend.
+- No authoritative R2 cost-per-attempt or provider reserve was found in the
+  repository or recovered decision records. The `0.20` value in the focused
+  test is a test fixture, not an approved production price.
+- The corrected API commit `7ec78688` was accepted by Render, but its predeploy
+  migration failed because `gsn_migrator` is not the owner of the existing
+  `pipeline_credit_ledger_entries` table; the table owner is `gmfn`. The
+  migration-head contract was synchronized to Render before this retry.
+- Safe Pilot / zero-debit behavior remains preserved. No provider account,
+  balance, R2 meter cost, or payment enablement was invented or changed.
+
+## 2026-12-20 - Render migration ownership boundary confirmed
+
+- The connected Render integration exposes Postgres metadata and read-only SQL
+  only; it has no owner-level SQL execution operation and the local Render CLI
+  is not installed.
+- Render reports the existing Pipeline Credit tables owned by `gmfn`, while
+  the controlled migration connects as `gsn_migrator`. The failed migration
+  therefore cannot alter `pipeline_credit_ledger_entries`.
+- Do not weaken the migration preflight, switch the runtime database URL into
+  the migration path, or use the customer account as a workaround. The one
+  required external DBA action is to transfer ownership of
+  `public.pipeline_credit_ledger_entries` to `gsn_migrator` in the Render
+  Postgres SQL console, then retry the exact verified main commit.
+- Payment operations remain disabled and the provider-spend gate remains
+  closed until the migration succeeds, a distinct `provider_operations`
+  account is created and funded, and an authoritative R2 per-upload cost is
+  approved.
+
+## 2026-12-20 - Render migration ownership repair and redeploy completed
+
+- The Render database connection was authenticated as `gmfn`. It initially
+  lacked `SET ROLE` permission for `gsn_migrator`; the owner-level repair was
+  completed through Render's authenticated CLI session by granting that role
+  membership and transferring `public.pipeline_credit_ledger_entries` to
+  `gsn_migrator`.
+- The table ownership and `pg_has_role(..., 'SET')` checks both passed.
+- Render deploy `dep-dck5n6ss728c73a9ofo0` is live on exact commit
+  `7ec78688ed67ee8f10539ebcfcec734e45486307`, and the database now reports
+  Alembic revision `20261220_pipeline_credit_market_provenance`.
+- The database still contains only the customer-service account
+  `customer_service:user:13` with zero balance. No `provider_operations`
+  account, R2 meter cost, provider reserve, or payment-operations enablement
+  was created or changed.
+## 2026-12-21 - Vault-focused release boundary rechecked
+
+- Rechecked the current worktree without staging, committing, pushing, promoting, dispatching Render, or deploying. The Vault priority slice is structurally healthy: `tests/test_vault_domain.py` passed `11`, the untracked logical-container migration upgrade/rollback test passed `1`, all three Vault frontend audits passed, and the frontend production build passed with `372` modules transformed.
+- The branch is still not a deployable release candidate. The worktree contains a mixed batch (`76` tracked modified paths and `124` untracked paths at inventory time), the branch is `269` commits behind `origin/main` and `7` ahead, and `origin/main` already carries a newer but incompatible Vault/DemandBox lineage. The current branch's Vault service depends on the untracked `gmfn_backend/alembic/versions/20261217_vault_logical_container.py` and untracked `gmfn_backend/app/alembic_execution.py`; a tracked-only commit would omit required schema/runtime files.
+- Alembic on the current filesystem resolves to `20261220_pipeline_credit_market_provenance`, while this branch's controlled preflight defaults to `20261214_public_guest_notifications`; `origin/main` uses a different migration contract again. Do not edit those guards blindly or deploy this branch. Reconcile onto the selected base, include the complete migration chain, rerun the PostgreSQL rehearsal and full release gates, then obtain explicit release approval.
+- Truth boundary: the checks prove local source contracts, migration behavior in isolated SQLite, and compilation only. They do not prove PostgreSQL production migration success, live Render health, physical-phone usability, customer acceptance, or commercial outcomes.
+## 2026-12-23 - Protocol 111 cinematic shop billboard candidate
+
+- Reused the existing `PublicShopPhotoHero` -> `UniversalShopHero` ->
+  `selectShopHeroSource` path. The selector now gives a saved `shop.image_url`
+  priority, then eligible public product media, then the neutral fallback. No
+  new shop field, route, API, or identity model was added.
+- Added the optimized 3:2 WebP artwork at
+  `frontend/public/branding/gsn-blessed-satch-marketplace-billboard.webp`
+  (284,474 bytes), with the PNG source retained beside it for review. Saved
+  merchant artwork keeps its proportions, removes the blanket dark overlay,
+  and keeps the real shop name accessible without duplicating it over the
+  embedded billboard lettering. Owner Edit Shop and category controls remain
+  real UI controls outside the artwork.
+- Updated the focused selector/audit contracts and the Shop Diary visual
+  harness. The generated screenshots cover 360px, 390px, 430px, desktop,
+  signed-out visitor, signed-in owner, and an alternate merchant without the
+  Blessed Satch artwork. The 360px case reloads the page and confirms the
+  billboard source remains present.
+- Validation passed: `node tools/test-shop-hero-selection.mjs`,
+  `node tools/audit-universal-shop-hero.mjs`, `npm run build`, and the focused
+  browser visual smoke for the successful billboard cases. A separate legacy
+  return-navigation assertion still fails because the app drops the hash after
+  returning to Marketplace; that is outside this visual change and was not
+  altered.
+- Founder approval is still required for the rendered screenshots. The live
+  merchant record was not changed, committed, pushed, promoted, or deployed in
+  this step; persistence still requires saving the WebP through the existing
+  Shop Picture flow or an approved backend record update.
+
+### 2026-12-23 - Protocol 111 billboard control restoration
+
+- Restored the former shared billboard controls through
+  `PublicShopPhotoHero`: the three-dot owner/options menu, the functional
+  `Connect` action, and owner `Edit shop`. The `General merchandise` category
+  remains text-only and was not restored as a button.
+- The menu reuses existing follow, analytics, edit, and public-visibility
+  actions. `Connect` scrolls to the existing public shop action rail rather
+  than creating a parallel connection flow.
+- Focused owner/visitor visual smoke passed for the 360px fallback, 390px
+  owner, and 430px visitor cases. The production build, Universal Shop Hero
+  audit, and Public Shop button inventory audit passed (50 stable action
+  templates). No commit, push, promotion, or deployment was performed.
+
+## 2026-12-21 - Vault contract authority resolved against deployment lineage
+
+- Compared the branch-local Vault documents with `origin/main`. This branch still presents the historical two-position MVP as active, while `origin/main` explicitly records that two-position and six-slot statements are historical compatibility records and that the active controlled candidate is one logical Vault container with five designed positions, one pilot-released position, and four server-locked positions.
+- Do not force the branch-local two-position patch onto `origin/main`, and do not deploy the older branch merely because its focused audits and build pass. The deployment lineage already contains a newer Vault architecture, migration chain, and DemandBox implementation that must be treated as the reconciliation base.
+- The next engineering action is therefore a deliberate re-port/review on `origin/main`: preserve the latest active Vault candidate and reapply only still-required usability or evidence corrections after proving they are absent there. No source reconciliation, commit, push, Render dispatch, or deployment was performed in this step.
+
+## 2026-12-23 - Command Centre aggregate intelligence slice
+
+- Reused the existing admin `Trust Analytics` surface and the existing
+  `MarketplaceRequestActivity`, `MarketplaceShop`, and
+  `MarketplaceShopCapability` records. No parallel Command Centre, DemandBox,
+  member-profile, or event engine was created.
+- Added the admin-only aggregate endpoint
+  `/analytics/clans/{clan_id}/command-intelligence`. It combines declared shop
+  capability coverage, privacy-safe DemandBox activity totals, and the existing
+  thresholded demand-intelligence read model.
+- The page keeps the new section closed by default. It exposes counts, roles,
+  activity types, and safe demand categories only; it does not expose member
+  identities, rank people, certify stock or qualifications, or create trust
+  evidence.
+- Focused backend tests passed `9`, and the frontend production build passed
+  with `373` modules transformed. No push, promotion, Render dispatch, or
+  deployment was performed.
+
+## 2026-12-23 - DemandBox capability opportunity routing
+
+- Extended the existing `demand_supply_intelligence_service` rather than
+  creating a parallel DemandBox or Command Centre engine. Public, untagged
+  DemandBox requests now route only to same-community members whose active
+  owner-declared capability is explicitly `available` or `on_request`, whose
+  declared coverage matches the request area (or is remote), and whose account
+  is not in quiet-notification mode.
+- Protected-target requests remain private, explicit member tags keep their
+  existing path, and capability routing does not disclose identities in the
+  resolver output. Owner declarations remain possible-match signals, not proof
+  of qualification, availability, price, stock, or endorsement.
+- Added historical notification deduplication with `demand_capability_match`
+  and the requester-only endpoint
+  `/marketplace/requests/{request_id}/capability-match-outcome`. It measures
+  matched recipients, actual non-empty private text/voice replies, and reply
+  rate. GSN deliberately does not call a reply useful until the buyer confirms
+  usefulness; that confirmation field does not yet exist.
+- The repository currently has no separate DemandBox opportunity-alert opt-in
+  field. This slice therefore treats the existing explicit capability
+  availability state as the current agreement signal. Add a dedicated setting
+  only if founder policy requires a separate consent beyond capability
+  availability.
+- Focused backend validation passed `65` tests across
+  `test_demand_supply_intelligence_service.py` and `test_marketplace_requests.py`.
+  No push, promotion, Render dispatch, or deployment was performed.
+
+## 2026-12-23 - DemandBox consent and buyer outcome correction
+
+- Corrected the prior capability-routing assumption: availability is not alert
+  consent. `UserSettings.demand_opportunity_alerts_enabled` is now a separate,
+  explicit opt-in, exposed as “Notify me when someone needs what I offer.” It
+  defaults to off for existing and new members.
+- Buyer-owned DemandBox requests can record `Helpful` or `Still looking` only
+  after a real private response. The existing request activity stream stores the
+  buyer outcome, and the summary now separates `matched`, `reply_received`,
+  buyer-confirmed usefulness, and the existing fulfilled/completed request
+  state.
+- Focused backend validation passed `67` tests and the frontend production
+  build passed. The existing mocked simple-phone smoke still fails its older
+  redundant-Conversations-row assertion before reaching this feature. No
+  physical two-phone acceptance, push, promotion, Render dispatch, or
+  deployment has been performed.
+
+## 2026-12-25 - Render deployment status reconciliation
+
+- The first API deployment attempt for `b4588c47347bf9c41dd132720338feef69eed7d3`
+  (`dep-dcmrqffb9u1s73ee2l6g`) failed during the controlled Alembic pre-deploy
+  with `GSN migration preflight failed: unexpected current Alembic revision`.
+  This confirms the earlier suspected migration-contract mismatch; it was not a
+  frontend build failure.
+- Render later reports API deploy `dep-dcmscj4ipgvc73ad0lu0` live on the exact
+  same commit. Its pre-deploy command completed successfully. The frontend is
+  also live on `b4588c47347bf9c41dd132720338feef69eed7d3` as deploy
+  `dep-dcmrpemk1f9s73eqqhv0`.
+- Read-only public checks passed after the later API deployment: frontend
+  index `HTTP 200` with `Cache-Control: no-store, max-age=0`; API `/health`
+  `HTTP 200` with `ok: true`; API OpenAPI `HTTP 200`.
+- The later Render deployment is confirmed operationally, but its exact GitHub
+  Actions provenance could not be confirmed because GitHub API rate limiting
+  blocked the final workflow-list query. No code, deployment configuration,
+  migration, push, or additional deployment was performed in this session.
+
+## 2026-12-25 - Live route smoke follow-up
+
+- Public frontend shell probes returned `HTTP 200` for `/cover`, `/login`,
+  `/app/demand-box`, and `/app/chat` on `gmfn-frontend.onrender.com`.
+- Anonymous API probes correctly returned `HTTP 401` for `/auth/me`,
+  `/marketplace/requests`, `/demand-box/responses/unread-summary`, and
+  `/direct-chats` on `gmfn-api.onrender.com`.
+- The existing live identity/public-verification audit passed, and the live
+  evidence boundary harness passed for public community key `GSN-C-000001`;
+  private timeline access was checked anonymously and authenticated verification
+  was skipped because no live auth token was supplied.
+- The repository's mocked DemandBox mobile smoke still fails an existing
+  `redundant Conversations row` assertion. This is local mocked evidence, not a
+  production failure, but it means the route journey is not fully green.
+- The live frontend publish audit fails because the deployed DemandBox chunk
+  does not contain the expected `Contact by GSN handle` marker. The local
+  DemandBox source also uses `Choose person`, so this is an unresolved release
+  contract mismatch requiring product/engineering review before claiming full
+  feature acceptance.
+- The focused General Chat static audit fails its keyboard-safe composer check.
+  No authenticated production browser session was available, so DemandBox and
+  General Chat user journeys were not physically accepted in this session.
+
+## 2026-12-25 - DemandBox and General Chat smoke repair
+
+- Repaired the focused DemandBox contracts without adding new infrastructure.
+  `frontend/src/pages/DemandBoxPage.tsx` now keeps compact product enquiries
+  and owner-owned requests in their normal match/action presentation, while
+  direct continuation explicitly enables focused conversation mode.
+- Changed the protected private target label to `Contact by GSN handle`,
+  normalized nullable capability-match transaction status in
+  `frontend/src/components/DemandResponsePanel.tsx`, and synchronized the
+  Trade Records disclosure state when the same conversation is reused.
+- Removed the invalid `height="auto"` SVG attribute from
+  `frontend/src/components/GsnFaintWatermarkField.tsx`, eliminating the
+  repeated browser warning seen during the mocked smoke.
+- Updated the existing General Chat, DemandBox package, and DemandBox mobile
+  smoke contracts to match the intended implementation. The smoke now uses a
+  single-participant direct request and returns to the ordinary queue before
+  testing queue-specific behavior.
+- Validation passed: DemandBox mobile smoke at `390x844`, `360x780`, and
+  `430x932`; entry/auth audit; DemandBox package audit; General Chat focused
+  audit (29 checks); and the frontend production build. The built bundle
+  contains `Contact by GSN handle`.
+- Repository preflight remains blocked by pre-existing workspace conditions:
+  development storage is below the 2 GiB reserve and the checker reports
+  missing required protocol/documentation markers. Those unrelated conditions
+  were not altered.
+- Production was not redeployed in this repair. Live production therefore
+  still requires a fresh publish audit after an approved deployment; local
+  build success is not live acceptance. No commit or push was performed.

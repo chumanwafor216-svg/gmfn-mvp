@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   addProtectedTradeEvent,
   createDemandMediaAttachment,
@@ -7,7 +7,10 @@ import {
   createProtectedTradePaymentReference,
   previewProtectedTradePaymentReference,
   getProtectedTrade,
+  getVaultVideoDownloadUrl,
+  getVaultVideoEntitlement,
   getDemandSupplyTradeHandoff,
+  getCapabilityMatchOutcome,
   getMarketplaceConversationActivity,
   createTrustSlipShareInvitation,
   getMyTrustSlip,
@@ -15,10 +18,12 @@ import {
   listProtectedTrades,
   markMarketplaceRequestResponsesRead,
   publishMarketplaceConversationActivity,
+  recordCapabilityMatchOutcome,
   safeCopy,
   type MarketplaceRequestResponseItem,
   type ProtectedTradePaymentReference,
   type ProtectedTradeRecord,
+  type VaultVideoEntitlement,
 } from "../lib/api";
 import { APP_ROUTES } from "../lib/appRoutes";
 import { withCommunityQuery } from "../lib/communityRouteContext";
@@ -574,6 +579,9 @@ export default function DemandResponsePanel({
     paymentTiming: "pay_now" as "pay_now" | "deferred_credit",
   });
   const [protectedTrades, setProtectedTrades] = useState<ProtectedTradeRecord[]>([]);
+  const [vaultVideoEntitlement, setVaultVideoEntitlement] = useState<VaultVideoEntitlement | null>(null);
+  const [vaultVideoDownloadBusy, setVaultVideoDownloadBusy] = useState(false);
+  const [vaultVideoNotice, setVaultVideoNotice] = useState("");
   const [tradeStateAccess, setTradeStateAccess] = useState<"loading" | "available" | "uncertain">("loading");
   const [refreshingTradeState, setRefreshingTradeState] = useState(false);
   const [pendingTradeConversationNotices, setPendingTradeConversationNotices] = useState<PendingTradeConversationNotice[]>([]);
@@ -582,6 +590,9 @@ export default function DemandResponsePanel({
   const [conversationAccess, setConversationAccess] = useState<
     "loading" | "available" | "unavailable"
   >("loading");
+  const [capabilityMatchOutcome, setCapabilityMatchOutcome] = useState<Awaited<ReturnType<typeof getCapabilityMatchOutcome>> | null>(null);
+  const [savingCapabilityOutcome, setSavingCapabilityOutcome] = useState(false);
+  const [capabilityOutcomeNotice, setCapabilityOutcomeNotice] = useState("");
   const threadRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLDivElement | null>(null);
   const scrollOwnerRef = useRef<HTMLElement | null>(null);
@@ -636,6 +647,10 @@ export default function DemandResponsePanel({
       });
       rowsRef.current = nextRows;
       setRows(nextRows);
+      if (isOwner) {
+        const outcome = await getCapabilityMatchOutcome(requestId).catch(() => null);
+        if (outcome) setCapabilityMatchOutcome(outcome);
+      }
       if (silent && incoming.length > 0 && !stickToLatestRef.current) {
         setNewMessageCount((current) => current + incoming.length);
       }
@@ -654,7 +669,33 @@ export default function DemandResponsePanel({
 
   useEffect(() => {
     void load();
-  }, [requestId]);
+  }, [isOwner, requestId]);
+
+  async function saveCapabilityOutcome(outcome: "helpful" | "still_looking") {
+    if (savingCapabilityOutcome) return;
+    const responseId = rows
+      .filter((row) => Number(row.author_user_id) !== ownerUserId && Number(row.recipient_user_id) === currentUserId)
+      .sort((left, right) => Number(right.id) - Number(left.id))[0]?.id;
+    if (!responseId) {
+      setCapabilityOutcomeNotice("Wait for a member reply before recording the buyer outcome.");
+      return;
+    }
+    setSavingCapabilityOutcome(true);
+    setCapabilityOutcomeNotice("");
+    try {
+      const saved = await recordCapabilityMatchOutcome(requestId, outcome, Number(responseId));
+      setCapabilityMatchOutcome(saved);
+      setCapabilityOutcomeNotice(
+        outcome === "helpful"
+          ? "Marked helpful. GSN will count this as a useful reply, not just a response."
+          : "Marked still looking. GSN will not count this reply as useful yet."
+      );
+    } catch (err: any) {
+      setCapabilityOutcomeNotice(String(err?.message || "The buyer outcome could not be saved."));
+    } finally {
+      setSavingCapabilityOutcome(false);
+    }
+  }
 
   useEffect(() => {
     recipientRef.current = recipientUserId;
@@ -1190,12 +1231,12 @@ export default function DemandResponsePanel({
     }
   }
 
-  useEffect(() => {
-    if (!tradeContextAvailable) return;
+  useLayoutEffect(() => {
     if (!openTradeRecords) {
       setTradeStepsOpen(false);
       return;
     }
+    if (!tradeContextAvailable) return;
     setTradeStepsOpen(true);
     setTradeDocumentOpen(true);
     if (typeof window !== "undefined") {
@@ -1478,6 +1519,55 @@ export default function DemandResponsePanel({
     supplyShopId,
     tradeContextAvailable,
   ]);
+
+  useEffect(() => {
+    const tradeId = Number(matchedProtectedTrade?.id || 0);
+    if (!tradeId || !isBuyerForTrade) {
+      setVaultVideoEntitlement(null);
+      setVaultVideoNotice("");
+      return;
+    }
+    let active = true;
+    void getVaultVideoEntitlement(tradeId)
+      .then((result) => {
+        if (!active) return;
+        const status = String(result?.status || "").toLowerCase();
+        setVaultVideoEntitlement(status === "not_created" ? null : result);
+      })
+      .catch(() => {
+        if (active) setVaultVideoEntitlement(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    isBuyerForTrade,
+    matchedProtectedTrade?.id,
+    matchedProtectedTrade?.payment_status,
+    matchedProtectedTrade?.status,
+  ]);
+
+  async function downloadVaultVideo() {
+    const tradeId = Number(matchedProtectedTrade?.id || 0);
+    if (!tradeId || vaultVideoDownloadBusy) return;
+    setVaultVideoDownloadBusy(true);
+    setVaultVideoNotice("");
+    setError("");
+    try {
+      const result = await getVaultVideoDownloadUrl(tradeId);
+      const deliveryUrl = String(result?.delivery_url || "").trim();
+      if (!deliveryUrl) throw new Error("The full production video is not ready for download.");
+      setVaultVideoEntitlement(result);
+      setVaultVideoNotice("The protected download is ready. Your signed link expires shortly.");
+      if (typeof window !== "undefined") {
+        window.open(deliveryUrl, "_blank", "noopener,noreferrer");
+      }
+    } catch (err: any) {
+      setError(String(err?.message || "The full production video could not be opened right now."));
+    } finally {
+      setVaultVideoDownloadBusy(false);
+    }
+  }
 
   useEffect(() => {
     setCompletionReferralDismissed(false);
@@ -3031,6 +3121,67 @@ export default function DemandResponsePanel({
           No replies yet. Send the first message.
         </div>
       )}
+      {conversationAccess === "available" && isOwner && rows.some(
+        (row) => Number(row.author_user_id) !== ownerUserId && Number(row.recipient_user_id) === currentUserId
+      ) ? (
+        <div
+          data-gsn-demand-buyer-outcome="true"
+          style={{
+            display: "grid",
+            gap: 8,
+            padding: compact ? 10 : 12,
+            borderRadius: 15,
+            border: "1px solid rgba(172,125,29,0.24)",
+            background: "linear-gradient(180deg, #FFFDF5 0%, #F8FBFF 100%)",
+          }}
+        >
+          <div style={{ color: "#17324A", fontSize: 12.5, fontWeight: 950 }}>
+            Did this response help you?
+          </div>
+          <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.4 }}>
+            Your answer measures a useful reply separately from a match, a message, or a completed transaction.
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 7 }}>
+            <PrimaryButton
+              type="button"
+              onClick={() => void saveCapabilityOutcome("helpful")}
+              busy={savingCapabilityOutcome && capabilityMatchOutcome?.buyer_outcome !== "helpful"}
+              busyLabel="Saving"
+              aria-pressed={capabilityMatchOutcome?.buyer_outcome === "helpful"}
+              debugId={`demand-box.response.${requestId}.buyer-outcome.helpful`}
+              stableHeight={40}
+              style={{ borderRadius: 11, fontSize: 11.5 }}
+            >
+              Helpful
+            </PrimaryButton>
+            <SecondaryButton
+              type="button"
+              onClick={() => void saveCapabilityOutcome("still_looking")}
+              busy={savingCapabilityOutcome && capabilityMatchOutcome?.buyer_outcome !== "still_looking"}
+              busyLabel="Saving"
+              aria-pressed={capabilityMatchOutcome?.buyer_outcome === "still_looking"}
+              debugId={`demand-box.response.${requestId}.buyer-outcome.still-looking`}
+              stableHeight={40}
+              style={{ borderRadius: 11, fontSize: 11.5 }}
+            >
+              Still looking
+            </SecondaryButton>
+          </div>
+          {capabilityMatchOutcome ? (
+            <div
+              data-gsn-demand-outcome-state={capabilityMatchOutcome.buyer_outcome || "pending"}
+              style={{ color: "#587087", fontSize: 10.5, lineHeight: 1.35 }}
+            >
+              Match: {capabilityMatchOutcome.match_status === "matched" ? "found" : "not found"} · Reply: {capabilityMatchOutcome.reply_status === "reply_received" ? "received" : "not received"} · Transaction: {String(capabilityMatchOutcome.transaction_status || "not started").replace(/_/g, " ")}
+            </div>
+          ) : null}
+          {capabilityOutcomeNotice ? (
+            <div role="status" style={{ color: capabilityOutcomeNotice.startsWith("The buyer") ? "#9A3B16" : "#17663D", fontSize: 10.5, lineHeight: 1.35 }}>
+              {capabilityOutcomeNotice}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {conversationAccess === "available" && isOwner && participants.length === 0 ? (
         <div style={{ color: "#587087", fontSize: 12 }}>
           Replies appear here.
@@ -3294,10 +3445,11 @@ export default function DemandResponsePanel({
                       busyLabel="Sending"
                       debugId={`demand-box.response.${requestId}.plus.send-payment-details`}
                       data-gsn-demand-plus-action="send-payment-details"
+                      data-gsn-demand-trade-payment-code="linked-evidence"
                       stableHeight={40}
                       style={{ borderRadius: 11, fontSize: 11.5 }}
                     >
-                      {paymentRequestPreview ? "Send payment request" : "Review payment request"}
+                      {paymentRequestPreview ? "Send bank details + payment code" : "Review bank details + payment code"}
                     </PrimaryButton>
                   ) : null}
                   {canClaimPayment ? (
@@ -3394,6 +3546,10 @@ export default function DemandResponsePanel({
               ) : null}
               <div style={{ display: "grid", gap: 7, marginTop: 8 }}>
               {attachmentsOpen ? (
+                <>
+                <div style={{ color: "#587087", fontSize: 10.5, lineHeight: 1.35 }}>
+                  Photo, video, document or link attachments stay in this private conversation.
+                </div>
                 <input
                   ref={attachmentInputRef}
                   type="file"
@@ -3416,6 +3572,7 @@ export default function DemandResponsePanel({
                   }}
                   style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }}
                 />
+                </>
               ) : null}
               {attachmentTool === "link" ? (
                 <input
@@ -3867,7 +4024,7 @@ export default function DemandResponsePanel({
                         stableHeight={42}
                         style={{ borderRadius: 12, fontSize: 12 }}
                       >
-                        Send invoice
+                        Send agreement card
                       </PrimaryButton>
                     ) : null}
                     {matchedTradeStatus === "awaiting_buyer_acceptance" || matchedTradeStatus === "amendment_requested" ? (
@@ -4016,6 +4173,47 @@ export default function DemandResponsePanel({
                   </div>
                 ) : matchedProtectedTrade?.id && isOwner ? (
                   <div data-gsn-demand-commerce-next-action="buyer" style={{ display: "grid", gap: 7 }}>
+                    {vaultVideoEntitlement ? (
+                      <div
+                        data-gsn-demand-vault-video="entitlement"
+                        style={{ display: "grid", gap: 7, padding: 10, borderRadius: 13, background: "#F4F8FF", border: "1px solid rgba(11,108,227,0.2)" }}
+                      >
+                        <strong style={{ color: "#0B1F33", fontSize: 12.5 }}>
+                          Full production video
+                        </strong>
+                        {String(vaultVideoEntitlement.status || "").toLowerCase() === "active" ? (
+                          <>
+                            <span style={{ color: "#587087", fontSize: 11, lineHeight: 1.4 }}>
+                              Your private negotiated delivery step is recorded and the full video is ready. The short preview was free; this is the protected production file you requested.
+                            </span>
+                            <PrimaryButton
+                              type="button"
+                              onClick={() => void downloadVaultVideo()}
+                              busy={vaultVideoDownloadBusy}
+                              busyLabel="Preparing download"
+                              debugId={`demand-box.response.${requestId}.vault-video.download`}
+                              data-gsn-demand-vault-video-action="download"
+                              stableHeight={42}
+                              style={{ borderRadius: 12, fontSize: 12 }}
+                            >
+                              Download full production video
+                            </PrimaryButton>
+                          </>
+                        ) : String(vaultVideoEntitlement.status || "").toLowerCase() === "awaiting_media" ? (
+                          <span style={{ color: "#665A43", fontSize: 11, lineHeight: 1.4 }}>
+                            The private negotiation is recorded, but the seller still needs to attach the full production video. Platform Pipeline Credit purchases use the automatic Vault checkout instead.
+                          </span>
+                        ) : (
+                          <span style={{ color: "#665A43", fontSize: 11, lineHeight: 1.4 }}>
+                            This protected video delivery is not currently available. Keep the Trade Record and conversation as your evidence.
+                          </span>
+                        )}
+                        <span style={{ color: "#7A6B4A", fontSize: 10.5, lineHeight: 1.35 }}>
+                          {vaultVideoEntitlement.boundary_note || "GSN does not hold money or independently verify the bank transfer."}
+                        </span>
+                        {vaultVideoNotice ? <span role="status" style={{ color: "#17663D", fontSize: 10.5, lineHeight: 1.35 }}>{vaultVideoNotice}</span> : null}
+                      </div>
+                    ) : null}
                     {(matchedPaymentTiming === "pay_now" || deferredSettlementPending) && tradeAgreementAccepted && matchedPaymentStatus === "instruction_added" && matchedPaymentReference ? (
                       <PrimaryButton
                         type="button"

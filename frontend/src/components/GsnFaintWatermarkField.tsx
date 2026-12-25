@@ -37,7 +37,6 @@ function CrispGsnWatermark({ color }: { color: string }) {
       aria-hidden="true"
       viewBox="0 0 180 138"
       width="100%"
-      height="auto"
       focusable="false"
       style={{ display: "block", shapeRendering: "geometricPrecision" }}
     >

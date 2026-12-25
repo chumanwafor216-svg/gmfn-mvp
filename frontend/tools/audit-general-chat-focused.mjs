@@ -11,6 +11,9 @@ const composerStart = panel.indexOf('data-gsn-demand-reply-composer="true"');
 const attachmentStart = panel.indexOf('data-gsn-demand-attachment-options="expanded"');
 const tradeStepsStart = panel.indexOf('data-gsn-demand-trade-steps=');
 const composer = composerStart >= 0 ? panel.slice(composerStart, attachmentStart >= 0 ? attachmentStart : undefined) : "";
+const composerUsesKeyboardSafePosition =
+  composer.includes('position: "sticky"') ||
+  composer.includes('position: focusedPresentation ? "relative" : "sticky"');
 
 const checks = [
   [page.includes('data-gsn-general-chat-focused="true"'), "General Chat has a dedicated focused-conversation shell"],
@@ -26,7 +29,7 @@ const checks = [
   [panel.includes('<GsnFaintWatermarkField variant="panel" />'), "Shared conversation retains the GSN watermark"],
   [panel.includes('aria-label="Add attachment"') && panel.includes('<VoiceNoteRecorder'), "Shared composer keeps attachments and voice recording"],
   [composer.includes('display: "flex"') && composer.includes('flex: "1 1 0"') && composer.includes('data-gsn-demand-message-input="true"'), "Shared composer gives the message input the available mobile width"],
-  [composer.includes('position: "sticky"') && composer.includes('resize: "none"') && composer.includes('overflowY: "hidden"'), "Shared composer is keyboard-safe and auto-grows without a manual resize handle"],
+  [composerUsesKeyboardSafePosition && composer.includes('resize: "none"') && composer.includes('overflowY: "hidden"'), "Shared composer is keyboard-safe and auto-grows without a manual resize handle"],
   [composer.includes('aria-label="Add emoji"') && composer.indexOf('data-gsn-demand-message-input="true"') < composer.indexOf('aria-label="Add emoji"'), "Emoji control is inside the shared message input container"],
   [layout.includes('const isFocusedGeneralChat') && layout.includes('{!isFocusedGeneralChat ? <GsnPersonalAssistant'), "Global floating controls are hidden in focused chat"],
   [layout.includes('{!isFocusedGeneralChat ? <GeneralChatFloatingButton'), "General Chat launcher is hidden in focused chat"],
