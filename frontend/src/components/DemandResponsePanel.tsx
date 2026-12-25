@@ -124,6 +124,7 @@ function attachmentTileStyle(
 type DemandResponsePanelProps = {
   requestId: number;
   privateConversationId?: number | null;
+  sourceKind?: "general_chat" | "demand_box";
   ownerUserId: number;
   currentUser: any;
   isOwner: boolean;
@@ -532,6 +533,7 @@ function publicShopOwnerId(pathOrUrl: unknown): string {
 export default function DemandResponsePanel({
   requestId,
   privateConversationId = null,
+  sourceKind = "demand_box",
   ownerUserId,
   currentUser,
   isOwner,
@@ -1406,14 +1408,14 @@ export default function DemandResponsePanel({
     hasBuyerReply
   );
   const generalConversationTradeContextAvailable = Boolean(
-    focusedPresentation &&
+    sourceKind === "general_chat" &&
     requestId &&
     activePeerUserId &&
     conversationAccess === "available"
   );
   const tradeContextAvailable =
     listedTradeContextAvailable || unlistedTradeContextAvailable || generalConversationTradeContextAvailable;
-  const isGeneralChatTrade = Boolean(focusedPresentation && generalConversationTradeContextAvailable);
+  const isGeneralChatTrade = generalConversationTradeContextAvailable;
 
   async function refreshProtectedTradeState(options: { interactive?: boolean } = {}) {
     const interactive = options.interactive === true;
@@ -2149,6 +2151,16 @@ export default function DemandResponsePanel({
         });
         created = await getProtectedTrade(Number(matchedProtectedTrade.id));
       } else {
+        const tradeSource = listedTradeContextAvailable
+          ? "demand_supply_match_conversation"
+          : unlistedTradeContextAvailable
+            ? "demand_box_private_conversation"
+            : isGeneralChatTrade
+              ? "general_chat_conversation"
+              : "";
+        if (!tradeSource) {
+          throw new Error("GSN could not verify the source conversation for this Trade Record. Reopen the genuine request and try again.");
+        }
         const sourcePayload = listedTradeContextAvailable
           ? {
               source_demand_id: requestId,
@@ -2172,11 +2184,7 @@ export default function DemandResponsePanel({
           amount,
           currency,
           meta: {
-            source: listedTradeContextAvailable
-              ? "demand_supply_match_conversation"
-              : unlistedTradeContextAvailable
-                ? "demand_box_private_conversation"
-                : "general_chat_conversation",
+            source: tradeSource,
             origin_source: transactionContext?.originSource || null,
             conversation_request_id: isGeneralChatTrade ? requestId : null,
             transaction_role: isGeneralChatTrade ? generalTransactionRole : null,
