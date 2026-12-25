@@ -41,6 +41,9 @@ ALLOWED_DOCUMENT_TYPES = {
 _DURATION_PATTERN = re.compile(
     r"Duration:\s*(?P<hours>\d{2}):(?P<minutes>\d{2}):(?P<seconds>\d{2}(?:\.\d+)?)"
 )
+_PROGRESS_TIME_PATTERN = re.compile(
+    r"time=(?P<hours>\d{2}):(?P<minutes>\d{2}):(?P<seconds>\d{2}(?:\.\d+)?)"
+)
 
 
 @dataclass(frozen=True)
@@ -187,7 +190,11 @@ def _verified_video_duration(path: Path, *, maximum_seconds: float = MAX_DEMAND_
             status_code=400,
             detail="GSN could not verify this video. Try a shorter video.",
         ) from exc
-    match = _DURATION_PATTERN.search(f"{result.stdout}\n{result.stderr}")
+    output = f"{result.stdout}\n{result.stderr}"
+    match = _DURATION_PATTERN.search(output)
+    if not match:
+        progress_matches = list(_PROGRESS_TIME_PATTERN.finditer(output))
+        match = progress_matches[-1] if progress_matches else None
     if result.returncode != 0 or not match:
         raise HTTPException(status_code=400, detail="Use a playable short video.")
     duration = (

@@ -55,16 +55,22 @@ export default function RecordedProductInspectionPanel({
   const recordingIntervalRef = useRef<number | null>(null);
   const previewUrlRef = useRef("");
 
+  const scopedItems = useMemo(
+    () => protectedTradeId
+      ? items.filter((item) => Number(item.protected_trade_id || 0) === Number(protectedTradeId))
+      : items,
+    [items, protectedTradeId],
+  );
   const latestPending = useMemo(
-    () => [...items].reverse().find((item) => item.status === "requested"),
-    [items],
+    () => [...scopedItems].reverse().find((item) => item.status === "requested"),
+    [scopedItems],
   );
   const sellerPending = latestPending && latestPending.seller_user_id === currentUserId;
   const buyerPending = latestPending && latestPending.requesting_user_id === currentUserId;
 
   async function refresh() {
     try {
-      setItems(await listRecordedProductInspections(requestId));
+      setItems(await listRecordedProductInspections(requestId, protectedTradeId));
     } catch (error: any) {
       setNotice(String(error?.message || "Inspection records could not be loaded."));
     }
@@ -72,7 +78,7 @@ export default function RecordedProductInspectionPanel({
 
   useEffect(() => {
     if (enabled) void refresh();
-  }, [requestId]);
+  }, [protectedTradeId, requestId]);
 
   useEffect(() => () => {
     if (stopTimerRef.current) window.clearTimeout(stopTimerRef.current);
@@ -245,7 +251,7 @@ export default function RecordedProductInspectionPanel({
 <StableButton type="button" debugId="recorded-inspection.request" onClick={() => void requestInspection()} disabled={busy}>Request Video Evidence</StableButton>
         </div>
       ) : null}
-      {items.filter((item) => item.status === "submitted" || item.status === "accepted" || item.status === "rejected").map((item) => (
+      {scopedItems.filter((item) => item.status === "submitted" || item.status === "accepted" || item.status === "rejected").map((item) => (
         <div key={item.id} style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid rgba(11,78,125,0.12)" }}>
           <span style={{ color: "#49677F", fontSize: 11 }}>Video evidence {item.status}. {item.expires_at ? `Available until ${new Date(item.expires_at).toLocaleDateString()}.` : ""}</span>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>

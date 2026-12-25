@@ -1,4 +1,5 @@
 import os
+from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from app.services.demand_media_service import (
     notify_expiring_recorded_inspections,
     recorded_inspection_media_path,
 )
+from app.services import demand_media_service
 from app.services.notification_service import notification_attention_actionable
 
 
@@ -108,6 +110,23 @@ def test_inspection_migration_has_additive_tables_and_audit_indexes():
     )
 
 
+def test_browser_webm_duration_falls_back_to_ffmpeg_progress_time(monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(
+        demand_media_service.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0,
+            stdout="",
+            stderr="Duration: N/A\nframe=58 time=00:00:01.92 bitrate=N/A",
+        ),
+    )
+
+    assert demand_media_service._verified_video_duration(
+        tmp_path / "browser-camera.webm",
+        maximum_seconds=60.0,
+    ) == 1.92
+
+
 def test_inspection_is_fail_closed_without_explicit_feature_enablement(client, acting_user):
     _seed_conversation()
     os.environ.pop("GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED", None)
@@ -147,6 +166,128 @@ def test_buyer_request_is_idempotent_and_outsider_cannot_read(client, acting_use
     acting_user(3)
     denied = client.get(f"/protected-sales/inspections/{first.json()['id']}")
     assert denied.status_code == 404
+
+
+def test_inspection_transaction_binding_is_enforced_for_creation_access_and_reuse(
+    client,
+    acting_user,
+):
+    _seed_conversation()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_requests
+                    (id, user_id, conversation_kind, direct_recipient_user_id,
+                     direct_status, title, status, created_at)
+                VALUES
+                    (2, 1, 'general_chat', 2, 'accepted',
+                     'Second inspection chat', 'open', CURRENT_TIMESTAMP)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO protected_trade_records
+                    (id, trade_code, creator_user_id, seller_user_id, buyer_user_id,
+                     item_title, amount, currency, status, payment_status,
+                     release_status, receipt_status, dispute_status, meta_json, created_at, updated_at)
+                VALUES
+                    (21, 'GSN-TRADE-21', 2, 2, 1, 'First chat trade', 10.00, 'GBP',
+                     'agreed', 'not_started', 'not_requested', 'not_confirmed', 'none',
+                     json_object('source', 'general_chat_conversation', 'conversation_request_id', 1), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+                    (22, 'GSN-TRADE-22', 2, 2, 1, 'Second chat trade', 10.00, 'GBP',
+                     'agreed', 'not_started', 'not_requested', 'not_confirmed', 'none',
+                     json_object('source', 'general_chat_conversation', 'conversation_request_id', 2), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+                    (23, 'GSN-TRADE-23', 2, 2, 1, 'Another first chat trade', 11.00, 'GBP',
+                     'agreed', 'not_started', 'not_requested', 'not_confirmed', 'none',
+                     json_object('source', 'general_chat_conversation', 'conversation_request_id', 1), CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+
+    created = client.post(
+        "/protected-sales/inspections/requests",
+        json={
+            "request_id": 1,
+            "protected_trade_id": 21,
+            "client_request_id": "inspection-binding-reuse",
+        },
+    )
+    assert created.status_code == 201, created.text
+    inspection_id = created.json()["id"]
+
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO recorded_product_inspections
+                    (marketplace_request_id, protected_trade_id, requesting_user_id,
+                     seller_user_id, client_request_id, status, media_status, created_at, updated_at)
+                VALUES
+                    (1, 23, 1, 2, 'inspection-binding-second-trade', 'requested', 'unavailable', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+
+    scoped = client.get(
+        "/protected-sales/inspections/requests/1",
+        params={"protected_trade_id": 21},
+    )
+    assert scoped.status_code == 200, scoped.text
+    assert [item["protected_trade_id"] for item in scoped.json()] == [21]
+
+    duplicate = client.post(
+        "/protected-sales/inspections/requests",
+        json={
+            "request_id": 1,
+            "protected_trade_id": 23,
+            "client_request_id": "inspection-binding-reuse",
+        },
+    )
+    assert duplicate.status_code == 409, duplicate.text
+
+    cross_conversation = client.post(
+        "/protected-sales/inspections/requests",
+        json={
+            "request_id": 1,
+            "protected_trade_id": 22,
+            "client_request_id": "inspection-binding-cross-chat",
+        },
+    )
+    assert cross_conversation.status_code == 404, cross_conversation.text
+
+    wrong_trade_listing = client.get(
+        "/protected-sales/inspections/requests/1",
+        params={"protected_trade_id": 22},
+    )
+    assert wrong_trade_listing.status_code == 404, wrong_trade_listing.text
+
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                UPDATE recorded_product_inspections
+                SET protected_trade_id = 22, storage_key = 'cross-conversation.mp4',
+                    status = 'submitted', media_status = 'available'
+                WHERE id = :inspection_id
+                """
+            ),
+            {"inspection_id": inspection_id},
+        )
+
+    cross_conversation_media = client.get(f"/protected-sales/inspections/{inspection_id}/media")
+    assert cross_conversation_media.status_code == 404, cross_conversation_media.text
+    cross_conversation_decision = client.post(f"/protected-sales/inspections/{inspection_id}/accept")
+    assert cross_conversation_decision.status_code == 404, cross_conversation_decision.text
+
+    acting_user(3)
+    unauthorized_listing = client.get(
+        "/protected-sales/inspections/requests/1",
+        params={"protected_trade_id": 21},
+    )
+    assert unauthorized_listing.status_code == 404, unauthorized_listing.text
 
 
 def test_inspection_lifecycle_preserves_evidence_and_routes_companion_notifications(

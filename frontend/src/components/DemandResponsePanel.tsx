@@ -651,6 +651,7 @@ export default function DemandResponsePanel({
     fulfilmentConfirmed: false,
   });
   const [protectedTrades, setProtectedTrades] = useState<ProtectedTradeRecord[]>([]);
+  const [selectedProtectedTradeId, setSelectedProtectedTradeId] = useState<number | null>(null);
   const [tradeStateAccess, setTradeStateAccess] = useState<"loading" | "available" | "uncertain">("loading");
   const [refreshingTradeState, setRefreshingTradeState] = useState(false);
   const [pendingTradeConversationNotices, setPendingTradeConversationNotices] = useState<PendingTradeConversationNotice[]>([]);
@@ -1128,6 +1129,12 @@ export default function DemandResponsePanel({
   }
 
   function openVideoEvidenceAction() {
+    if (isGeneralChatTrade && ambiguousTradeSelection) {
+      setConversationActionNotice("Choose the exact Trade Record before opening video evidence. GSN will not attach evidence to an ambiguous transaction.");
+      setAttachmentsOpen(true);
+      setTradeStepsOpen(true);
+      return;
+    }
     const nextOpen = !videoEvidenceOpen;
     setVideoEvidenceOpen(nextOpen);
     if (!nextOpen) return;
@@ -1234,6 +1241,14 @@ export default function DemandResponsePanel({
   }
 
   function openBankDetailsAction() {
+    if (isGeneralChatTrade && ambiguousTradeSelection) {
+      setConversationActionNotice("Choose the exact Trade Record before attaching bank details. GSN will not attach payment information to an ambiguous transaction.");
+      setBankDetailsAttachmentOpen(false);
+      setVideoEvidenceOpen(false);
+      setAttachmentsOpen(true);
+      setTradeStepsOpen(true);
+      return;
+    }
     if (!tradeContextAvailable) {
       setConversationActionNotice("Bank details attach only to an accepted protected Trade Record. Use Invoice & Agreement first.");
       setBankDetailsAttachmentOpen(false);
@@ -1520,10 +1535,9 @@ export default function DemandResponsePanel({
     }
   }, [openTradeRecords, tradeContextAvailable]);
 
-  const matchedProtectedTrade = useMemo(() => {
+  const matchingProtectedTrades = useMemo(() => {
     if (!tradeContextAvailable) return null;
-    return (
-      protectedTrades.find((trade) => {
+    return protectedTrades.filter((trade) => {
         const meta = trade?.meta || {};
         const sourceDemandId = Number(meta?.source_demand_id || 0);
         const tradeSourceResponseId = Number(
@@ -1556,8 +1570,7 @@ export default function DemandResponsePanel({
           sourceDemandResponseId > 0 &&
           tradeSourceResponseId === sourceDemandResponseId
         );
-      }) || null
-    );
+      });
   }, [
     activePeerUserId,
     currentUserId,
@@ -1570,6 +1583,16 @@ export default function DemandResponsePanel({
     supplyShopId,
     tradeContextAvailable,
   ]);
+  const matchedProtectedTrade = useMemo(() => {
+    const candidates = matchingProtectedTrades || [];
+    if (selectedProtectedTradeId) {
+      return candidates.find((trade) => Number(trade.id || 0) === selectedProtectedTradeId) || null;
+    }
+    return candidates.length === 1 ? candidates[0] : null;
+  }, [matchingProtectedTrades, selectedProtectedTradeId]);
+  const ambiguousTradeSelection = Boolean(
+    isGeneralChatTrade && (matchingProtectedTrades?.length || 0) > 1 && !matchedProtectedTrade
+  );
   const matchedTradeStatus = String(matchedProtectedTrade?.status || "").toLowerCase();
   const matchedPaymentStatus = String(matchedProtectedTrade?.payment_status || "").toLowerCase();
   const matchedTradeCode = String(matchedProtectedTrade?.trade_code || "Trade Record");
@@ -3899,6 +3922,32 @@ export default function DemandResponsePanel({
                   <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.4 }}>
                     Use the saved Trade Record here. GSN will add the action to this private conversation without creating another sale.
                   </div>
+                  {ambiguousTradeSelection ? (
+                    <div
+                      data-gsn-demand-trade-selector="required"
+                      role="group"
+                      aria-label="Choose the protected Trade Record"
+                      style={{ display: "grid", gap: 6, padding: 9, borderRadius: 11, border: "1px solid rgba(163,59,22,0.2)", background: "#FFF8F4" }}
+                    >
+                      <strong style={{ color: "#7C3218", fontSize: 11.5 }}>Choose the exact Trade Record</strong>
+                      <span style={{ color: "#7C3218", fontSize: 10.5, lineHeight: 1.35 }}>More than one open transaction exists in this conversation. Select one before sharing bank details or video evidence.</span>
+                      {(matchingProtectedTrades || []).map((trade) => (
+                        <SecondaryButton
+                          key={trade.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedProtectedTradeId(Number(trade.id));
+                            setConversationActionNotice(`Selected ${trade.trade_code || "Trade Record"}.`);
+                          }}
+                          data-gsn-demand-trade-selector-id={String(trade.id)}
+                          stableHeight={38}
+                          style={{ borderRadius: 10, fontSize: 11, textAlign: "left" }}
+                        >
+                          {trade.trade_code || `Trade Record ${trade.id}`} · {trade.item_title || "Item"} · {trade.currency} {trade.amount}
+                        </SecondaryButton>
+                      ))}
+                    </div>
+                  ) : null}
                   {tradeStateAccess !== "available" ? (
                     <div role="status" style={{ color: "#6E4D0A", fontSize: 11, lineHeight: 1.35 }}>
                       {tradeStateAccess === "loading" ? "Checking the saved transaction status\u2026" : "Check the saved transaction status before repeating an action."}

@@ -11654,9 +11654,10 @@ export type RecordedProductInspectionItem = {
 
 export async function listRecordedProductInspections(
   requestId: number,
+  protectedTradeId?: number,
 ): Promise<RecordedProductInspectionItem[]> {
   return httpJson(
-    `/protected-sales/inspections/requests/${encodeURIComponent(String(requestId))}`,
+    `/protected-sales/inspections/requests/${encodeURIComponent(String(requestId))}${protectedTradeId ? `?protected_trade_id=${encodeURIComponent(String(protectedTradeId))}` : ""}`,
     "GET",
   );
 }

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 import os
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -80,6 +80,15 @@ def _require_participant(
         int(row.seller_user_id),
     }:
         raise HTTPException(status_code=404, detail="Inspection not found")
+    if row.protected_trade_id:
+        _require_trade_context(
+            db,
+            request=request,
+            protected_trade_id=int(row.protected_trade_id),
+            current_user=current_user,
+            response_id=(int(row.source_response_id) if row.source_response_id else None),
+            product_id=(int(row.product_id) if row.product_id else None),
+        )
     return request
 
 
@@ -194,6 +203,94 @@ def _seller_for_request(
     return seller_id
 
 
+def _require_trade_context(
+    db: Session,
+    *,
+    request: MarketplaceRequest,
+    protected_trade_id: int,
+    current_user: User,
+    response_id: int | None = None,
+    product_id: int | None = None,
+) -> ProtectedTradeRecord:
+    trade = db.get(ProtectedTradeRecord, int(protected_trade_id))
+    if trade is None:
+        raise HTTPException(status_code=404, detail="Trade context is not part of this conversation.")
+
+    buyer_id = int(getattr(trade, "buyer_user_id", 0) or 0)
+    seller_id = int(getattr(trade, "seller_user_id", 0) or 0)
+    request_participants = {
+        int(getattr(request, "user_id", 0) or 0),
+        int(getattr(request, "direct_recipient_user_id", 0) or 0),
+    }
+    if (
+        not buyer_id
+        or not seller_id
+        or int(current_user.id) not in {buyer_id, seller_id}
+        or {buyer_id, seller_id} != request_participants
+    ):
+        raise HTTPException(status_code=404, detail="Trade context is not part of this conversation.")
+    if product_id is not None and int(getattr(trade, "product_id", 0) or 0) != int(product_id):
+        raise HTTPException(status_code=404, detail="Trade context is not part of this conversation.")
+
+    trade_response_id = int(getattr(trade, "source_demand_response_id", 0) or 0)
+    if trade_response_id:
+        source_response = db.get(MarketplaceRequestResponse, trade_response_id)
+        if (
+            source_response is None
+            or int(source_response.marketplace_request_id) != int(request.id)
+            or int(source_response.author_user_id) != seller_id
+            or int(source_response.recipient_user_id) != buyer_id
+            or (response_id is not None and int(response_id) != trade_response_id)
+        ):
+            raise HTTPException(status_code=404, detail="Trade context is not part of this conversation.")
+    elif response_id is not None:
+        conversation_response = db.get(MarketplaceRequestResponse, int(response_id))
+        if (
+            conversation_response is None
+            or int(conversation_response.marketplace_request_id) != int(request.id)
+            or {
+                int(conversation_response.author_user_id),
+                int(conversation_response.recipient_user_id),
+            } != {buyer_id, seller_id}
+        ):
+            raise HTTPException(status_code=404, detail="Trade context is not part of this conversation.")
+    else:
+        meta = trade.meta if isinstance(trade.meta, dict) else {}
+        source = str(meta.get("source") or "").strip().lower()
+        conversation_request_id = int(meta.get("conversation_request_id") or 0)
+        source_demand_id = int(meta.get("source_demand_id") or 0)
+        if source == "general_chat_conversation":
+            bound_request_id = conversation_request_id
+        elif source == "demand_supply_match":
+            bound_request_id = source_demand_id
+        else:
+            bound_request_id = 0
+        if bound_request_id != int(request.id):
+            raise HTTPException(status_code=404, detail="Trade context is not part of this conversation.")
+    return trade
+
+
+def _bound_row_is_visible(
+    db: Session,
+    *,
+    request: MarketplaceRequest,
+    row: RecordedProductInspection,
+    current_user: User,
+) -> bool:
+    try:
+        _require_trade_context(
+            db,
+            request=request,
+            protected_trade_id=int(row.protected_trade_id),
+            current_user=current_user,
+            response_id=(int(row.source_response_id) if row.source_response_id else None),
+            product_id=(int(row.product_id) if row.product_id else None),
+        )
+    except HTTPException:
+        return False
+    return True
+
+
 @router.post("/requests", response_model=RecordedProductInspectionOut, status_code=201)
 def create_inspection_request(
     payload: RecordedProductInspectionCreate,
@@ -226,17 +323,14 @@ def create_inspection_request(
         ):
             raise HTTPException(status_code=404, detail="Product is not part of this seller context.")
     if payload.protected_trade_id is not None:
-        trade = db.get(ProtectedTradeRecord, int(payload.protected_trade_id))
-        if (
-            trade is None
-            or int(getattr(trade, "buyer_user_id", 0) or 0) != int(current_user.id)
-            or int(getattr(trade, "seller_user_id", 0) or 0) != seller_id
-            or (
-                payload.product_id is not None
-                and int(getattr(trade, "product_id", 0) or 0) != int(payload.product_id)
-            )
-        ):
-            raise HTTPException(status_code=404, detail="Trade context is not part of this conversation.")
+        trade = _require_trade_context(
+            db,
+            request=request,
+            protected_trade_id=int(payload.protected_trade_id),
+            current_user=current_user,
+            response_id=(int(response.id) if response is not None else None),
+            product_id=(int(payload.product_id) if payload.product_id is not None else None),
+        )
 
     existing = (
         db.query(RecordedProductInspection)
@@ -249,6 +343,11 @@ def create_inspection_request(
     if existing:
         if int(existing.marketplace_request_id) != int(request.id):
             raise HTTPException(status_code=409, detail="Inspection request key is already in use.")
+        if (
+            int(existing.protected_trade_id or 0) != int(payload.protected_trade_id or 0)
+            or int(existing.source_response_id or 0) != int(response.id if response is not None else 0)
+        ):
+            raise HTTPException(status_code=409, detail="Inspection request key is already in use for another transaction.")
         return _inspection_out(existing)
 
     row = RecordedProductInspection(
@@ -318,6 +417,7 @@ def get_inspection(
 @router.get("/requests/{request_id}", response_model=list[RecordedProductInspectionOut])
 def list_inspections(
     request_id: int,
+    protected_trade_id: int | None = Query(default=None, ge=1),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -327,16 +427,39 @@ def list_inspections(
         request_id=int(request_id),
         current_user=current_user,
     )
-    rows = (
+    if protected_trade_id is not None:
+        _require_trade_context(
+            db,
+            request=request,
+            protected_trade_id=int(protected_trade_id),
+            current_user=current_user,
+        )
+    query = (
         db.query(RecordedProductInspection)
         .filter(RecordedProductInspection.marketplace_request_id == int(request.id))
         .filter(
             (RecordedProductInspection.requesting_user_id == int(current_user.id))
             | (RecordedProductInspection.seller_user_id == int(current_user.id))
         )
-        .order_by(RecordedProductInspection.created_at.asc(), RecordedProductInspection.id.asc())
-        .all()
     )
+    if protected_trade_id is not None:
+        query = query.filter(
+            RecordedProductInspection.protected_trade_id == int(protected_trade_id)
+        )
+    rows = query.order_by(
+        RecordedProductInspection.created_at.asc(), RecordedProductInspection.id.asc()
+    ).all()
+    rows = [
+        row
+        for row in rows
+        if not row.protected_trade_id
+        or _bound_row_is_visible(
+            db,
+            request=request,
+            row=row,
+            current_user=current_user,
+        )
+    ]
     return [_inspection_out(row) for row in rows]
 
 
