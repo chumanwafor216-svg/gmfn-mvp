@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 
 import pytest
 
 from app.db.database import SessionLocal
+from app.db.bank_models import ExpectedPayment
 from app.db.models import ProtectedTradeEvent, ProtectedTradeRecord, User, UserPayoutDestination
 from app.schemas.protected_trades import ProtectedTradeEventIn
 from app.services.protected_trade_service import (
@@ -142,6 +144,18 @@ def test_payment_preview_is_reversible_and_reference_stable(client, override_cur
         assert Decimal(str(preview["amount"])) == Decimal("61500.00")
         assert preview["currency"] == "NGN"
         assert preview["payment_reference"].startswith("GSNTP")
+        destination = db.query(UserPayoutDestination).filter(UserPayoutDestination.user_id == 1).one()
+        destination.destination_name = "Edited seller B"
+        destination.account_number = "9876543210"
+        db.flush()
+        refreshed_preview = create_or_get_seller_payment_reference(
+            db,
+            trade=trade,
+            current_user=seller,
+            record_instruction=False,
+        )
+        assert refreshed_preview["account_name"] == "Test seller"
+        assert refreshed_preview["account_number"] == "1234567890"
         assert trade.status == "agreed"
         assert not db.query(ProtectedTradeEvent).filter(
             ProtectedTradeEvent.trade_id == trade_id,
@@ -169,6 +183,9 @@ def test_payment_preview_is_reversible_and_reference_stable(client, override_cur
         )
         assert retried_preview["expected_payment_id"] == sent["expected_payment_id"]
         assert retried_preview["payment_reference"] == sent["payment_reference"]
+        expected = db.get(ExpectedPayment, int(sent["expected_payment_id"]))
+        expected_meta = json.loads(expected.meta_json or "{}")
+        assert expected_meta["seller_payout_snapshot"]["account_number"] == "1234567890"
 
 
 def test_proposed_trade_does_not_claim_dispatch_without_release_evidence(seed_clan_member_membership, seed_user2_non_member):

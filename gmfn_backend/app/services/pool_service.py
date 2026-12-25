@@ -9,6 +9,7 @@ from typing import Dict, List, Optional
 from sqlalchemy import String, cast, func, inspect
 from sqlalchemy.orm import Session
 
+from app.db.bank_models import BankEvent
 from app.db.models import Loan, PoolEvent, UserPayoutDestination
 from app.services.notification_hooks import notify_pool_deposit_confirmed
 
@@ -381,6 +382,7 @@ def record_withdrawal_paid(
     clan_id: int,
     event_id: int,
     recorded_by_user_id: int,
+    bank_event_id: int,
     external_transaction_id: str,
     amount: str,
     currency: str,
@@ -400,8 +402,41 @@ def record_withdrawal_paid(
 
     txn_id = str(external_transaction_id or "").strip()
     source = str(evidence_source or "").strip().lower()
-    if not txn_id or source not in {"provider_api", "provider_webhook", "bank_statement"}:
-        raise ValueError("authoritative disbursement evidence is required")
+    bank_event = db.get(BankEvent, int(bank_event_id or 0))
+    if bank_event is None:
+        raise ValueError("trusted bank event evidence is required")
+    if (
+        not bool(bank_event.canonical)
+        or str(bank_event.source_type or "").strip().lower() not in {"webhook_api", "statement_csv"}
+        or str(bank_event.direction or "").strip().lower() != "debit"
+        or not str(bank_event.bank_txn_id or "").strip()
+    ):
+        raise ValueError("trusted bank event evidence is required")
+    if int(bank_event.clan_id) != int(e.clan_id):
+        raise ValueError("bank event community does not match withdrawal")
+    if txn_id != str(bank_event.bank_txn_id or "").strip():
+        raise ValueError("disbursement transaction does not match bank event")
+    if _d(bank_event.amount) != _d(e.amount) or _ccy(bank_event.currency) != _ccy(e.currency):
+        raise ValueError("bank event amount or currency does not match withdrawal")
+    event_meta = _safe_json(bank_event.meta_json)
+    linked_event_id = event_meta.get("withdrawal_event_id", event_meta.get("pool_event_id"))
+    try:
+        linked_event_id = int(linked_event_id)
+    except (TypeError, ValueError):
+        linked_event_id = 0
+    if linked_event_id != int(e.id):
+        raise ValueError("bank event is not linked to this withdrawal")
+    event_destination = event_meta.get("recipient_account_number")
+    if event_destination is None and isinstance(event_meta.get("destination"), dict):
+        event_destination = event_meta["destination"].get("account_number")
+    if not str(event_destination or "").strip():
+        raise ValueError("bank event recipient is required")
+    allowed_sources = {
+        "webhook_api": {"provider_api", "provider_webhook"},
+        "statement_csv": {"bank_statement"},
+    }.get(str(bank_event.source_type or "").strip().lower(), set())
+    if source not in allowed_sources:
+        raise ValueError("evidence source does not match trusted bank event")
     duplicate = (
         db.query(PoolEvent)
         .filter(PoolEvent.disbursement_transaction_id == txn_id)
@@ -416,13 +451,15 @@ def record_withdrawal_paid(
     snapshot = _safe_json(e.payout_destination_snapshot_json)
     expected_account = str(snapshot.get("account_number") or "").replace(" ", "").upper()
     supplied_account = str(recipient_account_number or "").replace(" ", "").upper()
-    if not expected_account or supplied_account != expected_account:
+    bank_event_account = str(event_destination or "").replace(" ", "").upper()
+    if not expected_account or supplied_account != expected_account or bank_event_account != expected_account:
         raise ValueError("disbursement recipient does not match withdrawal destination")
 
     e.event_type = "withdrawal.paid"
     e.confirmed_at = _now_utc()
     e.confirmed_by_user_id = int(recorded_by_user_id)
     e.disbursement_transaction_id = txn_id
+    e.disbursement_bank_event_id = int(bank_event.id)
     e.disbursement_evidence_json = json.dumps(
         {
             "evidence_source": source,

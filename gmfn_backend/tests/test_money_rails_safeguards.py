@@ -7,8 +7,8 @@ import pytest
 from sqlalchemy import text
 
 from app.db.database import SessionLocal, engine
-from app.db.bank_models import BankCredit
-from app.db.models import PoolEvent
+from app.db.bank_models import BankCredit, BankEvent
+from app.db.models import PoolEvent, UserPayoutDestination
 from app.services.pool_service import (
     approve_withdrawal,
     cancel_withdrawal,
@@ -315,11 +315,52 @@ def test_withdrawal_note_cannot_settle_and_paid_evidence_is_exact_and_idempotent
         approved = approve_withdrawal(
             db, clan_id=1, event_id=requested.id, approved_by_user_id=1
         )
+        with pytest.raises(ValueError, match="trusted bank event"):
+            record_withdrawal_paid(
+                db,
+                clan_id=1,
+                event_id=approved.id,
+                recorded_by_user_id=1,
+                bank_event_id=0,
+                external_transaction_id="BANK-TXN-1",
+                amount="40.00",
+                currency="GBP",
+                recipient_account_number="12345678",
+                evidence_source="provider_api",
+            )
+        bank_event = BankEvent(
+            clan_id=1,
+            source_type="webhook_api",
+            source_id="payout-provider-event-1",
+            bank_txn_id="BANK-TXN-1",
+            direction="debit",
+            amount=Decimal("40.00"),
+            currency="GBP",
+            reference_raw="POOL-SEED-1",
+            reference_normalized="POOL-SEED-1",
+            description_raw="Synthetic provider payout",
+            match_key="payout-match-1",
+            status="mismatch_flagged",
+            status_reason="non_credit_event_skipped",
+            confidence=10,
+            canonical=True,
+            meta_json=json.dumps(
+                {
+                    "withdrawal_event_id": int(approved.id),
+                    "recipient_account_number": "12345678",
+                }
+            ),
+            hash="payout-bank-event-hash-1",
+        )
+        db.add(bank_event)
+        db.commit()
+        db.refresh(bank_event)
         paid = record_withdrawal_paid(
             db,
             clan_id=1,
             event_id=approved.id,
             recorded_by_user_id=1,
+            bank_event_id=bank_event.id,
             external_transaction_id="BANK-TXN-1",
             amount="40.00",
             currency="GBP",
@@ -333,6 +374,7 @@ def test_withdrawal_note_cannot_settle_and_paid_evidence_is_exact_and_idempotent
             clan_id=1,
             event_id=paid.id,
             recorded_by_user_id=1,
+            bank_event_id=bank_event.id,
             external_transaction_id="BANK-TXN-1",
             amount="40.00",
             currency="GBP",
@@ -341,7 +383,80 @@ def test_withdrawal_note_cannot_settle_and_paid_evidence_is_exact_and_idempotent
         )
         assert duplicate.id == paid.id
         assert paid.event_type == "withdrawal.paid"
+        assert paid.disbursement_bank_event_id == bank_event.id
         assert compute_pool_balances(db, clan_id=1, user_id=1, currency="GBP")["available"] == Decimal("60")
+
+
+def test_noncanonical_bank_event_cannot_settle_withdrawal():
+    _seed_verified_pool_destination()
+    with SessionLocal() as db:
+        requested = request_withdrawal(
+            db, clan_id=1, user_id=1, amount="40.00", currency="GBP"
+        )
+        db.commit()
+        approved = approve_withdrawal(
+            db, clan_id=1, event_id=requested.id, approved_by_user_id=1
+        )
+        bank_event = BankEvent(
+            clan_id=1,
+            source_type="manual_api",
+            source_id="receipt-label-only",
+            bank_txn_id="MANUAL-PAYOUT-1",
+            direction="debit",
+            amount=Decimal("40.00"),
+            currency="GBP",
+            reference_raw="POOL-SEED-1",
+            reference_normalized="POOL-SEED-1",
+            description_raw="Manual receipt label",
+            match_key="manual-payout-match-1",
+            status="detected",
+            confidence=0,
+            canonical=False,
+            meta_json=json.dumps(
+                {
+                    "withdrawal_event_id": int(approved.id),
+                    "recipient_account_number": "12345678",
+                }
+            ),
+            hash="manual-payout-bank-event-hash-1",
+        )
+        db.add(bank_event)
+        db.commit()
+        db.refresh(bank_event)
+        with pytest.raises(ValueError, match="trusted bank event"):
+            record_withdrawal_paid(
+                db,
+                clan_id=1,
+                event_id=approved.id,
+                recorded_by_user_id=1,
+                bank_event_id=bank_event.id,
+                external_transaction_id="MANUAL-PAYOUT-1",
+                amount="40.00",
+                currency="GBP",
+                recipient_account_number="12345678",
+                evidence_source="provider_webhook",
+            )
+        assert approved.event_type == "withdrawal.approved"
+
+
+def test_bound_withdrawal_rejects_destination_edit_instead_of_redirecting():
+    _seed_verified_pool_destination()
+    with SessionLocal() as db:
+        requested = request_withdrawal(
+            db, clan_id=1, user_id=1, amount="40.00", currency="GBP"
+        )
+        db.commit()
+        snapshot = json.loads(requested.payout_destination_snapshot_json or "{}")
+        assert snapshot["account_number"] == "12345678"
+        destination = db.query(UserPayoutDestination).filter(UserPayoutDestination.user_id == 1).one()
+        destination.account_number = "87654321"
+        destination.verification_status = "bank_verified"
+        db.flush()
+        with pytest.raises(ValueError, match="payout destination changed"):
+            approve_withdrawal(
+                db, clan_id=1, event_id=requested.id, approved_by_user_id=1
+            )
+        assert requested.event_type == "withdrawal.requested"
 
 
 def test_cancelled_withdrawal_releases_reservation_once():

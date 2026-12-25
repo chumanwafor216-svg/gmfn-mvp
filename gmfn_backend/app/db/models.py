@@ -2895,6 +2895,9 @@ class PoolEvent(Base):
     disbursement_transaction_id: Mapped[Optional[str]] = mapped_column(
         String(128), nullable=True, index=True
     )
+    disbursement_bank_event_id: Mapped[Optional[int]] = mapped_column(
+        Integer, nullable=True, unique=True, index=True
+    )
     disbursement_evidence_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
 

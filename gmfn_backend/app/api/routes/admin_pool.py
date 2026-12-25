@@ -20,6 +20,7 @@ router = APIRouter(prefix="/admin/pool", tags=["admin"])
 
 
 class WithdrawalPaidIn(BaseModel):
+    bank_event_id: int = Field(..., gt=0)
     external_transaction_id: str = Field(..., min_length=3, max_length=128)
     amount: str = Field(..., min_length=1, max_length=40)
     currency: str = Field(..., min_length=3, max_length=8)
@@ -111,6 +112,7 @@ def admin_record_withdrawal_paid(
             clan_id=int(clan.id),
             event_id=int(event_id),
             recorded_by_user_id=int(current_user.id),
+            bank_event_id=int(payload.bank_event_id),
             external_transaction_id=payload.external_transaction_id,
             amount=payload.amount,
             currency=payload.currency,

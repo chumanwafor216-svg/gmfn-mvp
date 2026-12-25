@@ -45,6 +45,7 @@ class PoolEventOut(BaseModel):
     cancelled_at: datetime | None = None
     cancelled_by_user_id: int | None = None
     disbursement_transaction_id: str | None = None
+    disbursement_bank_event_id: int | None = None
 
     model_config = ConfigDict(
         from_attributes=True,
