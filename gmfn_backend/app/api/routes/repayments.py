@@ -10,7 +10,7 @@ from app.db.database import get_db
 from app.core.auth import get_current_user
 from app.db.models import User
 from app.schemas.repayments import RepaymentCreate, RepaymentOut, RepaymentsListResponse
-from app.services.repayments_service import create_repayment, list_repayments
+from app.services.repayments_service import list_repayments
 
 router = APIRouter(
     prefix="/loans/{loan_id}/repayments",
@@ -37,14 +37,13 @@ def post_repayment(
 ):
     amt = _parse_amount_decimal(payload.amount)
 
-    repayment, _loan = create_repayment(
-        db,
-        loan_id=int(loan_id),
-        payer_user_id=int(current_user.id),
-        amount=amt,
-        payment_reference=payload.payment_reference,
+    raise HTTPException(
+        status_code=409,
+        detail=(
+            "Repayments are applied only after trusted bank/provider reconciliation. "
+            "Create a repayment instruction instead."
+        ),
     )
-    return repayment
 
 
 @router.get("", response_model=RepaymentsListResponse)

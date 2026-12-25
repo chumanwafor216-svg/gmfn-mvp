@@ -40,7 +40,7 @@ from app.services.loans_service import (
     update_loan_guarantor_status,
 )
 from app.services.pool_service import compute_pool_balances
-from app.services.repayments_service import create_repayment, list_repayments
+from app.services.repayments_service import list_repayments
 from app.services.fees import calc_loan_financials
 from app.services.trust_events_services import log_trust_event
 from app.services.trust_score_service import loan_policy_for_band, trust_enforcement_enabled
@@ -319,6 +319,26 @@ def create_loan(
             detail="Purpose is required for a support request.",
         )
     purpose_note = f"Purpose={purpose}. " if purpose else ""
+
+    db.query(User).filter(User.id == _uid(current_user)).with_for_update().first()
+    existing_active_loan = (
+        db.query(Loan.id)
+        .filter(
+            Loan.clan_id == int(clan.id),
+            Loan.borrower_user_id == _uid(current_user),
+            Loan.status.in_(["pending", "incomplete", "approved", "disbursed", "active"]),
+        )
+        .order_by(Loan.id.desc())
+        .first()
+    )
+    if existing_active_loan:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "An active support request already exists for this member and community; "
+                "complete or cancel it before creating another request."
+            ),
+        )
 
     if trust_enforcement_enabled():
         band = getattr(current_user, "trust_band", None) or "C"
@@ -772,13 +792,13 @@ def repay_loan(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    repayment, _loan = create_repayment(
-        db=db,
-        loan_id=loan_id,
-        payer=current_user,
-        amount=Decimal(str(payload.amount)),
+    raise HTTPException(
+        status_code=409,
+        detail=(
+            "Repayments are applied only after trusted bank/provider reconciliation. "
+            "Create a repayment instruction instead."
+        ),
     )
-    return repayment
 
 
 @router.get("/{loan_id}/repayments", response_model=RepaymentsListResponse)

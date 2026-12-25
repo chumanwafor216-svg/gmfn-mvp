@@ -26,6 +26,7 @@ import {
   buildGsnSupportEvidencePackage,
   buildGsnSupportEvidenceShareText,
 } from "../lib/gsnSnapshotPaper";
+import { buildRepaymentScheduleState } from "../lib/repaymentSchedule";
 import {
   decideLoanGuarantor,
   getAccessToken,
@@ -1041,8 +1042,15 @@ export default function LoanSummaryPage() {
     const items = latestRepaymentMeta?.planned_installments;
     return Array.isArray(items) ? items : [];
   }, [latestRepaymentMeta]);
-  const nextRepaymentPlanItem =
-    latestRepaymentPlan.find((item) => n(item?.amount) > 0) || null;
+  const latestRepaymentScheduleState = useMemo(
+    () =>
+      buildRepaymentScheduleState(
+        latestRepaymentPlan,
+        latestRepaymentExpectedPayment?.paid_amount
+      ),
+    [latestRepaymentPlan, latestRepaymentExpectedPayment?.paid_amount]
+  );
+  const nextRepaymentPlanItem = latestRepaymentScheduleState.next;
   const latestRepaymentStatusLabel = latestRepaymentExpectedPayment
     ? firstTruthy(
         latestRepaymentExpectedPayment.payment_status_label,
@@ -2915,15 +2923,29 @@ Planning evidence for possible supporter outreach. These rows do not approve sup
                         <div style={helperText()}>Progress: {latestRepaymentProgress}</div>
                       ) : null}
                       {latestRepaymentPlan.length > 0 ? (
-                        <div style={helperText()}>
-                          Plan: {latestRepaymentPlan.length} step
-                          {latestRepaymentPlan.length === 1 ? "" : "s"}
-                          {nextRepaymentPlanItem
-                            ? `, next ${fmtMoney(
-                                nextRepaymentPlanItem.amount,
+                        <div style={{ display: "grid", gap: 6 }}>
+                          <div style={helperText()}>
+                            Plan: {latestRepaymentPlan.length} step
+                            {latestRepaymentPlan.length === 1 ? "" : "s"}
+                            {nextRepaymentPlanItem
+                              ? `, next ${fmtMoney(
+                                  nextRepaymentPlanItem.remainingAmount,
+                                  safeStr(latestRepaymentExpectedPayment.currency || currency)
+                                )} due ${safeDateTime(nextRepaymentPlanItem.dueAt)}`
+                              : ", complete"}
+                          </div>
+                          <div style={helperText()}>
+                            Paid instalments: {latestRepaymentScheduleState.paidCount}/
+                            {latestRepaymentScheduleState.rows.length}; Arrears: {latestRepaymentScheduleState.arrearsCount}
+                          </div>
+                          {latestRepaymentScheduleState.rows.map((row) => (
+                            <div key={`${row.number}-${row.dueAt}`} style={helperText()}>
+                              Instalment {row.number}: {row.status} — {fmtMoney(
+                                row.remainingAmount,
                                 safeStr(latestRepaymentExpectedPayment.currency || currency)
-                              )} due ${safeDateTime(nextRepaymentPlanItem.due_at)}`
-                            : ""}
+                              )} left; due {safeDateTime(row.dueAt)}
+                            </div>
+                          ))}
                         </div>
                       ) : null}
                       <div style={helperText()}>

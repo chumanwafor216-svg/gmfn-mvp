@@ -495,3 +495,43 @@ def test_repayment_expected_payment_serializers_expose_schedule_metadata():
         assert out["meta"]["repayment_cadence"] == "weekly"
         assert len(out["meta"]["planned_installments"]) == 2
         assert out["meta_json"]["loan_id"] == 5
+
+
+def test_duplicate_active_loan_request_is_rejected_without_second_reservation(
+    client,
+    override_current_user_user,
+    override_clan_ctx_member,
+    seed_clan_member_membership,
+):
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO pool_events
+                    (clan_id, user_id, event_type, amount, currency, reference)
+                VALUES
+                    (1, 1, 'deposit.confirmed', 500, 'NGN', 'POOL-DUPLICATE-1')
+                """
+            )
+        )
+
+    payload = {
+        "clan_id": 1,
+        "amount": "400",
+        "currency": "NGN",
+        "purpose": "Duplicate guard",
+        "duration_days": 30,
+        "repayment_cadence": "weekly",
+    }
+    first = client.post("/loans", json=payload)
+    assert first.status_code == 201, first.text
+
+    second = client.post("/loans", json=payload)
+    assert second.status_code == 409, second.text
+    assert "active support request already exists" in second.text
+
+    with engine.begin() as conn:
+        loan_count = conn.execute(
+            text("SELECT COUNT(*) FROM loans WHERE borrower_user_id = 1 AND clan_id = 1")
+        ).scalar_one()
+    assert int(loan_count) == 1

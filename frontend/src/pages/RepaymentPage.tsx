@@ -28,6 +28,7 @@ import {
 } from "../lib/api";
 import { resolveCtaTarget, type CtaIntent } from "../lib/ctaTargets";
 import { buildGsnPaymentInstructionPackage } from "../lib/gsnSnapshotPaper";
+import { buildRepaymentScheduleState } from "../lib/repaymentSchedule";
 
 type NoticeTone = "success" | "error";
 type RepaymentMode = "full" | "part";
@@ -586,12 +587,20 @@ export default function RepaymentPage() {
     const items = currentExpectedPaymentMeta?.planned_installments;
     return Array.isArray(items) ? items : [];
   }, [currentExpectedPaymentMeta]);
-  const nextPlannedInstallment = plannedInstallments.find((item) => n(item?.amount) > 0) || null;
+  const repaymentScheduleState = useMemo(
+    () =>
+      buildRepaymentScheduleState(
+        plannedInstallments,
+        currentExpectedPayment?.paid_amount
+      ),
+    [plannedInstallments, currentExpectedPayment?.paid_amount]
+  );
+  const nextPlannedInstallment = repaymentScheduleState.next;
   const repaymentPlanTruth =
     plannedInstallments.length > 0
       ? `GSN has recorded ${plannedInstallments.length} planned repayment step${
           plannedInstallments.length === 1 ? "" : "s"
-        } for this support item. Use the exact repayment reference so every payment can be matched.`
+        }; ${repaymentScheduleState.paidCount} paid and ${repaymentScheduleState.arrearsCount} in arrears. The next amount reflects trusted payments already applied.`
       : "Part payment is supported here. GSN keeps the remaining balance visible until finance confirms the payments.";
 
   const currentExpectedPaymentStatusLabel = currentExpectedPayment
@@ -1981,15 +1990,29 @@ export default function RepaymentPage() {
                           Still left: {fmtMoney(currentExpectedPayment.remaining_amount, safeStr(currentExpectedPayment.currency || currency))}
                         </div>
                         {plannedInstallments.length > 0 ? (
-                          <div style={helperText()}>
-                            Plan: {plannedInstallments.length} step
-                            {plannedInstallments.length === 1 ? "" : "s"}
-                            {nextPlannedInstallment
-                              ? `, next ${fmtMoney(
-                                  nextPlannedInstallment.amount,
+                          <div style={{ display: "grid", gap: 6 }}>
+                            <div style={helperText()}>
+                              Plan: {plannedInstallments.length} step
+                              {plannedInstallments.length === 1 ? "" : "s"}
+                              {nextPlannedInstallment
+                                ? `, next ${fmtMoney(
+                                    nextPlannedInstallment.remainingAmount,
+                                    safeStr(currentExpectedPayment.currency || currency)
+                                  )} due ${safeDateTime(nextPlannedInstallment.dueAt)}`
+                                : ", complete"}
+                            </div>
+                            <div style={helperText()}>
+                              Paid instalments: {repaymentScheduleState.paidCount}/
+                              {repaymentScheduleState.rows.length}; Arrears: {repaymentScheduleState.arrearsCount}
+                            </div>
+                            {repaymentScheduleState.rows.map((row) => (
+                              <div key={`${row.number}-${row.dueAt}`} style={helperText()}>
+                                Instalment {row.number}: {row.status} — {fmtMoney(
+                                  row.remainingAmount,
                                   safeStr(currentExpectedPayment.currency || currency)
-                                )} due ${safeDateTime(nextPlannedInstallment.due_at)}`
-                              : ""}
+                                )} left; due {safeDateTime(row.dueAt)}
+                              </div>
+                            ))}
                           </div>
                         ) : null}
                         <div style={helperText()}>
