@@ -38,8 +38,8 @@ def get_community_pay_in_account(
 
 
 def community_pay_in_to_settlement(row: CommunityPayInAccount) -> Dict[str, Any]:
-    fallback = get_settlement_config()
-    country = _clean(row.country).upper() or _clean(fallback.get("country")).upper()
+    country = _clean(row.country).upper() or "NG"
+    fallback = get_settlement_config(country)
     currency = _clean(row.currency).upper() or "NGN"
 
     return {

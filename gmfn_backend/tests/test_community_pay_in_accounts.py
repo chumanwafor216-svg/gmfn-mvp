@@ -134,6 +134,47 @@ def test_pool_instruction_uses_saved_community_pay_in_account(
     assert body["settlement"]["account_name"] == "Aberdeen Community Pool"
     assert body["settlement"]["account_number"] == "52785706"
     assert body["settlement"]["configured"] is True
+    assert body["settlement"]["region_code"] == "uk"
+    assert body["settlement"]["payment_networks"] == ["UK sort code", "account number"]
+
+
+def test_pool_instruction_blocks_missing_community_account(
+    client,
+    seed_clan_member_membership,
+    override_current_user_user,
+):
+    res = client.post(
+        "/payment-instructions/pool",
+        json={
+            "clan_id": 1,
+            "amount": "20.00",
+            "currency": "NGN",
+            "contribution_reason": "Must not create without account",
+        },
+    )
+    assert res.status_code == 409
+    assert res.json()["detail"]["code"] == "community_pay_in_account_missing"
+
+
+def test_pool_instruction_blocks_currency_mismatch(
+    client,
+    seed_clan_admin_membership,
+    override_current_user,
+):
+    save_res = client.put("/community-pay-in-accounts/1", json=_payload())
+    assert save_res.status_code == 200
+
+    res = client.post(
+        "/payment-instructions/pool",
+        json={
+            "clan_id": 1,
+            "amount": "20.00",
+            "currency": "NGN",
+            "contribution_reason": "Wrong market currency",
+        },
+    )
+    assert res.status_code == 409
+    assert res.json()["detail"]["code"] == "community_pay_in_account_currency_mismatch"
 
 
 def test_pool_instruction_respects_disabled_community_domain_payments_policy(
@@ -279,6 +320,8 @@ def test_pool_payment_proof_upload_attaches_to_expected_payment(
 ):
     shutil.rmtree(TEST_UPLOAD_ROOT, ignore_errors=True)
     monkeypatch.setenv("GMFN_UPLOADS_DIR", str(TEST_UPLOAD_ROOT))
+    save_res = client.put("/community-pay-in-accounts/1", json=_payload())
+    assert save_res.status_code == 200
 
     res = client.post(
         "/payment-instructions/pool",
@@ -337,6 +380,8 @@ def test_pool_payment_proof_rejects_wrong_reference(
 ):
     shutil.rmtree(TEST_UPLOAD_ROOT, ignore_errors=True)
     monkeypatch.setenv("GMFN_UPLOADS_DIR", str(TEST_UPLOAD_ROOT))
+    save_res = client.put("/community-pay-in-accounts/1", json=_payload())
+    assert save_res.status_code == 200
 
     res = client.post(
         "/payment-instructions/pool",

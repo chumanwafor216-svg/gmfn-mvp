@@ -347,7 +347,7 @@ function normalizeGmfnId(value: unknown): string {
   const raw = String(value ?? "").trim().toUpperCase();
   if (!raw) return "";
   const gmfn = raw.replace(/^GSN-/, "GMFN-");
-  return /^GMFN-[A-Z]-[A-Z0-9-]+$/.test(gmfn) ? gmfn : "";
+  return /^GMFN-[A-Z0-9]+(?:-[A-Z0-9]+)+$/.test(gmfn) ? gmfn : "";
 }
 
 export function getStoredGmfnId(): string | null {

@@ -100,7 +100,7 @@ function firstTruthy(...values: unknown[]): string {
 
 function normalizeMoneyInMemberGmfnId(value: unknown): string {
   const raw = safeStr(value).toUpperCase().replace(/^GSN-/, "GMFN-");
-  if (!/^GMFN-[A-Z]-[A-Z0-9-]+$/.test(raw)) return "";
+  if (!/^GMFN-[A-Z0-9]+(?:-[A-Z0-9]+)+$/.test(raw)) return "";
   return raw.startsWith("GMFN-C-") ? "" : raw;
 }
 

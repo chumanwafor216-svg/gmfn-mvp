@@ -546,10 +546,44 @@ def create_pool_instruction(
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
     _require_new_payment_operations()
+    _require_clan_member(
+        db,
+        clan_id=int(payload.clan_id),
+        current_user=current_user,
+    )
     require_domain_payments_contributions_enabled(
         db,
         clan_id=int(payload.clan_id),
     )
+    settlement = get_community_pay_in_settlement(db, clan_id=int(payload.clan_id))
+    if not settlement.get("configured"):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "community_pay_in_account_missing",
+                "message": (
+                    "This community has no configured receiving account. "
+                    "Payment instructions are blocked until its official account is saved."
+                ),
+            },
+        )
+
+    requested_currency = str(payload.currency or "").strip().upper()
+    settlement_currency = str(settlement.get("currency") or "").strip().upper()
+    if settlement_currency and requested_currency != settlement_currency:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "community_pay_in_account_currency_mismatch",
+                "message": (
+                    f"This community receiving account accepts {settlement_currency}; "
+                    f"select {settlement_currency} before creating a payment instruction."
+                ),
+                "account_currency": settlement_currency,
+                "requested_currency": requested_currency,
+            },
+        )
+
     out = create_pool_deposit_instruction(
         db,
         clan_id=int(payload.clan_id),
@@ -558,7 +592,7 @@ def create_pool_instruction(
         currency=payload.currency,
         contribution_reason=payload.contribution_reason,
     )
-    out["settlement"] = get_community_pay_in_settlement(db, clan_id=int(payload.clan_id))
+    out["settlement"] = settlement
     out["instruction_type"] = "pool_deposit"
     return out
 

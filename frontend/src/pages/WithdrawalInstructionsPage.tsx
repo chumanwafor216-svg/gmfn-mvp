@@ -80,7 +80,7 @@ function firstTruthy(...values: unknown[]): string {
 
 function normalizeMemberGmfnId(value: unknown): string {
   const raw = safeStr(value).toUpperCase().replace(/^GSN-/, "GMFN-");
-  if (!/^GMFN-[A-Z]-[A-Z0-9-]+$/.test(raw)) return "";
+  if (!/^GMFN-[A-Z0-9]+(?:-[A-Z0-9]+)+$/.test(raw)) return "";
   return raw.startsWith("GMFN-C-") ? "" : raw;
 }
 
@@ -713,6 +713,11 @@ export default function WithdrawalInstructionsPage() {
   );
   const selectedClanId =
     routeClanId || Number(api.getSelectedClanId() || 0);
+  const routeCurrency = useMemo(() => {
+    const value = new URLSearchParams(location.search).get("currency");
+    return safeStr(value).toUpperCase();
+  }, [location.search]);
+  const selectedCurrency = routeCurrency || "NGN";
   const routes = useMemo(
     () => ({
       dashboard: routeTarget("dashboard", selectedClanId, "money-out.nav.dashboard"),
@@ -836,12 +841,13 @@ export default function WithdrawalInstructionsPage() {
   useEffect(() => {
     withdrawalActionContextRef.current = [
       `community:${selectedClanId || "none"}`,
+      `currency:${selectedCurrency}`,
       `gmfn:${currentGmfnId || "none"}`,
     ].join("|");
-  }, [selectedClanId, currentGmfnId]);
+  }, [selectedClanId, selectedCurrency, currentGmfnId]);
 
   const loadPage = useCallback(async (showLoading = true) => {
-    const contextKey = `community:${selectedClanId || "none"}`;
+    const contextKey = `community:${selectedClanId || "none"}:currency:${selectedCurrency}`;
     const loadSeq = withdrawalLoadSeqRef.current + 1;
     withdrawalLoadSeqRef.current = loadSeq;
     withdrawalLoadContextRef.current = contextKey;
@@ -892,7 +898,7 @@ export default function WithdrawalInstructionsPage() {
         const surface = await getCommunityMoneySurface(
           selectedClanId,
           resolvedGmfnId,
-          "NGN"
+          selectedCurrency
         ).catch(() => null);
 
         if (!isCurrentWithdrawalLoad()) return;
@@ -921,11 +927,11 @@ export default function WithdrawalInstructionsPage() {
     } finally {
       if (showLoading && isCurrentWithdrawalLoad()) setLoading(false);
     }
-  }, [selectedClanId]);
+  }, [selectedClanId, selectedCurrency]);
 
   useEffect(() => {
     void loadPage();
-  }, [loadPage, selectedClanId]);
+  }, [loadPage, selectedClanId, selectedCurrency]);
 
   const memberName = useMemo(() => {
     return (
