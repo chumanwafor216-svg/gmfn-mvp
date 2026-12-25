@@ -36,6 +36,14 @@ requireText(component, "Your bank/provider must report the transfer to GSN", "Th
 requireText(component, "data-legacy-member-credits=\"true\"", "The old member-credit entitlement must remain visible separately.");
 requireText(component, "not migrated, duplicated or consumed by bank-acquired PC", "The two credit ledgers must remain separate.");
 requireText(component, "getMyMemberCredits(20)", "Profile must continue reading the legacy member-credit account and history.");
+requireText(component, "market_balances", "The Profile balance must use the selected market bucket.");
+requireText(component, "selectedMarketBalance", "A missing selected market bucket must render as zero rather than the combined account balance.");
+requireText(component, "setInterval(() =>", "Pending bank acquisitions must refresh automatically while the disclosure is open.");
+requireText(component, "data-pipeline-credit-auto-refresh", "The pending/complete polling state must be explicit and auditable.");
+requireText(component, "instruction ? instruction.settlement : settlement", "Reopened instructions must use only their saved settlement snapshot.");
+requireText(component, "current account configuration is not being substituted", "Missing saved settlement details must fail closed.");
+requireText(component, "Confirmed purchase receipt", "An awarded acquisition must replace payment instructions with a receipt.");
+requireText(component, "Start another purchase", "A new purchase must be an explicit action with a fresh idempotency key.");
 requireText(api, 'httpJson("/pipeline-credits/acquisitions/customer"', "The frontend must use the existing customer acquisition endpoint.");
 requireText(api, "/pipeline-credits/acquisitions/customer${buildQuery({ limit })}", "The frontend must reload persisted customer instructions.");
 requireText(api, "country?: string", "Regional settlement lookup must not use a global account fallback.");
@@ -43,6 +51,7 @@ requireText(acquisition, "settlement_binding_required", "The existing acquisitio
 requireText(acquisition, "reference_max_length", "The existing acquisition engine must expose the bank-compatible reference boundary.");
 rejectText(component, "pack_version_id: 1", "The frontend must not hardcode a pack identifier.");
 rejectText(component, "setStatus(\"awarded\")", "The client must never claim that bank confirmation awarded credits.");
+rejectText(component, "field(balance.account.balance)", "The selected market view must not expose the combined account total as spendable.");
 
 if (findings.length) {
   console.error(JSON.stringify(findings, null, 2));

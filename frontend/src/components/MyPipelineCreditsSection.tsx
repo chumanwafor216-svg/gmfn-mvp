@@ -71,6 +71,21 @@ function stateLabel(value: string): string {
   return labels[value] || value.replace(/_/g, " ");
 }
 
+function marketForCountry(country: string): string {
+  return String(country).toUpperCase() === "GB" ? "gb-pilot" : "ng-pilot";
+}
+
+function isExpired(acquisition: PipelineCreditCustomerAcquisition): boolean {
+  if (String(acquisition.payment_status || "").toLowerCase() === "expired") return true;
+  if (String(acquisition.customer_state || "").toLowerCase() !== "waiting_for_payment" || !acquisition.due_at) return false;
+  const dueAt = new Date(acquisition.due_at).getTime();
+  return Number.isFinite(dueAt) && dueAt <= Date.now();
+}
+
+function customerStateLabel(acquisition: PipelineCreditCustomerAcquisition): string {
+  return isExpired(acquisition) ? "Expired — do not transfer" : stateLabel(acquisition.customer_state);
+}
+
 function field(value: unknown): string {
   return String(value ?? "").trim();
 }
@@ -115,7 +130,12 @@ export default function MyPipelineCreditsSection({ isCompact, selectedCommunityI
     if (nextAcquisitions.status === "fulfilled") {
       const rows = (nextAcquisitions.value as { acquisitions?: PipelineCreditCustomerAcquisition[] }).acquisitions || [];
       setAcquisitions(rows);
-      if (!instruction && rows[0] && ["waiting_for_payment", "payment_received_award_pending", "payment_received_review_required"].includes(rows[0].customer_state)) setInstruction(rows[0]);
+      setInstruction((current) => {
+        const active = current
+          ? rows.find((row) => row.id === current.id)
+          : rows.find((row) => ["waiting_for_payment", "payment_received_award_pending", "payment_received_review_required"].includes(row.customer_state));
+        return active || current;
+      });
     } else failures.push(nextAcquisitions.reason);
     if (nextSettlement.status === "fulfilled") setSettlement(nextSettlement.value as Settlement);
     else failures.push(nextSettlement.reason);
@@ -127,7 +147,15 @@ export default function MyPipelineCreditsSection({ isCompact, selectedCommunityI
     setLoadError(failures.length ? safeError(failures[0]) : "");
     setLoading(false);
     setRefreshing(false);
-  }, [country, instruction]);
+  }, [country]);
+
+  useEffect(() => {
+    if (!open || !instruction || instruction.customer_state === "credit_awarded" || isExpired(instruction)) return undefined;
+    const interval = window.setInterval(() => {
+      void refresh(true);
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, [open, instruction, refresh]);
 
   useEffect(() => { void refresh(true); }, [refresh]);
 
@@ -137,7 +165,10 @@ export default function MyPipelineCreditsSection({ isCompact, selectedCommunityI
     String(pack.currency).toUpperCase() === (country === "GB" ? "GBP" : "NGN")
   ), [catalogue, country]);
   const selectedPack = packs.find((pack) => pack.id === selectedPackId) || packs[0] || null;
-  const balanceText = loading ? "Loading balance" : balance?.account ? `${field(balance.account.balance)} PC` : "0.00 PC";
+  const selectedMarket = String(selectedPack?.profile_code || marketForCountry(country)).trim().toLowerCase();
+  const selectedMarketBalance = balance?.account?.market_balances?.[selectedMarket] || "0.00";
+  const globalBalance = balance?.account?.market_balances?.global || "0.00";
+  const balanceText = loading ? "Loading balance" : `${selectedMarketBalance} PC`;
 
   useEffect(() => {
     if (!packs.some((pack) => pack.id === selectedPackId)) setSelectedPackId(packs[0]?.id || null);
@@ -148,6 +179,7 @@ export default function MyPipelineCreditsSection({ isCompact, selectedCommunityI
     setInstruction(null);
     setSettlement(null);
     setActionError("");
+    attemptRef.current = "";
   }
 
   async function createInstruction() {
@@ -190,18 +222,24 @@ export default function MyPipelineCreditsSection({ isCompact, selectedCommunityI
     setActionError("");
   }
 
-  const shownSettlement = (instruction?.settlement || settlement) as Settlement | null;
+  const shownSettlement = (instruction ? instruction.settlement : settlement) as Settlement | null;
+  const savedSettlementUnavailable = Boolean(
+    instruction && (!shownSettlement || shownSettlement.configured === false || !field(shownSettlement.account_number))
+  );
+  const instructionExpired = Boolean(instruction && isExpired(instruction));
+  const instructionAwarded = instruction?.customer_state === "credit_awarded";
   return (
     <details data-my-pipeline-credits="true" open={open} onToggle={(event) => setOpen(event.currentTarget.open)} style={shellStyle}>
-      <StableDisclosureSummary debugId="my-gsn.pipeline-credits.toggle" stableHeight={58} aria-label={`My Pipeline Credits, ${balanceText}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: isCompact ? "10px 12px" : "12px 16px", color: "#07172C", background: "rgba(255,255,255,0.92)", fontWeight: 1000 }}>
+      <StableDisclosureSummary debugId="my-gsn.pipeline-credits.toggle" stableHeight={58} aria-label={`My Pipeline Credits, ${selectedMarket} balance ${balanceText}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: isCompact ? "10px 12px" : "12px 16px", color: "#07172C", background: "rgba(255,255,255,0.92)", fontWeight: 1000 }}>
         <span style={{ display: "grid", gap: 3, minWidth: 0 }}><span style={{ fontSize: isCompact ? 14 : 16 }}>My Pipeline Credits</span><span style={{ color: "#526174", fontSize: 12, fontWeight: 850 }}>{balanceText}</span></span>
         <span aria-hidden="true" style={{ color: "#A06D08", fontSize: 20 }}>{open ? "−" : "+"}</span>
       </StableDisclosureSummary>
       <div style={{ padding: isCompact ? "0 12px 12px" : "0 16px 16px", display: "grid", gap: 12 }}>
         <div style={{ ...cardStyle, background: "linear-gradient(180deg, #071C31 0%, #082846 100%)", color: "#FFFFFF" }}>
-          <div style={{ color: "#D8C17A", fontSize: 10.5, fontWeight: 1000, textTransform: "uppercase" }}>Spendable Pipeline Credit balance</div>
+          <div style={{ color: "#D8C17A", fontSize: 10.5, fontWeight: 1000, textTransform: "uppercase" }}>Spendable {selectedMarket} Pipeline Credit balance</div>
           <div style={{ marginTop: 5, fontSize: 25, fontWeight: 1000 }}>{balanceText}</div>
-          <div style={{ marginTop: 6, color: "#DCEBFA", fontSize: 12.5, lineHeight: 1.4, fontWeight: 750 }}>Bank-acquired PC is awarded only after trusted reconciliation and is the balance used by eligible Pipeline Credit services. Stripe member credits remain a separate entitlement.</div>
+          <div style={{ marginTop: 6, color: "#DCEBFA", fontSize: 12.5, lineHeight: 1.4, fontWeight: 750 }}>Only the selected market bucket is spendable here. A missing market bucket is zero; global and legacy entitlements are not silently combined with this balance.</div>
+          {balance?.account ? <div style={{ marginTop: 6, color: "#DCEBFA", fontSize: 12, lineHeight: 1.4, fontWeight: 750 }}>Global bucket: {globalBalance} PC · separate from {selectedMarket}</div> : null}
         </div>
         {loadError ? <div role="status" style={{ ...cardStyle, color: "#8A4B08", background: "#FFF8E7", ...helperStyle }}>{loadError}</div> : null}
         {actionError ? <div role="alert" style={{ ...cardStyle, color: "#991B1B", background: "#FEF2F2", ...helperStyle }}>{actionError}</div> : null}
@@ -210,13 +248,13 @@ export default function MyPipelineCreditsSection({ isCompact, selectedCommunityI
           <p style={{ margin: "7px 0 0", ...helperStyle }}>Choose the approved regional pack. Use the exact receiving account, amount and short reference; no receipt upload or manual confirmation can award PC.</p>
           <div style={{ marginTop: 10, display: "grid", gap: 9 }}>
             <label style={{ display: "grid", gap: 5, color: "#07172C", fontSize: 12.5, fontWeight: 900 }}>Receiving market<select aria-label="Pipeline Credit receiving market" value={country} onChange={(event) => void chooseCountry(event.target.value)} style={{ minHeight: 44, borderRadius: 12, border: "1px solid rgba(15,23,42,0.16)", padding: "8px 10px", background: "#FFFFFF", color: "#07172C", fontWeight: 850 }}><option value="GB">United Kingdom (GBP)</option><option value="NG">Nigeria (NGN)</option></select></label>
-            {packs.length ? <label style={{ display: "grid", gap: 5, color: "#07172C", fontSize: 12.5, fontWeight: 900 }}>Approved regional pack<select aria-label="Approved regional Pipeline Credit pack" value={selectedPack?.id || ""} onChange={(event) => { setSelectedPackId(Number(event.target.value)); setInstruction(null); }} style={{ minHeight: 44, borderRadius: 12, border: "1px solid rgba(15,23,42,0.16)", padding: "8px 10px", background: "#FFFFFF", color: "#07172C", fontWeight: 850 }}>{packs.map((pack) => <option key={pack.id} value={pack.id}>{pack.profile_label} · {pack.credit_quantity} PC · {formatAmount(pack.cash_amount, pack.currency)}</option>)}</select></label> : <div style={{ ...helperStyle, color: "#8A4B08" }}>No approved {country === "GB" ? "GBP" : "NGN"} pack is available for this market.</div>}
+            {packs.length ? <label style={{ display: "grid", gap: 5, color: "#07172C", fontSize: 12.5, fontWeight: 900 }}>Approved regional pack<select aria-label="Approved regional Pipeline Credit pack" value={selectedPack?.id || ""} onChange={(event) => { setSelectedPackId(Number(event.target.value)); setInstruction(null); setSettlement(null); setActionError(""); attemptRef.current = ""; }} style={{ minHeight: 44, borderRadius: 12, border: "1px solid rgba(15,23,42,0.16)", padding: "8px 10px", background: "#FFFFFF", color: "#07172C", fontWeight: 850 }}>{packs.map((pack) => <option key={pack.id} value={pack.id}>{pack.profile_label} · {pack.credit_quantity} PC · {formatAmount(pack.cash_amount, pack.currency)}</option>)}</select></label> : <div style={{ ...helperStyle, color: "#8A4B08" }}>No approved {country === "GB" ? "GBP" : "NGN"} pack is available for this market.</div>}
             {selectedPack ? <div style={{ ...helperStyle, background: "#FFFFFF", borderRadius: 12, padding: 10 }}>Exact amount: <strong>{formatAmount(selectedPack.cash_amount, selectedPack.currency)}</strong> for <strong>{selectedPack.credit_quantity} PC</strong>. This version is not currency-converted.</div> : null}
             {!instruction ? <PrimaryButton type="button" fullWidth busy={busy} busyLabel="Preparing bank instructions…" disabled={!selectedPack || !catalogue?.acquisition_instruction_connected} debugId="my-gsn.pipeline-credits.bank-instructions" onClick={() => void createInstruction()}>Show bank instructions</PrimaryButton> : null}
           </div>
         </section>
-        {instruction ? <section aria-labelledby="pipeline-credit-bank-instruction-heading" data-pipeline-credit-bank-instruction="true" style={cardStyle}><div id="pipeline-credit-bank-instruction-heading" style={labelStyle}>Pending bank instruction</div><div style={{ marginTop: 8, color: "#07172C", fontSize: 14, fontWeight: 1000 }}>{stateLabel(instruction.customer_state)}</div><div style={{ marginTop: 6, ...helperStyle }}>Transfer exactly <strong>{formatAmount(instruction.cash_amount, instruction.currency)}</strong> to the {field(shownSettlement?.["bank_name"]) || "regional receiving account"} account below.</div><div style={{ marginTop: 9, display: "grid", gap: 6, ...helperStyle }}><div><strong>Beneficiary:</strong> {field(shownSettlement?.["account_name"]) || "Not available"}</div><div><strong>Account:</strong> {field(shownSettlement?.["account_number"]) || "Not available"}</div>{shownSettlement?.["sort_code"] ? <div><strong>Sort code:</strong> {field(shownSettlement["sort_code"])}</div> : null}{shownSettlement?.["bank_code"] ? <div><strong>Bank code:</strong> {field(shownSettlement["bank_code"])}</div> : null}<div><strong>Currency:</strong> {instruction.currency}</div><div><strong>Reference:</strong> <span style={{ color: "#07172C", fontWeight: 1000 }}>{instruction.reference || "Not available"}</span> <SecondaryButton type="button" onClick={() => void copyReference(instruction.reference)} style={{ marginLeft: 6, minHeight: 32, padding: "4px 8px", fontSize: 11 }}>{copied ? "Copied" : "Copy"}</SecondaryButton></div><div><strong>Valid until:</strong> {formatWhen(instruction.due_at)}</div></div><div style={{ marginTop: 9, ...helperStyle }}>Your bank/provider must report the transfer to GSN. The app never treats a screenshot, manual entry or Stripe Checkout success as bank confirmation.</div></section> : null}
-        <section aria-labelledby="pipeline-credit-activity-heading" style={cardStyle}><div id="pipeline-credit-activity-heading" style={labelStyle}>Bank acquisition receipt</div>{acquisitions.length ? <div style={{ marginTop: 9, display: "grid", gap: 8 }}>{acquisitions.slice(0, 5).map((row) => <div key={row.id} style={{ ...cardStyle, background: "#FFFFFF" }}><div style={{ color: "#07172C", fontSize: 13, fontWeight: 1000 }}>{stateLabel(row.customer_state)}</div><div style={{ marginTop: 4, ...helperStyle }}>{row.credit_quantity} PC · {formatAmount(row.cash_amount, row.currency)} · Reference {row.reference || "Unavailable"}</div>{row.customer_state !== "credit_awarded" ? <SecondaryButton type="button" onClick={() => showInstruction(row)} style={{ marginTop: 8, minHeight: 40, fontSize: 12 }}>Reopen instructions</SecondaryButton> : null}</div>)}</div> : <p style={{ margin: "7px 0 0", ...helperStyle }}>No bank acquisition orders are recorded yet.</p>}</section>
+        {instruction ? <section aria-labelledby="pipeline-credit-bank-instruction-heading" data-pipeline-credit-bank-instruction="true" data-pipeline-credit-auto-refresh={!instructionAwarded && !instructionExpired ? "5000" : "stopped"} style={cardStyle}><div id="pipeline-credit-bank-instruction-heading" style={labelStyle}>{instructionAwarded ? "Confirmed purchase receipt" : instructionExpired ? "Expired bank instruction" : "Pending bank instruction"}</div><div style={{ marginTop: 8, color: "#07172C", fontSize: 14, fontWeight: 1000 }}>{customerStateLabel(instruction)}</div>{instructionAwarded ? <><div style={{ marginTop: 6, ...helperStyle }}>Trusted reconciliation confirmed this purchase. Do not transfer again for this receipt.</div><div style={{ marginTop: 9, display: "grid", gap: 6, ...helperStyle }}><div><strong>Purchased:</strong> {instruction.credit_quantity} PC</div><div><strong>Paid:</strong> {formatAmount(instruction.cash_amount, instruction.currency)}</div><div><strong>Reference:</strong> {instruction.reference || "Unavailable"}</div><div><strong>Market:</strong> {instruction.credit_market}</div></div><SecondaryButton type="button" onClick={() => { setInstruction(null); setSettlement(null); setActionError(""); attemptRef.current = ""; }} style={{ marginTop: 10, minHeight: 40 }}>Start another purchase</SecondaryButton></> : instructionExpired ? <><div style={{ marginTop: 6, ...helperStyle }}>This instruction is no longer payable. Do not transfer money using this reference. Start a new purchase to receive a fresh instruction.</div><div style={{ marginTop: 9, ...helperStyle }}>Saved receiving-account snapshot: {savedSettlementUnavailable ? "unavailable; no current account was substituted" : `${field(shownSettlement?.account_name) || "account"} · ${field(shownSettlement?.account_number)}`}</div><SecondaryButton type="button" onClick={() => { setInstruction(null); setSettlement(null); setActionError(""); attemptRef.current = ""; }} style={{ marginTop: 10, minHeight: 40 }}>Start a new purchase</SecondaryButton></> : <>{savedSettlementUnavailable ? <div style={{ marginTop: 6, ...helperStyle, color: "#991B1B" }}>The saved receiving-account snapshot is unavailable. Do not transfer money; current account configuration is not being substituted.</div> : <><div style={{ marginTop: 6, ...helperStyle }}>Transfer exactly <strong>{formatAmount(instruction.cash_amount, instruction.currency)}</strong> to the {field(shownSettlement?.["bank_name"]) || "regional receiving account"} account below.</div><div style={{ marginTop: 9, display: "grid", gap: 6, ...helperStyle }}><div><strong>Beneficiary:</strong> {field(shownSettlement?.["account_name"])}</div><div><strong>Account:</strong> {field(shownSettlement?.["account_number"])}</div>{shownSettlement?.["sort_code"] ? <div><strong>Sort code:</strong> {field(shownSettlement["sort_code"])}</div> : null}{shownSettlement?.["bank_code"] ? <div><strong>Bank code:</strong> {field(shownSettlement["bank_code"])}</div> : null}<div><strong>Currency:</strong> {instruction.currency}</div><div><strong>Reference:</strong> <span style={{ color: "#07172C", fontWeight: 1000 }}>{instruction.reference || "Not available"}</span> <SecondaryButton type="button" onClick={() => void copyReference(instruction.reference)} style={{ marginLeft: 6, minHeight: 32, padding: "4px 8px", fontSize: 11 }}>{copied ? "Copied" : "Copy"}</SecondaryButton></div><div><strong>Valid until:</strong> {formatWhen(instruction.due_at)}</div></div><div style={{ marginTop: 9, ...helperStyle }}>Your bank/provider must report the transfer to GSN. The app never treats a screenshot, manual entry or Stripe Checkout success as bank confirmation.</div></>}</>}</section> : null}
+        <section aria-labelledby="pipeline-credit-activity-heading" style={cardStyle}><div id="pipeline-credit-activity-heading" style={labelStyle}>Bank acquisition receipt</div>{acquisitions.length ? <div style={{ marginTop: 9, display: "grid", gap: 8 }}>{acquisitions.slice(0, 5).map((row) => <div key={row.id} style={{ ...cardStyle, background: "#FFFFFF" }}><div style={{ color: "#07172C", fontSize: 13, fontWeight: 1000 }}>{customerStateLabel(row)}</div><div style={{ marginTop: 4, ...helperStyle }}>{row.credit_quantity} PC · {formatAmount(row.cash_amount, row.currency)} · Reference {row.reference || "Unavailable"}</div>{row.customer_state !== "credit_awarded" && !isExpired(row) ? <SecondaryButton type="button" onClick={() => showInstruction(row)} style={{ marginTop: 8, minHeight: 40, fontSize: 12 }}>Reopen instructions</SecondaryButton> : null}</div>)}</div> : <p style={{ margin: "7px 0 0", ...helperStyle }}>No bank acquisition orders are recorded yet.</p>}</section>
         <section aria-labelledby="legacy-member-credit-heading" data-legacy-member-credits="true" style={cardStyle}>
           <div id="legacy-member-credit-heading" style={labelStyle}>Existing member credits (separate entitlement)</div>
           <p style={{ margin: "7px 0 0", ...helperStyle }}>These historical MemberServiceCreditAccount credits are not Pipeline Credits and are not migrated, duplicated or consumed by bank-acquired PC.</p>
