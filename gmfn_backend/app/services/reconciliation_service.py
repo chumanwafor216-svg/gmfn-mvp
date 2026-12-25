@@ -221,6 +221,104 @@ def _canonical_already_linked(be: BankEvent) -> bool:
     return bool(be.expected_payment_id) and (be.status or "").lower() in {"confirmed", "partial"}
 
 
+def _meta_object(value: Any) -> Dict[str, Any]:
+    if isinstance(value, dict):
+        return value
+    if not value:
+        return {}
+    try:
+        parsed = json.loads(value)
+    except (TypeError, ValueError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _destination_identity_from_event(be: BankEvent) -> Dict[str, str]:
+    meta = _meta_object(getattr(be, "meta_json", None))
+    nested = (
+        meta.get("destination")
+        or meta.get("receiving_account")
+        or meta.get("beneficiary")
+        or meta.get("recipient")
+    )
+    if not isinstance(nested, dict) and isinstance(meta.get("data"), dict):
+        data = meta["data"]
+        nested = (
+            data.get("destination")
+            or data.get("receiving_account")
+            or data.get("beneficiary")
+            or data.get("recipient")
+        )
+    source = nested if isinstance(nested, dict) else meta
+
+    def pick(*keys: str) -> str:
+        for key in keys:
+            value = source.get(key)
+            if value not in (None, ""):
+                return str(value).strip().replace(" ", "").upper()
+        return ""
+
+    return {
+        key: value
+        for key, value in {
+            "country": pick("country", "country_code", "destination_country", "receiving_country"),
+            "account_number": pick(
+                "account_number",
+                "destination_account_number",
+                "receiving_account_number",
+                "beneficiary_account_number",
+                "recipient_account_number",
+            ),
+            "sort_code": pick("sort_code", "destination_sort_code", "receiving_sort_code"),
+            "bank_code": pick("bank_code", "destination_bank_code", "receiving_bank_code"),
+            "iban": pick("iban", "destination_iban", "receiving_iban"),
+            "routing_number": pick("routing_number", "destination_routing_number", "receiving_routing_number"),
+        }.items()
+        if value
+    }
+
+
+def _settlement_destination_error(be: BankEvent, exp: ExpectedPayment) -> Optional[str]:
+    expected_meta = _meta_object(getattr(exp, "meta_json", None))
+    binding_required = bool(expected_meta.get("settlement_binding_required")) or str(
+        exp.expected_type or ""
+    ).lower() in {"contribution", "pipeline_credit_acquisition"}
+    if not binding_required:
+        return None
+
+    settlement = expected_meta.get("settlement_snapshot")
+    expected_identity = settlement.get("destination_identity") if isinstance(settlement, dict) else None
+    if not isinstance(expected_identity, dict) or not expected_identity:
+        return "settlement_binding_missing"
+
+    event_meta = _meta_object(getattr(be, "meta_json", None))
+    supplied_fingerprint = str(
+        event_meta.get("destination_fingerprint")
+        or event_meta.get("receiving_account_fingerprint")
+        or (
+            event_meta.get("data", {}).get("destination_fingerprint")
+            if isinstance(event_meta.get("data"), dict)
+            else ""
+        )
+        or ""
+    ).strip().lower()
+    expected_fingerprint = str(
+        settlement.get("destination_fingerprint") or ""
+    ).strip().lower()
+    if supplied_fingerprint and expected_fingerprint and supplied_fingerprint == expected_fingerprint:
+        return None
+
+    actual_identity = _destination_identity_from_event(be)
+    if not actual_identity:
+        return "receiving_account_missing"
+    if any(
+        str(actual_identity.get(key) or "").upper() != str(value).upper()
+        for key, value in expected_identity.items()
+    ):
+        return "receiving_account_mismatch"
+    return None
+
+
 def _ensure_expected_remaining_initialized(exp: ExpectedPayment) -> None:
     """
     Migration adds remaining_amount, but existing rows may have 0 until migration runs.
@@ -468,6 +566,28 @@ def reconcile_one_event(
             .with_for_update()
             .one()
         )
+
+    destination_error = _settlement_destination_error(be, exp)
+    if destination_error:
+        be.status = "mismatch_flagged"
+        be.status_reason = destination_error
+        be.confidence = 0
+        if not dry_run:
+            db.add(be)
+            db.commit()
+            db.refresh(be)
+        return be
+
+    bound_payment = bool(_meta_object(getattr(exp, "meta_json", None)).get("settlement_binding_required"))
+    if bound_payment and not bool(be.canonical):
+        be.status = "matched_unconfirmed"
+        be.status_reason = "trusted_bank_event_required"
+        be.confidence = 0
+        if not dry_run:
+            db.add(be)
+            db.commit()
+            db.refresh(be)
+        return be
 
     _ensure_expected_remaining_initialized(exp)
 

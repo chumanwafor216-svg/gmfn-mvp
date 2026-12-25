@@ -356,6 +356,7 @@ def create_pool_deposit_instruction(
     amount: Decimal,
     currency: str = "NGN",
     contribution_reason: Optional[str] = None,
+    settlement: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     amount = _d(amount)
     if amount <= Decimal("0.00"):
@@ -384,6 +385,20 @@ def create_pool_deposit_instruction(
     db.add(pool_event)
     db.flush()
 
+    expected_meta = {
+        "pool_event_id": int(pool_event.id),
+        "source": "payment_instruction.pool",
+        "reference": reference_display,
+        "contribution_reason": reason,
+        "settlement_binding_required": True,
+    }
+    if settlement:
+        expected_meta["settlement_snapshot"] = dict(settlement)
+        expected_meta["settlement_account_id"] = settlement.get("account_id")
+        expected_meta["settlement_destination_fingerprint"] = settlement.get(
+            "destination_fingerprint"
+        )
+
     exp = ensure_pool_deposit_expected_payment(
         db,
         clan_id=int(clan_id),
@@ -392,12 +407,7 @@ def create_pool_deposit_instruction(
         currency=ccy,
         reference_display=reference_display,
         due_at=None,
-        meta={
-            "pool_event_id": int(pool_event.id),
-            "source": "payment_instruction.pool",
-            "reference": reference_display,
-            "contribution_reason": reason,
-        },
+        meta=expected_meta,
         commit=True,
         refresh=True,
     )

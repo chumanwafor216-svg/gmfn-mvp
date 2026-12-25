@@ -6,7 +6,12 @@ from typing import Any, Dict, Optional
 from sqlalchemy.orm import Session
 
 from app.db.models import CommunityPayInAccount
-from app.services.settlement_config_service import COUNTRY_LABELS, get_settlement_config
+from app.services.settlement_config_service import (
+    COUNTRY_LABELS,
+    get_settlement_config,
+    settlement_destination_fingerprint,
+    settlement_destination_identity,
+)
 
 
 def _clean(value: object) -> str:
@@ -42,7 +47,8 @@ def community_pay_in_to_settlement(row: CommunityPayInAccount) -> Dict[str, Any]
     fallback = get_settlement_config(country)
     currency = _clean(row.currency).upper() or "NGN"
 
-    return {
+    settlement = {
+        "account_id": int(row.id),
         "rail_name": "Community bank transfer",
         "bank_name": row.bank_name,
         "account_name": row.account_name,
@@ -66,9 +72,13 @@ def community_pay_in_to_settlement(row: CommunityPayInAccount) -> Dict[str, Any]
         "payment_networks": fallback.get("payment_networks") or [],
         "missing_field_text": fallback.get("missing_field_text") or "",
         "support_note": "Use the generated reference exactly.",
-        "configured": True,
+        "configured": bool(row.account_name and row.bank_name and row.account_number),
+        "verified": str(row.status or "").strip().lower() in {"verified", "active"},
         "source": "community_pay_in_account",
     }
+    settlement["destination_identity"] = settlement_destination_identity(settlement)
+    settlement["destination_fingerprint"] = settlement_destination_fingerprint(settlement)
+    return settlement
 
 
 def community_pay_in_payload(row: CommunityPayInAccount) -> Dict[str, Any]:
@@ -90,7 +100,8 @@ def community_pay_in_payload(row: CommunityPayInAccount) -> Dict[str, Any]:
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
         "settlement": community_pay_in_to_settlement(row),
-        "configured": True,
+        "configured": bool(row.account_name and row.bank_name and row.account_number),
+        "verified": str(row.status or "").strip().lower() in {"verified", "active"},
     }
 
 

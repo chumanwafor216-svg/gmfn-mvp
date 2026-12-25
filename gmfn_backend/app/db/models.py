@@ -2882,6 +2882,20 @@ class PoolEvent(Base):
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
+    payout_destination_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True)
+    payout_destination_snapshot_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    approved_by_user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled_by_user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    disbursement_transaction_id: Mapped[Optional[str]] = mapped_column(
+        String(128), nullable=True, index=True
+    )
+    disbursement_evidence_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
 
 class TrustEvent(Base):

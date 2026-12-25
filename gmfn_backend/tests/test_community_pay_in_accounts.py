@@ -30,6 +30,19 @@ def _payload() -> dict:
     }
 
 
+def _mark_account_verified() -> None:
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                UPDATE community_pay_in_accounts
+                SET status = 'verified'
+                WHERE clan_id = 1
+                """
+            )
+        )
+
+
 def test_platform_admin_can_save_and_read_community_pay_in_account(
     client,
     seed_clan_admin_membership,
@@ -117,6 +130,7 @@ def test_pool_instruction_uses_saved_community_pay_in_account(
 ):
     save_res = client.put("/community-pay-in-accounts/1", json=_payload())
     assert save_res.status_code == 200
+    _mark_account_verified()
 
     res = client.post(
         "/payment-instructions/pool",
@@ -163,6 +177,7 @@ def test_pool_instruction_blocks_currency_mismatch(
 ):
     save_res = client.put("/community-pay-in-accounts/1", json=_payload())
     assert save_res.status_code == 200
+    _mark_account_verified()
 
     res = client.post(
         "/payment-instructions/pool",
@@ -322,6 +337,7 @@ def test_pool_payment_proof_upload_attaches_to_expected_payment(
     monkeypatch.setenv("GMFN_UPLOADS_DIR", str(TEST_UPLOAD_ROOT))
     save_res = client.put("/community-pay-in-accounts/1", json=_payload())
     assert save_res.status_code == 200
+    _mark_account_verified()
 
     res = client.post(
         "/payment-instructions/pool",
@@ -382,6 +398,7 @@ def test_pool_payment_proof_rejects_wrong_reference(
     monkeypatch.setenv("GMFN_UPLOADS_DIR", str(TEST_UPLOAD_ROOT))
     save_res = client.put("/community-pay-in-accounts/1", json=_payload())
     assert save_res.status_code == 200
+    _mark_account_verified()
 
     res = client.post(
         "/payment-instructions/pool",

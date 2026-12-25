@@ -36,6 +36,18 @@ def test_pending_withdrawal_reduces_next_withdrawable_amount():
         conn.execute(
             text(
                 """
+                INSERT INTO user_payout_destinations
+                    (user_id, destination_name, bank_name, account_number, country, currency,
+                     verification_status, verified_at)
+                VALUES
+                    (1, 'Pool Owner', 'Verified Bank', '12345678', 'GB', 'NGN',
+                     'bank_verified', CURRENT_TIMESTAMP)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
                 INSERT INTO pool_events
                     (clan_id, user_id, event_type, amount, currency, reference)
                 VALUES

@@ -13,6 +13,9 @@ PoolEventType = Literal[
     "deposit.confirmed",
     "withdrawal.requested",
     "withdrawal.confirmed",
+    "withdrawal.approved",
+    "withdrawal.paid",
+    "withdrawal.cancelled",
 ]
 
 
@@ -36,6 +39,12 @@ class PoolEventOut(BaseModel):
     created_at: datetime
     confirmed_at: datetime | None = None
     confirmed_by_user_id: int | None = None
+    payout_destination_id: int | None = None
+    approved_at: datetime | None = None
+    approved_by_user_id: int | None = None
+    cancelled_at: datetime | None = None
+    cancelled_by_user_id: int | None = None
+    disbursement_transaction_id: str | None = None
 
     model_config = ConfigDict(
         from_attributes=True,

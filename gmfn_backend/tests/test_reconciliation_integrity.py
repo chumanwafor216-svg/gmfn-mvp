@@ -64,6 +64,21 @@ def _insert_expected(
     currency: str = "NGN",
     expected_type: str = "contribution",
 ) -> ExpectedPayment:
+    meta = None
+    if expected_type == "contribution":
+        meta = json.dumps(
+            {
+                "settlement_binding_required": True,
+                "settlement_snapshot": {
+                    "destination_identity": {
+                        "country": "NG",
+                        "account_number": "12345678",
+                        "bank_code": "058",
+                    },
+                    "destination_fingerprint": "test-ng-destination",
+                },
+            }
+        )
     ep = ExpectedPayment(
         clan_id=int(clan_id),
         user_id=int(user_id),
@@ -77,7 +92,7 @@ def _insert_expected(
         status_reason=None,
         bank_event_id=None,
         trust_event_id=None,
-        meta_json=None,
+        meta_json=meta,
     )
     db.add(ep)
     db.commit()
@@ -183,7 +198,10 @@ def test_reconciliation_determinism_idempotency_and_clan_isolation(db):
         bank_txn_id="TXN-CLAN1",
         posted_at=None,
         value_at=None,
-        meta={"t": "c1"},
+        meta={
+            "t": "c1",
+            "destination": {"country": "NG", "account_number": "12345678", "bank_code": "058"},
+        },
     )
 
     be2 = create_bank_event(
@@ -199,7 +217,10 @@ def test_reconciliation_determinism_idempotency_and_clan_isolation(db):
         bank_txn_id="TXN-CLAN2",
         posted_at=None,
         value_at=None,
-        meta={"t": "c2"},
+        meta={
+            "t": "c2",
+            "destination": {"country": "NG", "account_number": "12345678", "bank_code": "058"},
+        },
     )
 
     # Sanity before reconcile
@@ -315,6 +336,20 @@ def test_pool_instruction_links_pool_event_for_auto_reconciliation(db):
         user_id=42,
         amount=Decimal("12.50"),
         currency="NGN",
+        settlement={
+            "account_id": 7,
+            "country": "NG",
+            "account_number": "12345678",
+            "bank_code": "058",
+            "destination_identity": {
+                "country": "NG",
+                "account_number": "12345678",
+                "bank_code": "058",
+            },
+            "destination_fingerprint": "test-ng-destination",
+            "configured": True,
+            "verified": True,
+        },
     )
 
     exp = db.get(ExpectedPayment, int(instruction["expected_payment_id"]))
@@ -343,7 +378,10 @@ def test_pool_instruction_links_pool_event_for_auto_reconciliation(db):
         bank_txn_id="TXN-POOL-1",
         posted_at=None,
         value_at=None,
-        meta={"test": "pool"},
+        meta={
+            "test": "pool",
+            "destination": {"country": "NG", "account_number": "12345678", "bank_code": "058"},
+        },
     )
 
     stats = reconcile_batch(db, clan_id=7, limit=50)

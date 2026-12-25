@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+import hashlib
+import json
 from typing import Any, Dict, List, Optional
 
 
@@ -36,6 +38,11 @@ COUNTRY_ALIASES: Dict[str, str] = {
     "NORTHERNIRELAND": "GB",
 }
 
+COUNTRY_CURRENCIES: Dict[str, str] = {
+    "NG": "NGN",
+    "GB": "GBP",
+}
+
 
 def normalize_settlement_country(country: Any = None) -> str:
     raw = _s(country)
@@ -43,6 +50,45 @@ def normalize_settlement_country(country: Any = None) -> str:
         raw = _s(os.getenv("GMFN_SETTLEMENT_COUNTRY"), "NG")
     compact = "".join(ch for ch in raw.upper() if ch.isalnum())
     return COUNTRY_ALIASES.get(compact, compact[:2] or "NG")
+
+
+def settlement_currency_for_country(country: Any) -> Optional[str]:
+    return COUNTRY_CURRENCIES.get(normalize_settlement_country(country))
+
+
+def settlement_is_usable_for_customer(config: Dict[str, Any]) -> bool:
+    if not isinstance(config, dict) or not bool(config.get("configured")):
+        return False
+    country = normalize_settlement_country(config.get("country"))
+    required = ["account_number"]
+    if country == "GB":
+        required.append("sort_code")
+    elif country == "NG":
+        required.append("bank_code")
+    return all(_configured(config.get(field)) for field in required)
+
+
+def settlement_destination_identity(config: Dict[str, Any]) -> Dict[str, str]:
+    fields = (
+        "country",
+        "account_number",
+        "sort_code",
+        "bank_code",
+        "iban",
+        "routing_number",
+    )
+    return {
+        field: _s(config.get(field)).upper()
+        for field in fields
+        if _s(config.get(field))
+    }
+
+
+def settlement_destination_fingerprint(config: Dict[str, Any]) -> str:
+    identity = settlement_destination_identity(config)
+    return hashlib.sha256(
+        json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
 
 
 def _country_prefixes(country: str) -> List[str]:

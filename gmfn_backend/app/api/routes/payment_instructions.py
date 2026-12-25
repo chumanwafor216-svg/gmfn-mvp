@@ -567,6 +567,17 @@ def create_pool_instruction(
                 ),
             },
         )
+    if not settlement.get("verified"):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "community_pay_in_account_unverified",
+                "message": (
+                    "This community receiving account has not been verified. "
+                    "Payment instructions remain blocked until the official account is verified."
+                ),
+            },
+        )
 
     requested_currency = str(payload.currency or "").strip().upper()
     settlement_currency = str(settlement.get("currency") or "").strip().upper()
@@ -591,6 +602,7 @@ def create_pool_instruction(
         amount=payload.amount,
         currency=payload.currency,
         contribution_reason=payload.contribution_reason,
+        settlement=settlement,
     )
     out["settlement"] = settlement
     out["instruction_type"] = "pool_deposit"

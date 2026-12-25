@@ -1,3 +1,12 @@
+## 2026-12-25 - Community Money In/Out trusted settlement safeguards
+
+- Continued the clean SSD candidate from `0d48c03b36bb1422dd00e125f75dc7bcefbf3a5c`; separate Pipeline Credit candidate `e123116b05d04d680dbd07ee93748ce8b678d856` and the original mixed workspace remain untouched.
+- Reused the Pipeline Credit settlement identity pattern in the existing bank reconciliation engine. Community pool instructions now snapshot the community account identity, country, currency, reference owner and destination fingerprint. Missing or unverified community accounts block new instructions; wrong or missing bank destinations, legacy unbound instructions and unverified manual events remain pending/review and cannot award spendable balance.
+- Added focused signed-event coverage for wrong account, manual receipt, partial payment, duplicate callback, excess payment and receiving-account rotation. Only a trusted canonical event with the original destination can advance the expected payment and pool ledger.
+- Hardened existing PoolEvent withdrawal handling without creating a new ledger: requests require a verified payout destination and immutable destination snapshot; administrator note-only confirmation is rejected; `requested -> approved -> paid` requires exact amount, currency, recipient and provider/statement transaction evidence; `requested/approved -> cancelled` releases the reservation once.
+- Added Alembic revision `20261225_pool_disbursement_controls` for destination snapshots and disbursement evidence. No community cash-refund route exists in the current architecture; credit reversal remains distinct from cash return and no cash refund is claimed without the same authoritative paid-evidence contract.
+- New safeguard tests pass `5`; existing focused Money In/Out/reconciliation suite passes `28`. Provider connections, real bank delivery, bank account verification and external payout/refund evidence remain unresolved and production payment operations remain disabled.
+
 ## 2026-12-25 - Protected Trade Record selector isolation correction
 
 - Continued the clean SSD review branch from `a9b06205d6f7494304ed5f8b61421ca6d86afc78`; the original mixed workspace and pending Pipeline Credit work remain untouched.
