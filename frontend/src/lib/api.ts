@@ -6923,8 +6923,8 @@ export async function getMyGuarantorEarnings(
   );
 }
 
-export async function getSettlementConfig(): Promise<any> {
-  return httpJson("/settlement-config", "GET");
+export async function getSettlementConfig(country?: string): Promise<any> {
+  return httpJson(`/settlement-config${buildQuery({ country })}`, "GET");
 }
 
 export async function getPaymentRails(): Promise<any> {
@@ -9727,6 +9727,72 @@ export async function getPipelineCreditServiceCatalogue(payload?: {
       region_code: payload?.region_code || "global",
       currency: payload?.currency || "GBP",
     })}`,
+    "GET"
+  );
+}
+
+export type PipelineCreditAcquisitionPack = {
+  id: number;
+  profile_code: string;
+  profile_label: string;
+  country_codes: string[];
+  currency: string;
+  pack_code: string;
+  version: number;
+  credit_quantity: string;
+  cash_amount: string;
+  lifecycle_status: string;
+  decision_note?: string | null;
+};
+
+export type PipelineCreditCustomerAcquisition = {
+  id: number;
+  acquisition_key: string;
+  pack_version_id: number;
+  credit_market: string;
+  expected_payment_id: number;
+  reference: string | null;
+  due_at: string | null;
+  payment_status: string | null;
+  customer_state: string;
+  application_status: string;
+  payment_exception?: string | null;
+  cash_amount: string;
+  currency: string;
+  credit_quantity: string;
+  allocated_credit_amount: string;
+  remaining_credit_amount: string;
+  refund_cash_classified: string;
+  funding_classification: string;
+  status: string;
+  settlement?: Record<string, unknown> | null;
+  settlement_country?: string | null;
+  reference_max_length?: number | null;
+  real_collection_performed_by_this_endpoint: boolean;
+};
+
+export async function createPipelineCreditCustomerAcquisition(payload: {
+  clan_id: number;
+  pack_version_id: number;
+  country_code: string;
+  idempotency_key: string;
+}): Promise<{
+  ok: boolean;
+  acquisition: PipelineCreditCustomerAcquisition;
+  settlement: Record<string, unknown> | null;
+}> {
+  return httpJson("/pipeline-credits/acquisitions/customer", "POST", payload);
+}
+
+export async function listMyPipelineCreditCustomerAcquisitions(
+  limit: number = 20
+): Promise<{
+  ok: boolean;
+  acquisitions: PipelineCreditCustomerAcquisition[];
+  recoverable_after_app_close: boolean;
+}> {
+  return httpJson(
+    `/pipeline-credits/acquisitions/customer${buildQuery({ limit })}`,
     "GET"
   );
 }
