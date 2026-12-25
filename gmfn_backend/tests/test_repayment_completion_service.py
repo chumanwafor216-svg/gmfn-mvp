@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 
 import pytest
@@ -8,6 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.db.bank_models import ExpectedPayment
 from app.db.models import Base, Clan, ClanMembership, Loan, LoanGuarantor, TrustEvent, User
 from app.api.routes.repayment_claims import (
     create_repayment_claim,
@@ -15,6 +17,7 @@ from app.api.routes.repayment_claims import (
 )
 from app.schemas.repayment_claims import RepaymentClaimCreate
 from app.services.repayments_service import create_repayment
+from app.services.reconciliation_service import create_bank_event
 
 
 @pytest.fixture()
@@ -97,8 +100,68 @@ def _seed_approved_supported_loan(db):
     return clan, borrower, guarantor, loan, guarantor_row
 
 
+def _authoritative_bank_event(db, *, loan, amount: Decimal, reference: str):
+    expected = ExpectedPayment(
+        clan_id=int(loan.clan_id),
+        user_id=int(loan.borrower_user_id),
+        expected_type="repayment",
+        amount=amount,
+        currency=str(loan.currency),
+        paid_amount=Decimal("0.00"),
+        remaining_amount=amount,
+        reference_display=reference,
+        reference_normalized=reference.replace("-", ""),
+        status="expected",
+        meta_json=json.dumps(
+            {
+                "loan_id": int(loan.id),
+                "borrower_user_id": int(loan.borrower_user_id),
+                "settlement_binding_required": True,
+                "settlement_snapshot": {
+                    "destination_identity": {
+                        "country": "NG",
+                        "account_number": "12345678",
+                        "bank_code": "058",
+                    },
+                    "destination_fingerprint": "test-ng-destination",
+                },
+            }
+        ),
+    )
+    db.add(expected)
+    db.commit()
+    db.refresh(expected)
+    event = create_bank_event(
+        db,
+        clan_id=int(loan.clan_id),
+        source_type="webhook_api",
+        source_id=f"loan-{int(loan.id)}-{reference}",
+        direction="credit",
+        amount=amount,
+        currency=str(loan.currency),
+        reference_raw=reference,
+        description_raw="authoritative synthetic bank event",
+        bank_txn_id=f"BANK-{int(loan.id)}-{reference}",
+        meta={
+            "destination": {
+                "country": "NG",
+                "account_number": "12345678",
+                "bank_code": "058",
+            }
+        },
+    )
+    event.status = "confirmed"
+    event.canonical = True
+    event.expected_payment_id = int(expected.id)
+    db.add(event)
+    db.commit()
+    db.refresh(event)
+    return event
+
+
 def test_full_repayment_records_trust_evidence_and_releases_guarantor_lock(db):
     clan, borrower, _guarantor, loan, guarantor_row = _seed_approved_supported_loan(db)
+    event = _authoritative_bank_event(db, loan=loan, amount=Decimal("100.00"), reference="GMFN-LR-1-1")
 
     repayment, updated_loan = create_repayment(
         db=db,
@@ -107,6 +170,7 @@ def test_full_repayment_records_trust_evidence_and_releases_guarantor_lock(db):
         amount=Decimal("100.00"),
         payment_reference="GMFN-LR-1-1",
         confirmed_by_user_id=int(borrower.id),
+        authoritative_bank_event_id=int(event.id),
     )
 
     db.refresh(guarantor_row)
@@ -170,6 +234,46 @@ def test_full_repayment_records_trust_evidence_and_releases_guarantor_lock(db):
     assert "GMFN-LR-1-1" not in evidence_text
 
 
+def test_repayment_service_rejects_canonical_event_without_binding_or_matching_currency(db):
+    _clan, borrower, _guarantor, loan, _guarantor_row = _seed_approved_supported_loan(db)
+    event = _authoritative_bank_event(db, loan=loan, amount=Decimal("100.00"), reference="GMFN-LR-BOUNDARY")
+    expected = db.get(ExpectedPayment, int(event.expected_payment_id))
+    expected_meta = json.loads(expected.meta_json)
+    expected_meta.pop("settlement_binding_required", None)
+    expected_meta.pop("settlement_snapshot", None)
+    expected.meta_json = json.dumps(expected_meta)
+    db.commit()
+
+    with pytest.raises(HTTPException, match="settlement binding is required"):
+        create_repayment(
+            db=db,
+            loan_id=int(loan.id),
+            payer=borrower,
+            amount=Decimal("100.00"),
+            payment_reference="GMFN-LR-BOUNDARY",
+            authoritative_bank_event_id=int(event.id),
+        )
+
+    expected_meta["settlement_binding_required"] = True
+    expected_meta["settlement_snapshot"] = {
+        "destination_identity": {"country": "NG", "account_number": "12345678"},
+        "destination_fingerprint": "test-ng-destination",
+    }
+    expected.meta_json = json.dumps(expected_meta)
+    expected.currency = "GBP"
+    db.commit()
+
+    with pytest.raises(HTTPException, match="currency does not match"):
+        create_repayment(
+            db=db,
+            loan_id=int(loan.id),
+            payer=borrower,
+            amount=Decimal("100.00"),
+            payment_reference="GMFN-LR-BOUNDARY",
+            authoritative_bank_event_id=int(event.id),
+        )
+
+
 def test_part_payment_claim_allows_next_instalment_after_confirmation(db):
     _clan, borrower, _guarantor, loan, _guarantor_row = _seed_approved_supported_loan(db)
     finance_admin = User(
@@ -217,6 +321,7 @@ def test_part_payment_claim_allows_next_instalment_after_confirmation(db):
         == 1
     )
 
+    event = _authoritative_bank_event(db, loan=loan, amount=Decimal("40.00"), reference=claim_payload.payment_reference)
     _repayment, updated_loan = create_repayment(
         db=db,
         loan_id=int(loan.id),
@@ -224,6 +329,7 @@ def test_part_payment_claim_allows_next_instalment_after_confirmation(db):
         amount=Decimal("40.00"),
         payment_reference=claim_payload.payment_reference,
         confirmed_by_user_id=int(borrower.id),
+        authoritative_bank_event_id=int(event.id),
     )
     pending_after_confirmation = list_repayment_claims_admin(
         db=db,
@@ -261,6 +367,12 @@ def test_part_payment_claim_allows_next_instalment_after_confirmation(db):
 
 def test_repayment_claim_rejects_fully_repaid_loan(db):
     _clan, borrower, _guarantor, loan, _guarantor_row = _seed_approved_supported_loan(db)
+    event = _authoritative_bank_event(
+        db,
+        loan=loan,
+        amount=Decimal("100.00"),
+        reference=f"GMFN-REPAY-LOAN-{loan.id}-U{borrower.id}",
+    )
     create_repayment(
         db=db,
         loan_id=int(loan.id),
@@ -268,6 +380,7 @@ def test_repayment_claim_rejects_fully_repaid_loan(db):
         amount=Decimal("100.00"),
         payment_reference=f"GMFN-REPAY-LOAN-{loan.id}-U{borrower.id}",
         confirmed_by_user_id=int(borrower.id),
+        authoritative_bank_event_id=int(event.id),
     )
 
     with pytest.raises(HTTPException) as exc_info:

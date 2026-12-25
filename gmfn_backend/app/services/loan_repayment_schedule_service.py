@@ -10,6 +10,9 @@ from sqlalchemy.orm import Session
 from app.db.bank_models import ExpectedPayment
 from app.db.models import Loan, TrustEvent
 from app.services.expected_payments_service import ensure_loan_repayment_expected_payment
+from app.services.community_pay_in_account_service import (
+    get_verified_community_pay_in_settlement,
+)
 from app.services.trust_events_services import log_trust_event
 
 
@@ -156,6 +159,12 @@ def ensure_approved_loan_repayment_schedule(
         return None
 
     meta = _loan_agreement_meta(db, loan_id=int(loan.id))
+    currency = str(getattr(loan, "currency", None) or "NGN").strip().upper()
+    settlement = get_verified_community_pay_in_settlement(
+        db,
+        clan_id=int(loan.clan_id),
+        currency=currency,
+    )
     cadence = str(meta.get("repayment_cadence") or meta.get("cadence") or "").strip().lower()
     duration_days = _positive_int(meta.get("duration_days"))
     due_at = getattr(loan, "due_at", None) or _parse_due_at(meta.get("due_at") or meta.get("due_date"))
@@ -176,6 +185,11 @@ def ensure_approved_loan_repayment_schedule(
         "duration_days": int(duration_days),
         "due_at": due_at.isoformat() if due_at else None,
         "expected_total_amount": str(outstanding),
+        "settlement_binding_required": True,
+        "settlement_snapshot": settlement,
+        "settlement_account_id": settlement.get("account_id"),
+        "settlement_destination_fingerprint": settlement.get("destination_fingerprint"),
+        "canonical_repayment_obligation": f"loan:{int(loan.id)}",
         "planned_installments": planned_installments,
         "schedule_status": "active_after_loan_approval",
         "reader_note": (
@@ -191,7 +205,7 @@ def ensure_approved_loan_repayment_schedule(
         loan_id=int(loan.id),
         borrower_user_id=int(loan.borrower_user_id),
         amount=outstanding,
-        currency=getattr(loan, "currency", None) or "NGN",
+        currency=currency,
         due_at=due_at,
         meta=schedule_meta,
         commit=False,

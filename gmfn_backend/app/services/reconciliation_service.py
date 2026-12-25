@@ -282,7 +282,7 @@ def _settlement_destination_error(be: BankEvent, exp: ExpectedPayment) -> Option
     expected_meta = _meta_object(getattr(exp, "meta_json", None))
     expected_type = str(exp.expected_type or "").strip().lower()
     funding_classification = str(expected_meta.get("funding_classification") or "").strip().lower()
-    binding_required = bool(expected_meta.get("settlement_binding_required")) or expected_type == "contribution" or (
+    binding_required = bool(expected_meta.get("settlement_binding_required")) or expected_type in {"contribution", "repayment"} or (
         expected_type == "pipeline_credit_acquisition" and funding_classification == "customer_paid"
     )
     if not binding_required:

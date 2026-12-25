@@ -6,10 +6,28 @@ from sqlalchemy import text
 
 from app.db.bank_models import ExpectedPayment
 from app.db.database import SessionLocal, engine
-from app.db.models import Clan, ClanMembership, Loan, LoanGuarantor, TrustEvent, User
+from app.db.models import CommunityPayInAccount, Clan, ClanMembership, Loan, LoanGuarantor, TrustEvent, User
 from app.api.routes.bank import _expected_out
 from app.api.routes.payment_instructions import _expected_payment_out
 from app.services.loan_approval import approve_loan
+
+
+def _seed_verified_community_account() -> None:
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM community_pay_in_accounts WHERE clan_id = 1"))
+        conn.execute(
+            text(
+                """
+                INSERT INTO community_pay_in_accounts (
+                    clan_id, updated_by_user_id, account_name, bank_name,
+                    account_number, sort_code, country, currency, status
+                ) VALUES (
+                    1, 1, 'GSN Community Account', 'GSN Test Bank',
+                    '12345678', '12-34-56', 'NG', 'NGN', 'verified'
+                )
+                """
+            )
+        )
 
 
 def test_loan_creation_uses_confirmed_pool_events_for_pool_truth(
@@ -17,6 +35,7 @@ def test_loan_creation_uses_confirmed_pool_events_for_pool_truth(
     override_clan_ctx_member,
     seed_clan_member_membership,
 ):
+    _seed_verified_community_account()
     with engine.begin() as conn:
         conn.execute(
             text(
@@ -227,6 +246,7 @@ def test_auto_approved_loan_creates_repayment_expectation_with_plan(
     override_clan_ctx_member,
     seed_clan_member_membership,
 ):
+    _seed_verified_community_account()
     with engine.begin() as conn:
         conn.execute(
             text(
@@ -398,6 +418,19 @@ def test_guarantor_approved_loan_creates_repayment_expectation_after_approval():
                 ClanMembership(clan_id=1, user_id=2, role="user"),
             ]
         )
+        db.add(
+            CommunityPayInAccount(
+                clan_id=1,
+                updated_by_user_id=1,
+                account_name="GSN Community Account",
+                bank_name="GSN Test Bank",
+                account_number="12345678",
+                sort_code="12-34-56",
+                country="NG",
+                currency="NGN",
+                status="verified",
+            )
+        )
         due_at = datetime.now(timezone.utc) + timedelta(days=14)
         loan = Loan(
             clan_id=1,
@@ -503,6 +536,7 @@ def test_duplicate_active_loan_request_is_rejected_without_second_reservation(
     override_clan_ctx_member,
     seed_clan_member_membership,
 ):
+    _seed_verified_community_account()
     with engine.begin() as conn:
         conn.execute(
             text(

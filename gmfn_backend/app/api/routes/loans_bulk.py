@@ -25,6 +25,11 @@ def bulk_approve_pending_guarantors(
     if membership.role != "admin":
         raise HTTPException(status_code=403, detail="Community admin only")
 
+    raise HTTPException(
+        status_code=403,
+        detail="Administrators cannot accept guarantees on behalf of nominated members",
+    )
+
     loan = db.get(Loan, loan_id)
     if not loan:
         raise HTTPException(status_code=404, detail="Loan not found")

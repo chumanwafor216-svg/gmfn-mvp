@@ -8,10 +8,11 @@ from decimal import Decimal
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.db.models import Base, User, Clan, ClanMembership, Loan, LoanGuarantor
+from app.db.models import Base, User, Clan, ClanMembership, CommunityPayInAccount, Loan, LoanGuarantor
 from app.services.guarantor_service import update_loan_guarantor_status
 from app.services.guarantor_expiry_service import expire_stale_support_loans
 from app.services.repayments_service import create_repayment
@@ -76,6 +77,20 @@ def seed_basic(db):
     db.add(loan)
     db.commit()
     db.refresh(loan)
+    db.add(
+        CommunityPayInAccount(
+            clan_id=clan.id,
+            updated_by_user_id=admin.id,
+            account_name="GSN Community Account",
+            bank_name="GSN Test Bank",
+            account_number="12345678",
+            sort_code="12-34-56",
+            country="NG",
+            currency="NGN",
+            status="verified",
+        )
+    )
+    db.commit()
 
     lg1 = LoanGuarantor(
         loan_id=loan.id,
@@ -114,7 +129,7 @@ def test_approve_locks_funds(db):
         clan_id=clan.id,
         loan_guarantor_id=lg1.id,
         new_status="approved",
-        decided_by_user_id=admin.id,
+        decided_by_user_id=g1.id,
     )
     assert result.status == "approved"
     db.refresh(g1)
@@ -135,7 +150,7 @@ def test_auto_approves_when_enough(db):
         clan_id=clan.id,
         loan_guarantor_id=lg1.id,
         new_status="approved",
-        decided_by_user_id=admin.id,
+        decided_by_user_id=g1.id,
     )
     result = update_loan_guarantor_status(
         db,
@@ -143,7 +158,7 @@ def test_auto_approves_when_enough(db):
         clan_id=clan.id,
         loan_guarantor_id=lg2.id,
         new_status="approved",
-        decided_by_user_id=admin.id,
+        decided_by_user_id=g2.id,
     )
 
     assert result.status == "approved"
@@ -155,7 +170,7 @@ def test_auto_approves_when_enough(db):
     assert lg2.locked_amount == Decimal("75000")
 
 
-def test_release_returns_funds(db):
+def test_direct_repayment_service_fails_closed_without_authoritative_event(db):
     clan, borrower, g1, g2, admin, loan, lg1, lg2 = seed_basic(db)
 
     update_loan_guarantor_status(
@@ -164,7 +179,7 @@ def test_release_returns_funds(db):
         clan_id=clan.id,
         loan_guarantor_id=lg1.id,
         new_status="approved",
-        decided_by_user_id=admin.id,
+        decided_by_user_id=g1.id,
     )
     update_loan_guarantor_status(
         db,
@@ -172,17 +187,22 @@ def test_release_returns_funds(db):
         clan_id=clan.id,
         loan_guarantor_id=lg2.id,
         new_status="approved",
-        decided_by_user_id=admin.id,
+        decided_by_user_id=g2.id,
     )
+    db.refresh(g1)
+    db.refresh(g2)
+    balances_before = (g1.personal_pool_balance, g2.personal_pool_balance)
 
-    create_repayment(
-        db=db,
-        loan_id=int(loan.id),
-        payer=borrower,
-        amount=Decimal("100000"),
-        payment_reference="TEST-FULL-REPAYMENT",
-        confirmed_by_user_id=int(admin.id),
-    )
+    with pytest.raises(HTTPException) as exc_info:
+        create_repayment(
+            db=db,
+            loan_id=int(loan.id),
+            payer=borrower,
+            amount=Decimal("100000"),
+            payment_reference="TEST-FULL-REPAYMENT",
+            confirmed_by_user_id=int(admin.id),
+        )
+    assert exc_info.value.status_code == 409
 
     db.refresh(g1)
     db.refresh(g2)
@@ -190,13 +210,12 @@ def test_release_returns_funds(db):
     db.refresh(lg2)
     db.refresh(loan)
 
-    assert g1.personal_pool_balance == Decimal("50000")
-    assert g2.personal_pool_balance == Decimal("100000")
-    assert lg1.is_locked is False
-    assert lg2.is_locked is False
-    assert lg1.released_amount == Decimal("25000")
-    assert lg2.released_amount == Decimal("75000")
-    assert loan.status == "repaid"
+    assert (g1.personal_pool_balance, g2.personal_pool_balance) == balances_before
+    assert lg1.is_locked is True
+    assert lg2.is_locked is True
+    assert lg1.released_amount == Decimal("0")
+    assert lg2.released_amount == Decimal("0")
+    assert loan.status == "approved"
 
 
 def test_stale_incomplete_support_window_cancels_and_releases_locks(db):
@@ -208,7 +227,7 @@ def test_stale_incomplete_support_window_cancels_and_releases_locks(db):
         clan_id=clan.id,
         loan_guarantor_id=lg1.id,
         new_status="approved",
-        decided_by_user_id=admin.id,
+        decided_by_user_id=g1.id,
     )
 
     old = datetime.now(timezone.utc) - timedelta(hours=27)
@@ -250,7 +269,7 @@ def test_recent_incomplete_support_window_expires_pending_without_releasing_earl
         clan_id=clan.id,
         loan_guarantor_id=lg1.id,
         new_status="approved",
-        decided_by_user_id=admin.id,
+        decided_by_user_id=g1.id,
     )
 
     old = datetime.now(timezone.utc) - timedelta(hours=24, minutes=30)

@@ -1,6 +1,7 @@
 ﻿from __future__ import annotations
 
 import json
+import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -10,6 +11,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.bank_models import ExpectedPayment
+from app.services.community_pay_in_account_service import (
+    get_verified_community_pay_in_settlement,
+)
 from app.services.reconciliation_service import normalize_reference
 
 PAYMENT_DUE_WINDOW_DAYS = 7
@@ -245,8 +249,61 @@ def ensure_pool_deposit_expected_payment(
     )
 
 
-def build_loan_repayment_reference(*, loan_id: int, borrower_user_id: int) -> str:
+def build_loan_repayment_reference(
+    *,
+    loan_id: int,
+    borrower_user_id: int,
+    currency: Optional[str] = None,
+) -> str:
+    if _ccy(currency) == "GBP":
+        digest = hashlib.sha256(
+            f"loan-repayment:{int(loan_id)}:{int(borrower_user_id)}".encode("utf-8")
+        ).hexdigest()[:12].upper()
+        return f"GSNGB{digest}"
     return f"GMFN-REPAY-LOAN-{int(loan_id)}-U{int(borrower_user_id)}"
+
+
+def _find_existing_loan_repayment_expected_payment(
+    db: Session,
+    *,
+    clan_id: int,
+    loan_id: int,
+    borrower_user_id: int,
+) -> Optional[ExpectedPayment]:
+    old_reference = build_loan_repayment_reference(
+        loan_id=int(loan_id),
+        borrower_user_id=int(borrower_user_id),
+        currency="NGN",
+    )
+    exact = (
+        db.query(ExpectedPayment)
+        .filter(ExpectedPayment.clan_id == int(clan_id))
+        .filter(ExpectedPayment.expected_type == "repayment")
+        .filter(ExpectedPayment.reference_normalized == normalize_reference(old_reference))
+        .first()
+    )
+    if exact:
+        return exact
+
+    rows = (
+        db.query(ExpectedPayment)
+        .filter(ExpectedPayment.clan_id == int(clan_id))
+        .filter(ExpectedPayment.expected_type == "repayment")
+        .order_by(ExpectedPayment.id.asc())
+        .all()
+    )
+    for row in rows:
+        try:
+            meta = json.loads(row.meta_json or "{}")
+        except (TypeError, ValueError):
+            meta = {}
+        if not isinstance(meta, dict):
+            continue
+        if int(meta.get("loan_id") or 0) == int(loan_id) and int(
+            meta.get("borrower_user_id") or 0
+        ) == int(borrower_user_id):
+            return row
+    return None
 
 
 def ensure_loan_repayment_expected_payment(
@@ -262,9 +319,17 @@ def ensure_loan_repayment_expected_payment(
     commit: bool = False,
     refresh: bool = False,
 ) -> ExpectedPayment:
-    reference_display = build_loan_repayment_reference(
+    currency_code = _ccy(currency)
+    existing = _find_existing_loan_repayment_expected_payment(
+        db,
+        clan_id=int(clan_id),
         loan_id=int(loan_id),
         borrower_user_id=int(borrower_user_id),
+    )
+    reference_display = existing.reference_display if existing else build_loan_repayment_reference(
+        loan_id=int(loan_id),
+        borrower_user_id=int(borrower_user_id),
+        currency=currency_code,
     )
 
     payload = {
@@ -274,20 +339,25 @@ def ensure_loan_repayment_expected_payment(
     if meta:
         payload.update(meta)
 
-    row = create_expected_payment(
-        db,
-        clan_id=int(clan_id),
-        user_id=int(borrower_user_id),
-        expected_type="repayment",
-        amount=amount,
-        currency=currency,
-        reference_display=reference_display,
-        due_at=due_at,
-        trust_event_id=None,
-        meta=payload,
-        commit=commit,
-        refresh=refresh,
-    )
+    if existing is not None:
+        row = existing
+        if _ccy(row.currency) != currency_code:
+            raise ValueError("Existing repayment obligation currency cannot be changed")
+    else:
+        row = create_expected_payment(
+            db,
+            clan_id=int(clan_id),
+            user_id=int(borrower_user_id),
+            expected_type="repayment",
+            amount=amount,
+            currency=currency_code,
+            reference_display=reference_display,
+            due_at=due_at,
+            trust_event_id=None,
+            meta=payload,
+            commit=commit,
+            refresh=refresh,
+        )
 
     changed = False
     existing_meta: Dict[str, Any] = {}
@@ -304,6 +374,19 @@ def ensure_loan_repayment_expected_payment(
         changed = True
 
     if meta:
+        settlement_snapshot = meta.get("settlement_snapshot")
+        if meta.get("settlement_binding_required") and existing is not None:
+            existing_meta_snapshot = existing_meta.get("settlement_snapshot")
+            if not isinstance(existing_meta_snapshot, dict):
+                raise ValueError(
+                    "Existing repayment instruction has no receiving-account binding; review is required"
+                )
+            if existing_meta_snapshot.get("destination_fingerprint") != (
+                settlement_snapshot or {}
+            ).get("destination_fingerprint"):
+                raise ValueError(
+                    "The receiving account changed after this repayment instruction was created"
+                )
         existing_meta.update(payload)
         row.meta_json = json.dumps(existing_meta, ensure_ascii=False)
         changed = True

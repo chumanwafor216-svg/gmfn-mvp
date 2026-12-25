@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from decimal import Decimal
+import json
 from typing import List, Tuple
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.db.bank_models import BankEvent, ExpectedPayment
 from app.db.models import ClanMembership, Loan, LoanGuarantor, Repayment, User
 from app.services.notification_hooks import notify_loan_repaid
 from app.services.trust_events_services import (
@@ -61,7 +63,41 @@ def create_repayment(
     amount: Decimal,
     payment_reference: str | None = None,
     confirmed_by_user_id: int | None = None,
+    authoritative_bank_event_id: int | None = None,
 ) -> Tuple[Repayment, Loan]:
+    if authoritative_bank_event_id is None:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Repayments can only be created from an authoritative bank/provider event "
+                "matched by reconciliation."
+            ),
+        )
+
+    bank_event = db.get(BankEvent, int(authoritative_bank_event_id))
+    if not bank_event or not bool(getattr(bank_event, "canonical", False)):
+        raise HTTPException(status_code=409, detail="Authoritative bank evidence is required")
+    if str(getattr(bank_event, "status", "") or "").lower() not in {"confirmed", "partial"}:
+        raise HTTPException(status_code=409, detail="Bank evidence is not reconciled")
+    if not getattr(bank_event, "expected_payment_id", None):
+        raise HTTPException(status_code=409, detail="Bank evidence is not linked to an expected payment")
+    expected = db.get(ExpectedPayment, int(bank_event.expected_payment_id))
+    if not expected or str(getattr(expected, "expected_type", "") or "").lower() != "repayment":
+        raise HTTPException(status_code=409, detail="Bank evidence is not linked to a repayment obligation")
+    try:
+        expected_meta = json.loads(expected.meta_json or "{}")
+    except (TypeError, ValueError):
+        expected_meta = {}
+    if int(expected_meta.get("loan_id") or 0) != int(loan_id):
+        raise HTTPException(status_code=409, detail="Bank evidence is linked to a different loan")
+    settlement_snapshot = expected_meta.get("settlement_snapshot")
+    if not bool(expected_meta.get("settlement_binding_required")) or not isinstance(
+        settlement_snapshot, dict
+    ) or not isinstance(settlement_snapshot.get("destination_identity"), dict):
+        raise HTTPException(
+            status_code=409,
+            detail="Repayment settlement binding is required before applying bank evidence",
+        )
     if _uid(payer) <= 0:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
@@ -72,6 +108,10 @@ def create_repayment(
     loan = db.get(Loan, int(loan_id))
     if not loan:
         raise HTTPException(status_code=404, detail="Loan not found")
+    if str(getattr(expected, "currency", "") or "").upper() != str(
+        getattr(loan, "currency", "") or ""
+    ).upper():
+        raise HTTPException(status_code=409, detail="Bank evidence currency does not match the loan")
 
     clan_id = int(getattr(loan, "clan_id", 0) or 0)
     if clan_id <= 0:

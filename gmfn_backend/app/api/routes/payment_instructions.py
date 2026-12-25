@@ -679,15 +679,20 @@ def create_loan_instruction(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
-    out = create_loan_repayment_instruction(
-        db,
-        clan_id=int(payload.clan_id),
-        user_id=int(current_user.id),
-        loan_id=int(payload.loan_id),
-        amount=payload.amount,
-        currency=payload.currency,
-    )
-    out["settlement"] = get_community_pay_in_settlement(db, clan_id=int(payload.clan_id))
+    try:
+        out = create_loan_repayment_instruction(
+            db,
+            clan_id=int(payload.clan_id),
+            user_id=int(current_user.id),
+            loan_id=int(payload.loan_id),
+            amount=payload.amount,
+            currency=payload.currency,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "loan_repayment_instruction_blocked", "message": str(exc)},
+        ) from exc
     out["instruction_type"] = "loan_repayment"
     return out
 

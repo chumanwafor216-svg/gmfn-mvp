@@ -29,6 +29,9 @@ from app.services.expected_payments_service import (
     ensure_pool_deposit_expected_payment,
     list_expected_payments,
 )
+from app.services.community_pay_in_account_service import (
+    get_verified_community_pay_in_settlement,
+)
 from app.services.pool_service import build_reference
 from app.services.member_credit_service import MemberCreditError
 from app.services.payment_operations_policy import PaymentOperationsSuspended
@@ -696,7 +699,15 @@ def create_expected_loan_repayment(
     if remaining_amount <= Decimal("0"):
         raise HTTPException(status_code=400, detail="No outstanding repayment amount")
 
-    currency = payload.currency or getattr(loan, "currency", None) or "NGN"
+    loan_currency = str(getattr(loan, "currency", None) or "NGN").strip().upper()
+    currency = str(payload.currency or loan_currency).strip().upper()
+    if currency != loan_currency:
+        raise HTTPException(status_code=409, detail="Repayment currency must match the loan currency")
+    settlement = get_verified_community_pay_in_settlement(
+        db,
+        clan_id=int(clan.id),
+        currency=loan_currency,
+    )
 
     row = ensure_loan_repayment_expected_payment(
         db,
@@ -713,7 +724,13 @@ def create_expected_loan_repayment(
             "reference_preview": build_loan_repayment_reference(
                 loan_id=int(loan.id),
                 borrower_user_id=int(getattr(loan, "borrower_user_id", 0) or 0),
+                currency=loan_currency,
             ),
+            "settlement_binding_required": True,
+            "settlement_snapshot": settlement,
+            "settlement_account_id": settlement.get("account_id"),
+            "settlement_destination_fingerprint": settlement.get("destination_fingerprint"),
+            "canonical_repayment_obligation": f"loan:{int(loan.id)}",
         },
         commit=True,
         refresh=True,

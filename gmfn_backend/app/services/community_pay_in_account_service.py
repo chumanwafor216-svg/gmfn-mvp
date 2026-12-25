@@ -120,6 +120,32 @@ def get_community_pay_in_settlement(
     return fallback
 
 
+def get_verified_community_pay_in_settlement(
+    db: Session,
+    *,
+    clan_id: int,
+    currency: str,
+) -> Dict[str, Any]:
+    row = get_community_pay_in_account(db, clan_id=int(clan_id))
+    if not row:
+        raise ValueError("The community receiving account is not configured")
+
+    settlement = community_pay_in_to_settlement(row)
+    if not settlement.get("configured"):
+        raise ValueError("The community receiving account is incomplete")
+    if not settlement.get("verified"):
+        raise ValueError("The community receiving account is not verified")
+
+    requested_currency = _clean(currency).upper()
+    account_currency = _clean(settlement.get("currency")).upper()
+    if requested_currency != account_currency:
+        raise ValueError(
+            f"The community receiving account accepts {account_currency}; "
+            f"the loan repayment currency is {requested_currency}"
+        )
+    return settlement
+
+
 def upsert_community_pay_in_account(
     db: Session,
     *,

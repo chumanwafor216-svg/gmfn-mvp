@@ -13,6 +13,9 @@ from app.services.expected_payments_service import (
     ensure_loan_repayment_expected_payment,
     ensure_pool_deposit_expected_payment,
 )
+from app.services.community_pay_in_account_service import (
+    get_verified_community_pay_in_settlement,
+)
 
 PAYMENT_DUE_WINDOW_DAYS = 7
 ANNUAL_BILLING_CYCLE = "annual"
@@ -90,6 +93,10 @@ def _d(x: Any) -> Decimal:
     if isinstance(x, Decimal):
         return x
     return Decimal(str(x))
+
+
+def _ccy(value: Any) -> str:
+    return str(value or "NGN").strip().upper() or "NGN"
 
 
 def _unique_suffix() -> str:
@@ -433,7 +440,7 @@ def create_loan_repayment_instruction(
     user_id: int,
     loan_id: int,
     amount: Decimal,
-    currency: str = "NGN",
+    currency: Optional[str] = None,
 ) -> Dict[str, Any]:
     requested_amount = _d(amount)
     if requested_amount <= Decimal("0"):
@@ -446,6 +453,16 @@ def create_loan_repayment_instruction(
         raise ValueError("loan does not belong to this community")
     if int(getattr(loan, "borrower_user_id", 0) or 0) != int(user_id):
         raise ValueError("only the borrower can create this repayment instruction")
+
+    loan_currency = _ccy(getattr(loan, "currency", None) or "NGN")
+    requested_currency = _ccy(currency) if currency else loan_currency
+    if requested_currency != loan_currency:
+        raise ValueError("Repayment currency must match the loan currency")
+    settlement = get_verified_community_pay_in_settlement(
+        db,
+        clan_id=int(clan_id),
+        currency=loan_currency,
+    )
 
     loan_amount = _d(getattr(loan, "amount", 0) or 0)
     paid_total = _d(getattr(loan, "paid_total", 0) or 0)
@@ -463,12 +480,17 @@ def create_loan_repayment_instruction(
         loan_id=int(loan_id),
         borrower_user_id=int(user_id),
         amount=outstanding_amount,
-        currency=currency or getattr(loan, "currency", None) or "NGN",
+        currency=loan_currency,
         due_at=None,
         meta={
             "source": "payment_instruction.loan",
             "requested_instruction_amount": str(instruction_amount),
             "outstanding_amount_at_instruction": str(outstanding_amount),
+            "settlement_binding_required": True,
+            "settlement_snapshot": settlement,
+            "settlement_account_id": settlement.get("account_id"),
+            "settlement_destination_fingerprint": settlement.get("destination_fingerprint"),
+            "canonical_repayment_obligation": f"loan:{int(loan.id)}",
         },
         commit=True,
         refresh=True,
@@ -485,6 +507,7 @@ def create_loan_repayment_instruction(
         "expected_remaining_amount": str(exp.remaining_amount),
         "currency": exp.currency,
         "due_at": exp.due_at.isoformat() if exp.due_at else None,
+        "settlement": settlement,
         **_payment_status_contract(exp),
     }
 

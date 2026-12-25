@@ -57,7 +57,8 @@ def create_repayment_claim(
     Borrower submits: "I have paid" (manual transfer MVP).
     - Logs an append-only TrustEvent with payment reference + note.
     - Does NOT create a Repayment.
-    - Admin will confirm later via /admin/repayments/loans/{loan_id}/confirm
+    - Finance may review the claim, but only trusted bank/provider reconciliation
+      can create the repayment and release any guarantee commitment
     """
     loan = db.query(Loan).filter(Loan.id == int(loan_id)).first()
     if not loan:

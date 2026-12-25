@@ -165,6 +165,13 @@ def update_loan_guarantor_status(
     if status == "approved" and pledge <= Decimal("0"):
         raise ValueError("pledge_amount must be > 0 to approve")
 
+    if status == "approved" and int(decided_by_user_id or 0) != int(
+        getattr(row, "guarantor_user_id", 0) or 0
+    ):
+        raise PermissionError(
+            "Only the nominated guarantor can accept and lock their own commitment"
+        )
+
     released_now = Decimal("0")
 
     if status == "approved":

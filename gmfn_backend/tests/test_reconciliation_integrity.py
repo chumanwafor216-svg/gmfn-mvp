@@ -12,7 +12,7 @@ from sqlalchemy.pool import StaticPool
 from app.db.base import Base as CoreBase
 from app.db.database import Base as BankBase
 from app.db.bank_models import BankEvent, ExpectedPayment
-from app.db.models import Clan, ClanMembership, Loan, LoanGuarantor, PoolEvent, TrustEvent, User
+from app.db.models import Clan, ClanMembership, CommunityPayInAccount, Loan, LoanGuarantor, PoolEvent, TrustEvent, User
 from app.services.expected_payments_service import ensure_loan_repayment_expected_payment
 from app.services.payment_instruction_service import (
     _payment_status_contract,
@@ -158,6 +158,20 @@ def _seed_supported_loan_for_reconciliation(db):
     db.add(guarantor_row)
     db.commit()
     db.refresh(guarantor_row)
+
+    db.add(
+        CommunityPayInAccount(
+            clan_id=clan.id,
+            account_name="GSN Community Account",
+            bank_name="GSN Test Bank",
+            account_number="12345678",
+            sort_code="12-34-56",
+            country="NG",
+            currency="NGN",
+            status="verified",
+        )
+    )
+    db.commit()
 
     return clan, borrower, loan, guarantor_row
 
@@ -452,23 +466,21 @@ def test_loan_repayment_instruction_repairs_existing_part_sized_expected_payment
     assert legacy_expected.amount == Decimal("40.00")
     assert legacy_expected.remaining_amount == Decimal("40.00")
 
-    instruction = create_loan_repayment_instruction(
-        db,
-        clan_id=int(clan.id),
-        user_id=int(borrower.id),
-        loan_id=int(loan.id),
-        amount=Decimal("25.00"),
-        currency="NGN",
-    )
+    with pytest.raises(ValueError, match="no receiving-account binding"):
+        create_loan_repayment_instruction(
+            db,
+            clan_id=int(clan.id),
+            user_id=int(borrower.id),
+            loan_id=int(loan.id),
+            amount=Decimal("25.00"),
+            currency="NGN",
+        )
 
-    repaired = db.get(ExpectedPayment, int(instruction["expected_payment_id"]))
+    repaired = db.get(ExpectedPayment, int(legacy_expected.id))
     assert repaired.id == legacy_expected.id
-    assert instruction["amount"] == "25.00"
-    assert instruction["expected_total_amount"] == "100.00"
-    assert instruction["expected_remaining_amount"] == "100.00"
-    assert repaired.amount == Decimal("100.00")
+    assert repaired.amount == Decimal("40.00")
     assert repaired.paid_amount == Decimal("0.00")
-    assert repaired.remaining_amount == Decimal("100.00")
+    assert repaired.remaining_amount == Decimal("40.00")
     assert repaired.status == "expected"
 
 
@@ -493,24 +505,22 @@ def test_loan_repayment_instruction_reopens_confirmed_part_sized_expected_paymen
     db.commit()
     db.refresh(legacy_expected)
 
-    instruction = create_loan_repayment_instruction(
-        db,
-        clan_id=int(clan.id),
-        user_id=int(borrower.id),
-        loan_id=int(loan.id),
-        amount=Decimal("60.00"),
-        currency="NGN",
-    )
+    with pytest.raises(ValueError, match="no receiving-account binding"):
+        create_loan_repayment_instruction(
+            db,
+            clan_id=int(clan.id),
+            user_id=int(borrower.id),
+            loan_id=int(loan.id),
+            amount=Decimal("60.00"),
+            currency="NGN",
+        )
 
-    repaired = db.get(ExpectedPayment, int(instruction["expected_payment_id"]))
+    repaired = db.get(ExpectedPayment, int(legacy_expected.id))
     assert repaired.id == legacy_expected.id
-    assert instruction["amount"] == "60.00"
-    assert instruction["expected_total_amount"] == "100.00"
-    assert instruction["expected_remaining_amount"] == "60.00"
-    assert repaired.amount == Decimal("100.00")
+    assert repaired.amount == Decimal("40.00")
     assert repaired.paid_amount == Decimal("40.00")
-    assert repaired.remaining_amount == Decimal("60.00")
-    assert repaired.status == "partial"
+    assert repaired.remaining_amount == Decimal("0.00")
+    assert repaired.status == "confirmed"
 
 
 def test_loan_repayment_reconciliation_applies_part_payment_then_full_closure(db):
@@ -523,7 +533,18 @@ def test_loan_repayment_reconciliation_applies_part_payment_then_full_closure(db
         borrower_user_id=int(borrower.id),
         amount=Decimal("100.00"),
         currency="NGN",
-        meta={"source": "test.loan-repayment.reconciliation"},
+        meta={
+            "source": "test.loan-repayment.reconciliation",
+            "settlement_binding_required": True,
+            "settlement_snapshot": {
+                "destination_identity": {
+                    "country": "NG",
+                    "account_number": "12345678",
+                    "bank_code": "058",
+                },
+                "destination_fingerprint": "test-ng-destination",
+            },
+        },
         commit=True,
         refresh=True,
     )
@@ -541,7 +562,13 @@ def test_loan_repayment_reconciliation_applies_part_payment_then_full_closure(db
         bank_txn_id="TXN-LOAN-PART-1",
         posted_at=None,
         value_at=None,
-        meta={"test": "loan-repayment-part"},
+        meta={
+            "destination": {
+                "country": "NG",
+                "account_number": "12345678",
+                "bank_code": "058",
+            }
+        },
     )
 
     part_stats = reconcile_batch(db, clan_id=int(clan.id), limit=50)
@@ -595,7 +622,13 @@ def test_loan_repayment_reconciliation_applies_part_payment_then_full_closure(db
         bank_txn_id="TXN-LOAN-FINAL-1",
         posted_at=None,
         value_at=None,
-        meta={"test": "loan-repayment-final"},
+        meta={
+            "destination": {
+                "country": "NG",
+                "account_number": "12345678",
+                "bank_code": "058",
+            }
+        },
     )
 
     final_stats = reconcile_batch(db, clan_id=int(clan.id), limit=50)

@@ -285,6 +285,7 @@ def _apply_repayment(
         ).strip()
         or None,
         confirmed_by_user_id=int(borrower_user_id),
+        authoritative_bank_event_id=int(be.id),
     )
 
     _mark_expected_applied(

@@ -40,6 +40,7 @@ from app.services.loans_service import (
     update_loan_guarantor_status,
 )
 from app.services.pool_service import compute_pool_balances
+from app.services.community_pay_in_account_service import get_verified_community_pay_in_settlement
 from app.services.repayments_service import list_repayments
 from app.services.fees import calc_loan_financials
 from app.services.trust_events_services import log_trust_event
@@ -362,6 +363,19 @@ def create_loan(
         amount=requested,
         guarantors_required=int(guarantors_required),
     )
+
+    if within_pool:
+        try:
+            get_verified_community_pay_in_settlement(
+                db,
+                clan_id=int(clan.id),
+                currency=ccy,
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=409,
+                detail={"code": "loan_repayment_settlement_unavailable", "message": str(exc)},
+            ) from exc
 
     loan = Loan(
         clan_id=clan.id,
@@ -764,6 +778,12 @@ def decide_loan_guarantor(
         raise HTTPException(
             status_code=403,
             detail="Only the supporter or a community admin can decide",
+        )
+
+    if payload.status.strip().lower() == "approved" and not is_guarantor:
+        raise HTTPException(
+            status_code=403,
+            detail="Only the nominated guarantor can accept and lock their own commitment",
         )
 
     if int(loan.borrower_user_id) == _uid(current_user) and not is_guarantor:
