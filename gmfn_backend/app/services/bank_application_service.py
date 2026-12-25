@@ -8,7 +8,7 @@ from typing import Any, Dict, Optional
 from sqlalchemy.orm import Session
 
 from app.db.bank_models import BankEvent, ExpectedPayment
-from app.db.models import PoolEvent, User
+from app.db.models import PoolEvent, Repayment, TrustEvent, User
 from app.services.feature_entitlements_service import grant_or_extend_entitlement
 from app.services.pipeline_credit_service import allocate_pipeline_credits, serialize_pipeline_credit_entry
 from app.services.payment_operations_policy import require_payment_operations_enabled
@@ -253,6 +253,52 @@ def _apply_repayment(
 
     paid_amount = _d(getattr(exp, "paid_amount", None))
     already_applied = _d(meta.get("applied_to_loan_amount"))
+
+    prior_repayment = None
+    prior_events = (
+        db.query(TrustEvent)
+        .filter(TrustEvent.loan_id == int(loan_id))
+        .filter(TrustEvent.event_type == "repayment.created")
+        .order_by(TrustEvent.id.desc())
+        .all()
+    )
+    for prior_event in prior_events:
+        prior_meta = _safe_meta_json(getattr(prior_event, "meta_json", None))
+        if int(prior_meta.get("bank_event_id") or 0) != int(be.id):
+            continue
+        prior_repayment_id = int(prior_meta.get("repayment_id") or 0)
+        if prior_repayment_id > 0:
+            prior_repayment = db.get(Repayment, prior_repayment_id)
+        if prior_repayment is not None:
+            recovered_total = min(
+                paid_amount,
+                already_applied + _d(getattr(prior_repayment, "amount", 0)),
+            )
+            if recovered_total > already_applied:
+                _mark_expected_applied(
+                    db,
+                    exp=exp,
+                    be=be,
+                    application_kind="loan_repayment_recovered",
+                    applied_amount=recovered_total - already_applied,
+                    extra={
+                        "loan_id": int(loan_id),
+                        "borrower_user_id": int(borrower_user_id),
+                        "applied_to_loan_amount": str(_d(recovered_total)),
+                        "repayment_id": int(prior_repayment.id),
+                        "recovered_after_interruption": True,
+                    },
+                )
+                db.commit()
+                db.refresh(exp)
+            return {
+                "ok": True,
+                "applied": False,
+                "kind": "repayment",
+                "reason": "already_applied_for_bank_event",
+                "repayment_id": int(prior_repayment.id),
+                "applied_to_loan_amount": str(_d(recovered_total)),
+            }
 
     delta = paid_amount - already_applied
     if delta <= Decimal("0.00"):

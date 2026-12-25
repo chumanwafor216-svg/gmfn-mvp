@@ -53,6 +53,11 @@ LoanGuarantor = _import_any(
     "LoanGuarantor",
 )
 
+Loan = _import_any(
+    ["app.db.models", "app.db.models.models", "app.db.models.models.models"],
+    "Loan",
+)
+
 router = APIRouter(prefix="/loans/guarantors", tags=["loans"])
 
 
@@ -86,12 +91,17 @@ def guarantor_inbox(
 
     items: List[Dict[str, Any]] = []
     for r in rows:
+        loan = db.get(Loan, int(r.loan_id))
         items.append(
             {
                 "id": int(r.id),
                 "loan_id": int(r.loan_id),
                 "clan_id": int(r.clan_id),
                 "guarantor_user_id": int(r.guarantor_user_id),
+                "borrower_user_id": int(getattr(loan, "borrower_user_id", 0) or 0) if loan else None,
+                "amount": _as_money_str(getattr(loan, "amount", None)) if loan else None,
+                "currency": str(getattr(loan, "currency", "") or "") if loan else None,
+                "purpose": getattr(loan, "purpose", None) if loan else None,
                 "pledge_amount": _as_money_str(getattr(r, "pledge_amount", None)),
                 "status": str(getattr(r, "status", "")),
                 "responded_at": _dt(getattr(r, "responded_at", None)),

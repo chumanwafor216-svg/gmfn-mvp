@@ -10,7 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db.bank_models import ExpectedPayment
-from app.db.models import Base, Clan, ClanMembership, Loan, LoanGuarantor, TrustEvent, User
+from app.db.models import Base, Clan, ClanMembership, Loan, LoanGuarantor, Repayment, TrustEvent, User
 from app.api.routes.repayment_claims import (
     create_repayment_claim,
     list_repayment_claims_admin,
@@ -18,6 +18,7 @@ from app.api.routes.repayment_claims import (
 from app.schemas.repayment_claims import RepaymentClaimCreate
 from app.services.repayments_service import create_repayment
 from app.services.reconciliation_service import create_bank_event
+from app.services.bank_application_service import apply_expected_payment_match
 
 
 @pytest.fixture()
@@ -396,3 +397,46 @@ def test_repayment_claim_rejects_fully_repaid_loan(db):
 
     assert exc_info.value.status_code == 400
     assert exc_info.value.detail == "Cannot claim repayment for a repaid loan"
+
+
+def test_repayment_application_recovers_after_marker_interruption(db):
+    _clan, borrower, _guarantor, loan, _guarantor_row = _seed_approved_supported_loan(db)
+    event = _authoritative_bank_event(
+        db,
+        loan=loan,
+        amount=Decimal("40.00"),
+        reference="GMFN-REPAY-INTERRUPTED-1",
+    )
+    expected = db.get(ExpectedPayment, int(event.expected_payment_id))
+    expected.paid_amount = Decimal("40.00")
+    expected.remaining_amount = Decimal("60.00")
+    expected.status = "partial"
+    expected.bank_event_id = int(event.id)
+    event.status = "partial"
+    db.add_all([expected, event])
+    db.commit()
+
+    create_repayment(
+        db=db,
+        loan_id=int(loan.id),
+        payer=borrower,
+        amount=Decimal("40.00"),
+        payment_reference="GMFN-REPAY-INTERRUPTED-1",
+        confirmed_by_user_id=int(borrower.id),
+        authoritative_bank_event_id=int(event.id),
+    )
+
+    result = apply_expected_payment_match(
+        db,
+        bank_event_id=int(event.id),
+        expected_payment_id=int(expected.id),
+    )
+    db.refresh(loan)
+    db.refresh(expected)
+
+    assert result["applied"] is False
+    assert result["reason"] == "already_applied_for_bank_event"
+    assert db.query(Repayment).filter(Repayment.loan_id == int(loan.id)).count() == 1
+    assert loan.paid_total == Decimal("40.00")
+    assert loan.remaining_amount == Decimal("60.00")
+    assert json.loads(expected.meta_json)["applied_to_loan_amount"] == "40.00"

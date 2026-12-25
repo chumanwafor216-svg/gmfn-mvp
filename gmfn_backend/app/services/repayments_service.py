@@ -185,6 +185,8 @@ def create_repayment(
             "loan_status_after": str(getattr(loan, "status", None)),
             "payment_reference": payment_reference,
             "confirmed_by_user_id": confirmed_by_user_id,
+            "bank_event_id": int(authoritative_bank_event_id),
+            "repayment_id": int(rep.id),
         },
         commit=False,
         refresh=False,

@@ -81,6 +81,25 @@ type CollapseState = {
   routes: boolean;
 };
 
+function normalizeLoanInstruction(value: any): LoanInstruction | null {
+  if (!value || typeof value !== "object") return null;
+
+  const source = value.settlement;
+  if (!source || typeof source !== "object") return value as LoanInstruction;
+
+  return {
+    ...value,
+    settlement: {
+      ...source,
+      railName: firstTruthy(source.railName, source.rail_name) || null,
+      bankName: firstTruthy(source.bankName, source.bank_name) || null,
+      accountName: firstTruthy(source.accountName, source.account_name) || null,
+      accountNumber: firstTruthy(source.accountNumber, source.account_number) || null,
+      sortCode: firstTruthy(source.sortCode, source.sort_code) || null,
+    },
+  } as LoanInstruction;
+}
+
 function safeStr(value: unknown): string {
   return String(value ?? "").trim();
 }
@@ -536,8 +555,9 @@ export default function RepaymentPage() {
   const pictureSrc = communityImageSrc(currentClan);
 
   const outstandingAmount = useMemo(() => {
-    const remaining = n(summary?.remaining_amount);
-    if (remaining > 0) return remaining;
+    if (summary?.remaining_amount !== undefined && summary?.remaining_amount !== null) {
+      return Math.max(0, n(summary.remaining_amount));
+    }
     return n(summary?.amount);
   }, [summary]);
 
@@ -778,7 +798,7 @@ export default function RepaymentPage() {
         currency,
       });
 
-      setInstruction((generated || null) as LoanInstruction | null);
+      setInstruction(normalizeLoanInstruction(generated));
       setPaymentConfirmedAt(null);
       setNotice({ tone: "success", text: "Payment details are ready." });
     } catch (error: any) {
