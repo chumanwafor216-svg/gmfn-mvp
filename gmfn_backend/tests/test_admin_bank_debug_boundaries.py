@@ -14,14 +14,33 @@ from decimal import Decimal
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from app.db.bank_models import ExpectedPayment
-from app.db.database import SessionLocal
+from app.db.database import SessionLocal, engine
 from app.db.models import Clan, CommunityDomain, User
 from app.services.reconciliation_service import normalize_reference
 
 
 TEST_UPLOAD_ROOT = Path("test_uploads") / "admin-bank-proof"
+
+
+def _seed_verified_community_account() -> None:
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM community_pay_in_accounts WHERE clan_id = 1"))
+        conn.execute(
+            text(
+                """
+                INSERT INTO community_pay_in_accounts (
+                    clan_id, updated_by_user_id, account_name, bank_name,
+                    account_number, sort_code, country, currency, status
+                ) VALUES (
+                    1, 1, 'GSN Community Account', 'GSN Test Bank',
+                    '12345678', '12-34-56', 'GB', 'GBP', 'verified'
+                )
+                """
+            )
+        )
 
 
 def test_admin_bank_debug_recent_events_rejects_limit_outside_route_bounds(
@@ -70,6 +89,7 @@ def test_admin_bank_debug_expected_payments_exposes_submitted_proof_metadata(
 ):
     shutil.rmtree(TEST_UPLOAD_ROOT, ignore_errors=True)
     monkeypatch.setenv("GMFN_UPLOADS_DIR", str(TEST_UPLOAD_ROOT))
+    _seed_verified_community_account()
 
     instruction_response = client.post(
         "/payment-instructions/pool",

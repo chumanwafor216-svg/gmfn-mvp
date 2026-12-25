@@ -5,6 +5,7 @@ from sqlalchemy import text
 
 from app.db.database import Base as BankBase
 from app.db.database import SessionLocal, engine
+from app.db.bank_models import ExpectedPayment
 from app.services.reconciliation_service import create_bank_event, reconcile_batch
 
 
@@ -17,6 +18,37 @@ def _assert_rejected(client, payload: dict, expected_text: str) -> None:
 def _seed_rosca_yearly_service(quantity: int = 1) -> None:
     now = datetime.now(timezone.utc)
     with engine.begin() as conn:
+        conn.execute(text("DELETE FROM community_pay_in_accounts WHERE clan_id = 1"))
+        conn.execute(
+            text(
+                """
+                INSERT INTO community_pay_in_accounts (
+                    clan_id,
+                    updated_by_user_id,
+                    account_name,
+                    bank_name,
+                    account_number,
+                    sort_code,
+                    country,
+                    currency,
+                    status,
+                    note
+                )
+                VALUES (
+                    1,
+                    1,
+                    'GSN ROSCA Test Account',
+                    'GSN Test Bank',
+                    '12345678',
+                    '12-34-56',
+                    'GB',
+                    'GBP',
+                    'verified',
+                    'Controlled ROSCA reconciliation fixture'
+                )
+                """
+            )
+        )
         conn.execute(
             text(
                 """
@@ -651,6 +683,12 @@ def test_rosca_reconciliation_creates_contribution_and_round_ready_notifications
     db = SessionLocal()
     try:
         for index, reference in enumerate(round_one_refs, start=1):
+            expected = (
+                db.query(ExpectedPayment)
+                .filter(ExpectedPayment.reference_display == reference)
+                .one()
+            )
+            destination = json.loads(expected.meta_json)["settlement_snapshot"]["destination_identity"]
             create_bank_event(
                 db,
                 clan_id=1,
@@ -662,6 +700,7 @@ def test_rosca_reconciliation_creates_contribution_and_round_ready_notifications
                 reference_raw=reference,
                 description_raw="rosca contribution",
                 bank_txn_id=f"ROSCA-TXN-{index}",
+                meta={"destination": destination},
             )
 
         stats = reconcile_batch(db, clan_id=1, limit=50)

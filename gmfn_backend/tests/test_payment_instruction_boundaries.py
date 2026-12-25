@@ -13,6 +13,24 @@ def _enable_payment_operations_for_legacy_contracts(monkeypatch):
     monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "1")
 
 
+def _seed_verified_community_account() -> None:
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM community_pay_in_accounts WHERE clan_id = 1"))
+        conn.execute(
+            text(
+                """
+                INSERT INTO community_pay_in_accounts (
+                    clan_id, updated_by_user_id, account_name, bank_name,
+                    account_number, sort_code, country, currency, status
+                ) VALUES (
+                    1, 1, 'GSN Community Account', 'GSN Test Bank',
+                    '12345678', '12-34-56', 'GB', 'GBP', 'verified'
+                )
+                """
+            )
+        )
+
+
 def _assert_rejected(client, path: str, payload: dict, expected_text: str) -> None:
     response = client.post(path, json=payload)
     assert response.status_code == 422, response.text
@@ -392,6 +410,7 @@ def test_payment_instruction_exposes_pending_authentication_contract(
     client,
     override_current_user,
 ):
+    _seed_verified_community_account()
     response = client.post(
         "/payment-instructions/pool",
         json={

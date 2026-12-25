@@ -40,6 +40,14 @@ from app.services.pipeline_credit_pricing_service import (
     active_pricing_policy,
     acquisition_pack_price_metrics,
 )
+from app.services.settlement_config_service import (
+    get_settlement_config,
+    normalize_settlement_country,
+    settlement_currency_for_country,
+    settlement_destination_fingerprint,
+    settlement_destination_identity,
+    settlement_is_usable_for_customer,
+)
 
 
 CREDIT_QUANT = Decimal("0.01")
@@ -106,9 +114,8 @@ def _json_object(value: Any) -> dict[str, Any]:
     return parsed if isinstance(parsed, dict) else {}
 
 
-def _reference(*, user_id: int, clan_id: int) -> str:
-    stamp = _now().strftime("%Y%m%d%H%M%S")
-    return f"GSN-PC-ACQ-U{int(user_id)}-C{int(clan_id)}-{stamp}-{secrets.token_hex(3)}"
+def _reference(*, country_code: str) -> str:
+    return f"GSN{normalize_settlement_country(country_code)}{secrets.token_hex(6).upper()}"
 
 
 def _latest_pack(db: Session, row: PipelineCreditAcquisitionPackVersion) -> Optional[PipelineCreditAcquisitionPackVersion]:
@@ -155,6 +162,8 @@ def create_acquisition_instruction(
     pack_version_id: int,
     funding_classification: str,
     idempotency_key: str,
+    country_code: Optional[str] = None,
+    settlement: Optional[dict[str, Any]] = None,
 ) -> PipelineCreditAcquisitionOrder:
     funding = str(funding_classification or "").strip().lower()
     if funding not in CASH_BACKED_FUNDING:
@@ -172,6 +181,8 @@ def create_acquisition_instruction(
         "pack_version_id": int(pack_version_id),
         "funding_classification": funding,
     }
+    if country_code:
+        request["country_code"] = normalize_settlement_country(country_code)
     fingerprint = _fingerprint(request)
     existing = (
         db.query(PipelineCreditAcquisitionOrder)
@@ -181,6 +192,10 @@ def create_acquisition_instruction(
     )
     if existing is not None:
         if existing.request_fingerprint != fingerprint:
+            legacy_request = dict(request)
+            legacy_request.pop("country_code", None)
+            if existing.request_fingerprint == _fingerprint(legacy_request):
+                return existing
             raise PipelineCreditAcquisitionError("idempotency_conflict", "This acquisition key was already used for different details")
         return existing
     if funding == "customer_paid" and int(purchaser_user_id) != int(beneficiary_user_id):
@@ -200,8 +215,63 @@ def create_acquisition_instruction(
     if funding == "merchant_paid" and int(purchaser_user_id) != int(beneficiary_user_id):
         raise PipelineCreditAcquisitionError("merchant_beneficiary_mismatch", "A merchant acquisition must fund the purchasing merchant")
     pack = _pack_or_error(db, pack_version_id=int(pack_version_id))
+    selected_country = normalize_settlement_country(country_code) if country_code else None
+    settlement_snapshot: Optional[dict[str, Any]] = None
+    if funding == "customer_paid" and not selected_country:
+        raise PipelineCreditAcquisitionError(
+            "settlement_not_configured",
+            "A settlement country is required for customer-paid Pipeline Credit acquisition",
+        )
+    if funding == "customer_paid" and selected_country:
+        try:
+            pack_countries = [
+                normalize_settlement_country(value)
+                for value in json.loads(pack.country_codes_json or "[]")
+            ]
+        except (TypeError, ValueError):
+            pack_countries = []
+        if selected_country not in pack_countries:
+            raise PipelineCreditAcquisitionError(
+                "pack_market_mismatch",
+                "The selected acquisition pack is not approved for this settlement country",
+            )
+        expected_currency = settlement_currency_for_country(selected_country)
+        if expected_currency and str(pack.currency).upper() != expected_currency:
+            raise PipelineCreditAcquisitionError(
+                "pack_currency_market_mismatch",
+                "The selected pack currency does not match the settlement country",
+            )
+        settlement_snapshot = dict(settlement or get_settlement_config(selected_country))
+        if not settlement_is_usable_for_customer(settlement_snapshot):
+            raise PipelineCreditAcquisitionError(
+                "settlement_not_configured",
+                "The receiving bank account for this settlement country is not configured",
+            )
+        settlement_snapshot["destination_identity"] = settlement_destination_identity(settlement_snapshot)
+        settlement_snapshot["destination_fingerprint"] = settlement_destination_fingerprint(settlement_snapshot)
     pricing_policy = active_pricing_policy(db, region_code="global", currency=pack.currency)
-    reference = _reference(user_id=int(purchaser_user_id), clan_id=int(clan_id))
+    reference = _reference(country_code=selected_country) if selected_country else _reference(country_code="NG")
+    expected_meta = {
+        "source": "pipeline_credit.acquisition_pack",
+        "pack_version_id": int(pack.id),
+        "beneficiary_user_id": int(beneficiary_user_id),
+        "funding_classification": funding,
+        "credit_quantity": str(pack.credit_quantity),
+        "cash_amount": str(pack.cash_amount),
+        "credit_market": str(pack.profile_code).strip().lower(),
+        "pricing_policy_version": int(pricing_policy.version) if pricing_policy else None,
+        "credits_per_currency_unit": (
+            str(pricing_policy.credits_per_currency_unit) if pricing_policy else None
+        ),
+    }
+    if selected_country and settlement_snapshot:
+        expected_meta.update(
+            {
+                "settlement_country": selected_country,
+                "settlement_snapshot": settlement_snapshot,
+                "settlement_binding_required": True,
+            }
+        )
     exp = create_expected_payment(
         db,
         clan_id=int(clan_id),
@@ -211,19 +281,7 @@ def create_acquisition_instruction(
         currency=pack.currency,
         reference_display=reference,
         due_at=_now() + timedelta(days=7),
-        meta={
-            "source": "pipeline_credit.acquisition_pack",
-            "pack_version_id": int(pack.id),
-            "beneficiary_user_id": int(beneficiary_user_id),
-            "funding_classification": funding,
-            "credit_quantity": str(pack.credit_quantity),
-            "cash_amount": str(pack.cash_amount),
-            "credit_market": str(pack.profile_code).strip().lower(),
-            "pricing_policy_version": int(pricing_policy.version) if pricing_policy else None,
-            "credits_per_currency_unit": (
-                str(pricing_policy.credits_per_currency_unit) if pricing_policy else None
-            ),
-        },
+        meta=expected_meta,
         commit=False,
         refresh=True,
     )
@@ -550,6 +608,25 @@ def acquisition_order_out(db: Session, row: PipelineCreditAcquisitionOrder) -> d
         .filter(PipelineCreditAcquisitionRefund.acquisition_order_id == int(row.id))
         .scalar()
     )
+    expected_meta = _json_object(exp.meta_json) if exp else {}
+    review_event = (
+        db.query(BankEvent)
+        .filter(BankEvent.clan_id == int(row.clan_id))
+        .filter(BankEvent.reference_normalized == (exp.reference_normalized if exp else ""))
+        .filter(BankEvent.status.in_(("mismatch_flagged", "pending_match")))
+        .order_by(BankEvent.id.desc())
+        .first()
+        if exp
+        else None
+    )
+    if str(row.status or "").lower() == "allocated":
+        customer_state = "credit_awarded"
+    elif exp and str(exp.status or "").lower() == "confirmed":
+        customer_state = "payment_received_award_pending"
+    elif (exp and str(exp.status or "").lower() in {"partial", "expired"}) or review_event:
+        customer_state = "payment_received_review_required"
+    else:
+        customer_state = "waiting_for_payment"
     return {
         "id": int(row.id),
         "acquisition_key": row.acquisition_key,
@@ -557,12 +634,14 @@ def acquisition_order_out(db: Session, row: PipelineCreditAcquisitionOrder) -> d
         "credit_market": str(pack.profile_code).strip().lower() if pack else "unknown",
         "expected_payment_id": int(row.expected_payment_id),
         "reference": exp.reference_display if exp else None,
+        "due_at": exp.due_at.isoformat() if exp and exp.due_at else None,
         "payment_status": exp.status if exp else None,
+        "customer_state": customer_state,
         "application_status": row.status,
         "payment_exception": (
             _json_object(exp.meta_json).get("pipeline_credit_acquisition_application_reason")
             if exp and str(exp.meta_json or "").strip()
-            else None
+            else (review_event.status_reason if review_event else None)
         ),
         "cash_amount": f"{Decimal(str(row.cash_amount)):.2f}",
         "currency": row.currency,
@@ -572,7 +651,26 @@ def acquisition_order_out(db: Session, row: PipelineCreditAcquisitionOrder) -> d
         "refund_cash_classified": f"{Decimal(str(refunds or 0)):.2f}",
         "funding_classification": row.funding_classification,
         "status": row.status,
+        "settlement": expected_meta.get("settlement_snapshot"),
+        "settlement_country": expected_meta.get("settlement_country"),
+        "reference_max_length": 18 if expected_meta.get("settlement_country") == "GB" else None,
         "collection_enabled": True,
         "real_collection_performed_by_this_endpoint": False,
         "refund_boundary": "Refund classification reverses credits in the original market bucket and records the original pack currency; it does not disburse cash.",
     }
+
+
+def list_customer_acquisitions(
+    db: Session,
+    *,
+    purchaser_user_id: int,
+    limit: int = 20,
+) -> list[dict[str, Any]]:
+    rows = (
+        db.query(PipelineCreditAcquisitionOrder)
+        .filter(PipelineCreditAcquisitionOrder.purchaser_user_id == int(purchaser_user_id))
+        .order_by(PipelineCreditAcquisitionOrder.id.desc())
+        .limit(max(1, min(int(limit or 20), 100)))
+        .all()
+    )
+    return [acquisition_order_out(db, row) for row in rows]

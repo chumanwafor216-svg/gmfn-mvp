@@ -280,9 +280,11 @@ def _destination_identity_from_event(be: BankEvent) -> Dict[str, str]:
 
 def _settlement_destination_error(be: BankEvent, exp: ExpectedPayment) -> Optional[str]:
     expected_meta = _meta_object(getattr(exp, "meta_json", None))
-    binding_required = bool(expected_meta.get("settlement_binding_required")) or str(
-        exp.expected_type or ""
-    ).lower() in {"contribution", "pipeline_credit_acquisition"}
+    expected_type = str(exp.expected_type or "").strip().lower()
+    funding_classification = str(expected_meta.get("funding_classification") or "").strip().lower()
+    binding_required = bool(expected_meta.get("settlement_binding_required")) or expected_type == "contribution" or (
+        expected_type == "pipeline_credit_acquisition" and funding_classification == "customer_paid"
+    )
     if not binding_required:
         return None
 
@@ -543,6 +545,41 @@ def reconcile_one_event(
         currency=be.currency,
     )
 
+    now = _now_utc()
+    event_time = be.value_at or be.posted_at
+    if event_time is not None and event_time.tzinfo is None:
+        event_time = event_time.replace(tzinfo=timezone.utc)
+    effective_payment_time = event_time or now
+    expired_candidates = []
+    active_candidates = []
+    for candidate in candidates:
+        if str(candidate.status or "").lower() in {"confirmed", "cancelled", "canceled", "defaulted", "expired"}:
+            continue
+        due_at = getattr(candidate, "due_at", None)
+        if due_at is not None and due_at.tzinfo is None:
+            due_at = due_at.replace(tzinfo=timezone.utc)
+        if due_at is not None and due_at <= now and event_time is not None and effective_payment_time > due_at:
+            expired_candidates.append(candidate)
+        else:
+            active_candidates.append(candidate)
+
+    if expired_candidates:
+        for candidate in expired_candidates:
+            candidate.status = "expired"
+            candidate.status_reason = "due_at_elapsed"
+            if not dry_run:
+                db.add(candidate)
+        candidates = active_candidates
+        if not candidates:
+            be.status = "mismatch_flagged"
+            be.status_reason = "expected_payment_expired"
+            be.confidence = 0
+            if not dry_run:
+                db.add(be)
+                db.commit()
+                db.refresh(be)
+            return be
+
     exp, reason = _select_expected_deterministically(
         candidates=candidates,
         incoming_amount=be.amount,
@@ -566,6 +603,16 @@ def reconcile_one_event(
             .with_for_update()
             .one()
         )
+
+        if not bool(be.canonical):
+            be.status = "mismatch_flagged"
+            be.status_reason = "non_canonical_acquisition_source"
+            be.confidence = 0
+            if not dry_run:
+                db.add(be)
+                db.commit()
+                db.refresh(be)
+            return be
 
     destination_error = _settlement_destination_error(be, exp)
     if destination_error:

@@ -308,7 +308,12 @@ def _seed_customer_acquisition_pack(db):
 
 def test_customer_acquisition_reconciles_into_authenticated_customer_account(
     isolated_reconciliation_db,
+    monkeypatch,
 ):
+    monkeypatch.setenv("GMFN_SETTLEMENT_GB_BANK_NAME", "GB Test Bank")
+    monkeypatch.setenv("GMFN_SETTLEMENT_GB_ACCOUNT_NAME", "GSN GB Settlement")
+    monkeypatch.setenv("GMFN_SETTLEMENT_GB_ACCOUNT_NUMBER", "GB12345678")
+    monkeypatch.setenv("GMFN_SETTLEMENT_GB_SORT_CODE", "123456")
     db = isolated_reconciliation_db
     pack = _seed_customer_acquisition_pack(db)
 
@@ -320,6 +325,7 @@ def test_customer_acquisition_reconciles_into_authenticated_customer_account(
         pack_version_id=int(pack.id),
         funding_classification="customer_paid",
         idempotency_key="customer-acquisition-001",
+        country_code="GB",
     )
 
     assert instruction.status == "pending_payment"
@@ -341,7 +347,10 @@ def test_customer_acquisition_reconciles_into_authenticated_customer_account(
         bank_txn_id="TXN-CUSTOMER-PC-1",
         posted_at=None,
         value_at=None,
-        meta={"test": "customer_paid_acquisition"},
+        meta={
+            "test": "customer_paid_acquisition",
+            "destination": json.loads(expected.meta_json)["settlement_snapshot"]["destination_identity"],
+        },
     )
 
     stats = reconcile_batch(db, clan_id=1, limit=50)

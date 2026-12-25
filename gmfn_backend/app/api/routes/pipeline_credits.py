@@ -16,6 +16,7 @@ from app.services.pipeline_credit_acquisition_service import (
     PipelineCreditAcquisitionError,
     acquisition_order_out,
     create_acquisition_instruction,
+    list_customer_acquisitions,
     record_acquisition_refund,
 )
 from app.services.spotlight_capacity_measurement_service import (
@@ -50,7 +51,6 @@ from app.services.pipeline_credit_commerce_service import (
     spend_out,
     spend_service_quote,
 )
-from app.services.settlement_config_service import get_settlement_config
 from app.services.payment_operations_policy import (
     PaymentOperationsSuspended,
     require_payment_operations_enabled,
@@ -210,7 +210,15 @@ class PipelineCreditAcquisitionIn(BaseModel):
 class PipelineCreditCustomerAcquisitionIn(BaseModel):
     clan_id: int = Field(..., ge=1)
     pack_version_id: int = Field(..., ge=1)
+    country_code: str = Field(..., min_length=2, max_length=40)
     idempotency_key: str = Field(..., min_length=8, max_length=160)
+
+    @field_validator("country_code", "idempotency_key", mode="before")
+    @classmethod
+    def _customer_texts_only(cls, value: Any, info: Any) -> Any:
+        if not isinstance(value, str):
+            raise ValueError(f"{info.field_name} must be text")
+        return value.strip()
 
 
 class PipelineCreditAcquisitionRefundIn(BaseModel):
@@ -683,6 +691,7 @@ def pipeline_credit_create_customer_acquisition(
             pack_version_id=int(payload.pack_version_id),
             funding_classification="customer_paid",
             idempotency_key=payload.idempotency_key,
+            country_code=payload.country_code,
         )
     except PipelineCreditAcquisitionError as exc:
         db.rollback()
@@ -691,6 +700,9 @@ def pipeline_credit_create_customer_acquisition(
                 "idempotency_conflict",
                 "stale_acquisition_pack",
                 "payment_operations_suspended",
+                "settlement_not_configured",
+                "pack_market_mismatch",
+                "pack_currency_market_mismatch",
             } else 422,
             detail={"code": exc.code, "message": str(exc)},
         ) from exc
@@ -698,9 +710,26 @@ def pipeline_credit_create_customer_acquisition(
         "ok": True,
         "instruction_type": "pipeline_credit_customer_acquisition",
         "acquisition": acquisition_order_out(db, row),
-        "settlement": get_settlement_config(),
+        "settlement": acquisition_order_out(db, row).get("settlement"),
         "boundary": PIPELINE_CREDIT_BOUNDARY,
         "applies_after": "automatic bank reconciliation confirms the exact payment reference and amount",
+    }
+
+
+@router.get("/acquisitions/customer")
+def pipeline_credit_list_customer_acquisitions(
+    limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    return {
+        "ok": True,
+        "acquisitions": list_customer_acquisitions(
+            db,
+            purchaser_user_id=int(current_user.id),
+            limit=int(limit),
+        ),
+        "recoverable_after_app_close": True,
     }
 
 

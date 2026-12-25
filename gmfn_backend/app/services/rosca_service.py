@@ -19,6 +19,7 @@ from app.services.financial_obligation_evidence_service import (
 )
 from app.services.notification_service import create_notification
 from app.services.payment_instruction_service import FEATURE_ROSCA_CYCLE
+from app.services.community_pay_in_account_service import get_community_pay_in_settlement
 from app.services.trust_events_services import log_trust_event
 
 
@@ -722,6 +723,14 @@ def create_rosca_cycle(
     if int(active_service_quantity) <= 0:
         raise ValueError("No active ROSCA yearly service is available")
 
+    settlement = get_community_pay_in_settlement(db, clan_id=int(clan_id))
+    if not settlement.get("configured"):
+        raise ValueError("The community receiving account is not configured")
+    if not settlement.get("verified"):
+        raise ValueError("The community receiving account is not verified")
+    if str(settlement.get("currency") or "").strip().upper() != ccy:
+        raise ValueError("The ROSCA currency does not match the community receiving account")
+
     expected_ids: List[int] = []
     pool_event_ids: List[int] = []
 
@@ -788,6 +797,10 @@ def create_rosca_cycle(
                     "service_access_active": True,
                     "service_units_consumed": 0,
                     "note": note,
+                    "settlement_binding_required": True,
+                    "settlement_snapshot": settlement,
+                    "settlement_account_id": settlement.get("account_id"),
+                    "settlement_destination_fingerprint": settlement.get("destination_fingerprint"),
                 },
                 commit=False,
                 refresh=True,
