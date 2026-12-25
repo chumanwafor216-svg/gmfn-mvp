@@ -1,3 +1,11 @@
+## 2026-12-25 - Protected Trade Record selector isolation correction
+
+- Continued the clean SSD review branch from `a9b06205d6f7494304ed5f8b61421ca6d86afc78`; the original mixed workspace and pending Pipeline Credit work remain untouched.
+- Corrected General Chat matching precedence so conversation-bound Protected Trades are not lost when older DemandBox-style replies exist. Multiple matching trades now keep an explicit selector visible after selection; selecting another trade clears bank-details, video, payment-preview, saved-account error, amendment form and document state before rendering the new trade.
+- Two independent authenticated Chromium contexts at `390x844` passed against isolated synthetic data: four trades, ambiguous bank/video actions blocked, trade-2 bank details remained exact, switching removed the old bank attachment, trade-3 amendment request and seller review stayed bound, reversed-role trade-4 exposed seller send versus buyer request controls, and the video evidence API queried `protected_trade_id=3`.
+- The existing browser-recording evidence remains preserved under `D:\GSN Development\relocated-storage-20261219\protocol11145a-clean-evidence`; no recording/playback was repeated. Existing protected storage remains `GMFN_UPLOADS_DIR/.private-recorded-inspections`, with the inspection row retaining its opaque `storage_key`; the SSD rehearsal used `D:\GSN Development\relocated-storage-20261219\protocol11145a-clean-runtime`.
+- Production configuration remains disabled in `render.yaml` (`GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED=0`, `VITE_RECORDED_PRODUCT_INSPECTION_ENABLED=0`). The isolated browser rehearsal set both flags to `true` only to exercise the already-gated path; it did not enable production or deploy anything. The focused DemandBox audit still reports its unrelated pre-existing `ProtectedVoiceNotePlayer` visual-contract failure.
+
 ## 2026-12-24 - Alembic transaction ownership and role-separated rehearsal
 
 - Continued isolated branch `codex/ci-fix-2eb60f42` without modifying the mixed worktree. `prepare_member_commerce_parent_references()` now commits only a CLI-owned preparation transaction; injected caller connections retain their transaction boundary. Migration preflight applies the same explicit ownership rule and handles Alembic's callable downgrade command form.

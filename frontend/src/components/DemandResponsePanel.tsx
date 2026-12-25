@@ -1128,6 +1128,25 @@ export default function DemandResponsePanel({
     window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[data-gsn-demand-link-input="${requestId}"]`)?.focus());
   }
 
+  function clearTradeScopedActionState() {
+    setBankDetailsAttachmentOpen(false);
+    setVideoEvidenceOpen(false);
+    setPaymentRequestPreview(null);
+    setPaymentAccountSetupRequired(false);
+    setProtectedTradeFormOpen(false);
+    setTradeDocumentOpen(false);
+    setAttachmentTool("none");
+    setTrustSlipPreview(null);
+  }
+
+  function selectProtectedTrade(trade: ProtectedTradeRecord) {
+    const tradeId = Number(trade?.id || 0);
+    if (!tradeId) return;
+    if (selectedProtectedTradeId !== tradeId) clearTradeScopedActionState();
+    setSelectedProtectedTradeId(tradeId);
+    setConversationActionNotice(`Selected ${trade.trade_code || "Trade Record"}.`);
+  }
+
   function openVideoEvidenceAction() {
     if (isGeneralChatTrade && ambiguousTradeSelection) {
       setConversationActionNotice("Choose the exact Trade Record before opening video evidence. GSN will not attach evidence to an ambiguous transaction.");
@@ -1562,7 +1581,7 @@ export default function DemandResponsePanel({
             sourceShopId === supplyShopId
           );
         }
-        if (generalConversationTradeContextAvailable && !unlistedTradeContextAvailable) {
+        if (generalConversationTradeContextAvailable) {
           return Number(meta?.conversation_request_id || 0) === requestId && !["received", "closed", "cancelled"].includes(String(trade?.status || "").toLowerCase());
         }
         return (
@@ -1590,9 +1609,8 @@ export default function DemandResponsePanel({
     }
     return candidates.length === 1 ? candidates[0] : null;
   }, [matchingProtectedTrades, selectedProtectedTradeId]);
-  const ambiguousTradeSelection = Boolean(
-    isGeneralChatTrade && (matchingProtectedTrades?.length || 0) > 1 && !matchedProtectedTrade
-  );
+  const multipleTradeSelection = Boolean(isGeneralChatTrade && (matchingProtectedTrades?.length || 0) > 1);
+  const ambiguousTradeSelection = Boolean(multipleTradeSelection && !matchedProtectedTrade);
   const matchedTradeStatus = String(matchedProtectedTrade?.status || "").toLowerCase();
   const matchedPaymentStatus = String(matchedProtectedTrade?.payment_status || "").toLowerCase();
   const matchedTradeCode = String(matchedProtectedTrade?.trade_code || "Trade Record");
@@ -1746,6 +1764,7 @@ export default function DemandResponsePanel({
   ) || null;
   const showTradeSteps = Boolean(
     (!focusedPresentation && tradeContextAvailable) ||
+    ambiguousTradeSelection ||
     matchedProtectedTrade?.id ||
     tradeStepsOpen ||
     protectedTradeFormOpen ||
@@ -3922,23 +3941,20 @@ export default function DemandResponsePanel({
                   <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.4 }}>
                     Use the saved Trade Record here. GSN will add the action to this private conversation without creating another sale.
                   </div>
-                  {ambiguousTradeSelection ? (
+                  {multipleTradeSelection ? (
                     <div
-                      data-gsn-demand-trade-selector="required"
+                      data-gsn-demand-trade-selector={ambiguousTradeSelection ? "required" : "switch"}
                       role="group"
                       aria-label="Choose the protected Trade Record"
                       style={{ display: "grid", gap: 6, padding: 9, borderRadius: 11, border: "1px solid rgba(163,59,22,0.2)", background: "#FFF8F4" }}
                     >
-                      <strong style={{ color: "#7C3218", fontSize: 11.5 }}>Choose the exact Trade Record</strong>
-                      <span style={{ color: "#7C3218", fontSize: 10.5, lineHeight: 1.35 }}>More than one open transaction exists in this conversation. Select one before sharing bank details or video evidence.</span>
+                      <strong style={{ color: "#7C3218", fontSize: 11.5 }}>{ambiguousTradeSelection ? "Choose the exact Trade Record" : "Switch Trade Record"}</strong>
+                      <span style={{ color: "#7C3218", fontSize: 10.5, lineHeight: 1.35 }}>{ambiguousTradeSelection ? "More than one open transaction exists in this conversation. Select one before sharing bank details or video evidence." : "More than one open transaction exists in this conversation. Switching records clears any open bank, video, payment, or amendment action before showing the selected record."}</span>
                       {(matchingProtectedTrades || []).map((trade) => (
                         <SecondaryButton
                           key={trade.id}
                           type="button"
-                          onClick={() => {
-                            setSelectedProtectedTradeId(Number(trade.id));
-                            setConversationActionNotice(`Selected ${trade.trade_code || "Trade Record"}.`);
-                          }}
+                          onClick={() => selectProtectedTrade(trade)}
                           data-gsn-demand-trade-selector-id={String(trade.id)}
                           stableHeight={38}
                           style={{ borderRadius: 10, fontSize: 11, textAlign: "left" }}
