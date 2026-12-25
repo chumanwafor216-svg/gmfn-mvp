@@ -161,6 +161,12 @@ class LoanSummaryOut(BaseModel):
     guarantor_pool: Decimal
     platform_revenue: Decimal
 
+    approved_net_amount: Decimal = Decimal("0")
+    disbursed_amount: Decimal = Decimal("0")
+    disbursement_status: str = "awaiting_disbursement"
+    disbursement_message: str = "Approved — awaiting disbursement"
+    repayment_clock_started: bool = False
+
     paid_total: Decimal
     remaining_amount: Decimal
 

@@ -611,16 +611,20 @@ export default function RepaymentPage() {
     () =>
       buildRepaymentScheduleState(
         plannedInstallments,
-        currentExpectedPayment?.paid_amount
+        currentExpectedPayment?.paid_amount,
+        new Date(),
+        summary?.repayment_clock_started !== false
       ),
-    [plannedInstallments, currentExpectedPayment?.paid_amount]
+    [plannedInstallments, currentExpectedPayment?.paid_amount, summary?.repayment_clock_started]
   );
   const nextPlannedInstallment = repaymentScheduleState.next;
   const repaymentPlanTruth =
     plannedInstallments.length > 0
-      ? `GSN has recorded ${plannedInstallments.length} planned repayment step${
-          plannedInstallments.length === 1 ? "" : "s"
-        }; ${repaymentScheduleState.paidCount} paid and ${repaymentScheduleState.arrearsCount} in arrears. The next amount reflects trusted payments already applied.`
+      ? summary?.repayment_clock_started === false
+        ? "The repayment clock starts only after verified disbursement; no arrears are counted while this support awaits money movement."
+        : `GSN has recorded ${plannedInstallments.length} planned repayment step${
+            plannedInstallments.length === 1 ? "" : "s"
+          }; ${repaymentScheduleState.paidCount} paid and ${repaymentScheduleState.arrearsCount} in arrears. The next amount reflects trusted payments already applied.`
       : "Part payment is supported here. GSN keeps the remaining balance visible until finance confirms the payments.";
 
   const currentExpectedPaymentStatusLabel = currentExpectedPayment
@@ -1704,6 +1708,16 @@ export default function RepaymentPage() {
               <div style={sectionLabel()}>Support status</div>
               <div style={{ marginTop: 8, color: "#F8FBFF", fontSize: 18, fontWeight: 900 }}>
                 {supportRecordStatusLabel(summary?.status)}
+              </div>
+            </div>
+
+            <div style={statTile(summary?.disbursement_status === "disbursed" ? "#F3FBF5" : "#FFFBEF")}>
+              <div style={sectionLabel()}>Disbursement</div>
+              <div style={{ marginTop: 8, color: summary?.disbursement_status === "disbursed" ? "#166534" : "#92400E", fontSize: 15, fontWeight: 900, lineHeight: 1.35 }}>
+                {summary?.disbursement_message || "Approved — awaiting disbursement"}
+              </div>
+              <div style={{ marginTop: 6, ...helperText(), fontSize: 12 }}>
+                Approved net: {fmtMoney(summary?.approved_net_amount ?? summary?.net_disbursed_amount, currency)}; actually disbursed: {fmtMoney(summary?.disbursed_amount, currency)}
               </div>
             </div>
 

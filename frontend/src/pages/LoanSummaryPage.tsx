@@ -90,6 +90,13 @@ type LoanSummary = {
   note?: string | null;
   remaining_amount?: number | string | null;
   paid_total?: number | string | null;
+  service_fee?: number | string | null;
+  net_disbursed_amount?: number | string | null;
+  approved_net_amount?: number | string | null;
+  disbursed_amount?: number | string | null;
+  disbursement_status?: string | null;
+  disbursement_message?: string | null;
+  repayment_clock_started?: boolean;
 };
 
 type LoanGuarantor = {
@@ -1046,9 +1053,11 @@ export default function LoanSummaryPage() {
     () =>
       buildRepaymentScheduleState(
         latestRepaymentPlan,
-        latestRepaymentExpectedPayment?.paid_amount
+        latestRepaymentExpectedPayment?.paid_amount,
+        new Date(),
+        summary?.repayment_clock_started !== false
       ),
-    [latestRepaymentPlan, latestRepaymentExpectedPayment?.paid_amount]
+    [latestRepaymentPlan, latestRepaymentExpectedPayment?.paid_amount, summary?.repayment_clock_started]
   );
   const nextRepaymentPlanItem = latestRepaymentScheduleState.next;
   const latestRepaymentStatusLabel = latestRepaymentExpectedPayment
@@ -1369,6 +1378,9 @@ export default function LoanSummaryPage() {
 
   const summaryNextStep = useMemo(() => {
     if (!summary) return "";
+    if (lc(summary.status) === "approved" && summary.disbursement_status !== "disbursed") {
+      return summary.disbursement_message || "Approved — awaiting disbursement";
+    }
     return nextStepText(summary.status);
   }, [summary]);
   const loanSummaryPaper = useMemo(() => {
@@ -1585,6 +1597,17 @@ export default function LoanSummaryPage() {
                 }}
               >
                 {summaryNextStep}
+              </div>
+              <div
+                style={{
+                  marginTop: 9,
+                  color: "#F2C766",
+                  fontSize: 13,
+                  fontWeight: 900,
+                  lineHeight: 1.35,
+                }}
+              >
+                {summary?.disbursement_message || "Approved — awaiting disbursement"}
               </div>
 
               <div
@@ -2435,6 +2458,37 @@ export default function LoanSummaryPage() {
                 }}
               >
                 {fmtMoney(summary.paid_total, currency)}
+              </div>
+            </div>
+
+            <div style={statTile("#F8FBFF")}>
+              <div style={sectionLabel()}>Approved net amount</div>
+              <div
+                style={{
+                  marginTop: 8,
+                  color: "#0B63D1",
+                  fontSize: 16,
+                  fontWeight: 900,
+                }}
+              >
+                {fmtMoney(summary.approved_net_amount ?? summary.net_disbursed_amount, currency)}
+              </div>
+            </div>
+
+            <div style={statTile(summary.disbursement_status === "disbursed" ? "#F3FBF5" : "#FFFBEF")}>
+              <div style={sectionLabel()}>Money actually disbursed</div>
+              <div
+                style={{
+                  marginTop: 8,
+                  color: summary.disbursement_status === "disbursed" ? "#166534" : "#92400E",
+                  fontSize: 16,
+                  fontWeight: 900,
+                }}
+              >
+                {fmtMoney(summary.disbursed_amount, currency)}
+              </div>
+              <div style={{ marginTop: 5, ...helperText(), fontSize: 12 }}>
+                {summary.disbursement_message || "Approved — awaiting disbursement"}
               </div>
             </div>
 

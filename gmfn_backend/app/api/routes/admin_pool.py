@@ -25,6 +25,10 @@ class WithdrawalPaidIn(BaseModel):
     amount: str = Field(..., min_length=1, max_length=40)
     currency: str = Field(..., min_length=3, max_length=8)
     recipient_account_number: str = Field(..., min_length=4, max_length=64)
+    recipient_sort_code: str | None = Field(default=None, max_length=32)
+    recipient_routing_number: str | None = Field(default=None, max_length=64)
+    recipient_iban: str | None = Field(default=None, max_length=64)
+    recipient_swift_bic: str | None = Field(default=None, max_length=32)
     evidence_source: str = Field(..., min_length=3, max_length=32)
     provider_event_id: str | None = Field(default=None, max_length=160)
 
@@ -119,6 +123,10 @@ def admin_record_withdrawal_paid(
             recipient_account_number=payload.recipient_account_number,
             evidence_source=payload.evidence_source,
             provider_event_id=payload.provider_event_id,
+            recipient_sort_code=payload.recipient_sort_code,
+            recipient_routing_number=payload.recipient_routing_number,
+            recipient_iban=payload.recipient_iban,
+            recipient_swift_bic=payload.recipient_swift_bic,
         )
         db.commit()
         db.refresh(row)

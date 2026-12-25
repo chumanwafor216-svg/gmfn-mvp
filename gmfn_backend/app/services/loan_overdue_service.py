@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 from sqlalchemy.orm import Session
 
 from app.db.models import Loan
+from app.services.loan_disbursement_service import loan_disbursement_state
 from app.services.loans_service import mark_loan_defaulted
 
 
@@ -62,6 +63,20 @@ def inspect_overdue_loans(
 
     for loan in rows:
         status_before = (getattr(loan, "status", "") or "").lower()
+        if status_before == "approved" and not loan_disbursement_state(db, loan=loan)["repayment_clock_started"]:
+            decisions.append(
+                OverdueDecision(
+                    loan_id=int(loan.id),
+                    clan_id=int(loan.clan_id),
+                    borrower_user_id=int(loan.borrower_user_id),
+                    due_at=None,
+                    status_before=status_before,
+                    days_past_due=0,
+                    should_default=False,
+                    reason="awaiting_disbursement",
+                )
+            )
+            continue
         due_at = getattr(loan, "due_at", None)
         remaining_amount = getattr(loan, "remaining_amount", None)
 

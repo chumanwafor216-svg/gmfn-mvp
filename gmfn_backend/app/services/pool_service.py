@@ -40,7 +40,57 @@ def _safe_json(raw: Optional[str]) -> Dict[str, object]:
     return value if isinstance(value, dict) else {}
 
 
+def _normalize_bank_identifier(value: object) -> str:
+    return "".join(ch for ch in str(value or "") if ch.isalnum()).upper()
+
+
+def _note_bank_identifier(note: object, labels: tuple[str, ...]) -> str:
+    raw = str(note or "")
+    wanted = tuple(label.lower() for label in labels)
+    for part in raw.split("|"):
+        text = part.strip()
+        lower = text.lower()
+        for label in wanted:
+            prefix = f"{label}:"
+            if lower.startswith(prefix):
+                return _normalize_bank_identifier(text.split(":", 1)[1])
+    return ""
+
+
+def _destination_bank_fields(row: UserPayoutDestination) -> Dict[str, str]:
+    return {
+        "sort_code": _note_bank_identifier(row.note, ("sort code", "uk sort code")),
+        "routing_number": _note_bank_identifier(row.note, ("routing number",)),
+        "iban": _note_bank_identifier(row.note, ("iban",)),
+        "swift_bic": _note_bank_identifier(row.note, ("swift/bic", "swift", "bic")),
+    }
+
+
+def _snapshot_bank_fields(snapshot: Dict[str, object]) -> Dict[str, str]:
+    return {
+        key: _normalize_bank_identifier(snapshot.get(key))
+        for key in ("sort_code", "routing_number", "iban", "swift_bic")
+    }
+
+
+def _required_bank_field(*, currency: str, country: object) -> str:
+    ccy = _ccy(currency)
+    region = str(country or "").strip().upper()
+    if ccy == "GBP" or region in {"GB", "UK", "UNITED KINGDOM"}:
+        return "sort_code"
+    if ccy == "NGN" or region in {"NG", "NIGERIA"}:
+        return "routing_number"
+    return ""
+
+
+def _require_complete_destination_fields(*, currency: str, country: object, fields: Dict[str, str]) -> None:
+    required = _required_bank_field(currency=currency, country=country)
+    if required and not fields.get(required):
+        raise ValueError(f"verified payout destination requires {required}")
+
+
 def _destination_fingerprint(row: UserPayoutDestination) -> str:
+    bank_fields = _destination_bank_fields(row)
     identity = {
         "user_id": int(row.user_id),
         "destination_id": int(row.id),
@@ -49,6 +99,7 @@ def _destination_fingerprint(row: UserPayoutDestination) -> str:
         "account_number": str(row.account_number or "").strip().replace(" ", "").upper(),
         "country": str(row.country or "").strip().upper(),
         "currency": _ccy(row.currency),
+        **bank_fields,
     }
     return hashlib.sha256(
         json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -61,6 +112,7 @@ def _verified_payout_destination(
     user_id: int,
     currency: str,
 ) -> UserPayoutDestination:
+    ccy = _ccy(currency)
     row = (
         db.query(UserPayoutDestination)
         .filter(UserPayoutDestination.user_id == int(user_id))
@@ -76,10 +128,16 @@ def _verified_payout_destination(
     account_number = str(row.account_number or "").strip().replace(" ", "")
     if not account_number or account_number == "000000":
         raise ValueError("verified payout destination required")
+    _require_complete_destination_fields(
+        currency=ccy,
+        country=row.country,
+        fields=_destination_bank_fields(row),
+    )
     return row
 
 
 def _snapshot_destination(row: UserPayoutDestination) -> Dict[str, object]:
+    bank_fields = _destination_bank_fields(row)
     return {
         "id": int(row.id),
         "user_id": int(row.user_id),
@@ -88,6 +146,7 @@ def _snapshot_destination(row: UserPayoutDestination) -> Dict[str, object]:
         "account_number": row.account_number,
         "country": row.country,
         "currency": _ccy(row.currency),
+        **bank_fields,
         "fingerprint": _destination_fingerprint(row),
     }
 
@@ -366,6 +425,11 @@ def approve_withdrawal(
     )
     if int(destination.id) != int(e.payout_destination_id or 0):
         raise ValueError("payout destination changed; create a new withdrawal request")
+    _require_complete_destination_fields(
+        currency=str(e.currency),
+        country=snapshot.get("country") or destination.country,
+        fields=_snapshot_bank_fields(snapshot),
+    )
     if str(snapshot.get("fingerprint") or "") != _destination_fingerprint(destination):
         raise ValueError("payout destination changed; create a new withdrawal request")
     e.event_type = "withdrawal.approved"
@@ -389,6 +453,10 @@ def record_withdrawal_paid(
     recipient_account_number: str,
     evidence_source: str,
     provider_event_id: Optional[str] = None,
+    recipient_sort_code: Optional[str] = None,
+    recipient_routing_number: Optional[str] = None,
+    recipient_iban: Optional[str] = None,
+    recipient_swift_bic: Optional[str] = None,
 ) -> PoolEvent:
     e = db.get(PoolEvent, int(event_id))
     if not e or int(e.clan_id) != int(clan_id):
@@ -427,8 +495,9 @@ def record_withdrawal_paid(
     if linked_event_id != int(e.id):
         raise ValueError("bank event is not linked to this withdrawal")
     event_destination = event_meta.get("recipient_account_number")
-    if event_destination is None and isinstance(event_meta.get("destination"), dict):
-        event_destination = event_meta["destination"].get("account_number")
+    event_destination_fields = event_meta.get("destination") if isinstance(event_meta.get("destination"), dict) else {}
+    if event_destination is None:
+        event_destination = event_destination_fields.get("account_number")
     if not str(event_destination or "").strip():
         raise ValueError("bank event recipient is required")
     allowed_sources = {
@@ -455,6 +524,34 @@ def record_withdrawal_paid(
     if not expected_account or supplied_account != expected_account or bank_event_account != expected_account:
         raise ValueError("disbursement recipient does not match withdrawal destination")
 
+    expected_fields = _snapshot_bank_fields(snapshot)
+    supplied_fields = {
+        "sort_code": _normalize_bank_identifier(recipient_sort_code),
+        "routing_number": _normalize_bank_identifier(recipient_routing_number),
+        "iban": _normalize_bank_identifier(recipient_iban),
+        "swift_bic": _normalize_bank_identifier(recipient_swift_bic),
+    }
+    event_fields = {
+        "sort_code": _normalize_bank_identifier(
+            event_meta.get("recipient_sort_code", event_destination_fields.get("sort_code"))
+        ),
+        "routing_number": _normalize_bank_identifier(
+            event_meta.get("recipient_routing_number", event_destination_fields.get("routing_number"))
+        ),
+        "iban": _normalize_bank_identifier(event_meta.get("recipient_iban", event_destination_fields.get("iban"))),
+        "swift_bic": _normalize_bank_identifier(
+            event_meta.get("recipient_swift_bic", event_destination_fields.get("swift_bic"))
+        ),
+    }
+    _require_complete_destination_fields(
+        currency=str(e.currency),
+        country=snapshot.get("country"),
+        fields=expected_fields,
+    )
+    for field, expected in expected_fields.items():
+        if expected and (supplied_fields.get(field) != expected or event_fields.get(field) != expected):
+            raise ValueError("disbursement bank destination does not match withdrawal destination")
+
     e.event_type = "withdrawal.paid"
     e.confirmed_at = _now_utc()
     e.confirmed_by_user_id = int(recorded_by_user_id)
@@ -468,6 +565,10 @@ def record_withdrawal_paid(
             "amount": str(_d(amount)),
             "currency": _ccy(currency),
             "recipient_account_number": expected_account,
+            "recipient_sort_code": expected_fields.get("sort_code") or None,
+            "recipient_routing_number": expected_fields.get("routing_number") or None,
+            "recipient_iban": expected_fields.get("iban") or None,
+            "recipient_swift_bic": expected_fields.get("swift_bic") or None,
             "recipient_destination_id": int(e.payout_destination_id or 0),
             "recorded_by_user_id": int(recorded_by_user_id),
             "recorded_at": _now_utc().isoformat(),

@@ -9,7 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.db.bank_models import ExpectedPayment
+from app.db.bank_models import BankEvent, ExpectedPayment
 from app.db.models import (
     Base,
     Clan,
@@ -26,6 +26,8 @@ from app.services.expected_payments_service import (
 )
 from app.services.guarantor_service import update_loan_guarantor_status
 from app.services.loan_repayment_schedule_service import ensure_approved_loan_repayment_schedule
+from app.services.loan_disbursement_service import loan_disbursement_state
+from app.services.loan_overdue_service import inspect_overdue_loans
 from app.services.payment_instruction_service import create_loan_repayment_instruction
 
 
@@ -297,3 +299,50 @@ def test_gbp_repayment_reference_is_short_and_historical_reference_is_preserved(
         borrower_user_id=int(borrower.id),
         currency="GBP",
     )
+
+
+def test_approval_keeps_disbursement_and_repayment_clock_separate(db):
+    _clan, borrower, _guarantor, _admin, loan, _guarantor_row = _seed_loan(db)
+    loan.service_fee = Decimal("5.00")
+    loan.net_disbursed_amount = Decimal("95.00")
+    loan.due_at = datetime.now(timezone.utc) - timedelta(days=30)
+    db.commit()
+
+    awaiting = loan_disbursement_state(db, loan=loan)
+    assert awaiting["approved_net_amount"] == Decimal("95.00")
+    assert awaiting["disbursed_amount"] == Decimal("0.00")
+    assert awaiting["disbursement_status"] == "awaiting_disbursement"
+    assert awaiting["repayment_clock_started"] is False
+    decision = inspect_overdue_loans(db, clan_id=int(loan.clan_id))
+    assert decision["items"][0]["reason"] == "awaiting_disbursement"
+    assert decision["default_candidates"] == 0
+
+    bank_event = BankEvent(
+        clan_id=loan.clan_id,
+        source_type="webhook_api",
+        source_id="synthetic-disbursement-1",
+        bank_txn_id="DISB-1",
+        direction="debit",
+        amount=Decimal("95.00"),
+        currency="NGN",
+        reference_raw=f"LOAN-{loan.id}",
+        reference_normalized=f"LOAN-{loan.id}",
+        description_raw="Synthetic verified loan disbursement",
+        match_key=f"disbursement-{loan.id}",
+        status="confirmed",
+        confidence=10,
+        canonical=True,
+        meta_json=json.dumps({"loan_id": loan.id, "recipient_user_id": borrower.id}),
+        hash="loan-disbursement-hash-1",
+    )
+    db.add(bank_event)
+    db.flush()
+    loan.disbursement_transaction_id = "DISB-1"
+    loan.disbursement_bank_event_id = bank_event.id
+    loan.disbursement_evidence_json = json.dumps({"transaction_id": "DISB-1"})
+    db.commit()
+
+    disbursed = loan_disbursement_state(db, loan=loan)
+    assert disbursed["disbursement_status"] == "disbursed"
+    assert disbursed["disbursed_amount"] == Decimal("95.00")
+    assert disbursed["repayment_clock_started"] is True

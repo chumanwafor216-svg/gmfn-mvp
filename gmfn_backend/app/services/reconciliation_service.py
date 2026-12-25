@@ -11,6 +11,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.bank_models import BankCredit, BankEvent, ExpectedPayment
+from app.db.models import Loan
+from app.services.loan_disbursement_service import loan_disbursement_state
 
 
 def _now_utc() -> datetime:
@@ -555,6 +557,15 @@ def reconcile_one_event(
     for candidate in candidates:
         if str(candidate.status or "").lower() in {"confirmed", "cancelled", "canceled", "defaulted", "expired"}:
             continue
+        if str(candidate.expected_type or "").lower() == "repayment":
+            try:
+                candidate_meta = json.loads(candidate.meta_json or "{}")
+            except (TypeError, ValueError):
+                candidate_meta = {}
+            loan = db.get(Loan, int(candidate_meta.get("loan_id") or 0))
+            if loan is not None and not loan_disbursement_state(db, loan=loan)["repayment_clock_started"]:
+                active_candidates.append(candidate)
+                continue
         due_at = getattr(candidate, "due_at", None)
         if due_at is not None and due_at.tzinfo is None:
             due_at = due_at.replace(tzinfo=timezone.utc)

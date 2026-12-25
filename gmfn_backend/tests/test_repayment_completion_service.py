@@ -440,3 +440,40 @@ def test_repayment_application_recovers_after_marker_interruption(db):
     assert loan.paid_total == Decimal("40.00")
     assert loan.remaining_amount == Decimal("60.00")
     assert json.loads(expected.meta_json)["applied_to_loan_amount"] == "40.00"
+
+
+def test_repeated_repayment_callbacks_are_idempotent_after_first_application(db):
+    _clan, _borrower, _guarantor, loan, _guarantor_row = _seed_approved_supported_loan(db)
+    event = _authoritative_bank_event(
+        db,
+        loan=loan,
+        amount=Decimal("40.00"),
+        reference="GMFN-REPAY-DUPLICATE-CALLBACK",
+    )
+    expected = db.get(ExpectedPayment, int(event.expected_payment_id))
+    expected.paid_amount = Decimal("40.00")
+    expected.remaining_amount = Decimal("60.00")
+    expected.status = "partial"
+    expected.bank_event_id = int(event.id)
+    event.status = "partial"
+    db.add_all([expected, event])
+    db.commit()
+
+    first = apply_expected_payment_match(
+        db,
+        bank_event_id=int(event.id),
+        expected_payment_id=int(expected.id),
+    )
+    second = apply_expected_payment_match(
+        db,
+        bank_event_id=int(event.id),
+        expected_payment_id=int(expected.id),
+    )
+    db.refresh(loan)
+
+    assert first["applied"] is True
+    assert second["applied"] is False
+    assert second["reason"] == "already_applied_for_bank_event"
+    assert db.query(Repayment).filter(Repayment.loan_id == int(loan.id)).count() == 1
+    assert loan.paid_total == Decimal("40.00")
+    assert loan.remaining_amount == Decimal("60.00")

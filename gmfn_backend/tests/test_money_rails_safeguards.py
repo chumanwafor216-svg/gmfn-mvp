@@ -278,10 +278,10 @@ def _seed_verified_pool_destination() -> None:
                 """
                 INSERT INTO user_payout_destinations
                     (user_id, destination_name, bank_name, account_number, country, currency,
-                     verification_status, verified_at)
+                     verification_status, verified_at, note)
                 VALUES
                     (1, 'Verified Member', 'Synthetic Bank', '12345678', 'GB', 'GBP',
-                     'bank_verified', CURRENT_TIMESTAMP)
+                     'bank_verified', CURRENT_TIMESTAMP, 'UK Sort code: 12-34-56')
                 """
             )
         )
@@ -348,6 +348,7 @@ def test_withdrawal_note_cannot_settle_and_paid_evidence_is_exact_and_idempotent
                 {
                     "withdrawal_event_id": int(approved.id),
                     "recipient_account_number": "12345678",
+                    "recipient_sort_code": "12-34-56",
                 }
             ),
             hash="payout-bank-event-hash-1",
@@ -366,6 +367,7 @@ def test_withdrawal_note_cannot_settle_and_paid_evidence_is_exact_and_idempotent
             currency="GBP",
             recipient_account_number="12345678",
             evidence_source="provider_api",
+            recipient_sort_code="12-34-56",
             provider_event_id="PROVIDER-EVENT-1",
         )
         db.commit()
@@ -380,6 +382,7 @@ def test_withdrawal_note_cannot_settle_and_paid_evidence_is_exact_and_idempotent
             currency="GBP",
             recipient_account_number="12345678",
             evidence_source="provider_api",
+            recipient_sort_code="12-34-56",
         )
         assert duplicate.id == paid.id
         assert paid.event_type == "withdrawal.paid"
@@ -484,4 +487,134 @@ def test_cancelled_withdrawal_releases_reservation_once():
                 event_id=requested.id,
                 cancelled_by_user_id=1,
                 reason="repeat cancellation",
+            )
+
+
+def test_gbp_payout_requires_the_snapshot_sort_code_in_request_and_evidence():
+    _seed_verified_pool_destination()
+    with SessionLocal() as db:
+        requested = request_withdrawal(db, clan_id=1, user_id=1, amount="40.00", currency="GBP")
+        db.commit()
+        approved = approve_withdrawal(db, clan_id=1, event_id=requested.id, approved_by_user_id=1)
+        bank_event = BankEvent(
+            clan_id=1,
+            source_type="webhook_api",
+            source_id="payout-provider-event-sort-code",
+            bank_txn_id="BANK-TXN-SORT-CODE",
+            direction="debit",
+            amount=Decimal("40.00"),
+            currency="GBP",
+            reference_raw="POOL-SEED-1",
+            reference_normalized="POOL-SEED-1",
+            description_raw="Synthetic provider payout",
+            match_key="payout-match-sort-code",
+            status="confirmed",
+            confidence=10,
+            canonical=True,
+            meta_json=json.dumps(
+                {
+                    "withdrawal_event_id": approved.id,
+                    "destination": {"account_number": "12345678", "sort_code": "12-34-56"},
+                }
+            ),
+            hash="payout-bank-event-hash-sort-code",
+        )
+        db.add(bank_event)
+        db.commit()
+        db.refresh(bank_event)
+        for sort_code in (None, "65-43-21"):
+            with pytest.raises(ValueError, match="bank destination"):
+                record_withdrawal_paid(
+                    db,
+                    clan_id=1,
+                    event_id=approved.id,
+                    recorded_by_user_id=1,
+                    bank_event_id=bank_event.id,
+                    external_transaction_id="BANK-TXN-SORT-CODE",
+                    amount="40.00",
+                    currency="GBP",
+                    recipient_account_number="12345678",
+                    evidence_source="provider_api",
+                    recipient_sort_code=sort_code,
+                )
+        paid = record_withdrawal_paid(
+            db,
+            clan_id=1,
+            event_id=approved.id,
+            recorded_by_user_id=1,
+            bank_event_id=bank_event.id,
+            external_transaction_id="BANK-TXN-SORT-CODE",
+            amount="40.00",
+            currency="GBP",
+            recipient_account_number="12345678",
+            evidence_source="provider_api",
+            recipient_sort_code="12-34-56",
+        )
+        assert paid.event_type == "withdrawal.paid"
+
+
+def test_ngn_payout_requires_the_snapshot_routing_number():
+    _seed_verified_pool_destination()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                UPDATE user_payout_destinations
+                SET country = 'NG', currency = 'NGN', note = 'Routing number: 044'
+                WHERE user_id = 1
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                UPDATE pool_events
+                SET currency = 'NGN'
+                WHERE clan_id = 1 AND user_id = 1 AND event_type = 'deposit.confirmed'
+                """
+            )
+        )
+    with SessionLocal() as db:
+        requested = request_withdrawal(db, clan_id=1, user_id=1, amount="40.00", currency="NGN")
+        db.commit()
+        approved = approve_withdrawal(db, clan_id=1, event_id=requested.id, approved_by_user_id=1)
+        bank_event = BankEvent(
+            clan_id=1,
+            source_type="webhook_api",
+            source_id="payout-provider-event-ngn-code",
+            bank_txn_id="BANK-TXN-NGN-CODE",
+            direction="debit",
+            amount=Decimal("40.00"),
+            currency="NGN",
+            reference_raw="POOL-SEED-1",
+            reference_normalized="POOL-SEED-1",
+            description_raw="Synthetic provider payout",
+            match_key="payout-match-ngn-code",
+            status="confirmed",
+            confidence=10,
+            canonical=True,
+            meta_json=json.dumps(
+                {
+                    "withdrawal_event_id": approved.id,
+                    "destination": {"account_number": "12345678", "routing_number": "044"},
+                }
+            ),
+            hash="payout-bank-event-hash-ngn-code",
+        )
+        db.add(bank_event)
+        db.commit()
+        db.refresh(bank_event)
+        with pytest.raises(ValueError, match="bank destination"):
+            record_withdrawal_paid(
+                db,
+                clan_id=1,
+                event_id=approved.id,
+                recorded_by_user_id=1,
+                bank_event_id=bank_event.id,
+                external_transaction_id="BANK-TXN-NGN-CODE",
+                amount="40.00",
+                currency="NGN",
+                recipient_account_number="12345678",
+                evidence_source="provider_api",
+                recipient_routing_number="999",
             )

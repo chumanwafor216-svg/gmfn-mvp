@@ -38,7 +38,8 @@ function money(value: number): number {
 export function buildRepaymentScheduleState(
   items: unknown,
   authoritativePaidAmount: unknown,
-  now = new Date()
+  now = new Date(),
+  clockStarted = true
 ): RepaymentScheduleState {
   const planned = Array.isArray(items) ? (items as RepaymentScheduleItem[]) : [];
   let unappliedCents = cents(amount(authoritativePaidAmount));
@@ -56,7 +57,7 @@ export function buildRepaymentScheduleState(
         ? "paid"
         : appliedCents > 0
         ? "partial"
-        : Number.isFinite(dueAtMs) && dueAtMs <= nowMs
+        : clockStarted && Number.isFinite(dueAtMs) && dueAtMs <= nowMs
         ? "arrears"
         : "upcoming";
 

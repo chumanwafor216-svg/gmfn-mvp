@@ -30,6 +30,7 @@ from app.schemas.repayments import RepaymentCreate, RepaymentOut, RepaymentsList
 from app.services.guarantor_suggestions_service import suggest_guarantors_for_loan
 from app.services.guarantor_expiry_service import expire_stale_support_loans
 from app.services.loan_overdue_service import run_overdue_default_scan
+from app.services.loan_disbursement_service import loan_disbursement_state
 from app.services.loan_tier_rules import compute_loan_snapshot
 from app.services.loan_repayment_schedule_service import ensure_approved_loan_repayment_schedule
 from app.services.loans_service import (
@@ -891,6 +892,7 @@ def get_loan_summary(
     def s(x) -> str:
         return str(x if x is not None else 0)
 
+    disbursement = loan_disbursement_state(db, loan=loan)
     return {
         "id": int(loan.id),
         "clan_id": int(loan.clan_id),
@@ -901,12 +903,17 @@ def get_loan_summary(
         "purpose": _loan_purpose_from_events(db, int(loan.id)),
         "service_fee": s(getattr(loan, "service_fee", 0) or 0),
         "net_disbursed_amount": s(getattr(loan, "net_disbursed_amount", 0) or 0),
+        "approved_net_amount": s(disbursement["approved_net_amount"]),
+        "disbursed_amount": s(disbursement["disbursed_amount"]),
+        "disbursement_status": disbursement["disbursement_status"],
+        "disbursement_message": disbursement["disbursement_message"],
+        "repayment_clock_started": bool(disbursement["repayment_clock_started"]),
         "guarantor_pool": s(getattr(loan, "guarantor_pool", 0) or 0),
         "platform_revenue": s(getattr(loan, "platform_revenue", 0) or 0),
         "paid_total": s(getattr(loan, "paid_total", 0) or 0),
         "remaining_amount": s(getattr(loan, "remaining_amount", 0) or 0),
         "repaid_at": getattr(loan, "repaid_at", None),
-        "due_at": getattr(loan, "due_at", None),
+        "due_at": getattr(loan, "due_at", None) if disbursement["repayment_clock_started"] else None,
         "guarantors_required": int(getattr(loan, "guarantors_required", 0) or 0),
         "guarantors_total": int(guarantors_total),
         "approved_guarantors": int(approved_guarantors),

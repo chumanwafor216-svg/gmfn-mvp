@@ -239,6 +239,27 @@ def _apply_repayment(
     - only applies delta = exp.paid_amount - already_applied
     - supports partial repayment progression
     """
+    locked_exp = (
+        db.query(ExpectedPayment)
+        .filter(ExpectedPayment.id == int(exp.id))
+        .with_for_update()
+        .one_or_none()
+    )
+    locked_be = (
+        db.query(BankEvent)
+        .filter(BankEvent.id == int(be.id))
+        .with_for_update()
+        .one_or_none()
+    )
+    if locked_exp is None or locked_be is None:
+        return {
+            "ok": False,
+            "applied": False,
+            "kind": "repayment",
+            "reason": "repayment_application_record_missing",
+        }
+    exp = locked_exp
+    be = locked_be
     meta = _safe_meta_json(getattr(exp, "meta_json", None))
     loan_id = meta.get("loan_id")
     borrower_user_id = meta.get("borrower_user_id")
