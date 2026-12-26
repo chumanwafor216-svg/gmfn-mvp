@@ -1146,6 +1146,7 @@ function resolveImageSrc(raw: any): string {
   if (!value) return "";
 
   if (
+    value.startsWith("data:") ||
     value.startsWith("http://") ||
     value.startsWith("https://") ||
     value.startsWith("blob:")
