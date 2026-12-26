@@ -10,6 +10,249 @@
   overflow-x: hidden;
 }
 
+.bright-shopfront {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: inherit;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    linear-gradient(180deg, #dff6ff 0%, #9edbff 34%, #214e76 35%, #07172c 100%);
+}
+
+.bright-shopfront-wall {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 38%, rgba(255, 246, 207, 0.92) 0%, rgba(255, 188, 88, 0.22) 30%, transparent 53%),
+    linear-gradient(90deg, rgba(255,255,255,0.68), transparent 20%, transparent 80%, rgba(255,255,255,0.68));
+}
+
+.bright-shopfront-signboard {
+  position: absolute;
+  z-index: 3;
+  top: 4%;
+  left: 4%;
+  right: 4%;
+  min-height: 31%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  column-gap: 10px;
+  padding: 10px 14px 8px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 3px solid #37c7ff;
+  border-radius: 12px;
+  background:
+    linear-gradient(145deg, rgba(11, 25, 78, 0.98) 0%, rgba(21, 10, 64, 0.98) 54%, rgba(8, 28, 66, 0.98) 100%);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.66),
+    0 0 11px rgba(54, 208, 255, 0.98),
+    0 0 28px rgba(255, 38, 219, 0.64),
+    inset 0 0 28px rgba(16, 163, 255, 0.24);
+}
+
+.bright-shopfront-signboard::before,
+.bright-shopfront-signboard::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+}
+
+.bright-shopfront-signboard::before {
+  inset: 10% 4%;
+  border-top: 2px solid rgba(70, 237, 255, 0.96);
+  border-bottom: 2px solid rgba(255, 45, 215, 0.96);
+  transform: skewX(-18deg);
+  filter: blur(0.2px);
+}
+
+.bright-shopfront-signboard::after {
+  inset: 20% 22%;
+  border: 1px solid rgba(255, 222, 97, 0.86);
+  box-shadow: 0 0 12px rgba(255, 203, 57, 0.72);
+}
+
+.bright-shopfront-signboard-brand,
+.bright-shopfront-signboard > strong,
+.bright-shopfront-signboard-caption {
+  position: relative;
+  z-index: 1;
+}
+
+.bright-shopfront-signboard-brand {
+  grid-row: 1 / span 2;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  color: #ffffff;
+  font-size: clamp(15px, 4vw, 25px);
+  font-weight: 950;
+  letter-spacing: 0.08em;
+  text-shadow: 0 0 8px rgba(69, 220, 255, 0.92), 0 2px 5px rgba(0,0,0,0.72);
+}
+
+.bright-shopfront-signboard > strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #fff2a8;
+  font-family: "Inter", "Segoe UI", "Arial Black", Arial, sans-serif;
+  font-size: clamp(20px, 7vw, 42px);
+  font-weight: 950;
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-shadow:
+    0 2px 0 #b5540b,
+    0 0 7px rgba(255, 248, 190, 0.98),
+    0 0 18px rgba(255, 164, 23, 0.9);
+  white-space: nowrap;
+}
+
+.bright-shopfront-signboard-caption {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: clamp(7px, 1.8vw, 11px);
+  font-weight: 900;
+  letter-spacing: 0.17em;
+  text-align: center;
+}
+
+.bright-shopfront-interior {
+  position: absolute;
+  z-index: 2;
+  inset: 34% 4% 3%;
+  overflow: hidden;
+  border: 6px solid #10243d;
+  border-radius: 7px 7px 14px 14px;
+  background:
+    linear-gradient(90deg, rgba(255, 210, 122, 0.4), transparent 22%, transparent 78%, rgba(255, 210, 122, 0.4)),
+    linear-gradient(180deg, #fff1c1 0%, #eeb56a 24%, #9a5b36 60%, #3a2630 100%);
+  box-shadow:
+    0 0 0 2px rgba(255,255,255,0.62),
+    inset 0 0 34px rgba(255, 255, 255, 0.45),
+    0 9px 18px rgba(2, 17, 35, 0.44);
+}
+
+.bright-shopfront-ceiling-lights {
+  position: absolute;
+  z-index: 2;
+  top: 8%;
+  left: 16%;
+  right: 16%;
+  display: flex;
+  justify-content: space-between;
+}
+
+.bright-shopfront-ceiling-lights span {
+  width: 14%;
+  height: 7px;
+  border-radius: 999px;
+  background: #fff5bb;
+  box-shadow: 0 0 12px 5px rgba(255, 222, 127, 0.92);
+}
+
+.bright-shopfront-shelf {
+  position: absolute;
+  z-index: 3;
+  top: 28%;
+  bottom: 20%;
+  width: 19%;
+  display: grid;
+  align-content: space-around;
+  padding: 5px 4px;
+  border: 5px solid #563521;
+  background: linear-gradient(90deg, #9c6538, #d49a52 48%, #6c3c25);
+  box-shadow: inset 0 0 12px rgba(255, 213, 126, 0.32), 0 5px 8px rgba(42, 23, 22, 0.35);
+}
+
+.bright-shopfront-shelf--left { left: 4%; }
+.bright-shopfront-shelf--right { right: 4%; }
+
+.bright-shopfront-shelf span {
+  display: block;
+  height: 22%;
+  border-radius: 3px;
+  background:
+    linear-gradient(90deg, #ff67b7 0 18%, #fff18a 18% 34%, #54d8ff 34% 52%, #ff9d38 52% 70%, #c2ff70 70% 86%, #8d63ff 86% 100%);
+  box-shadow: 0 0 5px rgba(255, 241, 165, 0.72);
+}
+
+.bright-shopfront-doors {
+  position: absolute;
+  z-index: 4;
+  top: 12%;
+  left: 30%;
+  right: 30%;
+  bottom: 7%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding: 6px;
+  border: 5px solid #13283f;
+  background: rgba(114, 208, 255, 0.14);
+  box-shadow: inset 0 0 16px rgba(255, 255, 255, 0.48), 0 0 8px rgba(73, 203, 255, 0.72);
+}
+
+.bright-shopfront-doors span {
+  border: 2px solid rgba(217, 248, 255, 0.75);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,0.32), transparent 24%),
+    linear-gradient(90deg, rgba(72, 185, 221, 0.42), rgba(244, 205, 127, 0.18) 52%, rgba(42, 124, 170, 0.4));
+}
+
+.bright-shopfront-counter {
+  position: absolute;
+  z-index: 5;
+  bottom: 13%;
+  width: 22%;
+  height: 19%;
+  border: 4px solid #4b2d24;
+  background: linear-gradient(180deg, #d6934e 0%, #7a442e 45%, #45282a 100%);
+  box-shadow: 0 7px 8px rgba(38, 20, 20, 0.38), inset 0 3px 0 rgba(255, 216, 141, 0.28);
+}
+
+.bright-shopfront-counter--left { left: 18%; }
+.bright-shopfront-counter--right { right: 18%; }
+
+.bright-shopfront-floor {
+  position: absolute;
+  z-index: 1;
+  left: -5%;
+  right: -5%;
+  bottom: -8%;
+  height: 38%;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,241,196,0.42) 0 9%, rgba(126,77,54,0.18) 9% 10%),
+    linear-gradient(180deg, rgba(255,220,151,0.82), #8e5944);
+  transform: perspective(300px) rotateX(48deg);
+  transform-origin: bottom;
+}
+
+.bright-shopfront--compact .bright-shopfront-signboard {
+  column-gap: 6px;
+  padding: 5px 8px 4px;
+  border-width: 2px;
+  border-radius: 8px;
+}
+
+.bright-shopfront--compact .bright-shopfront-signboard > strong {
+  font-size: clamp(16px, 6.8vw, 28px);
+}
+
+.bright-shopfront--compact .bright-shopfront-signboard-caption {
+  font-size: 6px;
+  letter-spacing: 0.11em;
+}
+
+.bright-shopfront--compact .bright-shopfront-interior {
+  border-width: 4px;
+}
+
 /* Protocol 111: restore the approved neon showroom treatment without obscuring
    authentic white media surfaces or the simplified five-element cards. */
 .public-shop-neon-environment .public-shop-section:not(.public-shop-spotlight) {

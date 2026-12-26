@@ -11291,3 +11291,25 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Scope: `frontend/src/lib/shopHeroSelection.ts`, `frontend/src/pages/ShopGalleryPage.tsx`, and `frontend/tools/test-shop-hero-selection.mjs`. The bespoke fallback is selected only when both `shopId === 4` and `shopGmfnId === "GMFN-U-63655DE6"` match the configured verified identity.
 - A valid owner-uploaded photo is selected before the bespoke fallback, including for the verified shop. Broken owner media can fall through to the verified bespoke art; missing or mismatched identity falls through to the shared neon storefront. No name-based matching or backend change was introduced.
 - Affected checks passed: exact original identity, duplicate-name/different identity, saved-photo precedence, and broken-photo fallback. Existing SD-10/SD-11/SD-23 and Spotlight evidence was preserved and not rerun.
+
+## 2026-12-26 - Shared bright storefront hero from live frontend 906561c3
+
+- Started from live frontend SHA `906561c36b0d02ec07c47812326dcd2c44cb066f` in clean branch `codex/shared-bright-shop-hero-20261226`; the original mixed workspace was not modified. Existing valid owner artwork remains the first source. Verified Blessed Satch remains gated by shop ID `4` plus public GSN ID `GMFN-U-63655DE6`; no display-name matching was added.
+- Replaced only the ordinary fallback inside the existing shared `PublicShopPhotoHero` with reusable `BrightShopfrontHero`: a bright, front-facing storefront with neon signboard, well-lit interior, and the current merchant name rendered once in the signboard. The old `GsnShopEntranceAnimation`, dark mask, duplicate white title, category/Edit Shop entrance strip, and fallback-specific shopping-bag overlay are no longer mounted by the public hero. GSN ID and Connect remain in the hero; the existing owner Edit Shop action remains in the owner menu. Shop/Spotlight/Vault continue to share this same hero block.
+- No Products & Services, Spotlight delivery/accounting, Vault, backend, migration, payment, flag, deployment, or production data change was made. Prior SD-10/SD-11/SD-23 and Spotlight media evidence was preserved rather than rerun.
+
+### Focused 390px visual evidence
+
+- One connected SSD Chromium run used the built frontend at `390x844` with authenticated ordinary-member and owner sessions for: Arinze/no image, verified Blessed Satch/bespoke artwork, and a duplicate-name ordinary shop with a broken image. All six cases passed.
+- Arinze visitor/owner: bright dynamic storefront, one `Arinze's Shop` signboard name, GSN ID, Connect, More, and owner-only Edit Shop menu access.
+- Blessed Satch visitor/owner: exact bespoke artwork remained selected; no dynamic fallback storefront was substituted; GSN ID, Connect, More, and owner-menu access remained correct.
+- Duplicate-name visitor/owner: same display name as Blessed Satch still received the bright dynamic storefront and its own GSN ID, never shop-4 artwork. The same hero source persisted after switching to Spotlight and Vault.
+- Evidence manifest: `C:\tmp\shop-hero-comparison-20261226\manifest.json` (`BDB6180C573247B041A65E4A381CD899EB939C0148277B77A50E667C7DAA947E`). Screenshots: `9-visitor-390.png` (`3CCEC1C0822853B29B4927B4B9F49B9DDEC60BB317D6B160D2C061F36135AECA`), `9-owner-390.png` (`53F2870E0370B25E58A2A9C87B57CDCC64ACF41AB57CF53BB49B96C715ED7FEF`), `4-visitor-390.png` (`F9F4995C8C4849D15B3118B846A9F7E9BB6EBCE017D61EDF77D2624926981110`), `4-owner-390.png` (`0EBF36E46692DE766AF50AAB916DA0472DE5ECAD3675BE123763C7187FF9C0C4`), `7-visitor-390.png` (`06EB7EB67EA94B6E8083AF567DD7E28CA993C12708F02846416835737B36357B`), and `7-owner-390.png` (`04570C9B1BD68B24D486F3571EC52867B53DA10F32E0D00EDBA5BFB0112FCEBB`).
+
+### Verification
+
+- `node frontend/tools/test-shop-hero-selection.mjs` passed.
+- `node frontend/tools/audit-universal-shop-hero.mjs` passed with the new bright-fallback contract.
+- One final frontend production build passed with the matching SSD dependency install (`react-router-dom 7.18.7`); the primary mixed workspace's stale dependency install was not used.
+- `node tools/preflight-repository-engineering.mjs` and `git diff --check` passed.
+- No push, deployment, activation, payment, migration, or external publication occurred. The candidate remains local pending review.

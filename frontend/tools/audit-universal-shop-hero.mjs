@@ -8,6 +8,7 @@ const frontendRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const files = {
   selector: "src/lib/shopHeroSelection.ts",
   component: "src/components/shop/UniversalShopHero.tsx",
+  bright: "src/components/shop/BrightShopfrontHero.tsx",
   entrance: "src/components/shop/GsnShopEntranceAnimation.tsx",
   publicHero: "src/components/shop/PublicShopPhotoHero.tsx",
   gallery: "src/pages/ShopGalleryPage.tsx",
@@ -61,7 +62,7 @@ if (shopImageIndex < 0 || fallbackIndex < shopImageIndex || !source.selector.inc
   findings.push({
     file: files.selector,
     message:
-      "Public shops must use the saved owner shop image when it is available, then fall back to the shared neutral GSN billboard.",
+      "Public shops must use the saved owner shop image when it is available, then fall back to the shared bright storefront.",
   });
 }
 
@@ -78,6 +79,9 @@ for (const forbidden of ["Spotlight", "spotlight", "ShopDiary", "shopDiary", "Tr
 requireText("component", 'data-universal-shop-hero="true"', "The shared hero component contract is missing.");
 requireText("component", "onError={() => onImageError?.(source.imageUrl)}", "Hero image failures must trigger fallback selection.");
 requireText("component", 'name="shop-storefront"', "Neutral GSN storefront fallback is missing.");
+requireText("bright", 'data-bright-shopfront="true"', "The bright ordinary-shop storefront is missing.");
+requireText("bright", 'data-bright-shopfront-name="true"', "The ordinary-shop storefront must render the current merchant name in its signboard.");
+requireText("bright", "PRODUCTS &amp; SERVICES", "The ordinary-shop storefront must retain the approved products-and-services signboard composition.");
 requireText("entrance", 'data-gsn-shop-entrance-animation="true"', "The approved shared shop-entrance contract is missing.");
 requireText("entrance", 'data-gsn-shop-entrance-video="true"', "The approved shop entrance must render as video.");
 requireText("entrance", "autoPlay", "The muted shop entrance must start automatically.");
@@ -91,25 +95,18 @@ requireText("entrance", "onPlaying={hideLoopCover}", "The loop cover must clear 
 requireText("entrance", "/branding/gsn-shop-entrance-approved.mp4", "The approved cropped storefront asset is missing.");
 requireText("entrance", "/branding/gsn-shop-entrance-approved-poster.jpg", "The approved storefront poster fallback is missing.");
 requireText("publicHero", 'data-public-shop-photo-hero="true"', "The full-width Public Shop photo hero contract is missing.");
-requireText("publicHero", 'data-shared-shop-billboard-mask="true"', "The shared billboard must mask its baked generic title.");
-requireText("publicHero", 'data-shared-shop-billboard-bag="true"', "The shared billboard must retain the neon shopping-bag motif.");
-requireText("publicHero", 'data-shared-shop-billboard-identity="true"', "The shared billboard must render the dynamic customer identity.");
-requireText("publicHero", 'data-shared-shop-billboard-title="true"', "The shared billboard must render the dynamic system signboard title.");
-requireText("publicHero", "{shopName}", "The shared billboard title must use the existing marketplace-facing shop name, not a hard-coded generic title.");
-requireText("publicHero", 'rgba(52,156,255,0.96)', "The shared fallback billboard must retain the approved electric-blue system rim.");
+requireText("publicHero", "<BrightShopfrontHero", "Public Shop must use the reusable bright storefront for ordinary shops.");
+requireText("publicHero", "data-public-shop-identity-meta", "Public Shop must retain GSN ID metadata in the shared hero.");
+forbidText("publicHero", "GsnShopEntranceAnimation", "The ordinary-shop hero must not mount the retired dark entrance animation.");
+forbidText("publicHero", 'data-shared-shop-billboard-mask="true"', "The ordinary-shop hero must not use the old dark billboard mask.");
+forbidText("publicHero", 'data-shared-shop-billboard-title="true"', "The ordinary-shop hero must not use the old duplicate title overlay.");
+forbidText("publicHero", 'data-public-shop-identity-actions="true"', "The old category/Edit Shop strip must not cover the entrance.");
+forbidText("publicHero", "ownerIdentityAction", "Edit Shop must remain in the owner menu, not the hero strip.");
 forbidText("publicHero", 'data-shop-hero-boundary="single-neon"', "Public Shop must not restore the retired neon hero boundary.");
-requireText("publicHero", "<GsnShopEntranceAnimation", "Public Shop must reuse the approved animated entrance.");
-requireText("publicHero", 'fit="cover"', "The approved entrance must fill the hero without artificial letterboxing.");
 requireText("publicHero", 'gridTemplateRows: "minmax(0, 1fr)"', "The hero must use a content-safe grid row for its dynamic signboard height.");
 requireText("publicHero", 'aspectRatio: "auto"', "The hero must allow its signboard content to determine height without clipping.");
 requireText("publicHero", 'minHeight: compact ? 230 : 500', "The Public Shop hero must reserve enough space for the animated entrance at every viewport size.");
 requireText("publicHero", 'height: "auto"', "The Public Shop hero must grow with its identity and action content.");
-requireText("publicHero", 'data-public-shop-identity-overlay="true"', "The transparent shop-identity overlay contract is missing.");
-requireText("publicHero", 'data-public-shop-identity-actions="true"', "Shop category and owner Edit Shop must share one compact identity-action row.");
-requireText("publicHero", 'flexWrap: compact ? "nowrap" : "wrap"', "The phone identity actions must not stack over the shop entrance.");
-requireText("publicHero", 'rgba(3,20,36,0.28)', "Shop identity must remain readable without hiding the animated entrance behind an opaque card.");
-forbidText("publicHero", 'background: "rgba(3,20,36,0.50)"', "The old obstructive shop-identity card must not return.");
-forbidText("publicHero", 'clipPath: "polygon(0 0, 100% 0, 55% 46%, 100% 100%, 0 100%)"', "The artificial gold strip must not return.");
 requireText("gallery", 'className="public-shop-signboard"', "The Public Shop signboard wrapper is missing.");
 if (!/className="public-shop-signboard"[\s\S]*?outline:\s*(?:"none"|0)/.test(source.gallery)) {
   findings.push({
@@ -147,6 +144,6 @@ if (findings.length) {
 }
 
 console.log("Universal Shop Hero audit passed.");
-console.log("Public hero order: saved customer shop image -> shared GSN entrance fallback.");
-console.log("Presentation: approved animated My GSN Shop entrance with transparent identity overlay.");
+console.log("Public hero order: saved customer shop image -> verified shop-4 artwork or bright dynamic storefront.");
+console.log("Presentation: bright dynamic storefront has one merchant name in its neon signboard; GSN ID and Connect remain in the footer.");
 console.log("Profile portrait: explicit consent -> ordinary preview -> existing marketplace media engine.");
