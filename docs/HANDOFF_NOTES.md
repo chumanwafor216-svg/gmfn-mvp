@@ -1,3 +1,10 @@
+## 2026-12-26 - Spotlight PostgreSQL cash-backed concurrency fixture correction
+
+- Continued from `002a3d83c954376d5b1b6406f45f810cff7a73b4`. The production capacity default remains unchanged at 10 per daypart. Only `test_postgres_spotlight_slice4a_concurrency.py::test_postgres_simultaneous_cash_backed_spending_has_one_complete_winner` now publishes explicit approved fixture terms with capacity 20 per daypart so two 30-opportunity quotes can compete on funds rather than inventory.
+- The test still seeds two credits, refunds one, and proves exactly one completed booking, one acquisition application, one `service.paid_spotlight.day` debit, no pending booking/order and a zero remaining balance; the separate capacity-race test remains on the default capacity and continues to fail closed without debiting the loser.
+- Preserved PostgreSQL 18 UTF-8 cluster on the external SSD was reused. Slice 4A PostgreSQL acceptance passes `6 passed`. A combined local 12-test invocation was not claimed because the preserved cluster's separate module fixtures collide on taxonomy guard functions when run together; CI's isolated workflow is the authoritative 12-test result.
+- No production code, commercial capacity, deployment, provider activation or payment operation changed.
+
 ## 2026-12-26 - Spotlight control-binding correction from `08807d3e`
 
 - In the isolated SSD worktree, corrected only the existing Spotlight control bindings. The server now derives `member_rotation` versus `external_repost` from active membership in the target community and ignores a client-selected placement label for pricing or entitlement decisions.

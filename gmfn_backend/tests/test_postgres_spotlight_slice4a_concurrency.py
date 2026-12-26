@@ -382,6 +382,30 @@ def _capacity(postgres_engine, *, service_date: str, observed: int = 20) -> None
         )
 
 
+def _configure_cash_backed_concurrency_capacity(postgres_engine) -> None:
+    sessions = _sessions(postgres_engine)
+    with sessions() as db:
+        set_service_price(
+            db,
+            service_code="paid_spotlight.day",
+            region_code="global",
+            pricing_mode="fixed_credits",
+            credit_market="global",
+            credit_cost="1.00",
+            duration_days=1,
+            unit_label="30 scheduled opportunities",
+            terms={
+                "approval_status": "approved",
+                "dayparts": [
+                    {"code": "morning", "capacity_limit": 20},
+                    {"code": "afternoon", "capacity_limit": 20},
+                    {"code": "evening", "capacity_limit": 20},
+                ],
+            },
+            actor_user_id=1,
+        )
+
+
 def _quote(postgres_engine, *, service_date: str, key: str) -> str:
     sessions = _sessions(postgres_engine)
     with sessions() as db:
@@ -545,6 +569,7 @@ def test_postgres_simultaneous_cash_backed_spending_has_one_complete_winner(post
             reason="Leave exactly one cash-backed credit",
             actor_user_id=1,
         )
+    _configure_cash_backed_concurrency_capacity(postgres_engine)
     _capacity(postgres_engine, service_date="2027-06-01")
     quotes = [
         _quote(postgres_engine, service_date="2027-06-01", key=f"slice4a-spend-{index}")
@@ -578,6 +603,10 @@ def test_postgres_simultaneous_cash_backed_spending_has_one_complete_winner(post
         assert db.query(PipelineCreditAcquisitionApplication).count() == 1
         assert db.query(PipelineCreditServiceSpendOrder).filter_by(status="completed").count() == 1
         assert db.query(PipelineCreditServiceSpendOrder).filter_by(status="pending").count() == 0
+        assert db.query(PipelineCreditLedgerEntry).filter_by(
+            workflow_key="service.paid_spotlight.day"
+        ).count() == 1
+        assert db.query(SpotlightCommercialBooking).filter_by(status="pending").count() == 0
         account = db.query(PipelineCreditAccount).filter_by(account_key="customer_service:user:1").one()
         assert pipeline_credit_balance(db, account_id=int(account.id)) == Decimal("0.00")
 
