@@ -2250,6 +2250,11 @@ export default function ShopGalleryPage() {
     y: number;
     interactive: boolean;
   } | null>(null);
+  const focusedProductMediaPointerStartRef = useRef<{
+    x: number;
+    y: number;
+    interactive: boolean;
+  } | null>(null);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [shop, setShop] = useState<ShopProfile | null>(null);
@@ -2497,7 +2502,7 @@ export default function ShopGalleryPage() {
         target instanceof Element &&
         Boolean(
           target.closest(
-            "button, a, input, textarea, select, summary, video, [data-shop-diary-environment-nav]"
+            "button, a, input, textarea, select, summary, video, [data-shop-diary-environment-nav], [data-product-media-swipe='true']"
           )
         );
       shopDiaryPointerStartRef.current = {
@@ -2520,6 +2525,56 @@ export default function ShopGalleryPage() {
       moveShopDiaryEnvironment(deltaX < 0 ? 1 : -1);
     },
     [moveShopDiaryEnvironment]
+  );
+
+  const handleFocusedProductMediaPointerDown = useCallback(
+    (event: React.PointerEvent<HTMLElement>) => {
+      if (event.pointerType === "mouse") return;
+      const target = event.target;
+      const interactive =
+        target instanceof Element &&
+        Boolean(
+          target.closest(
+            "button, a, input, textarea, select, summary, video, [data-media-control='true']"
+          )
+        );
+      focusedProductMediaPointerStartRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        interactive,
+      };
+    },
+    []
+  );
+
+  const handleFocusedProductMediaPointerUp = useCallback(
+    (event: React.PointerEvent<HTMLElement>, mediaCount: number) => {
+      const start = focusedProductMediaPointerStartRef.current;
+      focusedProductMediaPointerStartRef.current = null;
+      if (!start || start.interactive || mediaCount <= 1) return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest(
+          "button, a, input, textarea, select, summary, video, [data-media-control='true']"
+        )
+      ) {
+        return;
+      }
+      const deltaX = event.clientX - start.x;
+      const deltaY = event.clientY - start.y;
+      if (Math.abs(deltaX) < 48 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
+      setFocusedProductMediaIndex((current) =>
+        deltaX < 0
+          ? current >= mediaCount - 1
+            ? 0
+            : current + 1
+          : current <= 0
+          ? mediaCount - 1
+          : current - 1
+      );
+    },
+    []
   );
 
   const forceOwnerReconnect = useCallback(() => {
@@ -12218,12 +12273,21 @@ export default function ShopGalleryPage() {
                     </div>
                     <div
                       className="shop-diary-media-surface"
+                      data-product-media-swipe="true"
                       data-product-focused-view={isProductOpen ? "true" : "false"}
                       aria-hidden={!isProductOpen}
+                      onPointerDown={handleFocusedProductMediaPointerDown}
+                      onPointerUp={(event) =>
+                        handleFocusedProductMediaPointerUp(event, productMediaCount)
+                      }
+                      onPointerCancel={() => {
+                        focusedProductMediaPointerStartRef.current = null;
+                      }}
                       style={{
                         display: isProductOpen ? "block" : "none",
                         position: "relative",
                         minHeight: existingOpenProductHeight + diaryOpenDockHeight,
+                        touchAction: "pan-y",
                       }}
                     >
                     <div
