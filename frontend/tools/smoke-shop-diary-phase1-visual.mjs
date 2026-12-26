@@ -508,6 +508,7 @@ async function preparePage(
     viewport,
     deviceScaleFactor: width <= 520 ? 2 : 1,
     isMobile: width <= 520,
+    hasTouch: width <= 520,
   };
   const recordingDirectory = process.env.GSN_SHOP_RECORD_VIDEO_DIR;
   const recordingContext = recordingDirectory
@@ -1014,31 +1015,190 @@ async function run() {
           throw new Error("The retired compact Shop Options and Verify panel became visible again.");
         }
       }
+      let focusedMetrics = null;
       if (item.name === "06-public-shop-focused-product-390") {
         const focusedPhoto = page.locator('[data-product-focused-view="true"] img').first();
         const focusedPhotoSwipeSurface = page.locator('[data-product-media-swipe="true"]').first();
+        const focusedPhotoSwipeBox = await focusedPhotoSwipeSurface.boundingBox();
+        if (!focusedPhotoSwipeBox) {
+          throw new Error(`${item.name} did not expose a measurable focused product media surface.`);
+        }
+        const touchSession = await page.context().newCDPSession(page);
+        await touchSession.send("Emulation.setTouchEmulationEnabled", {
+          enabled: true,
+          configuration: "mobile",
+        });
+        const touchSwipe = async (startX, startY, endX, endY) => {
+          const steps = 8;
+          await touchSession.send("Input.dispatchTouchEvent", {
+            type: "touchStart",
+            touchPoints: [{ x: startX, y: startY, id: 1 }],
+          });
+          for (let step = 1; step <= steps; step += 1) {
+            const progress = step / steps;
+            await touchSession.send("Input.dispatchTouchEvent", {
+              type: "touchMove",
+              touchPoints: [{
+                x: Math.round(startX + (endX - startX) * progress),
+                y: Math.round(startY + (endY - startY) * progress),
+                id: 1,
+              }],
+            });
+          }
+          await touchSession.send("Input.dispatchTouchEvent", {
+            type: "touchEnd",
+            touchPoints: [],
+          });
+        };
+        const swipeX = Math.round(focusedPhotoSwipeBox.x + focusedPhotoSwipeBox.width / 2);
+        const swipeY = Math.round(focusedPhotoSwipeBox.y + focusedPhotoSwipeBox.height / 2);
         const photoBeforeSwipe = await focusedPhoto.getAttribute("src");
-        await focusedPhotoSwipeSurface.dispatchEvent("pointerdown", {
-          pointerType: "touch",
-          clientX: 220,
-          clientY: 420,
-        });
-        await focusedPhotoSwipeSurface.dispatchEvent("pointerup", {
-          pointerType: "touch",
-          clientX: 80,
-          clientY: 420,
-        });
-        const photoAfterSwipe = await focusedPhoto.getAttribute("src");
-        if (!photoBeforeSwipe || !photoAfterSwipe || photoBeforeSwipe === photoAfterSwipe) {
+        await touchSwipe(swipeX + 90, swipeY, swipeX - 90, swipeY);
+        await page.waitForTimeout(100);
+        const photoAfterLeftSwipe = await focusedPhoto.getAttribute("src");
+        if (!photoBeforeSwipe || !photoAfterLeftSwipe || photoBeforeSwipe === photoAfterLeftSwipe) {
           throw new Error(
-            `${item.name} did not advance the focused product photograph on a horizontal swipe: ` +
-              JSON.stringify({ photoBeforeSwipe, photoAfterSwipe })
+            `${item.name} did not advance the focused product photograph on a leftward emulated touch swipe: ` +
+              JSON.stringify({ photoBeforeSwipe, photoAfterLeftSwipe })
+          );
+        }
+        await touchSwipe(swipeX - 90, swipeY, swipeX + 90, swipeY);
+        await page.waitForTimeout(100);
+        const photoAfterRightSwipe = await focusedPhoto.getAttribute("src");
+        const focusedProductCard = page.locator('article[data-product-open="true"]').first();
+        const main = page.locator('main[data-shop-diary-environment]');
+        if (
+          photoAfterRightSwipe !== photoBeforeSwipe ||
+          (await focusedProductCard.getAttribute("data-product-media-attention-id")) !== "2" ||
+          !page.url().includes("/shop/GMFN-U-DIARY") ||
+          (await main.getAttribute("data-shop-diary-environment")) !== "0"
+        ) {
+          throw new Error(
+            `${item.name} did not return to the original photograph without leaving the same product or Shop page: ` +
+              JSON.stringify({
+                photoBeforeSwipe,
+                photoAfterLeftSwipe,
+                photoAfterRightSwipe,
+                productId: await focusedProductCard.getAttribute("data-product-media-attention-id"),
+                url: page.url(),
+                environment: await main.getAttribute("data-shop-diary-environment"),
+              })
+          );
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const scrollBefore = await page.evaluate(() => window.scrollY);
+        await touchSwipe(swipeX, swipeY + 80, swipeX, swipeY - 180);
+        await page.waitForTimeout(100);
+        const scrollAfter = await page.evaluate(() => window.scrollY);
+        if (
+          scrollAfter <= scrollBefore ||
+          (await focusedPhoto.getAttribute("src")) !== photoBeforeSwipe ||
+          (await main.getAttribute("data-shop-diary-environment")) !== "0"
+        ) {
+          throw new Error(
+            `${item.name} did not preserve vertical scrolling without changing focused media or Diary environment: ` +
+              JSON.stringify({
+                scrollBefore,
+                scrollAfter,
+                photo: await focusedPhoto.getAttribute("src"),
+                environment: await main.getAttribute("data-shop-diary-environment"),
+              })
           );
         }
         const playVideo = page.getByRole("button", { name: /Play video for/i }).first();
         await playVideo.waitFor({ state: "visible", timeout: 20_000 });
         await playVideo.click();
         await page.waitForTimeout(250);
+        focusedMetrics = await collectMetrics(page);
+        await capture(page, "06-public-shop-focused-product-390-cdp-touch");
+        await page.getByRole("button", { name: /Close Event catering/i }).click();
+        await page.waitForTimeout(100);
+        const outerSwipePoint = await page.evaluate(() => {
+          const root = document.querySelector('main[data-shop-diary-environment]');
+          if (!root) return null;
+          const rect = root.getBoundingClientRect();
+          const candidates = [
+            [rect.left + rect.width / 2, 120],
+            [rect.left + rect.width / 2, Math.min(window.innerHeight - 24, 700)],
+            [rect.left + rect.width / 2, Math.round(window.innerHeight / 2)],
+          ];
+          for (const [x, y] of candidates) {
+            const startX = Math.min(window.innerWidth - 8, x + 40);
+            const endX = Math.max(8, x - 40);
+            const startTarget = document.elementFromPoint(startX, y);
+            const endTarget = document.elementFromPoint(endX, y);
+            if (
+              startTarget &&
+              endTarget &&
+              startTarget.closest('main[data-shop-diary-environment]') === root &&
+              endTarget.closest('main[data-shop-diary-environment]') === root &&
+              !startTarget.closest("button, a, input, textarea, select, summary, video, [data-shop-diary-environment-nav]") &&
+              !endTarget.closest("button, a, input, textarea, select, summary, video, [data-shop-diary-environment-nav]")
+            ) {
+              return { startX: Math.round(startX), endX: Math.round(endX), y: Math.round(y) };
+            }
+          }
+          return null;
+        });
+        if (!outerSwipePoint) {
+          throw new Error(`${item.name} did not expose a safe non-control surface for the outer Diary swipe.`);
+        }
+        await page.evaluate(() => {
+          const root = document.querySelector('main[data-shop-diary-environment]');
+          window.__gsnOuterPointerEvents = [];
+          root?.addEventListener("pointerdown", (event) => {
+            window.__gsnOuterPointerEvents.push({
+              type: event.type,
+              pointerType: event.pointerType,
+              x: event.clientX,
+              y: event.clientY,
+              target: event.target instanceof Element ? event.target.tagName : "unknown",
+              interactive: event.target instanceof Element && Boolean(event.target.closest("button, a, input, textarea, select, summary, video, [data-shop-diary-environment-nav], [data-product-media-swipe='true']")),
+            });
+          }, true);
+          root?.addEventListener("pointerup", (event) => {
+            window.__gsnOuterPointerEvents.push({
+              type: event.type,
+              pointerType: event.pointerType,
+              x: event.clientX,
+              y: event.clientY,
+              target: event.target instanceof Element ? event.target.tagName : "unknown",
+            });
+          }, true);
+          root?.addEventListener("pointercancel", (event) => {
+            window.__gsnOuterPointerEvents.push({
+              type: event.type,
+              pointerType: event.pointerType,
+              x: event.clientX,
+              y: event.clientY,
+              target: event.target instanceof Element ? event.target.tagName : "unknown",
+            });
+          }, true);
+        });
+        await touchSwipe(outerSwipePoint.startX, outerSwipePoint.y, outerSwipePoint.endX, outerSwipePoint.y);
+        await page.waitForTimeout(100);
+        if ((await main.getAttribute("data-shop-diary-environment")) !== "1") {
+          throw new Error(
+            `${item.name} did not preserve the outer Shop-to-Spotlight Diary swipe: ` +
+              JSON.stringify({
+                point: outerSwipePoint,
+                environment: await main.getAttribute("data-shop-diary-environment"),
+                events: await page.evaluate(() => window.__gsnOuterPointerEvents),
+                diagnostics: await page.evaluate(() => {
+                  const root = document.querySelector('main[data-shop-diary-environment]');
+                  const point = { x: 235, y: 120 };
+                  const target = document.elementFromPoint(point.x, point.y);
+                  return {
+                    rootTouchAction: root ? getComputedStyle(root).touchAction : null,
+                    target: target instanceof Element ? `${target.tagName}.${target.className}` : null,
+                    targetTouchAction: target instanceof Element ? getComputedStyle(target).touchAction : null,
+                    bodyTouchAction: getComputedStyle(document.body).touchAction,
+                    scrollY: window.scrollY,
+                  };
+                }),
+            })
+          );
+        }
       }
       if (item.environmentNavigation) {
         const environmentNav = page.locator('[data-shop-diary-environment-nav="true"]');
@@ -1111,7 +1271,7 @@ async function run() {
           throw new Error("The open-by-default live Spotlight billboard did not render.");
         }
       }
-      const metrics = await collectMetrics(page);
+      const metrics = focusedMetrics || await collectMetrics(page);
       let postPlaybackVoiceReplayable = false;
       if (item.name === "05-public-shop-normal-visitor-430") {
         const welcomeVoiceAction = page.locator(
