@@ -11270,7 +11270,7 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 ## 2026-12-26 - Shared Shop Diary and Products & Services reconciliation
 
 - Scope: `frontend/src/components/shop/PublicShopPhotoHero.tsx`, `frontend/src/lib/shopHeroSelection.ts`, `frontend/src/pages/ShopGalleryPage.tsx`, `frontend/src/styles/public-shop.css`, and the existing focused visual/selector runner updates. Exact commit: `3dd0cc739f7c99ff113128c333d2213f35e398db`.
-- Root correction: valid owner-uploaded shop media remains first preference. The bespoke Blessed Satch artwork no longer selects from a display name; it is gated behind an explicit matching verified shop GSN ID. The repository and preserved SSD evidence do not contain that exact merchant GSN ID, so no runtime shop currently receives the bespoke artwork by accident. The selector test proves a same-name shop without the verified identity receives the shared fallback instead.
+- Root correction: valid owner-uploaded shop media remains first preference. The bespoke Blessed Satch artwork no longer selects from a display name; it is gated behind the exact verified pair `shop ID 4` and public GSN ID `GMFN-U-63655DE6`. A same-name shop, a different shop using the same public ID, or shop ID 4 with a different public ID receives the shared fallback instead.
 - Shared hero: Shop, Spotlight, and Vault continue to use the existing `PublicShopPhotoHero` surface. Dynamic shop name, GSN ID and category remain visible for visitors and owners; `Connect`, `More`, category, and owner-only `Edit shop` remain in their existing roles. Owner artwork, broken-media recovery, navigation, privacy, purchase, and SD-04 media behavior remain on the existing paths.
 - Products & Services: the surface now uses compact `P&S Update`; the red existing-workflow plus remains owner-only; visitors receive the actual written ticker or deliberate playable shop voice; an empty visitor state says `No current update from this shop yet.` without owner-editing instructions. The existing private General Chat action remains `What do you need?`, with a deterministic neon headset mark and no megaphone presentation on this surface.
 
@@ -11283,5 +11283,11 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 
 ### Remaining gaps
 
-- The exact verified Blessed Satch merchant/shop GSN ID is still absent from the repository and preserved SSD evidence. Do not configure one from the community ID or a display-name guess. Until the owner/API supplies that exact shop identity, the bespoke asset remains safely gated rather than claimed as runtime-delivered.
+- The exact Blessed Satch identity is now configured as the verified pair `shop ID 4` / `GMFN-U-63655DE6`, supplied from the independently verified live database. The bespoke fallback remains safely gated by both fields and cannot be selected by display name alone.
 - The visual runner evidence is synthetic API-fixture evidence, not production acceptance. The same-name collision is proven at selector level and by the broken-image browser case, but two independent real API shop records with identical display names were not available in the isolated fixture. No deployment or external publication occurred.
+
+## 2026-12-26 - Blessed Satch exact identity correction
+
+- Scope: `frontend/src/lib/shopHeroSelection.ts`, `frontend/src/pages/ShopGalleryPage.tsx`, and `frontend/tools/test-shop-hero-selection.mjs`. The bespoke fallback is selected only when both `shopId === 4` and `shopGmfnId === "GMFN-U-63655DE6"` match the configured verified identity.
+- A valid owner-uploaded photo is selected before the bespoke fallback, including for the verified shop. Broken owner media can fall through to the verified bespoke art; missing or mismatched identity falls through to the shared neon storefront. No name-based matching or backend change was introduced.
+- Affected checks passed: exact original identity, duplicate-name/different identity, saved-photo precedence, and broken-photo fallback. Existing SD-10/SD-11/SD-23 and Spotlight evidence was preserved and not rerun.

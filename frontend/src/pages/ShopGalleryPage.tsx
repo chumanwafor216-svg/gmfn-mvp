@@ -81,7 +81,11 @@ import {
   normalizeWhatsAppRecipient,
 } from "../lib/whatsappLinks";
 import { getCachedShopProductMedia } from "../lib/shopProductMediaCache";
-import { selectShopHeroSource } from "../lib/shopHeroSelection";
+import {
+  BLESSED_SATCH_VERIFIED_SHOP_GMFN_ID,
+  BLESSED_SATCH_VERIFIED_SHOP_ID,
+  selectShopHeroSource,
+} from "../lib/shopHeroSelection";
 import { ownerSurfaceIdentityMatches } from "../lib/ownerSurfaceIdentity";
 import { APP_ROUTES, routeWithCommunity } from "../lib/appRoutes";
 import {
@@ -4397,7 +4401,10 @@ export default function ShopGalleryPage() {
     () =>
       selectShopHeroSource({
         shopName: effectiveShop?.shopName,
+        shopId: effectiveShop?.id,
         shopGmfnId: effectiveShop?.gmfnId,
+        verifiedBlessedSatchShopId: BLESSED_SATCH_VERIFIED_SHOP_ID,
+        verifiedBlessedSatchShopGmfnId: BLESSED_SATCH_VERIFIED_SHOP_GMFN_ID,
         shopImageUrl: effectiveShop?.imageUrl,
         products,
         brokenImageUrls: brokenShopHeroMediaUrls,
@@ -4405,6 +4412,7 @@ export default function ShopGalleryPage() {
     [
       brokenShopHeroMediaUrls,
       effectiveShop?.gmfnId,
+      effectiveShop?.id,
       effectiveShop?.imageUrl,
       effectiveShop?.shopName,
       products,

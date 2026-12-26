@@ -20,7 +20,9 @@ export type ShopHeroSource = {
 
 type SelectShopHeroSourceArgs = {
   shopName?: string;
+  shopId?: number;
   shopGmfnId?: string;
+  verifiedBlessedSatchShopId?: number;
   verifiedBlessedSatchShopGmfnId?: string;
   shopImageUrl?: string;
   products?: ShopHeroProductCandidate[];
@@ -34,17 +36,24 @@ function clean(value: unknown): string {
 const BLESSED_SATCH_BILLBOARD_IMAGE =
   "/branding/gsn-blessed-satch-marketplace-billboard.webp";
 
+export const BLESSED_SATCH_VERIFIED_SHOP_ID = 4;
+export const BLESSED_SATCH_VERIFIED_SHOP_GMFN_ID = "GMFN-U-63655DE6";
+
 export function selectShopHeroSource({
   shopName,
+  shopId,
   shopGmfnId,
+  verifiedBlessedSatchShopId,
   verifiedBlessedSatchShopGmfnId,
   shopImageUrl,
   products: _products = [],
   brokenImageUrls = {},
 }: SelectShopHeroSourceArgs): ShopHeroSource {
   const resolvedShopName = clean(shopName) || "this shop";
+  const resolvedShopId = Number(shopId);
+  const verifiedBlessedSatchId = Number(verifiedBlessedSatchShopId);
   const resolvedShopGmfnId = clean(shopGmfnId).toUpperCase();
-  const verifiedBlessedSatchId = clean(verifiedBlessedSatchShopGmfnId).toUpperCase();
+  const verifiedBlessedSatchGmfnId = clean(verifiedBlessedSatchShopGmfnId).toUpperCase();
   const selectedShopImage = clean(shopImageUrl);
 
   if (selectedShopImage && !brokenImageUrls[selectedShopImage]) {
@@ -56,9 +65,12 @@ export function selectShopHeroSource({
   }
 
   if (
+    Number.isFinite(resolvedShopId) &&
+    Number.isFinite(verifiedBlessedSatchId) &&
+    resolvedShopId === verifiedBlessedSatchId &&
     resolvedShopGmfnId &&
-    verifiedBlessedSatchId &&
-    resolvedShopGmfnId === verifiedBlessedSatchId &&
+    verifiedBlessedSatchGmfnId &&
+    resolvedShopGmfnId === verifiedBlessedSatchGmfnId &&
     !brokenImageUrls[BLESSED_SATCH_BILLBOARD_IMAGE]
   ) {
     return {

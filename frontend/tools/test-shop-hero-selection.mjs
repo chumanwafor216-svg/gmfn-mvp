@@ -18,7 +18,11 @@ const compiled = ts.transpileModule(selectorSource, {
 }).outputText;
 const moduleRecord = { exports: {} };
 new Function("exports", "module", compiled)(moduleRecord.exports, moduleRecord);
-const { selectShopHeroSource } = moduleRecord.exports;
+const {
+  BLESSED_SATCH_VERIFIED_SHOP_GMFN_ID,
+  BLESSED_SATCH_VERIFIED_SHOP_ID,
+  selectShopHeroSource,
+} = moduleRecord.exports;
 
 function assert(condition, message) {
   if (condition) return;
@@ -56,8 +60,10 @@ assert(selectedBusinessHero.imageUrl === "/uploads/shop.jpg", "the saved shop UR
 
 const selectedBlessedSatchHero = selectShopHeroSource({
   shopName: "Blessed Satch family Marketplace",
-  shopGmfnId: "GSN-U-BLESSED-SATCH",
-  verifiedBlessedSatchShopGmfnId: "GSN-U-BLESSED-SATCH",
+  shopId: BLESSED_SATCH_VERIFIED_SHOP_ID,
+  shopGmfnId: BLESSED_SATCH_VERIFIED_SHOP_GMFN_ID,
+  verifiedBlessedSatchShopId: BLESSED_SATCH_VERIFIED_SHOP_ID,
+  verifiedBlessedSatchShopGmfnId: BLESSED_SATCH_VERIFIED_SHOP_GMFN_ID,
   shopImageUrl: "",
   products: candidates,
 });
@@ -69,7 +75,10 @@ assert(
 
 const sameNameDifferentShop = selectShopHeroSource({
   shopName: "Blessed Satch family Marketplace",
+  shopId: 99,
   shopGmfnId: "GSN-U-OTHER-SHOP",
+  verifiedBlessedSatchShopId: BLESSED_SATCH_VERIFIED_SHOP_ID,
+  verifiedBlessedSatchShopGmfnId: BLESSED_SATCH_VERIFIED_SHOP_GMFN_ID,
   shopImageUrl: "",
   products: candidates,
 });
@@ -81,12 +90,32 @@ assert(
 
 const ownerArtworkWins = selectShopHeroSource({
   shopName: "Blessed Satch family Marketplace",
-  shopGmfnId: "GSN-U-BLESSED-SATCH",
-  verifiedBlessedSatchShopGmfnId: "GSN-U-BLESSED-SATCH",
+  shopId: BLESSED_SATCH_VERIFIED_SHOP_ID,
+  shopGmfnId: BLESSED_SATCH_VERIFIED_SHOP_GMFN_ID,
+  verifiedBlessedSatchShopId: BLESSED_SATCH_VERIFIED_SHOP_ID,
+  verifiedBlessedSatchShopGmfnId: BLESSED_SATCH_VERIFIED_SHOP_GMFN_ID,
   shopImageUrl: "/uploads/owner-artwork.jpg",
   products: candidates,
 });
 assert(ownerArtworkWins.imageUrl === "/uploads/owner-artwork.jpg", "valid owner artwork must remain first preference");
+
+const sameGmfnIdWrongShop = selectShopHeroSource({
+  shopName: "Another shop",
+  shopId: 99,
+  shopGmfnId: BLESSED_SATCH_VERIFIED_SHOP_GMFN_ID,
+  verifiedBlessedSatchShopId: BLESSED_SATCH_VERIFIED_SHOP_ID,
+  verifiedBlessedSatchShopGmfnId: BLESSED_SATCH_VERIFIED_SHOP_GMFN_ID,
+});
+assert(sameGmfnIdWrongShop.kind === "fallback", "the Blessed Satch public ID must not match a different shop record");
+
+const sameShopIdWrongGmfnId = selectShopHeroSource({
+  shopName: "Another shop",
+  shopId: BLESSED_SATCH_VERIFIED_SHOP_ID,
+  shopGmfnId: "GSN-U-WRONG",
+  verifiedBlessedSatchShopId: BLESSED_SATCH_VERIFIED_SHOP_ID,
+  verifiedBlessedSatchShopGmfnId: BLESSED_SATCH_VERIFIED_SHOP_GMFN_ID,
+});
+assert(sameShopIdWrongGmfnId.kind === "fallback", "shop ID 4 must not match a different public GSN ID");
 
 const selectedShop = selectShopHeroSource({
   shopName: "Ada Shop",
