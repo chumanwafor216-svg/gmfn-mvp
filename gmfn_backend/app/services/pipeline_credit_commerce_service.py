@@ -1768,6 +1768,7 @@ def spend_service_quote(
                     spend_order=order,
                     booking=spotlight_booking,
                     credit_amount=cash_backed_credit_amount,
+                    credit_market=credit_market,
                 )
             except PipelineCreditAcquisitionError as exc:
                 raise PipelineCreditCommerceError(exc.code, str(exc)) from exc

@@ -16,7 +16,12 @@ from app.db.advertising_revenue_models import (
     CommunityAdvertisingPayoutMandate,
 )
 from app.db.bank_models import BankEvent, ExpectedPayment
-from app.db.pipeline_credit_models import PipelineCreditAcquisitionApplication
+from app.db.pipeline_credit_models import (
+    PipelineCreditAcquisitionApplication,
+    PipelineCreditAcquisitionOrder,
+    PipelineCreditAcquisitionPackVersion,
+    PipelineCreditServiceQuote,
+)
 from app.db.spotlight_commercial_models import (
     SpotlightCommercialBooking,
     SpotlightCommercialOpportunity,
@@ -317,6 +322,27 @@ def reconcile_spotlight_booking_settlement(
     cash_received = sum((Decimal(str(row.cash_amount)) for row in applications), Decimal("0.00")).quantize(MONEY_QUANT)
     if cash_received <= Decimal("0.00"):
         return None
+    provenance_rows = (
+        db.query(PipelineCreditAcquisitionApplication, PipelineCreditAcquisitionOrder, PipelineCreditAcquisitionPackVersion)
+        .join(PipelineCreditAcquisitionOrder, PipelineCreditAcquisitionOrder.id == PipelineCreditAcquisitionApplication.acquisition_order_id)
+        .join(PipelineCreditAcquisitionPackVersion, PipelineCreditAcquisitionPackVersion.id == PipelineCreditAcquisitionOrder.pack_version_id)
+        .filter(PipelineCreditAcquisitionApplication.booking_id == int(booking.id))
+        .filter(PipelineCreditAcquisitionApplication.status == "active")
+        .all()
+    )
+    currencies = {str(order.currency or "").upper() for _application, order, _pack in provenance_rows}
+    markets = {str(pack.profile_code or "").strip().lower() for _application, _order, pack in provenance_rows}
+    quote = db.get(PipelineCreditServiceQuote, int(booking.quote_id))
+    try:
+        quote_context = json.loads(quote.context_json or "{}") if quote else {}
+    except (TypeError, ValueError):
+        quote_context = {}
+    expected_market = str(quote_context.get("_pipeline_credit_market") or "").strip().lower()
+    if len(currencies) != 1 or len(markets) != 1 or (expected_market and markets != {expected_market}):
+        raise AdvertisingRevenueError(
+            "spotlight_cash_backing_provenance_mismatch",
+            "Spotlight cash backing must have one matching credit market and currency.",
+        )
     remedy = (
         db.query(SpotlightCommercialRemedy)
         .filter(SpotlightCommercialRemedy.booking_id == int(booking.id))
@@ -364,12 +390,13 @@ def reconcile_spotlight_booking_settlement(
             spotlight_booking_id=int(booking.id),
             funding_classification=funding,
             payer_user_id=int(booking.purchaser_user_id),
-            currency="GBP",
+            currency=next(iter(currencies)),
             idempotency_key=f"spotlight-commercial-booking:{int(booking.id)}",
             created_by_user_id=int(actor_user_id or booking.purchaser_user_id),
             created_at=_now(),
         )
     row.gross_received_amount = cash_received
+    row.currency = next(iter(currencies))
     row.tax_amount = Decimal("0.00")
     row.refund_amount = Decimal("0.00")
     row.chargeback_amount = Decimal("0.00")

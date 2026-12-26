@@ -21,6 +21,9 @@ from app.db.models import (
     User,
 )
 from app.db.pipeline_credit_models import (
+    PipelineCreditAcquisitionApplication,
+    PipelineCreditAcquisitionOrder,
+    PipelineCreditAcquisitionPackVersion,
     PipelineCreditLedgerEntry,
     PipelineCreditPricingPolicy,
     PipelineCreditServiceQuote,
@@ -274,10 +277,10 @@ def validate_spotlight_quote_context(
         .order_by(PipelineCreditPricingPolicy.version.desc())
         .first()
     )
-    if pricing_policy is None or Decimal(str(pricing_policy.credits_per_currency_unit)) != Decimal("2.0000"):
+    if pricing_policy is None:
         raise SpotlightCommercialError(
-            "spotlight_pipeline_credit_price_mismatch",
-            "Paid Spotlight requires the approved GBP pricing policy of two Pipeline Credits per pound.",
+            "spotlight_pipeline_credit_price_policy_missing",
+            "Paid Spotlight requires an active versioned GBP pricing policy.",
         )
     campaign_id = int(context.get("campaign_id") or 0)
     clan_id = int(context.get("clan_id") or 0)
@@ -288,8 +291,40 @@ def validate_spotlight_quote_context(
     is_admin = str(getattr(actor, "role", "") or "").lower() == "admin"
     if int(campaign.owner_user_id) != int(actor_user_id) and not is_admin:
         raise SpotlightCommercialError("campaign_owner_required", "Only the advert owner or a platform administrator can book it")
+    if str(campaign.status or "").lower() != "active" or str(campaign.serving_status or "").lower() != "serving":
+        raise SpotlightCommercialError("spotlight_campaign_not_authorised", "The selected Spotlight campaign is not authorised for delivery")
     if db.get(Clan, clan_id) is None:
         raise SpotlightCommercialError("community_not_found", "The selected eligible community does not exist")
+    placement_id = int(context.get("placement_broadcast_id") or 0)
+    placement_query = (
+        db.query(MarketplaceBroadcast)
+        .filter(MarketplaceBroadcast.spotlight_campaign_id == campaign_id)
+        .filter(MarketplaceBroadcast.clan_id == clan_id)
+        .filter(MarketplaceBroadcast.serving_status == "serving")
+    )
+    if placement_id:
+        placement = placement_query.filter(MarketplaceBroadcast.id == placement_id).one_or_none()
+    else:
+        placements = placement_query.order_by(MarketplaceBroadcast.id.asc()).all()
+        placement = placements[0] if len(placements) == 1 else None
+    if placement is None:
+        raise SpotlightCommercialError(
+            "spotlight_placement_required",
+            "Select one authorised campaign placement for the eligible community.",
+        )
+    now = _now()
+    if any(
+        getattr(placement, field, None) is not None
+        and _aware(getattr(placement, field)) <= now
+        for field in ("expires_at", "authorized_expires_at")
+    ):
+        raise SpotlightCommercialError("spotlight_placement_expired", "The selected campaign placement has expired")
+    if any(
+        getattr(campaign, field, None) is not None
+        and _aware(getattr(campaign, field)) <= now
+        for field in ("expires_at", "authorized_expires_at", "opportunity_expires_at")
+    ):
+        raise SpotlightCommercialError("spotlight_campaign_expired", "The selected Spotlight campaign has expired")
     funding = str(context.get("funding_classification") or "merchant_paid").strip().lower()
     if funding not in FUNDING_CLASSIFICATIONS:
         raise SpotlightCommercialError("invalid_funding_classification", "Unknown Spotlight funding classification")
@@ -325,6 +360,9 @@ def validate_spotlight_quote_context(
     return {
         "campaign_id": campaign_id,
         "clan_id": clan_id,
+        "placement_broadcast_id": int(placement.id),
+        "pricing_policy_version": int(pricing_policy.version),
+        "pricing_policy_credits_per_currency_unit": str(pricing_policy.credits_per_currency_unit),
         "advert_key": str(campaign.content_fingerprint or f"campaign:{campaign_id}"),
         "funding_classification": funding,
         "service_date": service_day.isoformat(),
@@ -496,6 +534,16 @@ def bind_commercial_presentation_lease(
     placement = db.get(MarketplaceBroadcast, int(lease.placement_broadcast_id))
     if placement is None:
         return {"commercial": True, "attributed": False, "reason": "commercial_placement_missing"}
+    if int(placement.spotlight_campaign_id or 0) != int(lease.campaign_id):
+        return {"commercial": True, "attributed": False, "reason": "commercial_placement_campaign_mismatch"}
+    if str(placement.serving_status or "").lower() != "serving":
+        return {"commercial": True, "attributed": False, "reason": "commercial_placement_not_serving"}
+    if any(
+        getattr(placement, field, None) is not None
+        and _aware(getattr(placement, field)) <= current_time
+        for field in ("expires_at", "authorized_expires_at")
+    ):
+        return {"commercial": True, "attributed": False, "reason": "commercial_placement_expired"}
     current_turns: list[
         tuple[SpotlightCommercialBooking, SpotlightCommercialOpportunity, datetime]
     ] = []
@@ -1257,6 +1305,27 @@ def booking_report(db: Session, *, booking_id: int) -> dict[str, Any]:
         community_allocation_amount=(settlement_record.community_pool_amount if settlement_record else None),
         community_allocation_policy_status=(settlement_record.community_allocation_policy_status if settlement_record else None),
     )
+    backing_lots = []
+    if settlement_record:
+        backing_lots = [
+            {
+                "acquisition_order_id": int(order.id),
+                "market": str(pack.profile_code).strip().lower(),
+                "funding_classification": str(order.funding_classification).strip().lower(),
+                "currency": str(order.currency).upper(),
+                "credit_amount": f"{Decimal(str(application.credit_amount)):.2f}",
+                "cash_amount": f"{Decimal(str(application.cash_amount)):.2f}",
+            }
+            for application, order, pack in (
+                db.query(PipelineCreditAcquisitionApplication, PipelineCreditAcquisitionOrder, PipelineCreditAcquisitionPackVersion)
+                .join(PipelineCreditAcquisitionOrder, PipelineCreditAcquisitionOrder.id == PipelineCreditAcquisitionApplication.acquisition_order_id)
+                .join(PipelineCreditAcquisitionPackVersion, PipelineCreditAcquisitionPackVersion.id == PipelineCreditAcquisitionOrder.pack_version_id)
+                .filter(PipelineCreditAcquisitionApplication.booking_id == int(booking.id))
+                .filter(PipelineCreditAcquisitionApplication.status == "active")
+                .order_by(PipelineCreditAcquisitionApplication.id.asc())
+                .all()
+            )
+        ]
     return {
         "booking_id": int(booking.id),
         "booking_key": booking.booking_key,
@@ -1288,7 +1357,16 @@ def booking_report(db: Session, *, booking_id: int) -> dict[str, Any]:
             "credits_purchased_from_cash": (f"{Decimal(str(booking.purchased_credits)):.2f}" if settlement_record else None),
             "credit_purchase_status": ("confirmed_acquisition_cash_backing" if settlement_record else "not_cash_backed"),
             "credits_spent": f"{Decimal(str(booking.purchased_credits)):.2f}",
-            "approved_credit_conversion": "GBP 0.50 per Pipeline Credit",
+            "cash_backing_lots": backing_lots,
+            "approved_credit_conversion": (
+                {
+                    "amount": f"{(Decimal(str(settlement_record.gross_received_amount)) / Decimal(str(booking.purchased_credits))):.2f}",
+                    "currency": str(settlement_record.currency).upper(),
+                    "per": "Pipeline Credit",
+                }
+                if settlement_record and Decimal(str(booking.purchased_credits)) > Decimal("0.00")
+                else None
+            ),
             "earned_revenue": settlement["earned_revenue_amount"],
             "earned_revenue_status": settlement["revenue_recognition_status"],
             "processing_cost": settlement["processing_cost_amount"],

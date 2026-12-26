@@ -440,6 +440,7 @@ def apply_cash_backing_to_spend(
     spend_order: PipelineCreditServiceSpendOrder,
     booking: SpotlightCommercialBooking,
     credit_amount: Any,
+    credit_market: str,
 ) -> list[PipelineCreditAcquisitionApplication]:
     required = _money(credit_amount, field="cash-backed credit amount")
     existing = (
@@ -455,11 +456,19 @@ def apply_cash_backing_to_spend(
         return existing
     if str(booking.funding_classification) not in CASH_BACKED_FUNDING:
         return []
+    source_funding = {str(booking.funding_classification)}
+    if str(booking.funding_classification) == "merchant_paid":
+        source_funding.add("customer_paid")
     rows = (
         db.query(PipelineCreditAcquisitionOrder)
+        .join(
+            PipelineCreditAcquisitionPackVersion,
+            PipelineCreditAcquisitionPackVersion.id == PipelineCreditAcquisitionOrder.pack_version_id,
+        )
         .filter(PipelineCreditAcquisitionOrder.beneficiary_user_id == int(spend_order.actor_user_id))
         .filter(PipelineCreditAcquisitionOrder.clan_id == int(booking.clan_id))
-        .filter(PipelineCreditAcquisitionOrder.funding_classification == str(booking.funding_classification))
+        .filter(PipelineCreditAcquisitionOrder.funding_classification.in_(tuple(sorted(source_funding))))
+        .filter(PipelineCreditAcquisitionPackVersion.profile_code == str(credit_market).strip().lower())
         .filter(
             PipelineCreditAcquisitionOrder.status.in_(
                 ("allocated", "partially_spent", "partially_refunded")

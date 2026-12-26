@@ -9,6 +9,7 @@ from sqlalchemy import text
 from app.db.bank_models import ExpectedPayment
 from app.db.database import SessionLocal, engine
 from app.db.models import MarketplaceBroadcast, SpotlightCampaign, SpotlightExposureEvent, SpotlightPresentationLease
+from app.db.pipeline_credit_models import PipelineCreditAcquisitionOrder
 from app.db.spotlight_commercial_models import (
     SpotlightCommercialBooking,
     SpotlightCommercialOpportunity,
@@ -32,6 +33,7 @@ from app.services.pipeline_credit_commerce_service import (
 )
 from app.services.pipeline_credit_service import pipeline_credit_balance
 from app.services.reconciliation_service import create_bank_event, reconcile_batch
+from app.services.settlement_config_service import settlement_destination_fingerprint
 from app.services.spotlight_commercial_access_service import grant_spotlight_pilot_entitlement
 from app.services.spotlight_commercial_service import (
     acknowledge_supplied_presentation,
@@ -443,6 +445,9 @@ def test_slice3_paid_service_trace_shortfall_remedy_conflict_and_regions(monkeyp
         assert report["finance"]["credits_acquired_total"] == "16.00"
         assert report["finance"]["credits_spent"] == "1.00"
         assert report["finance"]["credits_purchased_from_cash"] == "1.00"
+        assert report["finance"]["cash_backing_lots"][0]["currency"] == "GBP"
+        assert report["finance"]["cash_backing_lots"][0]["market"] == "gb-slice3"
+        assert report["finance"]["cash_backing_lots"][0]["cash_amount"] == "0.50"
 
         fulfilled_quote_key = db.execute(text("SELECT quote_key FROM pipeline_credit_service_quotes WHERE id = :id"), {"id": order.quote_id}).scalar_one()
         with SessionLocal() as fresh_db:
@@ -516,6 +521,169 @@ def test_slice3_paid_service_trace_shortfall_remedy_conflict_and_regions(monkeyp
         assert nigeria_booking.region_code == "NG"
         assert nigeria_booking.timezone_name == "Africa/Lagos"
         assert nigeria_booking.service_starts_at != fulfilled.service_starts_at
+
+
+def test_paid_spotlight_uses_versioned_price_and_repeated_date_contract(monkeypatch) -> None:
+    monkeypatch.setenv("GSN_PAID_SPOTLIGHT_V1_ENABLED", "1")
+    monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "1")
+    _seed()
+    with SessionLocal() as db:
+        _configure_and_fund(db)
+        set_pricing_policy(
+            db,
+            region_code="global",
+            currency="GBP",
+            credits_per_currency_unit="50.0000",
+            actor_user_id=1,
+        )
+        campaign, _broadcast = _campaign(db, fingerprint="slice3-versioned-price")
+        _capacity(db, service_date="2027-04-01")
+        _book(db, campaign_id=int(campaign.id), service_date="2027-04-01", key="versioned-date-1")
+
+        unavailable = issue_service_quote(
+            db,
+            actor_user_id=1,
+            service_code="paid_spotlight.day",
+            quantity=1,
+            region_code="global",
+            context={
+                "campaign_id": int(campaign.id),
+                "clan_id": 1,
+                "funding_classification": "merchant_paid",
+                "region_code": "GB-SCT",
+                "timezone": "Europe/London",
+                "service_date": "2027-04-02",
+                "booking_key": "versioned-date-unavailable",
+            },
+            idempotency_key="quote-versioned-date-unavailable",
+        )
+        with pytest.raises(PipelineCreditCommerceError) as unavailable_error:
+            spend_service_quote(
+                db,
+                actor_user_id=1,
+                quote_key=unavailable.quote_key,
+                idempotency_key="spend-versioned-date-unavailable",
+            )
+        assert unavailable_error.value.code == "spotlight_capacity_unavailable"
+        assert db.query(SpotlightCommercialBooking).filter_by(booking_key="versioned-date-unavailable").count() == 0
+
+        expired_campaign, _expired_broadcast = _campaign(db, owner_user_id=3, fingerprint="slice3-expired-price")
+        expired_campaign.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        expired_campaign.authorized_expires_at = expired_campaign.expires_at
+        db.commit()
+        with pytest.raises(PipelineCreditCommerceError) as expired_error:
+            issue_service_quote(
+                db,
+                actor_user_id=1,
+                service_code="paid_spotlight.day",
+                quantity=1,
+                region_code="global",
+                context={
+                    "campaign_id": int(expired_campaign.id),
+                    "clan_id": 1,
+                    "funding_classification": "merchant_paid",
+                    "region_code": "GB-SCT",
+                    "timezone": "Europe/London",
+                    "service_date": "2027-04-03",
+                    "booking_key": "versioned-date-expired",
+                },
+                idempotency_key="quote-versioned-date-expired",
+            )
+        assert expired_error.value.code == "spotlight_campaign_expired"
+        assert db.query(SpotlightCommercialBooking).filter_by(booking_key="versioned-date-expired").count() == 0
+
+
+def test_customer_paid_profile_lot_can_fund_merchant_booking_without_relabeling(monkeypatch) -> None:
+    monkeypatch.setenv("GSN_PAID_SPOTLIGHT_V1_ENABLED", "1")
+    monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "1")
+    _seed()
+    with SessionLocal() as db:
+        _configure_and_fund(db)
+        set_pricing_policy(
+            db,
+            region_code="global",
+            currency="GBP",
+            credits_per_currency_unit="50.0000",
+            actor_user_id=1,
+        )
+        customer_pack = set_acquisition_pack(
+            db,
+            profile_code="gb-slice3",
+            profile_label="UK member purchase at approved versioned rate",
+            country_codes=["GB"],
+            currency="GBP",
+            pack_code="slice3-customer-profile",
+            credit_quantity="50.00",
+            cash_amount="1.00",
+            lifecycle_status="enforced",
+            decision_note="Profile customer-paid provenance regression",
+            actor_user_id=1,
+        )
+        acquisition = create_acquisition_instruction(
+            db,
+            purchaser_user_id=1,
+            beneficiary_user_id=1,
+            clan_id=1,
+            pack_version_id=int(customer_pack.id),
+            funding_classification="customer_paid",
+            idempotency_key="slice3-customer-profile-acquisition",
+            country_code="GB",
+            settlement={
+                "configured": True,
+                "country": "GB",
+                "currency": "GBP",
+                "account_name": "GSN Company Collections",
+                "bank_name": "Synthetic Bank",
+                "account_number": "12345678",
+                "sort_code": "12-34-56",
+            },
+        )
+        expected = db.get(ExpectedPayment, int(acquisition.expected_payment_id))
+        create_bank_event(
+            db,
+            clan_id=1,
+            source_type="webhook_api",
+            source_id="SLICE3-CUSTOMER-PROFILE",
+            direction="credit",
+            amount=Decimal("1.00"),
+            currency="GBP",
+            reference_raw=expected.reference_display,
+            description_raw="Verified member Profile acquisition",
+            bank_txn_id="SLICE3-CUSTOMER-PROFILE",
+            posted_at=None,
+            value_at=None,
+            meta={
+                "test": "customer-profile-spotlight",
+                "destination_fingerprint": settlement_destination_fingerprint(
+                    {
+                        "country": "GB",
+                        "account_number": "12345678",
+                        "sort_code": "12-34-56",
+                    }
+                ),
+            },
+        )
+        reconcile_batch(db, clan_id=1, limit=50)
+        db.query(PipelineCreditAcquisitionOrder).filter(
+            PipelineCreditAcquisitionOrder.funding_classification == "merchant_paid"
+        ).update({"remaining_credit_amount": Decimal("0.00"), "status": "spent"}, synchronize_session=False)
+        campaign, _broadcast = _campaign(db, fingerprint="slice3-customer-profile-booking")
+        _capacity(db, service_date="2027-04-04")
+        _order, _spend, booking = _book(
+            db,
+            campaign_id=int(campaign.id),
+            service_date="2027-04-04",
+            key="slice3-customer-profile-booking",
+        )
+        report = booking_report(db, booking_id=int(booking.id))
+        lots = report["finance"]["cash_backing_lots"]
+        assert len(lots) == 1
+        assert lots[0]["funding_classification"] == "customer_paid"
+        assert lots[0]["market"] == "gb-slice3"
+        assert lots[0]["currency"] == "GBP"
+        assert lots[0]["credit_amount"] == "1.00"
+        assert lots[0]["cash_amount"] == "0.02"
+        assert report["finance"]["cash_collected"] == "0.02"
 
 
 def test_slice3a_reuses_current_turn_and_attributes_overlapping_bookings(monkeypatch) -> None:
