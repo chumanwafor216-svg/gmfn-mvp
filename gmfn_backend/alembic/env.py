@@ -42,6 +42,8 @@ from app.alembic_guest_owner import (
     prepare_vault_discussion_scope,
     prepare_vault_shop_voice_parent_kind,
     prepare_pipeline_credit_parent_references,
+    prepare_pool_disbursement_schema,
+    drop_pool_disbursement_schema,
     prepare_vault_video_parent_columns,
     drop_vault_video_parent_columns,
     prepare_taxonomy_parent_references,
@@ -170,6 +172,15 @@ def _run_migration_preflight(
             drop_vault_contextual_resources()
         if is_downgrade and "20261217_vault_discussion_scope" in downgrade_revisions:
             drop_vault_discussion_scope()
+        if is_downgrade and downgrade_revisions & {
+            "20261225_pool_disbursement_controls",
+            "20261225_pool_disbursement_bank_evidence",
+        }:
+            drop_pool_disbursement_schema()
+        elif not is_downgrade and expected_head == "20261225_pool_disbursement_bank_evidence":
+            prepare_pool_disbursement_schema(
+                migration_role=preflight["current_user"],
+            )
         if expected_head in {
             "20261223_unified_private_conversations",
             "20261223_member_commerce_profile",

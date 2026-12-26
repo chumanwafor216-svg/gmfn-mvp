@@ -27,6 +27,9 @@ PIPELINE_CREDIT_PARENT_TABLES = (
     "pipeline_credit_service_quotes",
     "pipeline_credit_service_spend_orders",
 )
+POOL_DISBURSEMENT_TABLE = "pool_events"
+
+
 def _quoted_role(role: str) -> str:
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", role):
         raise RuntimeError("Guest continuity database role is invalid")
@@ -830,6 +833,94 @@ def prepare_pipeline_credit_parent_references(migration_role: str) -> None:
                     sa.text(
                         "GRANT REFERENCES ON TABLE public."
                         f"{table_name} TO {_quoted_role(migration_role)}"
+                    )
+                )
+    finally:
+        engine.dispose()
+
+
+def prepare_pool_disbursement_schema(migration_role: str) -> None:
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", migration_role):
+        raise RuntimeError("Pool disbursement migration role is invalid")
+    if migration_role == application_role():
+        raise RuntimeError(
+            "Pool disbursement migration requires a distinct migration role"
+        )
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name=POOL_DISBURSEMENT_TABLE,
+            )
+            for column_sql in (
+                "ALTER TABLE public.pool_events "
+                "ADD COLUMN IF NOT EXISTS payout_destination_id INTEGER",
+                "ALTER TABLE public.pool_events "
+                "ADD COLUMN IF NOT EXISTS payout_destination_snapshot_json TEXT",
+                "ALTER TABLE public.pool_events "
+                "ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ",
+                "ALTER TABLE public.pool_events "
+                "ADD COLUMN IF NOT EXISTS approved_by_user_id INTEGER",
+                "ALTER TABLE public.pool_events "
+                "ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ",
+                "ALTER TABLE public.pool_events "
+                "ADD COLUMN IF NOT EXISTS cancelled_by_user_id INTEGER",
+                "ALTER TABLE public.pool_events "
+                "ADD COLUMN IF NOT EXISTS disbursement_transaction_id VARCHAR(128)",
+                "ALTER TABLE public.pool_events "
+                "ADD COLUMN IF NOT EXISTS disbursement_evidence_json TEXT",
+                "ALTER TABLE public.pool_events "
+                "ADD COLUMN IF NOT EXISTS disbursement_bank_event_id INTEGER",
+            ):
+                connection.execute(sa.text(column_sql))
+            for index_sql in (
+                "CREATE INDEX IF NOT EXISTS ix_pool_events_payout_destination_id "
+                "ON public.pool_events (payout_destination_id)",
+                "CREATE INDEX IF NOT EXISTS ix_pool_events_disbursement_transaction_id "
+                "ON public.pool_events (disbursement_transaction_id)",
+                "CREATE UNIQUE INDEX IF NOT EXISTS "
+                "ix_pool_events_disbursement_bank_event_id "
+                "ON public.pool_events (disbursement_bank_event_id)",
+            ):
+                connection.execute(sa.text(index_sql))
+    finally:
+        engine.dispose()
+
+
+def drop_pool_disbursement_schema() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name=POOL_DISBURSEMENT_TABLE,
+            )
+            for index_name in (
+                "ix_pool_events_disbursement_bank_event_id",
+                "ix_pool_events_disbursement_transaction_id",
+                "ix_pool_events_payout_destination_id",
+            ):
+                connection.execute(
+                    sa.text(f"DROP INDEX IF EXISTS public.{index_name}")
+                )
+            for column_name in (
+                "disbursement_bank_event_id",
+                "disbursement_evidence_json",
+                "disbursement_transaction_id",
+                "cancelled_by_user_id",
+                "cancelled_at",
+                "approved_by_user_id",
+                "approved_at",
+                "payout_destination_snapshot_json",
+                "payout_destination_id",
+            ):
+                connection.execute(
+                    sa.text(
+                        "ALTER TABLE public.pool_events "
+                        f"DROP COLUMN IF EXISTS {column_name}"
                     )
                 )
     finally:

@@ -11151,3 +11151,10 @@ Tightened the existing synthetic case copy rather than adding controls. The acti
 - Fixed the demonstrated compatibility issues: blank exposure limits are accepted as unset, preview arithmetic uses Decimal, standard-band pricing follows the standard price, custom daypart times determine quote expiry, and stale five-view test assertions now encode the approved three-view cap.
 - Pure terms validation, repository preflight and frontend production build pass. The SSD shell cannot create the per-run SQLite database, so the DB-backed Spotlight suite remains unexecuted locally and must be validated by CI/PostgreSQL. No browser screenshots, live payment, commercial switch activation, deployment or real advertising spend is claimed.
 - Detailed contract and release limitations: `docs/GSN_SPOTLIGHT_COMMAND_CENTRE_CONTRACT_2026-12-26.md`.
+
+## 2026-12-26 - Role-separated payout migration correction from 66982e98
+
+- Reproduced the Render failure on disposable PostgreSQL 18.7 with server/client encoding `UTF8`, starting revision `20261224_marketplace_request_activity_detail`, `pool_events` and its sequence/index owned by `gmfn`, and Alembic executing as restricted `gsn_migrator`. The uncorrected migration failed exactly with `must be owner of table pool_events`.
+- Reused the existing owner-mediated migration path. `gsn_migrator` now requests the `gmfn` owner connection to create the two payout revisions' columns and indexes, including the unique `ix_pool_events_disbursement_bank_event_id`; Alembic remains restricted and preflight remains enabled. Downgrade cleanup uses the same owner path.
+- Corrected rehearsal reached `20261225_pool_disbursement_bank_evidence`, preserved a synthetic `pool_events` row, retained `gmfn` ownership, and kept `gsn_migrator` membership unchanged. Downgrade/re-upgrade round trip passed. Restricted `gsn_migrator` still cannot read `pool_events`, confirming no broad table grant was added.
+- Focused Alembic tests passed `19`; `git diff --check` passed. No live migration, provider activation, payment, or deployment was performed during this rehearsal.
