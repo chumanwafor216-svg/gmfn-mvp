@@ -4397,12 +4397,14 @@ export default function ShopGalleryPage() {
     () =>
       selectShopHeroSource({
         shopName: effectiveShop?.shopName,
+        shopGmfnId: effectiveShop?.gmfnId,
         shopImageUrl: effectiveShop?.imageUrl,
         products,
         brokenImageUrls: brokenShopHeroMediaUrls,
       }),
     [
       brokenShopHeroMediaUrls,
+      effectiveShop?.gmfnId,
       effectiveShop?.imageUrl,
       effectiveShop?.shopName,
       products,
@@ -6485,6 +6487,11 @@ export default function ShopGalleryPage() {
   }
   const productsServicesUpdateText =
     productsServicesTickerMessages[0] || "Products & Services update";
+  const productsServicesHasPublicUpdate =
+    productsServicesTickerMessages.length > 0 || Boolean(publicShopTickerVoice);
+  const productsServicesEmptyText = signedInOwnsShop
+    ? "No current public update."
+    : "No current update from this shop yet.";
   const visitorOpeningSoonVoice =
     visitorOpeningSoonSlot && visitorPublicShopVoice
       ? visitorPublicShopVoice
@@ -11684,15 +11691,12 @@ export default function ShopGalleryPage() {
               className="public-shop-product-update-ticker public-shop-product-update-card"
               data-public-shop-product-update-ticker="true"
               role="note"
-              aria-label={`Products & Services update${productsServicesTickerMessages.length > 0 ? `: ${productsServicesUpdateText}` : publicShopTickerVoice ? ": recorded message" : ""}`}
+              aria-label={`P&S Update${productsServicesTickerMessages.length > 0 ? `: ${productsServicesUpdateText}` : publicShopTickerVoice ? ": recorded message" : ""}`}
             >
               <span className="public-shop-product-update-heading">
                 <span className="public-shop-product-update-label">
                   <span className="public-shop-product-update-label-copy">
                     <strong>P&amp;S Update</strong>
-                    <span className="public-shop-product-update-helper">
-                      Add a welcome message from the shop owner.
-                    </span>
                   </span>
                 </span>
                 {signedInOwnsShop ? (
@@ -11734,6 +11738,11 @@ export default function ShopGalleryPage() {
               {productsServicesTickerMessages.length === 0 && publicShopTickerVoice ? (
                 <span className="public-shop-product-update-voice-only">Recorded message</span>
               ) : null}
+              {!productsServicesHasPublicUpdate ? (
+                <span className="public-shop-product-update-empty">
+                  {productsServicesEmptyText}
+                </span>
+              ) : null}
               {publicShopTickerVoice ? (
                 <ShopVoiceNotePlayer
                   attachmentId={publicShopTickerVoice.attachmentId}
@@ -11757,11 +11766,16 @@ export default function ShopGalleryPage() {
               className="public-shop-demand-entry"
             >
               <span className="public-shop-demand-icon" aria-hidden="true">
-                <GsnRealisticIcon name="audio-speaker" size={isCompact ? 46 : 54} decorative />
+                <span className="public-shop-demand-headset" aria-hidden="true">
+                  <span className="public-shop-demand-headset-band" />
+                  <span className="public-shop-demand-headset-ear public-shop-demand-headset-ear-left" />
+                  <span className="public-shop-demand-headset-ear public-shop-demand-headset-ear-right" />
+                  <span className="public-shop-demand-headset-mic" />
+                </span>
               </span>
               <div className="public-shop-demand-copy">
                 <div className="public-shop-demand-title">
-                  Can&apos;t find it? I can help.
+                  Find something you need.
                 </div>
                 <div className="public-shop-demand-helper">
                   Open a private General Chat with this merchant.

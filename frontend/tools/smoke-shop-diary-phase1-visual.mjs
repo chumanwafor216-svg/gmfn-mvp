@@ -302,6 +302,7 @@ let activeSpotlight = false;
 let activeShopName = shop.name;
 let activeShopDescription = shop.description;
 let activeShopVoiceAttachmentId = shop.voice_attachment_id;
+let activeShopImageUrl = shop.image_url;
 let activeViewerGmfnId = "GMFN-U-DIARY";
 
 export function configureShopDiaryVisualFixture({
@@ -310,6 +311,7 @@ export function configureShopDiaryVisualFixture({
   shopName = shop.name,
   shopDescription = shop.description,
   shopVoiceAttachmentId = shop.voice_attachment_id,
+  shopImageUrl = shop.image_url,
   viewerGmfnId = "GMFN-U-DIARY",
   authenticated = true,
 } = {}) {
@@ -318,6 +320,7 @@ export function configureShopDiaryVisualFixture({
   activeShopName = shopName;
   activeShopDescription = shopDescription;
   activeShopVoiceAttachmentId = shopVoiceAttachmentId;
+  activeShopImageUrl = shopImageUrl;
   activeViewerGmfnId = viewerGmfnId;
   activeAuthenticated = authenticated;
 }
@@ -327,6 +330,7 @@ function currentShop() {
     ...shop,
     name: activeShopName,
     shop_name: activeShopName,
+    image_url: activeShopImageUrl,
     description: activeShopDescription,
     voice_attachment_id: activeShopVoiceAttachmentId,
     voice_duration_seconds: activeShopVoiceAttachmentId ? shop.voice_duration_seconds : null,
@@ -385,6 +389,10 @@ async function installApiMocks(page) {
         contentType: "audio/wav",
         body: syntheticVoiceAudio(),
       });
+      return;
+    }
+    if (path === "/broken-shop-image.jpg") {
+      await route.fulfill({ status: 404, contentType: "text/plain", body: "broken shop image" });
       return;
     }
     const backendPrefixes = [
@@ -657,6 +665,7 @@ async function collectMetrics(page) {
     const shopSignboard = document.querySelector(".public-shop-signboard");
     const shopSignboardStyle = shopSignboard ? getComputedStyle(shopSignboard) : null;
     const shopHero = document.querySelector('[data-public-shop-photo-hero="true"]');
+    const shopHeroSource = shopHero?.getAttribute("data-shop-hero-source") || null;
     const shopHeroRect = shopHero?.getBoundingClientRect();
     const shopHeroStyle = shopHero ? getComputedStyle(shopHero) : null;
     const shopIdentityOverlay = document.querySelector('[data-public-shop-identity-overlay="true"]');
@@ -876,6 +885,7 @@ async function collectMetrics(page) {
       shopHeroBoundary: shopHero?.getAttribute("data-shop-hero-boundary") || null,
       shopHeroWidth: shopHeroRect ? Math.round(shopHeroRect.width) : null,
       shopHeroHeight: shopHeroRect ? Math.round(shopHeroRect.height) : null,
+      shopHeroSource,
       shopHeroTop: shopHeroRect ? Math.round(shopHeroRect.top) : null,
       shopHeroBorderLeftWidth: shopHeroStyle?.borderLeftWidth || null,
       shopHeroBorderRightWidth: shopHeroStyle?.borderRightWidth || null,
@@ -930,7 +940,7 @@ async function run() {
     const cases = [
       { name: "01-shop-control-no-diary-360", scenario: "none", route: "/app/shop-control#shop-assets-diary", width: 360, expect: "No shop updates yet" },
       { name: "02-shop-control-image-diary-390", scenario: "image", route: "/app/shop-control#shop-assets-diary", width: 390, expect: "Delivered a weekend food tray" },
-      { name: "03-public-shop-image-diary-360", scenario: "image", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 360, expect: "Products & Services update", authenticated: false },
+      { name: "03-public-shop-image-diary-360", scenario: "image", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 360, expect: "P&S Update", authenticated: false },
       { name: "04-public-shop-video-diary-390", scenario: "video", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 390, expect: "Shared a short video update", authenticated: false },
       { name: "05-public-shop-normal-visitor-430", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 430, expect: "Products & Services", authenticated: false },
       { name: "06-public-shop-focused-product-390", scenario: "image", route: "/shop/GMFN-U-DIARY?product_id=2#product-2", width: 390, expect: "Shared item." },
@@ -951,14 +961,16 @@ async function run() {
       { name: "25-public-shop-long-owner-430", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 430, expect: "Ardent Ebony Uplift LTD", shopName: "Ardent Ebony Uplift LTD" },
       { name: "18-shop-picture-entrance-390", scenario: "image", route: "/app/shop-control#shop-assets-picture", width: 390, expect: "Every public shop uses the approved My GSN Shop entrance." },
       { name: "19-public-shop-alternate-owner-360", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 360, expect: "Ardent Ebony Uplift LTD", shopName: "Ardent Ebony Uplift LTD" },
-      { name: "20-public-shop-desktop-1024", scenario: "image", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 1024, height: 900, expect: "Products & Services update", authenticated: false },
+      { name: "20-public-shop-desktop-1024", scenario: "image", route: "/shop/GMFN-U-DIARY#shop-diaries", width: 1024, height: 900, expect: "P&S Update", authenticated: false },
       { name: "21-public-shop-verify-compact-390", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Products & Services", authenticated: false, openVerify: true },
       { name: "22-public-shop-signed-in-visitor-return-390", scenario: "image", route: "/shop/GMFN-U-DIARY?clan_id=44#shop-diaries", width: 390, expect: "Back to Marketplace", viewerGmfnId: "GMFN-U-VISITOR" },
       { name: "23-public-shop-horizontal-environments-390", scenario: "image", route: "/shop/GMFN-U-DIARY#public-shop-spotlight", width: 390, expect: "Spotlight", authenticated: false, environmentNavigation: true },
-      { name: "26-public-shop-empty-generic-description-360", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 360, expect: "Products & Services update", shopDescription: "Public GSN shop face for visible product records.", shopVoiceAttachmentId: null, authenticated: false },
+      { name: "26-public-shop-empty-generic-description-360", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 360, expect: "P&S Update", shopDescription: "Public GSN shop face for visible product records.", shopVoiceAttachmentId: null, authenticated: false },
       { name: "27-public-shop-permanent-welcome-360", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 360, expect: "Welcome to Diary Kitchen", shopDescription: "Welcome to Diary Kitchen. New community food orders are now open.", authenticated: false },
-      { name: "28-public-shop-expired-update-360", scenario: "expired", route: "/shop/GMFN-U-DIARY", width: 360, expect: "Products & Services update", shopDescription: "Public GSN shop face for visible product records.", shopVoiceAttachmentId: null, authenticated: false },
+      { name: "28-public-shop-expired-update-360", scenario: "expired", route: "/shop/GMFN-U-DIARY", width: 360, expect: "P&S Update", shopDescription: "Public GSN shop face for visible product records.", shopVoiceAttachmentId: null, authenticated: false },
       { name: "29-public-shop-voice-only-390", scenario: "voice-only", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Recorded message", shopDescription: "", shopVoiceAttachmentId: null, authenticated: false },
+      { name: "30-public-shop-arinze-no-image-390", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Arinze's Shop", shopName: "Arinze's Shop", shopDescription: "Arinze's shop welcome", shopVoiceAttachmentId: null, shopImageUrl: null, authenticated: false },
+      { name: "31-public-shop-same-name-broken-image-390", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Blessed Satch family Marketplace", shopName: "Blessed Satch family Marketplace", shopDescription: "Same display name, different verified shop", shopVoiceAttachmentId: null, shopImageUrl: "/broken-shop-image.jpg", authenticated: false },
     ];
     const requestedCases = String(process.env.GSN_SHOP_VISUAL_CASES || "")
       .split(",")
@@ -978,6 +990,9 @@ async function run() {
       activeShopVoiceAttachmentId = Object.prototype.hasOwnProperty.call(item, "shopVoiceAttachmentId")
         ? item.shopVoiceAttachmentId
         : shop.voice_attachment_id;
+      activeShopImageUrl = Object.prototype.hasOwnProperty.call(item, "shopImageUrl")
+        ? item.shopImageUrl
+        : shop.image_url;
       const page = await preparePage(
         browser,
         item.width,
@@ -1421,13 +1436,15 @@ async function run() {
       if (item.route.startsWith("/shop/") || item.route.includes("#shop-assets-picture")) {
         const minimumEntranceWidth = item.route.includes("#shop-assets-picture") ? 220 : 250;
         const minimumEntranceHeight = item.route.includes("#shop-assets-picture") ? 180 : 220;
-        if (!metrics.shopEntranceVideoPresent) {
+        if (metrics.shopHeroSource === "fallback" && !metrics.shopEntranceVideoPresent) {
           throw new Error(`${item.name} did not render the approved animated shop entrance.`);
         }
         if (
-          metrics.shopEntranceReadyState < 2 ||
-          metrics.shopEntranceWidth < minimumEntranceWidth ||
-          metrics.shopEntranceHeight < minimumEntranceHeight
+          metrics.shopHeroSource === "fallback" && (
+            metrics.shopEntranceReadyState < 2 ||
+            metrics.shopEntranceWidth < minimumEntranceWidth ||
+            metrics.shopEntranceHeight < minimumEntranceHeight
+          )
         ) {
           throw new Error(
             `${item.name} did not load a visible approved shop-entrance video: ` +
@@ -1441,16 +1458,22 @@ async function run() {
           );
         }
         if (
-          !metrics.shopEntranceMuted ||
-          !metrics.shopEntranceLoop ||
-          !metrics.shopEntranceInline ||
-          metrics.shopEntranceControls
+          metrics.shopHeroSource === "fallback" && (
+            !metrics.shopEntranceMuted ||
+            !metrics.shopEntranceLoop ||
+            !metrics.shopEntranceInline ||
+            metrics.shopEntranceControls
+          )
         ) {
           throw new Error(`${item.name} changed the muted inline looping entrance contract.`);
         }
       }
       if (item.name.includes("public-shop")) {
-        const maximumIdentityOverlayHeight = item.width <= 520 ? 130 : 240;
+        const maximumIdentityOverlayHeight = item.width <= 520
+          ? metrics.shopHeroSource === "fallback"
+            ? 130
+            : 170
+          : 240;
         if (
           metrics.shopConnectButtonTop === null ||
           metrics.shopConnectButtonBottom === null ||
@@ -1471,7 +1494,7 @@ async function run() {
         }
         if (
           metrics.shopHeroBoundary !== null ||
-          metrics.shopEntranceObjectFit !== "cover" ||
+          (metrics.shopHeroSource === "fallback" && metrics.shopEntranceObjectFit !== "cover") ||
           metrics.shopSignboardPadding !== "0px" ||
           metrics.shopSignboardBorderWidth !== "0px" ||
           metrics.shopSignboardOutlineWidth !== "0px" ||
@@ -1682,7 +1705,7 @@ async function run() {
       if (item.name === "19-public-shop-alternate-owner-360") {
         if (
           !metrics.productUpdateTickerPresent ||
-          !String(metrics.productUpdateTickerLabel || "").includes("Products & Services update") ||
+          !String(metrics.productUpdateTickerLabel || "").includes("P&S Update") ||
           !String(metrics.productUpdateTickerAriaLabel || "").includes("Delivered a weekend food tray") ||
           !metrics.ownerShopUpdateShortcutPresent
         ) {
@@ -1737,11 +1760,13 @@ async function run() {
           );
         }
         if (
-          !metrics.shopLoopCoverPresent ||
-          !loopStability?.ok ||
-          loopStability.seekingOpacity !== "1" ||
-          loopStability.playingOpacity !== "0" ||
-          !loopStability.sameVideo
+          metrics.shopHeroSource === "fallback" && (
+            !metrics.shopLoopCoverPresent ||
+            !loopStability?.ok ||
+            loopStability.seekingOpacity !== "1" ||
+            loopStability.playingOpacity !== "0" ||
+            !loopStability.sameVideo
+          )
         ) {
           throw new Error(
             `${item.name} did not cover the decoder gap without remounting the approved video: ` +
@@ -1803,7 +1828,7 @@ async function run() {
       }
       if (item.name === "26-public-shop-empty-generic-description-360") {
         if (
-          metrics.productUpdateTickerAriaLabel !== "Products & Services update" ||
+          metrics.productUpdateTickerAriaLabel !== "P&S Update" ||
           metrics.productUpdateTrackPresent ||
           metrics.inlineWelcomeVoicePresent
         ) {
@@ -1835,7 +1860,7 @@ async function run() {
       }
       if (item.name === "28-public-shop-expired-update-360") {
         if (
-          metrics.productUpdateTickerAriaLabel !== "Products & Services update" ||
+          metrics.productUpdateTickerAriaLabel !== "P&S Update" ||
           metrics.productUpdateTrackPresent ||
           metrics.inlineWelcomeVoicePresent
         ) {

@@ -20,6 +20,8 @@ export type ShopHeroSource = {
 
 type SelectShopHeroSourceArgs = {
   shopName?: string;
+  shopGmfnId?: string;
+  verifiedBlessedSatchShopGmfnId?: string;
   shopImageUrl?: string;
   products?: ShopHeroProductCandidate[];
   brokenImageUrls?: Record<string, boolean>;
@@ -32,36 +34,36 @@ function clean(value: unknown): string {
 const BLESSED_SATCH_BILLBOARD_IMAGE =
   "/branding/gsn-blessed-satch-marketplace-billboard.webp";
 
-function isBlessedSatchMarketplace(shopName: string): boolean {
-  return ["blessed satch family marketplace", "blessed satch marketplace"].includes(
-    shopName.toLowerCase().replace(/\s+/g, " ").trim()
-  );
-}
-
 export function selectShopHeroSource({
   shopName,
+  shopGmfnId,
+  verifiedBlessedSatchShopGmfnId,
   shopImageUrl,
   products: _products = [],
   brokenImageUrls = {},
 }: SelectShopHeroSourceArgs): ShopHeroSource {
   const resolvedShopName = clean(shopName) || "this shop";
+  const resolvedShopGmfnId = clean(shopGmfnId).toUpperCase();
+  const verifiedBlessedSatchId = clean(verifiedBlessedSatchShopGmfnId).toUpperCase();
   const selectedShopImage = clean(shopImageUrl);
-
-  if (
-    isBlessedSatchMarketplace(resolvedShopName) &&
-    !brokenImageUrls[BLESSED_SATCH_BILLBOARD_IMAGE]
-  ) {
-    return {
-      kind: "shop",
-      imageUrl: BLESSED_SATCH_BILLBOARD_IMAGE,
-      altText: `${resolvedShopName} shop photo`,
-    };
-  }
 
   if (selectedShopImage && !brokenImageUrls[selectedShopImage]) {
     return {
       kind: "shop",
       imageUrl: selectedShopImage,
+      altText: `${resolvedShopName} shop photo`,
+    };
+  }
+
+  if (
+    resolvedShopGmfnId &&
+    verifiedBlessedSatchId &&
+    resolvedShopGmfnId === verifiedBlessedSatchId &&
+    !brokenImageUrls[BLESSED_SATCH_BILLBOARD_IMAGE]
+  ) {
+    return {
+      kind: "shop",
+      imageUrl: BLESSED_SATCH_BILLBOARD_IMAGE,
       altText: `${resolvedShopName} shop photo`,
     };
   }

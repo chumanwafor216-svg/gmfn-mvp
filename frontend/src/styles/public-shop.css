@@ -883,6 +883,57 @@
   box-shadow: 0 0 16px rgba(255, 193, 45, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 
+.public-shop-demand-headset {
+  position: relative;
+  display: block;
+  width: 54px;
+  height: 48px;
+  filter: drop-shadow(0 0 5px rgba(255, 43, 211, 0.8)) drop-shadow(0 0 12px rgba(0, 160, 255, 0.55));
+}
+
+.public-shop-demand-headset-band {
+  position: absolute;
+  top: 3px;
+  left: 8px;
+  width: 38px;
+  height: 34px;
+  border: 4px solid #ff2bd3;
+  border-bottom: 0;
+  border-radius: 24px 24px 0 0;
+  box-sizing: border-box;
+}
+
+.public-shop-demand-headset-ear {
+  position: absolute;
+  top: 25px;
+  width: 12px;
+  height: 19px;
+  border: 3px solid #ffd447;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #1c8dff 0%, #5834ff 100%);
+  box-shadow: 0 0 5px rgba(255, 212, 71, 0.8);
+}
+
+.public-shop-demand-headset-ear-left {
+  left: 2px;
+}
+
+.public-shop-demand-headset-ear-right {
+  right: 2px;
+}
+
+.public-shop-demand-headset-mic {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  width: 19px;
+  height: 12px;
+  border-right: 3px solid #ffd447;
+  border-bottom: 3px solid #ffd447;
+  border-radius: 0 0 13px 0;
+  transform: rotate(18deg);
+}
+
 .public-shop-demand-copy {
   min-width: 0;
   color: #ffffff;
@@ -973,6 +1024,11 @@
 
   .public-shop-demand-icon > [data-gsn-3d-icon] {
     transform: scale(0.82);
+  }
+
+  .public-shop-demand-headset {
+    transform: scale(0.86);
+    transform-origin: center;
   }
 
   .public-shop-demand-title {

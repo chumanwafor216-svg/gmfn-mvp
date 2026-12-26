@@ -388,7 +388,7 @@ export default function PublicShopPhotoHero({
         >
           <h1
             style={{
-              display: usesCustomerBillboard || usesSharedBillboard ? "none" : undefined,
+              display: usesSharedBillboard ? "none" : undefined,
               margin: 0,
               maxWidth: "100%",
               color: "#FFFFFF",
@@ -409,7 +409,7 @@ export default function PublicShopPhotoHero({
             <div
               data-public-shop-identity-meta="true"
               style={{
-                display: usesCustomerBillboard || usesSharedBillboard ? "none" : "flex",
+                display: usesSharedBillboard ? "none" : "flex",
                 flexWrap: "wrap",
                 gap: 5,
                 alignItems: "center",
@@ -455,44 +455,40 @@ export default function PublicShopPhotoHero({
               paddingTop: compact ? 0 : 2,
             }}
           >
-            {ownerIdentityAction ? (
-              <>
-                <span
-                  style={{
-                    maxWidth: compact ? 168 : 250,
-                    minHeight: compact ? 28 : 38,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: compact ? 5 : 7,
-                    minWidth: 0,
-                    padding: compact ? "3px 8px" : "7px 12px",
-                    borderRadius: 999,
-                    color: "#FFFFFF",
-                    background: "rgba(3,20,36,0.72)",
-                    border: "1px solid rgba(255,255,255,0.36)",
-                    boxShadow: "0 8px 18px rgba(0,0,0,0.20)",
-                    fontSize: compact ? 10.5 : 12.5,
-                    fontWeight: 850,
-                    lineHeight: 1.15,
-                    overflow: "hidden",
-                  }}
-                >
-                  <GsnRealisticIcon name="market-stall" size={compact ? 16 : 20} decorative />
-                  <span
-                    data-public-shop-category-text="true"
-                    style={{
-                      minWidth: 0,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {category}
-                  </span>
-                </span>
-                {ownerIdentityAction}
-              </>
-            ) : null}
+            <span
+              style={{
+                maxWidth: compact ? 168 : 250,
+                minHeight: compact ? 28 : 38,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: compact ? 5 : 7,
+                minWidth: 0,
+                padding: compact ? "3px 8px" : "7px 12px",
+                borderRadius: 999,
+                color: "#FFFFFF",
+                background: "rgba(3,20,36,0.72)",
+                border: "1px solid rgba(255,255,255,0.36)",
+                boxShadow: "0 8px 18px rgba(0,0,0,0.20)",
+                fontSize: compact ? 10.5 : 12.5,
+                fontWeight: 850,
+                lineHeight: 1.15,
+                overflow: "hidden",
+              }}
+            >
+              <GsnRealisticIcon name="market-stall" size={compact ? 16 : 20} decorative />
+              <span
+                data-public-shop-category-text="true"
+                style={{
+                  minWidth: 0,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {category}
+              </span>
+            </span>
+            {ownerIdentityAction}
             {showIdentityMeta && gmfnId ? (
               <span style={metaPillStyle(compact)}>
                 <GsnRealisticIcon name="identity-card" size={compact ? 18 : 22} decorative />

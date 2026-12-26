@@ -47,6 +47,7 @@ const candidates = [
 
 const selectedBusinessHero = selectShopHeroSource({
   shopName: "Ada Shop",
+  shopGmfnId: "GSN-U-ADA",
   shopImageUrl: "/uploads/shop.jpg",
   products: candidates,
 });
@@ -55,7 +56,9 @@ assert(selectedBusinessHero.imageUrl === "/uploads/shop.jpg", "the saved shop UR
 
 const selectedBlessedSatchHero = selectShopHeroSource({
   shopName: "Blessed Satch family Marketplace",
-  shopImageUrl: "/uploads/older-shop-photo.jpg",
+  shopGmfnId: "GSN-U-BLESSED-SATCH",
+  verifiedBlessedSatchShopGmfnId: "GSN-U-BLESSED-SATCH",
+  shopImageUrl: "",
   products: candidates,
 });
 assert(selectedBlessedSatchHero.kind === "shop", "the approved Blessed Satch artwork must use the shop hero path");
@@ -63,6 +66,27 @@ assert(
   selectedBlessedSatchHero.imageUrl === "/branding/gsn-blessed-satch-marketplace-billboard.webp",
   "the Blessed Satch marketplace must use its approved cinematic billboard artwork"
 );
+
+const sameNameDifferentShop = selectShopHeroSource({
+  shopName: "Blessed Satch family Marketplace",
+  shopGmfnId: "GSN-U-OTHER-SHOP",
+  shopImageUrl: "",
+  products: candidates,
+});
+assert(sameNameDifferentShop.kind === "fallback", "a same-name shop without the verified identity must use the shared neon fallback");
+assert(
+  sameNameDifferentShop.imageUrl === "",
+  "a same-name shop must not inherit Blessed Satch artwork"
+);
+
+const ownerArtworkWins = selectShopHeroSource({
+  shopName: "Blessed Satch family Marketplace",
+  shopGmfnId: "GSN-U-BLESSED-SATCH",
+  verifiedBlessedSatchShopGmfnId: "GSN-U-BLESSED-SATCH",
+  shopImageUrl: "/uploads/owner-artwork.jpg",
+  products: candidates,
+});
+assert(ownerArtworkWins.imageUrl === "/uploads/owner-artwork.jpg", "valid owner artwork must remain first preference");
 
 const selectedShop = selectShopHeroSource({
   shopName: "Ada Shop",
