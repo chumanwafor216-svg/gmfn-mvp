@@ -98,6 +98,7 @@ function json(body, status = 200) {
 }
 
 function product(id, block, title) {
+  const imageUrl = `/test-product-photo-${((id - 1) % realProductPhotoBodies.length) + 1}.jpg`;
   return {
     id,
     shop_id: 77,
@@ -109,7 +110,8 @@ function product(id, block, title) {
     description: `[BLOCK:${block}] ${title}`,
     price: String(2500 + id),
     currency: "NGN",
-    image_url: `/test-product-photo-${((id - 1) % realProductPhotoBodies.length) + 1}.jpg`,
+    image_url: imageUrl,
+    image_urls: id === 2 ? [imageUrl, "/test-product-photo-3.jpg"] : [imageUrl],
     video_url: id === 2 ? "/test-product-video.mp4" : null,
     visibility_mode: "community_visible",
     public_block_number: block,
@@ -1013,6 +1015,26 @@ async function run() {
         }
       }
       if (item.name === "06-public-shop-focused-product-390") {
+        const focusedPhoto = page.locator('[data-product-focused-view="true"] img').first();
+        const focusedPhotoSwipeSurface = page.locator('[data-product-media-swipe="true"]').first();
+        const photoBeforeSwipe = await focusedPhoto.getAttribute("src");
+        await focusedPhotoSwipeSurface.dispatchEvent("pointerdown", {
+          pointerType: "touch",
+          clientX: 220,
+          clientY: 420,
+        });
+        await focusedPhotoSwipeSurface.dispatchEvent("pointerup", {
+          pointerType: "touch",
+          clientX: 80,
+          clientY: 420,
+        });
+        const photoAfterSwipe = await focusedPhoto.getAttribute("src");
+        if (!photoBeforeSwipe || !photoAfterSwipe || photoBeforeSwipe === photoAfterSwipe) {
+          throw new Error(
+            `${item.name} did not advance the focused product photograph on a horizontal swipe: ` +
+              JSON.stringify({ photoBeforeSwipe, photoAfterSwipe })
+          );
+        }
         const playVideo = page.getByRole("button", { name: /Play video for/i }).first();
         await playVideo.waitFor({ state: "visible", timeout: 20_000 });
         await playVideo.click();
