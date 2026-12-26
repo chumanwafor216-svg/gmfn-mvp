@@ -1,3 +1,10 @@
+## 2026-12-26 - Paid Spotlight pricing, provenance and PostgreSQL fixture follow-up
+
+- Continued the pushed candidate `5793c86875155edf1a8d6e752bb2ede5c92eefed`, preserving final PC candidate `cf21c7100f8be5fae0fad438883f0855deba4114` and the separate PC worktree. Repository Engineering Preflight passed for `5793c868`; the exact backend test job passed, but its PostgreSQL concurrency job failed before this fixture correction, so that SHA is not release-ready.
+- The failure boundary is now addressed in the disposable PostgreSQL fixtures: `test_postgres_spotlight_slice3a_concurrency.py` and `test_postgres_spotlight_slice4a_concurrency.py` create serving `marketplace_broadcasts` after their referenced campaigns. The placement guard remains strict; it was not weakened to accommodate incomplete fixtures.
+- Local SQLite focused tests could not execute on the SSD because the shell cannot create the per-run `gmfn_backend/test_<pid>.db`; no `SPOTLIGHT_POSTGRES_TEST_DATABASE_URL` or disposable opt-in is configured locally. This is an environment limitation, not a passing result. The focused non-PostgreSQL suite must be rerun by CI after the fixture-only repair.
+- The commercial correction remains: versioned GBP policy is authoritative (50 PC/GBP in the approved pack), Nigerian pricing is not invented, Spotlight cash backing uses the actual acquisition lot currency/amount and funding provenance, customer-paid UK PC can fund a compatible merchant booking without relabelling its source, and cross-market/missing-placement/expired-capacity paths fail closed.
+
 ## 2026-12-25 - Protocol 111 regional PC settlement binding correction
 
 - Continued isolated SSD branch `codex/protocol11145a-protected-purchase-review` from `7a2de06471d4799116056047d7443b2efc272fae`; the original mixed workspace and separate PC candidate `e123116b05d04d680dbd07ee93748ce8b678d856` remain untouched.

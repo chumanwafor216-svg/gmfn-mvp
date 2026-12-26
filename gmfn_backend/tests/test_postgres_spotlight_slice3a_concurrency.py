@@ -213,6 +213,22 @@ def _seed(postgres_engine) -> None:
                 "expires_at": expires_at,
             },
         )
+        connection.execute(
+            text(
+                """
+                INSERT INTO marketplace_broadcasts (
+                    id, publication_key, serving_status, content_version,
+                    spotlight_campaign_id, clan_id, author_user_id, message,
+                    priority_mode, visibility_scope, expires_at, authorized_expires_at
+                ) VALUES
+                    (1, 'slice3a-placement-one', 'serving', 1, 1, 1, 1,
+                     'Slice 3A placement one', 'paid', 'direct_communities', :expires_at, :expires_at),
+                    (2, 'slice3a-placement-two', 'serving', 1, 2, 1, 2,
+                     'Slice 3A placement two', 'paid', 'direct_communities', :expires_at, :expires_at)
+                """
+            ),
+            {"expires_at": expires_at},
+        )
 
     sessions = _sessions(postgres_engine)
     with sessions() as db:
@@ -537,4 +553,3 @@ def test_postgres_remedy_retry_creates_one_restoration_and_obligation(
         assert int(obligations) == 1
         assert remedy.status == "applied"
         assert pipeline_credit_balance(db, account_id=account_id) == Decimal("2.00")
-

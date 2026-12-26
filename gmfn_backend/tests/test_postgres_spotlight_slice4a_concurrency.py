@@ -248,6 +248,21 @@ def _seed(postgres_engine):
                 "expires_at": expires_at,
             },
         )
+        connection.execute(
+            text(
+                """
+                INSERT INTO marketplace_broadcasts (
+                    id, publication_key, serving_status, content_version,
+                    spotlight_campaign_id, clan_id, author_user_id, message,
+                    priority_mode, visibility_scope, expires_at, authorized_expires_at
+                ) VALUES (
+                    1, 'slice4a-placement', 'serving', 1, 1, 1, 1,
+                    'Slice 4A placement', 'paid', 'direct_communities', :expires_at, :expires_at
+                )
+                """
+            ),
+            {"expires_at": expires_at},
+        )
     sessions = _sessions(postgres_engine)
     with sessions() as db:
         set_pricing_policy(
