@@ -75,6 +75,21 @@ async function installApiMocks(page) {
       return route.fulfill(json({ items: [notification] }));
     }
 
+    if (path === "/community-confirmations/community-verification-task") {
+      return route.fulfill(json({
+        request_event_id: 701,
+        community_id: 8,
+        community_name: "Homeland isa",
+        status: "pending",
+        question: "Can you confirm this community verification record?",
+        answer_options: [
+          { type: "confirm", label: "I can confirm", meaning: "I have direct knowledge." },
+          { type: "not_sure", label: "I am not sure", meaning: "I cannot confidently confirm it." },
+          { type: "cannot_confirm", label: "I cannot confirm", meaning: "I do not have enough direct knowledge." },
+        ],
+      }));
+    }
+
     if (url.pathname.startsWith("/api/") || url.origin === "http://127.0.0.1:8012") {
       return route.fulfill(json({ items: [], results: [], status: "ok" }));
     }
@@ -167,6 +182,23 @@ async function run() {
     if (screenshotDir) {
       await page.screenshot({ path: join(screenshotDir, "action-inbox-simple-phone.png"), fullPage: true });
     }
+
+    await page.getByRole("button", { name: "Respond", exact: true }).click();
+    await page.waitForURL(/\/app\/community-confirmations\?community_verification_request_id=701&community_id=8/);
+    assert(!page.url().includes("/app/notifications"), "Act now fell back to the generic Notifications destination.");
+    await page.locator('[data-gsn-community-verification-answer-task="true"]').waitFor({ state: "visible", timeout: 10_000 });
+    assert(
+      (await page.locator('[data-gsn-community-verification-answer-task="true"]').count()) === 1,
+      `Act now did not open the exact community verification task record: url=${page.url()} body=${(await page.locator("body").innerText()).slice(0, 700)}`
+    );
+    assert(
+      await page.getByText("Can you confirm this community verification record?", { exact: true }).isVisible(),
+      "The exact triggering record question was not visible."
+    );
+    assert(
+      await page.getByRole("button", { name: "Choose one answer", exact: true }).isVisible(),
+      "The exact record did not expose its visible answer action."
+    );
 
     await page.close();
     console.log("Action Inbox phone smoke passed: opening Notifications acknowledged the unread backlog once, cleared the shell badge, preserved the task, kept compact groups, and ignored stale disclosure state.");
