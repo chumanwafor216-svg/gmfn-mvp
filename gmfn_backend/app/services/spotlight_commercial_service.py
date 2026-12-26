@@ -26,6 +26,7 @@ from app.db.pipeline_credit_models import (
     PipelineCreditAcquisitionPackVersion,
     PipelineCreditLedgerEntry,
     PipelineCreditPricingPolicy,
+    PipelineCreditServiceVersion,
     PipelineCreditServiceQuote,
     PipelineCreditServiceSpendOrder,
 )
@@ -48,12 +49,17 @@ from app.services.spotlight_commercial_access_service import (
     SpotlightCommercialAccessError,
     require_spotlight_pilot_entitlement,
 )
+from app.services.spotlight_terms_service import (
+    SpotlightTermsError,
+    normalize_spotlight_terms,
+    spotlight_terms_for_band,
+)
 
 
 SERVICE_CODE = "paid_spotlight.day"
 OPPORTUNITIES_PER_CREDIT = 30
 DAYPART_ALLOCATION_PER_CREDIT = 10
-VIEWER_DAILY_ADVERT_CAP = 5
+VIEWER_DAILY_ADVERT_CAP = 3
 PRIVACY_REACH_THRESHOLD = 5
 FUNDING_CLASSIFICATIONS = frozenset({"merchant_paid", "sponsor_funded", "gifted", "waived", "house"})
 ACTIVE_BOOKING_STATUSES = frozenset({"reserved", "serving", "on_hold"})
@@ -112,15 +118,50 @@ def _zone(value: Any) -> ZoneInfo:
         raise SpotlightCommercialError("invalid_timezone", "timezone must be a valid IANA timezone") from exc
 
 
-def _daypart_bounds(service_day: date, timezone_name: str) -> dict[str, tuple[datetime, datetime]]:
+def _daypart_bounds(
+    service_day: date,
+    timezone_name: str,
+    terms: Optional[dict[str, Any]] = None,
+) -> dict[str, tuple[datetime, datetime]]:
     zone = _zone(timezone_name)
     result: dict[str, tuple[datetime, datetime]] = {}
-    for code, (start_clock, end_clock) in DEFAULT_DAYPARTS.items():
+    resolved_terms = terms or normalize_spotlight_terms()
+    for row in resolved_terms["dayparts"]:
+        code = str(row["code"])
+        start_clock = time.fromisoformat(str(row["start"]))
+        end_clock = time.fromisoformat(str(row["end"]))
         end_day = service_day + timedelta(days=1) if end_clock == time(0, 0) else service_day
         local_start = datetime.combine(service_day, start_clock, tzinfo=zone)
         local_end = datetime.combine(end_day, end_clock, tzinfo=zone)
         result[code] = (local_start.astimezone(timezone.utc), local_end.astimezone(timezone.utc))
     return result
+
+
+def _spotlight_terms_from_context(context: dict[str, Any]) -> dict[str, Any]:
+    try:
+        return normalize_spotlight_terms(context.get("_spotlight_terms"))
+    except SpotlightTermsError as exc:
+        raise SpotlightCommercialError(exc.code, str(exc)) from exc
+
+
+def _active_spotlight_terms(db: Session) -> dict[str, Any]:
+    service = (
+        db.query(PipelineCreditServiceVersion)
+        .filter(PipelineCreditServiceVersion.service_code == SERVICE_CODE)
+        .filter(PipelineCreditServiceVersion.region_code == "global")
+        .filter(PipelineCreditServiceVersion.status == "active")
+        .order_by(PipelineCreditServiceVersion.version.desc(), PipelineCreditServiceVersion.id.desc())
+        .first()
+    )
+    if service is None:
+        return normalize_spotlight_terms()
+    try:
+        raw_terms = json.loads(service.terms_json or "{}")
+        return normalize_spotlight_terms(raw_terms)
+    except (TypeError, ValueError, SpotlightTermsError) as exc:
+        if isinstance(exc, SpotlightTermsError):
+            raise SpotlightCommercialError(exc.code, str(exc)) from exc
+        raise SpotlightCommercialError("invalid_spotlight_terms", "The active Spotlight terms are not valid JSON") from exc
 
 
 def _audit(
@@ -194,7 +235,8 @@ def record_capacity_evidence(
     if db.get(Clan, int(clan_id)) is None:
         raise SpotlightCommercialError("community_not_found", "The selected community does not exist")
     service_day = _parse_service_date(service_date)
-    bounds = _daypart_bounds(service_day, timezone_name)
+    terms = _active_spotlight_terms(db)
+    bounds = _daypart_bounds(service_day, timezone_name, terms)
     factor = int(safety_factor_bps)
     if factor < 1 or factor > 10000:
         raise SpotlightCommercialError("invalid_safety_factor", "safety_factor_bps must be between 1 and 10000")
@@ -269,6 +311,7 @@ def validate_spotlight_quote_context(
     context: dict[str, Any],
 ) -> dict[str, Any]:
     require_spotlight_commercial_enabled()
+    terms = _spotlight_terms_from_context(context) if context.get("_spotlight_terms") else _active_spotlight_terms(db)
     pricing_policy = (
         db.query(PipelineCreditPricingPolicy)
         .filter(PipelineCreditPricingPolicy.region_code == "global")
@@ -341,13 +384,13 @@ def validate_spotlight_quote_context(
         except SpotlightCommercialAccessError as exc:
             raise SpotlightCommercialError(exc.code, str(exc)) from exc
     service_day = _parse_service_date(context.get("service_date"))
-    timezone_name = str(context.get("timezone") or "").strip()
+    timezone_name = str(context.get("timezone") or terms["regional_timezone"]).strip()
     _zone(timezone_name)
     region_code = str(context.get("region_code") or "").strip()
     if not region_code:
         raise SpotlightCommercialError("region_required", "region_code is required")
-    bounds = _daypart_bounds(service_day, timezone_name)
-    expiry = bounds["evening"][1]
+    bounds = _daypart_bounds(service_day, timezone_name, terms)
+    expiry = max(bounds.values(), key=lambda pair: pair[1])[1]
     requested_expiry = context.get("expires_at")
     if requested_expiry:
         try:
@@ -356,7 +399,33 @@ def validate_spotlight_quote_context(
             raise SpotlightCommercialError("invalid_expiry", "expires_at must be an ISO date-time") from exc
         if _aware(parsed_expiry) != expiry:
             raise SpotlightCommercialError("expiry_contract_mismatch", "The basic offer expires at the end of the selected local service day")
-    opportunities = int(quantity) * OPPORTUNITIES_PER_CREDIT
+    placement_kind = str(context.get("placement_kind") or "member_rotation").strip().lower()
+    if placement_kind not in {"member_rotation", "external_repost"}:
+        raise SpotlightCommercialError("invalid_placement_kind", "placement_kind must be member_rotation or external_repost")
+    if placement_kind == "external_repost" and not is_admin:
+        try:
+            require_spotlight_pilot_entitlement(
+                db,
+                user_id=int(actor_user_id),
+                clan_id=clan_id,
+                funding_classification="merchant_paid",
+            )
+        except SpotlightCommercialAccessError as exc:
+            raise SpotlightCommercialError(
+                "spotlight_external_permission_required",
+                "Paid Repost requires an active commercial Spotlight permission.",
+            ) from exc
+    pricing_band = str(context.get("pricing_band") or "standard").strip().lower()
+    try:
+        band = spotlight_terms_for_band(terms, pricing_band)
+    except SpotlightTermsError as exc:
+        raise SpotlightCommercialError(exc.code, str(exc)) from exc
+    opportunities = int(quantity) * int(terms["opportunities_per_package"])
+    exposure_limit = terms.get("overall_paid_exposure_limit")
+    if exposure_limit is not None and opportunities > int(exposure_limit):
+        raise SpotlightCommercialError("spotlight_exposure_limit", "The selected package exceeds the campaign paid-exposure limit")
+    multiplier = Decimal(str(terms["external_multiplier"])) if placement_kind == "external_repost" else Decimal("1.00")
+    expected_unit_credit_cost = (Decimal(str(band["credit_cost"])) * multiplier).quantize(Decimal("0.01"))
     return {
         "campaign_id": campaign_id,
         "clan_id": clan_id,
@@ -369,10 +438,18 @@ def validate_spotlight_quote_context(
         "timezone": timezone_name,
         "region_code": region_code,
         "expires_at": expiry.isoformat(),
-        "daypart_allocation": {code: int(quantity) * DAYPART_ALLOCATION_PER_CREDIT for code in DEFAULT_DAYPARTS},
+        "daypart_allocation": {
+            str(row["code"]): int(quantity) * int(row["opportunities"])
+            for row in terms["dayparts"]
+        },
         "purchased_opportunities": opportunities,
-        "contract_version": "paid_spotlight.day.v1",
-        "viewer_daily_advert_cap": VIEWER_DAILY_ADVERT_CAP,
+        "contract_version": f"paid_spotlight.day.v{int(terms['schema_version'])}",
+        "viewer_daily_advert_cap": int(terms["frequency"]["daily_cap"]),
+        "placement_kind": placement_kind,
+        "pricing_band": pricing_band,
+        "pricing_band_credit_cost": f"{expected_unit_credit_cost:.2f}",
+        "spotlight_terms": terms,
+        "_spotlight_terms": terms,
         "booking_key": str(context.get("booking_key") or "").strip()[:120] or None,
     }
 
@@ -816,8 +893,9 @@ def reserve_spotlight_booking(
     existing = db.query(SpotlightCommercialBooking).filter(SpotlightCommercialBooking.quote_id == int(quote.id)).one_or_none()
     if existing is not None:
         return existing
-    if Decimal(str(quote.unit_credit_cost)) != Decimal("1.00"):
-        raise SpotlightCommercialError("spotlight_price_contract_mismatch", "Paid Spotlight must cost exactly one Pipeline Credit per package")
+    expected_unit_cost = Decimal(str(context.get("pricing_band_credit_cost") or "1.00")).quantize(Decimal("0.01"))
+    if Decimal(str(quote.unit_credit_cost)).quantize(Decimal("0.01")) != expected_unit_cost:
+        raise SpotlightCommercialError("spotlight_price_contract_mismatch", "The quote does not match the versioned Spotlight terms")
     preview = capacity_preview(db, quantity=int(quote.quantity), context=context)
     if not preview["available"]:
         raise SpotlightCommercialError("spotlight_capacity_unavailable", "Measured Spotlight capacity cannot safely fulfil this booking")
@@ -979,7 +1057,14 @@ def reconcile_booking(db: Session, *, booking_id: int, now: Optional[datetime] =
         resolved_at=current_time,
     )
     if missed:
-        credit_amount = Decimal(str(max(1, math.ceil(missed / OPPORTUNITIES_PER_CREDIT))))
+        try:
+            quote_context = json.loads((db.get(PipelineCreditServiceQuote, int(booking.quote_id)).context_json or "{}"))
+        except (TypeError, ValueError, AttributeError):
+            quote_context = {}
+        terms = _spotlight_terms_from_context(quote_context if isinstance(quote_context, dict) else {})
+        credit_amount = Decimal(
+            str(max(1, math.ceil(missed / int(terms["opportunities_per_package"]))))
+        )
         remedy_key = f"paid-spotlight-shortfall:{int(booking.id)}:v1"
         remedy = db.query(SpotlightCommercialRemedy).filter(SpotlightCommercialRemedy.remedy_key == remedy_key).one_or_none()
         if remedy is None:
@@ -1112,6 +1197,12 @@ def commercial_frequency_policy(
     )
     if booking is None:
         return None
+    try:
+        quote_context = json.loads((db.get(PipelineCreditServiceQuote, int(booking.quote_id)).context_json or "{}"))
+    except (TypeError, ValueError, AttributeError):
+        quote_context = {}
+    terms = _spotlight_terms_from_context(quote_context if isinstance(quote_context, dict) else {})
+    viewer_daily_cap = int(terms["frequency"]["daily_cap"])
     related_campaign_ids = [
         int(row[0])
         for row in db.query(SpotlightCommercialBooking.campaign_id)
@@ -1147,8 +1238,8 @@ def commercial_frequency_policy(
         "advert_key": booking.advert_key,
         "service_date": booking.service_date,
         "prior_qualifying_impressions": int(prior or 0),
-        "cap": VIEWER_DAILY_ADVERT_CAP,
-        "suppressed": int(prior or 0) >= VIEWER_DAILY_ADVERT_CAP,
+        "cap": viewer_daily_cap,
+        "suppressed": int(prior or 0) >= viewer_daily_cap,
         "supply_available": supply_available,
     }
 

@@ -9623,6 +9623,26 @@ export async function getPipelineCreditPricingCatalogue(payload?: {
   );
 }
 
+export async function previewPipelineCreditSpotlightTerms(payload: {
+  terms: Record<string, any>;
+  credit_market?: string;
+}): Promise<any> {
+  return httpJson("/pipeline-credits/admin/spotlight-terms/preview", "POST", {
+    terms: payload.terms,
+    credit_market: payload.credit_market || "global",
+  });
+}
+
+export async function updatePipelineCreditSpotlightTerms(payload: {
+  terms: Record<string, any>;
+  credit_market?: string;
+}): Promise<any> {
+  return httpJson("/pipeline-credits/admin/spotlight-terms", "PUT", {
+    terms: payload.terms,
+    credit_market: payload.credit_market || "global",
+  });
+}
+
 export async function updatePipelineCreditPricingPolicy(payload: {
   region_code?: string;
   currency?: string;

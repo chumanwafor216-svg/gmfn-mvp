@@ -4,10 +4,12 @@ import { StableButton } from "../components/StableButton";
 import {
   getPipelineCreditPricingCatalogue,
   getPipelineCreditProviderGates,
+  previewPipelineCreditSpotlightTerms,
   updatePipelineCreditAcquisitionPack,
   updatePipelineCreditCommercialControl,
   updatePipelineCreditPricingPolicy,
   updatePipelineCreditServicePrice,
+  updatePipelineCreditSpotlightTerms,
 } from "../lib/api";
 import { structuredErrorMessage } from "../lib/structuredErrors";
 import {
@@ -69,6 +71,8 @@ type PricingCatalogue = {
   services?: ServicePrice[];
   acquisition_packs?: unknown;
   packs?: unknown;
+  spotlight_terms?: Record<string, any> | null;
+  spotlight_terms_history?: Array<Record<string, any>>;
 };
 
 type ProviderGate = {
@@ -90,6 +94,29 @@ const COMMERCIAL_STATUSES: Array<Exclude<CommercialLifecycle, "suspended">> = [
   "pilot",
   "enforced",
 ];
+
+const DEFAULT_SPOTLIGHT_TERMS: Record<string, any> = {
+  approval_status: "draft",
+  effective_date: "",
+  standard_credit_cost: "1.00",
+  external_multiplier: "2.00",
+  opportunities_per_package: 30,
+  regional_timezone: "Europe/London",
+  viewer_daily_cap: 3,
+  overall_paid_exposure_limit: "",
+  frequency: { daily_cap: 3, window_days: 1, longer_window_days: 7 },
+  dayparts: [
+    { code: "morning", label: "Off-peak", band: "off_peak", start: "05:00", end: "12:00", opportunities: 10, credit_cost: "1.00", capacity_limit: 10 },
+    { code: "afternoon", label: "Standard", band: "standard", start: "12:00", end: "18:00", opportunities: 10, credit_cost: "1.00", capacity_limit: 10 },
+    { code: "evening", label: "Peak", band: "peak", start: "18:00", end: "00:00", opportunities: 10, credit_cost: "1.00", capacity_limit: 10 },
+  ],
+  cost_parameters: {
+    delivery_cost_per_package: "",
+    processing_cost_per_package: "",
+    support_cost_per_package: "",
+    owner_share_percent: "",
+  },
+};
 
 function fieldStyle(): React.CSSProperties {
   return {
@@ -171,9 +198,14 @@ export default function PipelineCreditPricingPage() {
   const [cashAmount, setCashAmount] = useState("");
   const [packStatus, setPackStatus] = useState<AcquisitionLifecycle>("draft");
   const [packNote, setPackNote] = useState("");
+  const [spotlightDraft, setSpotlightDraft] = useState<Record<string, any>>(DEFAULT_SPOTLIGHT_TERMS);
+  const [spotlightPreview, setSpotlightPreview] = useState<any>(null);
 
   function applyCatalogueResult(result: any) {
     const next = result?.catalogue || result;
+    if (next?.spotlight_terms) {
+      setSpotlightDraft(next.spotlight_terms as Record<string, any>);
+    }
     if (next?.services || next?.commercial_control || next?.acquisition_packs || next?.packs) {
       setCatalogue(next as PricingCatalogue);
       return;
@@ -194,6 +226,7 @@ export default function PipelineCreditPricingPage() {
       setSelectedStatus(currentStatus === "suspended" ? "research" : currentStatus);
       setCommercialNote(String(control.decision_note || ""));
       setPricingRate(String(result?.pricing_policy?.credits_per_currency_unit || "50"));
+      if (result?.spotlight_terms) setSpotlightDraft(result.spotlight_terms);
     } catch (error) {
       setNotice({ tone: "error", text: structuredErrorMessage(error, "Pricing catalogue could not be loaded.") });
     } finally {
@@ -231,6 +264,49 @@ export default function PipelineCreditPricingPage() {
     null;
   const latestPacks = rowsFrom<any>(catalogue?.acquisition_packs || catalogue?.packs);
   const r2ProviderGate = providerGates.find((gate) => gate.workflow_key === "storage.cloudflare_r2.presigned_upload");
+
+  function updateSpotlightDraft(path: string, value: any) {
+    setSpotlightDraft((current) => {
+      const next = JSON.parse(JSON.stringify(current));
+      const parts = path.split(".");
+      let target = next;
+      parts.slice(0, -1).forEach((part) => {
+        target[part] = target[part] || {};
+        target = target[part];
+      });
+      target[parts[parts.length - 1]] = value;
+      return next;
+    });
+  }
+
+  async function previewSpotlightTerms() {
+    setBusy("spotlight-preview");
+    setNotice(null);
+    try {
+      const result = await previewPipelineCreditSpotlightTerms({ terms: spotlightDraft, credit_market: selected?.credit_market || "global" });
+      setSpotlightPreview(result);
+      setNotice({ tone: "info", text: "Spotlight terms previewed on the server. Nothing was published." });
+    } catch (error) {
+      setNotice({ tone: "error", text: structuredErrorMessage(error, "Spotlight terms could not be previewed.") });
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function saveSpotlightTerms() {
+    setBusy("spotlight-save");
+    setNotice(null);
+    try {
+      const result = await updatePipelineCreditSpotlightTerms({ terms: spotlightDraft, credit_market: selected?.credit_market || "global" });
+      applyCatalogueResult(result);
+      setSpotlightPreview(null);
+      setNotice({ tone: "success", text: "Spotlight terms published as a new service-version record. Existing quotes and bookings remain unchanged." });
+    } catch (error) {
+      setNotice({ tone: "error", text: structuredErrorMessage(error, "Spotlight terms could not be published.") });
+    } finally {
+      setBusy("");
+    }
+  }
 
   useEffect(() => {
     if (!selected) return;
@@ -533,7 +609,63 @@ export default function PipelineCreditPricingPage() {
         </section>
 
         <section style={brandPageCard()}>
-          <div style={brandSectionLabel()}>C · Global service costs</div>
+          <div style={brandSectionLabel()}>C · Spotlight & Advertising</div>
+          <h2 style={{ margin: "8px 0 0", color: gmfnBrand.colors.ink }}>Version the paid placement contract</h2>
+          <p style={{ margin: "8px 0 0", ...brandHelperText() }}>
+            Ordinary discovery remains free. Paid Spotlight charges per selected eligible member-community rotation/date; Paid Repost uses the external multiplier. Preview first, then publish a new server-owned terms version. This does not enable payment or commercial delivery.
+          </p>
+          <div style={{ marginTop: 14, ...brandInnerCard("#F8FBFF"), display: "grid", gap: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10 }}>
+              <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>Standard rotation PC price<input aria-label="Spotlight standard rotation PC price" inputMode="decimal" value={spotlightDraft.standard_credit_cost || ""} onChange={(event) => updateSpotlightDraft("standard_credit_cost", event.target.value)} style={fieldStyle()} /></label>
+              <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>External Paid Repost multiplier<input aria-label="Spotlight external multiplier" inputMode="decimal" value={spotlightDraft.external_multiplier || ""} onChange={(event) => updateSpotlightDraft("external_multiplier", event.target.value)} style={fieldStyle()} /></label>
+              <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>Opportunities per package<input aria-label="Spotlight opportunities per package" inputMode="numeric" value={spotlightDraft.opportunities_per_package || ""} onChange={(event) => updateSpotlightDraft("opportunities_per_package", Number(event.target.value || 0))} style={fieldStyle()} /></label>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10 }}>
+              <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>Regional timezone<input aria-label="Spotlight regional timezone" value={spotlightDraft.regional_timezone || ""} onChange={(event) => updateSpotlightDraft("regional_timezone", event.target.value)} placeholder="Europe/London" style={fieldStyle()} /></label>
+              <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>Daily qualifying-view cap<input aria-label="Spotlight daily qualifying view cap" inputMode="numeric" value={spotlightDraft.frequency?.daily_cap || ""} onChange={(event) => updateSpotlightDraft("frequency.daily_cap", Number(event.target.value || 0))} style={fieldStyle()} /></label>
+              <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>Longer frequency window (days)<input aria-label="Spotlight longer frequency window" inputMode="numeric" value={spotlightDraft.frequency?.longer_window_days || ""} onChange={(event) => updateSpotlightDraft("frequency.longer_window_days", Number(event.target.value || 0))} style={fieldStyle()} /></label>
+              <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>Overall paid exposure limit<input aria-label="Spotlight overall paid exposure limit" inputMode="numeric" value={spotlightDraft.overall_paid_exposure_limit || ""} onChange={(event) => updateSpotlightDraft("overall_paid_exposure_limit", event.target.value || null)} placeholder="Optional" style={fieldStyle()} /></label>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10 }}>
+              <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>Effective date<input aria-label="Spotlight terms effective date" type="date" value={spotlightDraft.effective_date || ""} onChange={(event) => updateSpotlightDraft("effective_date", event.target.value)} style={fieldStyle()} /></label>
+              <label style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>Approval status<select aria-label="Spotlight terms approval status" value={spotlightDraft.approval_status || "draft"} onChange={(event) => updateSpotlightDraft("approval_status", event.target.value)} style={fieldStyle()}>{["draft", "pending_review", "approved", "retired"].map((status) => <option key={status} value={status}>{status}</option>)}</select></label>
+            </div>
+            <div>
+              <div style={{ ...brandSectionLabel(), marginBottom: 8 }}>Band and capacity controls</div>
+              <div style={{ display: "grid", gap: 8 }}>
+                {(Array.isArray(spotlightDraft.dayparts) ? spotlightDraft.dayparts : []).map((daypart: any, index: number) => (
+                  <div key={daypart.code || index} style={{ ...brandSoftCard("#FFFFFF"), display: "grid", gap: 8 }}>
+                    <strong style={{ color: gmfnBrand.colors.ink }}>{daypart.label || daypart.code || `Band ${index + 1}`}</strong>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: 8 }}>
+                      <label style={{ display: "grid", gap: 4, color: gmfnBrand.colors.inkSoft, fontWeight: 800 }}>Band<select aria-label={`${daypart.code} band`} value={daypart.band || "standard"} onChange={(event) => updateSpotlightDraft(`dayparts.${index}.band`, event.target.value)} style={fieldStyle()}>{["off_peak", "standard", "peak"].map((band) => <option key={band} value={band}>{band}</option>)}</select></label>
+                      <label style={{ display: "grid", gap: 4, color: gmfnBrand.colors.inkSoft, fontWeight: 800 }}>Start<input aria-label={`${daypart.code} start time`} value={daypart.start || ""} onChange={(event) => updateSpotlightDraft(`dayparts.${index}.start`, event.target.value)} style={fieldStyle()} /></label>
+                      <label style={{ display: "grid", gap: 4, color: gmfnBrand.colors.inkSoft, fontWeight: 800 }}>End<input aria-label={`${daypart.code} end time`} value={daypart.end || ""} onChange={(event) => updateSpotlightDraft(`dayparts.${index}.end`, event.target.value)} style={fieldStyle()} /></label>
+                      <label style={{ display: "grid", gap: 4, color: gmfnBrand.colors.inkSoft, fontWeight: 800 }}>Slot price (PC)<input aria-label={`${daypart.code} slot price`} inputMode="decimal" value={daypart.credit_cost || ""} onChange={(event) => updateSpotlightDraft(`dayparts.${index}.credit_cost`, event.target.value)} style={fieldStyle()} /></label>
+                      <label style={{ display: "grid", gap: 4, color: gmfnBrand.colors.inkSoft, fontWeight: 800 }}>Opportunities<input aria-label={`${daypart.code} opportunities`} inputMode="numeric" value={daypart.opportunities || ""} onChange={(event) => updateSpotlightDraft(`dayparts.${index}.opportunities`, Number(event.target.value || 0))} style={fieldStyle()} /></label>
+                      <label style={{ display: "grid", gap: 4, color: gmfnBrand.colors.inkSoft, fontWeight: 800 }}>Capacity limit<input aria-label={`${daypart.code} capacity limit`} inputMode="numeric" value={daypart.capacity_limit || ""} onChange={(event) => updateSpotlightDraft(`dayparts.${index}.capacity_limit`, Number(event.target.value || 0))} style={fieldStyle()} /></label>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10 }}>
+              {(["delivery_cost_per_package", "processing_cost_per_package", "support_cost_per_package", "owner_share_percent"] as const).map((field) => (
+                <label key={field} style={{ display: "grid", gap: 6, color: gmfnBrand.colors.inkSoft, fontWeight: 850 }}>{field.replace(/_/g, " ")}<input aria-label={`Spotlight ${field}`} inputMode="decimal" value={spotlightDraft.cost_parameters?.[field] || ""} onChange={(event) => updateSpotlightDraft(`cost_parameters.${field}`, event.target.value || null)} placeholder="Not set" style={fieldStyle()} /></label>
+              ))}
+            </div>
+            <div style={{ ...brandHelperText(), fontSize: 13 }}>Blank cost and owner-share values remain unknown. They are not treated as zero, and publishing terms does not approve a revenue-share percentage.</div>
+            {spotlightPreview ? <div role="status" style={{ ...brandInnerCard("#EFF6FF"), color: "#1D4ED8", display: "grid", gap: 5 }}><strong>Server preview · not published</strong><span>Member rotation: {spotlightPreview.quote_preview?.member_rotation_standard || "—"} PC · External Repost: {spotlightPreview.quote_preview?.external_repost_standard || "—"} PC · {spotlightPreview.quote_preview?.opportunities_per_package || "—"} opportunities · cap {spotlightPreview.quote_preview?.daily_view_cap || "—"}</span></div> : null}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+              <StableButton kind="secondary" busy={busy === "spotlight-preview"} busyLabel="Previewing..." onClick={() => void previewSpotlightTerms()} debugId="pipeline-credit-pricing.preview-spotlight-terms" fullWidth>Preview Spotlight terms</StableButton>
+              <StableButton kind="primary" busy={busy === "spotlight-save"} busyLabel="Publishing..." onClick={() => void saveSpotlightTerms()} debugId="pipeline-credit-pricing.publish-spotlight-terms" fullWidth>Publish new terms version</StableButton>
+            </div>
+          </div>
+          <div style={{ marginTop: 14, ...brandSectionLabel() }}>Spotlight terms audit history</div>
+          {catalogue?.spotlight_terms_history?.length ? <div style={{ marginTop: 8, display: "grid", gap: 8 }}>{catalogue.spotlight_terms_history.slice(0, 8).map((row: any) => <div key={`${row.id || row.version}`} style={brandSoftCard("#FFFFFF")}><div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", color: gmfnBrand.colors.ink, fontWeight: 900 }}><span>Version {row.version ?? "?"}</span><span>{row.status || "unknown"} · {row.terms?.approval_status || "invalid terms"}</span></div><div style={{ marginTop: 4, ...brandHelperText(), fontSize: 13 }}>{row.created_at || "No timestamp"} · {row.terms?.effective_date || "No effective date"} · {row.terms?.standard_credit_cost || "—"} PC standard · {row.terms?.opportunities_per_package || "—"} opportunities</div></div>)}</div> : <div style={{ marginTop: 8, ...brandHelperText() }}>No Spotlight terms versions are recorded yet; the server defaults remain disabled until a reviewed version is published.</div>}
+        </section>
+
+        <section style={brandPageCard()}>
+          <div style={brandSectionLabel()}>D · Global service costs</div>
           <h2 style={{ margin: "8px 0 0", color: gmfnBrand.colors.ink }}>Set the service credit price</h2>
           <p style={{ margin: "8px 0 0", ...brandHelperText() }}>
             This is the operator-controlled service price. Pilot records it without charging; Enforced mode debits it. Vault is the first connected lane.

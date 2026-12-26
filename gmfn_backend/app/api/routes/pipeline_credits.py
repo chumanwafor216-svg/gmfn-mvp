@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -51,6 +52,7 @@ from app.services.pipeline_credit_commerce_service import (
     spend_out,
     spend_service_quote,
 )
+from app.services.spotlight_terms_service import SpotlightTermsError, normalize_spotlight_terms
 from app.services.payment_operations_policy import (
     PaymentOperationsSuspended,
     require_payment_operations_enabled,
@@ -154,6 +156,18 @@ class PipelineCreditServicePriceIn(BaseModel):
     duration_days: Optional[int] = Field(default=None, ge=1, le=3650)
     unit_label: Optional[str] = Field(default=None, max_length=80)
     terms: Optional[dict[str, Any]] = None
+
+
+class SpotlightTermsIn(BaseModel):
+    terms: dict[str, Any]
+    credit_market: str = Field(default="global", min_length=2, max_length=48)
+
+
+def _normalise_spotlight_terms_payload(payload: SpotlightTermsIn) -> dict[str, Any]:
+    try:
+        return normalize_spotlight_terms(payload.terms)
+    except SpotlightTermsError as exc:
+        raise HTTPException(status_code=422, detail={"code": exc.code, "message": str(exc)}) from exc
 
 
 class PipelineCreditCommercialControlIn(BaseModel):
@@ -540,6 +554,56 @@ def pipeline_credit_admin_pricing_catalogue(
 ) -> dict[str, Any]:
     _require_admin(current_user)
     return pricing_catalogue(db, region_code=region_code, currency=currency)
+
+
+@router.post("/admin/spotlight-terms/preview")
+def pipeline_credit_admin_preview_spotlight_terms(
+    payload: SpotlightTermsIn,
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_admin(current_user)
+    terms = _normalise_spotlight_terms_payload(payload)
+    return {
+        "ok": True,
+        "terms": terms,
+        "quote_preview": {
+            "member_rotation_standard": terms["standard_credit_cost"],
+            "external_repost_standard": str(
+                (Decimal(str(terms["standard_credit_cost"])) * Decimal(str(terms["external_multiplier"]))).quantize(Decimal("0.01"))
+            ),
+            "opportunities_per_package": terms["opportunities_per_package"],
+            "daily_view_cap": terms["frequency"]["daily_cap"],
+            "approval_status": terms["approval_status"],
+        },
+        "persisted": False,
+    }
+
+
+@router.put("/admin/spotlight-terms")
+def pipeline_credit_admin_set_spotlight_terms(
+    payload: SpotlightTermsIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_admin(current_user)
+    terms = _normalise_spotlight_terms_payload(payload)
+    try:
+        set_service_price(
+            db,
+            service_code="paid_spotlight.day",
+            region_code="global",
+            pricing_mode="fixed_credits",
+            credit_cost=terms["standard_credit_cost"],
+            duration_days=1,
+            unit_label="authorised member-community rotation/date",
+            credit_market=payload.credit_market,
+            terms=terms,
+            actor_user_id=int(current_user.id),
+        )
+    except PipelineCreditCommerceError as exc:
+        db.rollback()
+        _raise_commerce_error(exc)
+    return pricing_catalogue(db, region_code="global", currency="GBP")
 
 
 @router.put("/admin/pricing-policy")

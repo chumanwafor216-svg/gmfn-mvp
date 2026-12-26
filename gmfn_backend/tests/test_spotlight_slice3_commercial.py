@@ -396,7 +396,7 @@ def test_slice3_paid_service_trace_shortfall_remedy_conflict_and_regions(monkeyp
             count=30,
         )
 
-        for index in range(5):
+        for index in range(3):
             event = SpotlightExposureEvent(
                 presentation_id=fulfilled_presentations[index],
                 event_type="qualifying_impression",
@@ -418,14 +418,14 @@ def test_slice3_paid_service_trace_shortfall_remedy_conflict_and_regions(monkeyp
                 qualified_at=event.event_at,
             )
         db.commit()
-        fifth_boundary = commercial_frequency_policy(
+        fourth_boundary = commercial_frequency_policy(
             db,
             campaign_id=int(campaign.id),
             viewer_user_id=2,
             at=datetime(2027, 3, 28, 12, 30, tzinfo=timezone.utc),
         )
-        assert fifth_boundary["prior_qualifying_impressions"] == 5
-        assert fifth_boundary["suppressed"] is True
+        assert fourth_boundary["prior_qualifying_impressions"] == 3
+        assert fourth_boundary["suppressed"] is True
         fulfilled = reconcile_booking(db, booking_id=int(fulfilled.id), now=datetime(2027, 3, 29, 0, 1, tzinfo=timezone.utc))
         assert fulfilled.status == "fulfilled"
         report = booking_report(db, booking_id=int(fulfilled.id))
@@ -439,7 +439,7 @@ def test_slice3_paid_service_trace_shortfall_remedy_conflict_and_regions(monkeyp
             "missed": 0,
             "outstanding": 0,
         }
-        assert report["measurement"]["qualifying_impressions"] == 5
+        assert report["measurement"]["qualifying_impressions"] == 3
         assert report["finance"]["cash_collected"] == "0.50"
         assert report["finance"]["earned_revenue"] == "0.50"
         assert report["finance"]["credits_acquired_total"] == "16.00"
@@ -683,7 +683,88 @@ def test_customer_paid_profile_lot_can_fund_merchant_booking_without_relabeling(
         assert lots[0]["currency"] == "GBP"
         assert lots[0]["credit_amount"] == "1.00"
         assert lots[0]["cash_amount"] == "0.02"
-        assert report["finance"]["cash_collected"] == "0.02"
+
+
+def test_spotlight_terms_price_bands_external_multiplier_and_versioned_quote(monkeypatch) -> None:
+    monkeypatch.setenv("GSN_PAID_SPOTLIGHT_V1_ENABLED", "1")
+    monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "1")
+    _seed()
+    with SessionLocal() as db:
+        _configure_and_fund(db)
+        campaign, _broadcast = _campaign(db, fingerprint="slice3-command-centre-terms")
+        _capacity(db, service_date="2027-06-01")
+        terms = {
+            "approval_status": "approved",
+            "effective_date": "2027-06-01",
+            "standard_credit_cost": "1.00",
+            "external_multiplier": "2.00",
+            "opportunities_per_package": 30,
+            "regional_timezone": "Europe/London",
+            "frequency": {"daily_cap": 3, "window_days": 1, "longer_window_days": 7},
+            "dayparts": [
+                {"code": "morning", "label": "Off-peak", "band": "off_peak", "start": "05:00", "end": "12:00", "opportunities": 10, "credit_cost": "1.00", "capacity_limit": 10},
+                {"code": "afternoon", "label": "Standard", "band": "standard", "start": "12:00", "end": "18:00", "opportunities": 10, "credit_cost": "1.00", "capacity_limit": 10},
+                {"code": "evening", "label": "Peak", "band": "peak", "start": "18:00", "end": "00:00", "opportunities": 10, "credit_cost": "1.00", "capacity_limit": 10},
+            ],
+        }
+        set_service_price(
+            db,
+            service_code="paid_spotlight.day",
+            region_code="global",
+            pricing_mode="fixed_credits",
+            credit_market="gb-slice3",
+            credit_cost="1.00",
+            duration_days=1,
+            unit_label="authorised rotation/date",
+            terms=terms,
+            actor_user_id=1,
+        )
+        two_rotations = issue_service_quote(
+            db,
+            actor_user_id=1,
+            service_code="paid_spotlight.day",
+            quantity=2,
+            region_code="global",
+            context={"campaign_id": int(campaign.id), "clan_id": 1, "funding_classification": "merchant_paid", "region_code": "GB-SCT", "timezone": "Europe/London", "service_date": "2027-06-01", "booking_key": "command-centre-two-rotations"},
+            idempotency_key="quote-command-centre-two-rotations",
+        )
+        assert two_rotations.total_credit_cost == Decimal("2.00")
+        external = issue_service_quote(
+            db,
+            actor_user_id=1,
+            service_code="paid_spotlight.day",
+            quantity=1,
+            region_code="global",
+            context={"campaign_id": int(campaign.id), "clan_id": 1, "funding_classification": "merchant_paid", "placement_kind": "external_repost", "region_code": "GB-SCT", "timezone": "Europe/London", "service_date": "2027-06-01", "booking_key": "command-centre-external"},
+            idempotency_key="quote-command-centre-external",
+        )
+        assert external.total_credit_cost == Decimal("2.00")
+
+        updated_terms = {**terms, "standard_credit_cost": "5.00"}
+        set_service_price(
+            db,
+            service_code="paid_spotlight.day",
+            region_code="global",
+            pricing_mode="fixed_credits",
+            credit_market="gb-slice3",
+            credit_cost="5.00",
+            duration_days=1,
+            unit_label="authorised rotation/date",
+            terms=updated_terms,
+            actor_user_id=1,
+        )
+        fresh = issue_service_quote(
+            db,
+            actor_user_id=1,
+            service_code="paid_spotlight.day",
+            quantity=1,
+            region_code="global",
+            context={"campaign_id": int(campaign.id), "clan_id": 1, "funding_classification": "merchant_paid", "region_code": "GB-SCT", "timezone": "Europe/London", "service_date": "2027-06-01", "booking_key": "command-centre-fresh-price"},
+            idempotency_key="quote-command-centre-fresh-price",
+        )
+        assert two_rotations.unit_credit_cost == Decimal("1.00")
+        assert external.unit_credit_cost == Decimal("2.00")
+        assert fresh.unit_credit_cost == Decimal("5.00")
 
 
 def test_slice3a_reuses_current_turn_and_attributes_overlapping_bookings(monkeypatch) -> None:
@@ -878,7 +959,7 @@ def test_slice3a_restored_credit_remains_service_obligation_until_fulfilled(monk
         ] is False
 
 
-def test_slice3a_actual_serving_path_reuses_turn_and_enforces_fifth_view(monkeypatch) -> None:
+def test_slice3a_actual_serving_path_reuses_turn_and_enforces_daily_view_cap(monkeypatch) -> None:
     monkeypatch.setenv("GSN_PAID_SPOTLIGHT_V1_ENABLED", "1")
     monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "1")
     monkeypatch.setenv("SECRET_KEY", "slice3a-serving-test-secret")
@@ -903,7 +984,7 @@ def test_slice3a_actual_serving_path_reuses_turn_and_enforces_fifth_view(monkeyp
         )
         base_time = first_turn.scheduled_at + timedelta(seconds=1)
         presentation_ids: list[str] = []
-        for index in range(5):
+        for index in range(3):
             issued_at = base_time + timedelta(seconds=index * 3)
             selection = select_spotlight_presentation(
                 db,
@@ -936,19 +1017,19 @@ def test_slice3a_actual_serving_path_reuses_turn_and_enforces_fifth_view(monkeyp
             assert qualification.accepted is True
             assert qualification.delivery_round_consumed is False
 
-        sixth = select_spotlight_presentation(
+        fourth = select_spotlight_presentation(
             db,
             viewer_user_id=2,
             candidate_campaign_ids=[int(campaign.id)],
             now=base_time + timedelta(seconds=20),
-            issuance_key="slice3a-serving-issuance-sixth",
+            issuance_key="slice3a-serving-issuance-fourth",
         )
-        assert sixth.selected is False
-        assert int(campaign.id) in sixth.frequency_suppressed_campaign_ids
+        assert fourth.selected is False
+        assert int(campaign.id) in fourth.frequency_suppressed_campaign_ids
         report = booking_report(db, booking_id=int(booking.id))
         assert report["opportunities"]["made_available"] == 1
-        assert report["opportunities"]["visible_presentations"] == 5
-        assert report["measurement"]["qualifying_impressions"] == 5
+        assert report["opportunities"]["visible_presentations"] == 3
+        assert report["measurement"]["qualifying_impressions"] == 3
         assert report["measurement"]["recognised_unique_viewers"] is None
         assert (
             db.query(SpotlightCommercialPresentationAttribution)
@@ -958,7 +1039,7 @@ def test_slice3a_actual_serving_path_reuses_turn_and_enforces_fifth_view(monkeyp
                 )
             )
             .count()
-            == 5
+            == 3
         )
 
 

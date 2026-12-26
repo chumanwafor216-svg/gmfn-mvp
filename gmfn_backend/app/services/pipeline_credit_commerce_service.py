@@ -67,6 +67,7 @@ from app.services.spotlight_commercial_service import (
     spotlight_commercial_enabled,
     validate_spotlight_quote_context,
 )
+from app.services.spotlight_terms_service import SpotlightTermsError, normalize_spotlight_terms
 from app.services.vault_domain_service import (
     VAULT_RELEASED_PILOT_POSITIONS,
     activate_vault_order_from_pipeline_credit,
@@ -776,6 +777,32 @@ def pricing_catalogue(
         )
         for service_code, definition in SERVICE_DEFINITIONS.items()
     ]
+    spotlight_history = []
+    spotlight_terms = normalize_spotlight_terms()
+    spotlight_rows = (
+        db.query(PipelineCreditServiceVersion)
+        .filter(PipelineCreditServiceVersion.service_code == "paid_spotlight.day")
+        .filter(PipelineCreditServiceVersion.region_code == "global")
+        .order_by(PipelineCreditServiceVersion.version.desc(), PipelineCreditServiceVersion.id.desc())
+        .all()
+    )
+    for spotlight_row in spotlight_rows:
+        try:
+            row_terms = normalize_spotlight_terms(json.loads(spotlight_row.terms_json or "{}"))
+        except (TypeError, ValueError, SpotlightTermsError):
+            row_terms = None
+        if row_terms is not None and not spotlight_history:
+            spotlight_terms = row_terms
+        spotlight_history.append(
+            {
+                "id": int(spotlight_row.id),
+                "version": int(spotlight_row.version),
+                "status": spotlight_row.status,
+                "created_at": spotlight_row.created_at.isoformat() if spotlight_row.created_at else None,
+                "terms": row_terms,
+                "valid": row_terms is not None,
+            }
+        )
     return {
         "ok": True,
         "region_code": region,
@@ -784,6 +811,8 @@ def pricing_catalogue(
         "services": services,
         "commercial_control": serialize_commercial_control(current_commercial_control(db)),
         "acquisition_packs": packs,
+        "spotlight_terms": spotlight_terms,
+        "spotlight_terms_history": spotlight_history,
         "acquisition_pricing_rules": {
             "minimum_price_percent_of_base": f"{REGIONAL_PRICE_FLOOR_PERCENT:.2f}",
             "maximum_price_percent_of_base": f"{REGIONAL_PRICE_CEILING_PERCENT:.2f}",
@@ -917,6 +946,12 @@ def set_service_price(
     cash_currency: Optional[str] = None
     pricing_policy_version: Optional[int] = None
     safe_terms = dict(terms or {}) if isinstance(terms, dict) else {}
+    if code == "paid_spotlight.day":
+        try:
+            normalized_spotlight_terms = normalize_spotlight_terms(safe_terms)
+        except SpotlightTermsError as exc:
+            raise PipelineCreditCommerceError(exc.code, str(exc)) from exc
+        safe_terms = {"spotlight": normalized_spotlight_terms}
     if mode == "storage_byte_retention":
         required_fields = (
             "storage_rate_per_gib_day",
@@ -1432,6 +1467,14 @@ def issue_service_quote(
         "version": control["version"],
         "lifecycle_status": control["lifecycle_status"],
     }
+    if code == "paid_spotlight.day":
+        try:
+            service_terms = json.loads(service.terms_json or "{}")
+            safe_context["_spotlight_terms"] = normalize_spotlight_terms(service_terms)
+        except (TypeError, ValueError, SpotlightTermsError) as exc:
+            message = str(exc) if isinstance(exc, SpotlightTermsError) else "The active Spotlight terms are not valid JSON"
+            code_name = exc.code if isinstance(exc, SpotlightTermsError) else "invalid_spotlight_terms"
+            raise PipelineCreditCommerceError(code_name, message) from exc
     if code == "paid_spotlight.day" and _service_internal_credit_only(service):
         safe_context["_pipeline_credit_internal_pilot"] = True
     safe_context = _validate_service_context(
@@ -1476,6 +1519,8 @@ def issue_service_quote(
     if code in {SHOP_SUBSCRIPTION_SERVICE_CODE, "paid_spotlight.day"}:
         ensure_shop_onboarding_grant(db, user_id=int(actor_user_id))
     unit_cost = Decimal(str(service.credit_cost)).quantize(CREDIT_QUANT)
+    if code == "paid_spotlight.day":
+        unit_cost = Decimal(str(safe_context.get("pricing_band_credit_cost") or unit_cost)).quantize(CREDIT_QUANT)
     total_cost = (unit_cost * safe_quantity).quantize(CREDIT_QUANT)
     if code == STORAGE_SERVICE_CODE:
         try:
