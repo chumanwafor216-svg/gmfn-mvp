@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+import json
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
@@ -77,10 +78,10 @@ def _seed() -> None:
         conn.execute(text("INSERT INTO clan_memberships (id, clan_id, user_id, role, personal_pool_balance) VALUES (1, 1, 1, 'admin', 0), (2, 1, 2, 'member', 0), (3, 1, 3, 'member', 0)"))
 
 
-def _campaign(db, *, owner_user_id: int = 1, fingerprint: str = "slice3-advert") -> tuple[SpotlightCampaign, MarketplaceBroadcast]:
+def _campaign(db, *, owner_user_id: int = 1, fingerprint: str = "slice3-advert", clan_id: int = 1) -> tuple[SpotlightCampaign, MarketplaceBroadcast]:
     campaign = SpotlightCampaign(
         owner_user_id=owner_user_id,
-        origin_clan_id=1,
+        origin_clan_id=clan_id,
         content_kind="broadcast_snapshot",
         content_fingerprint=fingerprint,
         status="active",
@@ -104,7 +105,7 @@ def _campaign(db, *, owner_user_id: int = 1, fingerprint: str = "slice3-advert")
         serving_status="serving",
         content_version=1,
         spotlight_campaign_id=int(campaign.id),
-        clan_id=1,
+        clan_id=clan_id,
         author_user_id=owner_user_id,
         message="Slice 3 paid advert",
         priority_mode="paid",
@@ -241,10 +242,10 @@ def _fund_sponsor(db) -> None:
     reconcile_batch(db, clan_id=1, limit=50)
 
 
-def _capacity(db, *, service_date: str, region: str = "GB-SCT", timezone_name: str = "Europe/London", observed: int = 100) -> None:
+def _capacity(db, *, service_date: str, region: str = "GB-SCT", timezone_name: str = "Europe/London", observed: int = 100, clan_id: int = 1) -> None:
     record_capacity_evidence(
         db,
-        clan_id=1,
+        clan_id=clan_id,
         region_code=region,
         timezone_name=timezone_name,
         service_date=service_date,
@@ -695,7 +696,7 @@ def test_spotlight_terms_price_bands_external_multiplier_and_versioned_quote(mon
         _capacity(db, service_date="2027-06-01")
         terms = {
             "approval_status": "approved",
-            "effective_date": "2027-06-01",
+            "effective_date": date.today().isoformat(),
             "standard_credit_cost": "1.00",
             "external_multiplier": "2.00",
             "opportunities_per_package": 30,
@@ -738,7 +739,7 @@ def test_spotlight_terms_price_bands_external_multiplier_and_versioned_quote(mon
             context={"campaign_id": int(campaign.id), "clan_id": 1, "funding_classification": "merchant_paid", "placement_kind": "external_repost", "region_code": "GB-SCT", "timezone": "Europe/London", "service_date": "2027-06-01", "booking_key": "command-centre-external"},
             idempotency_key="quote-command-centre-external",
         )
-        assert external.total_credit_cost == Decimal("2.00")
+        assert external.total_credit_cost == Decimal("1.00")
 
         updated_terms = {**terms, "standard_credit_cost": "5.00"}
         set_service_price(
@@ -763,8 +764,162 @@ def test_spotlight_terms_price_bands_external_multiplier_and_versioned_quote(mon
             idempotency_key="quote-command-centre-fresh-price",
         )
         assert two_rotations.unit_credit_cost == Decimal("1.00")
-        assert external.unit_credit_cost == Decimal("2.00")
+        assert external.unit_credit_cost == Decimal("1.00")
         assert fresh.unit_credit_cost == Decimal("5.00")
+
+
+def test_spotlight_server_binding_selects_membership_band_and_rejects_bad_publication(monkeypatch) -> None:
+    monkeypatch.setenv("GSN_PAID_SPOTLIGHT_V1_ENABLED", "1")
+    monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "1")
+    _seed()
+    with SessionLocal() as db:
+        _configure_and_fund(db)
+        db.execute(text("INSERT INTO clans (id, name, marketplace_name, invite_code, status) VALUES (2, 'External', 'External Market', 'S3-C2', 'active')"))
+        grant_spotlight_pilot_entitlement(
+            db,
+            user_id=1,
+            clan_id=2,
+            entitlement_role="merchant",
+            granted_by_user_id=1,
+            decision_note="External placement control fixture",
+        )
+        campaign, first_broadcast = _campaign(db, fingerprint="slice3-binding-controls")
+        second_broadcast = MarketplaceBroadcast(
+            publication_key="slice3-binding-controls-external",
+            serving_status="serving",
+            content_version=1,
+            spotlight_campaign_id=int(campaign.id),
+            clan_id=2,
+            author_user_id=1,
+            message="Slice 3 external placement",
+            priority_mode="paid",
+            visibility_scope="direct_communities",
+            expires_at=datetime(2028, 1, 1, tzinfo=timezone.utc),
+            authorized_expires_at=datetime(2028, 1, 1, tzinfo=timezone.utc),
+        )
+        db.add(second_broadcast)
+        db.commit()
+
+        member_quote = issue_service_quote(
+            db,
+            actor_user_id=1,
+            service_code="paid_spotlight.day",
+            quantity=1,
+            region_code="global",
+            context={
+                "campaign_id": int(campaign.id),
+                "clan_id": 1,
+                "placement_broadcast_id": int(first_broadcast.id),
+                "placement_kind": "external_repost",
+                "pricing_band": "off_peak",
+                "funding_classification": "merchant_paid",
+                "region_code": "GB-SCT",
+                "timezone": "Europe/London",
+                "service_date": "2027-07-01",
+                "booking_key": "slice3-member-off-peak",
+            },
+            idempotency_key="quote-slice3-member-off-peak",
+        )
+        member_context = json.loads(member_quote.context_json)
+        assert member_context["placement_kind"] == "member_rotation"
+        assert member_context["pricing_band"] == "off_peak"
+        assert member_context["daypart_allocation"] == {"morning": 10}
+        assert member_quote.unit_credit_cost == Decimal("1.00")
+
+        external_quote = issue_service_quote(
+            db,
+            actor_user_id=1,
+            service_code="paid_spotlight.day",
+            quantity=1,
+            region_code="global",
+            context={
+                "campaign_id": int(campaign.id),
+                "clan_id": 2,
+                "placement_broadcast_id": int(second_broadcast.id),
+                "placement_kind": "member_rotation",
+                "pricing_band": "peak",
+                "funding_classification": "merchant_paid",
+                "region_code": "GB-SCT",
+                "timezone": "Europe/London",
+                "service_date": "2027-07-01",
+                "booking_key": "slice3-external-peak",
+            },
+            idempotency_key="quote-slice3-external-peak",
+        )
+        external_context = json.loads(external_quote.context_json)
+        assert external_context["placement_kind"] == "external_repost"
+        assert external_context["daypart_allocation"] == {"evening": 10}
+        assert external_quote.unit_credit_cost == Decimal("2.00")
+
+        first_broadcast.expires_at = datetime(2027, 7, 1, 10, 59, tzinfo=timezone.utc)
+        db.flush()
+        with pytest.raises(PipelineCreditCommerceError, match="through the booked time"):
+            issue_service_quote(
+                db,
+                actor_user_id=1,
+                service_code="paid_spotlight.day",
+                quantity=1,
+                region_code="global",
+                context={
+                    "campaign_id": int(campaign.id),
+                    "clan_id": 1,
+                    "placement_broadcast_id": int(first_broadcast.id),
+                    "pricing_band": "off_peak",
+                    "funding_classification": "merchant_paid",
+                    "region_code": "GB-SCT",
+                    "timezone": "Europe/London",
+                    "service_date": "2027-07-01",
+                    "booking_key": "slice3-expiry-before-booked-time",
+                },
+                idempotency_key="quote-slice3-expiry-before-booked-time",
+            )
+
+        with pytest.raises(PipelineCreditCommerceError, match="approved"):
+            set_service_price(
+                db,
+                service_code="paid_spotlight.day",
+                region_code="global",
+                pricing_mode="fixed_credits",
+                credit_market="gb-slice3",
+                credit_cost="1.00",
+                duration_days=1,
+                unit_label="authorised rotation/date",
+                terms={"approval_status": "draft"},
+                actor_user_id=1,
+            )
+        with pytest.raises(PipelineCreditCommerceError, match="Future-dated"):
+            set_service_price(
+                db,
+                service_code="paid_spotlight.day",
+                region_code="global",
+                pricing_mode="fixed_credits",
+                credit_market="gb-slice3",
+                credit_cost="1.00",
+                duration_days=1,
+                unit_label="authorised rotation/date",
+                terms={"approval_status": "approved", "effective_date": (date.today() + timedelta(days=1)).isoformat()},
+                actor_user_id=1,
+            )
+        with pytest.raises(PipelineCreditCommerceError, match="overlap"):
+            set_service_price(
+                db,
+                service_code="paid_spotlight.day",
+                region_code="global",
+                pricing_mode="fixed_credits",
+                credit_market="gb-slice3",
+                credit_cost="1.00",
+                duration_days=1,
+                unit_label="authorised rotation/date",
+                terms={
+                    "approval_status": "approved",
+                    "dayparts": [
+                        {"code": "morning", "start": "05:00", "end": "13:00", "opportunities": 10, "capacity_limit": 10},
+                        {"code": "afternoon", "start": "12:00", "end": "18:00", "opportunities": 10, "capacity_limit": 10},
+                        {"code": "evening", "start": "18:00", "end": "00:00", "opportunities": 10, "capacity_limit": 10},
+                    ],
+                },
+                actor_user_id=1,
+            )
 
 
 def test_slice3a_reuses_current_turn_and_attributes_overlapping_bookings(monkeypatch) -> None:
@@ -773,6 +928,25 @@ def test_slice3a_reuses_current_turn_and_attributes_overlapping_bookings(monkeyp
     _seed()
     with SessionLocal() as db:
         _configure_and_fund(db)
+        set_service_price(
+            db,
+            service_code="paid_spotlight.day",
+            region_code="global",
+            pricing_mode="fixed_credits",
+            credit_market="gb-slice3",
+            credit_cost="1.00",
+            duration_days=1,
+            unit_label="authorised rotation/date",
+            terms={
+                "approval_status": "approved",
+                "dayparts": [
+                    {"code": "morning", "capacity_limit": 100},
+                    {"code": "afternoon", "capacity_limit": 100},
+                    {"code": "evening", "capacity_limit": 100},
+                ],
+            },
+            actor_user_id=1,
+        )
         campaign, broadcast = _campaign(db, fingerprint="slice3a-overlap")
         _capacity(db, service_date="2027-04-04")
         _, _, first_booking = _book(

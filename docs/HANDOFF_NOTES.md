@@ -1,3 +1,12 @@
+## 2026-12-26 - Spotlight control-binding correction from `08807d3e`
+
+- In the isolated SSD worktree, corrected only the existing Spotlight control bindings. The server now derives `member_rotation` versus `external_repost` from active membership in the target community and ignores a client-selected placement label for pricing or entitlement decisions.
+- Band selection is server-bound: `standard` explicitly allocates all configured dayparts, while `off_peak` and `peak` allocate only their matching windows. Terms validation rejects unknown timezones, overlapping/non-positive windows, invalid optional longer-window caps and bookings whose campaign/placement expiry does not cover the full booked interval.
+- Serving capacity now includes configured daypart capacity, the versioned three-qualifying-view daily cap, optional longer-window caps when an actual count is configured, and the overall paid exposure limit. A suppressed commercial-frequency result now fails closed instead of continuing to serve.
+- Publication is truthful: explicit drafts and future-dated versions are rejected by the existing `set_service_price` path; immediate approved publication remains supported. Quotes retain their version snapshot, so later prices do not rewrite existing bookings. The frontend labels the longer-window cap unavailable until a real count is supplied.
+- Focused Spotlight suite: `13 passed`. Frontend production build: passed (`409` modules transformed). Repository engineering preflight: passed. No live payment, provider activation, deployment or commercial switch activation occurred.
+- No authenticated browser/mobile runner was available in this session, so screenshots and the requested end-to-end Command Centre journey are not claimed. CI/PostgreSQL and physical/browser acceptance remain release evidence requirements.
+
 ## 2026-12-26 - Paid Spotlight pricing, provenance and PostgreSQL fixture follow-up
 
 - Continued the pushed candidate `5793c86875155edf1a8d6e752bb2ede5c92eefed`, preserving final PC candidate `cf21c7100f8be5fae0fad438883f0855deba4114` and the separate PC worktree. Repository Engineering Preflight passed for `5793c868`; the exact backend test job passed, but its PostgreSQL concurrency job failed before this fixture correction, so that SHA is not release-ready.

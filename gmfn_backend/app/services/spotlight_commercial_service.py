@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.db.advertising_revenue_models import AdvertisingCampaignSettlement
 from app.db.models import (
     Clan,
+    ClanMembership,
     MarketplaceBroadcast,
     SpotlightCampaign,
     SpotlightExposureEvent,
@@ -390,37 +391,39 @@ def validate_spotlight_quote_context(
     if not region_code:
         raise SpotlightCommercialError("region_required", "region_code is required")
     bounds = _daypart_bounds(service_day, timezone_name, terms)
-    expiry = max(bounds.values(), key=lambda pair: pair[1])[1]
     requested_expiry = context.get("expires_at")
+    parsed_expiry = None
     if requested_expiry:
         try:
             parsed_expiry = datetime.fromisoformat(str(requested_expiry).replace("Z", "+00:00"))
         except ValueError as exc:
             raise SpotlightCommercialError("invalid_expiry", "expires_at must be an ISO date-time") from exc
-        if _aware(parsed_expiry) != expiry:
-            raise SpotlightCommercialError("expiry_contract_mismatch", "The basic offer expires at the end of the selected local service day")
-    placement_kind = str(context.get("placement_kind") or "member_rotation").strip().lower()
-    if placement_kind not in {"member_rotation", "external_repost"}:
-        raise SpotlightCommercialError("invalid_placement_kind", "placement_kind must be member_rotation or external_repost")
-    if placement_kind == "external_repost" and not is_admin:
-        try:
-            require_spotlight_pilot_entitlement(
-                db,
-                user_id=int(actor_user_id),
-                clan_id=clan_id,
-                funding_classification="merchant_paid",
-            )
-        except SpotlightCommercialAccessError as exc:
-            raise SpotlightCommercialError(
-                "spotlight_external_permission_required",
-                "Paid Repost requires an active commercial Spotlight permission.",
-            ) from exc
+    membership = (
+        db.query(ClanMembership)
+        .filter(ClanMembership.user_id == int(actor_user_id))
+        .filter(ClanMembership.clan_id == clan_id)
+        .filter(ClanMembership.left_at.is_(None))
+        .one_or_none()
+    )
+    placement_kind = "member_rotation" if membership is not None else "external_repost"
     pricing_band = str(context.get("pricing_band") or "standard").strip().lower()
     try:
         band = spotlight_terms_for_band(terms, pricing_band)
     except SpotlightTermsError as exc:
         raise SpotlightCommercialError(exc.code, str(exc)) from exc
-    opportunities = int(quantity) * int(terms["opportunities_per_package"])
+    selected_rows = terms["dayparts"] if pricing_band == "standard" else band["dayparts"]
+    selected_codes = {str(row["code"]) for row in selected_rows}
+    selected_bounds = {code: bounds[code] for code in selected_codes}
+    service_starts_at = min(pair[0] for pair in selected_bounds.values())
+    expiry = max(pair[1] for pair in selected_bounds.values())
+    if parsed_expiry is not None and _aware(parsed_expiry) != expiry:
+        raise SpotlightCommercialError("expiry_contract_mismatch", "The basic offer expires at the end of the selected local service window")
+    for row, label in ((campaign, "campaign"), (placement, "placement")):
+        for field in ("expires_at", "authorized_expires_at", "opportunity_expires_at"):
+            value = getattr(row, field, None)
+            if value is not None and _aware(value) <= expiry:
+                raise SpotlightCommercialError("spotlight_expiry_before_booked_time", f"The selected {label} does not remain authorised through the booked time")
+    opportunities = int(quantity) * sum(int(row["opportunities"]) for row in selected_rows)
     exposure_limit = terms.get("overall_paid_exposure_limit")
     if exposure_limit is not None and opportunities > int(exposure_limit):
         raise SpotlightCommercialError("spotlight_exposure_limit", "The selected package exceeds the campaign paid-exposure limit")
@@ -438,14 +441,20 @@ def validate_spotlight_quote_context(
         "timezone": timezone_name,
         "region_code": region_code,
         "expires_at": expiry.isoformat(),
+        "service_starts_at": service_starts_at.isoformat(),
         "daypart_allocation": {
             str(row["code"]): int(quantity) * int(row["opportunities"])
-            for row in terms["dayparts"]
+            for row in selected_rows
+        },
+        "daypart_capacity_limits": {
+            str(row["code"]): int(row["capacity_limit"])
+            for row in selected_rows
         },
         "purchased_opportunities": opportunities,
         "contract_version": f"paid_spotlight.day.v{int(terms['schema_version'])}",
         "viewer_daily_advert_cap": int(terms["frequency"]["daily_cap"]),
         "placement_kind": placement_kind,
+        "placement_kind_source": "active_membership" if membership is not None else "external_permission_without_membership",
         "pricing_band": pricing_band,
         "pricing_band_credit_cost": f"{expected_unit_credit_cost:.2f}",
         "spotlight_terms": terms,
@@ -474,14 +483,16 @@ def capacity_preview(db: Session, *, quantity: int, context: dict[str, Any]) -> 
             rows.append({"daypart": daypart, "required": required, "status": "uncalibrated", "available": 0})
             continue
         reserved = _reserved_for_capacity(db, int(window.id))
-        available = max(int(window.reservable_opportunities) - reserved, 0)
+        configured_capacity = int((context.get("daypart_capacity_limits") or {}).get(daypart) or window.reservable_opportunities)
+        reservable = min(int(window.reservable_opportunities), configured_capacity)
+        available = max(reservable - reserved, 0)
         if available < required:
             complete = False
         rows.append({
             "daypart": daypart,
             "required": required,
             "observed_supplied": int(window.observed_supplied_opportunities),
-            "reservable": int(window.reservable_opportunities),
+            "reservable": reservable,
             "reserved": reserved,
             "available": available,
             "status": "available" if available >= required else "conflict",
@@ -1203,6 +1214,13 @@ def commercial_frequency_policy(
         quote_context = {}
     terms = _spotlight_terms_from_context(quote_context if isinstance(quote_context, dict) else {})
     viewer_daily_cap = int(terms["frequency"]["daily_cap"])
+    advert_campaign_ids = [
+        int(row[0])
+        for row in db.query(SpotlightCommercialBooking.campaign_id)
+        .filter(SpotlightCommercialBooking.advert_key == booking.advert_key)
+        .distinct()
+        .all()
+    ]
     related_campaign_ids = [
         int(row[0])
         for row in db.query(SpotlightCommercialBooking.campaign_id)
@@ -1220,6 +1238,34 @@ def commercial_frequency_policy(
         .filter(SpotlightExposureEvent.event_at < booking.service_ends_at)
         .scalar()
     )
+    longer_window_days = int(terms["frequency"]["longer_window_days"])
+    longer_window_cap = terms["frequency"].get("longer_window_cap")
+    longer_window_count = (
+        db.query(func.count(SpotlightExposureEvent.id))
+        .filter(SpotlightExposureEvent.viewer_user_id == int(viewer_user_id))
+        .filter(SpotlightExposureEvent.campaign_id.in_(advert_campaign_ids or [-1]))
+        .filter(SpotlightExposureEvent.event_type == "qualifying_impression")
+        .filter(SpotlightExposureEvent.event_at >= current_time - timedelta(days=longer_window_days))
+        .filter(SpotlightExposureEvent.event_at < current_time)
+        .scalar()
+        if longer_window_cap is not None
+        else 0
+    )
+    paid_exposure_count = (
+        db.query(func.count(SpotlightExposureEvent.id))
+        .join(
+            SpotlightCommercialPresentationAttribution,
+            SpotlightCommercialPresentationAttribution.exposure_event_id == SpotlightExposureEvent.id,
+        )
+        .join(
+            SpotlightCommercialBooking,
+            SpotlightCommercialBooking.id == SpotlightCommercialPresentationAttribution.booking_id,
+        )
+        .filter(SpotlightCommercialBooking.advert_key == booking.advert_key)
+        .filter(SpotlightExposureEvent.event_type == "qualifying_impression")
+        .scalar()
+    )
+    overall_exposure_limit = terms.get("overall_paid_exposure_limit")
     supply_available = any(
         _current_scheduled_opportunity(
             db,
@@ -1240,6 +1286,13 @@ def commercial_frequency_policy(
         "prior_qualifying_impressions": int(prior or 0),
         "cap": viewer_daily_cap,
         "suppressed": int(prior or 0) >= viewer_daily_cap,
+        "longer_window_days": longer_window_days,
+        "longer_window_cap": longer_window_cap,
+        "longer_window_count": int(longer_window_count or 0),
+        "longer_window_suppressed": longer_window_cap is not None and int(longer_window_count or 0) >= int(longer_window_cap),
+        "overall_paid_exposure_limit": overall_exposure_limit,
+        "paid_exposure_count": int(paid_exposure_count or 0),
+        "exposure_suppressed": overall_exposure_limit is not None and int(paid_exposure_count or 0) >= int(overall_exposure_limit),
         "supply_available": supply_available,
     }
 

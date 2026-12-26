@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 DEFAULT_SPOTLIGHT_TERMS: dict[str, Any] = {
@@ -19,6 +20,7 @@ DEFAULT_SPOTLIGHT_TERMS: dict[str, Any] = {
         "daily_cap": 3,
         "window_days": 1,
         "longer_window_days": 7,
+        "longer_window_cap": None,
     },
     "dayparts": [
         {
@@ -104,6 +106,11 @@ def _clock(value: Any, *, field: str) -> str:
     return f"{hour:02d}:{minute:02d}"
 
 
+def _clock_minutes(value: str) -> int:
+    hour, minute = (int(part) for part in value.split(":", 1))
+    return hour * 60 + minute
+
+
 def _copy_defaults() -> dict[str, Any]:
     return {
         **DEFAULT_SPOTLIGHT_TERMS,
@@ -173,6 +180,14 @@ def normalize_spotlight_terms(value: Any = None) -> dict[str, Any]:
         "window_days": _integer(frequency_source.get("window_days", defaults["frequency"]["window_days"]), field="frequency.window_days"),
         "longer_window_days": _integer(frequency_source.get("longer_window_days", defaults["frequency"]["longer_window_days"]), field="frequency.longer_window_days"),
     }
+    longer_window_cap = frequency_source.get("longer_window_cap", defaults["frequency"]["longer_window_cap"])
+    if longer_window_cap is not None and str(longer_window_cap).strip() == "":
+        longer_window_cap = None
+    if longer_window_cap is not None:
+        longer_window_cap = _integer(longer_window_cap, field="frequency.longer_window_cap")
+        if longer_window_cap < frequency["daily_cap"]:
+            raise SpotlightTermsError("invalid_spotlight_terms", "frequency.longer_window_cap must not be below daily_cap")
+    frequency["longer_window_cap"] = longer_window_cap
     if frequency["longer_window_days"] < frequency["window_days"]:
         raise SpotlightTermsError("invalid_spotlight_terms", "frequency.longer_window_days must not be shorter than window_days")
     costs_source = source.get("cost_parameters") if isinstance(source.get("cost_parameters"), dict) else {}
@@ -188,6 +203,24 @@ def normalize_spotlight_terms(value: Any = None) -> dict[str, Any]:
         exposure_limit = None
     if exposure_limit is not None:
         exposure_limit = _integer(exposure_limit, field="overall_paid_exposure_limit")
+    regional_timezone = str(source.get("regional_timezone", defaults["regional_timezone"])).strip()[:80] or defaults["regional_timezone"]
+    try:
+        ZoneInfo(regional_timezone)
+    except ZoneInfoNotFoundError as exc:
+        raise SpotlightTermsError("invalid_spotlight_terms", "regional_timezone must be a valid IANA timezone") from exc
+    intervals = []
+    for row in normalized_dayparts:
+        start_minutes = _clock_minutes(row["start"])
+        end_minutes = _clock_minutes(row["end"])
+        if end_minutes == 0:
+            end_minutes = 24 * 60
+        if end_minutes <= start_minutes:
+            raise SpotlightTermsError("invalid_spotlight_terms", f"{row['code']} must end after it starts")
+        intervals.append((start_minutes, end_minutes, row["code"]))
+    intervals.sort()
+    for previous, current in zip(intervals, intervals[1:]):
+        if current[0] < previous[1]:
+            raise SpotlightTermsError("invalid_spotlight_terms", "Spotlight daypart windows must not overlap")
     return {
         "schema_version": _integer(source.get("schema_version", defaults["schema_version"]), field="schema_version"),
         "approval_status": approval_status,
@@ -195,7 +228,7 @@ def normalize_spotlight_terms(value: Any = None) -> dict[str, Any]:
         "standard_credit_cost": standard_credit_cost,
         "external_multiplier": _decimal(source.get("external_multiplier", defaults["external_multiplier"]), field="external_multiplier"),
         "opportunities_per_package": opportunities_per_package,
-        "regional_timezone": str(source.get("regional_timezone", defaults["regional_timezone"])).strip()[:80] or defaults["regional_timezone"],
+        "regional_timezone": regional_timezone,
         "viewer_daily_cap": frequency["daily_cap"],
         "overall_paid_exposure_limit": exposure_limit,
         "frequency": frequency,

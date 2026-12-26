@@ -17,6 +17,14 @@ Status: review candidate only. Commercial controls remain disabled; this documen
 - The initial qualifying-view cap is three per viewer per advert across communities/reposts. It is read from the quote's terms snapshot, not from a mutable global constant.
 - A missing capacity window, unauthorised placement/community, expired campaign, invalid band, over-capacity request or exposure-limit breach fails closed before spending.
 
+## Binding corrections
+
+- Placement classification is derived on the server from active membership in the selected target community. A client price label cannot convert a member rotation into an external repost or bypass the corresponding permission boundary.
+- `standard` is an explicit all-day package over all configured dayparts. `off_peak` and `peak` reserve only their matching configured windows; daypart intervals must be valid, non-overlapping and timezone-valid.
+- The selected booking window must finish before the campaign, authorised placement and opportunity expiry. Configured daypart capacity is applied before reservation and is not replaced by a client-provided quantity.
+- Serving suppresses an advert when the versioned daily cap, configured optional longer-window cap, or overall paid exposure limit is reached. A longer-window cap is not active unless an actual count is configured; the Command Centre presents that control as unavailable until then.
+- Publication is immediate-only in this release. Explicit draft versions and future effective dates are rejected; an approved version can be activated immediately. Existing quote/booking snapshots retain their agreed price, terms, market and delivery obligation.
+
 ## Command Centre endpoints
 
 - `POST /pipeline-credits/admin/spotlight-terms/preview` validates the proposed version and returns member/external quote previews without persistence.

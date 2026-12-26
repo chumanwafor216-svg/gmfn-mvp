@@ -82,6 +82,7 @@ PRESENTATION_REJECTION_ISSUANCE_CONFLICT = "issuance_key_payload_conflict"
 
 PRESENTATION_REJECTION_RESERVATION_ACTIVE = "presentation_reservation_active"
 PRESENTATION_REJECTION_VIEWER_ABANDONED = "viewer_abandoned_campaign_version"
+PRESENTATION_REJECTION_COMMERCIAL_CAP = "commercial_frequency_or_exposure_cap"
 
 
 class _SpotlightReservationUnavailable(RuntimeError):
@@ -786,6 +787,8 @@ def select_spotlight_presentation(
                     )
                     if pacing_blocked_reason is not None:
                         raise _SpotlightReservationUnavailable(pacing_blocked_reason)
+                elif commercial_policy.get("suppressed") or commercial_policy.get("longer_window_suppressed") or commercial_policy.get("exposure_suppressed"):
+                    raise _SpotlightReservationUnavailable(PRESENTATION_REJECTION_COMMERCIAL_CAP)
 
                 placement = _placement_for_candidate(
                     db,

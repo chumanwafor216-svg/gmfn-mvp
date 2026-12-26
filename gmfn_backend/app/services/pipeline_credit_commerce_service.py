@@ -4,7 +4,7 @@ import hashlib
 import json
 import os
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Optional
 
@@ -951,6 +951,19 @@ def set_service_price(
             normalized_spotlight_terms = normalize_spotlight_terms(safe_terms)
         except SpotlightTermsError as exc:
             raise PipelineCreditCommerceError(exc.code, str(exc)) from exc
+        if terms:
+            if normalized_spotlight_terms["approval_status"] != "approved":
+                raise PipelineCreditCommerceError(
+                    "spotlight_terms_not_approved",
+                    "Only approved Spotlight terms can be published; drafts remain preview-only.",
+                )
+            if normalized_spotlight_terms["effective_date"] and date.fromisoformat(normalized_spotlight_terms["effective_date"]) > date.today():
+                raise PipelineCreditCommerceError(
+                    "spotlight_terms_future_dated",
+                    "Future-dated Spotlight publication is not supported; publish on or after the effective date.",
+                )
+        else:
+            normalized_spotlight_terms["approval_status"] = "approved"
         safe_terms = {"spotlight": normalized_spotlight_terms}
     if mode == "storage_byte_retention":
         required_fields = (
