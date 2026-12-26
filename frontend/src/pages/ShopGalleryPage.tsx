@@ -5224,12 +5224,6 @@ export default function ShopGalleryPage() {
       Math.max(activeRowsAtStart.length - 1, 0)
     );
     const activeItemAtStart = activeRowsAtStart[activeIndexAtStart] || null;
-    if (
-      activeRowsAtStart.length <= 1 &&
-      activeItemAtStart?.isCanonicalOpportunity
-    ) {
-      void requestNextCanonicalSpotlight();
-    }
     const activeDeadlineMs = activeItemAtStart?.isCanonicalOpportunity
       ? publicShopSpotlightPresentationDeadlineMs(activeItemAtStart)
       : Number.NaN;
