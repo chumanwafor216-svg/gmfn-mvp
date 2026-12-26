@@ -26,6 +26,9 @@ export default function PublicShopPhotoHero({
   connectAction,
   onImageError,
 }: PublicShopPhotoHeroProps) {
+  const showUploadedPhotoCaption =
+    source.kind === "shop" && !source.isVerifiedBlessedSatchArtwork;
+
   return (
     <section
       data-public-shop-photo-hero="true"
@@ -69,6 +72,16 @@ export default function PublicShopPhotoHero({
           />
         )}
       </div>
+
+      {showUploadedPhotoCaption ? (
+        <div
+          className="public-shop-photo-caption"
+          data-public-shop-photo-caption="true"
+          aria-label={`${shopName} shop name`}
+        >
+          {shopName}
+        </div>
+      ) : null}
 
       {ownerMenu ? (
         <details

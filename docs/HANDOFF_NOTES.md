@@ -11313,3 +11313,15 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - One final frontend production build passed with the matching SSD dependency install (`react-router-dom 7.18.7`); the primary mixed workspace's stale dependency install was not used.
 - `node tools/preflight-repository-engineering.mjs` and `git diff --check` passed.
 - No push, deployment, activation, payment, migration, or external publication occurred. The candidate remains local pending review.
+
+## 2026-12-26 - Ordinary uploaded-photo merchant caption correction from 45d4db3e
+
+- Started from exact local candidate `45d4db3ee528af30ba278c46c2dacea9bbdec772` on `codex/shared-bright-shop-hero-20261226`; the original mixed workspace remained untouched. The correction is frontend-only and leaves Products & Services, backend, migrations, financial settings, flags, and commercial activation unchanged.
+- `ShopHeroSource` now records `isVerifiedBlessedSatchArtwork` only when the exact verified identity and exact Blessed Satch billboard URL match, including an absolute API URL. `PublicShopPhotoHero` shows a compact merchant-name caption only for ordinary uploaded shop photos. A shop ID alone cannot suppress it; valid owner artwork remains first preference.
+- The caption is positioned in the upper corner and does not cover the entrance. GSN ID, Connect, the shared bright fallback, and owner-menu-only Edit Shop remain unchanged.
+
+### Focused 390px evidence
+
+- Exactly four new isolated built-bundle Chromium cases passed: ordinary uploaded photo (Arinze) as visitor and owner, and exact verified Blessed Satch artwork as visitor and owner. Arinze had one `Arinze's Shop` caption; Blessed Satch had zero caption elements and retained its bespoke signboard. Connect remained visible; Edit Shop was owner-only.
+- Captures were taken before opening the owner menu so the entrances are unobstructed. D: evidence: `D:\GSN Development\evidence\shop-hero-caption-20261226\manifest.json` and four `*-caption-390.png` files. Manifest SHA-256: `1D5D0C4F1F15D5BE34BA91D229A5364775011F04522F03E5CFB1D307E0A48D32`.
+- One final frontend build passed with the existing SSD dependency install (`react-router-dom 7.18.7`); the stale shared cache was not used. No prior six-case comparison was rerun.

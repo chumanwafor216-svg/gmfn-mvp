@@ -97,6 +97,9 @@ requireText("entrance", "/branding/gsn-shop-entrance-approved-poster.jpg", "The 
 requireText("publicHero", 'data-public-shop-photo-hero="true"', "The full-width Public Shop photo hero contract is missing.");
 requireText("publicHero", "<BrightShopfrontHero", "Public Shop must use the reusable bright storefront for ordinary shops.");
 requireText("publicHero", "data-public-shop-identity-meta", "Public Shop must retain GSN ID metadata in the shared hero.");
+requireText("publicHero", "isVerifiedBlessedSatchArtwork", "Uploaded photos and the exact verified bespoke artwork must have separate caption behavior.");
+requireText("publicHero", 'data-public-shop-photo-caption="true"', "Ordinary uploaded photos must show a compact merchant-name caption.");
+requireText("selector", "isVerifiedBlessedSatchArtwork: true", "Only the exact verified bespoke artwork branch may suppress the merchant-name caption.");
 forbidText("publicHero", "GsnShopEntranceAnimation", "The ordinary-shop hero must not mount the retired dark entrance animation.");
 forbidText("publicHero", 'data-shared-shop-billboard-mask="true"', "The ordinary-shop hero must not use the old dark billboard mask.");
 forbidText("publicHero", 'data-shared-shop-billboard-title="true"', "The ordinary-shop hero must not use the old duplicate title overlay.");

@@ -16,6 +16,7 @@ export type ShopHeroSource = {
   imageUrl: string;
   altText: string;
   productId?: number;
+  isVerifiedBlessedSatchArtwork?: boolean;
 };
 
 type SelectShopHeroSourceArgs = {
@@ -31,6 +32,10 @@ type SelectShopHeroSourceArgs = {
 
 function clean(value: unknown): string {
   return String(value ?? "").trim();
+}
+
+function isBlessedSatchArtworkUrl(value: string): boolean {
+  return value === BLESSED_SATCH_BILLBOARD_IMAGE || value.endsWith(BLESSED_SATCH_BILLBOARD_IMAGE);
 }
 
 const BLESSED_SATCH_BILLBOARD_IMAGE =
@@ -55,28 +60,34 @@ export function selectShopHeroSource({
   const resolvedShopGmfnId = clean(shopGmfnId).toUpperCase();
   const verifiedBlessedSatchGmfnId = clean(verifiedBlessedSatchShopGmfnId).toUpperCase();
   const selectedShopImage = clean(shopImageUrl);
+  const isVerifiedBlessedSatchIdentity = Boolean(
+    Number.isFinite(resolvedShopId) &&
+      Number.isFinite(verifiedBlessedSatchId) &&
+      resolvedShopId === verifiedBlessedSatchId &&
+      resolvedShopGmfnId &&
+      verifiedBlessedSatchGmfnId &&
+      resolvedShopGmfnId === verifiedBlessedSatchGmfnId
+  );
 
   if (selectedShopImage && !brokenImageUrls[selectedShopImage]) {
     return {
       kind: "shop",
       imageUrl: selectedShopImage,
       altText: `${resolvedShopName} shop photo`,
+      isVerifiedBlessedSatchArtwork:
+        isVerifiedBlessedSatchIdentity && isBlessedSatchArtworkUrl(selectedShopImage),
     };
   }
 
   if (
-    Number.isFinite(resolvedShopId) &&
-    Number.isFinite(verifiedBlessedSatchId) &&
-    resolvedShopId === verifiedBlessedSatchId &&
-    resolvedShopGmfnId &&
-    verifiedBlessedSatchGmfnId &&
-    resolvedShopGmfnId === verifiedBlessedSatchGmfnId &&
+    isVerifiedBlessedSatchIdentity &&
     !brokenImageUrls[BLESSED_SATCH_BILLBOARD_IMAGE]
   ) {
     return {
       kind: "shop",
       imageUrl: BLESSED_SATCH_BILLBOARD_IMAGE,
       altText: `${resolvedShopName} shop photo`,
+      isVerifiedBlessedSatchArtwork: true,
     };
   }
 
