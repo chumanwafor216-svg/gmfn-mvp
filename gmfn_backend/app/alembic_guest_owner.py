@@ -8,6 +8,7 @@ from sqlalchemy.engine import Engine, make_url
 
 
 ENQUIRY_TABLE = "marketplace_public_discovery_enquiries"
+ENQUIRY_IDEMPOTENCY_INDEX = "uq_marketplace_public_discovery_enquiry_client_request_v1"
 PRODUCT_TABLE = "marketplace_products"
 PRODUCT_MEDIA_COLUMNS = (
     "original_image_url",
@@ -220,6 +221,49 @@ def prepare_existing_enquiry() -> None:
                 "ON public.marketplace_public_discovery_enquiries (conversation_request_id)",
             ):
                 connection.execute(sa.text(statement))
+    finally:
+        engine.dispose()
+
+
+def prepare_public_discovery_enquiry_idempotency() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(connection, owner_role)
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.marketplace_public_discovery_enquiries "
+                    "ADD COLUMN IF NOT EXISTS client_request_id VARCHAR(96)"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS "
+                    f"{ENQUIRY_IDEMPOTENCY_INDEX} ON "
+                    "public.marketplace_public_discovery_enquiries "
+                    "(client_request_id)"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
+def drop_public_discovery_enquiry_idempotency() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(connection, owner_role)
+            connection.execute(
+                sa.text(
+                    f"DROP INDEX IF EXISTS public.{ENQUIRY_IDEMPOTENCY_INDEX}"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.marketplace_public_discovery_enquiries "
+                    "DROP COLUMN IF EXISTS client_request_id"
+                )
+            )
     finally:
         engine.dispose()
 

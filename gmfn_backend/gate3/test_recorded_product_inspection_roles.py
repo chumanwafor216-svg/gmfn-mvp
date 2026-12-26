@@ -447,6 +447,19 @@ def _assert_migration_contract(admin_url: URL) -> None:
             "WHERE reference = 'RPI-POOL-EVENT-001'"
         ).fetchone()[0] == 1
         assert connection.execute(
+            "SELECT count(*) FROM information_schema.columns "
+            "WHERE table_schema = 'public' "
+            "AND table_name = 'marketplace_public_discovery_enquiries' "
+            "AND column_name = 'client_request_id'"
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT i.indisunique "
+            "FROM pg_class index_row "
+            "JOIN pg_index i ON i.indexrelid = index_row.oid "
+            "WHERE index_row.oid = "
+            "'public.uq_marketplace_public_discovery_enquiry_client_request_v1'::regclass"
+        ).fetchone()[0]
+        assert connection.execute(
             """
             SELECT i.indisunique
             FROM pg_class index_row

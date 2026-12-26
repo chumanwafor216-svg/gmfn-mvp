@@ -7866,6 +7866,7 @@ export async function searchPublicMerchantDiscovery(params: {
 
 export type PublicDiscoveryGuestEnquiryInput = {
   publication_id: string;
+  client_request_id?: string;
   buyer_name: string;
   buyer_contact: string;
   quantity: string;

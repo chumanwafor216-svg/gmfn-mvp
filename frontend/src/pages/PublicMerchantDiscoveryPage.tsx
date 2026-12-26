@@ -55,6 +55,13 @@ function ResultCard({
   const [enquiryError, setEnquiryError] = useState("");
   const [enquirySuccess, setEnquirySuccess] = useState("");
   const [guestAccessUrl, setGuestAccessUrl] = useState("");
+  const [clientRequestId] = useState(() => {
+    try {
+      return `public-discovery-${item.publication_id}-${crypto.randomUUID()}`.slice(0, 96);
+    } catch {
+      return `public-discovery-${item.publication_id}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`.slice(0, 96);
+    }
+  });
 
   async function submitEnquiry(event: FormEvent) {
     event.preventDefault();
@@ -64,6 +71,7 @@ function ResultCard({
     try {
       const result = await createPublicDiscoveryGuestEnquiry({
         publication_id: item.publication_id,
+        client_request_id: clientRequestId,
         buyer_name: buyerName.trim(),
         buyer_contact: buyerContact.trim(),
         quantity: quantity.trim(),

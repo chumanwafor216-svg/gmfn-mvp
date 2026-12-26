@@ -4005,10 +4005,18 @@ class MarketplacePublicDiscoveryEnquiry(Base):
             "publication_public_id",
             "created_at",
         ),
+        Index(
+            "uq_marketplace_public_discovery_enquiry_client_request_v1",
+            "client_request_id",
+            unique=True,
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     public_id: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    client_request_id: Mapped[Optional[str]] = mapped_column(
+        String(96), nullable=True
+    )
     publication_public_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     product_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("marketplace_products.id", ondelete="SET NULL"),

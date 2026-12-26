@@ -33,6 +33,8 @@ from app.alembic_guest_owner import (
     application_role,
     drop_product_media_lineage,
     prepare_existing_enquiry,
+    prepare_public_discovery_enquiry_idempotency,
+    drop_public_discovery_enquiry_idempotency,
     prepare_guest_messages,
     prepare_guest_notifications,
     prepare_product_media_lineage,
@@ -177,15 +179,23 @@ def _run_migration_preflight(
             "20261225_pool_disbursement_bank_evidence",
         }:
             drop_pool_disbursement_schema()
-        elif not is_downgrade and expected_head == "20261225_pool_disbursement_bank_evidence":
+        elif not is_downgrade and expected_head in {
+            "20261225_pool_disbursement_bank_evidence",
+            "20261226_public_discovery_enquiry_idempotency",
+        }:
             prepare_pool_disbursement_schema(
                 migration_role=preflight["current_user"],
             )
+        if is_downgrade and "20261226_public_discovery_enquiry_idempotency" in downgrade_revisions:
+            drop_public_discovery_enquiry_idempotency()
+        elif not is_downgrade and expected_head == "20261226_public_discovery_enquiry_idempotency":
+            prepare_public_discovery_enquiry_idempotency()
         if expected_head in {
             "20261223_unified_private_conversations",
             "20261223_member_commerce_profile",
             "20261224_marketplace_request_activity_detail",
             "20261225_pool_disbursement_bank_evidence",
+            "20261226_public_discovery_enquiry_idempotency",
         }:
             if is_downgrade and "20261223_unified_private_conversations" in downgrade_revisions:
                 drop_private_conversation_schema()
@@ -199,6 +209,7 @@ def _run_migration_preflight(
             "20261223_member_commerce_profile",
             "20261224_marketplace_request_activity_detail",
             "20261225_pool_disbursement_bank_evidence",
+            "20261226_public_discovery_enquiry_idempotency",
         } and not is_downgrade:
             run_alembic_preparation(
                 connection,

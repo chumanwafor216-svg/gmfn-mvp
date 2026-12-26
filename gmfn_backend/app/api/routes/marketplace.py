@@ -36,6 +36,7 @@ from app.db.models import (
     MarketplaceProductSave,
     MarketplaceReview,
     MarketplaceShop,
+    MarketplacePublicDiscoveryPublication,
     CommerceTaxonomyConcept,
     CommerceTaxonomyConceptVersion,
     CommerceTaxonomyRelease,
@@ -4752,6 +4753,12 @@ def _product_out(
         getattr(product, "created_at", None),
         governance_policy,
     )
+    public_discovery_publication = (
+        db.query(MarketplacePublicDiscoveryPublication)
+        .filter(MarketplacePublicDiscoveryPublication.product_id == int(product.id))
+        .filter(MarketplacePublicDiscoveryPublication.state == "published")
+        .first()
+    )
 
     return {
         "id": int(product.id),
@@ -4805,6 +4812,11 @@ def _product_out(
         "listing_review_due_at": listing_review_due_at,
         "listing_review_status": "review_scheduled" if listing_review_due_at else "not_required",
         "listing_expiry_enforced": bool(governance_policy.get("listing_expiry_enforced")),
+        "public_discovery_publication_id": (
+            str(public_discovery_publication.public_id)
+            if public_discovery_publication is not None
+            else None
+        ),
         "origin_clan_id": int(product.clan_id),
         "origin_shop_id": int(product.shop_id),
         "origin_shop_name": (

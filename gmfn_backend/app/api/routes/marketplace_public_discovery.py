@@ -83,6 +83,7 @@ class PublicDiscoveryGuestEnquiryInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     publication_id: str = Field(min_length=1, max_length=64)
+    client_request_id: Optional[str] = Field(default=None, max_length=96)
     buyer_name: str = Field(min_length=1, max_length=120)
     buyer_contact: str = Field(min_length=3, max_length=120)
     quantity: str = Field(min_length=1, max_length=80)
@@ -711,8 +712,50 @@ def create_public_discovery_enquiry(
             detail="Name, contact, quantity and area are required.",
         )
 
+    client_request_id = _clean_enquiry_text(payload.client_request_id) or None
+    if client_request_id:
+        existing = (
+            db.query(MarketplacePublicDiscoveryEnquiry)
+            .filter(MarketplacePublicDiscoveryEnquiry.client_request_id == client_request_id)
+            .first()
+        )
+        if existing is not None:
+            if (
+                existing.publication_public_id != publication.public_id
+                or existing.buyer_contact != buyer_contact
+                or existing.quantity != quantity
+                or existing.buyer_area != buyer_area
+            ):
+                raise HTTPException(
+                    status_code=409,
+                    detail="This enquiry retry key is already bound to different buyer details.",
+                )
+            if existing.claimed_at is not None or existing.conversation_request_id is not None:
+                raise HTTPException(
+                    status_code=409,
+                    detail="This enquiry has already moved into a protected conversation.",
+                )
+            guest_token = issue_guest_access(existing, db=db)
+            db.commit()
+            db.refresh(existing)
+            return _no_store(
+                {
+                    "enquiry_id": existing.public_id,
+                    "status": existing.status,
+                    "shop_name": existing.shop_name_snapshot,
+                    "offer_name": existing.offer_name_snapshot,
+                    "quantity": existing.quantity,
+                    "buyer_area": existing.buyer_area,
+                    "guest_access_url": guest_access_path(existing.public_id, guest_token),
+                    "guest_access_expires_at": existing.guest_token_expires_at.isoformat(),
+                    "idempotent_retry": True,
+                },
+                status_code=200,
+            )
+
     enquiry = MarketplacePublicDiscoveryEnquiry(
         public_id=f"pde_{secrets.token_urlsafe(18)}",
+        client_request_id=client_request_id,
         publication_public_id=publication.public_id,
         product_id=int(publication.product_id),
         shop_id=int(publication.shop_id),

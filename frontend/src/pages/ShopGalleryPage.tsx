@@ -26,6 +26,7 @@ import {
   createMarketplacePurchaseIntention,
   createMarketplaceProductEnquiry,
   createMarketplaceSpotlightShopNow,
+  createPublicDiscoveryGuestEnquiry,
   followMarketplaceShop,
   getAccessToken,
   getCurrentClan,
@@ -201,6 +202,7 @@ type ShopProduct = {
   imageUrls: string[];
   imageAvailable: boolean;
   isActive: boolean;
+  publicDiscoveryPublicationId?: string;
   videoUrl: string;
   visibilityMode: string;
   createdAt: string;
@@ -1731,6 +1733,10 @@ function normalizeProduct(raw: any, slotNumber: number): ShopProduct | null {
     imageUrls,
     imageAvailable,
     isActive: src?.is_active !== false,
+    publicDiscoveryPublicationId: firstMeaningful(
+      src?.public_discovery_publication_id,
+      src?.publicDiscoveryPublicationId
+    ),
     videoUrl,
     visibilityMode:
       firstMeaningful(src?.visibility_mode, "community_visible") ||
@@ -2384,6 +2390,12 @@ export default function ShopGalleryPage() {
     useState<ShopPurchaseDraft | null>(null);
   const [shopEnquiryDraft, setShopEnquiryDraft] =
     useState<PublicShopEnquiryDraft | null>(null);
+  const [guestEnquiryBusy, setGuestEnquiryBusy] = useState(false);
+  const [guestEnquiryError, setGuestEnquiryError] = useState("");
+  const [guestBuyerName, setGuestBuyerName] = useState("");
+  const [guestBuyerContact, setGuestBuyerContact] = useState("");
+  const [guestBuyerQuantity, setGuestBuyerQuantity] = useState("1");
+  const [guestBuyerArea, setGuestBuyerArea] = useState("");
   const [shopPurchaseBusy, setShopPurchaseBusy] = useState(false);
   const [spotlightProductActionsOpen, setSpotlightProductActionsOpen] =
     useState(true);
@@ -7099,6 +7111,33 @@ export default function ShopGalleryPage() {
   function closeShopEnquiryContinuation() {
     clearPublicShopEnquiryDraft();
     setShopEnquiryDraft(null);
+    setGuestEnquiryError("");
+  }
+
+  async function submitGuestShopEnquiry(product: ShopProduct) {
+    const publicationId = safeStr(product.publicDiscoveryPublicationId);
+    if (!publicationId || guestEnquiryBusy) return;
+
+    setGuestEnquiryBusy(true);
+    setGuestEnquiryError("");
+    try {
+      const result = await createPublicDiscoveryGuestEnquiry({
+        publication_id: publicationId,
+        client_request_id: shopEnquiryDraft?.clientRequestId,
+        buyer_name: guestBuyerName.trim(),
+        buyer_contact: guestBuyerContact.trim(),
+        quantity: guestBuyerQuantity.trim(),
+        buyer_area: guestBuyerArea.trim(),
+        message: `Hello, I found "${productDisplayTitle(product)}" in ${firstMeaningful(effectiveShop?.shopName, effectiveShop?.ownerName, "this GSN shop")} on GSN. Please confirm availability.`,
+      });
+      clearPublicShopEnquiryDraft();
+      setShopEnquiryDraft(null);
+      navigate(result.guest_access_url);
+    } catch (error: any) {
+      setGuestEnquiryError(safeStr(error?.message) || "GSN could not send this enquiry. Check the details and try again.");
+    } finally {
+      setGuestEnquiryBusy(false);
+    }
   }
 
   function renderShopEnquiryContinuation(product: ShopProduct) {
@@ -7145,7 +7184,9 @@ export default function ShopGalleryPage() {
                 Continue seller enquiry
               </strong>
               <span style={{ color: "#52677C", fontSize: 12, fontWeight: 760 }}>
-                You are back at the exact product. Nothing was sent when you signed in.
+                {getAccessToken()
+                  ? "You are back at the exact product. Nothing was sent when you signed in."
+                  : "Ask the seller about this exact product without creating an account first."}
               </span>
             </div>
             <SecondaryButton
@@ -7165,16 +7206,36 @@ export default function ShopGalleryPage() {
               Ask whether it is still available before making a buying decision.
             </span>
           </div>
-          <PrimaryButton
-            onClick={() => void contactOwnerAboutProduct(product)}
-            minWidth={0}
-            fullWidth
-            stableHeight={48}
-            debugId="shop-gallery.product.enquiry.continue"
-            style={{ ...primaryBtn(false), marginTop: 12, width: "100%", borderRadius: 14 }}
-          >
-            Continue seller enquiry
-          </PrimaryButton>
+          {!getAccessToken() && product.publicDiscoveryPublicationId ? (
+            <form onSubmit={(event) => { event.preventDefault(); void submitGuestShopEnquiry(product); }} style={{ display: "grid", gap: 10, marginTop: 12 }}>
+              <label style={{ display: "grid", gap: 5, fontSize: 12, fontWeight: 850 }}>
+                Your name
+                <input required value={guestBuyerName} onChange={(event) => setGuestBuyerName(event.target.value)} style={{ minHeight: 44, borderRadius: 12, padding: "8px 10px", border: "1px solid #C9D8E8" }} />
+              </label>
+              <label style={{ display: "grid", gap: 5, fontSize: 12, fontWeight: 850 }}>
+                Phone or WhatsApp
+                <input required value={guestBuyerContact} onChange={(event) => setGuestBuyerContact(event.target.value)} style={{ minHeight: 44, borderRadius: 12, padding: "8px 10px", border: "1px solid #C9D8E8" }} />
+              </label>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
+                <label style={{ display: "grid", gap: 5, fontSize: 12, fontWeight: 850 }}>
+                  Quantity
+                  <input required value={guestBuyerQuantity} onChange={(event) => setGuestBuyerQuantity(event.target.value)} style={{ minHeight: 44, borderRadius: 12, padding: "8px 10px", border: "1px solid #C9D8E8" }} />
+                </label>
+                <label style={{ display: "grid", gap: 5, fontSize: 12, fontWeight: 850 }}>
+                  Area
+                  <input required value={guestBuyerArea} onChange={(event) => setGuestBuyerArea(event.target.value)} style={{ minHeight: 44, borderRadius: 12, padding: "8px 10px", border: "1px solid #C9D8E8" }} />
+                </label>
+              </div>
+              {guestEnquiryError ? <div style={{ color: "#A42323", fontSize: 12 }}>{guestEnquiryError}</div> : null}
+              <PrimaryButton type="submit" minWidth={0} fullWidth stableHeight={48} disabled={guestEnquiryBusy} debugId="shop-gallery.product.guest-enquiry.send" style={{ ...primaryBtn(false), width: "100%", borderRadius: 14 }}>
+                {guestEnquiryBusy ? "Sending..." : "Send seller enquiry"}
+              </PrimaryButton>
+            </form>
+          ) : (
+            <PrimaryButton onClick={() => void contactOwnerAboutProduct(product)} minWidth={0} fullWidth stableHeight={48} debugId="shop-gallery.product.enquiry.continue" style={{ ...primaryBtn(false), marginTop: 12, width: "100%", borderRadius: 14 }}>
+              Continue seller enquiry
+            </PrimaryButton>
+          )}
           <SubtleButton
             onClick={closeShopEnquiryContinuation}
             minWidth={0}
@@ -7231,6 +7292,8 @@ export default function ShopGalleryPage() {
       writePublicShopEnquiryDraft(enquiryDraft);
       setShopEnquiryDraft(enquiryDraft);
       setOpenProductId(product.id ?? product.slotNumber);
+      setGuestEnquiryError("");
+      if (product.publicDiscoveryPublicationId) return;
       const params = new URLSearchParams(location.search);
       params.set("product_id", String(productId));
       if (clanId) params.set("clan_id", String(clanId));
@@ -12861,6 +12924,28 @@ export default function ShopGalleryPage() {
                         >
                           {productCommercialAction.label}
                         </PrimaryButton>
+                      ) : null}
+                      {!signedInOwnsShop && product.publicDiscoveryPublicationId ? (
+                        <SubtleButton
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void contactOwnerAboutProduct(product);
+                          }}
+                          minWidth={0}
+                          fullWidth
+                          stableHeight={visitorPurchaseActionHeight}
+                          debugId={`shop-gallery.product.${productOpenId}.guest-enquiry`}
+                          style={{
+                            gridColumn: "1 / -1",
+                            gridRow: "6",
+                            width: "100%",
+                            minHeight: visitorPurchaseActionHeight,
+                            borderRadius: 14,
+                            fontSize: isCompact ? 13 : 14,
+                          }}
+                        >
+                          Ask seller
+                        </SubtleButton>
                       ) : null}
                       <div
                         style={{

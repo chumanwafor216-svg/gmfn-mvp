@@ -395,6 +395,35 @@ def test_guest_enquiry_reaches_the_selected_seller_without_account(
     assert inbox.json()["items"][0]["offer_name"] == "Mobile phone repair"
 
 
+def test_guest_enquiry_retry_is_idempotent_and_reuses_the_same_private_link(
+    client,
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    _seed_discovery_case()
+
+    payload = {
+        "publication_id": "pd_visible",
+        "client_request_id": "browser-idempotency-0001",
+        "buyer_name": "Ada Buyer",
+        "buyer_contact": "+447900000000",
+        "quantity": "1 repair",
+        "buyer_area": "Scotland",
+        "message": "Please confirm availability.",
+    }
+    first = client.post("/marketplace/public-discovery/enquiries", json=payload)
+    retry = client.post("/marketplace/public-discovery/enquiries", json=payload)
+
+    assert first.status_code == 201, first.text
+    assert retry.status_code == 200, retry.text
+    assert retry.json()["idempotent_retry"] is True
+    assert retry.json()["enquiry_id"] == first.json()["enquiry_id"]
+    assert retry.json()["guest_access_url"] != ""
+    with SessionLocal() as db:
+        assert db.query(MarketplacePublicDiscoveryEnquiry).count() == 1
+
+
 def test_guest_enquiry_continuity_claims_into_existing_general_chat(
     client,
     monkeypatch,
