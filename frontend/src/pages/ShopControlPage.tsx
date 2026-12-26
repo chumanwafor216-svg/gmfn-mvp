@@ -11091,14 +11091,14 @@ export default function ShopControlPage() {
                 <strong style={{ color: "#061827" }}>Observation:</strong> {shopAnalyticsWisdom.observation}
               </div>
               <div style={{ color: "#24415C", fontSize: 13, fontWeight: 850, lineHeight: 1.4 }}>
-                <strong style={{ color: "#061827" }}>Implication:</strong> {shopAnalyticsWisdom.interpretation}
+                <strong style={{ color: "#061827" }}>Reading:</strong> {shopAnalyticsWisdom.interpretation}
               </div>
               <div style={{ color: "#24415C", fontSize: 12.5, fontWeight: 800, lineHeight: 1.4 }}>
                 <strong style={{ color: "#061827" }}>Other possible explanations:</strong>{" "}
                 {shopAnalyticsWisdom.possibleExplanations.join(" ")}
               </div>
               <div style={{ borderRadius: 14, padding: 11, background: "linear-gradient(180deg, #F7FBFF 0%, #EAF4FF 100%)", color: "#17426B", fontSize: 12, fontWeight: 800, lineHeight: 1.4 }}>
-                Review after trying a change: {shopAnalyticsWisdom.recheckPoint}
+                <strong style={{ color: "#061827" }}>Recheck:</strong> {shopAnalyticsWisdom.recheckPoint}
               </div>
               {shop?.id ? (
                 <ShopAnalyticsGuidanceAssistant

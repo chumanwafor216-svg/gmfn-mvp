@@ -1,3 +1,10 @@
+## 2026-12-26 - Spotlight restoration baseline slice
+
+- The repository does not contain an authoritative `SP-01`–`SP-10` behaviour register. The existing Spotlight audits were used as the available contract instead of inventing a parallel register or implementation.
+- Baseline Spotlight-only validation found two concrete failures: the expanded Public Shop Spotlight used a black/cropped media stage, and the Shop Control Market Intelligence panel used `Implication`/inline recheck wording instead of the registered `Reading`/`Recheck` contract. The system-feed audit also had a stale assertion expecting direct resolver calls even though the existing workflow already uses resolved preview variables.
+- Reused the existing `SpotlightMediaFrame`, Shop Control analytics panel and audit infrastructure. Restored the approved dark background and uncropped `contain` media for active/preloaded Spotlight frames, aligned the existing explanatory labels, and updated only the stale audit pattern to recognize the current variables. No new route, engine, schema, payment, pricing, serving or analytics system was added.
+- Sequential validation on D: passed all ten existing Spotlight-focused audits/tests and the frontend production build. `git diff --check` passed. No authenticated browser capture, live payment, deployment or commercial activation was performed.
+
 ## 2026-12-26 - Guest enquiry continuity review candidate `8cab04d9`
 
 - Candidate `8cab04d9eaa994d65936a034e8f45aea080b6db4` is a direct child of production `43ac4afe560eb2f88b1c1e8e0788d36d64477157`; `git merge-base --is-ancestor` passed. The guest-continuity preservation bundle and three screenshot hashes remain on D: under `D:\GSN Development\relocated-artifacts-20261226\guest-discovery-preservation`; no duplicate guest implementation was added.

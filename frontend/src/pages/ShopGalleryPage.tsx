@@ -10646,7 +10646,7 @@ export default function ShopGalleryPage() {
                   gridColumn: "1",
                   gridRow: "1",
                   zIndex: 1,
-                  background: "#000000",
+                  background: "#020C1B",
                   border: 0,
                   boxShadow: "none",
                 }}
@@ -10842,7 +10842,7 @@ export default function ShopGalleryPage() {
                     mediaStyle={{
                       width: "100%",
                       height: "100%",
-                      objectFit: "cover",
+                      objectFit: "contain",
                       objectPosition: "center",
                     }}
                   />
@@ -10903,7 +10903,7 @@ export default function ShopGalleryPage() {
                       mediaStyle={{
                         width: '100%',
                         height: '100%',
-                        objectFit: 'cover',
+                        objectFit: 'contain',
                         objectPosition: 'center',
                       }}
                     />

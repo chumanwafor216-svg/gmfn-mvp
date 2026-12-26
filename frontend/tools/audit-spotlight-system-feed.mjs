@@ -106,7 +106,7 @@ assertContains(
 
 assertContains(
   "frontend/src/pages/shopControl/ShopControlSpotlightWorkflow.tsx",
-  /function resolveSpotlightMediaSrc\([\s\S]*?publicApiOrigin\(\)[\s\S]*?imageUrl=\{resolveSpotlightMediaSrc\(spotlightImagePreviewUrl\)\}[\s\S]*?videoUrl=\{resolveSpotlightMediaSrc\(spotlightVideoPreviewUrl\)\}/,
+  /function resolveSpotlightMediaSrc\([\s\S]*?publicApiOrigin\(\)[\s\S]*?const resolvedPreviewImageUrl = resolveSpotlightMediaSrc\(spotlightImagePreviewUrl\)[\s\S]*?const resolvedPreviewVideoUrl = resolveSpotlightMediaSrc\(spotlightVideoPreviewUrl\)[\s\S]*?imageUrl=\{resolvedPreviewImageUrl\}[\s\S]*?videoUrl=\{resolvedPreviewVideoUrl\}/,
   "Shop Control Spotlight media must resolve backend /uploads URLs before rendering live and preview frames."
 );
 assertLineNotContains(
