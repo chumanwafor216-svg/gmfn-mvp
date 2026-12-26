@@ -473,6 +473,15 @@ def test_guest_enquiry_continuity_claims_into_existing_general_chat(
         json={"client_message_id": "merchant-reply-1", "text": "Yes, please confirm a time."},
     )
     assert merchant_reply.status_code == 201, merchant_reply.text
+    guest_view_after_merchant_reply = client.get(
+        f"/marketplace/public-discovery/guest/{enquiry_id}",
+        headers=headers,
+    )
+    assert guest_view_after_merchant_reply.status_code == 200, guest_view_after_merchant_reply.text
+    assert guest_view_after_merchant_reply.json()["offer_name"] == "Mobile phone repair"
+    assert guest_view_after_merchant_reply.json()["messages"] == [
+        {"id": merchant_reply.json()["id"], "direction": "merchant", "text": "Yes, please confirm a time.", "created_at": merchant_reply.json()["created_at"]}
+    ]
     guest_message = client.post(
         f"/marketplace/public-discovery/guest/{enquiry_id}/messages",
         headers=headers,
@@ -507,11 +516,19 @@ def test_guest_enquiry_continuity_claims_into_existing_general_chat(
             .all()
         )
         assert enquiry.conversation_request_id == conversation_id
+        assert enquiry.product_id == 1
         assert enquiry.guest_token_revoked_at is not None
         assert conversation.conversation_kind == "general_chat"
+        assert conversation.title == "Enquiry: Mobile phone repair"
         assert conversation.user_id == 2
         assert conversation.direct_recipient_user_id == 1
+        assert conversation.direct_status == "accepted"
         assert [row.text for row in responses] == ["Yes, please confirm a time.", "Tomorrow at 10am works."]
+        assert [(row.author_user_id, row.recipient_user_id) for row in responses] == [
+            (1, 2),
+            (2, 1),
+        ]
+        assert db.query(MarketplaceRequest).count() == 1
 
     app.dependency_overrides[get_current_user] = lambda: User(
         id=2,
@@ -529,6 +546,10 @@ def test_guest_enquiry_continuity_claims_into_existing_general_chat(
             f"/marketplace/public-discovery/guest/{enquiry_id}/messages",
             headers=headers,
             json={"client_message_id": "guest-message-2", "text": "Should not be accepted."},
+        ).status_code == 410
+        assert client.get(
+            f"/marketplace/public-discovery/guest/{enquiry_id}",
+            headers=headers,
         ).status_code == 410
     finally:
         app.dependency_overrides.pop(get_current_user, None)
