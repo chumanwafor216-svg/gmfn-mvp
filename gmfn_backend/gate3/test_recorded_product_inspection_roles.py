@@ -40,6 +40,7 @@ OWNER_CONTROLLED_EXISTING_TABLES = (
     "shop_voice_attachments",
     "vault_blocks",
 )
+OWNER_CONTROLLED_PAYOUT_TABLES = ("pool_events",)
 RPI_TABLES = {
     "recorded_product_inspections": {"SELECT", "INSERT", "UPDATE"},
     "recorded_product_inspection_events": {"SELECT", "INSERT"},
@@ -214,7 +215,11 @@ def _prepare_parent_ownership_and_references(admin_url: URL) -> None:
         connection.execute(
             "GRANT USAGE, CREATE ON SCHEMA public TO gsn_migrator"
         )
-        for table_name in (*PARENT_TABLES, *OWNER_CONTROLLED_EXISTING_TABLES):
+        for table_name in (
+            *PARENT_TABLES,
+            *OWNER_CONTROLLED_EXISTING_TABLES,
+            *OWNER_CONTROLLED_PAYOUT_TABLES,
+        ):
             connection.execute(
                 sql.SQL("ALTER TABLE public.{} OWNER TO gmfn").format(
                     sql.Identifier(table_name)
@@ -226,6 +231,9 @@ def _prepare_parent_ownership_and_references(admin_url: URL) -> None:
                         sql.Identifier(table_name)
                     )
                 )
+        connection.execute(
+            "ALTER SEQUENCE public.pool_events_id_seq OWNER TO gmfn"
+        )
 
 
 def _seed_parent_rows(application_url: URL) -> None:
@@ -256,6 +264,25 @@ def _seed_parent_rows(application_url: URL) -> None:
                  client_response_id, text, show_sender_photo, created_at)
             VALUES
                 (1, 1, 1, 2, 'rpi-response-1', 'RPI role rehearsal response', false, CURRENT_TIMESTAMP)
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO clans
+                (id, name, invite_code, created_by_user_id, status,
+                 notice_posting_policy, voting_admin_override)
+            VALUES
+                (1, 'RPI Rehearsal Community', 'RPI-REHEARSAL-INVITE', 1,
+                 'active', 'members', false)
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO pool_events
+                (clan_id, user_id, event_type, amount, currency, reference)
+            VALUES
+                (1, 1, 'withdrawal_request', 100, 'GBP',
+                 'RPI-POOL-EVENT-001')
             """
         )
 
@@ -400,7 +427,8 @@ def _assert_migration_contract(admin_url: URL) -> None:
                       'social_publication_schedules',
                       'social_data_deletion_requests',
                       'marketplace_public_discovery_guest_messages',
-                      'public_guest_web_push_subscriptions'
+                      'public_guest_web_push_subscriptions',
+                      'pool_events'
                   )
                 """
             )
@@ -412,7 +440,20 @@ def _assert_migration_contract(admin_url: URL) -> None:
             "recorded_product_inspection_events": "gsn_taxonomy_owner",
             **{table_name: "gsn_migrator" for table_name in SOCIAL_TABLES},
             **{table_name: "gmfn" for table_name in GUEST_TABLE_PRIVILEGES},
+            "pool_events": "gmfn",
         }
+        assert connection.execute(
+            "SELECT count(*) FROM public.pool_events "
+            "WHERE reference = 'RPI-POOL-EVENT-001'"
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            """
+            SELECT i.indisunique
+            FROM pg_class index_row
+            JOIN pg_index i ON i.indexrelid = index_row.oid
+            WHERE index_row.oid = 'public.ix_pool_events_disbursement_bank_event_id'::regclass
+            """
+        ).fetchone()[0]
         assert not connection.execute(
             """
             SELECT has_table_privilege(
