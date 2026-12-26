@@ -8222,6 +8222,7 @@ export default function ShopGalleryPage() {
       onPointerCancel={() => {
         shopDiaryPointerStartRef.current = null;
       }}
+      style={{ touchAction: "pan-y" }}
     >
       <div className="public-shop-inner">
       {notice ? <div style={noticeCard(notice.tone)}>{notice.text}</div> : null}
