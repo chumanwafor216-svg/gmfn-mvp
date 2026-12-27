@@ -162,3 +162,5 @@ def downgrade() -> None:
         table_name="commerce_taxonomy_relationships",
     )
     op.drop_table("commerce_taxonomy_relationships")
+    if bind.dialect.name == "postgresql":
+        bind.execute(sa.text("RESET ROLE"))
