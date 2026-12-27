@@ -1244,12 +1244,19 @@ export default function DemandBoxPage() {
         ]);
         const currentUserId = positiveNumber(me?.id);
         const settled = trades.find(
-          (trade) =>
-            trade.is_financially_settled === true &&
-            Number(trade.buyer_user_id || 0) === currentUserId &&
-            Number(trade.meta?.source_demand_id || 0) === companion.demandId &&
-            Number(trade.product_id || 0) === companion.productId &&
-            (!companion.shopId || Number(trade.shop_id || 0) === companion.shopId)
+          (trade) => {
+            const mutuallyConfirmed =
+              String(trade.derived_outcome_state || "").trim().toUpperCase() ===
+              "MUTUALLY_CONFIRMED";
+            return (
+              mutuallyConfirmed &&
+              trade.is_financially_settled === true &&
+              Number(trade.buyer_user_id || 0) === currentUserId &&
+              Number(trade.meta?.source_demand_id || 0) === companion.demandId &&
+              Number(trade.product_id || 0) === companion.productId &&
+              (!companion.shopId || Number(trade.shop_id || 0) === companion.shopId)
+            );
+          }
         );
         if (!active || !settled) return;
         setSettledPurchaseCompanion({

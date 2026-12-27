@@ -962,6 +962,95 @@ def test_guest_demand_retry_reuses_enquiry_link_and_notification(
         )
 
 
+def test_guest_demand_retry_does_not_reissue_link_after_claim(
+    client,
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    monkeypatch.setenv("GMFN_SECRET_KEY", "public-demand-claimed-retry-secret")
+    _seed_discovery_case()
+    with SessionLocal() as db:
+        db.add(
+            User(
+                id=2,
+                email="buyer@example.com",
+                hashed_password="hashed",
+                role="user",
+                gmfn_id="GMFN-U-BUYER",
+                phone_e164="+447900000000",
+                phone_verified_at=datetime.now(timezone.utc),
+            )
+        )
+        db.commit()
+    payload = {
+        "query": "beans",
+        "category": "phone",
+        "buyer_name": "Ada Buyer",
+        "buyer_contact": "+447900000000",
+        "quantity": "2 bags",
+        "buyer_area": "Scotland",
+        "message": "Please confirm whether this can be sourced.",
+        "client_request_id": "public-demand-claimed-retry-1",
+    }
+
+    first = client.post("/marketplace/public-discovery/demands", json=payload)
+    assert first.status_code == 201, first.text
+    enquiry_id = first.json()["enquiry_ids"][0]
+    original_token = unquote(first.json()["guest_access"][0]["guest_access_url"].split("#token=", 1)[1])
+
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id=2,
+        email="buyer@example.com",
+        role="user",
+        phone_e164="+447900000000",
+        phone_verified_at=datetime.now(timezone.utc),
+    )
+    try:
+        claimed = client.post(
+            f"/marketplace/public-discovery/guest/{enquiry_id}/claim",
+            headers={"X-GSN-Guest-Token": original_token},
+        )
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+    assert claimed.status_code == 200, claimed.text
+
+    replay = client.post("/marketplace/public-discovery/demands", json=payload)
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["status"] == "claimed"
+    assert replay.json()["enquiry_ids"] == [enquiry_id]
+    assert replay.json()["guest_access"] == []
+    assert client.get(
+        f"/marketplace/public-discovery/guest/{enquiry_id}",
+        headers={"X-GSN-Guest-Token": original_token},
+    ).status_code == 410
+
+
+def test_guest_demand_rejects_unrelated_same_locality_seller(
+    client,
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    _seed_discovery_case()
+
+    response = client.post(
+        "/marketplace/public-discovery/demands",
+        json={
+            "query": "beans",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "2 bags",
+            "buyer_area": "Scotland",
+        },
+    )
+
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "PUBLIC_DEMAND_NO_RECIPIENT"
+    with SessionLocal() as db:
+        assert db.query(MarketplacePublicDiscoveryEnquiry).count() == 0
+
+
 def test_shop_diary_guest_demand_is_scoped_to_the_opened_shop(
     client,
     monkeypatch,
@@ -975,6 +1064,7 @@ def test_shop_diary_guest_demand_is_scoped_to_the_opened_shop(
         json={
             "shop_id": 1,
             "query": "beans",
+            "category": "phone",
             "buyer_name": "Ada Buyer",
             "buyer_contact": "+447900000000",
             "quantity": "2 bags",

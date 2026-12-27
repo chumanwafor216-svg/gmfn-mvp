@@ -69,6 +69,9 @@ def issue_idempotent_guest_access(
 ) -> str:
     """Issue a stable guest token for one durable public-demand retry key."""
 
+    if enquiry.claimed_user_id is not None or enquiry.conversation_request_id is not None:
+        raise RuntimeError("A claimed guest enquiry cannot receive another guest link.")
+
     secret = str(
         os.getenv("GMFN_SECRET_KEY")
         or os.getenv("SECRET_KEY")

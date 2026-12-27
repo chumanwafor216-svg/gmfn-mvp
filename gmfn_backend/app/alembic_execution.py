@@ -133,7 +133,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
     owner_role = _configured("GSN_TAXONOMY_OWNER_ROLE", "gsn_taxonomy_owner")
     expected_current = _configured(
         "GSN_MIGRATION_EXPECTED_CURRENT_REVISION",
-        "20261225_pool_disbursement_bank_evidence",
+        "20261227_commerce_taxonomy_relationships",
     )
     expected_head = _configured(
         "GSN_MIGRATION_EXPECTED_HEAD",

@@ -195,10 +195,14 @@ def _public_demand_response(
 ) -> dict:
     ordered = sorted(enquiries, key=lambda item: (int(item.id or 0), item.public_id))
     guest_access = []
+    claimed_count = 0
     for enquiry in ordered:
         retry_key = str(enquiry.idempotency_key or "")
         if not retry_key.startswith(f"{retry_key_prefix}:"):
             raise RuntimeError("Public demand retry key is inconsistent with its enquiry.")
+        if enquiry.claimed_user_id is not None or enquiry.conversation_request_id is not None:
+            claimed_count += 1
+            continue
         token = issue_idempotent_guest_access(enquiry, retry_key=retry_key)
         guest_access.append(
             {
@@ -210,9 +214,10 @@ def _public_demand_response(
     if db is not None:
         db.commit()
     return {
-        "status": "new",
+        "status": "claimed" if claimed_count and not guest_access else "new",
         "enquiry_ids": [enquiry.public_id for enquiry in ordered],
         "recipient_count": len(ordered),
+        "claimed_count": claimed_count,
         "recipient_shops": [enquiry.shop_name_snapshot for enquiry in ordered],
         "query": query,
         "buyer_area": buyer_area,
@@ -368,7 +373,7 @@ def _public_demand_candidates(
         score = (8 if query_match else 0) + (3 if query_overlap else 0)
         score += 2 if category_text else 0
         score += 2 if area_text else 0
-        if not query_match and not query_overlap and not category_text and not area_text:
+        if not query_match and not query_overlap and not category_text:
             continue
         seller_id = int(row["publication"].owner_user_id)
         if seller_id in seen_sellers:
