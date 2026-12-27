@@ -7607,6 +7607,14 @@ export async function requestShopUpdateWritingAssistance(payload: {
   return httpJson("/shop-diaries/writing-assistance", "POST", payload);
 }
 
+export async function requestProductDescriptionAssistance(payload: {
+  shop_id: number;
+  client_request_id: string;
+  original_text: string;
+}): Promise<ShopUpdateWritingAssistanceResult> {
+  return httpJson("/ai-assistance/product-description", "POST", payload);
+}
+
 export type BoundedAIAssistanceResult = ShopUpdateWritingAssistanceResult;
 
 export async function requestShopAnalyticsGuidance(payload: {

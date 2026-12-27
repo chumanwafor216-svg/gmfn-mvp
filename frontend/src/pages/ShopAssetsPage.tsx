@@ -39,6 +39,8 @@ import {
   getMyShopDiaryEntries,
   createShopDiaryEntry,
   requestShopUpdateWritingAssistance,
+  requestProductDescriptionAssistance,
+  requestPersonalAssistantTranscription,
   createShopDiaryVoiceEntry,
   uploadProductVoice,
   uploadShopWelcomeVoice,
@@ -1202,6 +1204,16 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
   const [productVideoDurationSeconds, setProductVideoDurationSeconds] = useState<number | null>(null);
   const [productVideoPreviewUrl, setProductVideoPreviewUrl] = useState("");
   const [productVoice, setProductVoice] = useState<File | null>(null);
+  const [productVoiceDurationSeconds, setProductVoiceDurationSeconds] = useState<number | null>(null);
+  const [productDescriptionAssistance, setProductDescriptionAssistance] =
+    useState<ShopUpdateWritingAssistanceResult | null>(null);
+  const [productDescriptionAssistanceBusy, setProductDescriptionAssistanceBusy] =
+    useState(false);
+  const [productDescriptionTranscriptionBusy, setProductDescriptionTranscriptionBusy] =
+    useState(false);
+  const [productDescriptionTranscription, setProductDescriptionTranscription] =
+    useState<ShopUpdateWritingAssistanceResult | null>(null);
+  const productDescriptionRequestRef = useRef<{ source: string; requestId: string } | null>(null);
   const productImageInputRef = useRef<HTMLInputElement | null>(null);
   const productVideoInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedPublicSlot, setSelectedPublicSlot] = useState(
@@ -1977,6 +1989,101 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
     }
   }
 
+  async function requestProductDescriptionHelp() {
+    const original = safeStr(productDescription);
+    if (!shop?.id || !original) {
+      showProductFormNotice(
+        "error",
+        !shop?.id
+          ? "Save shop information before requesting optional writing help."
+          : "Write a product or service description first."
+      );
+      return;
+    }
+    const existingIdentity = productDescriptionRequestRef.current;
+    const requestId =
+      existingIdentity?.source === original
+        ? existingIdentity.requestId
+        : typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `product-description-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    productDescriptionRequestRef.current = { source: original, requestId };
+    setProductDescriptionAssistanceBusy(true);
+    try {
+      const result = await requestProductDescriptionAssistance({
+        shop_id: Number(shop.id),
+        client_request_id: requestId,
+        original_text: original,
+      });
+      setProductDescriptionAssistance(result);
+      showProductFormNotice(
+        result.status === "succeeded" ? "success" : "error",
+        result.status === "succeeded"
+          ? "A wording option is ready. Review it before applying it to the draft."
+          : "The product draft was not changed. Keep editing manually or try again later."
+      );
+    } catch (err: any) {
+      showProductFormNotice(
+        "error",
+        shopAssetsRequestErrorMessage(
+          err,
+          "Optional writing help could not finish. Your draft is unchanged."
+        )
+      );
+    } finally {
+      setProductDescriptionAssistanceBusy(false);
+    }
+  }
+
+  async function transcribeProductDescriptionVoice() {
+    if (!productVoice) {
+      showProductFormNotice("error", "Record the optional product voice note first.");
+      return;
+    }
+    if (!productVoiceDurationSeconds || productVoiceDurationSeconds <= 0) {
+      showProductFormNotice("error", "Record the voice note again so its duration can be checked.");
+      return;
+    }
+    setProductDescriptionTranscriptionBusy(true);
+    try {
+      const result = await requestPersonalAssistantTranscription({
+        client_request_id:
+          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `product-description-voice-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        duration_seconds: productVoiceDurationSeconds,
+        clan_id: Number(shop?.clan_id || selectedClanId || 0) || null,
+        audio: productVoice,
+      });
+      setProductDescriptionTranscription(result);
+      showProductFormNotice(
+        result.status === "succeeded" ? "success" : "error",
+        result.status === "succeeded"
+          ? "A transcript is ready. Review it before using it as the draft."
+          : "The voice note remains unchanged; no transcript was applied."
+      );
+    } catch (err: any) {
+      showProductFormNotice(
+        "error",
+        shopAssetsRequestErrorMessage(
+          err,
+          "Voice transcription could not finish. Your recording and draft are unchanged."
+        )
+      );
+    } finally {
+      setProductDescriptionTranscriptionBusy(false);
+    }
+  }
+
+  function applyProductDescriptionSuggestion(suggestion: string | null | undefined) {
+    const next = safeStr(suggestion);
+    if (!next) return;
+    setProductDescription(next);
+    setProductDescriptionAssistance(null);
+    setProductDescriptionTranscription(null);
+    showProductFormNotice("success", "The wording was copied into the draft. Review it before posting.");
+  }
+
   function applyWritingSuggestion() {
     const original = safeStr(writingAssistance?.original_text);
     const suggestion = safeStr(writingAssistance?.suggestion_text);
@@ -2470,6 +2577,10 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
     setProductVideoSound(null);
     setProductVideoDurationSeconds(null);
     setProductVoice(null);
+    setProductVoiceDurationSeconds(null);
+    setProductDescriptionAssistance(null);
+    setProductDescriptionTranscription(null);
+    productDescriptionRequestRef.current = null;
 
     if (productPreviewUrl.startsWith("blob:")) {
       URL.revokeObjectURL(productPreviewUrl);
@@ -2512,6 +2623,10 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
     setProductVideoSound(null);
     setProductVideoDurationSeconds(null);
     setProductVoice(null);
+    setProductVoiceDurationSeconds(null);
+    setProductDescriptionAssistance(null);
+    setProductDescriptionTranscription(null);
+    productDescriptionRequestRef.current = null;
 
     if (productPreviewUrl.startsWith("blob:")) {
       URL.revokeObjectURL(productPreviewUrl);
@@ -5133,6 +5248,56 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                     placeholder="Describe the item in simple words."
                     style={{ ...textAreaStyle(), marginTop: 8 }}
                   />
+                  <div style={{ marginTop: 8, display: "grid", gap: 8 }}>
+                    <SecondaryButton
+                      onClick={() => void requestProductDescriptionHelp()}
+                      disabled={productDescriptionAssistanceBusy || !safeStr(productDescription)}
+                      busy={productDescriptionAssistanceBusy}
+                      busyLabel="Checking your words..."
+                      fullWidth={isCompact}
+                      stableHeight={isCompact ? 46 : 42}
+                      debugId="shop-assets.product.description-writing-assistance"
+                    >
+                      Improve wording (optional)
+                    </SecondaryButton>
+                    <div style={{ ...helperText(), fontSize: 12.5, lineHeight: 1.4 }}>
+                      GSN suggests wording only. Your manual text, price, availability and specifications remain authoritative; nothing is published automatically.
+                    </div>
+                    {productDescriptionAssistance?.status === "succeeded" && productDescriptionAssistance.suggestion_text ? (
+                      <div data-product-description-writing-assistance-result="succeeded" style={{ ...innerCard("#F8FBFF"), padding: 10 }}>
+                        <div style={{ ...helperText(), fontSize: 12 }}>Original draft remains in the form.</div>
+                        <div style={{ marginTop: 6, color: "#10243A", fontSize: 13.5, lineHeight: 1.45, fontWeight: 750 }}>
+                          {productDescriptionAssistance.suggestion_text}
+                        </div>
+                        <StableButton
+                          type="button"
+                          onClick={() => applyProductDescriptionSuggestion(productDescriptionAssistance.suggestion_text)}
+                          stableHeight={42}
+                          style={{ marginTop: 8 }}
+                          debugId="shop-assets.product.description-writing-assistance.apply"
+                        >
+                          Apply to draft
+                        </StableButton>
+                      </div>
+                    ) : null}
+                    {productDescriptionTranscription?.status === "succeeded" && productDescriptionTranscription.suggestion_text ? (
+                      <div data-product-description-transcription-result="succeeded" style={{ ...innerCard("#F8FBFF"), padding: 10 }}>
+                        <div style={{ ...helperText(), fontSize: 12 }}>Transcript ready for review.</div>
+                        <div style={{ marginTop: 6, color: "#10243A", fontSize: 13.5, lineHeight: 1.45, fontWeight: 750 }}>
+                          {productDescriptionTranscription.suggestion_text}
+                        </div>
+                        <StableButton
+                          type="button"
+                          onClick={() => applyProductDescriptionSuggestion(productDescriptionTranscription.suggestion_text)}
+                          stableHeight={42}
+                          style={{ marginTop: 8 }}
+                          debugId="shop-assets.product.description-transcription.apply"
+                        >
+                          Use transcript in draft
+                        </StableButton>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
               </div>
 
@@ -5172,11 +5337,27 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                   <VoiceNoteRecorder
                     value={productVoice}
                     onChange={setProductVoice}
+                    onDurationChange={setProductVoiceDurationSeconds}
                     maxSeconds={60}
                     disabled={savingProduct}
                     debugPrefix="shop-assets.product.voice"
                     compact
                   />
+                  <SecondaryButton
+                    onClick={() => void transcribeProductDescriptionVoice()}
+                    disabled={productDescriptionTranscriptionBusy || !productVoice}
+                    busy={productDescriptionTranscriptionBusy}
+                    busyLabel="Transcribing..."
+                    fullWidth={isCompact}
+                    stableHeight={isCompact ? 46 : 42}
+                    debugId="shop-assets.product.voice.transcribe-description"
+                    style={{ marginTop: 8 }}
+                  >
+                    Use voice as description (optional)
+                  </SecondaryButton>
+                  <div style={{ marginTop: 6, ...helperText(), fontSize: 12.5, lineHeight: 1.4 }}>
+                    Transcription is a draft aid. Review and edit the words before posting; the original recording stays attached.
+                  </div>
                 </div>
               </div>
 

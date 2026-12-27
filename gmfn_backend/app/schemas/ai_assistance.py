@@ -16,6 +16,12 @@ class SpotlightValueCoachingIn(BaseModel):
     context_text: str = Field(min_length=1, max_length=6000)
 
 
+class ProductDescriptionAssistanceIn(BaseModel):
+    shop_id: int = Field(gt=0)
+    client_request_id: str = Field(min_length=8, max_length=96)
+    original_text: str = Field(min_length=1, max_length=4000)
+
+
 class AIAssistanceResultOut(BaseModel):
     attempt_id: int
     client_request_id: str

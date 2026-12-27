@@ -74,6 +74,30 @@ def test_shop_update_assistance_preserves_original_and_duplicate_identity(
         assert conn.execute(text("SELECT SUM(used_count) FROM ai_assistance_allowances")).scalar_one() == 3
 
 
+def test_product_description_assistance_is_optional_reviewable_and_idempotent(
+    client,
+    override_current_user_user,
+    seed_clan_member_membership,
+    monkeypatch,
+):
+    monkeypatch.setenv("GMFN_AI_ASSISTANCE_ENABLED", "1")
+    monkeypatch.setenv("GMFN_AI_PRODUCT_DESCRIPTION_ENABLED", "1")
+    _seed_shop()
+    original = "Nails, NGN 2,000 per box. Confirm size and quantity before collection."
+
+    first = client.post("/ai-assistance/product-description", json=_payload("product-description-001", original))
+    duplicate = client.post("/ai-assistance/product-description", json=_payload("product-description-001", original))
+
+    assert first.status_code == 200, first.text
+    assert first.json()["status"] == "succeeded"
+    assert first.json()["original_text"] == original
+    assert first.json()["publishes_automatically"] is False
+    assert first.json()["member_charge"] is None
+    assert duplicate.status_code == 200, duplicate.text
+    assert duplicate.json()["duplicate"] is True
+    assert duplicate.json()["attempt_id"] == first.json()["attempt_id"]
+
+
 def test_shop_update_assistance_rejects_invented_claims_and_keeps_draft(
     client,
     override_current_user_user,

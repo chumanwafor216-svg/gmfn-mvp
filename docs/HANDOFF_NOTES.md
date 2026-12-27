@@ -11325,3 +11325,30 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Exactly four new isolated built-bundle Chromium cases passed: ordinary uploaded photo (Arinze) as visitor and owner, and exact verified Blessed Satch artwork as visitor and owner. Arinze had one `Arinze's Shop` caption; Blessed Satch had zero caption elements and retained its bespoke signboard. Connect remained visible; Edit Shop was owner-only.
 - Captures were taken before opening the owner menu so the entrances are unobstructed. D: evidence: `D:\GSN Development\evidence\shop-hero-caption-20261226\manifest.json` and four `*-caption-390.png` files. Manifest SHA-256: `1D5D0C4F1F15D5BE34BA91D229A5364775011F04522F03E5CFB1D307E0A48D32`.
 - One final frontend build passed with the existing SSD dependency install (`react-router-dom 7.18.7`); the stale shared cache was not used. No prior six-case comparison was rerun.
+
+## 2026-12-26 - Protocol 111 Data-to-Trade scoped slice from 75ed3154
+
+- Started from exact clean candidate `75ed315431f9c9d6321c71b5dca112e157ab590f` in the isolated worktree `C:\tmp\gmfn-shop-hero-bright-20261226`. The original mixed workspace and prior Shop/Spotlight evidence were preserved. No deployment, push, payment activation, commercial activation, migration, or production-data change occurred.
+- Reused the existing `demand_supply_intelligence_service` and marketplace request routes for same-community active-supply matching, protected enquiry/order handoffs, private seller contact, and DemandBox fallback. No parallel matching or intelligence engine was added. Existing focused matching/media/AI tests passed: `89 passed`; the added product-description route test suite passed `16 passed`.
+- Added optional product-description assistance at `POST /ai-assistance/product-description` and the existing Shop Assets upload form. Typed manual text remains authoritative; a merchant may request a bounded suggestion, review it, and apply it, or transcribe the attached product voice and review/use that transcript. Nothing auto-publishes, alters price/specifications, charges a member, or removes the original voice attachment. The feature is separately gated by `GMFN_AI_PRODUCT_DESCRIPTION_ENABLED` and defaults off outside development mode.
+- Reused the existing conservative image preparation flow and reversible Original/Prepared approval UI; no new image-polishing provider, charging path, or specification-generation behavior was introduced.
+
+### Protocol 111 register status at this slice
+
+| ID | Status | Evidence or blocker |
+| --- | --- | --- |
+| SD-26 | PASS (focused source/test) | Existing shared supply-for-demand matching and same-community active/visible filters were preserved and covered by the focused demand/supply test suite. |
+| SD-27 | PASS (focused source/test) | Existing enquiry, purchase-intention, protected trade handoff, and private seller-contact routes remain the shared paths; no silent order or supplier mutation was added. |
+| SD-28 | BLOCKED | The requested real authenticated nails -> nails -> optional hammers/pliers journey was not run. The repository has no approved substitute/complement relation taxonomy to rank or label those results; inventing one would violate the contract. |
+| SD-29 | PASS (existing implementation) | Existing product image preparation preserves the original URL, exposes the prepared URL separately, and requires explicit approval/revert through Shop Assets. Existing media-boundary tests remain green. |
+| SD-30 | PASS (focused implementation/build) | Optional typed and attached-voice product description assistance is reviewable and idempotent; manual entry and approval remain available. Focused AI tests passed and the frontend production build passed. |
+| SD-31 | BLOCKED | Cross-surface Data-to-Trade browser acceptance across Shops, P&S, Spotlight, DemandBox, Direct, and authorised Vault was not completed because the isolated synthetic accounts could not authenticate against the candidate API. |
+| SD-32 | PASS (focused implementation/build) | Product-description writing assistance reuses the existing bounded AI writing/transcription service, preserves factual fidelity checks, and is separately feature-flagged; no paid provider or charging was activated. |
+| SD-33 | PASS (existing implementation) | Reversible image preparation already provides before/after separation, explicit accept/reject, and revert-to-original; no new unapproved AI image service was introduced. |
+| SP-37 | BLOCKED | Exact matching infrastructure is present and tested, but the requested real API/browser scenario with two merchants, nails, hammers, pliers, availability, and unmatched DemandBox handoff was not seeded or executed. Optional substitute/complement semantics remain an actual product-taxonomy blocker, not a fabricated pass. |
+
+### Runtime verification and remaining blocker
+
+- Candidate API `/health` was healthy on isolated `127.0.0.1:8014`, backed by the existing disposable PostgreSQL 18.7 cluster on loopback port `55440`; candidate Vite served on `127.0.0.1:5175` using the installed SSD Chromium `chromium-1223`. Repository engineering preflight and `git diff --check` passed; the frontend build completed with `410` modules transformed.
+- A two-session browser attempt reached the candidate login handler, but both stored synthetic fixture accounts received HTTP `401` from `/auth/login`. The seller was redirected to `login?session=expired`; the buyer remained on login with `Failed to fetch`. This is an isolated fixture/authentication blocker, not evidence that matching or the new authoring controls fail in production. No credentials were changed and the existing PostgreSQL server was not touched.
+- Next valid step: recover or seed an authorised disposable owner/member fixture using the existing role-separated mechanism, then run only the connected SP-37 cross-surface journey and approved substitute/complement taxonomy check. Do not repeat the passing focused suites or activate paid AI/commercial behavior.

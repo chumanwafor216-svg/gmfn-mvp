@@ -17,6 +17,7 @@ from app.db.models import AIAssistanceAllowance, AIAssistanceAttempt
 
 
 SHOP_UPDATE_FEATURE = 'shop_update_writing'
+PRODUCT_DESCRIPTION_FEATURE = 'product_description_writing'
 SPOTLIGHT_TRANSCRIPTION_FEATURE = 'spotlight_voice_transcription'
 PERSONAL_ASSISTANT_TRANSCRIPTION_FEATURE = 'personal_assistant_voice_transcription'
 SHOP_ANALYTICS_GUIDANCE_FEATURE = 'shop_analytics_guidance'
@@ -33,6 +34,12 @@ SHOP_UPDATE_REWRITE_INSTRUCTION = (
     'availability condition, delivery or collection condition, uncertainty, and customer '
     'instruction. Do not invent stock, discounts, guarantees, payment, delivery, or other facts. '
     'Return only the suggested Shop Update text.'
+)
+PRODUCT_DESCRIPTION_REWRITE_INSTRUCTION = (
+    'Rewrite this product or service description clearly and briefly. Preserve every price, '
+    'quantity, date, availability condition, delivery or collection condition, uncertainty, '
+    'specification and customer instruction. Do not invent stock, discounts, guarantees, '
+    'payment, delivery, specifications or other facts. Return only the suggested description.'
 )
 SHOP_ANALYTICS_GUIDANCE_INSTRUCTION = (
     'Explain the supplied GSN Shop analytics guidance in plain, practical language. '
@@ -158,6 +165,13 @@ def writing_assistance_enabled() -> bool:
     dev_mode = _flag("GMFN_DEV_MODE")
     return _flag("GMFN_AI_ASSISTANCE_ENABLED", dev_mode) and _flag(
         "GMFN_AI_SHOP_UPDATE_ENABLED", dev_mode
+    )
+
+
+def product_description_assistance_enabled() -> bool:
+    dev_mode = _flag("GMFN_DEV_MODE")
+    return _flag("GMFN_AI_ASSISTANCE_ENABLED", dev_mode) and _flag(
+        "GMFN_AI_PRODUCT_DESCRIPTION_ENABLED", dev_mode
     )
 
 
@@ -974,6 +988,40 @@ def request_shop_update_assistance(
     db.commit()
     db.refresh(attempt)
     return _attempt_payload(attempt)
+
+
+def request_product_description_assistance(
+    db: Session,
+    *,
+    user_id: int,
+    clan_id: Optional[int],
+    shop_id: int,
+    client_request_id: str,
+    original_text: str,
+    provider: Optional[WritingAssistanceProvider] = None,
+) -> dict[str, Any]:
+    return _request_text_guidance(
+        db,
+        user_id=user_id,
+        clan_id=clan_id,
+        shop_id=shop_id,
+        client_request_id=client_request_id,
+        context_text=original_text,
+        feature_key=PRODUCT_DESCRIPTION_FEATURE,
+        feature_enabled=product_description_assistance_enabled(),
+        instruction=PRODUCT_DESCRIPTION_REWRITE_INSTRUCTION,
+        provider_builder=build_writing_assistance_provider,
+        fidelity_validator=writing_fidelity_issues,
+        disabled_message=(
+            'Optional product-description assistance is switched off. Your draft is unchanged.'
+        ),
+        empty_message='Write a product or service description first.',
+        too_long_message='Keep the product or service description within 4,000 characters.',
+        identity_conflict_message=(
+            'That request belongs to a different product description. Start a new request.'
+        ),
+        provider=provider,
+    )
 
 
 def _request_text_guidance(

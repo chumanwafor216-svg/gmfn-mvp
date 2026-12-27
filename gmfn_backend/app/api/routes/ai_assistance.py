@@ -8,11 +8,13 @@ from app.db.database import get_db
 from app.db.models import ClanMembership, MarketplaceShop, User
 from app.schemas.ai_assistance import (
     AIAssistanceResultOut,
+    ProductDescriptionAssistanceIn,
     ShopAnalyticsGuidanceIn,
     SpotlightValueCoachingIn,
 )
 from app.services.ai_writing_assistance_service import (
     AIAssistanceError,
+    request_product_description_assistance,
     request_personal_assistant_transcription,
     request_shop_analytics_guidance,
     request_spotlight_value_coaching,
@@ -128,6 +130,36 @@ def create_shop_analytics_guidance(
             shop_id=int(shop.id),
             client_request_id=payload.client_request_id,
             context_text=payload.context_text,
+        )
+    except AIAssistanceError as exc:
+        _raise_assistance_error(exc)
+
+
+@router.post('/product-description', response_model=AIAssistanceResultOut)
+def create_product_description_assistance(
+    payload: ProductDescriptionAssistanceIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    shop = _require_owner_shop(
+        db,
+        shop_id=int(payload.shop_id),
+        current_user=current_user,
+    )
+    clan_id = _require_member_feature(
+        db,
+        shop=shop,
+        current_user=current_user,
+        feature='marketplace_shops',
+    )
+    try:
+        return request_product_description_assistance(
+            db,
+            user_id=int(current_user.id),
+            clan_id=clan_id,
+            shop_id=int(shop.id),
+            client_request_id=payload.client_request_id,
+            original_text=payload.original_text,
         )
     except AIAssistanceError as exc:
         _raise_assistance_error(exc)
