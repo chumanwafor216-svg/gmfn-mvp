@@ -48,7 +48,9 @@ export default function PostPurchaseSupplyCompanionModal({
         if (!active) return;
         setMatches(
           (Array.isArray(response?.matches) ? response.matches : []).filter(
-            (match) => Number(match?.product_id || 0) !== productId
+            (match) =>
+              Number(match?.product_id || 0) !== productId &&
+              String(match?.availability_status || "").toLowerCase() === "available"
           )
         );
       })
@@ -130,14 +132,14 @@ export default function PostPurchaseSupplyCompanionModal({
             lineHeight: 1.45,
           }}
         >
-          These are active published listings resolved by the existing DemandBox matcher. They are not stock guarantees, recommendations, enquiries or purchases. Confirm availability, price and terms with each seller.
+          These are owner-declared available listings resolved by the existing DemandBox matcher. They are not recommendations, enquiries or purchases. Confirm quantity, price and terms with each seller.
         </div>
 
         {loading ? <p>Checking related community listings…</p> : null}
         {error ? <p style={{ color: "#9F1239", fontWeight: 700 }}>{error}</p> : null}
         {!loading && !error && matches.length === 0 ? (
           <p data-post-purchase-supply-companion-empty="true" style={{ color: "#52677C" }}>
-            No separate related listing was found in this community. Your original private request remains unchanged.
+            No confirmed related listing qualifies in this community. Your original private request remains unchanged. If you want voluntary wider-area sourcing, continue through the existing request controls; nothing is sent from this popup.
           </p>
         ) : null}
         {!loading && !error && matches.length > 0 ? (

@@ -154,6 +154,7 @@ class DemandSupplyMatch:
     shop_name: str
     listed_price: str | None
     currency: str | None
+    availability_status: str | None
     reason_codes: tuple[str, ...]
     ranking_score: int = 0
     semantic_score: int = 0
@@ -172,6 +173,7 @@ class DemandSupplyMatch:
             "shop_name": self.shop_name,
             "listed_price": self.listed_price,
             "currency": self.currency,
+            "availability_status": self.availability_status,
             "reason_codes": list(self.reason_codes),
             "relationship_kind": self.relationship_kind,
         }
@@ -313,6 +315,7 @@ def find_supply_for_surface_query(
             shop=shop,
             supply_clan_id=int(clan_id),
             relay_authorized=False,
+            confirmed_availability_only=True,
         )
         if match:
             matches.append(match)
@@ -1249,12 +1252,19 @@ def _persisted_purchase_intention_match(
     ):
         return None, True
 
+    availability_status = _product_availability_status(
+        db,
+        product=product,
+        shop=shop,
+    )
     reason_codes = (
         REASON_SAME_COMMUNITY,
         REASON_LIVE_DEMAND,
         REASON_ACTIVE_SUPPLY,
         REASON_LISTED_OFFERING,
-        REASON_AVAILABILITY_UNCONFIRMED,
+        REASON_CAPABILITY_AVAILABLE
+        if availability_status == "available"
+        else REASON_AVAILABILITY_UNCONFIRMED,
         REASON_PERSISTED_PURCHASE_INTENTION,
         f"{origin_source.upper()}_ORIGIN",
     )
@@ -1274,6 +1284,7 @@ def _persisted_purchase_intention_match(
                 else None
             ),
             currency=_clean_text(getattr(product, "currency", None)) or None,
+            availability_status=availability_status,
             reason_codes=reason_codes,
             created_at=getattr(product, "created_at", None),
         ),
@@ -1379,6 +1390,65 @@ def _active_visible_supply_rows(
         .order_by(MarketplaceProduct.created_at.desc(), MarketplaceProduct.id.desc())
         .all()
     )
+
+
+def _product_availability_status(
+    db: Session,
+    *,
+    product: MarketplaceProduct,
+    shop: MarketplaceShop,
+    now: Optional[datetime] = None,
+) -> str:
+    """Resolve owner-declared product availability without inferring stock."""
+    concept_ids = {
+        int(row[0])
+        for row in (
+            db.query(MarketplaceProductCapability.concept_id)
+            .filter(MarketplaceProductCapability.product_id == int(product.id))
+            .filter(MarketplaceProductCapability.mapping_status.in_(("owner_selected", "admin_approved")))
+            .all()
+        )
+    }
+    if not concept_ids:
+        return "unspecified"
+
+    capability_ids = [
+        int(row[0])
+        for row in (
+            db.query(MarketplaceShopCapability.id)
+            .filter(MarketplaceShopCapability.shop_id == int(shop.id))
+            .filter(MarketplaceShopCapability.concept_id.in_(sorted(concept_ids)))
+            .filter(MarketplaceShopCapability.is_active.is_(True))
+            .filter(MarketplaceShopCapability.mapping_status.in_(("owner_selected", "admin_approved")))
+            .all()
+        )
+    ]
+    if not capability_ids:
+        return "unspecified"
+
+    current = _as_aware_utc(now) if now is not None else _now_utc()
+    states: list[str] = []
+    for row in (
+        db.query(MarketplaceShopCapabilityAvailability)
+        .filter(MarketplaceShopCapabilityAvailability.capability_id.in_(capability_ids))
+        .all()
+    ):
+        state = _clean_text(getattr(row, "availability_status", None)).lower() or "unspecified"
+        if state not in {"available", "on_request"}:
+            continue
+        available_from = getattr(row, "available_from", None)
+        available_until = getattr(row, "available_until", None)
+        if available_from is not None and _as_aware_utc(available_from) > current:
+            continue
+        if available_until is not None and _as_aware_utc(available_until) < current:
+            continue
+        states.append(state)
+
+    if "available" in states:
+        return "available"
+    if "on_request" in states:
+        return "on_request"
+    return "unspecified"
 
 
 def _taxonomy_normalize(value: object) -> str:
@@ -1509,6 +1579,7 @@ def _build_match_for_supply_clan(
     shop: MarketplaceShop,
     supply_clan_id: int,
     relay_authorized: bool = False,
+    confirmed_availability_only: bool = False,
 ) -> DemandSupplyMatch | None:
     if int(product.clan_id or 0) != int(supply_clan_id or 0):
         return None
@@ -1523,13 +1594,25 @@ def _build_match_for_supply_clan(
     if relationship_kind is None:
         return None
 
+    availability_status = _product_availability_status(
+        db,
+        product=product,
+        shop=shop,
+    )
+    if confirmed_availability_only and availability_status != "available":
+        return None
+
     reason_codes = [
         REASON_LIVE_DEMAND,
         REASON_ACTIVE_SUPPLY,
         REASON_CATEGORY_MATCH,
         REASON_LISTED_OFFERING,
-        REASON_AVAILABILITY_UNCONFIRMED,
     ]
+    reason_codes.append(
+        REASON_CAPABILITY_AVAILABLE
+        if availability_status == "available"
+        else REASON_AVAILABILITY_UNCONFIRMED
+    )
     if relay_authorized:
         reason_codes.append(REASON_RELAY_BOUNDARY_CROSSED)
     else:
@@ -1575,6 +1658,7 @@ def _build_match_for_supply_clan(
             else None
         ),
         currency=_clean_text(getattr(product, "currency", None)) or None,
+        availability_status=availability_status,
         reason_codes=tuple(reason_codes),
         ranking_score=(
             int(relevance.semantic_score)

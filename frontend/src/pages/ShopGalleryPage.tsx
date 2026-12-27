@@ -7018,6 +7018,7 @@ export default function ShopGalleryPage() {
                 productDisplayTitle(product)
               ),
               clanId: draft.clanId || positiveNumber(product.originClanId || effectiveShop?.clanId),
+              shopId,
             },
           },
         }

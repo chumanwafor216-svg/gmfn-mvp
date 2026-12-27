@@ -12169,6 +12169,7 @@ export type DemandSupplyMatchItem = {
   shop_name: string;
   listed_price?: string | null;
   currency?: string | null;
+  availability_status?: string | null;
   seller_user_id: number;
   seller_is_gsn_member?: boolean;
   reason_codes?: string[] | null;

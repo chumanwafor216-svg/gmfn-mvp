@@ -251,7 +251,7 @@ def _capability_projection(
             (available_from is not None and available_from > now)
             or (available_until is not None and available_until < now)
         )
-        if state != "unavailable" and in_window:
+        if state in {"available", "on_request"} and in_window:
             available_capability_ids.append(int(capability.id))
             states.append(state)
 

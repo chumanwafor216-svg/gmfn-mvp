@@ -40,6 +40,7 @@ import {
   listMyClans,
   listMyCommunityDomains,
   listMarketplaceRequests,
+  listProtectedTrades,
   repostMarketplaceRequest,
   recordMarketplaceAttentionEvent,
   listClanMembers,
@@ -1195,21 +1196,69 @@ function appendRouteQueryParam(to: string, key: string, value: string): string {
 export default function DemandBoxPage() {
   const location = useLocation();
   const [purchaseCompanionDismissed, setPurchaseCompanionDismissed] = useState(false);
+  const [settledPurchaseCompanion, setSettledPurchaseCompanion] = useState<{
+    productId: number;
+    productTitle: string;
+    clanId: number;
+  } | null>(null);
   const purchaseCompanion = useMemo(() => {
     if (!location.state || typeof location.state !== "object") return null;
     const raw = (location.state as any).purchaseCompanion;
     const productId = positiveNumber(raw?.productId);
     const clanId = positiveNumber(raw?.clanId);
+    const shopId = positiveNumber(raw?.shopId);
     if (!productId || !clanId || !safeStr(raw?.productTitle)) return null;
     return {
       productId,
       clanId,
+      shopId,
       productTitle: safeStr(raw.productTitle),
     };
   }, [location.state]);
   useEffect(() => {
     setPurchaseCompanionDismissed(false);
+    setSettledPurchaseCompanion(null);
   }, [purchaseCompanion?.productId, purchaseCompanion?.clanId]);
+  useEffect(() => {
+    let active = true;
+    const companion = purchaseCompanion;
+    if (!companion) return () => { active = false; };
+    const sessionKey = `gsn:post-purchase-companion:${companion.productId}:${companion.clanId}`;
+    try {
+      if (window.sessionStorage.getItem(sessionKey) === "shown") {
+        return () => { active = false; };
+      }
+    } catch {
+    }
+
+    const checkSettlement = async () => {
+      try {
+        const trades = await listProtectedTrades({ limit: 50 });
+        const settled = trades.find(
+          (trade) =>
+            trade.is_financially_settled === true &&
+            Number(trade.product_id || 0) === companion.productId &&
+            (!companion.shopId || Number(trade.shop_id || 0) === companion.shopId)
+        );
+        if (!active || !settled) return;
+        setSettledPurchaseCompanion({
+          productId: companion.productId,
+          productTitle: companion.productTitle,
+          clanId: companion.clanId,
+        });
+      } catch {
+      }
+    };
+
+    void checkSettlement();
+    const timer = window.setInterval(() => void checkSettlement(), 2000);
+    const timeout = window.setTimeout(() => window.clearInterval(timer), 30000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.clearTimeout(timeout);
+    };
+  }, [purchaseCompanion]);
   const purchaseContinuation = useMemo(() => {
     if (!location.state || typeof location.state !== "object") return null;
     const raw = (location.state as any).purchaseContinuation;
@@ -4687,12 +4736,21 @@ export default function DemandBoxPage() {
           ) : null}
         </div>
       ) : null}
-      {purchaseCompanion && !purchaseCompanionDismissed ? (
+      {settledPurchaseCompanion && !purchaseCompanionDismissed ? (
         <PostPurchaseSupplyCompanionModal
-          productId={purchaseCompanion.productId}
-          productTitle={purchaseCompanion.productTitle}
-          clanId={purchaseCompanion.clanId}
-          onClose={() => setPurchaseCompanionDismissed(true)}
+          productId={settledPurchaseCompanion.productId}
+          productTitle={settledPurchaseCompanion.productTitle}
+          clanId={settledPurchaseCompanion.clanId}
+          onClose={() => {
+            setPurchaseCompanionDismissed(true);
+            try {
+              window.sessionStorage.setItem(
+                `gsn:post-purchase-companion:${settledPurchaseCompanion.productId}:${settledPurchaseCompanion.clanId}`,
+                "shown"
+              );
+            } catch {
+            }
+          }}
         />
       ) : null}
 

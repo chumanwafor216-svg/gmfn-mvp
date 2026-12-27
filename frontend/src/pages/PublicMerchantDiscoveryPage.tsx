@@ -28,6 +28,13 @@ function errorMessage(error: any): string {
   return String(detail?.message || detail || error?.message || "Public discovery is not available.");
 }
 
+function isNoRecipientError(error: any): boolean {
+  return (
+    Number(error?.status || 0) === 409 &&
+    String(error?.message || "").toLowerCase().includes("no published merchant")
+  );
+}
+
 function safeReturnPath(value: string | null): string {
   const candidate = String(value || "").trim();
   return candidate.startsWith("/") && !candidate.startsWith("//")
@@ -196,6 +203,7 @@ function GuestDemandForm({
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [noRecipient, setNoRecipient] = useState(false);
   const [success, setSuccess] = useState("");
   const [guestAccess, setGuestAccess] = useState<Array<{ enquiry_id: string; guest_access_url: string }>>([]);
 
@@ -204,6 +212,7 @@ function GuestDemandForm({
     setBusy(true);
     setError("");
     setSuccess("");
+    setNoRecipient(false);
     try {
       const result = await createPublicDiscoveryGuestDemand({
         query: initialQuery.trim() || initialCategory.trim(),
@@ -222,7 +231,12 @@ function GuestDemandForm({
       );
       setGuestAccess(result.guest_access || []);
     } catch (caught) {
-      setError(errorMessage(caught));
+      if (isNoRecipientError(caught)) {
+        setNoRecipient(true);
+        setError("No eligible published shop received this request. Nothing was sent.");
+      } else {
+        setError(errorMessage(caught));
+      }
     } finally {
       setBusy(false);
     }
@@ -280,6 +294,11 @@ function GuestDemandForm({
         <textarea value={message} onChange={(event) => setMessage(event.target.value)} rows={3} style={{ ...entryFieldStyle, resize: "vertical" }} />
       </label>
       {error ? <EntryNotice tone="error">{error}</EntryNotice> : null}
+      {noRecipient ? (
+        <div style={{ ...brandHelperText(), margin: 0 }}>
+          Try a wider area and submit again, or use the protected DemandBox continuation below. GSN will not claim a request was sent unless an eligible shop actually receives it.
+        </div>
+      ) : null}
       <StableButton type="submit" kind="primary" fullWidth busy={busy} busyLabel="Sending..." debugId="public-discovery.send-demand">
         Send this demand
       </StableButton>

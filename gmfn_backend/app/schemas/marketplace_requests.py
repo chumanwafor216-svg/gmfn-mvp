@@ -478,6 +478,7 @@ class DemandSupplyMatchOut(BaseModel):
     shop_name: str
     listed_price: Optional[str] = None
     currency: Optional[str] = None
+    availability_status: Optional[str] = None
     reason_codes: list[str] = Field(default_factory=list)
     relationship_kind: str = "exact"
     public_shop_path: Optional[str] = None

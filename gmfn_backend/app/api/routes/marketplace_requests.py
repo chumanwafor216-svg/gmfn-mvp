@@ -798,6 +798,7 @@ def _demand_supply_match_out(db: Session, match: dict) -> DemandSupplyMatchOut:
         shop_name=_safe_text(match.get("shop_name")) or "Marketplace shop",
         listed_price=_safe_text(match.get("listed_price")) or None,
         currency=_safe_text(match.get("currency")) or None,
+        availability_status=_safe_text(match.get("availability_status")) or None,
         reason_codes=[_safe_text(code) for code in match.get("reason_codes", []) if _safe_text(code)],
         relationship_kind=_safe_text(match.get("relationship_kind")) or "exact",
         public_shop_path=_public_shop_path_for_match(db, match),
