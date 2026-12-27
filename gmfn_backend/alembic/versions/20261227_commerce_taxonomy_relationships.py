@@ -99,12 +99,6 @@ def upgrade() -> None:
                 "OWNER TO gsn_taxonomy_owner"
             )
         )
-        bind.execute(
-            sa.text(
-                "ALTER SEQUENCE public.commerce_taxonomy_relationships_id_seq "
-                "OWNER TO gsn_taxonomy_owner"
-            )
-        )
         bind.execute(sa.text("RESET ROLE"))
         role = _runtime_role()
         bind.execute(sa.text("SET LOCAL ROLE gsn_taxonomy_owner"))
