@@ -1,3 +1,11 @@
+## 2026-12-27 - Shared default storefront visual correction (candidate-only)
+
+- Continued exact candidate `d8bfef26ce6bad1a06c81f19147535a301324b67` in isolated worktree `codex/shared-bright-shop-hero-20261226`; the original mixed workspace remains untouched.
+- Replaced only the ordinary-shop fallback used by `BrightShopfrontHero` with the new reusable artwork `frontend/public/branding/gsn-shopfront-default-v2.png`: a realistic, front-facing illuminated storefront with a blank neon signboard and unobstructed entrance. The merchant name is rendered dynamically once inside that signboard.
+- Preserved valid uploaded artwork precedence and the exact verified Blessed Satch identity/artwork selection in `shopHeroSelection.ts`. The existing `GsnShopEntranceAnimation` remains available to its other consumers; it is no longer the ordinary public-shop fallback.
+- Focused real API-backed Chromium checks at `390x844` passed for owner and visitor: `C:\tmp\gsn-shop-hero-owner-390-v2.png` and `C:\tmp\gsn-shop-hero-visitor-390-v2.png`. Both show the same merchant name once, compact GSN ID/Connect, and the realistic entrance. Owner menu exposes `Edit Shop`; visitor does not.
+- One frontend build passed (`412 modules transformed`, Vite exit 0) and repository engineering preflight passed. No backend, migration, payment, commercial switch, deployment or main promotion occurred.
+
 ## 2026-12-27 - Public DemandBox retry and settled companion correction (candidate-only)
 
 - The two reported public DemandBox `500` responses were not handler failures. The browser was using the Vite proxy/API origin `127.0.0.1:8012`, while the isolated API was running on `127.0.0.1:8015`; `C:\tmp\sd3436-followup-vite.err.log` records `connect ECONNREFUSED 127.0.0.1:8012` for `/marketplace/public-discovery/demands`. The request therefore never reached the intended handler, and no product defect is inferred from those responses.
