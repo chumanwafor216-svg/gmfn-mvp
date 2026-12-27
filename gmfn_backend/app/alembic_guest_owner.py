@@ -275,6 +275,49 @@ def prepare_guest_messages() -> None:
         engine.dispose()
 
 
+def prepare_public_discovery_retry_protection() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(connection, owner_role)
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.marketplace_public_discovery_enquiries "
+                    "ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(160)"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS "
+                    "uq_marketplace_public_discovery_enquiry_idempotency_v1 "
+                    "ON public.marketplace_public_discovery_enquiries (idempotency_key)"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
+def drop_public_discovery_retry_protection() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(connection, owner_role)
+            connection.execute(
+                sa.text(
+                    "DROP INDEX IF EXISTS "
+                    "public.uq_marketplace_public_discovery_enquiry_idempotency_v1"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.marketplace_public_discovery_enquiries "
+                    "DROP COLUMN IF EXISTS idempotency_key"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
 def prepare_guest_notifications() -> None:
     engine, owner_role = _owner_engine()
     try:

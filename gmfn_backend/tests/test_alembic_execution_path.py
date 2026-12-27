@@ -267,6 +267,9 @@ class _FakeResult:
     def one(self):
         return self._row
 
+    def one_or_none(self):
+        return self._row
+
     def scalar_one(self):
         return self._scalar
 
@@ -317,6 +320,8 @@ class _FakeConnection:
             )
         if "has_table_privilege" in sql:
             return _FakeResult(scalar=True)
+        if "pg_get_userbyid(c.relowner)" in sql:
+            return _FakeResult(row={"table_owner": "gsn_runtime"})
         if "FROM public.alembic_version" in sql:
             return _FakeResult(values=[self.current_revision])
         if "SELECT current_user" in sql:
@@ -359,6 +364,7 @@ class _FakeScriptDirectory:
 
 def test_required_preflight_checks_identity_grants_and_pending_revision(monkeypatch):
     monkeypatch.setenv("GSN_MIGRATION_REQUIRED", "1")
+    monkeypatch.setenv("GSN_APPLICATION_DATABASE_ROLE", "gsn_runtime")
     connection = _FakeConnection()
 
     result = verify_migration_preflight(connection, _FakeScriptDirectory())

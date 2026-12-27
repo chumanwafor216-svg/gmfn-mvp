@@ -35,6 +35,8 @@ from app.alembic_guest_owner import (
     prepare_existing_enquiry,
     prepare_guest_messages,
     prepare_guest_notifications,
+    prepare_public_discovery_retry_protection,
+    drop_public_discovery_retry_protection,
     prepare_product_media_lineage,
     prepare_vault_logical_container,
     prepare_vault_welcome_message,
@@ -67,6 +69,7 @@ OWNER_MEDIATED_GUEST_REVISIONS = frozenset(
     {
         "20261214_public_guest_continuity",
         "20261214_public_guest_notifications",
+        "20261227_public_discovery_retry_protection",
     }
 )
 OWNER_MEDIATED_SHOP_REVISIONS = frozenset(
@@ -243,6 +246,16 @@ def _run_migration_preflight(
             prepare_existing_enquiry()
             prepare_guest_messages()
             prepare_guest_notifications()
+        if (
+            not is_downgrade
+            and "20261227_public_discovery_retry_protection" in pending_revisions
+        ):
+            prepare_public_discovery_retry_protection()
+        if (
+            is_downgrade
+            and "20261227_public_discovery_retry_protection" in downgrade_revisions
+        ):
+            drop_public_discovery_retry_protection()
         if pending_revisions & OWNER_MEDIATED_SHOP_REVISIONS:
             prepare_product_media_lineage()
         if "20261215_shop_vault_voice_introductions" in pending_revisions:

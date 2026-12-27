@@ -3,6 +3,8 @@
 from alembic import op
 import sqlalchemy as sa
 
+from app.alembic_execution import migration_preflight_enabled
+
 
 revision = "20261227_public_discovery_retry_protection"
 down_revision = "20261227_commerce_taxonomy_relationships"
@@ -26,6 +28,8 @@ def _has_index(bind, table_name: str, index_name: str) -> bool:
 
 def upgrade() -> None:
     bind = op.get_bind()
+    if bind.dialect.name == "postgresql" and migration_preflight_enabled():
+        return
     if not _has_column(bind, "marketplace_public_discovery_enquiries", "idempotency_key"):
         op.add_column(
             "marketplace_public_discovery_enquiries",
@@ -46,6 +50,8 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     bind = op.get_bind()
+    if bind.dialect.name == "postgresql" and migration_preflight_enabled():
+        return
     if _has_index(
         bind,
         "marketplace_public_discovery_enquiries",
