@@ -11,8 +11,8 @@ from app.db.database import engine
 
 
 PREVIOUS_REVISION = "20261030_market_dir_scale"
-HEAD_REVISION = "20261212_message_response_reactions"
 CURRENT_HEAD_REVISION = "20261227_commerce_taxonomy_relationships"
+HEAD_REVISION = "20261212_message_response_reactions"
 
 
 EXPECTED_TABLES = {
@@ -129,7 +129,7 @@ def test_downgrade_refuses_to_destroy_taxonomy_data(tmp_path) -> None:
     isolated_engine = create_engine(f"sqlite:///{database_path.as_posix()}")
     try:
         with isolated_engine.begin() as conn:
-            _upgrade(conn, HEAD_REVISION)
+            _upgrade(conn, CURRENT_HEAD_REVISION)
             conn.execute(
                 text(
                     """

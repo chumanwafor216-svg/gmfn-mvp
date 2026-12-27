@@ -25,6 +25,12 @@ def upgrade() -> None:
     bind = op.get_bind()
     postgres = bind.dialect.name == "postgresql"
     if postgres:
+        bind.execute(
+            sa.text(
+                "GRANT REFERENCES ON TABLE public.users "
+                "TO gsn_taxonomy_owner"
+            )
+        )
         bind.execute(sa.text("SET LOCAL ROLE gsn_taxonomy_owner"))
     op.create_table(
         "commerce_taxonomy_relationships",
@@ -114,6 +120,30 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    bind = op.get_bind()
+    taxonomy_tables = (
+        "commerce_taxonomy_releases",
+        "commerce_taxonomy_concepts",
+        "commerce_taxonomy_proposals",
+        "marketplace_shop_capabilities",
+        "marketplace_product_capabilities",
+        "commerce_taxonomy_relationships",
+    )
+    populated = []
+    inspector = sa.inspect(bind)
+    for table_name in taxonomy_tables:
+        if inspector.has_table(table_name):
+            count = bind.execute(
+                sa.text(f'SELECT COUNT(*) FROM "{table_name}"')
+            ).scalar() or 0
+            if int(count) > 0:
+                populated.append(table_name)
+    if populated:
+        raise RuntimeError(
+            "Unsafe commerce taxonomy rollback refused because additive tables contain data: "
+            + ", ".join(populated)
+        )
+
     op.drop_index(
         "ix_commerce_taxonomy_relationship_source_kind_v1",
         table_name="commerce_taxonomy_relationships",
