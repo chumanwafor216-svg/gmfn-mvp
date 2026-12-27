@@ -24,12 +24,33 @@
   inset: 0;
 }
 
+.bright-shopfront-brand-mark {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  filter: drop-shadow(0 0 5px rgba(255, 58, 218, 0.65));
+}
+
+.bright-shopfront-brand-mark--gsn {
+  top: 13%;
+  left: 3.5%;
+  width: 16%;
+  height: 25%;
+}
+
+.bright-shopfront-brand-mark--bag {
+  top: 12%;
+  right: 3.5%;
+  width: 15%;
+  height: 27%;
+}
+
 .bright-shopfront-nameplate {
   position: absolute;
   z-index: 4;
   top: 14%;
-  left: 12%;
-  right: 12%;
+  left: 20%;
+  right: 20%;
   min-height: 24%;
   display: grid;
   place-items: center;
@@ -55,8 +76,8 @@
 
 .bright-shopfront--compact .bright-shopfront-nameplate {
   top: 14%;
-  left: 12%;
-  right: 12%;
+  left: 20%;
+  right: 20%;
   min-height: 24%;
   padding: 5px 7px;
 }
@@ -64,6 +85,43 @@
 .bright-shopfront--compact .bright-shopfront-nameplate > strong {
   font-size: clamp(13px, 4.7vw, 26px);
 }
+
+@keyframes public-shop-like-blossom {
+  0% { transform: translate(0, 0) scale(0.35); opacity: 0; }
+  22% { opacity: 1; }
+  100% { transform: translate(var(--blossom-x), var(--blossom-y)) scale(1); opacity: 0; }
+}
+
+.public-shop-like-heart {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.public-shop-like-blossom {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  z-index: 3;
+  width: 1em;
+  height: 1em;
+  color: #ff4f8b;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.public-shop-like-blossom > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  animation: public-shop-like-blossom 700ms cubic-bezier(.2,.7,.2,1) both;
+}
+
+.public-shop-like-blossom > span:nth-child(1) { --blossom-x: -18px; --blossom-y: -20px; }
+.public-shop-like-blossom > span:nth-child(2) { --blossom-x: 18px; --blossom-y: -18px; animation-delay: 35ms; }
+.public-shop-like-blossom > span:nth-child(3) { --blossom-x: -24px; --blossom-y: 4px; animation-delay: 70ms; }
+.public-shop-like-blossom > span:nth-child(4) { --blossom-x: 24px; --blossom-y: 6px; animation-delay: 105ms; }
+.public-shop-like-blossom > span:nth-child(5) { --blossom-x: 0; --blossom-y: -27px; animation-delay: 140ms; }
 
 .public-shop-photo-caption {
   position: absolute;

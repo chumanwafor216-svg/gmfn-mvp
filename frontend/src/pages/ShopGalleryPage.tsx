@@ -1015,6 +1015,19 @@ function isInteractiveCardTarget(target: EventTarget | null): boolean {
   );
 }
 
+function HeartBlossom({ active }: { active: boolean }) {
+  if (!active) return null;
+  return (
+    <span className="public-shop-like-blossom" aria-hidden="true">
+      <span>♥</span>
+      <span>♥</span>
+      <span>♥</span>
+      <span>♥</span>
+      <span>♥</span>
+    </span>
+  );
+}
+
 // Retained briefly as a rollback comparison for the public shop visual pass.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 function _ShopSignboardVisual({ compact = false }: { compact?: boolean }) {
@@ -2330,6 +2343,8 @@ export default function ShopGalleryPage() {
   const [savingProductId, setSavingProductId] = useState<number | null>(null);
   const [likedProductIds, setLikedProductIds] = useState<Record<string, boolean>>({});
   const [likingProductId, setLikingProductId] = useState<number | null>(null);
+  const [heartBlossomTarget, setHeartBlossomTarget] = useState<string | null>(null);
+  const heartBlossomTimeoutRef = useRef<number | null>(null);
   const [savedSpotlightCampaignIds, setSavedSpotlightCampaignIds] = useState<
     Record<string, boolean>
   >({});
@@ -2342,6 +2357,25 @@ export default function ShopGalleryPage() {
   const [likingSpotlightCampaignId, setLikingSpotlightCampaignId] = useState<
     number | null
   >(null);
+
+  const triggerHeartBlossom = useCallback((target: string) => {
+    if (heartBlossomTimeoutRef.current !== null) {
+      window.clearTimeout(heartBlossomTimeoutRef.current);
+    }
+    setHeartBlossomTarget(target);
+    heartBlossomTimeoutRef.current = window.setTimeout(() => {
+      heartBlossomTimeoutRef.current = null;
+      setHeartBlossomTarget(null);
+    }, 850);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (heartBlossomTimeoutRef.current !== null) {
+        window.clearTimeout(heartBlossomTimeoutRef.current);
+      }
+    };
+  }, []);
   const [spotlightImmersiveOpen, setSpotlightImmersiveOpen] = useState(false);
   const [shopDiaryEntries, setShopDiaryEntries] = useState<ShopDiaryEntryRecord[]>([]);
   const [publicVaultPreview, setPublicVaultPreview] = useState<PublicVaultPreview | null>(null);
@@ -6887,6 +6921,7 @@ export default function ShopGalleryPage() {
         : await likeMarketplaceProduct(productId);
       const liked = typeof result?.liked === "boolean" ? result.liked : !wasLiked;
       setLikedProductIds((current) => ({ ...current, [key]: liked }));
+      if (liked && !wasLiked) triggerHeartBlossom(`product:${key}`);
     } catch {
       setNotice({
         tone: "error",
@@ -7664,11 +7699,17 @@ export default function ShopGalleryPage() {
           ...current,
           [String(productId)]: liked,
         }));
+        if (liked && !spotlightProductLiked) {
+          triggerHeartBlossom(`product:${String(productId)}`);
+        }
       } else {
         setLikedSpotlightCampaignIds((current) => ({
           ...current,
           [String(campaignId)]: liked,
         }));
+        if (liked && !spotlightProductLiked) {
+          triggerHeartBlossom(`spotlight:${String(campaignId)}`);
+        }
       }
       setNotice({
         tone: "success",
@@ -11221,8 +11262,18 @@ export default function ShopGalleryPage() {
                                     : "linear-gradient(180deg, #FFFFFF 0%, #FFF0F4 100%)"
                                 )}
                               >
-                                <span aria-hidden="true" style={{ color: "#BE123C" }}>
+                                <span
+                                  className="public-shop-like-heart"
+                                  aria-hidden="true"
+                                  style={{ color: "#BE123C" }}
+                                >
                                   {spotlightProductLiked ? "\u2665" : "\u2661"}
+                                  <HeartBlossom
+                                    active={heartBlossomTarget ===
+                                      (spotlightProductPreferenceAvailable
+                                        ? `product:${String(spotlightSourceProductId)}`
+                                        : `spotlight:${String(spotlightCampaignId)}`)}
+                                  />
                                 </span>
                               </SecondaryButton>
                               {spotlightProductLinked ? (
@@ -12585,9 +12636,14 @@ export default function ShopGalleryPage() {
                                 background: "rgba(6,24,39,0.48)",
                                 border: "1px solid rgba(255,255,255,0.62)",
                                 backdropFilter: "blur(5px)",
+                                position: "relative",
+                                overflow: "visible",
                               }}
                             >
                               {isProductLiked ? "♥" : "♡"}
+                              <HeartBlossom
+                                active={heartBlossomTarget === `product:${String(product.id)}`}
+                              />
                             </SecondaryButton>
                           ) : null}
                           {(showProductMediaShareAction || showBlockPlacementAction) ? (
