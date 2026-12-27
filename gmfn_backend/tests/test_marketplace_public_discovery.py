@@ -1026,6 +1026,97 @@ def test_guest_demand_retry_does_not_reissue_link_after_claim(
     ).status_code == 410
 
 
+def test_guest_demand_retry_does_not_reissue_expired_or_revoked_link(
+    client,
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    monkeypatch.setenv("GMFN_SECRET_KEY", "public-demand-closed-retry-secret")
+    _seed_discovery_case()
+
+    def submit(client_request_id: str) -> tuple[str, str]:
+        response = client.post(
+            "/marketplace/public-discovery/demands",
+            json={
+                "query": "beans",
+                "category": "phone",
+                "buyer_name": "Ada Buyer",
+                "buyer_contact": "+447900000000",
+                "quantity": "2 bags",
+                "buyer_area": "Scotland",
+                "message": "Please confirm whether this can be sourced.",
+                "client_request_id": client_request_id,
+            },
+        )
+        assert response.status_code == 201, response.text
+        payload = response.json()
+        token = unquote(payload["guest_access"][0]["guest_access_url"].split("#token=", 1)[1])
+        return payload["enquiry_ids"][0], token
+
+    expired_id, expired_token = submit("public-demand-expired-retry-1")
+    with SessionLocal() as db:
+        enquiry = db.query(MarketplacePublicDiscoveryEnquiry).filter_by(public_id=expired_id).one()
+        enquiry.guest_token_expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        db.commit()
+    expired_replay = client.post(
+        "/marketplace/public-discovery/demands",
+        json={
+            "query": "beans",
+            "category": "phone",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "2 bags",
+            "buyer_area": "Scotland",
+            "message": "Please confirm whether this can be sourced.",
+            "client_request_id": "public-demand-expired-retry-1",
+        },
+    )
+    assert expired_replay.status_code == 200, expired_replay.text
+    assert expired_replay.json()["status"] == "closed"
+    assert expired_replay.json()["guest_access"] == []
+    assert expired_replay.json()["closed_count"] == 1
+    assert client.get(
+        f"/marketplace/public-discovery/guest/{expired_id}",
+        headers={"X-GSN-Guest-Token": expired_token},
+    ).status_code == 410
+
+    revoked_id, revoked_token = submit("public-demand-revoked-retry-1")
+    with SessionLocal() as db:
+        enquiry = db.query(MarketplacePublicDiscoveryEnquiry).filter_by(public_id=revoked_id).one()
+        enquiry.guest_token_revoked_at = datetime.now(timezone.utc)
+        db.commit()
+    revoked_replay = client.post(
+        "/marketplace/public-discovery/demands",
+        json={
+            "query": "beans",
+            "category": "phone",
+            "buyer_name": "Ada Buyer",
+            "buyer_contact": "+447900000000",
+            "quantity": "2 bags",
+            "buyer_area": "Scotland",
+            "message": "Please confirm whether this can be sourced.",
+            "client_request_id": "public-demand-revoked-retry-1",
+        },
+    )
+    assert revoked_replay.status_code == 200, revoked_replay.text
+    assert revoked_replay.json()["status"] == "closed"
+    assert revoked_replay.json()["guest_access"] == []
+    assert revoked_replay.json()["closed_count"] == 1
+    assert client.get(
+        f"/marketplace/public-discovery/guest/{revoked_id}",
+        headers={"X-GSN-Guest-Token": revoked_token},
+    ).status_code == 410
+    with SessionLocal() as db:
+        assert db.query(MarketplacePublicDiscoveryEnquiry).count() == 2
+        assert (
+            db.query(Notification)
+            .filter(Notification.kind == "public_discovery_guest_enquiry")
+            .count()
+            == 2
+        )
+
+
 def test_guest_demand_rejects_unrelated_same_locality_seller(
     client,
     monkeypatch,

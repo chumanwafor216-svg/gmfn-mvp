@@ -196,12 +196,22 @@ def _public_demand_response(
     ordered = sorted(enquiries, key=lambda item: (int(item.id or 0), item.public_id))
     guest_access = []
     claimed_count = 0
+    closed_count = 0
+    now_value = datetime.now(timezone.utc)
     for enquiry in ordered:
         retry_key = str(enquiry.idempotency_key or "")
         if not retry_key.startswith(f"{retry_key_prefix}:"):
             raise RuntimeError("Public demand retry key is inconsistent with its enquiry.")
         if enquiry.claimed_user_id is not None or enquiry.conversation_request_id is not None:
             claimed_count += 1
+            continue
+        expires_at = enquiry.guest_token_expires_at
+        if expires_at is not None and expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
+        if enquiry.guest_token_revoked_at is not None or (
+            expires_at is not None and expires_at <= now_value
+        ):
+            closed_count += 1
             continue
         token = issue_idempotent_guest_access(enquiry, retry_key=retry_key)
         guest_access.append(
@@ -214,10 +224,17 @@ def _public_demand_response(
     if db is not None:
         db.commit()
     return {
-        "status": "claimed" if claimed_count and not guest_access else "new",
+        "status": (
+            "claimed"
+            if claimed_count and not guest_access and not closed_count
+            else "closed"
+            if closed_count and not guest_access
+            else "new"
+        ),
         "enquiry_ids": [enquiry.public_id for enquiry in ordered],
         "recipient_count": len(ordered),
         "claimed_count": claimed_count,
+        "closed_count": closed_count,
         "recipient_shops": [enquiry.shop_name_snapshot for enquiry in ordered],
         "query": query,
         "buyer_area": buyer_area,

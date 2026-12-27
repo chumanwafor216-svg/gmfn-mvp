@@ -84,9 +84,15 @@ def issue_idempotent_guest_access(
         hmac.new(secret.encode("utf-8"), message, hashlib.sha256).digest()
     ).decode("ascii").rstrip("=")
     now_value = now or _now()
+    if enquiry.guest_token_revoked_at is not None:
+        raise RuntimeError("A revoked guest enquiry cannot receive another guest link.")
+    if (
+        enquiry.guest_token_expires_at is not None
+        and (_aware(enquiry.guest_token_expires_at) or now_value) <= now_value
+    ):
+        raise RuntimeError("An expired guest enquiry cannot receive another guest link.")
     if (
         enquiry.guest_token_digest == token_digest(raw_token)
-        and enquiry.guest_token_revoked_at is None
         and enquiry.guest_token_expires_at is not None
         and _aware(enquiry.guest_token_expires_at) > now_value
     ):
