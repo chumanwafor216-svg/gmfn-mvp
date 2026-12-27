@@ -28,6 +28,12 @@ function BrightShopfrontBrandMarks() {
         <text x="39" y="39" textAnchor="middle" fill="#fff8df" stroke="#133b72" strokeWidth="1.4" fontSize="16" fontWeight="900" fontFamily="Arial, sans-serif">
           GSN
         </text>
+        <text x="39" y="54" textAnchor="middle" fill="#fff8df" stroke="#133b72" strokeWidth="0.7" fontSize="9" fontWeight="800" fontFamily="Arial, sans-serif">
+          Global Support
+        </text>
+        <text x="39" y="66" textAnchor="middle" fill="#fff8df" stroke="#133b72" strokeWidth="0.7" fontSize="9" fontWeight="800" fontFamily="Arial, sans-serif">
+          Network
+        </text>
         <path d="M16 66c15-8 31-8 46 0" fill="none" stroke="#ffd85b" strokeWidth="3" />
       </svg>
       <svg

@@ -3,7 +3,7 @@ import PageTopNav from "../components/PageTopNav";
 import GSNBrandMark from "../components/GSNBrandMark";
 import SocialTagShareButton from "../components/SocialTagShareButton";
 import SocialPublicationControls, { type SocialPublicationSource } from "../components/SocialPublicationControls";
-import GsnShopEntranceAnimation from "../components/shop/GsnShopEntranceAnimation";
+import BrightShopfrontHero from "../components/shop/BrightShopfrontHero";
 import {
   PrimaryButton,
   SecondaryButton,
@@ -3586,7 +3586,24 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                     "linear-gradient(180deg, #11263B 0%, #193A58 100%)",
                 }}
               >
-                <GsnShopEntranceAnimation compact fit="cover" />
+                {safeStr(shopPreviewUrl) ? (
+                  <img
+                    src={shopPreviewUrl}
+                    alt="Current shop picture preview"
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      display: "block",
+                      objectFit: "cover",
+                      objectPosition: "center",
+                    }}
+                  />
+                ) : (
+                  <BrightShopfrontHero
+                    compact
+                    shopName={firstTruthy(shopName, shop?.name, "My Shop")}
+                  />
+                )}
 
                 <div
                   style={{
@@ -3601,9 +3618,6 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                     color: "#FFFFFF",
                   }}
                 >
-                  <div style={{ fontSize: 24, fontWeight: 900, lineHeight: 1.15 }}>
-                    {firstTruthy(shopName, shop?.name, "My Shop")}
-                  </div>
                   <div style={{ marginTop: 6, fontSize: 13, opacity: 0.95 }}>
                     {firstTruthy(shop?.marketplace_name, shop?.community_name, "Selected community")}
                   </div>

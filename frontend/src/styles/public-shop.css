@@ -32,10 +32,10 @@
 }
 
 .bright-shopfront-brand-mark--gsn {
-  top: 13%;
-  left: 3.5%;
-  width: 16%;
-  height: 25%;
+  top: 7%;
+  left: 1.5%;
+  width: 21%;
+  height: 36%;
 }
 
 .bright-shopfront-brand-mark--bag {
@@ -87,9 +87,10 @@
 }
 
 @keyframes public-shop-like-blossom {
-  0% { transform: translate(0, 0) scale(0.35); opacity: 0; }
-  22% { opacity: 1; }
-  100% { transform: translate(var(--blossom-x), var(--blossom-y)) scale(1); opacity: 0; }
+  0% { transform: translate(-50%, -50%) scale(0.35); opacity: 0; }
+  28% { transform: translate(-50%, -50%) scale(1.24); opacity: 1; }
+  68% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.14); opacity: 0; }
 }
 
 .public-shop-like-heart {
@@ -101,27 +102,19 @@
 
 .public-shop-like-blossom {
   position: absolute;
-  inset: 50% auto auto 50%;
-  z-index: 3;
-  width: 1em;
-  height: 1em;
+  left: 50%;
+  top: 50%;
+  z-index: 8;
   color: #ff4f8b;
-  font-size: 12px;
+  font-size: clamp(64px, 18vw, 116px);
+  line-height: 1;
+  text-shadow: 0 0 8px rgba(255,255,255,0.92), 0 0 20px rgba(255,79,139,0.9), 0 0 42px rgba(255,32,105,0.72);
   pointer-events: none;
 }
 
-.public-shop-like-blossom > span {
-  position: absolute;
-  left: 0;
-  top: 0;
-  animation: public-shop-like-blossom 700ms cubic-bezier(.2,.7,.2,1) both;
+.public-shop-like-blossom {
+  animation: public-shop-like-blossom 850ms cubic-bezier(.2,.7,.2,1) both;
 }
-
-.public-shop-like-blossom > span:nth-child(1) { --blossom-x: -18px; --blossom-y: -20px; }
-.public-shop-like-blossom > span:nth-child(2) { --blossom-x: 18px; --blossom-y: -18px; animation-delay: 35ms; }
-.public-shop-like-blossom > span:nth-child(3) { --blossom-x: -24px; --blossom-y: 4px; animation-delay: 70ms; }
-.public-shop-like-blossom > span:nth-child(4) { --blossom-x: 24px; --blossom-y: 6px; animation-delay: 105ms; }
-.public-shop-like-blossom > span:nth-child(5) { --blossom-x: 0; --blossom-y: -27px; animation-delay: 140ms; }
 
 .public-shop-photo-caption {
   position: absolute;

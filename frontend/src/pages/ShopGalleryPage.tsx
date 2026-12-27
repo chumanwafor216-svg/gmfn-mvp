@@ -1017,15 +1017,7 @@ function isInteractiveCardTarget(target: EventTarget | null): boolean {
 
 function HeartBlossom({ active }: { active: boolean }) {
   if (!active) return null;
-  return (
-    <span className="public-shop-like-blossom" aria-hidden="true">
-      <span>♥</span>
-      <span>♥</span>
-      <span>♥</span>
-      <span>♥</span>
-      <span>♥</span>
-    </span>
-  );
+  return <span className="public-shop-like-blossom" aria-hidden="true">{"\u2665"}</span>;
 }
 
 // Retained briefly as a rollback comparison for the public shop visual pass.
@@ -10925,6 +10917,12 @@ export default function ShopGalleryPage() {
                       objectPosition: "center",
                     }}
                   />
+                  <HeartBlossom
+                    active={heartBlossomTarget ===
+                      (spotlightProductPreferenceAvailable
+                        ? `product:${String(spotlightSourceProductId)}`
+                        : `spotlight:${String(spotlightCampaignId)}`)}
+                  />
                   {spotlightPreloadItem &&
                   spotlightPreloadMediaKey &&
                   (spotlightPreloadIsHandoff ||
@@ -11268,12 +11266,6 @@ export default function ShopGalleryPage() {
                                   style={{ color: "#BE123C" }}
                                 >
                                   {spotlightProductLiked ? "\u2665" : "\u2661"}
-                                  <HeartBlossom
-                                    active={heartBlossomTarget ===
-                                      (spotlightProductPreferenceAvailable
-                                        ? `product:${String(spotlightSourceProductId)}`
-                                        : `spotlight:${String(spotlightCampaignId)}`)}
-                                  />
                                 </span>
                               </SecondaryButton>
                               {spotlightProductLinked ? (
@@ -12641,9 +12633,6 @@ export default function ShopGalleryPage() {
                               }}
                             >
                               {isProductLiked ? "♥" : "♡"}
-                              <HeartBlossom
-                                active={heartBlossomTarget === `product:${String(product.id)}`}
-                              />
                             </SecondaryButton>
                           ) : null}
                           {(showProductMediaShareAction || showBlockPlacementAction) ? (
@@ -12689,6 +12678,9 @@ export default function ShopGalleryPage() {
                           ) : null}
                         </div>
                       ) : null}
+                      <HeartBlossom
+                        active={heartBlossomTarget === `product:${String(product.id)}`}
+                      />
                       {isProductOpen && productVideoUrl ? (
                         <SecondaryButton
                           onClick={(event) => {
