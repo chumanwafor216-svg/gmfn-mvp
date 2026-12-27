@@ -14,14 +14,21 @@ from app.db.models import (
     ClanMembership,
     CommerceTaxonomyConcept,
     CommerceTaxonomyRelease,
+    FeatureEntitlement,
+    MarketplaceBroadcast,
     MarketplaceProductCapability,
     MarketplaceRequest,
     MarketplaceProduct,
     MarketplacePublicDiscoveryPublication,
     MarketplaceShop,
+    SpotlightCampaign,
     User,
     UserSettings,
+    VaultAccessLink,
+    VaultBlock,
+    VaultContainer,
 )
+from app.services.vault_access_service import create_vault_access_link
 
 
 COMMUNITY_CODE = "GSN-LOCAL-ACCEPT"
@@ -73,7 +80,7 @@ def _account_specs() -> list[dict[str, str]]:
             "email": _required("GSN_ACCEPTANCE_BUYER_EMAIL"),
             "password": _required("GSN_ACCEPTANCE_BUYER_PASSWORD"),
             "display_name": "Acceptance Buyer",
-            "gmfn_id": "GSN-ACCEPT-BUYER",
+            "gmfn_id": "GSN-U-ACCEPT-BUYER",
             "phone": "+447700900601",
         },
         {
@@ -81,7 +88,7 @@ def _account_specs() -> list[dict[str, str]]:
             "email": _required("GSN_ACCEPTANCE_SELLER_EMAIL"),
             "password": _required("GSN_ACCEPTANCE_SELLER_PASSWORD"),
             "display_name": "Acceptance Seller",
-            "gmfn_id": "GSN-ACCEPT-SELLER",
+            "gmfn_id": "GSN-U-ACCEPT-SELLER",
             "phone": "+447700900602",
         },
         {
@@ -89,7 +96,7 @@ def _account_specs() -> list[dict[str, str]]:
             "email": _required("GSN_ACCEPTANCE_OBSERVER_EMAIL"),
             "password": _required("GSN_ACCEPTANCE_OBSERVER_PASSWORD"),
             "display_name": "Acceptance Observer",
-            "gmfn_id": "GSN-ACCEPT-OBSERVER",
+            "gmfn_id": "GSN-U-ACCEPT-OBSERVER",
             "phone": "+447700900603",
         },
     ]
@@ -427,6 +434,277 @@ def _ensure_trade_fixture(
         request.expires_at = _now() + timedelta(days=1)
 
 
+def _ensure_surface_fixture(
+    db,
+    *,
+    buyer: User,
+    seller: User,
+    community: Clan,
+) -> dict[str, int | str]:
+    seller_shop = (
+        db.query(MarketplaceShop)
+        .filter(MarketplaceShop.owner_user_id == seller.id)
+        .one()
+    )
+    nails = (
+        db.query(MarketplaceProduct)
+        .filter(MarketplaceProduct.shop_id == seller_shop.id)
+        .filter(MarketplaceProduct.name == "Steel nails")
+        .one()
+    )
+    now = _now()
+
+    campaign = (
+        db.query(SpotlightCampaign)
+        .filter(SpotlightCampaign.owner_user_id == seller.id)
+        .filter(SpotlightCampaign.source_kind == "direct_broadcast")
+        .order_by(SpotlightCampaign.id.desc())
+        .first()
+    )
+    if campaign is None:
+        campaign = SpotlightCampaign(
+            owner_user_id=seller.id,
+            shop_id=seller_shop.id,
+            origin_clan_id=community.id,
+            source_product_id=nails.id,
+            content_kind="product",
+            content_fingerprint="local-acceptance-spotlight-nails-v1",
+            status="active",
+            serving_status="serving",
+            source_kind="direct_broadcast",
+            commercial_mode="free",
+            distribution_scope="direct_communities",
+            opportunity_intent="offer",
+            opportunity_category="product",
+            opportunity_geo_scope="community",
+            opportunity_availability="available",
+            activated_at=now,
+            expires_at=now + timedelta(days=2),
+        )
+        db.add(campaign)
+        db.flush()
+    else:
+        campaign.shop_id = seller_shop.id
+        campaign.origin_clan_id = community.id
+        campaign.source_product_id = nails.id
+        campaign.status = "active"
+        campaign.serving_status = "serving"
+        campaign.commercial_mode = "free"
+        campaign.distribution_scope = "direct_communities"
+        campaign.expires_at = now + timedelta(days=2)
+
+    broadcast = (
+        db.query(MarketplaceBroadcast)
+        .filter(MarketplaceBroadcast.spotlight_campaign_id == campaign.id)
+        .filter(MarketplaceBroadcast.clan_id == community.id)
+        .order_by(MarketplaceBroadcast.id.desc())
+        .first()
+    )
+    if broadcast is None:
+        db.add(
+            MarketplaceBroadcast(
+                publication_key="local-acceptance-spotlight-nails-v1",
+                spotlight_campaign_id=campaign.id,
+                serving_status="serving",
+                content_version=1,
+                clan_id=community.id,
+                author_user_id=seller.id,
+                shop_id=seller_shop.id,
+                message="Steel nails available from the acceptance shop.",
+                image_url="https://placehold.co/640x360/png?text=Steel+nails",
+                priority_mode="free",
+                visibility_scope="direct_communities",
+                expires_at=campaign.expires_at,
+                authorized_expires_at=campaign.expires_at,
+                serving_status_changed_at=now,
+                created_at=now,
+            )
+        )
+    else:
+        broadcast.serving_status = "serving"
+        broadcast.visibility_scope = "direct_communities"
+        broadcast.expires_at = campaign.expires_at
+        broadcast.authorized_expires_at = campaign.expires_at
+        broadcast.message = "Steel nails available from the acceptance shop."
+        broadcast.image_url = "https://placehold.co/640x360/png?text=Steel+nails"
+
+    direct = (
+        db.query(MarketplaceRequest)
+        .filter(MarketplaceRequest.user_id == buyer.id)
+        .filter(MarketplaceRequest.client_request_id == "local-acceptance-direct-nails-v1")
+        .one_or_none()
+    )
+    if direct is None:
+        direct = MarketplaceRequest(
+            clan_id=community.id,
+            user_id=buyer.id,
+            direct_recipient_user_id=seller.id,
+            client_request_id="local-acceptance-direct-nails-v1",
+            conversation_kind="general_chat",
+            direct_status="accepted",
+            title="Direct supply conversation",
+            description="Synthetic participant-bound Direct context for matching acceptance.",
+            visibility_scope="community_visible",
+            status="open",
+            created_at=now,
+        )
+        db.add(direct)
+    else:
+        direct.clan_id = community.id
+        direct.direct_recipient_user_id = seller.id
+        direct.conversation_kind = "general_chat"
+        direct.direct_status = "accepted"
+        direct.status = "open"
+        direct.title = "Direct supply conversation"
+
+    vault_product = (
+        db.query(MarketplaceProduct)
+        .filter(MarketplaceProduct.shop_id == seller_shop.id)
+        .filter(MarketplaceProduct.name == "Vault steel nails")
+        .one_or_none()
+    )
+    if vault_product is None:
+        vault_product = MarketplaceProduct(
+            clan_id=community.id,
+            shop_id=seller_shop.id,
+            seller_user_id=seller.id,
+            name="Vault steel nails",
+            description="Authorised private Vault offer for isolated acceptance only.",
+            price="1800",
+            currency="NGN",
+            visibility_mode="vault_private",
+            is_active=True,
+        )
+        db.add(vault_product)
+        db.flush()
+    else:
+        vault_product.clan_id = community.id
+        vault_product.visibility_mode = "vault_private"
+        vault_product.is_active = True
+
+    release = (
+        db.query(CommerceTaxonomyRelease)
+        .filter(CommerceTaxonomyRelease.version_number == TRADE_RELEASE_VERSION)
+        .filter(CommerceTaxonomyRelease.status == "published")
+        .one()
+    )
+    nails_concept = (
+        db.query(CommerceTaxonomyConcept)
+        .filter(CommerceTaxonomyConcept.public_id == "GSN-TAX-C-NAILS")
+        .one()
+    )
+    capability = (
+        db.query(MarketplaceProductCapability)
+        .filter(MarketplaceProductCapability.product_id == vault_product.id)
+        .filter(MarketplaceProductCapability.concept_id == nails_concept.id)
+        .one_or_none()
+    )
+    if capability is None:
+        db.add(
+            MarketplaceProductCapability(
+                product_id=vault_product.id,
+                concept_id=nails_concept.id,
+                taxonomy_release_id=release.id,
+                mapping_status="owner_selected",
+                mapped_by_user_id=seller.id,
+            )
+        )
+
+    container = (
+        db.query(VaultContainer)
+        .filter(VaultContainer.shop_id == seller_shop.id)
+        .one_or_none()
+    )
+    if container is None:
+        container = VaultContainer(
+            shop_id=seller_shop.id,
+            designed_positions=6,
+            released_pilot_positions=1,
+            state="active",
+        )
+        db.add(container)
+        db.flush()
+    block = (
+        db.query(VaultBlock)
+        .filter(VaultBlock.shop_id == seller_shop.id)
+        .filter(VaultBlock.slot_number == 1)
+        .one_or_none()
+    )
+    if block is None:
+        block = VaultBlock(
+            shop_id=seller_shop.id,
+            container_id=container.id,
+            slot_number=1,
+            state="active",
+            product_id=vault_product.id,
+            activated_at=now,
+            expires_at=now + timedelta(days=2),
+        )
+        db.add(block)
+        db.flush()
+    else:
+        block.container_id = container.id
+        block.state = "active"
+        block.product_id = vault_product.id
+        block.activated_at = now
+        block.expires_at = now + timedelta(days=2)
+
+    entitlement = (
+        db.query(FeatureEntitlement)
+        .filter(FeatureEntitlement.owner_user_id == seller.id)
+        .filter(FeatureEntitlement.shop_id == seller_shop.id)
+        .filter(FeatureEntitlement.feature_code == "vault_slot")
+        .filter(FeatureEntitlement.payment_reference == "LOCAL-ACCEPTANCE-VAULT-SLOT")
+        .one_or_none()
+    )
+    if entitlement is None:
+        db.add(
+            FeatureEntitlement(
+                owner_user_id=seller.id,
+                clan_id=community.id,
+                shop_id=seller_shop.id,
+                feature_code="vault_slot",
+                plan_code="LOCAL_ACCEPTANCE",
+                quantity_total=1,
+                quantity_used=0,
+                status="active",
+                starts_at=now,
+                expires_at=now + timedelta(days=2),
+                payment_reference="LOCAL-ACCEPTANCE-VAULT-SLOT",
+            )
+        )
+    else:
+        entitlement.status = "active"
+        entitlement.starts_at = now
+        entitlement.expires_at = now + timedelta(days=2)
+        entitlement.quantity_used = 0
+
+    db.flush()
+    link = (
+        db.query(VaultAccessLink)
+        .filter(VaultAccessLink.shop_id == seller_shop.id)
+        .filter(VaultAccessLink.product_id == vault_product.id)
+        .filter(VaultAccessLink.status == "active")
+        .order_by(VaultAccessLink.id.desc())
+        .first()
+    )
+    if link is None:
+        link = create_vault_access_link(
+            db,
+            shop_id=seller_shop.id,
+            owner_user_id=seller.id,
+            product_id=vault_product.id,
+            expires_at=now + timedelta(days=2),
+            commit=False,
+        )
+    return {
+        "spotlight_campaign_id": int(campaign.id),
+        "direct_context_id": int(direct.id),
+        "vault_access_token": str(link.token),
+        "vault_product_id": int(vault_product.id),
+    }
+
+
 def main() -> None:
     with SessionLocal() as db:
         _synchronize_identity_sequences(db)
@@ -438,12 +716,19 @@ def main() -> None:
         for user in users.values():
             _ensure_settings(db, user, community.id)
         _ensure_public_shop_fixture(db, users["seller"], community)
+        surface = {}
         if str(os.getenv("GSN_ACCEPTANCE_TRADE_FIXTURE", "")).strip().lower() in {"1", "true", "yes", "on"}:
             _ensure_trade_fixture(
                 db,
                 buyer=users["buyer"],
                 seller=users["seller"],
                 observer=users["observer"],
+                community=community,
+            )
+            surface = _ensure_surface_fixture(
+                db,
+                buyer=users["buyer"],
+                seller=users["seller"],
                 community=community,
             )
         db.commit()
@@ -453,7 +738,8 @@ def main() -> None:
             f"community_id={community.id} "
             f"buyer_id={users['buyer'].id} "
             f"seller_id={users['seller'].id} "
-            f"observer_id={users['observer'].id}"
+            f"observer_id={users['observer'].id} "
+            + " ".join(f"{key}={value}" for key, value in surface.items())
         )
 
 

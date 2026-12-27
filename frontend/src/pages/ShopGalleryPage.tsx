@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import GSNBrandMark from "../components/GSNBrandMark";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import PublicVaultVisitorSurface from "../components/PublicVaultVisitorSurface";
+import SurfaceSupplyMatchesPanel from "../components/SurfaceSupplyMatchesPanel";
 import { AudioWaveSignal } from "../components/AudioWavePlayer";
 import vaultProductionTeachingDemo from "../assets/vault/vault-production-teaching-demo.webp";
 
@@ -10310,6 +10311,12 @@ export default function ShopGalleryPage() {
             gap: isCompact ? 10 : 14,
           }}
         >
+          <SurfaceSupplyMatchesPanel
+            surface="spotlight"
+            clanId={ownerSurfaceCommunityId}
+            contextId={spotlightCampaignId || null}
+            initialQuery="nails"
+          />
           <section
             id={PUBLIC_SHOP_SPOTLIGHT_ANCHOR}
             ref={spotlightRailRef}
@@ -11665,6 +11672,12 @@ export default function ShopGalleryPage() {
               </span>
             </div>
           </div>
+
+          <SurfaceSupplyMatchesPanel
+            surface="shop"
+            clanId={ownerSurfaceCommunityId}
+            initialQuery="nails"
+          />
 
           {!focusedBlockLinkActive ? (
             <div
