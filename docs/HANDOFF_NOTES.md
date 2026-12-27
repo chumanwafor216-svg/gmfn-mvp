@@ -11440,3 +11440,8 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 
 - Exact-SHA CI for `16411b59e24167dc09326202a8105879b18762d1` passed repository preflight, the full backend suite, ASP-01 role-separated PostgreSQL rehearsal, Vault rehearsal, and PostgreSQL concurrency `12/12` with none skipped. The reviewed taxonomy head is `20261227_commerce_taxonomy_relationships`, upgraded from `20261225_pool_disbursement_bank_evidence`.
 - The guest migration remains excluded and unimported; it remains a sibling revision from the same production baseline. No deployment, main update, payment activation, commercial activation, or production database change occurred.
+
+## 2026-12-27 - Production migration baseline corrected from 6fc532ee
+
+- Updated only the deployment/runtime baseline contract and its direct assertions from the independently verified live revision `20261224_marketplace_request_activity_detail` to `20261225_pool_disbursement_bank_evidence`. The target remains `20261227_commerce_taxonomy_relationships`; the strict preflight guard, role-separated ownership path, guest sibling exclusion, and all payment/commercial switches are unchanged.
+- Focused migration tests: `23 passed`; repository engineering preflight and `git diff --check` passed. The required exact-SHA `25→27` separated-role rehearsal remains pending on the pushed candidate; no browser journeys were repeated, and no deployment or production database change occurred.
