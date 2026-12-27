@@ -3790,6 +3790,8 @@ export default function ShopControlPage() {
   const spotlightPublicationAttemptRef = useRef<{
     signature: string;
     idempotencyKey: string;
+    imageUrl?: string;
+    videoUrl?: string;
   } | null>(null);
   const lastAutoScrolledHashRef = useRef("");
   const controlRevealFrameRef = useRef<number | null>(null);
@@ -7452,19 +7454,28 @@ export default function ShopControlPage() {
       let videoUrl = manualVideoUrl;
 
       if (spotlightImageFile) {
-        const uploadRes = await uploadMarketplaceImageFile(
-          spotlightImageFile,
-          targetClanId || null,
-          "spotlight"
-        );
         imageUrl = firstTruthy(
-          uploadRes?.image_url,
-          uploadRes?.url,
-          uploadRes?.file_url,
-          uploadRes?.path,
-          uploadRes?.item?.image_url,
-          uploadRes?.data?.image_url
+          spotlightPublicationAttemptRef.current?.imageUrl,
+          manualImageUrl
         );
+        if (!imageUrl) {
+          const uploadRes = await uploadMarketplaceImageFile(
+            spotlightImageFile,
+            targetClanId || null,
+            "spotlight"
+          );
+          imageUrl = firstTruthy(
+            uploadRes?.image_url,
+            uploadRes?.url,
+            uploadRes?.file_url,
+            uploadRes?.path,
+            uploadRes?.item?.image_url,
+            uploadRes?.data?.image_url
+          );
+          if (imageUrl && spotlightPublicationAttemptRef.current) {
+            spotlightPublicationAttemptRef.current.imageUrl = imageUrl;
+          }
+        }
 
         if (!imageUrl) {
           throw new Error(
@@ -7479,25 +7490,31 @@ export default function ShopControlPage() {
         spotlightVideoFile &&
         (!manualVideoUrl || Boolean(spotlightVideoSound))
       ) {
-        const uploadRes = await uploadMarketplaceVideoFile(
-          spotlightVideoFile,
-          spotlightVideoDurationSeconds != null &&
-            spotlightVideoDurationSeconds <= SPOTLIGHT_PREMIUM_MAX_VIDEO_SECONDS
-            ? spotlightVideoDurationSeconds
-            : null,
-          targetClanId || null,
-          null,
-          spotlightVideoSound,
-          'spotlight'
-        );
-        videoUrl = firstTruthy(
-          uploadRes?.video_url,
-          uploadRes?.url,
-          uploadRes?.file_url,
-          uploadRes?.path,
-          uploadRes?.item?.video_url,
-          uploadRes?.data?.video_url
-        );
+        videoUrl = spotlightPublicationAttemptRef.current?.videoUrl || manualVideoUrl;
+        if (!videoUrl) {
+          const uploadRes = await uploadMarketplaceVideoFile(
+            spotlightVideoFile,
+            spotlightVideoDurationSeconds != null &&
+              spotlightVideoDurationSeconds <= SPOTLIGHT_PREMIUM_MAX_VIDEO_SECONDS
+              ? spotlightVideoDurationSeconds
+              : null,
+            targetClanId || null,
+            null,
+            spotlightVideoSound,
+            'spotlight'
+          );
+          videoUrl = firstTruthy(
+            uploadRes?.video_url,
+            uploadRes?.url,
+            uploadRes?.file_url,
+            uploadRes?.path,
+            uploadRes?.item?.video_url,
+            uploadRes?.data?.video_url
+          );
+          if (videoUrl && spotlightPublicationAttemptRef.current) {
+            spotlightPublicationAttemptRef.current.videoUrl = videoUrl;
+          }
+        }
 
         if (!videoUrl) {
           throw new Error(
