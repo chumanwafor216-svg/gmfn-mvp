@@ -10377,6 +10377,51 @@ export default function ShopGalleryPage() {
               boxShadow: "none",
             }}
           >
+            {spotlightFeedError ? (
+              <div
+                data-spotlight-feed-error="true"
+                role="status"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 10,
+                  padding: isCompact ? "8px 10px" : "10px 14px",
+                  color: "#173A5C",
+                  background: "#FFF8E8",
+                  border: "1px solid rgba(201, 148, 34, 0.36)",
+                  borderRadius: isCompact ? 12 : 16,
+                  fontSize: isCompact ? 11.5 : 13,
+                  fontWeight: 800,
+                  lineHeight: 1.35,
+                }}
+              >
+                <span>{spotlightFeedError}</span>
+                <SecondaryButton
+                  type="button"
+                  onClick={() => {
+                    spotlightNextEmptyUntilRef.current = 0;
+                    spotlightRefreshRetryCountRef.current = 0;
+                    setSpotlightFeedError("");
+                    setSpotlightRefreshRetryTick((current) => current + 1);
+                  }}
+                  minWidth={0}
+                  stableHeight={isCompact ? 36 : 40}
+                  debugId="shop-gallery.spotlight.retry"
+                  data-spotlight-retry="true"
+                  style={{
+                    flex: "0 0 auto",
+                    minHeight: isCompact ? 36 : 40,
+                    padding: "5px 11px",
+                    borderRadius: 999,
+                    color: "#173A5C",
+                    background: "#FFFFFF",
+                  }}
+                >
+                  Retry
+                </SecondaryButton>
+              </div>
+            ) : null}
             <div
               className="public-shop-spotlight-stage"
               style={{
