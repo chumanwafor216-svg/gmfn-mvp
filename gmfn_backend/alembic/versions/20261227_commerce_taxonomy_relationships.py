@@ -25,13 +25,7 @@ def upgrade() -> None:
     bind = op.get_bind()
     postgres = bind.dialect.name == "postgresql"
     if postgres:
-        bind.execute(
-            sa.text(
-                "GRANT REFERENCES ON TABLE public.users "
-                "TO gsn_taxonomy_owner"
-            )
-        )
-        bind.execute(sa.text("SET LOCAL ROLE gsn_taxonomy_owner"))
+        bind.execute(sa.text("RESET ROLE"))
     op.create_table(
         "commerce_taxonomy_relationships",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -99,24 +93,35 @@ def upgrade() -> None:
     )
 
     if postgres:
+        bind.execute(
+            sa.text(
+                "ALTER TABLE public.commerce_taxonomy_relationships "
+                "OWNER TO gsn_taxonomy_owner"
+            )
+        )
+        bind.execute(
+            sa.text(
+                "ALTER SEQUENCE public.commerce_taxonomy_relationships_id_seq "
+                "OWNER TO gsn_taxonomy_owner"
+            )
+        )
         bind.execute(sa.text("RESET ROLE"))
         role = _runtime_role()
-        if role != '"gsn_migrator"':
-            bind.execute(sa.text("SET LOCAL ROLE gsn_taxonomy_owner"))
-            bind.execute(
-                sa.text(
-                    "GRANT SELECT ON TABLE public.commerce_taxonomy_relationships "
-                    f"TO {role}"
-                )
+        bind.execute(sa.text("SET LOCAL ROLE gsn_taxonomy_owner"))
+        bind.execute(
+            sa.text(
+                "GRANT SELECT ON TABLE public.commerce_taxonomy_relationships "
+                f"TO {role}"
             )
-            bind.execute(
-                sa.text(
-                    "GRANT USAGE, SELECT ON SEQUENCE "
-                    "public.commerce_taxonomy_relationships_id_seq "
-                    f"TO {role}"
-                )
+        )
+        bind.execute(
+            sa.text(
+                "GRANT USAGE, SELECT ON SEQUENCE "
+                "public.commerce_taxonomy_relationships_id_seq "
+                f"TO {role}"
             )
-            bind.execute(sa.text("RESET ROLE"))
+        )
+        bind.execute(sa.text("RESET ROLE"))
 
 
 def downgrade() -> None:
