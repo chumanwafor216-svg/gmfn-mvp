@@ -23,6 +23,7 @@ from app.services.commerce_taxonomy_seed_service import (
 
 
 PACKAGE = Path(__file__).resolve().parents[2] / "docs" / "taxonomy" / "GSN_COMMERCE_TAXONOMY_SEED_PROPOSAL_V1.json"
+RELATIONSHIP_PACKAGE = Path(__file__).resolve().parents[2] / "docs" / "taxonomy" / "GSN_COMMERCE_TRADE_RELATIONSHIP_REVIEW_SET_V1.json"
 
 
 def _seed_user() -> None:
@@ -51,6 +52,22 @@ def test_seed_package_is_review_required_and_covers_required_domains():
     }
     domains = {domain for item in package["concepts"] for domain in item["coverage_domains"]}
     assert {"product", "occupation", "service", "teaching_subject", "business_input"}.issubset(domains)
+
+
+def test_trade_relationship_review_set_contains_only_explicit_complements():
+    package = load_seed_package(RELATIONSHIP_PACKAGE)
+    assert package["status"] == "review_required"
+    assert seed_package_counts(package)["relationships"] == 4
+    assert {item["relationship_kind"] for item in package["relationships"]} == {"complement"}
+    assert {
+        (item["source_concept_public_id"], item["target_concept_public_id"])
+        for item in package["relationships"]
+    } == {
+        ("GSN-TAX-C-NAILS", "GSN-TAX-C-HAMMER"),
+        ("GSN-TAX-C-NAILS", "GSN-TAX-C-PLIERS"),
+        ("GSN-TAX-C-EPS-PANELS", "GSN-TAX-C-FRAMING"),
+        ("GSN-TAX-C-EPS-PANELS", "GSN-TAX-C-MESH"),
+    }
 
 
 def test_seed_package_is_idempotent_and_remains_a_draft(monkeypatch):

@@ -13,6 +13,7 @@ from app.api.routes import marketplace_requests
 from app.core.auth import get_current_user
 from app.main import app
 from app.db.database import SessionLocal, engine
+from app.db.models import MarketplaceRequest
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -1759,3 +1760,127 @@ def test_demand_supply_handoff_supports_services_and_products_without_mandatory_
     assert _table_count("protected_trade_records") == 3
     assert _table_count("protected_trade_events") == 6
     assert _table_count("trust_events") == 6
+def test_taxonomy_relationships_keep_exact_supply_first_and_complements_separate():
+    _seed_base()
+    _seed_request(
+        request_id=501,
+        title="Need nails",
+        description="10mm nails",
+        category="nails",
+        area=None,
+    )
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_products (
+                    id, clan_id, shop_id, seller_user_id, title, description,
+                    price, currency, visibility_mode, is_active, created_at
+                ) VALUES
+                    (105, 1, 10, 2, 'Steel nails', '10mm nails', '1000', 'NGN', 'community_visible', 1, CURRENT_TIMESTAMP),
+                    (106, 1, 11, 3, 'Claw hammer', 'Heavy duty hand tool', '7000', 'NGN', 'community_visible', 1, CURRENT_TIMESTAMP),
+                    (107, 1, 11, 3, 'Pliers', 'Grip and cutting tool', '4500', 'NGN', 'community_visible', 1, CURRENT_TIMESTAMP),
+                    (108, 1, 11, 3, 'Unavailable hammer', 'Hammer stock is not available', '6000', 'NGN', 'community_visible', 0, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO commerce_taxonomy_releases (
+                    id, public_id, version_number, status, languages_json,
+                    steward_user_id, backup_steward_name, safety_reviewer_name
+                ) VALUES (1, 'GSN-TAX-R-TRADE-TEST', 1, 'published', '[\"en\",\"en-NG\"]', 1, 'Backup', 'Reviewer')
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO commerce_taxonomy_concepts (id, public_id, created_by_user_id)
+                VALUES
+                    (1, 'GSN-TAX-C-NAILS', 1),
+                    (2, 'GSN-TAX-C-HAMMER', 1),
+                    (3, 'GSN-TAX-C-PLIERS', 1)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO commerce_taxonomy_concept_versions (
+                    id, release_id, concept_id, canonical_label, concept_kind,
+                    sensitivity, lifecycle_status, sort_order, created_by_user_id
+                ) VALUES
+                    (1, 1, 1, 'Nails', 'product', 'standard', 'active', 0, 1),
+                    (2, 1, 2, 'Hammer', 'product', 'standard', 'active', 0, 1),
+                    (3, 1, 3, 'Pliers', 'product', 'standard', 'active', 0, 1)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO commerce_taxonomy_terms (
+                    id, release_id, concept_id, locale, term, normalized_term,
+                    term_kind, review_status, reviewed_by_user_id, reviewed_at, created_by_user_id
+                ) VALUES
+                    (1, 1, 1, 'en', 'nails', 'nails', 'canonical', 'approved', 1, CURRENT_TIMESTAMP, 1),
+                    (2, 1, 2, 'en', 'hammer', 'hammer', 'canonical', 'approved', 1, CURRENT_TIMESTAMP, 1),
+                    (3, 1, 3, 'en', 'pliers', 'pliers', 'canonical', 'approved', 1, CURRENT_TIMESTAMP, 1)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO commerce_taxonomy_relationships (
+                    id, release_id, source_concept_id, target_concept_id,
+                    relationship_kind, created_by_user_id
+                ) VALUES
+                    (1, 1, 1, 2, 'complement', 1),
+                    (2, 1, 1, 3, 'complement', 1)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_product_capabilities (
+                    id, product_id, concept_id, taxonomy_release_id,
+                    mapping_status, mapped_by_user_id
+                ) VALUES
+                    (1, 105, 1, 1, 'admin_approved', 1),
+                    (2, 106, 2, 1, 'admin_approved', 1),
+                    (3, 107, 3, 1, 'admin_approved', 1),
+                    (4, 108, 2, 1, 'admin_approved', 1)
+                """
+            )
+        )
+
+    with SessionLocal() as db:
+        matches = find_supply_for_demand(db, demand_id=501, current_user_id=1)
+
+    assert [item["relationship_kind"] for item in matches] == [
+        "exact",
+        "complement",
+        "complement",
+    ]
+    assert [item["product_id"] for item in matches] == [105, 106, 107]
+    assert [item["shop_id"] for item in matches] == [10, 11, 11]
+    assert all(item["listed_price"] for item in matches)
+    assert "TAXONOMY_COMPLEMENT" in matches[1]["reason_codes"]
+    assert "TAXONOMY_COMPLEMENT" in matches[2]["reason_codes"]
+    assert all("AVAILABILITY_UNCONFIRMED" in item["reason_codes"] for item in matches)
+    with SessionLocal() as db:
+        assert db.query(MarketplaceRequest).count() == 1
+        api_result = marketplace_requests.get_marketplace_request_supply_matches(
+            request_id=501,
+            db=db,
+            current_user=_route_user(1),
+            limit=10,
+        )
+    api_data = api_result.model_dump()
+    assert [item["product_id"] for item in api_data["exact_matches"]] == [105]
+    assert [item["product_id"] for item in api_data["complement_matches"]] == [106, 107]
+    assert api_data["substitute_matches"] == []

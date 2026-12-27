@@ -12,7 +12,7 @@ from app.db.database import engine
 
 PREVIOUS_REVISION = "20261030_market_dir_scale"
 HEAD_REVISION = "20261212_message_response_reactions"
-CURRENT_HEAD_REVISION = "20261225_pool_disbursement_bank_evidence"
+CURRENT_HEAD_REVISION = "20261227_commerce_taxonomy_relationships"
 
 
 EXPECTED_TABLES = {
@@ -27,6 +27,8 @@ EXPECTED_TABLES = {
     "marketplace_shop_capability_coverage",
     "marketplace_product_capabilities",
 }
+
+CURRENT_EXPECTED_TABLES = EXPECTED_TABLES | {"commerce_taxonomy_relationships"}
 
 
 def _config(connection) -> Config:
@@ -47,7 +49,7 @@ def _downgrade(connection, revision: str) -> None:
 
 def test_test_database_is_at_the_single_taxonomy_head() -> None:
     inspector = inspect(engine)
-    assert EXPECTED_TABLES.issubset(set(inspector.get_table_names()))
+    assert CURRENT_EXPECTED_TABLES.issubset(set(inspector.get_table_names()))
     with engine.connect() as conn:
         revision = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
     assert revision == CURRENT_HEAD_REVISION
@@ -154,7 +156,7 @@ def test_downgrade_refuses_to_destroy_taxonomy_data(tmp_path) -> None:
             with isolated_engine.begin() as conn:
                 _downgrade(conn, PREVIOUS_REVISION)
 
-        assert EXPECTED_TABLES.issubset(set(inspect(isolated_engine).get_table_names()))
+        assert CURRENT_EXPECTED_TABLES.issubset(set(inspect(isolated_engine).get_table_names()))
     finally:
         isolated_engine.dispose()
 

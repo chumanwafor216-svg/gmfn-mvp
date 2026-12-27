@@ -12,9 +12,11 @@ from app.db.models import (
     CommerceTaxonomyConceptVersion,
     CommerceTaxonomyRelease,
     CommerceTaxonomyTerm,
+    CommerceTaxonomyRelationship,
 )
 from app.services.commerce_taxonomy_service import (
     add_concept_version,
+    add_relationship,
     add_term,
     normalize_term,
 )
@@ -42,8 +44,16 @@ def _validate_seed_package(payload: Any) -> dict[str, Any]:
     release = payload.get("release")
     concepts = payload.get("concepts")
     terms = payload.get("terms")
-    if not isinstance(release, dict) or not isinstance(concepts, list) or not isinstance(terms, list):
-        raise CommerceTaxonomySeedError("The package must contain release, concepts and terms arrays.")
+    relationships = payload.get("relationships", [])
+    if (
+        not isinstance(release, dict)
+        or not isinstance(concepts, list)
+        or not isinstance(terms, list)
+        or not isinstance(relationships, list)
+    ):
+        raise CommerceTaxonomySeedError(
+            "The package must contain release, concepts, terms and optional relationships arrays."
+        )
     languages = release.get("languages")
     if (
         not release.get("public_id")
@@ -79,11 +89,24 @@ def _validate_seed_package(payload: Any) -> dict[str, Any]:
         if key in term_keys:
             raise CommerceTaxonomySeedError(f"Duplicate term record: {key!r}.")
         term_keys.add(key)
+    for relationship in relationships:
+        if not isinstance(relationship, dict):
+            raise CommerceTaxonomySeedError("Every relationship must be an object.")
+        source = str(relationship.get("source_concept_public_id") or "").strip()
+        target = str(relationship.get("target_concept_public_id") or "").strip()
+        kind = str(relationship.get("relationship_kind") or "").strip().lower()
+        if (
+            source not in concept_ids
+            or target not in concept_ids
+            or source == target
+            or kind not in {"substitute", "complement"}
+        ):
+            raise CommerceTaxonomySeedError(f"Invalid relationship record: {relationship!r}.")
     return payload
 
 
 def seed_package_counts(package: dict[str, Any]) -> dict[str, int]:
-    return {
+    counts = {
         "releases": 1,
         "concepts": len(package["concepts"]),
         "concept_versions": len(package["concepts"]),
@@ -92,6 +115,9 @@ def seed_package_counts(package: dict[str, Any]) -> dict[str, int]:
         "shop_capability_mappings": 0,
         "product_capability_mappings": 0,
     }
+    if package.get("relationships"):
+        counts["relationships"] = len(package["relationships"])
+    return counts
 
 
 def apply_review_required_seed(
@@ -195,6 +221,33 @@ def apply_review_required_seed(
                 raise CommerceTaxonomySeedError(
                     f"Existing term resolves to a different concept: {term_data['term']!r}."
                 )
+    for relationship_data in package.get("relationships", []):
+        source = db.query(CommerceTaxonomyConcept).filter(
+            CommerceTaxonomyConcept.public_id == str(relationship_data["source_concept_public_id"])
+        ).one()
+        target = db.query(CommerceTaxonomyConcept).filter(
+            CommerceTaxonomyConcept.public_id == str(relationship_data["target_concept_public_id"])
+        ).one()
+        existing = (
+            db.query(CommerceTaxonomyRelationship)
+            .filter(CommerceTaxonomyRelationship.release_id == int(release.id))
+            .filter(CommerceTaxonomyRelationship.source_concept_id == int(source.id))
+            .filter(CommerceTaxonomyRelationship.target_concept_id == int(target.id))
+            .filter(
+                CommerceTaxonomyRelationship.relationship_kind
+                == str(relationship_data["relationship_kind"]).strip().lower()
+            )
+            .one_or_none()
+        )
+        if existing is None:
+            add_relationship(
+                db,
+                release=release,
+                source_public_id=str(relationship_data["source_concept_public_id"]),
+                target_public_id=str(relationship_data["target_concept_public_id"]),
+                relationship_kind=str(relationship_data["relationship_kind"]),
+                actor_user_id=actor_user_id,
+            )
     return release
 
 

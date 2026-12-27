@@ -7454,6 +7454,62 @@ class CommerceTaxonomyTerm(Base):
     )
 
 
+class CommerceTaxonomyRelationship(Base):
+    __tablename__ = "commerce_taxonomy_relationships"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "release_id",
+            "source_concept_id",
+            "target_concept_id",
+            "relationship_kind",
+            name="uq_commerce_taxonomy_relationship_v1",
+        ),
+        CheckConstraint(
+            "relationship_kind IN ('substitute', 'complement')",
+            name="ck_commerce_taxonomy_relationship_kind_v1",
+        ),
+        CheckConstraint(
+            "source_concept_id <> target_concept_id",
+            name="ck_commerce_taxonomy_relationship_self_v1",
+        ),
+        Index(
+            "ix_commerce_taxonomy_relationship_source_kind_v1",
+            "release_id",
+            "source_concept_id",
+            "relationship_kind",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    release_id: Mapped[int] = mapped_column(
+        ForeignKey("commerce_taxonomy_releases.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    source_concept_id: Mapped[int] = mapped_column(
+        ForeignKey("commerce_taxonomy_concepts.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    target_concept_id: Mapped[int] = mapped_column(
+        ForeignKey("commerce_taxonomy_concepts.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    relationship_kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    created_by_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
 class CommerceTaxonomyRedirect(Base):
     __tablename__ = "commerce_taxonomy_redirects"
 

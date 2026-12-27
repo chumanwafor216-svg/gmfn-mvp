@@ -12,8 +12,13 @@ from sqlalchemy.orm import Session
 from app.db.models import (
     Clan,
     ClanMembership,
+    CommerceTaxonomyConceptVersion,
+    CommerceTaxonomyRelationship,
+    CommerceTaxonomyRelease,
+    CommerceTaxonomyTerm,
     DemandAudioAttachment,
     MarketplaceProduct,
+    MarketplaceProductCapability,
     MarketplaceRequest,
     MarketplaceRequestActivity,
     MarketplaceRequestResponse,
@@ -48,6 +53,9 @@ REASON_CAPABILITY_MATCH = "CAPABILITY_MATCH"
 REASON_CAPABILITY_AVAILABLE = "CAPABILITY_AVAILABLE"
 REASON_CAPABILITY_AREA_COMPATIBLE = "CAPABILITY_AREA_COMPATIBLE"
 REASON_CAPABILITY_OWNER_DECLARED = "CAPABILITY_OWNER_DECLARED"
+REASON_TAXONOMY_EXACT = "TAXONOMY_EXACT"
+REASON_TAXONOMY_SUBSTITUTE = "TAXONOMY_SUBSTITUTE"
+REASON_TAXONOMY_COMPLEMENT = "TAXONOMY_COMPLEMENT"
 
 PRODUCT_VISIBILITY_COMMUNITY = "community_visible"
 PRODUCT_VISIBLE_MODES = {PRODUCT_VISIBILITY_COMMUNITY, "community", "public"}
@@ -135,6 +143,7 @@ class DemandSupplyMatch:
     ranking_score: int = 0
     semantic_score: int = 0
     created_at: datetime | None = None
+    relationship_kind: str = "exact"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -149,6 +158,7 @@ class DemandSupplyMatch:
             "listed_price": self.listed_price,
             "currency": self.currency,
             "reason_codes": list(self.reason_codes),
+            "relationship_kind": self.relationship_kind,
         }
 
 
@@ -203,6 +213,7 @@ def find_supply_for_demand(
             clan_id=int(supply_clan_id),
         ):
             match = _build_match_for_supply_clan(
+                db=db,
                 demand=demand,
                 product=product,
                 shop=shop,
@@ -257,7 +268,7 @@ def find_demands_for_supply(
             current_user_id=int(current_user_id),
         ):
             continue
-        match = _build_match(demand=demand, product=product, shop=shop)
+        match = _build_match(db=db, demand=demand, product=product, shop=shop)
         if match:
             matches.append(match)
             seen_demand_ids.add(int(demand.id))
@@ -271,6 +282,7 @@ def find_demands_for_supply(
         if int(demand.id) in seen_demand_ids:
             continue
         match = _build_match_for_supply_clan(
+            db=db,
             demand=demand,
             product=product,
             shop=shop,
@@ -1065,6 +1077,7 @@ def resolve_demand_supply_trade_handoff(
             current_user_id=visibility_user_id,
         )
         match = _build_match_for_supply_clan(
+            db=db,
             demand=demand,
             product=product,
             shop=shop,
@@ -1186,6 +1199,7 @@ def find_relay_supply_target_candidates(
         count = 0
         for product, shop in _active_visible_supply_rows(db, clan_id=int(target_clan_id)):
             if _build_match_for_supply_clan(
+                db=db,
                 demand=demand,
                 product=product,
                 shop=shop,
@@ -1272,13 +1286,118 @@ def _active_visible_supply_rows(
     )
 
 
+def _taxonomy_normalize(value: object) -> str:
+    return " ".join(str(value or "").strip().casefold().split())
+
+
+def _approved_taxonomy_concept_ids_for_demand(
+    db: Session,
+    *,
+    demand: MarketplaceRequest,
+) -> set[int]:
+    candidates = {
+        _taxonomy_normalize(getattr(demand, "category", None)),
+        _taxonomy_normalize(getattr(demand, "title", None)),
+    }
+    candidates.update(
+        _taxonomy_normalize(token)
+        for token in _tokens(
+            getattr(demand, "title", None),
+            getattr(demand, "description", None),
+            getattr(demand, "category", None),
+        )
+    )
+    candidates.discard("")
+    if not candidates:
+        return set()
+    return {
+        int(row[0])
+        for row in (
+            db.query(CommerceTaxonomyTerm.concept_id)
+            .join(
+                CommerceTaxonomyRelease,
+                CommerceTaxonomyRelease.id == CommerceTaxonomyTerm.release_id,
+            )
+            .filter(CommerceTaxonomyRelease.status == "published")
+            .filter(CommerceTaxonomyTerm.review_status == "approved")
+            .filter(CommerceTaxonomyTerm.normalized_term.in_(candidates))
+            .all()
+        )
+    }
+
+
+def _product_taxonomy_concepts(
+    db: Session,
+    *,
+    product_id: int,
+) -> dict[int, set[int]]:
+    rows = (
+        db.query(
+            MarketplaceProductCapability.taxonomy_release_id,
+            MarketplaceProductCapability.concept_id,
+        )
+        .join(
+            CommerceTaxonomyRelease,
+            CommerceTaxonomyRelease.id == MarketplaceProductCapability.taxonomy_release_id,
+        )
+        .filter(MarketplaceProductCapability.product_id == int(product_id))
+        .filter(MarketplaceProductCapability.mapping_status.in_(("owner_selected", "admin_approved")))
+        .filter(CommerceTaxonomyRelease.status == "published")
+        .all()
+    )
+    by_release: dict[int, set[int]] = {}
+    for release_id, concept_id in rows:
+        by_release.setdefault(int(release_id), set()).add(int(concept_id))
+    return by_release
+
+
+def _taxonomy_relationship_kind(
+    db: Session,
+    *,
+    demand: MarketplaceRequest,
+    product: MarketplaceProduct,
+) -> str | None:
+    demand_concepts = _approved_taxonomy_concept_ids_for_demand(db, demand=demand)
+    if not demand_concepts:
+        return None
+    product_concepts_by_release = _product_taxonomy_concepts(db, product_id=int(product.id))
+    product_concepts = (
+        set().union(*product_concepts_by_release.values())
+        if product_concepts_by_release
+        else set()
+    )
+    if demand_concepts & product_concepts:
+        return "exact"
+    if not product_concepts_by_release:
+        return None
+    relation_rows = (
+        db.query(CommerceTaxonomyRelationship.relationship_kind)
+        .filter(CommerceTaxonomyRelationship.source_concept_id.in_(demand_concepts))
+        .filter(CommerceTaxonomyRelationship.target_concept_id.in_(product_concepts))
+        .filter(
+            CommerceTaxonomyRelationship.release_id.in_(
+                list(product_concepts_by_release.keys())
+            )
+        )
+        .all()
+    )
+    kinds = {str(row[0]) for row in relation_rows}
+    if "substitute" in kinds:
+        return "substitute"
+    if "complement" in kinds:
+        return "complement"
+    return None
+
+
 def _build_match(
+    db: Session,
     *,
     demand: MarketplaceRequest,
     product: MarketplaceProduct,
     shop: MarketplaceShop,
 ) -> DemandSupplyMatch | None:
     return _build_match_for_supply_clan(
+        db=db,
         demand=demand,
         product=product,
         shop=shop,
@@ -1288,6 +1407,7 @@ def _build_match(
 
 
 def _build_match_for_supply_clan(
+    db: Session,
     *,
     demand: MarketplaceRequest,
     product: MarketplaceProduct,
@@ -1300,7 +1420,12 @@ def _build_match_for_supply_clan(
     if not relay_authorized and int(demand.clan_id or 0) != int(product.clan_id or 0):
         return None
     relevance = _assess_relevance(demand=demand, product=product, shop=shop)
-    if not relevance.has_match or not relevance.reliable:
+    relationship_kind = (
+        "exact"
+        if relevance.has_match and relevance.reliable
+        else _taxonomy_relationship_kind(db, demand=demand, product=product)
+    )
+    if relationship_kind is None:
         return None
 
     reason_codes = [
@@ -1322,11 +1447,23 @@ def _build_match_for_supply_clan(
         reason_codes.append(REASON_PRODUCT_DESCRIPTION_MATCH)
     if relevance.shop_overlap:
         reason_codes.append(REASON_SHOP_CONTEXT_MATCH)
-    reason_codes.append(REASON_RELEVANCE_RELIABLE)
+    if relevance.reliable:
+        reason_codes.append(REASON_RELEVANCE_RELIABLE)
+    if relationship_kind == "exact" and not relevance.reliable:
+        reason_codes.append(REASON_TAXONOMY_EXACT)
+    elif relationship_kind == "substitute":
+        reason_codes.append(REASON_TAXONOMY_SUBSTITUTE)
+    elif relationship_kind == "complement":
+        reason_codes.append(REASON_TAXONOMY_COMPLEMENT)
 
     area_score = 15 if REASON_AREA_COMPATIBLE in reason_codes else 0
     community_score = 4 if relay_authorized else 10
     recency_score = _product_recency_score(product)
+    relationship_score = {
+        "exact": 0 if relevance.reliable else 55,
+        "substitute": 25,
+        "complement": 20,
+    }[relationship_kind]
 
     return DemandSupplyMatch(
         demand_id=int(demand.id),
@@ -1346,12 +1483,14 @@ def _build_match_for_supply_clan(
         reason_codes=tuple(reason_codes),
         ranking_score=(
             int(relevance.semantic_score)
+            + int(relationship_score)
             + int(area_score)
             + int(community_score)
             + int(recency_score)
         ),
         semantic_score=int(relevance.semantic_score),
         created_at=getattr(product, "created_at", None),
+        relationship_kind=relationship_kind,
     )
 
 
@@ -1674,6 +1813,11 @@ def _product_recency_score(product: MarketplaceProduct) -> int:
 
 
 def _demand_supply_match_sort_key(match: DemandSupplyMatch) -> tuple[float, ...]:
+    relationship_priority = {
+        "exact": 0,
+        "substitute": 1,
+        "complement": 2,
+    }
     created_at = match.created_at
     created_timestamp = (
         _as_aware_utc(created_at).timestamp()
@@ -1681,6 +1825,7 @@ def _demand_supply_match_sort_key(match: DemandSupplyMatch) -> tuple[float, ...]
         else 0.0
     )
     return (
+        float(relationship_priority.get(match.relationship_kind, 3)),
         -float(match.ranking_score),
         -float(match.semantic_score),
         -created_timestamp,

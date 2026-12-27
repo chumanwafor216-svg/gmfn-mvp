@@ -479,6 +479,7 @@ class DemandSupplyMatchOut(BaseModel):
     listed_price: Optional[str] = None
     currency: Optional[str] = None
     reason_codes: list[str] = Field(default_factory=list)
+    relationship_kind: str = "exact"
     public_shop_path: Optional[str] = None
 
 
@@ -558,6 +559,9 @@ class DemandSupplyMatchesOut(BaseModel):
     request_id: int
     count: int
     matches: list[DemandSupplyMatchOut] = Field(default_factory=list)
+    exact_matches: list[DemandSupplyMatchOut] = Field(default_factory=list)
+    substitute_matches: list[DemandSupplyMatchOut] = Field(default_factory=list)
+    complement_matches: list[DemandSupplyMatchOut] = Field(default_factory=list)
     boundary_note: str = (
         "Possible matches are same-community supply signals only. "
         "They are not recommendations, approvals, trust scores, paid ranking, or guarantees."
@@ -568,6 +572,9 @@ class SupplyDemandMatchesOut(BaseModel):
     product_id: int
     count: int
     matches: list[DemandSupplyMatchOut] = Field(default_factory=list)
+    exact_matches: list[DemandSupplyMatchOut] = Field(default_factory=list)
+    substitute_matches: list[DemandSupplyMatchOut] = Field(default_factory=list)
+    complement_matches: list[DemandSupplyMatchOut] = Field(default_factory=list)
     boundary_note: str = (
         "Possible demand matches are same-community live-demand signals only. "
         "They are not recommendations, approvals, trust scores, paid ranking, or guarantees."

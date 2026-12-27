@@ -1,0 +1,37 @@
+{
+  "package_version": 1,
+  "status": "review_required",
+  "release": {
+    "public_id": "GSN-TAX-R-COMMERCE-TRADE-RELATIONSHIPS-V1",
+    "version_number": 3,
+    "languages": ["en", "en-NG"]
+  },
+  "concepts": [
+    {"public_id": "GSN-TAX-C-NAILS", "canonical_label": "Nails", "concept_kind": "product", "coverage_domains": ["product", "business_input"]},
+    {"public_id": "GSN-TAX-C-HAMMER", "canonical_label": "Hammer", "concept_kind": "product", "coverage_domains": ["product", "business_input"]},
+    {"public_id": "GSN-TAX-C-PLIERS", "canonical_label": "Pliers", "concept_kind": "product", "coverage_domains": ["product", "business_input"]},
+    {"public_id": "GSN-TAX-C-EPS-PANELS", "canonical_label": "EPS panels", "concept_kind": "product", "coverage_domains": ["product", "business_input"]},
+    {"public_id": "GSN-TAX-C-FRAMING", "canonical_label": "Relevant framing", "concept_kind": "product", "coverage_domains": ["product", "business_input"]},
+    {"public_id": "GSN-TAX-C-MESH", "canonical_label": "Relevant mesh", "concept_kind": "product", "coverage_domains": ["product", "business_input"]}
+  ],
+  "terms": [
+    {"concept_public_id": "GSN-TAX-C-NAILS", "locale": "en", "term": "nails", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-NAILS", "locale": "en-NG", "term": "nails", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-HAMMER", "locale": "en", "term": "hammer", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-HAMMER", "locale": "en-NG", "term": "hammer", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-PLIERS", "locale": "en", "term": "pliers", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-PLIERS", "locale": "en-NG", "term": "pliers", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-EPS-PANELS", "locale": "en", "term": "EPS panels", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-EPS-PANELS", "locale": "en-NG", "term": "EPS panels", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-FRAMING", "locale": "en", "term": "relevant framing", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-FRAMING", "locale": "en-NG", "term": "relevant framing", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-MESH", "locale": "en", "term": "relevant mesh", "term_kind": "canonical"},
+    {"concept_public_id": "GSN-TAX-C-MESH", "locale": "en-NG", "term": "relevant mesh", "term_kind": "canonical"}
+  ],
+  "relationships": [
+    {"source_concept_public_id": "GSN-TAX-C-NAILS", "target_concept_public_id": "GSN-TAX-C-HAMMER", "relationship_kind": "complement"},
+    {"source_concept_public_id": "GSN-TAX-C-NAILS", "target_concept_public_id": "GSN-TAX-C-PLIERS", "relationship_kind": "complement"},
+    {"source_concept_public_id": "GSN-TAX-C-EPS-PANELS", "target_concept_public_id": "GSN-TAX-C-FRAMING", "relationship_kind": "complement"},
+    {"source_concept_public_id": "GSN-TAX-C-EPS-PANELS", "target_concept_public_id": "GSN-TAX-C-MESH", "relationship_kind": "complement"}
+  ]
+}

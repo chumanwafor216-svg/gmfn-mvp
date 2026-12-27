@@ -17,6 +17,7 @@ from app.db.models import (
     CommerceTaxonomyProposal,
     CommerceTaxonomyRedirect,
     CommerceTaxonomyRelease,
+    CommerceTaxonomyRelationship,
     CommerceTaxonomyTerm,
     MarketplaceProductCapability,
     MarketplaceShop,
@@ -51,6 +52,7 @@ COVERAGE_SCOPES = frozenset({"locality", "region", "country", "remote"})
 CONCEPT_KINDS = frozenset({"product", "service", "hybrid"})
 SENSITIVITY_LEVELS = frozenset({"standard", "regulated", "safety_critical"})
 REDIRECT_KINDS = frozenset({"renamed", "merged", "retired", "reparented"})
+RELATIONSHIP_KINDS = frozenset({"substitute", "complement"})
 PROPOSAL_DECISIONS = frozenset({"approved", "rejected", "duplicate"})
 
 MAX_CAPABILITIES_PER_SHOP = 100
@@ -401,6 +403,108 @@ def add_term(
     db.add(row)
     db.flush()
     return row
+
+
+def add_relationship(
+    db: Session,
+    *,
+    release: CommerceTaxonomyRelease,
+    source_public_id: str,
+    target_public_id: str,
+    relationship_kind: str,
+    actor_user_id: int,
+) -> CommerceTaxonomyRelationship:
+    _require_draft(release)
+    kind = str(relationship_kind or "").strip().lower()
+    if kind not in RELATIONSHIP_KINDS:
+        raise CommerceTaxonomyError(
+            "invalid_taxonomy_relationship_kind",
+            "Relationship kind must be substitute or complement.",
+        )
+    concepts = {
+        row.public_id: row
+        for row in db.query(CommerceTaxonomyConcept)
+        .filter(
+            CommerceTaxonomyConcept.public_id.in_([str(source_public_id), str(target_public_id)])
+        )
+        .all()
+    }
+    source = concepts.get(str(source_public_id))
+    target = concepts.get(str(target_public_id))
+    if source is None or target is None:
+        raise CommerceTaxonomyError(
+            "taxonomy_relationship_concept_missing",
+            "Relationship concepts must both exist.",
+            status_code=404,
+        )
+    if int(source.id) == int(target.id):
+        raise CommerceTaxonomyError(
+            "taxonomy_relationship_self",
+            "A concept cannot relate to itself.",
+        )
+    release_concept_ids = {
+        int(row[0])
+        for row in db.query(CommerceTaxonomyConceptVersion.concept_id)
+        .filter(CommerceTaxonomyConceptVersion.release_id == int(release.id))
+        .all()
+    }
+    if int(source.id) not in release_concept_ids or int(target.id) not in release_concept_ids:
+        raise CommerceTaxonomyError(
+            "taxonomy_relationship_concept_not_in_release",
+            "Both relationship concepts must be defined in this release.",
+        )
+    duplicate = (
+        db.query(CommerceTaxonomyRelationship)
+        .filter(CommerceTaxonomyRelationship.release_id == int(release.id))
+        .filter(CommerceTaxonomyRelationship.source_concept_id == int(source.id))
+        .filter(CommerceTaxonomyRelationship.target_concept_id == int(target.id))
+        .filter(CommerceTaxonomyRelationship.relationship_kind == kind)
+        .one_or_none()
+    )
+    if duplicate is not None:
+        raise CommerceTaxonomyError(
+            "taxonomy_relationship_exists",
+            "That relationship already exists in this release.",
+            status_code=409,
+        )
+    row = CommerceTaxonomyRelationship(
+        release_id=int(release.id),
+        source_concept_id=int(source.id),
+        target_concept_id=int(target.id),
+        relationship_kind=kind,
+        created_by_user_id=int(actor_user_id),
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+def list_relationships(
+    db: Session,
+    *,
+    release_id: int,
+    source_concept_id: int | None = None,
+    relationship_kind: str | None = None,
+) -> list[CommerceTaxonomyRelationship]:
+    query = db.query(CommerceTaxonomyRelationship).filter(
+        CommerceTaxonomyRelationship.release_id == int(release_id)
+    )
+    if source_concept_id is not None:
+        query = query.filter(
+            CommerceTaxonomyRelationship.source_concept_id == int(source_concept_id)
+        )
+    if relationship_kind is not None:
+        kind = str(relationship_kind or "").strip().lower()
+        if kind not in RELATIONSHIP_KINDS:
+            raise CommerceTaxonomyError(
+                "invalid_taxonomy_relationship_kind",
+                "Relationship kind must be substitute or complement.",
+            )
+        query = query.filter(CommerceTaxonomyRelationship.relationship_kind == kind)
+    return query.order_by(
+        CommerceTaxonomyRelationship.relationship_kind,
+        CommerceTaxonomyRelationship.target_concept_id,
+    ).all()
 
 
 def add_redirect(

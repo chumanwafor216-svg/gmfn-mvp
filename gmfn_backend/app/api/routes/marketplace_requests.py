@@ -797,8 +797,17 @@ def _demand_supply_match_out(db: Session, match: dict) -> DemandSupplyMatchOut:
         listed_price=_safe_text(match.get("listed_price")) or None,
         currency=_safe_text(match.get("currency")) or None,
         reason_codes=[_safe_text(code) for code in match.get("reason_codes", []) if _safe_text(code)],
+        relationship_kind=_safe_text(match.get("relationship_kind")) or "exact",
         public_shop_path=_public_shop_path_for_match(db, match),
     )
+
+
+def _relationship_buckets(items: list[DemandSupplyMatchOut]) -> dict[str, list[DemandSupplyMatchOut]]:
+    return {
+        "exact_matches": [item for item in items if item.relationship_kind == "exact"],
+        "substitute_matches": [item for item in items if item.relationship_kind == "substitute"],
+        "complement_matches": [item for item in items if item.relationship_kind == "complement"],
+    }
 
 def _seller_contact_message(
     *,
@@ -1854,10 +1863,12 @@ def get_supply_demand_matches(
         limit=int(limit),
     )
     items = [_demand_supply_match_out(db, match) for match in matches]
+    buckets = _relationship_buckets(items)
     return SupplyDemandMatchesOut(
         product_id=int(product.id),
         count=len(items),
         matches=items,
+        **buckets,
     )
 
 
@@ -1881,10 +1892,12 @@ def get_marketplace_request_supply_matches(
         limit=int(limit),
     )
     items = [_demand_supply_match_out(db, match) for match in matches]
+    buckets = _relationship_buckets(items)
     return DemandSupplyMatchesOut(
         request_id=int(row.id),
         count=len(items),
         matches=items,
+        **buckets,
     )
 
 
