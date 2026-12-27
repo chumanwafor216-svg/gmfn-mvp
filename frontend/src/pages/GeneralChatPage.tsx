@@ -109,7 +109,6 @@ export default function GeneralChatPage() {
           <div style={{ flex: "1 1 auto", minHeight: 0 }}>
             {selected.contexts.length ? <div style={{ display: "flex", gap: 7, overflowX: "auto", padding: "8px 10px", borderBottom: "1px solid #d7e5f0", background: "#fffdf4" }}>{selected.contexts.map((context) => <a key={context.request_id} href={context.path} style={{ flex: "0 0 auto", border: "1px solid #e6c56a", borderRadius: 999, padding: "6px 10px", color: "#805a00", background: "#fffaf0", fontSize: 11, fontWeight: 850, textDecoration: "none" }}>{context.kind}: {context.title}</a>)}</div> : null}
             <DemandResponsePanel requestId={selected.root_request_id || selected.id} privateConversationId={selected.private_conversation_id} sourceKind="general_chat" ownerUserId={selected.user_id} currentUser={me || {}} isOwner={selected.role === "sender"} compact embedded presentationMode="focused" communityId={selected.clan_id || selectedCommunityId} preferredRecipientUserId={selected.peer_user_id} preferredRecipientName={selected.peer_display_name} requestTitle={`Private chat with ${selected.peer_display_name}`} onPresenceChange={setPresenceStatus} onUnreadChanged={() => void refreshChats(selected.id)} />
-            <SurfaceSupplyMatchesPanel surface="direct" clanId={selected.clan_id || selectedCommunityId} contextId={selected.root_request_id || selected.id} initialQuery="nails" />
           </div>
         </section>
       </main>

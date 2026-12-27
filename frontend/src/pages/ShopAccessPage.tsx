@@ -7,7 +7,6 @@ import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import VaultAppreciationPanel from "../components/VaultAppreciationPanel";
 import VaultEngagementBar from "../components/VaultEngagementBar";
 import VaultContextPanel from "../components/VaultContextPanel";
-import SurfaceSupplyMatchesPanel from "../components/SurfaceSupplyMatchesPanel";
 import { StableButton, StableCtaLink } from "../components/StableButton";
 import {
   TrustPaperAuthorityStrip,
@@ -1098,12 +1097,6 @@ export default function ShopAccessPage() {
           <div style={{ marginTop: 10, ...helperText(), maxWidth: 860 }}>
             Only the private offers shared through this access link are shown here.
           </div>
-          <SurfaceSupplyMatchesPanel
-            surface="vault"
-            vaultAccessToken={token}
-            initialQuery="nails"
-          />
-
           {safeStr(view?.disclaimer) ? (
             <div style={{ marginTop: 14, ...noticeCard("info") }}>
               {safeStr(view?.disclaimer)}

@@ -1,3 +1,12 @@
+## 2026-12-27 - SD-37 Demand action and Direct/Vault matcher presentation correction
+
+- Continued isolated frontend candidate `a662475c33e7f291470267da4c9da793ae09aa3f` on `codex/shared-bright-shop-hero-20261226`; the original mixed workspace and prior bright-hero screenshots remain untouched.
+- The existing Shop Diary `What do you need?` action now uses one full-width `PrimaryButton` around the existing `openVaultOwnerChat` handler. The headset, copy and arrow are all inside the same clickable/focusable control; no new route, chat or matching engine was added.
+- Removed the visible technical matcher panel from Vault and suppressed the remaining Direct matcher presentation while retaining `SurfaceSupplyMatchesPanel`, `getSurfaceSupplyMatches`, authorization inputs and Shop/Spotlight matching behavior. No intelligence service or permission contract was removed.
+- Existing public DemandBox continuity and post-purchase companion contracts were audited and preserved: public zero-result discovery still carries an expiring draft into protected DemandBox without posting automatically; purchase continuation still reopens the exact private request with saved terms; companion interruption filtering remains bounded.
+- Validation: Shop hero selector tests passed; universal hero audit passed; public buyer continuity audit passed; companion interruption audit passed; frontend production build passed (`411` modules). The existing DemandBox front-package audit remains blocked only by its preserved deleted-voice-note visual contract in `ProtectedVoiceNotePlayer.tsx`.
+- The existing 390px DemandBox smoke loaded after the build but stopped on its inherited `My requests 1` selector path; browser console also reported existing SVG `height="auto"` warnings. It did not reach the changed Shop card. No backend tests, deployment, payment activation or feature-flag change occurred.
+
 ## 2026-12-26 - Spotlight PostgreSQL cash-backed concurrency fixture correction
 
 - Continued from `002a3d83c954376d5b1b6406f45f810cff7a73b4`. The production capacity default remains unchanged at 10 per daypart. Only `test_postgres_spotlight_slice4a_concurrency.py::test_postgres_simultaneous_cash_backed_spending_has_one_complete_winner` now publishes explicit approved fixture terms with capacity 20 per daypart so two 30-opportunity quotes can compete on funds rather than inventory.

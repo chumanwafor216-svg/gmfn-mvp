@@ -120,6 +120,8 @@ export default function SurfaceSupplyMatchesPanel({
     [matches]
   );
 
+  if (surface === "direct" || surface === "vault") return null;
+
   return (
     <section
       data-surface-supply-matches={surface}

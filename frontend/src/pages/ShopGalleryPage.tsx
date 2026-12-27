@@ -11742,9 +11742,27 @@ export default function ShopGalleryPage() {
           ) : null}
 
           {!focusedBlockLinkActive ? (
-            <div
+            <PrimaryButton
+              type="button"
+              onClick={openVaultOwnerChat}
+              stableHeight={isCompact ? 40 : 44}
+              debugId="shop-gallery.shop-diary.what-do-you-need"
+              aria-label="What do you need?"
               data-public-shop-demand-entry="true"
               className="public-shop-demand-entry"
+              style={{
+                width: "100%",
+                display: "grid",
+                textAlign: "left",
+                font: "inherit",
+                cursor: "pointer",
+                border: "2px solid rgba(42, 185, 255, 0.84)",
+                borderRadius: 24,
+                background:
+                  "radial-gradient(circle at 72% 14%, rgba(245, 32, 235, 0.35), transparent 34%), linear-gradient(135deg, #071c52 0%, #11104d 52%, #31004d 100%)",
+                boxShadow:
+                  "0 0 0 1px rgba(255, 39, 224, 0.5), 0 0 16px rgba(0, 164, 255, 0.7), 0 0 24px rgba(255, 39, 224, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -4px 0 rgba(0, 116, 255, 0.34)",
+              }}
             >
               <span className="public-shop-demand-icon" aria-hidden="true">
                 <span className="public-shop-demand-headset" aria-hidden="true">
@@ -11763,19 +11781,14 @@ export default function ShopGalleryPage() {
                 </div>
                 <div className="public-shop-demand-cta-label">What do you need?</div>
               </div>
-              <PrimaryButton
-                type="button"
-                onClick={openVaultOwnerChat}
-                stableHeight={isCompact ? 40 : 44}
-                minWidth={0}
-                debugId="shop-gallery.shop-diary.what-do-you-need"
-                aria-label="What do you need?"
+              <span
                 className="public-shop-demand-action"
-                style={{ flexShrink: 0 }}
+                aria-hidden="true"
+                style={{ flexShrink: 0, display: "grid", placeItems: "center" }}
               >
                 ›
-              </PrimaryButton>
-            </div>
+              </span>
+            </PrimaryButton>
           ) : null}
 
           {!focusedBlockLinkActive && productCategories.length > 0 ? (
