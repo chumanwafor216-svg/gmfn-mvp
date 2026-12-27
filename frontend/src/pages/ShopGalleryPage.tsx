@@ -7011,6 +7011,14 @@ export default function ShopGalleryPage() {
                     originSource: savedIntent.origin_source,
                   }
                 : null,
+            purchaseCompanion: {
+              productId,
+              productTitle: firstMeaningful(
+                created.product_context?.product_title,
+                productDisplayTitle(product)
+              ),
+              clanId: draft.clanId || positiveNumber(product.originClanId || effectiveShop?.clanId),
+            },
           },
         }
       );

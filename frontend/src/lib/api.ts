@@ -12172,6 +12172,7 @@ export type DemandSupplyMatchItem = {
   seller_user_id: number;
   seller_is_gsn_member?: boolean;
   reason_codes?: string[] | null;
+  relationship_kind?: "exact" | "substitute" | "complement" | string;
   public_shop_path?: string | null;
 };
 
@@ -12179,6 +12180,9 @@ export type DemandSupplyMatchesResponse = {
   request_id: number;
   count: number;
   matches: DemandSupplyMatchItem[];
+  exact_matches?: DemandSupplyMatchItem[];
+  substitute_matches?: DemandSupplyMatchItem[];
+  complement_matches?: DemandSupplyMatchItem[];
   boundary_note?: string | null;
 };
 

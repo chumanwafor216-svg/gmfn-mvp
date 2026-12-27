@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { useLocation } from "react-router-dom";
 import PageTopNav from "../components/PageTopNav";
 import DemandResponsePanel from "../components/DemandResponsePanel";
+import PostPurchaseSupplyCompanionModal from "../components/PostPurchaseSupplyCompanionModal";
 import DemandHistoryCard from "../components/DemandHistoryCard";
 import SocialPublicationControls, { type SocialPublicationSource } from "../components/SocialPublicationControls";
 import SimpleCommunityInviteCard from "../components/SimpleCommunityInviteCard";
@@ -1193,6 +1194,22 @@ function appendRouteQueryParam(to: string, key: string, value: string): string {
 
 export default function DemandBoxPage() {
   const location = useLocation();
+  const [purchaseCompanionDismissed, setPurchaseCompanionDismissed] = useState(false);
+  const purchaseCompanion = useMemo(() => {
+    if (!location.state || typeof location.state !== "object") return null;
+    const raw = (location.state as any).purchaseCompanion;
+    const productId = positiveNumber(raw?.productId);
+    const clanId = positiveNumber(raw?.clanId);
+    if (!productId || !clanId || !safeStr(raw?.productTitle)) return null;
+    return {
+      productId,
+      clanId,
+      productTitle: safeStr(raw.productTitle),
+    };
+  }, [location.state]);
+  useEffect(() => {
+    setPurchaseCompanionDismissed(false);
+  }, [purchaseCompanion?.productId, purchaseCompanion?.clanId]);
   const purchaseContinuation = useMemo(() => {
     if (!location.state || typeof location.state !== "object") return null;
     const raw = (location.state as any).purchaseContinuation;
@@ -4669,6 +4686,14 @@ export default function DemandBoxPage() {
             <span>The original Spotlight source remains attached.</span>
           ) : null}
         </div>
+      ) : null}
+      {purchaseCompanion && !purchaseCompanionDismissed ? (
+        <PostPurchaseSupplyCompanionModal
+          productId={purchaseCompanion.productId}
+          productTitle={purchaseCompanion.productTitle}
+          clanId={purchaseCompanion.clanId}
+          onClose={() => setPurchaseCompanionDismissed(true)}
+        />
       ) : null}
 
       {marketNeedPulseOpen ? (
