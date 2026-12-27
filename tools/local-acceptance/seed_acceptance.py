@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+
+from sqlalchemy import text
 
 from app.core.security import get_password_hash
 from app.db.database import SessionLocal
@@ -10,6 +12,10 @@ from app.services.digital_appreciation_service import allocate_practice_credits
 from app.db.models import (
     Clan,
     ClanMembership,
+    CommerceTaxonomyConcept,
+    CommerceTaxonomyRelease,
+    MarketplaceProductCapability,
+    MarketplaceRequest,
     MarketplaceProduct,
     MarketplacePublicDiscoveryPublication,
     MarketplaceShop,
@@ -22,6 +28,8 @@ COMMUNITY_CODE = "GSN-LOCAL-ACCEPT"
 COMMUNITY_NAME = "GSN Local Acceptance Circle"
 PUBLIC_OFFER_NAME = "Acceptance grain supply"
 PUBLIC_OFFER_ID = "pd_gsn_local_acceptance_grain"
+TRADE_REQUEST_CLIENT_ID = "local-trade-nails-v1"
+TRADE_RELEASE_VERSION = 3
 
 
 def _now() -> datetime:
@@ -33,6 +41,29 @@ def _required(name: str) -> str:
     if not value:
         raise RuntimeError(f"Missing seed environment variable: {name}")
     return value
+
+
+def _synchronize_identity_sequences(db) -> None:
+    for table_name in (
+        "users",
+        "clans",
+        "clan_memberships",
+        "user_settings",
+        "marketplace_shops",
+        "marketplace_products",
+        "marketplace_public_discovery_publications",
+    ):
+        db.execute(
+            text(
+                f"""
+                SELECT setval(
+                    pg_get_serial_sequence('public.{table_name}', 'id'),
+                    COALESCE((SELECT MAX(id) FROM public.{table_name}), 1),
+                    (SELECT MAX(id) FROM public.{table_name}) IS NOT NULL
+                )
+                """
+            )
+        )
 
 
 def _account_specs() -> list[dict[str, str]]:
@@ -253,8 +284,152 @@ def _ensure_public_shop_fixture(db, seller: User, community: Clan) -> None:
     seller_settings.show_shop_public = True
 
 
+def _ensure_trade_fixture(
+    db,
+    *,
+    buyer: User,
+    seller: User,
+    observer: User,
+    community: Clan,
+) -> None:
+    release = (
+        db.query(CommerceTaxonomyRelease)
+        .filter(CommerceTaxonomyRelease.version_number == TRADE_RELEASE_VERSION)
+        .filter(CommerceTaxonomyRelease.status == "published")
+        .one_or_none()
+    )
+    if release is None:
+        raise RuntimeError(
+            "The governed trade taxonomy release is not published in this disposable database"
+        )
+
+    observer_shop = (
+        db.query(MarketplaceShop)
+        .filter(MarketplaceShop.owner_user_id == observer.id)
+        .one_or_none()
+    )
+    if observer_shop is None:
+        observer_shop = MarketplaceShop(
+            clan_id=community.id,
+            owner_user_id=observer.id,
+            name="GSN Acceptance Tools Shop",
+            description="Synthetic second merchant for trade matching acceptance only.",
+            is_active=True,
+        )
+        db.add(observer_shop)
+        db.flush()
+    else:
+        observer_shop.clan_id = community.id
+        observer_shop.is_active = True
+
+    seller_shop = (
+        db.query(MarketplaceShop)
+        .filter(MarketplaceShop.owner_user_id == seller.id)
+        .one()
+    )
+    concept_ids = {
+        row.public_id: int(row.id)
+        for row in db.query(CommerceTaxonomyConcept)
+        .filter(
+            CommerceTaxonomyConcept.public_id.in_(
+                ("GSN-TAX-C-NAILS", "GSN-TAX-C-HAMMER", "GSN-TAX-C-PLIERS")
+            )
+        )
+        .all()
+    }
+    if len(concept_ids) != 3:
+        raise RuntimeError("The governed trade taxonomy concepts are incomplete")
+
+    product_specs = (
+        ("Steel nails", seller_shop, seller, "Available exact nails supplied by the first synthetic merchant.", "1800", "GSN-TAX-C-NAILS"),
+        ("Claw hammer", observer_shop, observer, "Available complementary hammer supplied by a different synthetic merchant.", "8500", "GSN-TAX-C-HAMMER"),
+        ("Combination pliers", observer_shop, observer, "Available complementary pliers supplied by a different synthetic merchant.", "4200", "GSN-TAX-C-PLIERS"),
+    )
+    for name, shop, owner, description, price, concept_public_id in product_specs:
+        product = (
+            db.query(MarketplaceProduct)
+            .filter(MarketplaceProduct.shop_id == shop.id)
+            .filter(MarketplaceProduct.name == name)
+            .one_or_none()
+        )
+        if product is None:
+            product = MarketplaceProduct(
+                clan_id=community.id,
+                shop_id=shop.id,
+                seller_user_id=owner.id,
+                name=name,
+                description=description,
+                price=price,
+                currency="NGN",
+                visibility_mode="community_visible",
+                is_active=True,
+            )
+            db.add(product)
+            db.flush()
+        else:
+            product.clan_id = community.id
+            product.seller_user_id = owner.id
+            product.description = description
+            product.price = price
+            product.currency = "NGN"
+            product.visibility_mode = "community_visible"
+            product.is_active = True
+        capability = (
+            db.query(MarketplaceProductCapability)
+            .filter(MarketplaceProductCapability.product_id == product.id)
+            .filter(MarketplaceProductCapability.concept_id == concept_ids[concept_public_id])
+            .one_or_none()
+        )
+        if capability is None:
+            db.add(
+                MarketplaceProductCapability(
+                    product_id=product.id,
+                    concept_id=concept_ids[concept_public_id],
+                    taxonomy_release_id=release.id,
+                    mapping_status="owner_selected",
+                    mapped_by_user_id=owner.id,
+                )
+            )
+        else:
+            capability.taxonomy_release_id = release.id
+            capability.mapping_status = "owner_selected"
+            capability.mapped_by_user_id = owner.id
+
+    request = (
+        db.query(MarketplaceRequest)
+        .filter(MarketplaceRequest.user_id == buyer.id)
+        .filter(MarketplaceRequest.client_request_id == TRADE_REQUEST_CLIENT_ID)
+        .one_or_none()
+    )
+    if request is None:
+        request = MarketplaceRequest(
+            clan_id=community.id,
+            user_id=buyer.id,
+            client_request_id=TRADE_REQUEST_CLIENT_ID,
+            title="Need nails",
+            description="Looking for nails for a small repair.",
+            visibility_scope="community_visible",
+            category="nails",
+            urgency="medium",
+            area="local acceptance",
+            status="open",
+            created_at=_now(),
+            expires_at=_now() + timedelta(days=1),
+        )
+        db.add(request)
+    else:
+        request.clan_id = community.id
+        request.title = "Need nails"
+        request.description = "Looking for nails for a small repair."
+        request.visibility_scope = "community_visible"
+        request.category = "nails"
+        request.status = "open"
+        request.expires_at = _now() + timedelta(days=1)
+
+
 def main() -> None:
     with SessionLocal() as db:
+        _synchronize_identity_sequences(db)
         users = {spec["key"]: _ensure_user(db, spec) for spec in _account_specs()}
         community = _ensure_community(db, users["buyer"].id)
         _ensure_membership(db, community.id, users["buyer"].id, "admin")
@@ -263,8 +438,16 @@ def main() -> None:
         for user in users.values():
             _ensure_settings(db, user, community.id)
         _ensure_public_shop_fixture(db, users["seller"], community)
-        _ensure_practice_credit_fixture(users["buyer"])
+        if str(os.getenv("GSN_ACCEPTANCE_TRADE_FIXTURE", "")).strip().lower() in {"1", "true", "yes", "on"}:
+            _ensure_trade_fixture(
+                db,
+                buyer=users["buyer"],
+                seller=users["seller"],
+                observer=users["observer"],
+                community=community,
+            )
         db.commit()
+        _ensure_practice_credit_fixture(users["buyer"])
         print(
             "SEED_OK "
             f"community_id={community.id} "
