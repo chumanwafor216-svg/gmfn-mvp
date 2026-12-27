@@ -5,6 +5,7 @@
 - Preserved valid uploaded artwork precedence and the exact verified Blessed Satch identity/artwork selection in `shopHeroSelection.ts`. The existing `GsnShopEntranceAnimation` remains available to its other consumers; it is no longer the ordinary public-shop fallback.
 - Focused real API-backed Chromium checks at `390x844` passed for owner and visitor: `C:\tmp\gsn-shop-hero-owner-390-v2.png` and `C:\tmp\gsn-shop-hero-visitor-390-v2.png`. Both show the same merchant name once, compact GSN ID/Connect, and the realistic entrance. Owner menu exposes `Edit Shop`; visitor does not.
 - One frontend build passed (`412 modules transformed`, Vite exit 0) and repository engineering preflight passed. No backend, migration, payment, commercial switch, deployment or main promotion occurred.
+- The existing Render workflow now has an explicit `deployment_stage` input (`backend`, `frontend`, or `both`). A `backend` dispatch suppresses every frontend trigger and verification step; a later `frontend` dispatch suppresses API deployment and runs only after the API stage is live. The default remains `both` for ordinary compatible releases. No secrets, service IDs, migration heads or commercial flags changed.
 
 ## 2026-12-27 - Public DemandBox retry and settled companion correction (candidate-only)
 

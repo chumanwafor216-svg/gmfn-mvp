@@ -11,6 +11,15 @@ on:
         options:
           - "false"
           - "true"
+      deployment_stage:
+        description: "Deploy backend first, then frontend for a matched release"
+        required: false
+        default: "both"
+        type: choice
+        options:
+          - "both"
+          - "backend"
+          - "frontend"
       api_plan:
         description: "Optional gmfn-api compute plan change"
         required: false
@@ -84,6 +93,7 @@ jobs:
       GMFN_AI_OPENAI_API_KEY: ${{ secrets.GMFN_AI_OPENAI_API_KEY }}
       GSN_AI_PUBLIC_ENABLED: ${{ vars.GSN_AI_PUBLIC_ENABLED || 'false' }}
       DEPLOY_API_INPUT: ${{ github.event.inputs.deploy_api || 'false' }}
+      DEPLOYMENT_STAGE_INPUT: ${{ github.event.inputs.deployment_stage || 'both' }}
       API_PLAN_INPUT: ${{ github.event.inputs.api_plan || 'keep' }}
       DIGITAL_APPRECIATION_PRACTICE_INPUT: ${{ github.event.inputs.digital_appreciation_practice || 'keep' }}
     steps:
@@ -111,7 +121,7 @@ jobs:
           echo "Validated explicit Vault pilot activation request for shop 4 and owner 13."
 
       - name: Enforce frontend static shell cache policy
-        if: ${{ env.RENDER_API_KEY != '' && env.RENDER_FRONTEND_SERVICE_ID != '' }}
+        if: ${{ env.DEPLOYMENT_STAGE_INPUT != 'backend' && env.RENDER_API_KEY != '' && env.RENDER_FRONTEND_SERVICE_ID != '' }}
         run: |
           set -euo pipefail
           service_json="$(curl -fsS "https://api.render.com/v1/services/${RENDER_FRONTEND_SERVICE_ID}" \
@@ -157,7 +167,7 @@ jobs:
           '
 
       - name: Trigger frontend deploy hook fallback
-        if: ${{ env.RENDER_FRONTEND_DEPLOY_HOOK_URL != '' && (env.RENDER_API_KEY == '' || env.RENDER_FRONTEND_SERVICE_ID == '') }}
+        if: ${{ env.DEPLOYMENT_STAGE_INPUT != 'backend' && env.RENDER_FRONTEND_DEPLOY_HOOK_URL != '' && (env.RENDER_API_KEY == '' || env.RENDER_FRONTEND_SERVICE_ID == '') }}
         run: |
           echo "Triggering Render deploy hook for gmfn-frontend at ${GITHUB_SHA}."
           frontend_deploy_hook_url="$(printf '%s' "$RENDER_FRONTEND_DEPLOY_HOOK_URL" | tr -d '[:space:]')"
@@ -173,7 +183,7 @@ jobs:
           echo "gmfn-frontend deploy hook accepted the exact commit request."
 
       - name: Reuse or trigger exact frontend deploy through Render API
-        if: ${{ env.RENDER_API_KEY != '' && env.RENDER_FRONTEND_SERVICE_ID != '' }}
+        if: ${{ env.DEPLOYMENT_STAGE_INPUT != 'backend' && env.RENDER_API_KEY != '' && env.RENDER_FRONTEND_SERVICE_ID != '' }}
         run: |
           set -euo pipefail
           deploy_id=""
@@ -247,12 +257,12 @@ jobs:
           exit 1
 
       - name: Note missing frontend deploy credentials
-        if: ${{ env.RENDER_FRONTEND_DEPLOY_HOOK_URL == '' && (env.RENDER_API_KEY == '' || env.RENDER_FRONTEND_SERVICE_ID == '') }}
+        if: ${{ env.DEPLOYMENT_STAGE_INPUT != 'backend' && env.RENDER_FRONTEND_DEPLOY_HOOK_URL == '' && (env.RENDER_API_KEY == '' || env.RENDER_FRONTEND_SERVICE_ID == '') }}
         run: |
           echo "::warning::Neither RENDER_FRONTEND_DEPLOY_HOOK_URL nor a usable RENDER_API_KEY plus RENDER_FRONTEND_SERVICE_ID is configured. This workflow cannot directly trigger gmfn-frontend. Render must auto-deploy main or the deploy must be triggered manually in Render."
 
       - name: Verify frontend public URL has Decision Pack build
-        if: ${{ env.RENDER_FRONTEND_PUBLIC_URL != '' }}
+        if: ${{ env.DEPLOYMENT_STAGE_INPUT != 'backend' && env.RENDER_FRONTEND_PUBLIC_URL != '' }}
         run: |
           set -euo pipefail
           public_url="$(printf '%s' "$RENDER_FRONTEND_PUBLIC_URL" | sed 's:/*$::')"
@@ -286,7 +296,7 @@ jobs:
           exit 1
 
       - name: Verify frontend shell cache policy
-        if: ${{ env.RENDER_FRONTEND_PUBLIC_URL != '' }}
+        if: ${{ env.DEPLOYMENT_STAGE_INPUT != 'backend' && env.RENDER_FRONTEND_PUBLIC_URL != '' }}
         run: |
           set -euo pipefail
           public_url="$(printf '%s' "$RENDER_FRONTEND_PUBLIC_URL" | sed 's:/*$::')"
@@ -308,9 +318,9 @@ jobs:
         run: |
           set -euo pipefail
           should_deploy_api="false"
-          if [ "$DEPLOY_API_INPUT" = "true" ] || [ "$API_PLAN_INPUT" != "keep" ]; then
+          if [ "$DEPLOYMENT_STAGE_INPUT" != "frontend" ] && { [ "$DEPLOY_API_INPUT" = "true" ] || [ "$API_PLAN_INPUT" != "keep" ]; }; then
             should_deploy_api="true"
-          elif [ "${{ github.event_name }}" = "push" ] && [ -n "${{ github.event.before }}" ]; then
+          elif [ "$DEPLOYMENT_STAGE_INPUT" != "frontend" ] && [ "${{ github.event_name }}" = "push" ] && [ -n "${{ github.event.before }}" ]; then
             if git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" | grep -Eq '^(gmfn_backend/|render\.yaml$)'; then
               should_deploy_api="true"
             fi
@@ -320,7 +330,7 @@ jobs:
 
       - name: Resolve API Render service
         id: api_service
-        if: ${{ steps.backend.outputs.should_deploy_api == 'true' && env.RENDER_API_KEY != '' }}
+        if: ${{ env.DEPLOYMENT_STAGE_INPUT != 'frontend' && steps.backend.outputs.should_deploy_api == 'true' && env.RENDER_API_KEY != '' }}
         run: |
           set -euo pipefail
           api_service_id="$(printf '%s' "$RENDER_API_SERVICE_ID" | tr -d '[:space:]')"
@@ -355,20 +365,20 @@ jobs:
           fi
 
       - name: Require exact API deploy credentials
-        if: ${{ steps.backend.outputs.should_deploy_api == 'true' && env.RENDER_API_KEY == '' }}
+        if: ${{ env.DEPLOYMENT_STAGE_INPUT != 'frontend' && steps.backend.outputs.should_deploy_api == 'true' && env.RENDER_API_KEY == '' }}
         run: |
           echo "::error::Backend deploys require RENDER_API_KEY so the workflow can deploy the exact GitHub commit through Render's API. The older gmfn-api deploy hook has accepted requests while live API stayed stale, so it is no longer trusted for backend-impacting deploys."
           echo "::error::Configure GitHub secret RENDER_API_KEY and, preferably, RENDER_API_SERVICE_ID for gmfn-api, or deploy gmfn-api manually from the Render dashboard and verify npm --prefix frontend run audit:live-api-identity-routes."
           exit 1
 
       - name: Require resolved API service
-        if: ${{ steps.backend.outputs.should_deploy_api == 'true' && env.RENDER_API_KEY != '' && steps.api_service.outputs.api_service_id == '' }}
+        if: ${{ env.DEPLOYMENT_STAGE_INPUT != 'frontend' && steps.backend.outputs.should_deploy_api == 'true' && env.RENDER_API_KEY != '' && steps.api_service.outputs.api_service_id == '' }}
         run: |
           echo "::error::RENDER_API_KEY is configured, but the workflow could not resolve the gmfn-api Render service. Set GitHub secret RENDER_API_SERVICE_ID to the gmfn-api service id."
           exit 1
 
       - name: Update API compute plan
-        if: ${{ steps.backend.outputs.should_deploy_api == 'true' && env.RENDER_API_KEY != '' && steps.api_service.outputs.api_service_id != '' && env.API_PLAN_INPUT != 'keep' }}
+        if: ${{ env.DEPLOYMENT_STAGE_INPUT != 'frontend' && steps.backend.outputs.should_deploy_api == 'true' && env.RENDER_API_KEY != '' && steps.api_service.outputs.api_service_id != '' && env.API_PLAN_INPUT != 'keep' }}
         env:
           API_SERVICE_ID: ${{ steps.api_service.outputs.api_service_id }}
         run: |
