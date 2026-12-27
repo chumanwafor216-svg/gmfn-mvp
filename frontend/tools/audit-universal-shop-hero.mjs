@@ -81,7 +81,9 @@ requireText("component", "onError={() => onImageError?.(source.imageUrl)}", "Her
 requireText("component", 'name="shop-storefront"', "Neutral GSN storefront fallback is missing.");
 requireText("bright", 'data-bright-shopfront="true"', "The bright ordinary-shop storefront is missing.");
 requireText("bright", 'data-bright-shopfront-name="true"', "The ordinary-shop storefront must render the current merchant name in its signboard.");
-requireText("bright", "PRODUCTS &amp; SERVICES", "The ordinary-shop storefront must retain the approved products-and-services signboard composition.");
+requireText("bright", "GsnShopEntranceAnimation", "The ordinary-shop storefront must reuse the approved realistic entrance asset.");
+requireText("bright", 'fit="cover"', "The ordinary-shop storefront must fill the hero with the approved entrance composition.");
+requireText("bright", 'objectPosition="center center"', "The ordinary-shop storefront must keep the approved entrance framing centered.");
 requireText("entrance", 'data-gsn-shop-entrance-animation="true"', "The approved shared shop-entrance contract is missing.");
 requireText("entrance", 'data-gsn-shop-entrance-video="true"', "The approved shop entrance must render as video.");
 requireText("entrance", "autoPlay", "The muted shop entrance must start automatically.");

@@ -28,6 +28,7 @@ export default function PublicShopPhotoHero({
 }: PublicShopPhotoHeroProps) {
   const showUploadedPhotoCaption =
     source.kind === "shop" && !source.isVerifiedBlessedSatchArtwork;
+  const ownerMenuRailHeight = ownerMenu ? (compact ? 56 : 66) : 0;
 
   return (
     <section
@@ -43,6 +44,8 @@ export default function PublicShopPhotoHero({
         aspectRatio: "auto",
         minHeight: compact ? 230 : 500,
         height: "auto",
+        paddingTop: ownerMenuRailHeight,
+        boxSizing: "border-box",
         overflow: "visible",
         isolation: "isolate",
         borderRadius: compact ? 18 : 22,
@@ -57,7 +60,7 @@ export default function PublicShopPhotoHero({
         data-previous-shop-hero-source={source.kind}
         style={{
           position: "absolute",
-          inset: 0,
+          inset: `${ownerMenuRailHeight}px 0 0`,
           overflow: "hidden",
           borderRadius: "inherit",
         }}
@@ -88,7 +91,7 @@ export default function PublicShopPhotoHero({
           className="public-shop-owner-menu"
           style={{
             position: "absolute",
-            top: compact ? 10 : 16,
+            top: compact ? 7 : 9,
             right: compact ? 10 : 16,
             zIndex: 6,
           }}
@@ -121,7 +124,7 @@ export default function PublicShopPhotoHero({
             aria-label="Shop owner controls"
             style={{
               position: "absolute",
-              top: "calc(100% + 8px)",
+              top: "calc(100% + 6px)",
               right: 0,
               zIndex: 20,
               width: compact ? "min(260px, calc(100vw - 32px))" : 300,

@@ -1,5 +1,5 @@
 import React from "react";
-import GSNBrandMark from "../GSNBrandMark";
+import GsnShopEntranceAnimation from "./GsnShopEntranceAnimation";
 
 type BrightShopfrontHeroProps = {
   shopName: string;
@@ -18,41 +18,13 @@ export default function BrightShopfrontHero({
       data-bright-shopfront="true"
       aria-label={`${resolvedShopName} storefront`}
     >
-      <div className="bright-shopfront-wall" aria-hidden="true" />
-      <div className="bright-shopfront-signboard">
-        <div className="bright-shopfront-signboard-brand">
-          <GSNBrandMark width={compact ? 25 : 39} height={compact ? 31 : 48} />
-          <span>GSN</span>
-        </div>
+      <GsnShopEntranceAnimation
+        compact={compact}
+        fit="cover"
+        objectPosition="center center"
+      />
+      <div className="bright-shopfront-nameplate">
         <strong data-bright-shopfront-name="true">{resolvedShopName}</strong>
-        <span className="bright-shopfront-signboard-caption">
-          PRODUCTS &amp; SERVICES
-        </span>
-      </div>
-      <div className="bright-shopfront-interior" aria-hidden="true">
-        <div className="bright-shopfront-ceiling-lights">
-          <span />
-          <span />
-          <span />
-        </div>
-        <div className="bright-shopfront-shelf bright-shopfront-shelf--left">
-          <span />
-          <span />
-          <span />
-        </div>
-        <div className="bright-shopfront-shelf bright-shopfront-shelf--right">
-          <span />
-          <span />
-          <span />
-        </div>
-        <div className="bright-shopfront-doors">
-          <span />
-          <span />
-          <span />
-        </div>
-        <div className="bright-shopfront-counter bright-shopfront-counter--left" />
-        <div className="bright-shopfront-counter bright-shopfront-counter--right" />
-        <div className="bright-shopfront-floor" />
       </div>
     </div>
   );

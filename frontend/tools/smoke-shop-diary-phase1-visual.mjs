@@ -303,6 +303,7 @@ let activeShopName = shop.name;
 let activeShopDescription = shop.description;
 let activeShopVoiceAttachmentId = shop.voice_attachment_id;
 let activeShopImageUrl = shop.image_url;
+let activeShopGmfnId = "GMFN-U-DIARY";
 let activeViewerGmfnId = "GMFN-U-DIARY";
 
 export function configureShopDiaryVisualFixture({
@@ -331,6 +332,8 @@ function currentShop() {
     name: activeShopName,
     shop_name: activeShopName,
     image_url: activeShopImageUrl,
+    gmfn_id: activeShopGmfnId,
+    owner_gmfn_id: activeShopGmfnId,
     description: activeShopDescription,
     voice_attachment_id: activeShopVoiceAttachmentId,
     voice_duration_seconds: activeShopVoiceAttachmentId ? shop.voice_duration_seconds : null,
@@ -410,10 +413,10 @@ async function installApiMocks(page) {
         return;
       }
       await route.fulfill(json({
-        id: activeViewerGmfnId === "GMFN-U-DIARY" ? 410 : 411,
-        user_id: activeViewerGmfnId === "GMFN-U-DIARY" ? 410 : 411,
-        email: activeViewerGmfnId === "GMFN-U-DIARY" ? "diary-owner@gsn.local" : "shop-visitor@gsn.local",
-        display_name: activeViewerGmfnId === "GMFN-U-DIARY" ? "Diary Owner" : "Shop Visitor",
+        id: activeViewerGmfnId === activeShopGmfnId ? 410 : 411,
+        user_id: activeViewerGmfnId === activeShopGmfnId ? 410 : 411,
+        email: activeViewerGmfnId === activeShopGmfnId ? "diary-owner@gsn.local" : "shop-visitor@gsn.local",
+        display_name: activeViewerGmfnId === activeShopGmfnId ? "Diary Owner" : "Shop Visitor",
         gmfn_id: activeViewerGmfnId,
         gsn_id: activeViewerGmfnId,
         role: "member",
@@ -437,7 +440,7 @@ async function installApiMocks(page) {
       await route.fulfill(json({ ok: true, item: selectedShop, shop: selectedShop, products, shop_diary_entries: scenarios[activeScenario] || [] }));
       return;
     }
-    if (path === "/marketplace/shops/by-gmfn/GMFN-U-DIARY") {
+    if (path === `/marketplace/shops/by-gmfn/${activeShopGmfnId}`) {
       const selectedShop = currentShop();
       await route.fulfill(json({ ok: true, item: selectedShop, shop: selectedShop, products, shop_diary_entries: scenarios[activeScenario] || [] }));
       return;
@@ -457,7 +460,7 @@ async function installApiMocks(page) {
       }));
       return;
     }
-    if (path === "/marketplace/public/shop/GMFN-U-DIARY/spotlight-opportunity") {
+    if (path === `/marketplace/public/shop/${activeShopGmfnId}/spotlight-opportunity`) {
       await route.fulfill(json({
         ok: true,
         item: activeSpotlight ? liveSpotlight : null,
@@ -465,7 +468,7 @@ async function installApiMocks(page) {
       }));
       return;
     }
-    if (path === "/marketplace/public/shop/GMFN-U-DIARY") {
+    if (path === `/marketplace/public/shop/${activeShopGmfnId}`) {
       const selectedShop = currentShop();
       await route.fulfill(json({
         ok: true,
@@ -490,7 +493,7 @@ async function installApiMocks(page) {
       await route.fulfill(json({ items: scenarios[activeScenario] || [] }));
       return;
     }
-    if (path === "/shop-diaries/public/GMFN-U-DIARY") {
+    if (path === `/shop-diaries/public/${activeShopGmfnId}`) {
       const rows = scenarios[activeScenario] || [];
       const entryId = Number(url.searchParams.get("entry_id") || 0);
       await route.fulfill(json({
@@ -661,6 +664,12 @@ async function collectMetrics(page) {
     const shopEntranceRect = shopEntranceVideo?.getBoundingClientRect();
     const shopEntranceStyle = shopEntranceVideo
       ? getComputedStyle(shopEntranceVideo)
+      : null;
+    const brightShopfrontName = document.querySelector(
+      '[data-bright-shopfront-name="true"]'
+    );
+    const brightShopfrontNameStyle = brightShopfrontName
+      ? getComputedStyle(brightShopfrontName)
       : null;
     const shopSignboard = document.querySelector(".public-shop-signboard");
     const shopSignboardStyle = shopSignboard ? getComputedStyle(shopSignboard) : null;
@@ -878,6 +887,10 @@ async function collectMetrics(page) {
         shopEntranceVideo instanceof HTMLVideoElement ? shopEntranceVideo.playsInline : null,
       shopEntranceBottom: shopEntranceRect ? Math.round(shopEntranceRect.bottom) : null,
       shopEntranceObjectFit: shopEntranceStyle?.objectFit || null,
+      brightShopfrontNamePresent: Boolean(brightShopfrontName),
+      brightShopfrontNameText: (brightShopfrontName?.textContent || "").trim(),
+      brightShopfrontNameWhiteSpace: brightShopfrontNameStyle?.whiteSpace || null,
+      brightShopfrontNameOverflowWrap: brightShopfrontNameStyle?.overflowWrap || null,
       shopSignboardPadding: shopSignboardStyle?.padding || null,
       shopSignboardBorderWidth: shopSignboardStyle?.borderTopWidth || null,
       shopSignboardOutlineWidth: shopSignboardStyle?.outlineWidth || null,
@@ -971,6 +984,8 @@ async function run() {
       { name: "29-public-shop-voice-only-390", scenario: "voice-only", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Recorded message", shopDescription: "", shopVoiceAttachmentId: null, authenticated: false },
       { name: "30-public-shop-arinze-no-image-390", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Arinze's Shop", shopName: "Arinze's Shop", shopDescription: "Arinze's shop welcome", shopVoiceAttachmentId: null, shopImageUrl: null, authenticated: false },
       { name: "31-public-shop-same-name-broken-image-390", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Blessed Satch family Marketplace", shopName: "Blessed Satch family Marketplace", shopDescription: "Same display name, different verified shop", shopVoiceAttachmentId: null, shopImageUrl: "/broken-shop-image.jpg", authenticated: false },
+      { name: "32-public-shop-cbuk-owner-390", scenario: "none", route: "/shop/GMFN-U-250E5C03", width: 390, expect: "CBUK Green Energy", shopGmfnId: "GMFN-U-250E5C03", shopName: "CBUK Green Energy", shopDescription: "CBUK Green Energy welcome", shopVoiceAttachmentId: null, shopImageUrl: null },
+      { name: "33-public-shop-cbuk-visitor-390", scenario: "none", route: "/shop/GMFN-U-250E5C03", width: 390, expect: "CBUK Green Energy", shopGmfnId: "GMFN-U-250E5C03", shopName: "CBUK Green Energy", shopDescription: "CBUK Green Energy welcome", shopVoiceAttachmentId: null, shopImageUrl: null, authenticated: false },
     ];
     const requestedCases = String(process.env.GSN_SHOP_VISUAL_CASES || "")
       .split(",")
@@ -993,6 +1008,7 @@ async function run() {
       activeShopImageUrl = Object.prototype.hasOwnProperty.call(item, "shopImageUrl")
         ? item.shopImageUrl
         : shop.image_url;
+      activeShopGmfnId = item.shopGmfnId || "GMFN-U-DIARY";
       const page = await preparePage(
         browser,
         item.width,
@@ -1550,19 +1566,20 @@ async function run() {
           throw new Error(`${item.name} restored the redundant Open Shop panel.`);
         }
         if (
-          metrics.shopIdentityOverlayHeight === null ||
-          metrics.shopIdentityOverlayHeight > maximumIdentityOverlayHeight ||
-          ![
-            "none",
-            "rgba(0, 0, 0, 0)",
-            "rgba(3, 20, 36, 0.25)",
-          ].includes(metrics.shopIdentityOverlayBackground)
+          !metrics.brightShopfrontNamePresent ||
+          metrics.brightShopfrontNameText !== item.shopName ||
+          metrics.brightShopfrontNameWhiteSpace !== "normal" ||
+          !["anywhere", "break-word"].includes(metrics.brightShopfrontNameOverflowWrap) ||
+          metrics.shopIdentityOverlayHeight !== null
         ) {
           throw new Error(
-            `${item.name} did not keep the shop identity in a shallow see-through caption: ` +
+            `${item.name} did not keep the shop identity in the approved storefront nameplate: ` +
               JSON.stringify({
-                height: metrics.shopIdentityOverlayHeight,
-                background: metrics.shopIdentityOverlayBackground,
+                namePresent: metrics.brightShopfrontNamePresent,
+                nameText: metrics.brightShopfrontNameText,
+                whiteSpace: metrics.brightShopfrontNameWhiteSpace,
+                overflowWrap: metrics.brightShopfrontNameOverflowWrap,
+                retiredCaptionHeight: metrics.shopIdentityOverlayHeight,
               })
           );
         }
