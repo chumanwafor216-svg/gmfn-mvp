@@ -137,7 +137,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
     )
     expected_head = _configured(
         "GSN_MIGRATION_EXPECTED_HEAD",
-        "20261227_commerce_taxonomy_relationships",
+        "20261227_public_discovery_retry_protection",
     )
 
     identity = connection.execute(

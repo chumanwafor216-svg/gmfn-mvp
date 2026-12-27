@@ -11,7 +11,7 @@ from app.db.database import engine
 
 
 PREVIOUS_REVISION = "20261030_market_dir_scale"
-CURRENT_HEAD_REVISION = "20261227_commerce_taxonomy_relationships"
+CURRENT_HEAD_REVISION = "20261227_public_discovery_retry_protection"
 HEAD_REVISION = "20261212_message_response_reactions"
 
 
