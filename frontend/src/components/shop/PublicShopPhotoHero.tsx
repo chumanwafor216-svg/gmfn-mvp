@@ -28,8 +28,6 @@ export default function PublicShopPhotoHero({
 }: PublicShopPhotoHeroProps) {
   const showUploadedPhotoCaption =
     source.kind === "shop" && !source.isVerifiedBlessedSatchArtwork;
-  const ownerMenuRailHeight = ownerMenu ? (compact ? 56 : 66) : 0;
-
   return (
     <section
       data-public-shop-photo-hero="true"
@@ -44,7 +42,6 @@ export default function PublicShopPhotoHero({
         aspectRatio: "auto",
         minHeight: compact ? 230 : 500,
         height: "auto",
-        paddingTop: ownerMenuRailHeight,
         boxSizing: "border-box",
         overflow: "visible",
         isolation: "isolate",
@@ -60,7 +57,7 @@ export default function PublicShopPhotoHero({
         data-previous-shop-hero-source={source.kind}
         style={{
           position: "absolute",
-          inset: `${ownerMenuRailHeight}px 0 0`,
+          inset: 0,
           overflow: "hidden",
           borderRadius: "inherit",
         }}
@@ -91,7 +88,7 @@ export default function PublicShopPhotoHero({
           className="public-shop-owner-menu"
           style={{
             position: "absolute",
-            top: compact ? 7 : 9,
+            top: compact ? 7 : 10,
             right: compact ? 10 : 16,
             zIndex: 6,
           }}
@@ -100,8 +97,8 @@ export default function PublicShopPhotoHero({
             className="public-shop-owner-menu-summary"
             aria-label="Open shop owner controls"
             style={{
-              width: compact ? 42 : 48,
-              height: compact ? 42 : 48,
+              width: compact ? 38 : 42,
+              height: compact ? 38 : 42,
               display: "grid",
               placeItems: "center",
               borderRadius: "50%",
@@ -147,9 +144,9 @@ export default function PublicShopPhotoHero({
         data-public-shop-identity-meta="true"
         style={{
           position: "absolute",
-          left: compact ? 12 : 18,
-          right: compact ? 12 : 18,
-          bottom: compact ? 10 : 16,
+          left: compact ? 9 : 14,
+          right: compact ? 9 : 14,
+          bottom: compact ? 8 : 11,
           zIndex: 5,
           display: "flex",
           alignItems: "center",
@@ -171,13 +168,13 @@ export default function PublicShopPhotoHero({
             <span
               style={{
                 maxWidth: compact ? 190 : 300,
-                padding: compact ? "5px 8px" : "7px 11px",
+                padding: compact ? "4px 7px" : "5px 9px",
                 borderRadius: 999,
                 color: "#FFFFFF",
                 background: "rgba(3,20,36,0.72)",
                 border: "1px solid rgba(255,255,255,0.42)",
                 boxShadow: "0 8px 18px rgba(0,0,0,0.18)",
-                fontSize: compact ? 10 : 12.5,
+                fontSize: compact ? 9.5 : 11.5,
                 fontWeight: 850,
                 lineHeight: 1.15,
                 overflow: "hidden",
@@ -191,12 +188,12 @@ export default function PublicShopPhotoHero({
           {showIdentityMeta && communityName ? (
             <span
               style={{
-                padding: compact ? "5px 8px" : "7px 11px",
+                padding: compact ? "4px 7px" : "5px 9px",
                 borderRadius: 999,
                 color: "#FFFFFF",
                 background: "rgba(3,20,36,0.72)",
                 border: "1px solid rgba(255,255,255,0.42)",
-                fontSize: compact ? 10 : 12.5,
+                fontSize: compact ? 9.5 : 11.5,
                 fontWeight: 850,
               }}
             >

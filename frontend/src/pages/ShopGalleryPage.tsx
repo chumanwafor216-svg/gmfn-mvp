@@ -11756,7 +11756,6 @@ export default function ShopGalleryPage() {
             <PrimaryButton
               type="button"
               onClick={openVaultOwnerChat}
-              stableHeight={isCompact ? 40 : 44}
               debugId="shop-gallery.shop-diary.what-do-you-need"
               aria-label="What do you need?"
               data-public-shop-demand-entry="true"
@@ -12156,16 +12155,39 @@ export default function ShopGalleryPage() {
                           }}
                         />
                       ) : (
-                        <span
+                        <div
+                          data-public-shop-product-media-placeholder="true"
+                          aria-label={`No product photo available for ${displayTitle}`}
                           style={{
-                            color: "#6B7280",
-                            fontSize: 12,
-                            fontWeight: 700,
+                            width: "100%",
+                            height: "100%",
+                            display: "grid",
+                            placeItems: "center",
+                            alignContent: "center",
+                            gap: 7,
+                            padding: 12,
+                            boxSizing: "border-box",
+                            background:
+                              "linear-gradient(145deg, #F7FBFF 0%, #E8F1FA 58%, #D9E7F4 100%)",
+                            color: "#52677D",
                             textAlign: "center",
                           }}
                         >
-                          Image unavailable
-                        </span>
+                          <GsnRealisticIcon
+                            name="shopping-cart"
+                            size={isCompact ? 58 : 72}
+                            label={`No photo available for ${displayTitle}`}
+                            decorative={false}
+                            loading="eager"
+                            style={{
+                              background: "rgba(255,255,255,0.78)",
+                              border: "1px solid rgba(82,103,125,0.16)",
+                            }}
+                          />
+                          <span style={{ fontSize: 11, fontWeight: 850 }}>
+                            Photo not provided
+                          </span>
+                        </div>
                       )}
                       {hasVideoStory || hasProductVoice ? (
                         <span

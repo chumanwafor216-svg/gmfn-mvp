@@ -27,18 +27,15 @@
 .bright-shopfront-nameplate {
   position: absolute;
   z-index: 4;
-  top: 0;
-  left: 8%;
-  right: 8%;
-  min-height: 39%;
+  top: 22%;
+  left: 14%;
+  right: 14%;
+  min-height: 20%;
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  padding: 7px 10px;
-  border: 1px solid rgba(89, 218, 255, 0.72);
-  border-radius: 14px;
-  background: linear-gradient(145deg, #0b1950 0%, #150a40 54%, #081c42 100%);
-  box-shadow: 0 0 16px rgba(55, 194, 255, 0.3), inset 0 0 16px rgba(55, 194, 255, 0.16);
+  padding: 5px 8px;
+  pointer-events: none;
 }
 
 .bright-shopfront-nameplate > strong {
@@ -46,27 +43,26 @@
   max-width: 100%;
   color: #fff2a8;
   font-family: "Inter", "Segoe UI", "Arial Black", Arial, sans-serif;
-  font-size: clamp(20px, 6.4vw, 42px);
+  font-size: clamp(14px, 5vw, 30px);
   font-weight: 950;
   line-height: 1;
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
   text-align: center;
-  text-shadow: 0 2px 0 #b5540b, 0 0 7px rgba(255, 248, 190, 0.98), 0 0 18px rgba(255, 164, 23, 0.9);
+  text-shadow: 0 2px 0 #6f2b08, 0 0 5px rgba(255, 248, 190, 0.98), 0 0 16px rgba(255, 164, 23, 0.95);
   white-space: normal;
 }
 
 .bright-shopfront--compact .bright-shopfront-nameplate {
-  top: 0;
-  left: 8%;
-  right: 8%;
-  min-height: 37%;
+  top: 22%;
+  left: 14%;
+  right: 14%;
+  min-height: 20%;
   padding: 5px 7px;
-  border-radius: 10px;
 }
 
 .bright-shopfront--compact .bright-shopfront-nameplate > strong {
-  font-size: clamp(17px, 6.2vw, 30px);
+  font-size: clamp(13px, 4.7vw, 26px);
 }
 
 .public-shop-photo-caption {
@@ -75,14 +71,14 @@
   left: 14px;
   z-index: 4;
   max-width: min(72%, 420px);
-  padding: 7px 12px;
+  padding: 4px 8px;
   overflow-wrap: anywhere;
   border: 1px solid rgba(255, 255, 255, 0.62);
   border-radius: 999px;
   color: #ffffff;
-  background: rgba(3, 20, 36, 0.78);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2);
-  font-size: 12px;
+  background: rgba(3, 20, 36, 0.66);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.16);
+  font-size: 10.5px;
   font-weight: 900;
   line-height: 1.1;
   white-space: normal;
