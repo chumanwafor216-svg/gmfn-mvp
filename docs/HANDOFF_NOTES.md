@@ -11435,3 +11435,8 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Exact-SHA CI for `22bcff4d0f51a1f4df120d1d236c93b3db5cac18` proved the downgrade DDL itself reached the end, but Alembic then failed updating `public.alembic_version`: the transaction was still `SET LOCAL ROLE gsn_taxonomy_owner`, which correctly does not own the migration metadata table. The same issue caused the PostgreSQL concurrency result to be `11 passed, 1 failed`; the full backend job and repository preflight passed.
 - The taxonomy downgrade now resets the local role immediately after dropping the relationship table, so Alembic retains the `gsn_migrator` session for its version-row update. This does not add grants, alter the strict population guard, import the guest migration, or change production schema state.
 - Focused migration tests after this correction: `23 passed`; repository preflight and `git diff --check` pass. A new exact-SHA run is required before the candidate can be considered migration-green.
+
+## 2026-12-27 - Migration gate green on 16411b59
+
+- Exact-SHA CI for `16411b59e24167dc09326202a8105879b18762d1` passed repository preflight, the full backend suite, ASP-01 role-separated PostgreSQL rehearsal, Vault rehearsal, and PostgreSQL concurrency `12/12` with none skipped. The reviewed taxonomy head is `20261227_commerce_taxonomy_relationships`, upgraded from `20261225_pool_disbursement_bank_evidence`.
+- The guest migration remains excluded and unimported; it remains a sibling revision from the same production baseline. No deployment, main update, payment activation, commercial activation, or production database change occurred.
