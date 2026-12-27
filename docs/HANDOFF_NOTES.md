@@ -1,3 +1,11 @@
+## 2026-12-27 - SD-37 focused Shop Diary action verification
+
+- Continued isolated frontend candidate `6ba4151033f3ac48f1b29ce78ab094e3e09ce12b` on `codex/shared-bright-shop-hero-20261226`; the original mixed workspace and previously captured bright-hero evidence remain untouched.
+- Added only the existing Shop Diary visual runner case `34-public-shop-diary-action-four-points-390`. At mobile width `390`, an authenticated synthetic visitor tapped the headset region, wording region, centre and arrow region of the same full-card `What do you need?` button. All four reached the identical protected General Chat action: `/app/chat?member_gmfn_id=GMFN-U-DIARY&clan_id=12`. The screenshot is preserved at `frontend/screenshots/shop-diary-phase1/34-public-shop-diary-action-four-points-390.png`.
+- The first attempt used the signed-out fixture and correctly redirected to `/login?session=expired`; this was a fixture limitation, not a product defect. The final focused run passed after using the existing authenticated fixture and no application handler changed.
+- Verified the visible technical matcher panel is absent from Shop and Spotlight render paths, Vault has no panel render, and Direct retains the shared matcher service only behind the existing null presentation guard (`surface === "direct" || surface === "vault"`). Underlying matching API and permissions remain intact.
+- One frontend build passed (`411` modules transformed). No backend tests, broad suites, payment/commercial activation, deployment or feature-flag change occurred. SD-34–36 remain open: actual garri purchase → related available-products popup and signed-out public DemandBox journeys are not claimed or closed.
+
 ## 2026-12-27 - SD-37 Demand action and Direct/Vault matcher presentation correction
 
 - Continued isolated frontend candidate `a662475c33e7f291470267da4c9da793ae09aa3f` on `codex/shared-bright-shop-hero-20261226`; the original mixed workspace and prior bright-hero screenshots remain untouched.

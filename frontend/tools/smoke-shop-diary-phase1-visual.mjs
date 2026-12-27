@@ -986,6 +986,7 @@ async function run() {
       { name: "31-public-shop-same-name-broken-image-390", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Blessed Satch family Marketplace", shopName: "Blessed Satch family Marketplace", shopDescription: "Same display name, different verified shop", shopVoiceAttachmentId: null, shopImageUrl: "/broken-shop-image.jpg", authenticated: false },
       { name: "32-public-shop-cbuk-owner-390", scenario: "none", route: "/shop/GMFN-U-250E5C03", width: 390, expect: "CBUK Green Energy", shopGmfnId: "GMFN-U-250E5C03", shopName: "CBUK Green Energy", shopDescription: "CBUK Green Energy welcome", shopVoiceAttachmentId: null, shopImageUrl: null },
       { name: "33-public-shop-cbuk-visitor-390", scenario: "none", route: "/shop/GMFN-U-250E5C03", width: 390, expect: "CBUK Green Energy", shopGmfnId: "GMFN-U-250E5C03", shopName: "CBUK Green Energy", shopDescription: "CBUK Green Energy welcome", shopVoiceAttachmentId: null, shopImageUrl: null, authenticated: false },
+      { name: "34-public-shop-diary-action-four-points-390", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Diary Kitchen", shopName: "Diary Kitchen", shopImageUrl: null },
     ];
     const requestedCases = String(process.env.GSN_SHOP_VISUAL_CASES || "")
       .split(",")
@@ -1044,6 +1045,48 @@ async function run() {
         const verifyToggle = page.locator('button[data-cta-id="shop-gallery.verify-shop.toggle"]');
         if ((await optionsPanel.isVisible()) || (await verifyToggle.isVisible())) {
           throw new Error("The retired compact Shop Options and Verify panel became visible again.");
+        }
+      }
+      if (item.name === "34-public-shop-diary-action-four-points-390") {
+        const demandEntry = page.locator('button[data-public-shop-demand-entry="true"]');
+        await demandEntry.waitFor({ state: "visible", timeout: 20_000 });
+        const demandBox = await demandEntry.boundingBox();
+        if (!demandBox || demandBox.width < 200 || demandBox.height < 40) {
+          throw new Error(`${item.name} did not expose a usable full-card demand action.`);
+        }
+        const tapPoints = [
+          { label: "headset", x: 22 },
+          { label: "wording", x: Math.round(demandBox.width * 0.38) },
+          { label: "centre", x: Math.round(demandBox.width * 0.58) },
+          { label: "arrow", x: Math.round(demandBox.width - 22) },
+        ];
+        for (const point of tapPoints) {
+          await page.touchscreen.tap(
+            Math.round(demandBox.x + point.x),
+            Math.round(demandBox.y + demandBox.height / 2)
+          );
+          await page.waitForTimeout(120);
+          const destination = new URL(page.url());
+          if (
+            destination.pathname !== "/app/chat" ||
+            destination.searchParams.get("member_gmfn_id") !== "GMFN-U-DIARY" ||
+            destination.searchParams.get("clan_id") !== "12"
+          ) {
+            throw new Error(
+              `${item.name} ${point.label} tap did not open the same General Chat action: ${destination.pathname}${destination.search}`
+            );
+          }
+          await page.goto(`${baseUrl}${item.route}`, { waitUntil: "networkidle", timeout: 60_000 });
+          await page.waitForTimeout(400);
+          await demandEntry.waitFor({ state: "visible", timeout: 20_000 });
+          const refreshedBox = await demandEntry.boundingBox();
+          if (!refreshedBox) {
+            throw new Error(`${item.name} did not restore the demand action after the ${point.label} tap.`);
+          }
+          demandBox.x = refreshedBox.x;
+          demandBox.y = refreshedBox.y;
+          demandBox.width = refreshedBox.width;
+          demandBox.height = refreshedBox.height;
         }
       }
       let focusedMetrics = null;
