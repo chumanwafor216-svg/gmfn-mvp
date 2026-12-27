@@ -7910,6 +7910,7 @@ export type PublicDiscoveryGuestDemandInput = {
   quantity: string;
   buyer_area: string;
   message?: string;
+  client_request_id?: string;
 };
 
 export async function createPublicDiscoveryGuestDemand(
@@ -12175,6 +12176,9 @@ export type DemandSupplyMatchItem = {
   reason_codes?: string[] | null;
   relationship_kind?: "exact" | "substitute" | "complement" | string;
   public_shop_path?: string | null;
+  image_url?: string | null;
+  image_urls?: string[] | null;
+  availability_area?: string[] | null;
 };
 
 export type DemandSupplyMatchesResponse = {
@@ -12305,6 +12309,8 @@ export async function getSurfaceSupplyMatches(params: {
   clan_id?: number | null;
   context_id?: number | null;
   vault_access_token?: string | null;
+  area?: string | null;
+  relationship_kind?: "exact" | "substitute" | "complement";
   limit?: number;
 }): Promise<DemandSupplyMatchesResponse & {
   source_surface: "shop" | "spotlight" | "direct" | "vault";
@@ -12318,6 +12324,8 @@ export async function getSurfaceSupplyMatches(params: {
       clan_id: params.clan_id ?? undefined,
       context_id: params.context_id ?? undefined,
       vault_access_token: params.vault_access_token ?? undefined,
+      area: params.area ?? undefined,
+      relationship_kind: params.relationship_kind ?? undefined,
       limit: params.limit ?? 25,
     })}`,
     "GET",

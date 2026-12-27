@@ -802,6 +802,13 @@ def _demand_supply_match_out(db: Session, match: dict) -> DemandSupplyMatchOut:
         reason_codes=[_safe_text(code) for code in match.get("reason_codes", []) if _safe_text(code)],
         relationship_kind=_safe_text(match.get("relationship_kind")) or "exact",
         public_shop_path=_public_shop_path_for_match(db, match),
+        image_url=_safe_text(match.get("image_url")) or None,
+        image_urls=[_safe_text(value) for value in match.get("image_urls", []) if _safe_text(value)],
+        availability_area=[
+            _safe_text(value)
+            for value in match.get("availability_area", [])
+            if _safe_text(value)
+        ],
     )
 
 
@@ -1882,6 +1889,11 @@ def get_surface_supply_matches(
     clan_id: int | None = Query(default=None, ge=1),
     context_id: int | None = Query(default=None, ge=1),
     vault_access_token: str | None = Query(default=None, min_length=20, max_length=4096),
+    area: str | None = Query(default=None, max_length=120),
+    relationship_kind: str | None = Query(
+        default=None,
+        pattern="^(exact|substitute|complement)$",
+    ),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     limit: int = Query(default=25, ge=1, le=50),
@@ -1962,6 +1974,8 @@ def get_surface_supply_matches(
         limit=int(limit),
         allowed_product_ids=allowed_product_ids,
         allow_vault_private=allow_vault_private,
+        area=_safe_text(area) or None,
+        relationship_kind=_safe_text(relationship_kind).lower() or None,
     )
     items = [_demand_supply_match_out(db, match) for match in matches]
     buckets = _relationship_buckets(items)

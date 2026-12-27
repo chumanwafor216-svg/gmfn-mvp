@@ -482,6 +482,9 @@ class DemandSupplyMatchOut(BaseModel):
     reason_codes: list[str] = Field(default_factory=list)
     relationship_kind: str = "exact"
     public_shop_path: Optional[str] = None
+    image_url: Optional[str] = None
+    image_urls: list[str] = Field(default_factory=list)
+    availability_area: list[str] = Field(default_factory=list)
 
 
 class DemandSupplyPurchaseIntentionCreate(BaseModel):

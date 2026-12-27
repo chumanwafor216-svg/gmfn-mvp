@@ -206,6 +206,9 @@ function GuestDemandForm({
   const [noRecipient, setNoRecipient] = useState(false);
   const [success, setSuccess] = useState("");
   const [guestAccess, setGuestAccess] = useState<Array<{ enquiry_id: string; guest_access_url: string }>>([]);
+  const demandClientRequestId = useRef(
+    `public-demand-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`
+  );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -223,6 +226,7 @@ function GuestDemandForm({
         quantity: quantity.trim(),
         buyer_area: buyerArea.trim(),
         message: message.trim() || undefined,
+        client_request_id: demandClientRequestId.current,
       });
       setSuccess(
         directMerchant

@@ -160,6 +160,9 @@ class DemandSupplyMatch:
     semantic_score: int = 0
     created_at: datetime | None = None
     relationship_kind: str = "exact"
+    image_url: str | None = None
+    image_urls: tuple[str, ...] = ()
+    availability_area: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -176,6 +179,9 @@ class DemandSupplyMatch:
             "availability_status": self.availability_status,
             "reason_codes": list(self.reason_codes),
             "relationship_kind": self.relationship_kind,
+            "image_url": self.image_url,
+            "image_urls": list(self.image_urls),
+            "availability_area": list(self.availability_area),
         }
 
 
@@ -253,6 +259,8 @@ def find_supply_for_surface_query(
     limit: int = 25,
     allowed_product_ids: Optional[Iterable[int]] = None,
     allow_vault_private: bool = False,
+    area: str | None = None,
+    relationship_kind: str | None = None,
 ) -> list[dict[str, Any]]:
     """Resolve a read-only surface query through the DemandBox matcher.
 
@@ -278,7 +286,7 @@ def find_supply_for_surface_query(
         title=clean_query,
         description=clean_query,
         category=None,
-        area=None,
+        area=_clean_text(area) or None,
         status=OPEN_DEMAND_STATUS,
         expires_at=_now_utc().replace(microsecond=0),
     )
@@ -317,6 +325,14 @@ def find_supply_for_surface_query(
             relay_authorized=False,
             confirmed_availability_only=True,
         )
+        if match and relationship_kind and match.relationship_kind != relationship_kind:
+            continue
+        if (
+            match
+            and demand.area
+            and REASON_AREA_COMPATIBLE not in match.reason_codes
+        ):
+            continue
         if match:
             matches.append(match)
 
@@ -1451,6 +1467,83 @@ def _product_availability_status(
     return "unspecified"
 
 
+def _product_media_urls(product: MarketplaceProduct) -> tuple[str, ...]:
+    values: list[str] = []
+    primary = _clean_text(getattr(product, "image_url", None))
+    if primary:
+        values.append(primary)
+    raw = getattr(product, "image_urls_json", None)
+    try:
+        parsed = json.loads(raw) if raw else []
+    except (TypeError, ValueError, json.JSONDecodeError):
+        parsed = []
+    if isinstance(parsed, list):
+        values.extend(_clean_text(value) for value in parsed if _clean_text(value))
+    return tuple(dict.fromkeys(values))
+
+
+def _product_availability_areas(
+    db: Session,
+    *,
+    product: MarketplaceProduct,
+    shop: MarketplaceShop,
+) -> tuple[str, ...]:
+    concept_ids = {
+        int(row[0])
+        for row in (
+            db.query(MarketplaceProductCapability.concept_id)
+            .filter(MarketplaceProductCapability.product_id == int(product.id))
+            .filter(MarketplaceProductCapability.mapping_status.in_(
+                ("owner_selected", "admin_approved")
+            ))
+            .all()
+        )
+    }
+    if not concept_ids:
+        return ()
+    capability_ids = [
+        int(row[0])
+        for row in (
+            db.query(MarketplaceShopCapability.id)
+            .filter(MarketplaceShopCapability.shop_id == int(shop.id))
+            .filter(MarketplaceShopCapability.concept_id.in_(sorted(concept_ids)))
+            .filter(MarketplaceShopCapability.is_active.is_(True))
+            .filter(MarketplaceShopCapability.mapping_status.in_(
+                ("owner_selected", "admin_approved")
+            ))
+            .all()
+        )
+    ]
+    labels: list[str] = []
+    for row in (
+        db.query(MarketplaceShopCapabilityCoverage)
+        .filter(MarketplaceShopCapabilityCoverage.capability_id.in_(capability_ids))
+        .all()
+    ):
+        region = _clean_text(getattr(row, "region_name", None))
+        country = _clean_text(getattr(row, "country_code", None))
+        label = ", ".join(value for value in (region, country) if value)
+        if label:
+            labels.append(label)
+    return tuple(dict.fromkeys(labels))
+
+
+def _area_compatible_with_evidence(
+    db: Session,
+    *,
+    demand: MarketplaceRequest,
+    product: MarketplaceProduct,
+    shop: MarketplaceShop,
+) -> bool:
+    area_tokens = _tokens(getattr(demand, "area", None))
+    if not area_tokens:
+        return False
+    availability_areas = _product_availability_areas(db, product=product, shop=shop)
+    if availability_areas:
+        return bool(area_tokens & _tokens(*availability_areas))
+    return _area_compatible(demand=demand, product=product, shop=shop)
+
+
 def _taxonomy_normalize(value: object) -> str:
     return " ".join(str(value or "").strip().casefold().split())
 
@@ -1617,7 +1710,14 @@ def _build_match_for_supply_clan(
         reason_codes.append(REASON_RELAY_BOUNDARY_CROSSED)
     else:
         reason_codes.insert(0, REASON_SAME_COMMUNITY)
-    if _area_compatible(demand=demand, product=product, shop=shop):
+    availability_areas = _product_availability_areas(db, product=product, shop=shop)
+    area_compatible = _area_compatible_with_evidence(
+        db,
+        demand=demand,
+        product=product,
+        shop=shop,
+    )
+    if area_compatible:
         reason_codes.append(REASON_AREA_COMPATIBLE)
     if relevance.title_overlap:
         reason_codes.append(REASON_PRODUCT_TITLE_MATCH)
@@ -1670,6 +1770,9 @@ def _build_match_for_supply_clan(
         semantic_score=int(relevance.semantic_score),
         created_at=getattr(product, "created_at", None),
         relationship_kind=relationship_kind,
+        image_url=_clean_text(getattr(product, "image_url", None)) or None,
+        image_urls=_product_media_urls(product),
+        availability_area=availability_areas,
     )
 
 

@@ -4009,6 +4009,9 @@ class MarketplacePublicDiscoveryEnquiry(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     public_id: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    idempotency_key: Mapped[Optional[str]] = mapped_column(
+        String(160), nullable=True, unique=True, index=True
+    )
     publication_public_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     product_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("marketplace_products.id", ondelete="SET NULL"),

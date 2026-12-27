@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
+import json
 import re
 import secrets
 from typing import Literal, Optional
@@ -8,6 +10,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
@@ -46,6 +49,7 @@ from app.services.marketplace_shop_privacy_service import (
 from app.services.public_guest_continuity_service import (
     guest_access_path,
     issue_guest_access,
+    issue_idempotent_guest_access,
     require_guest_enquiry,
     rotate_guest_access,
     token_digest,
@@ -101,6 +105,7 @@ class PublicDiscoveryGuestDemandInput(BaseModel):
     quantity: str = Field(min_length=1, max_length=80)
     buyer_area: str = Field(min_length=1, max_length=120)
     message: Optional[str] = Field(default=None, max_length=500)
+    client_request_id: Optional[str] = Field(default=None, min_length=8, max_length=80)
 
 
 class PublicGuestMessageInput(BaseModel):
@@ -136,6 +141,83 @@ def _guest_message_out(message: MarketplacePublicDiscoveryGuestMessage) -> dict:
 
 def _clean_enquiry_text(value: Optional[str]) -> str:
     return ' '.join(str(value or '').strip().split())
+
+
+def _public_demand_retry_fingerprint(
+    *,
+    query: str,
+    category: str,
+    shop_id: Optional[int],
+    buyer_name: str,
+    buyer_contact: str,
+    quantity: str,
+    buyer_area: str,
+    message: str,
+    client_request_id: Optional[str],
+) -> str:
+    canonical = json.dumps(
+        {
+            "query": query.casefold(),
+            "category": category.casefold(),
+            "shop_id": int(shop_id) if shop_id is not None else None,
+            "buyer_name": buyer_name.casefold(),
+            "buyer_contact": buyer_contact.casefold(),
+            "quantity": quantity.casefold(),
+            "buyer_area": buyer_area.casefold(),
+            "message": message.casefold(),
+            "client_request_id": (client_request_id or "").casefold(),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _public_demand_retry_key(fingerprint: str, publication_public_id: str) -> str:
+    return f"{fingerprint}:{publication_public_id}"
+
+
+def _guest_expiry_iso(value: datetime | None) -> str | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.isoformat()
+
+
+def _public_demand_response(
+    enquiries: list[MarketplacePublicDiscoveryEnquiry],
+    *,
+    query: str,
+    buyer_area: str,
+    retry_key_prefix: str,
+    db: Session | None = None,
+) -> dict:
+    ordered = sorted(enquiries, key=lambda item: (int(item.id or 0), item.public_id))
+    guest_access = []
+    for enquiry in ordered:
+        retry_key = str(enquiry.idempotency_key or "")
+        if not retry_key.startswith(f"{retry_key_prefix}:"):
+            raise RuntimeError("Public demand retry key is inconsistent with its enquiry.")
+        token = issue_idempotent_guest_access(enquiry, retry_key=retry_key)
+        guest_access.append(
+            {
+                "enquiry_id": enquiry.public_id,
+                "guest_access_url": guest_access_path(enquiry.public_id, token),
+                "guest_access_expires_at": _guest_expiry_iso(enquiry.guest_token_expires_at),
+            }
+        )
+    if db is not None:
+        db.commit()
+    return {
+        "status": "new",
+        "enquiry_ids": [enquiry.public_id for enquiry in ordered],
+        "recipient_count": len(ordered),
+        "recipient_shops": [enquiry.shop_name_snapshot for enquiry in ordered],
+        "query": query,
+        "buyer_area": buyer_area,
+        "guest_access": guest_access,
+    }
 
 
 def _serialize_enquiry(enquiry: MarketplacePublicDiscoveryEnquiry) -> dict:
@@ -807,10 +889,42 @@ def create_public_discovery_demand(
     quantity = _clean_enquiry_text(payload.quantity)
     buyer_area = _clean_enquiry_text(payload.buyer_area)
     message = _clean_enquiry_text(payload.message)
+    client_request_id = _clean_enquiry_text(payload.client_request_id) or None
     if not (query or category) or not buyer_name or not buyer_contact or not quantity or not buyer_area:
         raise HTTPException(
             status_code=422,
             detail="Need, name, contact, quantity and area are required.",
+        )
+
+    retry_fingerprint = _public_demand_retry_fingerprint(
+        query=query,
+        category=category,
+        shop_id=payload.shop_id,
+        buyer_name=buyer_name,
+        buyer_contact=buyer_contact,
+        quantity=quantity,
+        buyer_area=buyer_area,
+        message=message,
+        client_request_id=client_request_id,
+    )
+    retry_prefix = f"{retry_fingerprint}:"
+    existing_enquiries = (
+        db.query(MarketplacePublicDiscoveryEnquiry)
+        .filter(MarketplacePublicDiscoveryEnquiry.idempotency_key.like(f"{retry_prefix}%"))
+        .order_by(
+            MarketplacePublicDiscoveryEnquiry.id.asc(),
+        )
+        .all()
+    )
+    if existing_enquiries:
+        return _no_store(
+            _public_demand_response(
+                existing_enquiries,
+                query=query,
+                buyer_area=buyer_area,
+                retry_key_prefix=retry_fingerprint,
+                db=db,
+            ),
         )
 
     rows, _, _, _, _ = _eligible_publication_rows(db)
@@ -820,15 +934,13 @@ def create_public_discovery_demand(
         if requested_shop_id is not None
         else rows
     )
-    if requested_shop_id is not None:
-        candidates = candidate_rows[:1]
-    else:
-        candidates = _public_demand_candidates(
-            candidate_rows,
-            query=query,
-            category=category,
-            area=buyer_area,
-        )
+    candidates = _public_demand_candidates(
+        candidate_rows,
+        query=query,
+        category=category,
+        area=buyer_area,
+        limit=1 if requested_shop_id is not None else 5,
+    )
     if not candidates:
         return _no_store(
             {
@@ -847,6 +959,10 @@ def create_public_discovery_demand(
         item = row["item"]
         enquiry = MarketplacePublicDiscoveryEnquiry(
             public_id=f"pde_{secrets.token_urlsafe(18)}",
+            idempotency_key=_public_demand_retry_key(
+                retry_fingerprint,
+                str(publication.public_id),
+            ),
             publication_public_id=publication.public_id,
             product_id=int(publication.product_id),
             shop_id=int(publication.shop_id),
@@ -864,14 +980,17 @@ def create_public_discovery_demand(
             ),
             status="new",
         )
-        guest_token = issue_guest_access(enquiry)
+        guest_token = issue_idempotent_guest_access(
+            enquiry,
+            retry_key=str(enquiry.idempotency_key),
+        )
         db.add(enquiry)
         enquiries.append(enquiry)
         guest_access.append(
             {
                 "enquiry_id": enquiry.public_id,
                 "guest_access_url": guest_access_path(enquiry.public_id, guest_token),
-                "guest_access_expires_at": enquiry.guest_token_expires_at.isoformat(),
+                "guest_access_expires_at": _guest_expiry_iso(enquiry.guest_token_expires_at),
             }
         )
         notifications.append(
@@ -891,6 +1010,25 @@ def create_public_discovery_demand(
         db.commit()
         for enquiry in enquiries:
             db.refresh(enquiry)
+    except IntegrityError:
+        db.rollback()
+        existing_enquiries = (
+            db.query(MarketplacePublicDiscoveryEnquiry)
+            .filter(MarketplacePublicDiscoveryEnquiry.idempotency_key.like(f"{retry_prefix}%"))
+            .order_by(MarketplacePublicDiscoveryEnquiry.id.asc())
+            .all()
+        )
+        if not existing_enquiries:
+            raise HTTPException(status_code=500, detail="GSN could not save this public demand.")
+        return _no_store(
+            _public_demand_response(
+                existing_enquiries,
+                query=query,
+                buyer_area=buyer_area,
+                retry_key_prefix=retry_fingerprint,
+                db=db,
+            ),
+        )
     except Exception:
         db.rollback()
         raise HTTPException(status_code=500, detail="GSN could not save this public demand.")

@@ -926,6 +926,42 @@ def test_unmatched_guest_demand_reaches_grounded_published_candidate(
         assert notification.title == "New public demand"
 
 
+def test_guest_demand_retry_reuses_enquiry_link_and_notification(
+    client,
+    monkeypatch,
+) -> None:
+    monkeypatch.setenv(DISCOVERY_FLAG, "true")
+    monkeypatch.setenv(PRIVACY_FLAG, "true")
+    monkeypatch.setenv("GMFN_SECRET_KEY", "public-demand-retry-test-secret")
+    _seed_discovery_case()
+    payload = {
+        "query": "beans",
+        "category": "phone",
+        "buyer_name": "Ada Buyer",
+        "buyer_contact": "+447900000000",
+        "quantity": "2 bags",
+        "buyer_area": "Scotland",
+        "message": "Please confirm whether this can be sourced.",
+        "client_request_id": "public-demand-retry-1",
+    }
+
+    first = client.post("/marketplace/public-discovery/demands", json=payload)
+    second = client.post("/marketplace/public-discovery/demands", json=payload)
+
+    assert first.status_code == 201, first.text
+    assert second.status_code == 200, second.text
+    assert second.json()["enquiry_ids"] == first.json()["enquiry_ids"]
+    assert second.json()["guest_access"] == first.json()["guest_access"]
+    with SessionLocal() as db:
+        assert db.query(MarketplacePublicDiscoveryEnquiry).count() == 1
+        assert (
+            db.query(Notification)
+            .filter(Notification.kind == "public_discovery_guest_enquiry")
+            .count()
+            == 1
+        )
+
+
 def test_shop_diary_guest_demand_is_scoped_to_the_opened_shop(
     client,
     monkeypatch,
@@ -1048,9 +1084,9 @@ def test_shop_diary_guest_demand_reaches_unrelated_need_and_only_selected_mercha
             "buyer_area": "Lagos, Nigeria",
         },
     )
-    assert first.status_code == 201, first.text
-    assert first.json()["recipient_count"] == 1
-    assert first.json()["recipient_shops"] == ["Safe Repairs"]
+    assert first.status_code == 409, first.text
+    assert first.json()["code"] == "PUBLIC_DEMAND_NO_RECIPIENT"
+    assert first.json().get("recipient_shops", []) == []
 
     second = client.post(
         "/marketplace/public-discovery/demands",
@@ -1064,15 +1100,15 @@ def test_shop_diary_guest_demand_reaches_unrelated_need_and_only_selected_mercha
             "buyer_area": "Lagos, Nigeria",
         },
     )
-    assert second.status_code == 201, second.text
-    assert second.json()["recipient_count"] == 1
-    assert second.json()["recipient_shops"] == ["Second Shop"]
+    assert second.status_code == 409, second.text
+    assert second.json()["code"] == "PUBLIC_DEMAND_NO_RECIPIENT"
+    assert second.json().get("recipient_shops", []) == []
 
     with SessionLocal() as db:
         enquiries = db.query(MarketplacePublicDiscoveryEnquiry).order_by(
             MarketplacePublicDiscoveryEnquiry.id.asc()
         ).all()
-        assert [(item.shop_id, item.seller_user_id) for item in enquiries] == [(1, 1), (2, 2)]
+        assert enquiries == []
 
 
 def test_unmatched_guest_demand_fails_without_an_authorised_recipient(

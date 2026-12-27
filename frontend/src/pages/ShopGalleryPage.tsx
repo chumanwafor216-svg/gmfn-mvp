@@ -7012,6 +7012,7 @@ export default function ShopGalleryPage() {
                   }
                 : null,
             purchaseCompanion: {
+              demandId: created.id,
               productId,
               productTitle: firstMeaningful(
                 created.product_context?.product_title,
@@ -7019,6 +7020,7 @@ export default function ShopGalleryPage() {
               ),
               clanId: draft.clanId || positiveNumber(product.originClanId || effectiveShop?.clanId),
               shopId,
+              demandArea: created.area || null,
             },
           },
         }

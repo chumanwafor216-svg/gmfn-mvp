@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import base64
 from datetime import datetime, timedelta, timezone
+import hmac
 import hashlib
+import os
 import secrets
 from urllib.parse import quote
 
@@ -53,6 +56,49 @@ def issue_guest_access(
     issued_at = now or _now()
     enquiry.guest_token_digest = token_digest(raw_token)
     enquiry.guest_token_expires_at = issued_at + GUEST_ACCESS_LIFETIME
+    enquiry.guest_token_revoked_at = None
+    return raw_token
+
+
+def issue_idempotent_guest_access(
+    enquiry: MarketplacePublicDiscoveryEnquiry,
+    *,
+    retry_key: str,
+    now: datetime | None = None,
+    db: Session | None = None,
+) -> str:
+    """Issue a stable guest token for one durable public-demand retry key."""
+
+    secret = str(
+        os.getenv("GMFN_SECRET_KEY")
+        or os.getenv("SECRET_KEY")
+        or ("gmfn-test-signing-key" if os.getenv("PYTEST_RUNNING") == "1" else "")
+    ).strip()
+    if not secret:
+        raise RuntimeError("A signing secret is required for retryable guest links.")
+    message = f"public-discovery:{retry_key}:{enquiry.public_id}".encode("utf-8")
+    raw_token = base64.urlsafe_b64encode(
+        hmac.new(secret.encode("utf-8"), message, hashlib.sha256).digest()
+    ).decode("ascii").rstrip("=")
+    now_value = now or _now()
+    if (
+        enquiry.guest_token_digest == token_digest(raw_token)
+        and enquiry.guest_token_revoked_at is None
+        and enquiry.guest_token_expires_at is not None
+        and _aware(enquiry.guest_token_expires_at) > now_value
+    ):
+        return raw_token
+    previous_digest = enquiry.guest_token_digest
+    if previous_digest and db is not None and enquiry.id is not None:
+        db.query(PublicGuestWebPushSubscription).filter(
+            PublicGuestWebPushSubscription.enquiry_id == int(enquiry.id),
+            PublicGuestWebPushSubscription.guest_token_digest == previous_digest,
+        ).update(
+            {"is_active": False, "updated_at": _now()},
+            synchronize_session=False,
+        )
+    enquiry.guest_token_digest = token_digest(raw_token)
+    enquiry.guest_token_expires_at = now_value + GUEST_ACCESS_LIFETIME
     enquiry.guest_token_revoked_at = None
     return raw_token
 

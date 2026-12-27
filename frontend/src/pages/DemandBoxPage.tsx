@@ -1197,33 +1197,38 @@ export default function DemandBoxPage() {
   const location = useLocation();
   const [purchaseCompanionDismissed, setPurchaseCompanionDismissed] = useState(false);
   const [settledPurchaseCompanion, setSettledPurchaseCompanion] = useState<{
+    demandId: number;
     productId: number;
     productTitle: string;
     clanId: number;
+    demandArea?: string | null;
   } | null>(null);
   const purchaseCompanion = useMemo(() => {
     if (!location.state || typeof location.state !== "object") return null;
     const raw = (location.state as any).purchaseCompanion;
+    const demandId = positiveNumber(raw?.demandId);
     const productId = positiveNumber(raw?.productId);
     const clanId = positiveNumber(raw?.clanId);
     const shopId = positiveNumber(raw?.shopId);
-    if (!productId || !clanId || !safeStr(raw?.productTitle)) return null;
+    if (!demandId || !productId || !clanId || !safeStr(raw?.productTitle)) return null;
     return {
+      demandId,
       productId,
       clanId,
       shopId,
+      demandArea: safeStr(raw?.demandArea) || null,
       productTitle: safeStr(raw.productTitle),
     };
   }, [location.state]);
   useEffect(() => {
     setPurchaseCompanionDismissed(false);
     setSettledPurchaseCompanion(null);
-  }, [purchaseCompanion?.productId, purchaseCompanion?.clanId]);
+  }, [purchaseCompanion?.demandId, purchaseCompanion?.productId, purchaseCompanion?.clanId]);
   useEffect(() => {
     let active = true;
     const companion = purchaseCompanion;
     if (!companion) return () => { active = false; };
-    const sessionKey = `gsn:post-purchase-companion:${companion.productId}:${companion.clanId}`;
+    const sessionKey = `gsn:post-purchase-companion:${companion.demandId}:${companion.productId}:${companion.clanId}`;
     try {
       if (window.sessionStorage.getItem(sessionKey) === "shown") {
         return () => { active = false; };
@@ -1233,18 +1238,26 @@ export default function DemandBoxPage() {
 
     const checkSettlement = async () => {
       try {
-        const trades = await listProtectedTrades({ limit: 50 });
+        const [trades, me] = await Promise.all([
+          listProtectedTrades({ limit: 50 }),
+          getMe(),
+        ]);
+        const currentUserId = positiveNumber(me?.id);
         const settled = trades.find(
           (trade) =>
             trade.is_financially_settled === true &&
+            Number(trade.buyer_user_id || 0) === currentUserId &&
+            Number(trade.meta?.source_demand_id || 0) === companion.demandId &&
             Number(trade.product_id || 0) === companion.productId &&
             (!companion.shopId || Number(trade.shop_id || 0) === companion.shopId)
         );
         if (!active || !settled) return;
         setSettledPurchaseCompanion({
+          demandId: companion.demandId,
           productId: companion.productId,
           productTitle: companion.productTitle,
           clanId: companion.clanId,
+          demandArea: companion.demandArea,
         });
       } catch {
       }
@@ -4741,11 +4754,12 @@ export default function DemandBoxPage() {
           productId={settledPurchaseCompanion.productId}
           productTitle={settledPurchaseCompanion.productTitle}
           clanId={settledPurchaseCompanion.clanId}
+          demandArea={settledPurchaseCompanion.demandArea}
           onClose={() => {
             setPurchaseCompanionDismissed(true);
             try {
               window.sessionStorage.setItem(
-                `gsn:post-purchase-companion:${settledPurchaseCompanion.productId}:${settledPurchaseCompanion.clanId}`,
+                `gsn:post-purchase-companion:${settledPurchaseCompanion.demandId}:${settledPurchaseCompanion.productId}:${settledPurchaseCompanion.clanId}`,
                 "shown"
               );
             } catch {

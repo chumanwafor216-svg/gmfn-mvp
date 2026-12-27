@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { getSurfaceSupplyMatches, type DemandSupplyMatchItem } from "../lib/api";
 import { StableButton, StableCtaLink } from "./StableButton";
 
@@ -6,27 +6,21 @@ type Props = {
   productId: number;
   productTitle: string;
   clanId: number;
+  demandArea?: string | null;
   onClose: () => void;
 };
 
-function relationshipLabel(value: unknown): string {
-  const relationship = String(value || "exact").toLowerCase();
-  if (relationship === "substitute") return "Similar option";
-  if (relationship === "complement") return "Useful alongside it";
-  return "Same product type";
-}
-
 function matchPrice(match: DemandSupplyMatchItem): string {
-  if (!match.listed_price) return "Price to confirm with the seller";
   return match.currency
     ? `${match.currency} ${match.listed_price}`
-    : String(match.listed_price);
+    : String(match.listed_price || "");
 }
 
 export default function PostPurchaseSupplyCompanionModal({
   productId,
   productTitle,
   clanId,
+  demandArea,
   onClose,
 }: Props) {
   const [matches, setMatches] = useState<DemandSupplyMatchItem[]>([]);
@@ -42,20 +36,28 @@ export default function PostPurchaseSupplyCompanionModal({
       surface: "shop",
       clan_id: clanId,
       context_id: productId,
-      limit: 25,
+      area: demandArea || undefined,
+      relationship_kind: "complement",
+      limit: 3,
     })
       .then((response) => {
         if (!active) return;
         setMatches(
-          (Array.isArray(response?.matches) ? response.matches : []).filter(
-            (match) =>
-              Number(match?.product_id || 0) !== productId &&
-              String(match?.availability_status || "").toLowerCase() === "available"
-          )
+          (Array.isArray(response?.matches) ? response.matches : [])
+            .filter(
+              (match) =>
+                Number(match?.product_id || 0) !== productId &&
+                String(match?.relationship_kind || "").toLowerCase() === "complement" &&
+                String(match?.availability_status || "").toLowerCase() === "available" &&
+                Boolean(match?.listed_price) &&
+                Boolean(match?.public_shop_path) &&
+                Boolean(match?.image_url || (match?.image_urls || []).length)
+            )
+            .slice(0, 3)
         );
       })
       .catch(() => {
-        if (active) setError("Related products could not be loaded. Your purchase request is still open.");
+        if (active) setError("Related products could not be loaded.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -63,20 +65,7 @@ export default function PostPurchaseSupplyCompanionModal({
     return () => {
       active = false;
     };
-  }, [clanId, productId, productTitle]);
-
-  const grouped = useMemo(() => {
-    const groups: Record<string, DemandSupplyMatchItem[]> = {
-      exact: [],
-      substitute: [],
-      complement: [],
-    };
-    for (const match of matches) {
-      const key = String((match as any).relationship_kind || "exact").toLowerCase();
-      (groups[key] || groups.exact).push(match);
-    }
-    return groups;
-  }, [matches]);
+  }, [clanId, demandArea, productId, productTitle]);
 
   return (
     <div
@@ -113,7 +102,7 @@ export default function PostPurchaseSupplyCompanionModal({
           <div style={{ display: "grid", gap: 5 }}>
             <strong style={{ fontSize: 20 }}>Related products</strong>
             <span style={{ color: "#52677C", fontSize: 13 }}>
-              Read-only community matches after your {productTitle} request.
+              Available products that go with your {productTitle} purchase.
             </span>
           </div>
           <StableButton type="button" kind="secondary" onClick={onClose} debugId="post-purchase-companion.close">
@@ -121,62 +110,49 @@ export default function PostPurchaseSupplyCompanionModal({
           </StableButton>
         </div>
 
-        <div
-          style={{
-            marginTop: 12,
-            padding: 10,
-            borderRadius: 14,
-            background: "#F4F8FC",
-            color: "#52677C",
-            fontSize: 12,
-            lineHeight: 1.45,
-          }}
-        >
-          These are owner-declared available listings resolved by the existing DemandBox matcher. They are not recommendations, enquiries or purchases. Confirm quantity, price and terms with each seller.
-        </div>
-
-        {loading ? <p>Checking related community listings…</p> : null}
+        {loading ? <p>Checking related products…</p> : null}
         {error ? <p style={{ color: "#9F1239", fontWeight: 700 }}>{error}</p> : null}
         {!loading && !error && matches.length === 0 ? (
           <p data-post-purchase-supply-companion-empty="true" style={{ color: "#52677C" }}>
-            No confirmed related listing qualifies in this community. Your original private request remains unchanged. If you want voluntary wider-area sourcing, continue through the existing request controls; nothing is sent from this popup.
+            No available complementary product qualifies for this purchase.
           </p>
         ) : null}
         {!loading && !error && matches.length > 0 ? (
-          <div style={{ display: "grid", gap: 14, marginTop: 14 }}>
-            {(["exact", "substitute", "complement"] as const).map((kind) =>
-              grouped[kind].length ? (
-                <div key={kind} style={{ display: "grid", gap: 8 }}>
-                  <strong style={{ fontSize: 13 }}>{kind === "exact" ? "Exact matches" : kind === "substitute" ? "Similar options" : "Complements"}</strong>
-                  {grouped[kind].map((match) => (
-                    <div
-                      key={`${kind}-${match.product_id}-${match.shop_id}`}
-                      data-post-purchase-supply-match={kind}
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "minmax(0, 1fr) auto",
-                        gap: 10,
-                        alignItems: "center",
-                        padding: 11,
-                        border: "1px solid #D5E2EE",
-                        borderRadius: 14,
-                      }}
-                    >
-                      <div style={{ display: "grid", gap: 3, minWidth: 0 }}>
-                        <strong style={{ overflowWrap: "anywhere" }}>{match.product_title}</strong>
-                        <span style={{ color: "#52677C", fontSize: 12 }}>{match.shop_name} · {relationshipLabel((match as any).relationship_kind)}</span>
-                        <span style={{ color: "#0B1F33", fontSize: 12, fontWeight: 800 }}>{matchPrice(match)}</span>
-                      </div>
-                      {match.public_shop_path ? (
-                        <StableCtaLink to={match.public_shop_path} kind="secondary" debugId={`post-purchase-companion.view.${match.product_id}`}>
-                          View shop
-                        </StableCtaLink>
-                      ) : null}
-                    </div>
-                  ))}
+          <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
+            {matches.map((match) => {
+              const imageUrl = match.image_url || (match.image_urls || [])[0] || "";
+              const area = (match.availability_area || []).filter(Boolean).join(" · ");
+              return (
+                <div
+                  key={`complement-${match.product_id}-${match.shop_id}`}
+                  data-post-purchase-supply-match="complement"
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "84px minmax(0, 1fr)",
+                    gap: 12,
+                    alignItems: "center",
+                    padding: 11,
+                    border: "1px solid #D5E2EE",
+                    borderRadius: 14,
+                  }}
+                >
+                  <img
+                    src={imageUrl}
+                    alt=""
+                    style={{ width: 84, height: 84, objectFit: "cover", borderRadius: 12, background: "#E8EFF6" }}
+                  />
+                  <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
+                    <strong style={{ overflowWrap: "anywhere" }}>{match.product_title}</strong>
+                    <span style={{ color: "#52677C", fontSize: 12 }}>{match.shop_name}</span>
+                    {area ? <span style={{ color: "#52677C", fontSize: 12 }}>{area}</span> : null}
+                    <span style={{ color: "#0B1F33", fontSize: 12, fontWeight: 800 }}>{matchPrice(match)}</span>
+                    <StableCtaLink to={match.public_shop_path || "#"} kind="secondary" debugId={`post-purchase-companion.view.${match.product_id}`}>
+                      Open product
+                    </StableCtaLink>
+                  </div>
                 </div>
-              ) : null
-            )}
+              );
+            })}
           </div>
         ) : null}
 
