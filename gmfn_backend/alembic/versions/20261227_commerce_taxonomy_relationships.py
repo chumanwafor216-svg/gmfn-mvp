@@ -120,6 +120,8 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     bind = op.get_bind()
+    if bind.dialect.name == "postgresql":
+        bind.execute(sa.text("SET LOCAL ROLE gsn_taxonomy_owner"))
     taxonomy_tables = (
         "commerce_taxonomy_releases",
         "commerce_taxonomy_concepts",
