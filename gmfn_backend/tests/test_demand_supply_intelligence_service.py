@@ -42,6 +42,7 @@ from app.services.demand_supply_intelligence_service import (
     find_capability_recipients_for_demand,
     find_demands_for_supply,
     find_supply_for_demand,
+    find_supply_for_surface_query,
     route_capability_match_notifications,
     summarize_capability_match_outcome,
 )
@@ -1884,3 +1885,32 @@ def test_taxonomy_relationships_keep_exact_supply_first_and_complements_separate
     assert [item["product_id"] for item in api_data["exact_matches"]] == [105]
     assert [item["product_id"] for item in api_data["complement_matches"]] == [106, 107]
     assert api_data["substitute_matches"] == []
+
+
+def test_surface_query_does_not_promote_generic_panel_to_exact_removable_panel():
+    _seed_base()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_products (
+                    id, clan_id, shop_id, seller_user_id, title, description,
+                    price, currency, visibility_mode, is_active, created_at
+                ) VALUES (
+                    109, 1, 10, 2, 'EPS panel',
+                    'Generic insulated EPS panel',
+                    '30000', 'NGN', 'community_visible', 1, CURRENT_TIMESTAMP
+                )
+                """
+            )
+        )
+
+    with SessionLocal() as db:
+        matches = find_supply_for_surface_query(
+            db,
+            query="removable exterior panel",
+            clan_id=1,
+            current_user_id=1,
+        )
+
+    assert matches == []

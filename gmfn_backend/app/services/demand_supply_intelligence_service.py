@@ -4,6 +4,7 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from typing import Any, Iterable, Optional
 
 from sqlalchemy import or_
@@ -110,6 +111,20 @@ _GENERIC_CATEGORY_TOKENS = {
     "service",
     "services",
     "support",
+}
+_GENERIC_PRODUCT_TOKENS = {
+    "accessory",
+    "accessories",
+    "item",
+    "items",
+    "material",
+    "materials",
+    "panel",
+    "panels",
+    "product",
+    "products",
+    "tool",
+    "tools",
 }
 
 
@@ -222,6 +237,86 @@ def find_supply_for_demand(
             )
             if match:
                 matches.append(match)
+    matches.sort(key=_demand_supply_match_sort_key)
+    bounded_limit = max(int(limit), 0)
+    return [match.to_dict() for match in matches[:bounded_limit]]
+
+
+def find_supply_for_surface_query(
+    db: Session,
+    *,
+    query: str,
+    clan_id: int,
+    current_user_id: int,
+    limit: int = 25,
+    allowed_product_ids: Optional[Iterable[int]] = None,
+    allow_vault_private: bool = False,
+) -> list[dict[str, Any]]:
+    """Resolve a read-only surface query through the DemandBox matcher.
+
+    This uses the same taxonomy, visibility, ranking, and relationship rules as
+    a live DemandBox request without persisting a synthetic request or creating
+    a commercial action.
+    """
+    if not _has_active_clan_membership(
+        db,
+        current_user_id=int(current_user_id),
+        clan_id=int(clan_id),
+    ):
+        return []
+
+    clean_query = _clean_text(query)
+    if not clean_query:
+        return []
+
+    demand = SimpleNamespace(
+        id=0,
+        clan_id=int(clan_id),
+        user_id=int(current_user_id),
+        title=clean_query,
+        description=clean_query,
+        category=None,
+        area=None,
+        status=OPEN_DEMAND_STATUS,
+        expires_at=_now_utc().replace(microsecond=0),
+    )
+    allowed_ids = {
+        int(product_id)
+        for product_id in (allowed_product_ids or ())
+        if int(product_id) > 0
+    }
+    if allow_vault_private and not allowed_ids:
+        return []
+
+    if allow_vault_private:
+        rows = (
+            db.query(MarketplaceProduct, MarketplaceShop)
+            .join(MarketplaceShop, MarketplaceShop.id == MarketplaceProduct.shop_id)
+            .filter(MarketplaceProduct.clan_id == int(clan_id))
+            .filter(MarketplaceProduct.id.in_(sorted(allowed_ids)))
+            .filter(MarketplaceProduct.is_active.is_(True))
+            .filter(MarketplaceProduct.visibility_mode == "vault_private")
+            .filter(MarketplaceShop.is_active.is_(True))
+            .all()
+        )
+    else:
+        rows = _active_visible_supply_rows(db, clan_id=int(clan_id))
+
+    matches: list[DemandSupplyMatch] = []
+    for product, shop in rows:
+        if allowed_ids and int(product.id) not in allowed_ids:
+            continue
+        match = _build_match_for_supply_clan(
+            db=db,
+            demand=demand,
+            product=product,
+            shop=shop,
+            supply_clan_id=int(clan_id),
+            relay_authorized=False,
+        )
+        if match:
+            matches.append(match)
+
     matches.sort(key=_demand_supply_match_sort_key)
     bounded_limit = max(int(limit), 0)
     return [match.to_dict() for match in matches[:bounded_limit]]
@@ -1717,23 +1812,29 @@ def _assess_relevance(
     demand_title_tokens = (
         _tokens(getattr(demand, "title", None))
         - _GENERIC_CATEGORY_TOKENS
+        - _GENERIC_PRODUCT_TOKENS
         - area_tokens
+    )
+    specific_demand_tokens = demand_tokens - _GENERIC_PRODUCT_TOKENS
+    product_name_tokens = _tokens(
+        getattr(product, "name", None), strip_marketplace_prefixes=True
     )
     product_description_tokens = _tokens(
         getattr(product, "description", None),
         strip_marketplace_prefixes=True,
     )
     title_overlap = frozenset(
-        demand_tokens & _tokens(getattr(product, "name", None), strip_marketplace_prefixes=True)
+        specific_demand_tokens & (product_name_tokens - _GENERIC_PRODUCT_TOKENS)
     )
     description_overlap = frozenset(
-        demand_tokens & product_description_tokens
+        specific_demand_tokens
+        & (product_description_tokens - _GENERIC_PRODUCT_TOKENS)
     )
     description_title_overlap = frozenset(
-        demand_title_tokens & product_description_tokens
+        demand_title_tokens & (product_description_tokens - _GENERIC_PRODUCT_TOKENS)
     )
     shop_overlap = frozenset(
-        demand_tokens
+        specific_demand_tokens
         & _tokens(
             getattr(shop, "name", None),
             getattr(shop, "description", None),

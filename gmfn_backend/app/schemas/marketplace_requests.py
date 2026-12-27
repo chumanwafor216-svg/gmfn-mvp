@@ -568,6 +568,17 @@ class DemandSupplyMatchesOut(BaseModel):
     )
 
 
+class SurfaceSupplyMatchesOut(DemandSupplyMatchesOut):
+    source_surface: str
+    source_context_id: Optional[int] = None
+    read_only: bool = True
+    boundary_note: str = (
+        "These are read-only same-community supply signals resolved through the "
+        "existing DemandBox matcher. They do not create enquiries, purchases, "
+        "conversation records, Spotlight leases, or recommendations."
+    )
+
+
 class SupplyDemandMatchesOut(BaseModel):
     product_id: int
     count: int

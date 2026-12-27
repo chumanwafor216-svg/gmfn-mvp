@@ -12293,6 +12293,31 @@ export async function getSupplyDemandMatches(
     "GET"
   );
 }
+
+export async function getSurfaceSupplyMatches(params: {
+  query: string;
+  surface: "shop" | "spotlight" | "direct" | "vault";
+  clan_id?: number | null;
+  context_id?: number | null;
+  vault_access_token?: string | null;
+  limit?: number;
+}): Promise<DemandSupplyMatchesResponse & {
+  source_surface: "shop" | "spotlight" | "direct" | "vault";
+  source_context_id?: number | null;
+  read_only: boolean;
+}> {
+  return httpJson(
+    `/marketplace/requests/surface-supply-matches${buildQuery({
+      query: params.query,
+      surface: params.surface,
+      clan_id: params.clan_id ?? undefined,
+      context_id: params.context_id ?? undefined,
+      vault_access_token: params.vault_access_token ?? undefined,
+      limit: params.limit ?? 25,
+    })}`,
+    "GET",
+  );
+}
 export async function updateMarketplaceRequestStatus(
   requestId: number,
   status: "fulfilled" | "cancelled"

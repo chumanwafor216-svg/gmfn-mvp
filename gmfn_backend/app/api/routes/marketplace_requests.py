@@ -37,6 +37,7 @@ from app.services.demand_supply_intelligence_service import (
     route_capability_match_notifications,
     demand_response_origin,
     find_supply_for_demand,
+    find_supply_for_surface_query,
     resolve_demand_supply_trade_handoff,
     summarize_capability_match_outcome,
 )
@@ -83,6 +84,7 @@ from app.schemas.marketplace_requests import (
     MarketplaceRequestUpdateStatus,
     MarketplaceSpotlightShopNowCreate,
     SupplyDemandMatchesOut,
+    SurfaceSupplyMatchesOut,
 )
 
 router = APIRouter(prefix="/marketplace/requests", tags=["marketplace-requests"])
@@ -1867,6 +1869,106 @@ def get_supply_demand_matches(
     return SupplyDemandMatchesOut(
         product_id=int(product.id),
         count=len(items),
+        matches=items,
+        **buckets,
+    )
+
+
+@router.get("/surface-supply-matches", response_model=SurfaceSupplyMatchesOut)
+def get_surface_supply_matches(
+    query: str = Query(..., min_length=2, max_length=240),
+    surface: str = Query(..., pattern="^(shop|spotlight|direct|vault)$"),
+    clan_id: int | None = Query(default=None, ge=1),
+    context_id: int | None = Query(default=None, ge=1),
+    vault_access_token: str | None = Query(default=None, min_length=20, max_length=4096),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    limit: int = Query(default=25, ge=1, le=50),
+):
+    source_surface = str(surface).strip().lower()
+    source_context_id = int(context_id) if context_id is not None else None
+    selected_clan_id = int(clan_id) if clan_id is not None else None
+    allowed_product_ids: list[int] = []
+    allow_vault_private = False
+
+    if source_surface == "vault":
+        if not vault_access_token:
+            raise HTTPException(status_code=403, detail="Authorised Vault access is required")
+        from app.services.vault_access_service import resolve_vault_access_view
+
+        access = resolve_vault_access_view(
+            db,
+            token=str(vault_access_token),
+            increment_view=False,
+        )
+        if not bool(access.get("ok")) or str(access.get("status")) != "active":
+            raise HTTPException(status_code=403, detail="Vault access is not active")
+        product_id = int(access.get("product_id") or 0)
+        shop_id = int((access.get("shop") or {}).get("id") or 0)
+        product = db.get(MarketplaceProduct, product_id)
+        shop = db.get(MarketplaceShop, shop_id)
+        if (
+            not product
+            or not shop
+            or int(getattr(product, "shop_id", 0) or 0) != shop_id
+            or int(getattr(product, "clan_id", 0) or 0) <= 0
+            or int(getattr(shop, "clan_id", 0) or 0) != int(getattr(product, "clan_id", 0) or 0)
+        ):
+            raise HTTPException(status_code=404, detail="Authorised Vault product not found")
+        selected_clan_id = int(getattr(product, "clan_id"))
+        allowed_product_ids = [product_id]
+        allow_vault_private = True
+    elif selected_clan_id is None:
+        raise HTTPException(status_code=400, detail="A community is required for this surface")
+
+    if source_surface == "shop" and source_context_id is not None:
+        product = db.get(MarketplaceProduct, source_context_id)
+        if (
+            not product
+            or int(getattr(product, "clan_id", 0) or 0) != int(selected_clan_id)
+            or not bool(getattr(product, "is_active", False))
+        ):
+            raise HTTPException(status_code=404, detail="Shop product context not found")
+    elif source_surface == "spotlight":
+        campaign = db.get(SpotlightCampaign, source_context_id or 0)
+        if (
+            not campaign
+            or _safe_text(getattr(campaign, "status", None)).lower() != "active"
+            or _safe_text(getattr(campaign, "serving_status", None)).lower() == "withdrawn"
+            or int(getattr(campaign, "origin_clan_id", 0) or 0) != int(selected_clan_id)
+            or (
+                getattr(campaign, "expires_at", None) is not None
+                and _as_aware_utc(campaign.expires_at) <= _now_utc()
+            )
+        ):
+            raise HTTPException(status_code=404, detail="Spotlight context is not active")
+    elif source_surface == "direct":
+        chat = db.get(MarketplaceRequest, source_context_id or 0)
+        if (
+            not chat
+            or _safe_text(getattr(chat, "conversation_kind", None)) != "general_chat"
+            or int(getattr(chat, "clan_id", 0) or 0) != int(selected_clan_id)
+            or int(getattr(chat, "user_id", 0) or 0) != int(current_user.id)
+            and int(getattr(chat, "direct_recipient_user_id", 0) or 0) != int(current_user.id)
+        ):
+            raise HTTPException(status_code=404, detail="Direct conversation context not found")
+
+    matches = find_supply_for_surface_query(
+        db,
+        query=query,
+        clan_id=int(selected_clan_id),
+        current_user_id=int(current_user.id),
+        limit=int(limit),
+        allowed_product_ids=allowed_product_ids,
+        allow_vault_private=allow_vault_private,
+    )
+    items = [_demand_supply_match_out(db, match) for match in matches]
+    buckets = _relationship_buckets(items)
+    return SurfaceSupplyMatchesOut(
+        request_id=0,
+        count=len(items),
+        source_surface=source_surface,
+        source_context_id=source_context_id,
         matches=items,
         **buckets,
     )
