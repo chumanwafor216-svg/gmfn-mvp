@@ -1941,8 +1941,6 @@ def public_trustslip_share_preview(
     title = escape(payload["title"])
     description = escape(payload["description"])
     target = escape(target_url, quote=True)
-    shop_name = escape(payload["shop_name"])
-    image_alt = escape(f"{payload['shop_name']} shop preview")
 
     html = f"""<!doctype html>
 <html lang="en">
@@ -2032,6 +2030,8 @@ def public_join_invite_share_preview(
     title = escape(payload["title"])
     description = escape(payload["description"])
     target = escape(target_url, quote=True)
+    shop_name = escape(payload["shop_name"])
+    image_alt = escape(f"{payload['shop_name']} shop preview")
 
     html = f"""<!doctype html>
 <html lang="en">
@@ -2357,6 +2357,8 @@ def public_shop_share_preview(
     title = escape(payload["title"])
     description = escape(payload["description"])
     target = escape(target_url, quote=True)
+    shop_name = escape(payload["shop_name"])
+    image_alt = escape(f"{payload['shop_name']} shop preview")
 
     html = f"""<!doctype html>
 <html lang="en">
