@@ -66,6 +66,8 @@ export type SpotlightMediaReadyDetails = {
   kind: 'image' | 'video';
   durationSeconds: number | null;
   fallbackFromVideo?: boolean;
+  width?: number;
+  height?: number;
 };
 
 export type SpotlightMediaUnavailableDetails = {
@@ -495,6 +497,8 @@ export default function SpotlightMediaFrame(
         {
           kind: 'video',
           durationSeconds: readableVideoDurationSeconds(video),
+          width: video.videoWidth,
+          height: video.videoHeight,
         },
         generation,
         video
@@ -520,6 +524,8 @@ export default function SpotlightMediaFrame(
             kind: 'image',
             durationSeconds: null,
             fallbackFromVideo,
+            width: image.naturalWidth,
+            height: image.naturalHeight,
           },
           generation
         );

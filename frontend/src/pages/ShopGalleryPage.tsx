@@ -2339,6 +2339,10 @@ export default function ShopGalleryPage() {
   >({});
   const [spotlightActiveMediaStatusByOccurrence, setSpotlightActiveMediaStatusByOccurrence] =
     useState<Record<string, SpotlightMediaStatus>>({});
+  const [spotlightMediaDimensions, setSpotlightMediaDimensions] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   const spotlightActiveMediaStatusByOccurrenceRef = useRef<
     Record<string, SpotlightMediaStatus>
   >({});
@@ -5042,6 +5046,9 @@ export default function ShopGalleryPage() {
         miniSpotlightView.videoUrl,
       ].join('|')
     : '';
+  useEffect(() => {
+    setSpotlightMediaDimensions(null);
+  }, [spotlightMediaKey]);
   const spotlightHasRenderableMedia = Boolean(
     miniSpotlightView.imageUrl || miniSpotlightView.videoUrl
   );
@@ -5995,6 +6002,22 @@ export default function ShopGalleryPage() {
     : isCompact
     ? "clamp(510px, 64svh, 620px)"
     : "clamp(500px, 64vh, 680px)";
+  const spotlightScreenUsesIntrinsicPortrait = Boolean(
+    !spotlightImmersiveOpen &&
+      spotlightMediaDimensions &&
+      spotlightMediaDimensions.width > 0 &&
+      spotlightMediaDimensions.height > 0 &&
+      spotlightMediaDimensions.height / spotlightMediaDimensions.width > 1.45
+  );
+  const spotlightScreenAspectRatio = spotlightScreenUsesIntrinsicPortrait
+    ? `${spotlightMediaDimensions!.width} / ${spotlightMediaDimensions!.height}`
+    : undefined;
+  const spotlightScreenResolvedHeight = spotlightScreenUsesIntrinsicPortrait
+    ? "auto"
+    : spotlightScreenHeight;
+  const spotlightScreenResolvedMinHeight = spotlightScreenUsesIntrinsicPortrait
+    ? 0
+    : spotlightScreenHeight;
   const spotlightAdvertiserLabel = firstMeaningful(
     miniSpotlight?.sourceShopName,
     miniSpotlight?.authorName
@@ -10889,8 +10912,9 @@ export default function ShopGalleryPage() {
                 className="public-shop-spotlight-screen"
                 data-spotlight-screen="true"
                 style={{
-                  minHeight: spotlightScreenHeight,
-                  height: spotlightScreenHeight,
+                  minHeight: spotlightScreenResolvedMinHeight,
+                  height: spotlightScreenResolvedHeight,
+                  aspectRatio: spotlightScreenAspectRatio,
                   borderRadius: 0,
                   overflow: "hidden",
                   position: "relative",
@@ -10980,6 +11004,16 @@ export default function ShopGalleryPage() {
                     alt={miniSpotlightView.title}
                     onMediaReady={(details) => {
                       if (details.occurrenceId !== spotlightRotationActiveKey) return;
+                      if (
+                        details.kind === "video" &&
+                        Number(details.width) > 0 &&
+                        Number(details.height) > 0
+                      ) {
+                        setSpotlightMediaDimensions({
+                          width: Number(details.width),
+                          height: Number(details.height),
+                        });
+                      }
                       const status: SpotlightMediaStatus = {
                         status: 'ready',
                         kind: details.kind,
@@ -11103,8 +11137,9 @@ export default function ShopGalleryPage() {
                     maxVideoSeconds={SPOTLIGHT_PREMIUM_MAX_VIDEO_SECONDS}
                     frameStyle={{
                       width: "100%",
-                      height: spotlightScreenHeight,
-                      minHeight: spotlightScreenHeight,
+                      height: spotlightScreenResolvedHeight,
+                      minHeight: spotlightScreenResolvedMinHeight,
+                      aspectRatio: spotlightScreenAspectRatio,
                       borderRadius: 0,
                       background: "#020C1B",
                       position: 'relative',
@@ -11169,8 +11204,9 @@ export default function ShopGalleryPage() {
                         position: 'absolute',
                         inset: 0,
                         width: '100%',
-                        height: spotlightScreenHeight,
-                        minHeight: spotlightScreenHeight,
+                        height: spotlightScreenResolvedHeight,
+                        minHeight: spotlightScreenResolvedMinHeight,
+                        aspectRatio: spotlightScreenAspectRatio,
                         borderRadius: 0,
                         background: '#020C1B',
                         opacity: spotlightPreloadIsHandoff ? 1 : 0,
@@ -11192,8 +11228,9 @@ export default function ShopGalleryPage() {
                     alt={shopNameText}
                     style={{
                       width: "100%",
-                      height: spotlightScreenHeight,
-                      minHeight: spotlightScreenHeight,
+                      height: spotlightScreenResolvedHeight,
+                      minHeight: spotlightScreenResolvedMinHeight,
+                      aspectRatio: spotlightScreenAspectRatio,
                       objectFit: "cover",
                       objectPosition: "center",
                       display: "block",
@@ -11202,8 +11239,9 @@ export default function ShopGalleryPage() {
                 ) : (
                   <div
                     style={{
-                      height: spotlightScreenHeight,
-                      minHeight: spotlightScreenHeight,
+                      height: spotlightScreenResolvedHeight,
+                      minHeight: spotlightScreenResolvedMinHeight,
+                      aspectRatio: spotlightScreenAspectRatio,
                       display: "grid",
                       placeItems: "center",
                       color: "#D7E3F1",

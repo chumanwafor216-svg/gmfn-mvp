@@ -26,7 +26,7 @@ export default function UniversalShopSignboard({
   const resolvedImageUrl = String(shopImageUrl ?? "").trim();
   const artworkMode = resolvedImageUrl ? "uploaded" : "default";
   const iconSize = compact ? 34 : 48;
-  const cartSize = compact ? 30 : 42;
+  const commerceIconSize = compact ? 30 : 42;
 
   return (
     <div
@@ -86,7 +86,9 @@ export default function UniversalShopSignboard({
           right: compact ? 12 : 20,
           zIndex: 2,
           display: "grid",
-          gridTemplateColumns: `${iconSize + cartSize - 3}px minmax(0, 1fr)`,
+          gridTemplateColumns: compact
+            ? "minmax(78px, 1fr) minmax(0, 1.35fr) auto"
+            : "minmax(112px, 1fr) minmax(0, 1.6fr) auto",
           alignItems: "center",
           gap: compact ? 8 : 12,
           padding: compact ? "6px 8px" : "9px 12px",
@@ -101,10 +103,10 @@ export default function UniversalShopSignboard({
           aria-hidden="true"
           style={{
             display: "inline-flex",
-            alignItems: "flex-end",
-            justifyContent: "center",
-            width: iconSize + cartSize - 3,
-            height: Math.max(iconSize, cartSize),
+            minWidth: 0,
+            alignItems: "center",
+            justifyContent: "flex-start",
+            gap: compact ? 4 : 6,
           }}
         >
           <GsnRealisticIcon
@@ -114,20 +116,34 @@ export default function UniversalShopSignboard({
             loading="eager"
             style={{ background: "transparent", border: 0, boxShadow: "none" }}
           />
-          <GsnRealisticIcon
-            name="shopping-cart"
-            size={cartSize}
-            decorative
-            loading="eager"
-            style={{
-              background: "transparent",
-              border: 0,
-              boxShadow: "none",
-              transform: compact ? "translate(-8px, 5px)" : "translate(-11px, 7px)",
-            }}
-          />
+          <span style={{ minWidth: 0, display: "grid", gap: 1 }}>
+            <strong
+              style={{
+                color: "#FFF4B4",
+                fontSize: compact ? 12 : 15,
+                lineHeight: 1,
+                fontWeight: 950,
+                letterSpacing: "0.04em",
+              }}
+            >
+              GSN
+            </strong>
+            <span
+              style={{
+                color: "rgba(255,255,255,0.82)",
+                fontSize: compact ? 5.5 : 7,
+                lineHeight: 1.05,
+                fontWeight: 850,
+                letterSpacing: compact ? 0.15 : 0.25,
+                textTransform: "uppercase",
+                overflowWrap: "anywhere",
+              }}
+            >
+              Global Support Network
+            </span>
+          </span>
         </span>
-        <span style={{ minWidth: 0, display: "grid", gap: 3 }}>
+        <span style={{ minWidth: 0, display: "grid", gap: 3, textAlign: "center" }}>
           <strong
             data-bright-shopfront-name="true"
             data-shop-signboard-name="true"
@@ -143,18 +159,23 @@ export default function UniversalShopSignboard({
           >
             {resolvedName}
           </strong>
-          <span
-            style={{
-              color: "rgba(255,255,255,0.88)",
-              fontSize: compact ? 8 : 10,
-              lineHeight: 1.15,
-              fontWeight: 850,
-              letterSpacing: compact ? 0.55 : 0.9,
-              textTransform: "uppercase",
-            }}
-          >
-            GSN · Global Support Network
-          </span>
+        </span>
+        <span
+          aria-hidden="true"
+          style={{
+            minWidth: commerceIconSize,
+            display: "grid",
+            placeItems: "center",
+            justifySelf: "end",
+          }}
+        >
+          <GsnRealisticIcon
+            name="shopping-cart"
+            size={commerceIconSize}
+            decorative
+            loading="eager"
+            style={{ background: "transparent", border: 0, boxShadow: "none" }}
+          />
         </span>
       </div>
     </div>
