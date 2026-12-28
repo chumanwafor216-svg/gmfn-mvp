@@ -39,6 +39,8 @@ OWNER_CONTROLLED_EXISTING_TABLES = (
     "marketplace_public_discovery_enquiries",
     "shop_voice_attachments",
     "vault_blocks",
+    "spotlight_campaign_preferences",
+    "support_cases",
 )
 OWNER_CONTROLLED_PAYOUT_TABLES = ("pool_events",)
 RPI_TABLES = {
