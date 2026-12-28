@@ -15,7 +15,8 @@ def _seed_commercial_spotlight() -> None:
             VALUES
                 (1, 'advert-owner@example.com', 'hashed', 'Advert Owner', 'user', 'GMFN-U-ADOWNER'),
                 (2, 'advert-viewer@example.com', 'hashed', 'Advert Viewer', 'user', 'GMFN-U-ADVIEWER'),
-                (3, 'advert-other@example.com', 'hashed', 'Other Viewer', 'user', 'GMFN-U-ADOTHER')
+                (3, 'advert-other@example.com', 'hashed', 'Other Viewer', 'user', 'GMFN-U-ADOTHER'),
+                (4, 'advert-admin@example.com', 'hashed', 'Advert Admin', 'admin', 'GMFN-U-ADMIN')
         """))
         conn.execute(text("""
             INSERT INTO clans (id, name, marketplace_name, invite_code, community_code)
@@ -172,3 +173,70 @@ def test_preference_write_retries_once_after_a_concurrent_insert(monkeypatch):
     assert session.rollback_count == 1
     assert len(writes) == 2
     assert writes[0] == writes[1]
+
+
+def test_paid_spotlight_hide_is_viewer_only_and_persistent(client):
+    _seed_commercial_spotlight()
+    viewer_headers = _headers('advert-viewer@example.com')
+    other_headers = _headers('advert-other@example.com')
+
+    hidden = client.post(
+        '/marketplace/spotlight-adverts/1/hide',
+        headers=viewer_headers,
+    )
+    assert hidden.status_code == 200, hidden.text
+    assert hidden.json()['hidden'] is True
+
+    preferences = client.get(
+        '/marketplace/spotlight-adverts/preferences',
+        headers=viewer_headers,
+    )
+    assert preferences.status_code == 200, preferences.text
+    assert preferences.json()['hidden_campaign_ids'] == [1]
+
+    viewer_rows = client.get('/marketplace/broadcasts', headers=viewer_headers)
+    other_rows = client.get('/marketplace/broadcasts', headers=other_headers)
+    assert viewer_rows.status_code == 200, viewer_rows.text
+    assert other_rows.status_code == 200, other_rows.text
+    assert viewer_rows.json()['items'] == []
+    assert [item['spotlight_campaign_id'] for item in other_rows.json()['items']] == [1]
+
+    restored = client.delete(
+        '/marketplace/spotlight-adverts/1/hide',
+        headers=viewer_headers,
+    )
+    assert restored.status_code == 200, restored.text
+    assert restored.json()['hidden'] is False
+
+
+def test_paid_spotlight_report_reuses_support_queue_idempotently(client):
+    _seed_commercial_spotlight()
+    viewer_headers = _headers('advert-viewer@example.com')
+    admin_headers = _headers('advert-admin@example.com')
+    payload = {
+        'reason': 'misleading',
+        'details': 'The advert does not match the visible product.',
+        'idempotency_key': 'spotlight-report-test-1',
+    }
+
+    first = client.post(
+        '/marketplace/spotlight-adverts/1/report',
+        headers=viewer_headers,
+        json=payload,
+    )
+    second = client.post(
+        '/marketplace/spotlight-adverts/1/report',
+        headers=viewer_headers,
+        json=payload,
+    )
+    assert first.status_code == 201, first.text
+    assert second.status_code == 201, second.text
+    assert first.json()['idempotent_replay'] is False
+    assert second.json()['idempotent_replay'] is True
+    assert first.json()['support_case']['context']['kind'] == 'spotlight_advert_report'
+    assert first.json()['support_case']['context']['campaign_id'] == 1
+
+    queue = client.get('/support-cases/admin/queue', headers=admin_headers)
+    assert queue.status_code == 200, queue.text
+    assert queue.json()['total'] == 1
+    assert queue.json()['items'][0]['context']['broadcast_id'] == 1

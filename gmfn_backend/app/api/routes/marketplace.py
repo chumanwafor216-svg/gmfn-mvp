@@ -49,6 +49,7 @@ from app.db.models import (
     SpotlightContentVersion,
     SpotlightExposureEvent,
     SpotlightPresentationLease,
+    SupportCase,
     TrustEvent,
     User,
     VaultAccessLink,
@@ -120,6 +121,7 @@ from app.services.shop_voice_service import (
     SHOP_VOICE_WELCOME,
     shop_voice_payload,
 )
+from app.api.routes.support_cases import _case_payload, create_support_case_record
 from app.services.web_push_service import dispatch_web_push_for_notifications
 from app.services.trust_events_services import log_trust_event
 from app.services.vault_domain_service import (
@@ -4494,6 +4496,12 @@ class SpotlightCommercialLifecycleIn(BaseModel):
     reason: str = Field(min_length=5, max_length=500)
 
 
+class SpotlightAdvertReportIn(BaseModel):
+    reason: Literal["misleading", "spam", "unsafe", "not_relevant", "other"]
+    details: Optional[str] = Field(default=None, max_length=1200)
+    idempotency_key: str = Field(min_length=8, max_length=160)
+
+
 class SpotlightCommercialReconcileIn(BaseModel):
     at: Optional[datetime] = None
 
@@ -5111,6 +5119,7 @@ def _broadcast_out(db: Session, item: MarketplaceBroadcast) -> Dict[str, Any]:
             if getattr(item, "spotlight_campaign_id", None) is not None
             else None
         ),
+        "viewer_hidden": False,
         "campaign_source_kind": campaign_source_kind,
         "campaign_commercial_mode": (
             _safe_str(getattr(campaign, "commercial_mode", None)) or None
@@ -5951,9 +5960,15 @@ def get_public_marketplace_shop_by_gmfn_id(
             for row in broadcast_rows
             if int(getattr(row, "author_user_id", 0) or 0) in approved_merchants
         ]
+    hidden_campaign_ids = _hidden_spotlight_campaign_ids(
+        db,
+        user_id=int(current_user.id) if current_user is not None else None,
+    )
     public_broadcasts = [
         _public_shop_broadcast_out(db, broadcast=row)
         for row in broadcast_rows
+        if int(getattr(row, "spotlight_campaign_id", 0) or 0)
+        not in hidden_campaign_ids
     ]
 
     return {
@@ -6275,6 +6290,10 @@ def get_public_shop_spotlight_opportunity(
     }
     if not owner:
         raise HTTPException(status_code=404, detail="Seller identity not found")
+    hidden_campaign_ids = _hidden_spotlight_campaign_ids(
+        db,
+        user_id=int(current_user.id),
+    )
     rotation_seen_campaign_ids = _spotlight_rotation_seen_campaign_ids(
         x_spotlight_rotation_seen_campaign_ids
     )
@@ -6282,6 +6301,7 @@ def get_public_shop_spotlight_opportunity(
         db,
         viewer_user_id=int(current_user.id),
         limit=SPOTLIGHT_PRESENTATION_MAX_ITEMS_PER_WINDOW,
+        exclude_campaign_ids=hidden_campaign_ids,
         rotation_seen_campaign_ids=rotation_seen_campaign_ids,
         window_sequence=(
             max(int(x_spotlight_visibility_window), 0)
@@ -6361,7 +6381,7 @@ def get_public_shop_spotlight_opportunity(
         viewer_user_id=int(current_user.id),
         surface=SPOTLIGHT_PRESENTATION_SURFACE_PUBLIC_SHOP,
         limit=SPOTLIGHT_PRESENTATION_MAX_ITEMS_PER_WINDOW,
-        exclude_campaign_ids=visible_campaign_ids,
+        exclude_campaign_ids=(visible_campaign_ids | hidden_campaign_ids),
         allow_due_campaign_ids=(
             set(selection.frequency_suppressed_campaign_ids)
             if not selection.selected
@@ -8642,7 +8662,7 @@ def _get_engageable_spotlight_campaign(
     if int(campaign.owner_user_id) == int(current_user.id):
         raise HTTPException(
             status_code=403,
-            detail="Advertisers cannot save or like their own Spotlight adverts",
+            detail="Advertisers cannot use viewer actions on their own Spotlight adverts",
         )
     if (
         _safe_str(getattr(campaign, "status", None)) != SPOTLIGHT_CAMPAIGN_STATUS_ACTIVE
@@ -8674,7 +8694,7 @@ def _write_spotlight_campaign_preference(
     *,
     campaign_id: int,
     user_id: int,
-    field: Literal["saved", "liked"],
+    field: Literal["saved", "liked", "hidden"],
     enabled: bool,
 ) -> SpotlightCampaignPreference | None:
     row = _spotlight_campaign_preference(
@@ -8692,7 +8712,7 @@ def _write_spotlight_campaign_preference(
         return None
     setattr(row, field, bool(enabled))
     row.updated_at = _now_utc()
-    if not bool(row.saved) and not bool(row.liked):
+    if not bool(row.saved) and not bool(row.liked) and not bool(row.hidden):
         db.delete(row)
         return None
     return row
@@ -8703,7 +8723,7 @@ def _commit_spotlight_campaign_preference(
     *,
     campaign_id: int,
     user_id: int,
-    field: Literal["saved", "liked"],
+    field: Literal["saved", "liked", "hidden"],
     enabled: bool,
 ) -> None:
     _write_spotlight_campaign_preference(
@@ -8739,6 +8759,7 @@ def list_spotlight_advert_preferences(
             or_(
                 SpotlightCampaignPreference.saved.is_(True),
                 SpotlightCampaignPreference.liked.is_(True),
+                SpotlightCampaignPreference.hidden.is_(True),
             )
         )
         .order_by(
@@ -8750,6 +8771,7 @@ def list_spotlight_advert_preferences(
     )
     saved_campaign_ids = [int(row.campaign_id) for row in rows if bool(row.saved)]
     liked_campaign_ids = [int(row.campaign_id) for row in rows if bool(row.liked)]
+    hidden_campaign_ids = [int(row.campaign_id) for row in rows if bool(row.hidden)]
     saved_adverts: list[Dict[str, Any]] = []
     for row in rows:
         if not bool(row.saved):
@@ -8773,8 +8795,56 @@ def list_spotlight_advert_preferences(
         "ok": True,
         "saved_campaign_ids": saved_campaign_ids,
         "liked_campaign_ids": liked_campaign_ids,
+        "hidden_campaign_ids": hidden_campaign_ids,
         "saved_adverts": saved_adverts,
     }
+
+
+def _hidden_spotlight_campaign_ids(db: Session, *, user_id: Optional[int]) -> set[int]:
+    if user_id is None or int(user_id) <= 0:
+        return set()
+    return {
+        int(row[0])
+        for row in (
+            db.query(SpotlightCampaignPreference.campaign_id)
+            .filter(SpotlightCampaignPreference.user_id == int(user_id))
+            .filter(SpotlightCampaignPreference.hidden.is_(True))
+            .all()
+        )
+        if int(row[0] or 0) > 0
+    }
+
+
+def _get_paid_spotlight_advert(
+    db: Session,
+    *,
+    campaign_id: int,
+    current_user: User,
+) -> tuple[SpotlightCampaign, MarketplaceBroadcast]:
+    campaign = _get_engageable_spotlight_campaign(
+        db,
+        campaign_id=campaign_id,
+        current_user=current_user,
+    )
+    broadcast = (
+        db.query(MarketplaceBroadcast)
+        .filter(MarketplaceBroadcast.spotlight_campaign_id == int(campaign.id))
+        .filter(MarketplaceBroadcast.serving_status == SPOTLIGHT_SERVING)
+        .order_by(
+            MarketplaceBroadcast.content_version.desc(),
+            MarketplaceBroadcast.created_at.desc(),
+            MarketplaceBroadcast.id.desc(),
+        )
+        .first()
+    )
+    if broadcast is None:
+        raise HTTPException(status_code=404, detail="Spotlight advert not found")
+    if _safe_str(getattr(broadcast, "priority_mode", None), SPOTLIGHT_FREE).lower() != SPOTLIGHT_PAID:
+        raise HTTPException(
+            status_code=409,
+            detail="Viewer moderation controls are available for paid Spotlight adverts only",
+        )
+    return campaign, broadcast
 
 
 @router.post("/spotlight-adverts/{campaign_id}/save")
@@ -8823,6 +8893,131 @@ def unsave_spotlight_advert(
         enabled=False,
     )
     return {"ok": True, "saved": False, "campaign_id": int(campaign_id)}
+
+
+@router.post("/spotlight-adverts/{campaign_id}/hide")
+def hide_spotlight_advert(
+    campaign_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    campaign, _broadcast = _get_paid_spotlight_advert(
+        db,
+        campaign_id=campaign_id,
+        current_user=current_user,
+    )
+    existing = _spotlight_campaign_preference(
+        db,
+        campaign_id=int(campaign.id),
+        user_id=int(current_user.id),
+    )
+    already_hidden = bool(existing and existing.hidden)
+    _commit_spotlight_campaign_preference(
+        db,
+        campaign_id=int(campaign.id),
+        user_id=int(current_user.id),
+        field="hidden",
+        enabled=True,
+    )
+    return {
+        "ok": True,
+        "hidden": True,
+        "already_hidden": already_hidden,
+        "campaign_id": int(campaign.id),
+        "viewer_only": True,
+    }
+
+
+@router.delete("/spotlight-adverts/{campaign_id}/hide")
+def unhide_spotlight_advert(
+    campaign_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    _get_paid_spotlight_advert(
+        db,
+        campaign_id=campaign_id,
+        current_user=current_user,
+    )
+    _commit_spotlight_campaign_preference(
+        db,
+        campaign_id=campaign_id,
+        user_id=int(current_user.id),
+        field="hidden",
+        enabled=False,
+    )
+    return {"ok": True, "hidden": False, "campaign_id": int(campaign_id), "viewer_only": True}
+
+
+@router.post("/spotlight-adverts/{campaign_id}/report", status_code=201)
+def report_spotlight_advert(
+    campaign_id: int,
+    payload: SpotlightAdvertReportIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    campaign, broadcast = _get_paid_spotlight_advert(
+        db,
+        campaign_id=campaign_id,
+        current_user=current_user,
+    )
+    existing = (
+        db.query(SupportCase)
+        .filter(SupportCase.idempotency_key == _safe_str(payload.idempotency_key))
+        .first()
+    )
+    if existing is not None:
+        return {
+            "ok": True,
+            "idempotent_replay": True,
+            "support_case": _case_payload(db, existing, include_thread=True),
+        }
+    context = {
+        "kind": "spotlight_advert_report",
+        "campaign_id": int(campaign.id),
+        "broadcast_id": int(broadcast.id),
+        "content_version": int(getattr(broadcast, "content_version", 1) or 1),
+        "advertiser_user_id": int(campaign.owner_user_id),
+        "advertiser_shop_id": int(broadcast.shop_id) if broadcast.shop_id is not None else None,
+        "serving_clan_id": int(broadcast.clan_id),
+        "share_path": f"/share/shop/{_safe_str(getattr(db.get(User, int(campaign.owner_user_id)), 'gmfn_id', None))}/open",
+        "reason": payload.reason,
+    }
+    details = _safe_str(payload.details)
+    message = f"Reason: {payload.reason.replace('_', ' ')}."
+    if details:
+        message = f"{message} {details}"
+    try:
+        row, idempotent_replay, notifications_created = create_support_case_record(
+            db,
+            requester_user_id=int(current_user.id),
+            issue_type="shop",
+            subject=f"Spotlight advert report: campaign {int(campaign.id)}",
+            message=message,
+            clan_id=int(broadcast.clan_id) if broadcast.clan_id is not None else None,
+            source_path="/app/shop#spotlight",
+            context=context,
+            idempotency_key=_safe_str(payload.idempotency_key),
+        )
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        row = (
+            db.query(SupportCase)
+            .filter(SupportCase.idempotency_key == _safe_str(payload.idempotency_key))
+            .first()
+        )
+        if row is None:
+            raise HTTPException(status_code=409, detail="Report could not be safely deduplicated")
+        idempotent_replay = True
+        notifications_created = 0
+    db.refresh(row)
+    return {
+        "ok": True,
+        "idempotent_replay": bool(idempotent_replay),
+        "notifications_created": int(notifications_created),
+        "support_case": _case_payload(db, row, include_thread=True),
+    }
 
 
 @router.put("/spotlight-adverts/{campaign_id}/like")
@@ -10612,6 +10807,17 @@ def list_marketplace_broadcasts(
     q = db.query(MarketplaceBroadcast).filter(
         MarketplaceBroadcast.clan_id.in_(clan_ids)
     )
+    hidden_campaign_ids = _hidden_spotlight_campaign_ids(
+        db,
+        user_id=int(current_user.id),
+    )
+    if hidden_campaign_ids:
+        q = q.filter(
+            or_(
+                MarketplaceBroadcast.spotlight_campaign_id.is_(None),
+                ~MarketplaceBroadcast.spotlight_campaign_id.in_(sorted(hidden_campaign_ids)),
+            )
+        )
 
     if active_only:
         now = _now_utc()

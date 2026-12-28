@@ -1230,6 +1230,10 @@ class SupportCase(Base):
         server_default="normal",
     )
     source_path: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    context_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    idempotency_key: Mapped[Optional[str]] = mapped_column(
+        String(160), nullable=True, unique=True, index=True
+    )
     last_message_preview: Mapped[Optional[str]] = mapped_column(String(220), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -4553,6 +4557,12 @@ class SpotlightCampaignPreference(Base):
             "liked",
             "updated_at",
         ),
+        Index(
+            "ix_spotlight_campaign_preferences_user_hidden",
+            "user_id",
+            "hidden",
+            "updated_at",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -4573,6 +4583,12 @@ class SpotlightCampaignPreference(Base):
         server_default="0",
     )
     liked: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="0",
+    )
+    hidden: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,
         default=False,

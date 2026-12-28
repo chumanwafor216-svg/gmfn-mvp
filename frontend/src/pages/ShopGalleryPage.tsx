@@ -49,6 +49,9 @@ import {
   unsaveSpotlightAdvert,
   likeSpotlightAdvert,
   unlikeSpotlightAdvert,
+  hideSpotlightAdvert,
+  reportSpotlightAdvert,
+  type SpotlightAdvertReportReason,
   getPublicShopDiaryEntries,
   type ShopDiaryEntryRecord,
   type PublicVaultPreview,
@@ -124,6 +127,16 @@ const SPOTLIGHT_REFRESH_RETRY_DELAY_MS = 2000;
 const SPOTLIGHT_REFRESH_RETRY_LIMIT = 3;
 const SPOTLIGHT_MEDIA_PRELOAD_TIMEOUT_MS = 8000;
 const SPOTLIGHT_AUTHORIZED_FRAME_HOLD_MS = 1500;
+const SPOTLIGHT_REPORT_REASONS: Array<{
+  value: SpotlightAdvertReportReason;
+  label: string;
+}> = [
+  { value: "misleading", label: "Misleading" },
+  { value: "spam", label: "Spam" },
+  { value: "unsafe", label: "Unsafe or harmful" },
+  { value: "not_relevant", label: "Not relevant" },
+  { value: "other", label: "Something else" },
+];
 
 function shopDiaryEnvironmentFromHash(hash: string): ShopDiaryEnvironmentIndex {
   const normalizedHash = String(hash || "").toLowerCase();
@@ -243,6 +256,7 @@ type ShopBroadcast = {
   sourceShopWhatsApp: string;
   advertiserContactPhone: string;
   campaignSourceKind: string;
+  campaignCommercialMode?: string;
   sourceClanName: string;
   sourceClanId?: number;
   trustBand: string;
@@ -253,6 +267,7 @@ type ShopBroadcast = {
   sourceProductBlock?: number;
   sourceProductSlotNumber?: number;
   priorityMode?: string;
+  viewerHidden?: boolean;
   rotationWeight?: number;
   isCanonicalOpportunity?: boolean;
   isCanonicalReplay?: boolean;
@@ -1397,6 +1412,10 @@ function normalizeBroadcast(raw: any): ShopBroadcast | null {
       src?.campaign_source_kind,
       src?.campaignSourceKind
     ),
+    campaignCommercialMode: firstMeaningful(
+      src?.campaign_commercial_mode,
+      src?.campaignCommercialMode
+    ),
     sourceClanName: firstMeaningful(src?.source_clan_name, src?.sourceClanName),
     sourceClanId:
       positiveNumber(src?.source_clan_id || src?.sourceClanId || src?.clan_id || src?.clanId) ||
@@ -1416,6 +1435,12 @@ function normalizeBroadcast(raw: any): ShopBroadcast | null {
         src?.source_product_slot_number || src?.sourceProductSlotNumber
       ) || undefined,
     priorityMode: firstMeaningful(src?.priority_mode, src?.priorityMode),
+    viewerHidden:
+      typeof src?.viewer_hidden === "boolean"
+        ? src.viewer_hidden
+        : typeof src?.viewerHidden === "boolean"
+        ? src.viewerHidden
+        : false,
     rotationWeight:
       positiveNumber(src?.rotation_weight || src?.rotationWeight) || undefined,
     isCanonicalOpportunity: Boolean(
@@ -2343,6 +2368,14 @@ export default function ShopGalleryPage() {
   const [likedSpotlightCampaignIds, setLikedSpotlightCampaignIds] = useState<
     Record<string, boolean>
   >({});
+  const [hiddenSpotlightCampaignIds, setHiddenSpotlightCampaignIds] = useState<
+    Record<string, boolean>
+  >({});
+  const [spotlightReportOpen, setSpotlightReportOpen] = useState(false);
+  const [spotlightReportReason, setSpotlightReportReason] =
+    useState<SpotlightAdvertReportReason>("misleading");
+  const [spotlightReportDetails, setSpotlightReportDetails] = useState("");
+  const [spotlightModerationBusy, setSpotlightModerationBusy] = useState(false);
   const [savingSpotlightCampaignId, setSavingSpotlightCampaignId] = useState<
     number | null
   >(null);
@@ -4445,10 +4478,21 @@ export default function ShopGalleryPage() {
     ]
   );
 
+  const visibleCommunitySpotlights = useMemo(
+    () =>
+      communitySpotlights.filter((item) => {
+        const campaignId = positiveNumber(item?.opportunityCampaignId);
+        return !campaignId || !hiddenSpotlightCampaignIds[String(campaignId)];
+      }),
+    [communitySpotlights, hiddenSpotlightCampaignIds]
+  );
   const miniSpotlight = useMemo(() => {
-    if (communitySpotlights.length === 0) return null;
-    return communitySpotlights[miniSpotlightIndex % communitySpotlights.length] || communitySpotlights[0];
-  }, [communitySpotlights, miniSpotlightIndex]);
+    if (visibleCommunitySpotlights.length === 0) return null;
+    return (
+      visibleCommunitySpotlights[miniSpotlightIndex % visibleCommunitySpotlights.length] ||
+      visibleCommunitySpotlights[0]
+    );
+  }, [miniSpotlightIndex, visibleCommunitySpotlights]);
   const ownerInspectionSpotlightKey = spotlightBroadcastKey(
     normalizeBroadcast(ownerSpotlightInspection?.item)
   );
@@ -4582,6 +4626,7 @@ export default function ShopGalleryPage() {
         if (!alive) return;
         const savedIds: Record<string, boolean> = {};
         const likedIds: Record<string, boolean> = {};
+        const hiddenIds: Record<string, boolean> = {};
         for (const campaignId of Array.isArray(response?.saved_campaign_ids)
           ? response.saved_campaign_ids
           : []) {
@@ -4594,8 +4639,15 @@ export default function ShopGalleryPage() {
           const normalizedId = positiveNumber(campaignId);
           if (normalizedId) likedIds[String(normalizedId)] = true;
         }
+        for (const campaignId of Array.isArray(response?.hidden_campaign_ids)
+          ? response.hidden_campaign_ids
+          : []) {
+          const normalizedId = positiveNumber(campaignId);
+          if (normalizedId) hiddenIds[String(normalizedId)] = true;
+        }
         setSavedSpotlightCampaignIds(savedIds);
         setLikedSpotlightCampaignIds(likedIds);
+        setHiddenSpotlightCampaignIds(hiddenIds);
       })
       .catch(() => undefined);
 
@@ -4619,7 +4671,9 @@ export default function ShopGalleryPage() {
   }, [spotlightImmersiveOpen]);
   useEffect(() => {
     setSpotlightProductActionsOpen(true);
-  }, [spotlightSourceProductId, spotlightSourceShopId]);
+    setSpotlightReportOpen(false);
+    setSpotlightReportDetails("");
+  }, [spotlightCampaignId, spotlightSourceProductId, spotlightSourceShopId]);
 
   useEffect(() => {
     const token = getAccessToken();
@@ -4690,6 +4744,9 @@ export default function ShopGalleryPage() {
   );
   const spotlightIsGsnHouse =
     safeStr(miniSpotlight?.campaignSourceKind).toLowerCase() === "gsn_house";
+  const spotlightIsPaid =
+    safeStr(miniSpotlight?.priorityMode).toLowerCase() === "paid" &&
+    !spotlightIsGsnHouse;
   const spotlightSourceShopWhatsApp = normalizeWhatsAppRecipient(
     miniSpotlightView.sourceShopWhatsApp
   );
@@ -4918,13 +4975,16 @@ export default function ShopGalleryPage() {
   ]);
 
   const nextMiniSpotlight = useMemo(() => {
-    if (communitySpotlights.length <= 1) return null;
+    if (visibleCommunitySpotlights.length <= 1) return null;
     const activeIndex = Math.min(
       Math.max(miniSpotlightIndex, 0),
-      communitySpotlights.length - 1
+      visibleCommunitySpotlights.length - 1
     );
-    return communitySpotlights[(activeIndex + 1) % communitySpotlights.length] || null;
-  }, [communitySpotlights, miniSpotlightIndex]);
+    return (
+      visibleCommunitySpotlights[(activeIndex + 1) % visibleCommunitySpotlights.length] ||
+      null
+    );
+  }, [miniSpotlightIndex, visibleCommunitySpotlights]);
   const nextMiniSpotlightView = useMemo(
     () => spotlightItemView(nextMiniSpotlight),
     [nextMiniSpotlight]
@@ -7717,6 +7777,85 @@ export default function ShopGalleryPage() {
       } else {
         setLikingSpotlightCampaignId(null);
       }
+    }
+  }
+
+  async function hideCurrentSpotlightAdvert() {
+    if (!spotlightCampaignId || spotlightModerationBusy) return;
+    if (!getAccessToken()) {
+      setNotice({ tone: "error", text: "Sign in to hide this advert for yourself." });
+      return;
+    }
+    if (spotlightOwnershipPending || spotlightSelfActionsBlocked) {
+      setNotice({
+        tone: "error",
+        text: signedInOwnsSpotlightAdvert
+          ? "Advertisers cannot hide their own Spotlight advert."
+          : "GSN is still checking who owns this advert.",
+      });
+      return;
+    }
+    if (!spotlightIsPaid) {
+      setNotice({ tone: "error", text: "Hide is available for paid Spotlight adverts only." });
+      return;
+    }
+    setSpotlightModerationBusy(true);
+    try {
+      await hideSpotlightAdvert(spotlightCampaignId);
+      setHiddenSpotlightCampaignIds((current) => ({
+        ...current,
+        [String(spotlightCampaignId)]: true,
+      }));
+      setSpotlightProductActionsOpen(false);
+      setSpotlightReportOpen(false);
+      setNotice({ tone: "success", text: "This advert is hidden for you." });
+      setSpotlightRefreshRetryTick((current) => current + 1);
+    } catch {
+      setNotice({ tone: "error", text: "Could not hide this advert. Please try again." });
+    } finally {
+      setSpotlightModerationBusy(false);
+    }
+  }
+
+  async function submitSpotlightAdvertReport() {
+    if (!spotlightCampaignId || spotlightModerationBusy) return;
+    if (!getAccessToken()) {
+      setNotice({ tone: "error", text: "Sign in to report this advert." });
+      return;
+    }
+    if (spotlightOwnershipPending || spotlightSelfActionsBlocked) {
+      setNotice({
+        tone: "error",
+        text: signedInOwnsSpotlightAdvert
+          ? "Advertisers cannot report their own Spotlight advert."
+          : "GSN is still checking who owns this advert.",
+      });
+      return;
+    }
+    if (!spotlightIsPaid) {
+      setNotice({ tone: "error", text: "Report is available for paid Spotlight adverts only." });
+      return;
+    }
+    setSpotlightModerationBusy(true);
+    try {
+      const idempotencyKey = newSpotlightPresentationRequestId();
+      const result = await reportSpotlightAdvert(spotlightCampaignId, {
+        reason: spotlightReportReason,
+        details: spotlightReportDetails.trim() || undefined,
+        idempotency_key: idempotencyKey,
+      });
+      setSpotlightReportOpen(false);
+      setSpotlightReportDetails("");
+      setNotice({
+        tone: "success",
+        text: result?.idempotent_replay
+          ? "Your report is already with the moderation team."
+          : "Your report was sent to the moderation team.",
+      });
+    } catch {
+      setNotice({ tone: "error", text: "Could not send this report. Please try again." });
+    } finally {
+      setSpotlightModerationBusy(false);
     }
   }
 
@@ -10746,6 +10885,26 @@ export default function ShopGalleryPage() {
                     <strong style={{ fontSize: isCompact ? 10 : 12 }}>
                       Discover what&apos;s new and what&apos;s on offer.
                     </strong>
+                    {spotlightIsPaid ? (
+                      <span
+                        data-spotlight-sponsored-label="true"
+                        aria-label="Sponsored"
+                        style={{
+                          justifySelf: "start",
+                          padding: "2px 6px",
+                          borderRadius: 999,
+                          color: "#FFF7D6",
+                          background: "rgba(154, 104, 16, 0.82)",
+                          border: "1px solid rgba(255, 226, 125, 0.72)",
+                          fontSize: isCompact ? 9 : 10,
+                          fontWeight: 900,
+                          letterSpacing: 0.35,
+                          textTransform: "uppercase",
+                        }}
+                      >
+                        Sponsored
+                      </span>
+                    ) : null}
                     <span
                       style={{
                         overflow: "hidden",
@@ -11177,13 +11336,13 @@ export default function ShopGalleryPage() {
                         debugId="shop-gallery.spotlight-product.toggle"
                         aria-label={
                           spotlightProductActionsOpen
-                            ? "Close Spotlight actions"
-                            : "Open Spotlight actions"
+                            ? "Close more Spotlight actions"
+                            : "Open more Spotlight actions"
                         }
                         title={
                           spotlightProductActionsOpen
-                            ? "Close Spotlight actions"
-                            : "Open Spotlight actions"
+                            ? "Close more Spotlight actions"
+                            : "More Spotlight actions"
                         }
                         data-spotlight-product-action="toggle"
                         style={spotlightProductRailButtonStyle(
@@ -11346,6 +11505,103 @@ export default function ShopGalleryPage() {
                             >
                               <span aria-hidden="true">{"\u2316"}</span>
                             </SecondaryButton>
+                          ) : null}
+                          {spotlightIsPaid && !spotlightSelfActionsBlocked ? (
+                            <>
+                              <SecondaryButton
+                                onClick={() => void hideCurrentSpotlightAdvert()}
+                                disabled={spotlightModerationBusy}
+                                minWidth={0}
+                                stableHeight={isCompact ? 44 : 46}
+                                debugId="shop-gallery.spotlight.hide"
+                                aria-label="Hide this advert"
+                                title="Hide this advert"
+                                data-spotlight-moderation-action="hide"
+                                style={spotlightProductRailButtonStyle(
+                                  isCompact,
+                                  "linear-gradient(180deg, #FFFFFF 0%, #EEF4F8 100%)"
+                                )}
+                              >
+                                <span aria-hidden="true">{"\uD83D\uDE48"}</span>
+                              </SecondaryButton>
+                              <SecondaryButton
+                                onClick={() => {
+                                  setSpotlightReportOpen((open) => !open);
+                                  pauseSpotlightPresentationRotation();
+                                }}
+                                disabled={spotlightModerationBusy}
+                                minWidth={0}
+                                stableHeight={isCompact ? 44 : 46}
+                                debugId="shop-gallery.spotlight.report"
+                                aria-label="Report advert"
+                                title="Report advert"
+                                data-spotlight-moderation-action="report"
+                                style={spotlightProductRailButtonStyle(
+                                  isCompact,
+                                  "linear-gradient(180deg, #FFFFFF 0%, #FFF2E8 100%)"
+                                )}
+                              >
+                                <span aria-hidden="true">{"\u26A0"}</span>
+                              </SecondaryButton>
+                              {spotlightReportOpen ? (
+                                <div
+                                  data-spotlight-report-form="true"
+                                  role="group"
+                                  aria-label="Report advert"
+                                  style={{
+                                    width: isCompact ? 220 : 260,
+                                    marginTop: 4,
+                                    padding: 10,
+                                    display: "grid",
+                                    gap: 7,
+                                    borderRadius: 14,
+                                    color: "#10243A",
+                                    background: "#FFFFFF",
+                                    boxShadow: "0 12px 28px rgba(2,12,27,0.28)",
+                                  }}
+                                >
+                                  <strong style={{ fontSize: 12 }}>Report advert</strong>
+                                  <label style={{ display: "grid", gap: 4, fontSize: 11, fontWeight: 800 }}>
+                                    Reason
+                                    <select
+                                      value={spotlightReportReason}
+                                      onChange={(event) =>
+                                        setSpotlightReportReason(
+                                          event.target.value as SpotlightAdvertReportReason
+                                        )
+                                      }
+                                      aria-label="Report reason"
+                                      style={{ minHeight: 36, borderRadius: 9, border: "1px solid #C9D6E2", padding: "0 8px" }}
+                                    >
+                                      {SPOTLIGHT_REPORT_REASONS.map((reason) => (
+                                        <option key={reason.value} value={reason.value}>
+                                          {reason.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                  <textarea
+                                    value={spotlightReportDetails}
+                                    onChange={(event) => setSpotlightReportDetails(event.target.value)}
+                                    aria-label="Optional report details"
+                                    placeholder="Optional details"
+                                    maxLength={1200}
+                                    rows={3}
+                                    style={{ resize: "vertical", borderRadius: 9, border: "1px solid #C9D6E2", padding: 8, font: "inherit", fontSize: 11 }}
+                                  />
+                                  <SecondaryButton
+                                    onClick={() => void submitSpotlightAdvertReport()}
+                                    disabled={spotlightModerationBusy}
+                                    minWidth={0}
+                                    stableHeight={36}
+                                    debugId="shop-gallery.spotlight.report.submit"
+                                    style={{ minHeight: 36, borderRadius: 9, padding: "4px 8px", fontSize: 11 }}
+                                  >
+                                    {spotlightModerationBusy ? "Sending…" : "Send report"}
+                                  </SecondaryButton>
+                                </div>
+                              ) : null}
+                            </>
                           ) : null}
                           {spotlightProductPreferenceAvailable &&
                           firstMeaningful(miniSpotlight?.sourceProductTitle) ? (

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -208,6 +209,15 @@ def _case_payload(db: Session, row: SupportCase, *, include_thread: bool = False
             .order_by(SupportCaseAttachment.created_at.asc(), SupportCaseAttachment.id.asc())
             .all()
         )
+    context: dict[str, Any] = {}
+    raw_context = _safe_str(getattr(row, "context_json", None))
+    if raw_context:
+        try:
+            parsed_context = json.loads(raw_context)
+            if isinstance(parsed_context, dict):
+                context = parsed_context
+        except (TypeError, ValueError):
+            context = {}
     return {
         "id": int(row.id),
         "public_id": _safe_str(row.public_id),
@@ -227,6 +237,7 @@ def _case_payload(db: Session, row: SupportCase, *, include_thread: bool = False
         "status": _safe_str(row.status, "waiting_admin"),
         "priority": _safe_str(row.priority, "normal"),
         "source_path": _safe_str(row.source_path) or None,
+        "context": context,
         "last_message_preview": _safe_str(row.last_message_preview) or None,
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
@@ -343,6 +354,57 @@ def _add_message(
     return message
 
 
+def create_support_case_record(
+    db: Session,
+    *,
+    requester_user_id: int,
+    issue_type: str,
+    subject: str,
+    message: str,
+    clan_id: Optional[int] = None,
+    source_path: Optional[str] = None,
+    context: Optional[dict[str, Any]] = None,
+    idempotency_key: Optional[str] = None,
+) -> tuple[SupportCase, bool, int]:
+    clean_idempotency_key = _safe_str(idempotency_key) or None
+    if clean_idempotency_key:
+        existing = (
+            db.query(SupportCase)
+            .filter(SupportCase.idempotency_key == clean_idempotency_key)
+            .first()
+        )
+        if existing is not None:
+            return existing, True, 0
+
+    requester = db.get(User, int(requester_user_id))
+    row = SupportCase(
+        public_id=_case_public_id(),
+        requester_user_id=int(requester_user_id),
+        clan_id=int(clan_id) if clan_id is not None else None,
+        issue_type=_safe_str(issue_type, "other"),
+        subject=_safe_str(subject),
+        status="waiting_admin",
+        priority="normal",
+        source_path=_safe_str(source_path) or None,
+        context_json=(json.dumps(context, sort_keys=True) if context else None),
+        idempotency_key=clean_idempotency_key,
+        last_message_preview=_safe_str(message)[:220],
+    )
+    db.add(row)
+    db.flush()
+    row.requester = requester
+    _add_message(
+        db,
+        row=row,
+        author_user_id=int(requester_user_id),
+        author_role="user",
+        body=_safe_str(message),
+        status="waiting_admin",
+    )
+    notifications_created = _notify_admins(db, row)
+    return row, False, notifications_created
+
+
 def _uploads_root() -> Path:
     raw = str(os.getenv("GMFN_UPLOADS_DIR", "uploads") or "").strip()
     return Path(raw or "uploads").expanduser()
@@ -413,30 +475,15 @@ def create_support_case(
     if payload.clan_id is not None and db.get(Clan, int(payload.clan_id)) is None:
         raise HTTPException(status_code=404, detail="Community not found")
 
-    requester = db.get(User, int(current_user.id)) or current_user
-    row = SupportCase(
-        public_id=_case_public_id(),
+    row, _idempotent_replay, notifications_created = create_support_case_record(
+        db,
         requester_user_id=int(current_user.id),
-        clan_id=int(payload.clan_id) if payload.clan_id is not None else None,
         issue_type=payload.issue_type,
         subject=payload.subject,
-        status="waiting_admin",
-        priority="normal",
+        message=payload.message,
+        clan_id=payload.clan_id,
         source_path=payload.source_path,
-        last_message_preview=payload.message[:220],
     )
-    db.add(row)
-    db.flush()
-    row.requester = requester if isinstance(requester, User) else None
-    _add_message(
-        db,
-        row=row,
-        author_user_id=int(current_user.id),
-        author_role="user",
-        body=payload.message,
-        status="waiting_admin",
-    )
-    notifications_created = _notify_admins(db, row)
     db.commit()
     db.refresh(row)
     case_payload = _case_payload(db, row, include_thread=True)
@@ -635,7 +682,6 @@ async def upload_support_case_attachment(
         "support_case": _case_payload(db, row, include_thread=True),
         "case": _case_payload(db, row, include_thread=True),
     }
-
 
 
 

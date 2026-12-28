@@ -7404,6 +7404,38 @@ export async function unlikeSpotlightAdvert(campaignId: number): Promise<any> {
     { header_clan_id: null }
   );
 }
+
+export type SpotlightAdvertReportReason =
+  | "misleading"
+  | "spam"
+  | "unsafe"
+  | "not_relevant"
+  | "other";
+
+export async function hideSpotlightAdvert(campaignId: number): Promise<any> {
+  return httpJson(
+    `/marketplace/spotlight-adverts/${encodeURIComponent(String(campaignId))}/hide`,
+    "POST",
+    undefined,
+    { header_clan_id: null }
+  );
+}
+
+export async function reportSpotlightAdvert(
+  campaignId: number,
+  payload: {
+    reason: SpotlightAdvertReportReason;
+    details?: string;
+    idempotency_key: string;
+  }
+): Promise<any> {
+  return httpJson(
+    `/marketplace/spotlight-adverts/${encodeURIComponent(String(campaignId))}/report`,
+    "POST",
+    payload,
+    { header_clan_id: null }
+  );
+}
 export type ShopDiaryEvidenceClass =
   | "owner_update"
   | "system_recorded"
