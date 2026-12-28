@@ -61,7 +61,7 @@ import {
   communityDomainFeatureOffMessage,
 } from "../lib/communityDomainFeaturePolicy";
 import {
-  publicShopShareCardUrl,
+  publicShopShareStoryUrl,
   publicShopShareUrl,
   publicShopUpdateSocialPreviewUrl,
   publicShopUpdateUrl,
@@ -1662,7 +1662,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
     [shop]
   );
   const shopSharePosterUrl = useMemo(
-    () => publicShopShareCardUrl(gmfnIdValue),
+    () => publicShopShareStoryUrl(gmfnIdValue),
     [gmfnIdValue]
   );
   const prepareShopSharePoster = useCallback(

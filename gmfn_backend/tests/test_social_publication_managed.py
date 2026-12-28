@@ -155,6 +155,50 @@ def test_failed_delivery_can_retry_without_a_second_debit(monkeypatch):
         db.close()
 
 
+def test_accepted_post_retry_verifies_without_creating_a_duplicate(monkeypatch):
+    db = SessionLocal()
+    try:
+        publication = _seed_publication(
+            db,
+            user_id=91079,
+            funded_credits="2.00",
+            providers=("facebook",),
+        )
+        monkeypatch.setattr(social_publication_service, "require_payment_operations_enabled", lambda: None)
+        publish_calls = {"count": 0}
+        verify_calls = []
+
+        def publish(connection, current_publication):
+            publish_calls["count"] += 1
+            raise social_publication_service.SocialProviderError(
+                "confirmation timed out after provider acceptance",
+                retryable=True,
+                provider_request_id="trace-accepted",
+                provider_post_id="accepted-post-1",
+            )
+
+        def verify(connection, provider_post_id):
+            verify_calls.append(provider_post_id)
+            return {
+                "provider_post_id": provider_post_id,
+                "provider_permalink": "https://example.test/post/accepted-post-1",
+                "provider_request_id": None,
+            }
+
+        monkeypatch.setattr(social_publication_service, "_publish_one", publish)
+        monkeypatch.setattr(social_publication_service, "_verify_one", verify)
+
+        first = social_publication_service.execute_publication(db, publication)
+        assert first.status == "retryable"
+        retried = social_publication_service.execute_publication(db, publication)
+
+        assert retried.status == "confirmed"
+        assert publish_calls["count"] == 1
+        assert verify_calls == ["accepted-post-1"]
+    finally:
+        db.close()
+
+
 class _Query:
     def __init__(self, row):
         self.row = row

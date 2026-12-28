@@ -582,7 +582,7 @@ export default function SocialTagShareButton({
                 <div style={{ ...noteStyle, marginTop: 7 }}>
                   {nativeFileState.status === "ready"
                     ? nativeFileShare.statusLink
-                      ? "For WhatsApp Status: tap Share shop picture, choose WhatsApp and My status, then use Text/pencil to paste the copied Open Shop link before posting. A photo caption alone may not open."
+                      ? "For WhatsApp Status: share the picture, then paste the copied Open Shop link into the status text. The picture itself is not clickable."
                       : `Tap, choose WhatsApp, then choose who receives the ${nativeFileLabel}.`
                     : nativeFileState.status === "unsupported"
                       ? `This browser cannot attach the ${nativeFileLabel}. Use the WhatsApp link below.`

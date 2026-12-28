@@ -44,10 +44,18 @@ SOCIAL_PUBLICATION_WORKFLOW_KEY = "social_publication.daily"
 
 
 class SocialProviderError(RuntimeError):
-    def __init__(self, message: str, *, retryable: bool = False, provider_request_id: str | None = None):
+    def __init__(
+        self,
+        message: str,
+        *,
+        retryable: bool = False,
+        provider_request_id: str | None = None,
+        provider_post_id: str | None = None,
+    ):
         super().__init__(message)
         self.retryable = retryable
         self.provider_request_id = provider_request_id
+        self.provider_post_id = provider_post_id
 
 
 class SocialPublicationCreditError(RuntimeError):
@@ -352,6 +360,39 @@ def _provider_headers(provider: str, token: str) -> dict[str, str]:
     return headers
 
 
+def _verify_one(connection: SocialPublicationConnection, provider_post_id: str) -> dict[str, str | None]:
+    token = decrypt_secret(connection.access_token_encrypted)
+    provider = connection.provider
+    with httpx.Client() as client:
+        if provider == "facebook":
+            config = _provider_config(provider)
+            verify = _request(
+                client,
+                "GET",
+                f"https://graph.facebook.com/{config['version']}/{provider_post_id}",
+                provider=provider,
+                params={"fields": "id,permalink_url", "access_token": token},
+            ).json()
+            return {
+                "provider_post_id": provider_post_id,
+                "provider_permalink": verify.get("permalink_url"),
+                "provider_request_id": None,
+            }
+
+        _request(
+            client,
+            "GET",
+            f"https://api.linkedin.com/rest/posts/{provider_post_id}",
+            provider=provider,
+            headers=_provider_headers(provider, token),
+        )
+        return {
+            "provider_post_id": provider_post_id,
+            "provider_permalink": None,
+            "provider_request_id": provider_post_id,
+        }
+
+
 def _publish_one(connection: SocialPublicationConnection, publication: SocialPublication) -> dict[str, str | None]:
     token = decrypt_secret(connection.access_token_encrypted)
     provider = connection.provider
@@ -369,14 +410,17 @@ def _publish_one(connection: SocialPublicationConnection, publication: SocialPub
             provider_id = str(data.get("id") or "").strip()
             if not provider_id:
                 raise SocialProviderError("Facebook accepted no post identifier")
-            verify = _request(
-                client,
-                "GET",
-                f"https://graph.facebook.com/{config['version']}/{provider_id}",
-                provider=provider,
-                params={"fields": "id,permalink_url", "access_token": token},
-            ).json()
-            return {"provider_post_id": provider_id, "provider_permalink": verify.get("permalink_url"), "provider_request_id": response.headers.get("x-fb-trace-id")}
+            try:
+                verified = _verify_one(connection, provider_id)
+            except SocialProviderError as exc:
+                raise SocialProviderError(
+                    "Facebook accepted the post but confirmation is pending",
+                    retryable=exc.retryable,
+                    provider_request_id=response.headers.get("x-fb-trace-id") or exc.provider_request_id,
+                    provider_post_id=provider_id,
+                ) from exc
+            verified["provider_request_id"] = response.headers.get("x-fb-trace-id")
+            return verified
 
         post_body = {
             "author": f"urn:li:organization:{connection.destination_id}",
@@ -399,13 +443,15 @@ def _publish_one(connection: SocialPublicationConnection, publication: SocialPub
             provider_id = str(response.json().get("id") or "").strip()
         if not provider_id:
             raise SocialProviderError("LinkedIn accepted no post identifier")
-        _request(
-            client,
-            "GET",
-            f"https://api.linkedin.com/rest/posts/{provider_id}",
-            provider=provider,
-            headers=_provider_headers(provider, token),
-        )
+        try:
+            _verify_one(connection, provider_id)
+        except SocialProviderError as exc:
+            raise SocialProviderError(
+                "LinkedIn accepted the post but confirmation is pending",
+                retryable=exc.retryable,
+                provider_request_id=response.headers.get("x-restli-id") or exc.provider_request_id,
+                provider_post_id=provider_id,
+            ) from exc
         return {"provider_post_id": provider_id, "provider_permalink": None, "provider_request_id": response.headers.get("x-restli-id")}
 
 
@@ -514,7 +560,11 @@ def execute_publication(db: Session, publication: SocialPublication) -> SocialPu
         attempt.requested_at = _now()
         try:
             _refresh_if_needed(db, connection)
-            result = _publish_one(connection, publication)
+            result = (
+                _verify_one(connection, attempt.provider_post_id)
+                if attempt.provider_post_id
+                else _publish_one(connection, publication)
+            )
             attempt.provider_post_id = result["provider_post_id"]
             attempt.provider_permalink = result["provider_permalink"]
             attempt.provider_request_id = result["provider_request_id"]
@@ -525,6 +575,8 @@ def execute_publication(db: Session, publication: SocialPublication) -> SocialPu
             attempt.status = "retryable" if exc.retryable and attempt.attempt_count < MAX_RETRY_ATTEMPTS else "failed"
             attempt.last_error = str(exc)[:500]
             attempt.provider_request_id = exc.provider_request_id
+            if exc.provider_post_id:
+                attempt.provider_post_id = exc.provider_post_id
         attempt.updated_at = _now()
         db.commit()
     statuses = [attempt.status for attempt in attempts]

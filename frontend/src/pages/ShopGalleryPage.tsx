@@ -72,7 +72,7 @@ import {
   PUBLIC_SHOP_VAULT_ANCHOR,
   publicFrontendUrl,
   publicShopPath,
-  publicShopShareCardUrl,
+  publicShopShareStoryUrl,
   publicShopShareUrl,
   publicShopSocialPreviewUrl,
   publicShopUrl,
@@ -6475,7 +6475,7 @@ export default function ShopGalleryPage() {
     Boolean(shopDescriptionText) &&
     shopDescriptionText.toLowerCase() !== shopCategoryText.toLowerCase();
   const shopGmfnText = safeStr(effectiveShop?.gmfnId);
-  const publicShopSharePosterUrl = publicShopShareCardUrl(
+  const publicShopSharePosterUrl = publicShopShareStoryUrl(
     firstMeaningful(shopGmfnText, gmfnId)
   );
   const publicShopShareCaption = [

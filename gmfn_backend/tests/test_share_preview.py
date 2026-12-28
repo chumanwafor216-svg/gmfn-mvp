@@ -350,13 +350,13 @@ def test_share_shop_clean_open_preview_uses_single_action_and_default_attributio
     res = client.get("/share/shop/GMFN-U-SHARE/open?gsn_channel=whatsapp")
 
     assert res.status_code == 200
-    assert '<meta property="og:title" content="Open Shop" />' in res.text
-    assert '<meta property="og:description" content="Click to open shop." />' in res.text
+    assert '<meta property="og:title" content="Ada Trust Shop | Open Shop" />' in res.text
+    assert '<meta property="og:description" content="Open Ada Trust Shop on GSN to see current products and services." />' in res.text
     assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/open" in res.text
     assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/card.png?preview=open-shop-v4" in res.text
     assert "https://pilot.gsn.example/shop/GMFN-U-SHARE?gsn_share=share_shop&amp;gsn_channel=whatsapp&amp;utm_source=gsn_shop_gallery" in res.text
     assert "gsn_shop_gallery#shop-diaries" not in res.text
-    assert "Ada Trust Shop | Open Shop" not in res.text
+    assert "Ada Trust Shop | Open Shop" in res.text
 
 
 def test_share_shop_live_video_is_personalized_and_cached(
@@ -456,12 +456,34 @@ def test_share_shop_card_png_uses_scraper_friendly_image(client, monkeypatch):
     assert len(res.content) > 10_000
 
 
+def test_public_shop_card_prefers_uploaded_shop_artwork(client, monkeypatch, tmp_path):
+    monkeypatch.setenv("PUBLIC_FRONTEND_URL", "https://pilot.gsn.example")
+    upload_root = tmp_path / "marketplace" / "images"
+    upload_root.mkdir(parents=True)
+    Image.new("RGBA", (900, 700), (255, 0, 255, 255)).save(upload_root / "shop.png")
+    monkeypatch.setenv("GMFN_UPLOADS_DIR", str(tmp_path))
+    _seed_public_shop()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE marketplace_shops SET image_url = "
+                "'/uploads/marketplace/images/shop.png' WHERE id = 1"
+            )
+        )
+
+    response = client.get("/share/shop/GMFN-U-SHARE/card.png")
+
+    assert response.status_code == 200
+    with Image.open(BytesIO(response.content)) as card:
+        assert card.convert("RGB").getpixel((900, 250)) == (255, 0, 255)
+
+
 def test_share_shop_card_png_uses_approved_shopfront(client, monkeypatch):
     monkeypatch.setenv("PUBLIC_FRONTEND_URL", "https://pilot.gsn.example")
     _seed_public_shop()
     calls = []
 
-    def approved_shopfront(size):
+    def approved_shopfront(size, payload=None):
         calls.append(size)
         return Image.new("RGBA", size, (255, 0, 255, 255))
 
@@ -479,12 +501,12 @@ def test_share_shop_card_png_uses_approved_shopfront(client, monkeypatch):
         assert card.convert("RGB").getpixel((900, 250)) == (255, 0, 255)
 
 
-def test_root_share_shop_card_keeps_static_storefront_as_primary_image(client, monkeypatch):
+def test_root_share_shop_card_keeps_current_storefront_as_primary_image(client, monkeypatch):
     monkeypatch.setenv("PUBLIC_FRONTEND_URL", "https://pilot.gsn.example")
     _seed_public_shop()
     calls = []
 
-    def approved_shopfront(size):
+    def approved_shopfront(size, payload=None):
         calls.append(size)
         return Image.new("RGBA", size, (255, 0, 255, 255))
 
@@ -497,19 +519,42 @@ def test_root_share_shop_card_keeps_static_storefront_as_primary_image(client, m
     res = client.get("/share/shop/GMFN-U-SHARE/card.png")
 
     assert res.status_code == 200
-    assert calls == [(1200, 630)]
+    assert calls == [(388, 474)]
     with Image.open(BytesIO(res.content)) as card:
         assert card.size == (1200, 630)
-        assert card.convert("RGB").getpixel((180, 250)) == (255, 0, 255)
-        assert card.convert("RGB").getpixel((600, 250)) == (255, 0, 255)
-        assert card.convert("RGB").getpixel((1020, 250)) == (255, 0, 255)
+        assert card.convert("RGB").getpixel((900, 250)) == (255, 0, 255)
+        assert card.convert("RGB").getpixel((1000, 300)) == (255, 0, 255)
 
 
-def test_approved_shopfront_poster_is_packaged_with_backend():
-    assert share_preview_route.APPROVED_SHOPFRONT_POSTER_PATH.is_file()
-    with Image.open(share_preview_route.APPROVED_SHOPFRONT_POSTER_PATH) as poster:
-        assert poster.width >= 400
-        assert poster.height >= 400
+def test_current_shopfront_artwork_is_packaged_with_frontend():
+    assert share_preview_route.CURRENT_SHOPFRONT_DEFAULT_ARTWORK_PATH.is_file()
+    with Image.open(share_preview_route.CURRENT_SHOPFRONT_DEFAULT_ARTWORK_PATH) as artwork:
+        assert artwork.width >= 400
+        assert artwork.height >= 400
+
+
+def test_public_shop_story_png_is_framed_and_uses_the_current_artwork(client):
+    _seed_public_shop()
+
+    response = client.get("/share/shop/GMFN-U-SHARE/story.png")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("image/png")
+    with Image.open(BytesIO(response.content)) as story:
+        assert story.size == (1080, 1920)
+
+
+def test_public_shop_preview_uses_merchant_name_and_crawler_route(client, monkeypatch):
+    monkeypatch.setenv("PUBLIC_API_URL", "https://api.gsn.example")
+    _seed_public_shop()
+
+    response = client.get("/share/shop/GMFN-U-SHARE/open")
+
+    assert response.status_code == 200
+    assert '<meta property="og:title" content="Ada Trust Shop | Open Shop" />' in response.text
+    assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/open" in response.text
+    assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/card.png?preview=open-shop-v4" in response.text
+    assert "Open Ada Trust Shop on GSN" in response.text
 
 
 def test_share_shop_card_svg_remains_as_fallback(client, monkeypatch):

@@ -47,10 +47,21 @@ PUBLIC_VISIBILITY_MODES = ("community_visible", "public", "community")
 PUBLIC_SHOP_PREVIEW_VERSION = "open-shop-v4"
 CARD_WIDTH = 1200
 CARD_HEIGHT = 630
-APPROVED_SHOPFRONT_POSTER_PATH = (
+STORY_WIDTH = 1080
+STORY_HEIGHT = 1920
+CURRENT_SHOPFRONT_DEFAULT_ARTWORK = "/branding/gsn-shopfront-default-v2.png"
+BLESSED_SATCH_BILLBOARD_ARTWORK = "/branding/gsn-blessed-satch-marketplace-billboard.webp"
+BLESSED_SATCH_VERIFIED_SHOP_ID = 4
+BLESSED_SATCH_VERIFIED_GMFN_ID = "GMFN-U-63655DE6"
+CURRENT_SHOPFRONT_DEFAULT_ARTWORK_PATH = (
     Path(__file__).resolve().parents[2]
     / "assets"
-    / "gsn-shop-entrance-approved-poster.jpg"
+    / "gsn-shopfront-default-v2.png"
+)
+BLESSED_SATCH_BILLBOARD_ARTWORK_PATH = (
+    Path(__file__).resolve().parents[2]
+    / "assets"
+    / "gsn-blessed-satch-marketplace-billboard.webp"
 )
 APPROVED_SHOPFRONT_VIDEO_PATH = (
     Path(__file__).resolve().parents[2]
@@ -866,12 +877,20 @@ def _preview_payload(
         _safe_str(getattr(visual_product, "image_url", None))
         or _safe_str(getattr(shop, "image_url", None))
     )
+    shopfront_artwork_url = _safe_str(getattr(shop, "image_url", None))
+    is_verified_blessed_satch = bool(
+        shop is not None
+        and int(getattr(shop, "id", 0) or 0) == BLESSED_SATCH_VERIFIED_SHOP_ID
+        and owner_id.upper() == BLESSED_SATCH_VERIFIED_GMFN_ID
+    )
+    if not shopfront_artwork_url and is_verified_blessed_satch:
+        shopfront_artwork_url = BLESSED_SATCH_BILLBOARD_ARTWORK
 
-    title = f"{product_line} | {shop_name} | Open Shop" if product is not None else "Open Shop"
+    title = f"{product_line} | {shop_name} | Open Shop" if product is not None else f"{shop_name} | Open Shop"
     description = (
         "Tap Open Shop to view this item and current shop details."
         if product is not None
-        else "Click to open shop."
+        else f"Open {shop_name} on GSN to see current products and services."
     )
 
     return {
@@ -884,6 +903,8 @@ def _preview_payload(
         "description": description,
         "price": _money_text(product),
         "hero_image_url": hero_image_url,
+        "shopfront_artwork_url": shopfront_artwork_url,
+        "verified_blessed_satch": "1" if is_verified_blessed_satch else "0",
     }
 
 
@@ -1162,8 +1183,34 @@ def _local_marketplace_image_path(value: Any) -> Optional[Path]:
     return candidate if candidate.is_file() else None
 
 
+def _local_branding_image_path(value: Any) -> Optional[Path]:
+    path = urlsplit(_safe_str(value)).path.replace("\\", "/")
+    prefix = "/branding/"
+    relative = path[len(prefix) :].lstrip("/") if path.startswith(prefix) else ""
+    parts = Path(relative).parts
+    if not relative or len(parts) != 1 or parts[0] in {"", ".", ".."}:
+        return None
+
+    candidate = (
+        Path(__file__).resolve().parents[2]
+        / "assets"
+        / parts[0]
+    ).resolve()
+    try:
+        candidate.relative_to(
+            (Path(__file__).resolve().parents[2] / "assets").resolve()
+        )
+    except ValueError:
+        return None
+    return candidate if candidate.is_file() else None
+
+
+def _share_card_source_path(value: Any) -> Optional[Path]:
+    return _local_marketplace_image_path(value) or _local_branding_image_path(value)
+
+
 def _share_card_hero(value: Any, size: tuple[int, int]) -> Optional[Image.Image]:
-    source_path = _local_marketplace_image_path(value)
+    source_path = _share_card_source_path(value)
     if source_path is None:
         return None
 
@@ -1218,19 +1265,69 @@ def _identity_profile_hero(value: Any, size: tuple[int, int]) -> Optional[Image.
         return None
 
 
-def _approved_shopfront_share_hero(size: tuple[int, int]) -> Optional[Image.Image]:
+def _approved_shopfront_share_hero(
+    size: tuple[int, int],
+    payload: Optional[dict[str, str]] = None,
+) -> Optional[Image.Image]:
+    source_path = _share_card_source_path((payload or {}).get("shopfront_artwork_url"))
+    if source_path is None and (payload or {}).get("verified_blessed_satch") == "1":
+        source_path = BLESSED_SATCH_BILLBOARD_ARTWORK_PATH
+    if source_path is None:
+        source_path = CURRENT_SHOPFRONT_DEFAULT_ARTWORK_PATH
+    if not source_path.is_file():
+        return None
     try:
-        with Image.open(APPROVED_SHOPFRONT_POSTER_PATH) as source:
+        with Image.open(source_path) as source:
             prepared = ImageOps.exif_transpose(source).convert("RGB")
-            fitted = ImageOps.fit(
-                prepared,
-                size,
-                method=Image.Resampling.LANCZOS,
-                centering=(0.5, 0.5),
-            )
+            if (payload or {}).get("verified_blessed_satch") == "1":
+                fitted = ImageOps.contain(prepared, size, method=Image.Resampling.LANCZOS)
+                contained = Image.new("RGB", size, "#061827")
+                contained.paste(
+                    fitted,
+                    ((size[0] - fitted.width) // 2, (size[1] - fitted.height) // 2),
+                )
+                fitted = contained
+            else:
+                fitted = ImageOps.fit(
+                    prepared,
+                    size,
+                    method=Image.Resampling.LANCZOS,
+                    centering=(0.5, 0.5),
+                )
             return ImageEnhance.Sharpness(fitted).enhance(1.18).convert("RGBA")
     except Exception:
         return None
+
+
+def _fitted_png_text_lines(
+    text: str,
+    *,
+    draw: ImageDraw.ImageDraw,
+    max_width: int,
+    max_lines: int,
+    initial_size: int,
+    minimum_size: int,
+    bold: bool = True,
+) -> tuple[ImageFont.ImageFont, list[str]]:
+    for size in range(initial_size, minimum_size - 1, -2):
+        font = _font(size, bold=bold)
+        lines = _png_text_lines(
+            text,
+            draw=draw,
+            font=font,
+            max_width=max_width,
+            max_lines=max_lines,
+        )
+        if not any(line.endswith("...") for line in lines):
+            return font, lines
+    font = _font(minimum_size, bold=bold)
+    return font, _png_text_lines(
+        text,
+        draw=draw,
+        font=font,
+        max_width=max_width,
+        max_lines=max_lines,
+    )
 
 
 def _draw_people_market_fallback(size: tuple[int, int]) -> Image.Image:
@@ -1335,7 +1432,7 @@ def _draw_share_card_png(
     photo_box = (724, 78, 1112, 552)
     photo_size = (photo_box[2] - photo_box[0], photo_box[3] - photo_box[1])
     hero = (
-        _approved_shopfront_share_hero(photo_size)
+        _approved_shopfront_share_hero(photo_size, payload)
         if use_approved_shopfront
         else _share_card_hero(payload.get("hero_image_url"), photo_size)
     )
@@ -1390,12 +1487,13 @@ def _draw_share_card_png(
         gap=8,
     )
 
-    market_lines = _png_text_lines(
+    font_market, market_lines = _fitted_png_text_lines(
         payload["shop_name"],
         draw=draw,
-        font=font_market,
         max_width=586,
         max_lines=2,
+        initial_size=34,
+        minimum_size=20,
     )
     after_market = _draw_lines(
         draw,
@@ -1424,24 +1522,25 @@ def _draw_share_card_png(
         gap=3,
     )
 
-    owner_label = _safe_str(payload.get("owner_name"), "GSN member")
-    owner_lines = _png_text_lines(
-        owner_label,
-        draw=draw,
-        font=font_owner,
-        max_width=318,
-        max_lines=1,
-    )
-    draw.rounded_rectangle((752, 462, 1084, 528), radius=22, fill=(6, 24, 39, 218))
-    _draw_lines(
-        draw,
-        owner_lines,
-        x=774,
-        y=482,
-        font=font_owner,
-        fill="#FFFFFF",
-        gap=0,
-    )
+    if payload.get("suppress_owner_label") != "1":
+        owner_label = _safe_str(payload.get("owner_name"), "GSN member")
+        owner_lines = _png_text_lines(
+            owner_label,
+            draw=draw,
+            font=font_owner,
+            max_width=318,
+            max_lines=1,
+        )
+        draw.rounded_rectangle((752, 462, 1084, 528), radius=22, fill=(6, 24, 39, 218))
+        _draw_lines(
+            draw,
+            owner_lines,
+            x=774,
+            y=482,
+            font=font_owner,
+            fill="#FFFFFF",
+            gap=0,
+        )
 
     price = _safe_str(payload.get("price"))
     if price:
@@ -1485,79 +1584,65 @@ def _draw_share_card_png(
     return out.getvalue()
 
 def _draw_public_shop_share_card_png(payload: dict[str, str]) -> bytes:
-    poster_size = (CARD_WIDTH, CARD_HEIGHT)
-    poster = _approved_shopfront_share_hero(poster_size)
-    if poster is None:
-        poster = _draw_people_market_fallback(poster_size)
-
-    background = poster.convert("RGBA")
-    draw = ImageDraw.Draw(background, "RGBA")
-    draw.rounded_rectangle(
-        (18, 18, 150, 70),
-        radius=26,
-        fill=(247, 250, 255, 238),
-    )
-    draw.text(
-        (52, 33),
-        "GSN",
-        font=_font(25, bold=True),
-        fill="#B78321",
+    card_payload = dict(payload)
+    card_payload["product_line"] = "Open this shop on GSN"
+    card_payload["trust_line"] = "Current shop, products and services"
+    card_payload["suppress_owner_label"] = "1"
+    if card_payload.get("verified_blessed_satch") == "1":
+        card_payload["shop_name"] = "GSN shop"
+    return _draw_share_card_png(
+        card_payload,
+        target_url=card_payload.get("target_url", ""),
+        block=None,
+        eyebrow="PUBLIC SHOP",
+        block_label_override="Current shop",
+        cta_label="OPEN SHOP",
+        use_approved_shopfront=True,
     )
 
-    overlay_box = (
-        28,
-        456,
-        CARD_WIDTH - 28,
-        CARD_HEIGHT - 18,
-    )
-    draw.rounded_rectangle(
-        overlay_box,
-        radius=30,
-        fill=(4, 21, 38, 112),
-        outline=(214, 170, 69, 186),
-        width=3,
-    )
-    shop_name_font = _font(39, bold=True)
-    shop_name_lines = _png_text_lines(
-        payload["shop_name"],
+
+def _draw_public_shop_share_story_png(payload: dict[str, str]) -> bytes:
+    image = Image.new("RGBA", (STORY_WIDTH, STORY_HEIGHT), "#061827")
+    draw = ImageDraw.Draw(image, "RGBA")
+    draw.rounded_rectangle((52, 54, 300, 136), radius=40, fill="#F7FAFF")
+    draw.text((112, 78), "GSN", font=_font(36, bold=True), fill="#B78321")
+    draw.text((72, 182), "PUBLIC SHOP", font=_font(28, bold=True), fill="#F2CF77")
+
+    hero_box = (52, 254, STORY_WIDTH - 52, 1350)
+    hero_size = (hero_box[2] - hero_box[0], hero_box[3] - hero_box[1])
+    hero = _approved_shopfront_share_hero(hero_size, payload) or _draw_people_market_fallback(hero_size)
+    hero_mask = Image.new("L", hero_size, 0)
+    ImageDraw.Draw(hero_mask).rounded_rectangle((0, 0, hero_size[0], hero_size[1]), radius=42, fill=255)
+    image.paste(hero, hero_box[:2], hero_mask)
+    draw.rounded_rectangle(hero_box, radius=42, outline="#F2C766", width=5)
+
+    panel = (52, 1412, STORY_WIDTH - 52, 1838)
+    draw.rounded_rectangle(panel, radius=42, fill=(4, 21, 38, 238), outline="#D6AA45", width=3)
+    display_name = payload.get("shop_name", "GSN shop")
+    if payload.get("verified_blessed_satch") == "1":
+        display_name = "GSN shop"
+    name_font, name_lines = _fitted_png_text_lines(
+        display_name,
         draw=draw,
-        font=shop_name_font,
-        max_width=overlay_box[2] - overlay_box[0] - 48,
-        max_lines=2,
+        max_width=panel[2] - panel[0] - 56,
+        max_lines=3,
+        initial_size=62,
+        minimum_size=30,
     )
-    after_shop_name = _draw_lines(
+    after_name = _draw_lines(
         draw,
-        shop_name_lines,
-        x=overlay_box[0] + 24,
-        y=overlay_box[1] + 22,
-        font=shop_name_font,
+        name_lines,
+        x=80,
+        y=1468,
+        font=name_font,
         fill="#FFFFFF",
-        gap=2,
+        gap=4,
     )
-    category_label = "General merchandise"
-    category_font = _font(19, bold=True)
-    if after_shop_name <= overlay_box[3] - 54:
-        category_width = int(_text_width(draw, category_label, category_font)) + 38
-        category_top = after_shop_name + 8
-        draw.rounded_rectangle(
-            (
-                overlay_box[0] + 24,
-                category_top,
-                overlay_box[0] + 24 + category_width,
-                category_top + 38,
-            ),
-            radius=19,
-            fill=(242, 199, 102, 224),
-        )
-        draw.text(
-            (overlay_box[0] + 43, category_top + 9),
-            category_label,
-            font=category_font,
-            fill="#07172C",
-        )
+    draw.text((80, min(after_name + 22, 1690)), "Open the current shop on GSN", font=_font(28, bold=True), fill="#F2CF77")
+    draw.text((80, 1776), "Products, services and shop updates", font=_font(24, bold=True), fill="#D8E7F5")
 
     out = BytesIO()
-    background.convert("RGB").save(out, format="PNG", optimize=True)
+    image.convert("RGB").save(out, format="PNG", optimize=True)
     return out.getvalue()
 
 
@@ -2388,8 +2473,12 @@ def public_shop_share_card_png(
         png = _draw_public_shop_share_card_png(payload)
     else:
         target_url = _shop_frontend_url(payload["gmfn_id"], product_id=product_id, block=block)
+        card_payload = dict(payload)
+        if card_payload.get("verified_blessed_satch") == "1":
+            card_payload["shop_name"] = "GSN shop"
+        card_payload["suppress_owner_label"] = "1"
         png = _draw_share_card_png(
-            payload,
+            card_payload,
             target_url=target_url,
             block=block,
             cta_label="OPEN SHOP",
@@ -2397,6 +2486,19 @@ def public_shop_share_card_png(
         )
     return Response(
         content=png,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
+@router.get("/shop/{gmfn_id}/story.png")
+def public_shop_share_story_png(
+    gmfn_id: str,
+    db: Session = Depends(get_db),
+) -> Response:
+    payload = _preview_payload(db, gmfn_id=gmfn_id, product_id=None)
+    return Response(
+        content=_draw_public_shop_share_story_png(payload),
         media_type="image/png",
         headers={"Cache-Control": "public, max-age=300"},
     )

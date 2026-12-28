@@ -8,11 +8,11 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distRoot = path.join(__dirname, "dist");
 const indexPath = path.join(distRoot, "index.html");
-const approvedShopfrontPosterPath = path.join(
+const currentShopfrontArtworkPath = path.join(
   __dirname,
   "public",
   "branding",
-  "gsn-shop-entrance-approved-poster.jpg"
+  "gsn-shopfront-default-v2.png"
 );
 const publicFrontendOrigin = firstOrigin(
   [
@@ -358,9 +358,9 @@ async function serveJoinShareCardProxy(res, code, searchParams) {
     );
     return;
   } catch {
-    if (existsSync(approvedShopfrontPosterPath)) {
-      createReadStream(approvedShopfrontPosterPath).pipe(
-        writeHead(res, 200, "image/jpeg", {
+    if (existsSync(currentShopfrontArtworkPath)) {
+      createReadStream(currentShopfrontArtworkPath).pipe(
+        writeHead(res, 200, "image/png", {
           "Cache-Control": "public, max-age=300",
         })
       );
@@ -390,7 +390,7 @@ async function serveShareCardProxy(res, gmfnId, searchParams) {
       "Cache-Control": "public, max-age=300",
     });
   } catch {
-    const fallback = path.join(distRoot, "gsn-share-poster.png");
+    const fallback = path.join(distRoot, "branding", "gsn-shopfront-default-v2.png");
     if (existsSync(fallback)) {
       createReadStream(fallback).pipe(writeHead(res, 200, "image/png"));
       return;
@@ -480,9 +480,9 @@ createServer(async (req, res) => {
     }
 
     if (url.pathname === "/gsn-marketplace-welcome.jpg") {
-      if (existsSync(approvedShopfrontPosterPath)) {
-        createReadStream(approvedShopfrontPosterPath).pipe(
-          writeHead(res, 200, "image/jpeg", {
+      if (existsSync(currentShopfrontArtworkPath)) {
+        createReadStream(currentShopfrontArtworkPath).pipe(
+          writeHead(res, 200, "image/png", {
             "Cache-Control": "public, max-age=86400",
           })
         );

@@ -457,6 +457,18 @@ export function publicShopShareCardUrl(gmfnId: string): string {
   return path ? publicApiUrl(path) : "";
 }
 
+export function publicShopShareStoryPath(gmfnId: string): string {
+  const ownerId = cleanText(gmfnId);
+  return ownerId
+    ? `/share/shop/${encodeURIComponent(ownerId)}/story.png`
+    : "";
+}
+
+export function publicShopShareStoryUrl(gmfnId: string): string {
+  const path = publicShopShareStoryPath(gmfnId);
+  return path ? publicApiUrl(path) : "";
+}
+
 export function publicShopLiveShareVideoPath(gmfnId: string): string {
   const ownerId = cleanText(gmfnId);
   return ownerId
