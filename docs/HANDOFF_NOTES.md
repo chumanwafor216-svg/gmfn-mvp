@@ -11892,3 +11892,9 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - `PublicShopPhotoHero` now always uses `UniversalShopSignboard`; the bespoke Blessed Satch/public-uploaded artwork branch is no longer rendered. Merchant names, GSN IDs, Connect actions and route permissions remain dynamic.
 - The Shop Assets preview copy now tells owners that the supporting picture is saved separately while the public billboard uses the universal template.
 - Updated the universal billboard audit and visual smoke contract to require the universal template marker. Focused selector/audit tests and the frontend production build pass (`411` modules transformed). No push, deployment, production, payment, tariff or commercial activation occurred.
+
+## 2026-12-28 - Blessed Satch reference restored on universal billboard (candidate-only)
+
+- The deployed dynamic identity plate was rejected because its translucent overlay exposed the baked Blessed Satch title behind another merchant name. The approved reference is now treated literally: one Blessed Satch artwork layer supplies the GSN globe, title and neon shopping bag, with no second merchant-name overlay.
+- Existing GSN ID, Connect, owner-menu and route permission controls remain in the surrounding Public Shop hero. Existing uploaded media records and selector compatibility remain stored, but the universal billboard does not display uploaded merchant artwork.
+- Updated `frontend/tools/audit-universal-shop-hero.mjs` so it verifies the single artwork layer instead of requiring a contradictory dynamic title/icon overlay. Focused validation is pending; this correction has not been committed, pushed or deployed.

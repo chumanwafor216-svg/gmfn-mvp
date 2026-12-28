@@ -1595,19 +1595,17 @@ async function run() {
           throw new Error(`${item.name} restored the redundant Open Shop panel.`);
         }
         if (
-          !metrics.brightShopfrontNamePresent ||
-          metrics.brightShopfrontNameText !== (item.shopName || shop.name) ||
-          metrics.brightShopfrontNameWhiteSpace !== "normal" ||
-          !["anywhere", "break-word"].includes(metrics.brightShopfrontNameOverflowWrap) ||
+          !metrics.universalShopSignboardPresent ||
+          metrics.universalShopSignboardArtwork !== "universal-template" ||
+          metrics.universalShopSignboardName !== null ||
           metrics.shopIdentityOverlayHeight !== null
         ) {
           throw new Error(
-            `${item.name} did not keep the shop identity in the approved storefront nameplate: ` +
+            `${item.name} did not keep the single Blessed Satch universal billboard: ` +
               JSON.stringify({
-                namePresent: metrics.brightShopfrontNamePresent,
-                nameText: metrics.brightShopfrontNameText,
-                whiteSpace: metrics.brightShopfrontNameWhiteSpace,
-                overflowWrap: metrics.brightShopfrontNameOverflowWrap,
+                signboardPresent: metrics.universalShopSignboardPresent,
+                artwork: metrics.universalShopSignboardArtwork,
+                dynamicName: metrics.universalShopSignboardName,
                 retiredCaptionHeight: metrics.shopIdentityOverlayHeight,
               })
           );

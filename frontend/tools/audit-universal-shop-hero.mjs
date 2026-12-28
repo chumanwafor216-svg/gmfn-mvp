@@ -66,7 +66,7 @@ if (shopImageIndex < 0 || fallbackIndex < shopImageIndex || !source.selector.inc
   findings.push({
     file: files.selector,
     message:
-      "Public shops must use the saved owner shop image when it is available, then fall back to the shared bright storefront.",
+      "The existing shop-media selector must remain available for compatibility with saved owner media records.",
   });
 }
 
@@ -84,9 +84,9 @@ requireText("component", 'data-universal-shop-hero="true"', "The shared hero com
 requireText("component", "onError={() => onImageError?.(source.imageUrl)}", "Hero image failures must trigger fallback selection.");
 requireText("component", 'name="shop-storefront"', "Neutral GSN storefront fallback is missing.");
 requireText("signboard", 'data-universal-shop-signboard="true"', "The universal signboard renderer is missing.");
-requireText("signboard", 'data-shop-signboard-name="true"', "The universal signboard must render the current merchant name.");
-requireText("signboard", 'name="public-globe"', "The universal signboard must use the realistic GSN globe artwork.");
-requireText("signboard", "<BrightShopfrontBagMark", "The universal signboard must use the approved neon shopping-bag artwork.");
+requireText("signboard", "GSN_UNIVERSAL_SIGNBOARD_ARTWORK", "The universal signboard must use the approved Blessed Satch artwork.");
+requireText("signboard", "src={GSN_UNIVERSAL_SIGNBOARD_ARTWORK}", "The universal signboard must render one approved artwork layer.");
+forbidText("signboard", "data-shop-signboard-name", "The universal signboard must not add a second dynamic title over the baked artwork.");
 requireText("bright", 'data-bright-shopfront="true"', "The bright ordinary-shop storefront is missing.");
 requireText("bright", 'data-bright-shopfront-name="true"', "The ordinary-shop storefront must render the current merchant name in its signboard.");
 requireText("bright", "GSN_SHOPFRONT_DEFAULT_ARTWORK", "The ordinary-shop storefront must reuse the approved realistic entrance asset.");
@@ -164,5 +164,5 @@ if (findings.length) {
 
 console.log("Universal Shop Hero audit passed.");
 console.log("Public hero presentation: the Blessed Satch artwork is the enforced universal signboard template for every merchant.");
-console.log("Presentation: the universal artwork has one dynamic merchant name in its neon signboard; GSN ID and Connect remain in the footer.");
+console.log("Presentation: the universal artwork supplies the single GSN/Blessed Satch sign; GSN ID and Connect remain in the footer.");
 console.log("Profile portrait: explicit consent -> ordinary preview -> existing marketplace media engine.");
