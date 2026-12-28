@@ -86,7 +86,7 @@ requireText("component", 'name="shop-storefront"', "Neutral GSN storefront fallb
 requireText("signboard", 'data-universal-shop-signboard="true"', "The universal signboard renderer is missing.");
 requireText("signboard", 'data-shop-signboard-name="true"', "The universal signboard must render the current merchant name.");
 requireText("signboard", 'name="public-globe"', "The universal signboard must use the realistic GSN globe artwork.");
-requireText("signboard", 'name="shopping-cart"', "The universal signboard must use the realistic shopping artwork.");
+requireText("signboard", "<BrightShopfrontBagMark", "The universal signboard must use the approved neon shopping-bag artwork.");
 requireText("bright", 'data-bright-shopfront="true"', "The bright ordinary-shop storefront is missing.");
 requireText("bright", 'data-bright-shopfront-name="true"', "The ordinary-shop storefront must render the current merchant name in its signboard.");
 requireText("bright", "GSN_SHOPFRONT_DEFAULT_ARTWORK", "The ordinary-shop storefront must reuse the approved realistic entrance asset.");

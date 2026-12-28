@@ -1,6 +1,9 @@
 import React from "react";
 import { GsnRealisticIcon } from "../GsnRealisticIcon";
-import { GSN_SHOPFRONT_DEFAULT_ARTWORK } from "./BrightShopfrontHero";
+import {
+  BrightShopfrontBagMark,
+  GSN_SHOPFRONT_DEFAULT_ARTWORK,
+} from "./BrightShopfrontHero";
 
 type UniversalShopSignboardProps = {
   shopName: string;
@@ -169,12 +172,14 @@ export default function UniversalShopSignboard({
             justifySelf: "end",
           }}
         >
-          <GsnRealisticIcon
-            name="shopping-cart"
-            size={commerceIconSize}
-            decorative
-            loading="eager"
-            style={{ background: "transparent", border: 0, boxShadow: "none" }}
+          <BrightShopfrontBagMark
+            className="universal-shop-signboard-bag-mark"
+            style={{
+              width: commerceIconSize,
+              height: commerceIconSize,
+              display: "block",
+              overflow: "visible",
+            }}
           />
         </span>
       </div>

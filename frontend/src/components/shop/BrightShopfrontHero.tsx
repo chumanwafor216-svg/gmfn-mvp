@@ -3,6 +3,40 @@ import React from "react";
 export const GSN_SHOPFRONT_DEFAULT_ARTWORK =
   "/branding/gsn-shopfront-default-v2.png";
 
+export function BrightShopfrontBagMark({
+  className = "bright-shopfront-brand-mark bright-shopfront-brand-mark--bag",
+  style,
+}: {
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <svg
+      className={className}
+      style={style}
+      viewBox="0 0 100 100"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <defs>
+        <filter id="bright-shopfront-bag-glow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="2.6" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+      <g fill="none" stroke="#ff42d2" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" filter="url(#bright-shopfront-bag-glow)">
+        <path d="M24 34h52l-5 53H29z" />
+        <path d="M36 34c0-18 28-18 28 0" stroke="#ffd44e" />
+        <path d="M34 52h32M36 65h28M42 45l2 28M58 45l-2 28" />
+      </g>
+      <circle cx="50" cy="80" r="3.5" fill="#ffd44e" filter="url(#bright-shopfront-bag-glow)" />
+    </svg>
+  );
+}
+
 function BrightShopfrontBrandMarks() {
   return (
     <>
@@ -36,28 +70,7 @@ function BrightShopfrontBrandMarks() {
         </text>
         <path d="M16 66c15-8 31-8 46 0" fill="none" stroke="#ffd85b" strokeWidth="3" />
       </svg>
-      <svg
-        className="bright-shopfront-brand-mark bright-shopfront-brand-mark--bag"
-        viewBox="0 0 100 100"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <defs>
-          <filter id="bright-shopfront-bag-glow" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="2.6" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-        <g fill="none" stroke="#ff42d2" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" filter="url(#bright-shopfront-bag-glow)">
-          <path d="M24 34h52l-5 53H29z" />
-          <path d="M36 34c0-18 28-18 28 0" stroke="#ffd44e" />
-          <path d="M34 52h32M36 65h28M42 45l2 28M58 45l-2 28" />
-        </g>
-        <circle cx="50" cy="80" r="3.5" fill="#ffd44e" filter="url(#bright-shopfront-bag-glow)" />
-      </svg>
+      <BrightShopfrontBagMark />
     </>
   );
 }

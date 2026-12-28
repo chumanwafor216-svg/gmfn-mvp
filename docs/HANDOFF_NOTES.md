@@ -11863,3 +11863,9 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Corrected the shared `UniversalShopSignboard` hierarchy only: the realistic GSN globe/wordmark is the left column, the dynamic merchant name is centered, and the existing realistic commerce cart mark is the right column. Uploaded artwork precedence and identity binding remain unchanged.
 - Focused Chromium evidence on the integrated dist: `frontend/screenshots/layout-corrections-20261228/arinze-signboard-390.png` and `frontend/screenshots/layout-corrections-20261228/portrait-spotlight-stage-390.png`. Arinze rendered with the name centered between two rendered icons; the portrait clip was `360x640`, the stage was `373.98x664.88`, and the video occupied `373.98x664.86` with `object-fit: contain`.
 - The five completed signboard route captures and prior route tests were not reopened. The disposable video fixture and browser harness were removed after capture. No deployment, activation, payment, tariff, protected-video or production change occurred.
+
+## 2026-12-28 - Approved neon shopping bag on universal signboard
+
+- Reused the existing approved neon shopping-bag SVG from `BrightShopfrontHero` instead of creating new artwork. The shared `UniversalShopSignboard` now uses that mark only in the right column; the three-column hierarchy, GSN globe/wordmark, centered merchant identity, uploaded-artwork precedence and Spotlight framing remain unchanged.
+- Focused Chromium evidence for ordinary Arinze: `frontend/screenshots/layout-corrections-20261228/arinze-signboard-neon-bag-390.png`. Metrics confirmed `Arinze's Shop` centered, the neon bag rendered, the former `shopping-cart` icon absent, and the GSN globe still rendered.
+- `npm run audit:universal-shop-hero` and the clean frontend build passed (`412` modules transformed). The temporary capture harness was removed. No route tests, backend tests, payment, commercial activation or production data were changed.
