@@ -9053,6 +9053,12 @@ def report_spotlight_advert(
             context=context,
             idempotency_key=_safe_str(payload.idempotency_key),
         )
+        _assert_spotlight_report_binding(
+            row,
+            campaign_id=int(campaign.id),
+            broadcast_id=int(broadcast.id),
+            content_version=viewed_content_version,
+        )
         db.commit()
     except IntegrityError:
         db.rollback()

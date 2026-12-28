@@ -11769,3 +11769,9 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Repaired the remaining narrow report race: the shared campaign/placement/content-version binding validator now runs both on the normal requester/key replay and after concurrent unique-key recovery. A recovered Support Case with a different viewed advert therefore returns the same `409` binding error rather than being replayed.
 - Added one focused concurrency regression using two simultaneous same-requester, same-idempotency-key reports bound to different active placements. The result was exactly one `201`, one `409` with `This idempotency key is already bound to a different viewed advert`, and one Support Case.
 - Targeted verification only: `tests/test_spotlight_campaign_preferences.py -k "report"` passed `3` tests; `git diff --check` passed. No broad test suite, migration rehearsal, CI rerun, deployment, payment change or commercial activation was performed. Previous migration, Hide, crop and CI evidence remains preserved.
+
+## 2026-12-28 - Protocol 111 creator-returned report replay gate
+
+- Closed the remaining report replay branch: after `create_support_case_record` returns a pre-existing case, the same campaign/placement/content-version binding validator now runs before `db.commit()`.
+- Added a focused regression for a creator-returned case bound to another placement; it returns the binding-specific `409` and does not commit a replay.
+- Targeted verification now passes `4` report tests, including the simultaneous unique-key race. No broad test suite, migration rehearsal, CI rerun, deployment, payment change or commercial activation was performed; prior passing evidence remains preserved.

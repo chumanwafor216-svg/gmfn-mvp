@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 import threading
+from types import SimpleNamespace
 
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -410,3 +411,38 @@ def test_paid_spotlight_report_concurrent_same_key_rejects_binding_mismatch(
               AND idempotency_key = 'spotlight-report-concurrent-key'
         """)).scalar_one()
     assert case_count == 1
+
+
+def test_paid_spotlight_report_rejects_creator_returned_mismatched_case(
+    client,
+    monkeypatch,
+):
+    _seed_commercial_spotlight()
+
+    def return_existing_case(*args, **kwargs):
+        return SimpleNamespace(
+            context_json=(
+                '{"campaign_id": 1, "broadcast_id": 2, "content_version": 1}'
+            )
+        ), True, 0
+
+    monkeypatch.setattr(
+        marketplace,
+        'create_support_case_record',
+        return_existing_case,
+    )
+    response = client.post(
+        '/marketplace/spotlight-adverts/1/report',
+        headers=_headers('advert-viewer@example.com'),
+        json={
+            'reason': 'spam',
+            'idempotency_key': 'spotlight-report-creator-replay',
+            'broadcast_id': 1,
+            'content_version': 1,
+        },
+    )
+
+    assert response.status_code == 409, response.text
+    assert response.json()['detail'] == (
+        'This idempotency key is already bound to a different viewed advert'
+    )
