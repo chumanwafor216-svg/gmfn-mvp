@@ -148,7 +148,7 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
         welcome_contents,
     ).group(1)
 
-    assert current_revision == "20261227_public_discovery_retry_protection"
+    assert current_revision == "20261228_spotlight_moderation"
     assert expected_head == "20261228_public_product_video_lineage"
     assert workflow_current_revision == current_revision
     assert workflow_expected_head == expected_head
@@ -286,7 +286,7 @@ class _FakeConnection:
 
     dialect = _Dialect()
 
-    def __init__(self, current_revision="20261227_public_discovery_retry_protection"):
+    def __init__(self, current_revision="20261228_spotlight_moderation"):
         self.session_commands = []
         self.current_revision = current_revision
 
