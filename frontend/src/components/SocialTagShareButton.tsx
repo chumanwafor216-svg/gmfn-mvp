@@ -478,6 +478,22 @@ export default function SocialTagShareButton({
 
             {managedPublishing ? (
               <div style={{ marginTop: 12 }} data-managed-publishing-option="true">
+                <div
+                  data-social-promotion-companion="true"
+                  style={{
+                    padding: "12px 13px",
+                    borderRadius: 14,
+                    border: "1px solid rgba(194, 151, 48, 0.35)",
+                    background: "linear-gradient(135deg, #FFF9E8 0%, #FFFFFF 100%)",
+                  }}
+                >
+                  <div style={{ color: "#6B4A0B", fontSize: 13.5, fontWeight: 1000 }}>
+                    Let GSN handle the daily social broadcast while you sleep
+                  </div>
+                  <div style={{ marginTop: 5, color: "#5B6470", fontSize: 12.5, lineHeight: 1.5 }}>
+                    Keep your live Shop page moving across every connected destination you choose. It is organic social publishing, not paid advertising: you approve the destinations, see the daily Pipeline Credit cost first, and can pause it whenever you want.
+                  </div>
+                </div>
                 <SubtleButton
                   type="button"
                   onClick={() => setManagedPublishingOpen((current) => !current)}
@@ -495,7 +511,7 @@ export default function SocialTagShareButton({
                   {managedPublishingOpen ? "Hide managed publishing" : "Managed publishing (optional)"}
                 </SubtleButton>
                 <div style={{ ...noteStyle, marginTop: 6 }}>
-                  Manual link sharing is free. Managed publishing quotes the Pipeline Credit cost before you consent and can publish through connected providers.
+                  Manual link sharing is free. Managed publishing quotes the Pipeline Credit cost before you consent and publishes only through authorised connected providers.
                 </div>
                 {managedPublishingOpen ? (
                   <SocialPublicationControls

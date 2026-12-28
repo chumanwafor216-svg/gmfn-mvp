@@ -261,13 +261,18 @@ export default function SocialPublicationControls({
     <div style={{ marginTop: 12, padding: compact ? 12 : 14, borderRadius: 18, border: "1px solid rgba(20,52,83,0.18)", background: "linear-gradient(180deg, #F8FBFF 0%, #FFFFFF 100%)" }} data-social-publication-controls="true">
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
         <div>
-          <div style={{ color: "#07172C", fontSize: compact ? 14 : 15, fontWeight: 950 }}>Share your GSN page</div>
+          <div style={{ color: "#07172C", fontSize: compact ? 14 : 15, fontWeight: 950 }}>Share your GSN page everywhere you connect</div>
           <div style={{ marginTop: 4, color: "#4E6680", fontSize: 12.5, lineHeight: 1.45 }}>
-            Send the full GSN Shop page through the connected destinations you choose. The page itself is not priced separately.
+            Send the same full GSN Shop page through every authorised destination you choose. The page itself is not priced separately; managed publishing is charged per destination.
           </div>
         </div>
         <span style={{ color: "#31506D", fontSize: 12, fontWeight: 900 }}>{activeConnections.length} connected</span>
       </div>
+      {!activeConnections.length ? (
+        <div style={{ marginTop: 10, padding: "9px 10px", borderRadius: 10, background: "rgba(238,245,252,0.9)", color: "#31506D", fontSize: 12.5, lineHeight: 1.45, fontWeight: 700 }}>
+          Connect each destination you want to include. Public profile links alone do not authorise automatic publishing; other networks remain available through free manual sharing until their provider connection is approved.
+        </div>
+      ) : null}
       {oauthCandidates.length > 0 ? (
         <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
           <div style={{ color: "#31506D", fontSize: 12, fontWeight: 800 }}>Choose a destination</div>
