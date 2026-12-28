@@ -184,6 +184,7 @@ def _run_migration_preflight(
         elif not is_downgrade and expected_head in {
             "20261227_commerce_taxonomy_relationships",
             "20261227_public_discovery_retry_protection",
+            "20261228_spotlight_moderation",
         }:
             prepare_pool_disbursement_schema(
                 migration_role=preflight["current_user"],
@@ -195,6 +196,7 @@ def _run_migration_preflight(
             "20261225_pool_disbursement_bank_evidence",
             "20261227_commerce_taxonomy_relationships",
             "20261227_public_discovery_retry_protection",
+            "20261228_spotlight_moderation",
         }:
             if is_downgrade and "20261223_unified_private_conversations" in downgrade_revisions:
                 drop_private_conversation_schema()
@@ -210,6 +212,7 @@ def _run_migration_preflight(
             "20261225_pool_disbursement_bank_evidence",
             "20261227_commerce_taxonomy_relationships",
             "20261227_public_discovery_retry_protection",
+            "20261228_spotlight_moderation",
         } and not is_downgrade:
             run_alembic_preparation(
                 connection,

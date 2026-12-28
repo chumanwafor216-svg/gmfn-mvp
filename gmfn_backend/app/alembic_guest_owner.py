@@ -297,6 +297,94 @@ def prepare_public_discovery_retry_protection() -> None:
         engine.dispose()
 
 
+def prepare_spotlight_moderation_schema() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name="spotlight_campaign_preferences",
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.spotlight_campaign_preferences "
+                    "ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT FALSE"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "CREATE INDEX IF NOT EXISTS "
+                    "ix_spotlight_campaign_preferences_user_hidden "
+                    "ON public.spotlight_campaign_preferences (user_id, hidden, updated_at)"
+                )
+            )
+            _verify_owner_connection(connection, owner_role, table_name="support_cases")
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.support_cases "
+                    "ADD COLUMN IF NOT EXISTS context_json TEXT"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.support_cases "
+                    "ADD COLUMN IF NOT EXISTS idempotency_key VARCHAR(160)"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_support_cases_idempotency_key "
+                    "ON public.support_cases (idempotency_key)"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
+def drop_spotlight_moderation_schema() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(connection, owner_role, table_name="support_cases")
+            connection.execute(
+                sa.text(
+                    "DROP INDEX IF EXISTS public.uq_support_cases_idempotency_key"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.support_cases "
+                    "DROP COLUMN IF EXISTS idempotency_key"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.support_cases "
+                    "DROP COLUMN IF EXISTS context_json"
+                )
+            )
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name="spotlight_campaign_preferences",
+            )
+            connection.execute(
+                sa.text(
+                    "DROP INDEX IF EXISTS "
+                    "public.ix_spotlight_campaign_preferences_user_hidden"
+                )
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.spotlight_campaign_preferences "
+                    "DROP COLUMN IF EXISTS hidden"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
 def drop_public_discovery_retry_protection() -> None:
     engine, owner_role = _owner_engine()
     try:

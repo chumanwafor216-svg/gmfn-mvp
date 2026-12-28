@@ -5,6 +5,12 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
+from app.alembic_execution import migration_preflight_enabled
+from app.alembic_guest_owner import (
+    drop_spotlight_moderation_schema,
+    prepare_spotlight_moderation_schema,
+)
+
 
 revision: str = "20261228_spotlight_moderation"
 down_revision: Union[str, Sequence[str], None] = "20261227_public_discovery_retry_protection"
@@ -13,6 +19,10 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    bind = op.get_bind()
+    if bind.dialect.name == "postgresql" and migration_preflight_enabled():
+        prepare_spotlight_moderation_schema()
+        return
     op.add_column(
         "spotlight_campaign_preferences",
         sa.Column("hidden", sa.Boolean(), server_default=sa.false(), nullable=False),
@@ -40,6 +50,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    bind = op.get_bind()
+    if bind.dialect.name == "postgresql" and migration_preflight_enabled():
+        drop_spotlight_moderation_schema()
+        return
     op.drop_index("uq_support_cases_idempotency_key", table_name="support_cases")
     op.drop_column("support_cases", "idempotency_key")
     op.drop_column("support_cases", "context_json")
