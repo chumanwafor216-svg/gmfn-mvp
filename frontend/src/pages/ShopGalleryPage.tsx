@@ -2558,6 +2558,33 @@ export default function ShopGalleryPage() {
     setOpenProductId(productId);
   }, [openProductId]);
 
+  const openProductMediaFullscreen = useCallback((productId: number) => {
+    if (typeof document === "undefined") return;
+    const target = document.querySelector<HTMLElement>(
+      `[data-product-media-surface-id="${String(productId)}"]`
+    );
+    if (!target) {
+      setNotice({
+        tone: "error",
+        text: "Open this product first, then try full screen again.",
+      });
+      return;
+    }
+    if (typeof target.requestFullscreen !== "function") {
+      setNotice({
+        tone: "error",
+        text: "Full screen is not available in this browser. The product remains viewable here.",
+      });
+      return;
+    }
+    void target.requestFullscreen().catch(() => {
+      setNotice({
+        tone: "error",
+        text: "Full screen was blocked by the browser. The product remains viewable here.",
+      });
+    });
+  }, []);
+
   const handleShopDiaryPointerDown = useCallback(
     (event: React.PointerEvent<HTMLElement>) => {
       if (event.pointerType === "mouse") return;
@@ -12674,6 +12701,7 @@ export default function ShopGalleryPage() {
                     </div>
                     <div
                       className="shop-diary-media-surface"
+                      data-product-media-surface-id={String(productOpenId)}
                       data-product-media-swipe="true"
                       data-product-focused-view={isProductOpen ? "true" : "false"}
                       aria-hidden={!isProductOpen}
@@ -12860,6 +12888,32 @@ export default function ShopGalleryPage() {
                               }}
                             />
                           ) : null}
+                          <SecondaryButton
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openProductMediaFullscreen(Number(productOpenId));
+                            }}
+                            minWidth={0}
+                            stableHeight={diaryMediaControlHeight}
+                            debugId={`shop-gallery.product.${productOpenId}.fullscreen`}
+                            aria-label={`Open ${displayTitle} media full screen`}
+                            title="Full screen"
+                            style={{
+                              ...secondaryBtn(false),
+                              minHeight: diaryMediaControlHeight,
+                              minWidth: isCompact ? 86 : 96,
+                              padding: "0 10px",
+                              borderRadius: 999,
+                              color: "#FFFFFF",
+                              background: "rgba(6,24,39,0.58)",
+                              border: "1px solid rgba(255,255,255,0.62)",
+                              backdropFilter: "blur(5px)",
+                              fontSize: isCompact ? 10 : 11,
+                              fontWeight: 900,
+                            }}
+                          >
+                            Full screen
+                          </SecondaryButton>
                         </div>
                       ) : null}
                       {isProductOpen && (showPublicProductLikeAction || showProductMediaShareAction || showBlockPlacementAction) ? (

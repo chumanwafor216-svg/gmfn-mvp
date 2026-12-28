@@ -7990,6 +7990,15 @@ def update_marketplace_product(
             if getattr(product, "image_url", None) != approved_image:
                 product.image_url = approved_image
                 changed = True
+            existing_image_urls = _product_image_urls(
+                getattr(product, "image_urls_json", None),
+                getattr(product, "image_url", None),
+            )
+            next_image_urls = [approved_image, *existing_image_urls[1:]]
+            next_image_urls_json = _product_image_urls_json(next_image_urls)
+            if getattr(product, "image_urls_json", None) != next_image_urls_json:
+                product.image_urls_json = next_image_urls_json
+                changed = True
             product.media_enhancement_approved_at = _now_utc()
         elif next_media_status == "reverted":
             original_image = _safe_str(getattr(product, "original_image_url", None))
@@ -8000,6 +8009,15 @@ def update_marketplace_product(
                 )
             if getattr(product, "image_url", None) != original_image:
                 product.image_url = original_image
+                changed = True
+            existing_image_urls = _product_image_urls(
+                getattr(product, "image_urls_json", None),
+                getattr(product, "image_url", None),
+            )
+            next_image_urls = [original_image, *existing_image_urls[1:]]
+            next_image_urls_json = _product_image_urls_json(next_image_urls)
+            if getattr(product, "image_urls_json", None) != next_image_urls_json:
+                product.image_urls_json = next_image_urls_json
                 changed = True
             product.media_enhancement_reverted_at = _now_utc()
         if getattr(product, "media_enhancement_status", None) != next_media_status:
