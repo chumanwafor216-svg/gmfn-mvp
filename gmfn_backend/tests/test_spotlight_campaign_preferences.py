@@ -51,6 +51,16 @@ def _seed_commercial_spotlight() -> None:
                 '+441234567890', 'paid', 'direct_communities', 'serving'
             )
         """))
+        conn.execute(text("""
+            INSERT INTO spotlight_content_versions (
+                campaign_id, version, content_kind, content_fingerprint,
+                message, change_kind, activated_at
+            ) VALUES (
+                1, 1, 'broadcast_snapshot', 'advert-preference-test-v1',
+                'Premium commercial advert | Private engagement test',
+                'activation', CURRENT_TIMESTAMP
+            )
+        """))
 
 
 def _headers(email: str) -> dict[str, str]:
@@ -177,6 +187,18 @@ def test_preference_write_retries_once_after_a_concurrent_insert(monkeypatch):
 
 def test_paid_spotlight_hide_is_viewer_only_and_persistent(client):
     _seed_commercial_spotlight()
+    with engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO marketplace_broadcasts (
+                id, spotlight_campaign_id, clan_id, author_user_id,
+                message, advertiser_contact_phone, priority_mode,
+                visibility_scope, serving_status
+            ) VALUES (
+                2, 1, 1, 1,
+                'Premium commercial advert | Second active placement',
+                '+441234567890', 'paid', 'direct_communities', 'serving'
+            )
+        """))
     viewer_headers = _headers('advert-viewer@example.com')
     other_headers = _headers('advert-other@example.com')
 
@@ -199,7 +221,7 @@ def test_paid_spotlight_hide_is_viewer_only_and_persistent(client):
     assert viewer_rows.status_code == 200, viewer_rows.text
     assert other_rows.status_code == 200, other_rows.text
     assert viewer_rows.json()['items'] == []
-    assert [item['spotlight_campaign_id'] for item in other_rows.json()['items']] == [1]
+    assert [item['spotlight_campaign_id'] for item in other_rows.json()['items']] == [1, 1]
 
     restored = client.delete(
         '/marketplace/spotlight-adverts/1/hide',
@@ -217,6 +239,8 @@ def test_paid_spotlight_report_reuses_support_queue_idempotently(client):
         'reason': 'misleading',
         'details': 'The advert does not match the visible product.',
         'idempotency_key': 'spotlight-report-test-1',
+        'broadcast_id': 1,
+        'content_version': 1,
     }
 
     first = client.post(
@@ -240,3 +264,85 @@ def test_paid_spotlight_report_reuses_support_queue_idempotently(client):
     assert queue.status_code == 200, queue.text
     assert queue.json()['total'] == 1
     assert queue.json()['items'][0]['context']['broadcast_id'] == 1
+
+
+def test_paid_spotlight_report_scopes_same_key_and_preserves_viewed_version(client):
+    _seed_commercial_spotlight()
+    viewer_headers = _headers('advert-viewer@example.com')
+    other_headers = _headers('advert-other@example.com')
+    same_key = 'spotlight-report-shared-key'
+
+    first = client.post(
+        '/marketplace/spotlight-adverts/1/report',
+        headers=viewer_headers,
+        json={
+            'reason': 'spam',
+            'idempotency_key': same_key,
+            'broadcast_id': 1,
+            'content_version': 1,
+        },
+    )
+    assert first.status_code == 201, first.text
+    first_case_id = first.json()['support_case']['id']
+
+    with engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO spotlight_content_versions (
+                campaign_id, version, content_kind, content_fingerprint,
+                message, change_kind, activated_at
+            ) VALUES (
+                1, 2, 'broadcast_snapshot', 'advert-preference-test-v2',
+                'Improved commercial advert', 'correction', CURRENT_TIMESTAMP
+            )
+        """))
+        conn.execute(text("""
+            UPDATE spotlight_campaigns
+            SET content_version = 2
+            WHERE id = 1
+        """))
+        conn.execute(text("""
+            UPDATE marketplace_broadcasts
+            SET content_version = 2, message = 'Improved commercial advert'
+            WHERE spotlight_campaign_id = 1
+        """))
+
+    after_replacement = client.post(
+        '/marketplace/spotlight-adverts/1/report',
+        headers=viewer_headers,
+        json={
+            'reason': 'unsafe',
+            'idempotency_key': 'spotlight-report-after-replacement',
+            'broadcast_id': 1,
+            'content_version': 1,
+        },
+    )
+    assert after_replacement.status_code == 201, after_replacement.text
+    assert after_replacement.json()['support_case']['context']['campaign_id'] == 1
+    assert after_replacement.json()['support_case']['context']['broadcast_id'] == 1
+    assert after_replacement.json()['support_case']['context']['content_version'] == 1
+
+    other = client.post(
+        '/marketplace/spotlight-adverts/1/report',
+        headers=other_headers,
+        json={
+            'reason': 'spam',
+            'idempotency_key': same_key,
+            'broadcast_id': 1,
+            'content_version': 2,
+        },
+    )
+    assert other.status_code == 201, other.text
+    assert other.json()['support_case']['id'] != first_case_id
+    assert other.json()['support_case']['requester_user_id'] == 3
+
+    mismatched_retry = client.post(
+        '/marketplace/spotlight-adverts/1/report',
+        headers=viewer_headers,
+        json={
+            'reason': 'spam',
+            'idempotency_key': same_key,
+            'broadcast_id': 1,
+            'content_version': 2,
+        },
+    )
+    assert mismatched_retry.status_code == 409, mismatched_retry.text

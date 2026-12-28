@@ -7427,6 +7427,8 @@ export async function reportSpotlightAdvert(
     reason: SpotlightAdvertReportReason;
     details?: string;
     idempotency_key: string;
+    broadcast_id: number;
+    content_version: number;
   }
 ): Promise<any> {
   return httpJson(

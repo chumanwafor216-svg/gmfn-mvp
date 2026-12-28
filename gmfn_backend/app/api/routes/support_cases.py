@@ -370,6 +370,7 @@ def create_support_case_record(
     if clean_idempotency_key:
         existing = (
             db.query(SupportCase)
+            .filter(SupportCase.requester_user_id == int(requester_user_id))
             .filter(SupportCase.idempotency_key == clean_idempotency_key)
             .first()
         )
@@ -682,7 +683,6 @@ async def upload_support_case_attachment(
         "support_case": _case_payload(db, row, include_thread=True),
         "case": _case_payload(db, row, include_thread=True),
     }
-
 
 
 

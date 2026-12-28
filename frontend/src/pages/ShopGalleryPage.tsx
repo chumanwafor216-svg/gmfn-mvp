@@ -4673,7 +4673,13 @@ export default function ShopGalleryPage() {
     setSpotlightProductActionsOpen(true);
     setSpotlightReportOpen(false);
     setSpotlightReportDetails("");
-  }, [spotlightCampaignId, spotlightSourceProductId, spotlightSourceShopId]);
+  }, [
+    spotlightCampaignId,
+    spotlightSourceProductId,
+    spotlightSourceShopId,
+    miniSpotlight?.id,
+    miniSpotlight?.contentVersion,
+  ]);
 
   useEffect(() => {
     const token = getAccessToken();
@@ -7839,10 +7845,18 @@ export default function ShopGalleryPage() {
     setSpotlightModerationBusy(true);
     try {
       const idempotencyKey = newSpotlightPresentationRequestId();
+      const viewedBroadcastId = positiveNumber(miniSpotlight?.id);
+      const viewedContentVersion = positiveNumber(miniSpotlight?.contentVersion);
+      if (!viewedBroadcastId || !viewedContentVersion) {
+        setNotice({ tone: "error", text: "This advert changed before it could be reported." });
+        return;
+      }
       const result = await reportSpotlightAdvert(spotlightCampaignId, {
         reason: spotlightReportReason,
         details: spotlightReportDetails.trim() || undefined,
         idempotency_key: idempotencyKey,
+        broadcast_id: viewedBroadcastId,
+        content_version: viewedContentVersion,
       });
       setSpotlightReportOpen(false);
       setSpotlightReportDetails("");

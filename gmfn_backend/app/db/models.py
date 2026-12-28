@@ -1192,6 +1192,11 @@ class SupportCase(Base):
     __tablename__ = "support_cases"
 
     __table_args__ = (
+        UniqueConstraint(
+            "requester_user_id",
+            "idempotency_key",
+            name="uq_support_cases_requester_idempotency_key",
+        ),
         Index("ix_support_cases_requester_status", "requester_user_id", "status"),
         Index("ix_support_cases_status_updated", "status", "updated_at"),
         Index("ix_support_cases_clan_status", "clan_id", "status"),
@@ -1232,7 +1237,7 @@ class SupportCase(Base):
     source_path: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     context_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     idempotency_key: Mapped[Optional[str]] = mapped_column(
-        String(160), nullable=True, unique=True, index=True
+        String(160), nullable=True, index=True
     )
     last_message_preview: Mapped[Optional[str]] = mapped_column(String(220), nullable=True)
     created_at: Mapped[datetime] = mapped_column(

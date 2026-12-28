@@ -148,7 +148,7 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
         welcome_contents,
     ).group(1)
 
-    assert current_revision == "20261227_commerce_taxonomy_relationships"
+    assert current_revision == "20261227_public_discovery_retry_protection"
     assert expected_head == "20261228_spotlight_moderation"
     assert workflow_current_revision == current_revision
     assert workflow_expected_head == expected_head
@@ -286,7 +286,7 @@ class _FakeConnection:
 
     dialect = _Dialect()
 
-    def __init__(self, current_revision="20261227_commerce_taxonomy_relationships"):
+    def __init__(self, current_revision="20261227_public_discovery_retry_protection"):
         self.session_commands = []
         self.current_revision = current_revision
 

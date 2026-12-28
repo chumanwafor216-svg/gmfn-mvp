@@ -4500,6 +4500,8 @@ class SpotlightAdvertReportIn(BaseModel):
     reason: Literal["misleading", "spam", "unsafe", "not_relevant", "other"]
     details: Optional[str] = Field(default=None, max_length=1200)
     idempotency_key: str = Field(min_length=8, max_length=160)
+    broadcast_id: int = Field(gt=0)
+    content_version: int = Field(gt=0)
 
 
 class SpotlightCommercialReconcileIn(BaseModel):
@@ -8820,6 +8822,7 @@ def _get_paid_spotlight_advert(
     *,
     campaign_id: int,
     current_user: User,
+    broadcast_id: Optional[int] = None,
 ) -> tuple[SpotlightCampaign, MarketplaceBroadcast]:
     campaign = _get_engageable_spotlight_campaign(
         db,
@@ -8829,7 +8832,11 @@ def _get_paid_spotlight_advert(
     broadcast = (
         db.query(MarketplaceBroadcast)
         .filter(MarketplaceBroadcast.spotlight_campaign_id == int(campaign.id))
-        .filter(MarketplaceBroadcast.serving_status == SPOTLIGHT_SERVING)
+        .filter(
+            MarketplaceBroadcast.id == int(broadcast_id)
+            if broadcast_id is not None
+            else MarketplaceBroadcast.serving_status == SPOTLIGHT_SERVING
+        )
         .order_by(
             MarketplaceBroadcast.content_version.desc(),
             MarketplaceBroadcast.created_at.desc(),
@@ -8960,13 +8967,47 @@ def report_spotlight_advert(
         db,
         campaign_id=campaign_id,
         current_user=current_user,
+        broadcast_id=payload.broadcast_id,
     )
+    viewed_content_version = int(payload.content_version)
+    if viewed_content_version != int(getattr(broadcast, "content_version", 1) or 1):
+        historical_version = (
+            db.query(SpotlightContentVersion)
+            .filter(SpotlightContentVersion.campaign_id == int(campaign.id))
+            .filter(SpotlightContentVersion.version == viewed_content_version)
+            .one_or_none()
+        )
+        if historical_version is None:
+            raise HTTPException(
+                status_code=409,
+                detail="The viewed Spotlight content version is not part of this campaign",
+            )
     existing = (
         db.query(SupportCase)
+        .filter(SupportCase.requester_user_id == int(current_user.id))
         .filter(SupportCase.idempotency_key == _safe_str(payload.idempotency_key))
         .first()
     )
     if existing is not None:
+        try:
+            existing_context = json.loads(existing.context_json or "{}")
+        except (TypeError, ValueError):
+            existing_context = {}
+        requested_binding = (
+            int(campaign.id),
+            int(broadcast.id),
+            viewed_content_version,
+        )
+        existing_binding = (
+            int(existing_context.get("campaign_id", 0) or 0),
+            int(existing_context.get("broadcast_id", 0) or 0),
+            int(existing_context.get("content_version", 0) or 0),
+        )
+        if existing_binding != requested_binding:
+            raise HTTPException(
+                status_code=409,
+                detail="This idempotency key is already bound to a different viewed advert",
+            )
         return {
             "ok": True,
             "idempotent_replay": True,
@@ -8976,7 +9017,7 @@ def report_spotlight_advert(
         "kind": "spotlight_advert_report",
         "campaign_id": int(campaign.id),
         "broadcast_id": int(broadcast.id),
-        "content_version": int(getattr(broadcast, "content_version", 1) or 1),
+        "content_version": viewed_content_version,
         "advertiser_user_id": int(campaign.owner_user_id),
         "advertiser_shop_id": int(broadcast.shop_id) if broadcast.shop_id is not None else None,
         "serving_clan_id": int(broadcast.clan_id),
@@ -9004,6 +9045,7 @@ def report_spotlight_advert(
         db.rollback()
         row = (
             db.query(SupportCase)
+            .filter(SupportCase.requester_user_id == int(current_user.id))
             .filter(SupportCase.idempotency_key == _safe_str(payload.idempotency_key))
             .first()
         )

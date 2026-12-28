@@ -42,9 +42,9 @@ def upgrade() -> None:
         sa.Column("idempotency_key", sa.String(length=160), nullable=True),
     )
     op.create_index(
-        "uq_support_cases_idempotency_key",
+        "uq_support_cases_requester_idempotency_key",
         "support_cases",
-        ["idempotency_key"],
+        ["requester_user_id", "idempotency_key"],
         unique=True,
     )
 
@@ -54,7 +54,10 @@ def downgrade() -> None:
     if bind.dialect.name == "postgresql" and migration_preflight_enabled():
         drop_spotlight_moderation_schema()
         return
-    op.drop_index("uq_support_cases_idempotency_key", table_name="support_cases")
+    op.drop_index(
+        "uq_support_cases_requester_idempotency_key",
+        table_name="support_cases",
+    )
     op.drop_column("support_cases", "idempotency_key")
     op.drop_column("support_cases", "context_json")
     op.drop_index(

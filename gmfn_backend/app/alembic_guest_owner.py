@@ -334,8 +334,8 @@ def prepare_spotlight_moderation_schema() -> None:
             )
             connection.execute(
                 sa.text(
-                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_support_cases_idempotency_key "
-                    "ON public.support_cases (idempotency_key)"
+                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_support_cases_requester_idempotency_key "
+                    "ON public.support_cases (requester_user_id, idempotency_key)"
                 )
             )
     finally:
@@ -349,7 +349,7 @@ def drop_spotlight_moderation_schema() -> None:
             _verify_owner_connection(connection, owner_role, table_name="support_cases")
             connection.execute(
                 sa.text(
-                    "DROP INDEX IF EXISTS public.uq_support_cases_idempotency_key"
+                    "DROP INDEX IF EXISTS public.uq_support_cases_requester_idempotency_key"
                 )
             )
             connection.execute(
