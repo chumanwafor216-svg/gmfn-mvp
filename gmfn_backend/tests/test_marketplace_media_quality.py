@@ -770,6 +770,9 @@ def test_video_upload_is_server_verified_and_ignores_claimed_short_duration(
     assert body["filename"].startswith("qv1_")
     assert body["filename"].endswith(".mp4")
     assert (upload_root / "marketplace" / "videos" / body["filename"]).is_file()
+    assert body["original_url"].startswith("/uploads/marketplace/videos/qv0_")
+    original_name = Path(body["original_url"]).name
+    assert (upload_root / "marketplace" / "videos" / original_name).is_file()
 
 
 def test_video_upload_rejects_sound_without_rights_confirmation(

@@ -61,6 +61,9 @@ APPROVED_SHOPFRONT_REEL_PATH = (
 _MANAGED_VIDEO_PATH = re.compile(
     r"^/uploads/marketplace/videos/qv1_[A-Za-z0-9_-]+[.]mp4$"
 )
+_MANAGED_ORIGINAL_VIDEO_PATH = re.compile(
+    r"^/uploads/marketplace/videos/qv0_[A-Za-z0-9_-]+(?:[.]mp4|[.]webm|[.]mov)$"
+)
 
 
 def _runtime_memory_logging_enabled() -> bool:
@@ -1616,5 +1619,28 @@ def verified_marketplace_video_path(value: Any) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
+def verified_marketplace_video_lineage_path(value: Any) -> Path | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    path = urlsplit(raw).path
+    if not _MANAGED_ORIGINAL_VIDEO_PATH.fullmatch(path):
+        return None
+
+    filename = Path(path).name
+    root = _uploads_root().resolve()
+    candidate = (root / "marketplace" / "videos" / filename).resolve()
+    expected_parent = (root / "marketplace" / "videos").resolve()
+    try:
+        candidate.relative_to(expected_parent)
+    except ValueError:
+        return None
+    return candidate if candidate.is_file() else None
+
+
 def is_verified_marketplace_video_url(value: Any) -> bool:
     return verified_marketplace_video_path(value) is not None
+
+
+def is_verified_marketplace_video_lineage_url(value: Any) -> bool:
+    return verified_marketplace_video_lineage_path(value) is not None

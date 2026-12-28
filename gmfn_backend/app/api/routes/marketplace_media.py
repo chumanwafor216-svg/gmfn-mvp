@@ -1249,6 +1249,9 @@ async def upload_marketplace_video(
     output_path = _video_processing_dir() / f"{processing_token}.normalized.mp4"
     filename = f"qv1_{_random_name('.mp4')}"
     filepath = _video_upload_dir() / filename
+    original_filename = f"qv0_{_random_name(ext)}"
+    original_filepath = _video_upload_dir() / original_filename
+    original_retained = False
 
     try:
         source_size_limit = (
@@ -1325,6 +1328,8 @@ async def upload_marketplace_video(
             )
             vault_storage_ref = stored["storage_ref"]
         else:
+            shutil.copyfile(str(input_path), str(original_filepath))
+            original_retained = True
             shutil.move(str(output_path), str(filepath))
     except MediaQualityError as exc:
         raise HTTPException(
@@ -1391,6 +1396,8 @@ async def upload_marketplace_video(
             sound_input_path.unlink(missing_ok=True)
         output_path.unlink(missing_ok=True)
         output_path.with_suffix('.overlay.png').unlink(missing_ok=True)
+        if not original_retained:
+            original_filepath.unlink(missing_ok=True)
 
     return {
         "ok": True,
@@ -1434,6 +1441,11 @@ async def upload_marketplace_video(
             None
             if selected_delivery_profile == "vault"
             else _public_url_for("videos", filename)
+        ),
+        "original_url": (
+            None
+            if selected_delivery_profile == "vault"
+            else _public_url_for("videos", original_filename)
         ),
         "storage_ref": vault_storage_ref,
         "storage_provider": "cloudflare_r2" if selected_delivery_profile == "vault" else "local",

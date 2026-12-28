@@ -3844,6 +3844,20 @@ class MarketplaceProduct(Base):
     image_urls_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     video_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     full_video_storage_ref: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    original_video_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    enhanced_video_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    video_enhancement_status: Mapped[str] = mapped_column(
+        String(24),
+        nullable=False,
+        default="not_requested",
+        server_default="not_requested",
+    )
+    video_enhancement_approved_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    video_enhancement_reverted_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     original_image_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     enhanced_image_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

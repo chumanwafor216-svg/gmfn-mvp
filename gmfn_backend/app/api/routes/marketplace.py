@@ -86,6 +86,7 @@ from app.services.marketplace_media_cleanup_service import (
 )
 from app.services.marketplace_media_quality_service import (
     is_verified_marketplace_video_url,
+    is_verified_marketplace_video_lineage_url,
 )
 from app.services.storage_service import (
     StorageServiceError,
@@ -266,7 +267,7 @@ def _require_verified_marketplace_video(
         return video_url
     if allow_private_vault_video and is_vault_private_video_reference(video_url):
         return video_url
-    if is_verified_marketplace_video_url(video_url):
+    if is_verified_marketplace_video_url(video_url) or is_verified_marketplace_video_lineage_url(video_url):
         return video_url
     raise HTTPException(
         status_code=400,
@@ -276,6 +277,36 @@ def _require_verified_marketplace_video(
                 "This video has not passed the GSN quality gate. "
                 "Upload a clear, playable video; GSN will prepare and keep only the first 10 seconds."
             ),
+        },
+    )
+
+
+def _require_verified_marketplace_video_lineage(value: Any) -> Optional[str]:
+    video_url = _safe_str(value) or None
+    if video_url is None:
+        return None
+    if is_verified_marketplace_video_lineage_url(video_url) or is_verified_marketplace_video_url(video_url):
+        return video_url
+    raise HTTPException(
+        status_code=400,
+        detail={
+            "code": "verified_video_lineage_required",
+            "message": "Video previews must use a GSN-managed retained product video.",
+        },
+    )
+
+
+def _require_verified_prepared_marketplace_video(value: Any) -> Optional[str]:
+    video_url = _safe_str(value) or None
+    if video_url is None:
+        return None
+    if is_verified_marketplace_video_url(video_url):
+        return video_url
+    raise HTTPException(
+        status_code=400,
+        detail={
+            "code": "verified_prepared_video_required",
+            "message": "The prepared product video must be a GSN-managed qv1 video.",
         },
     )
 SPOTLIGHT_OPPORTUNITY_CATEGORIES = {
@@ -2196,6 +2227,17 @@ def _publish_marketplace_product_submission(
     )
     if hasattr(product, "video_url"):
         setattr(product, "video_url", _safe_str(payload.get("video_url")) or None)
+    if hasattr(product, "original_video_url"):
+        product.original_video_url = _safe_str(payload.get("original_video_url")) or None
+        product.enhanced_video_url = _safe_str(payload.get("enhanced_video_url")) or None
+        product.video_enhancement_status = _safe_str(
+            payload.get("video_enhancement_status"), "not_requested"
+        )
+        product.video_enhancement_approved_at = (
+            _now_utc()
+            if product.video_enhancement_status == "approved"
+            else None
+        )
 
     try:
         db.add(product)
@@ -4337,6 +4379,11 @@ class MarketplaceProductCreateIn(BaseModel):
     image_url: Optional[str] = Field(default=None, max_length=4000)
     image_urls: Optional[list[str]] = Field(default=None, max_length=8)
     video_url: Optional[str] = Field(default=None, max_length=4000)
+    original_video_url: Optional[str] = Field(default=None, max_length=4000)
+    enhanced_video_url: Optional[str] = Field(default=None, max_length=4000)
+    video_enhancement_status: Literal[
+        "not_requested", "pending_approval", "approved", "reverted"
+    ] = "not_requested"
     original_image_url: Optional[str] = Field(default=None, max_length=4000)
     enhanced_image_url: Optional[str] = Field(default=None, max_length=4000)
     media_enhancement_status: Literal[
@@ -4358,6 +4405,11 @@ class MarketplaceProductUpdateIn(BaseModel):
     image_url: Optional[str] = Field(default=None, max_length=4000)
     image_urls: Optional[list[str]] = Field(default=None, max_length=8)
     video_url: Optional[str] = Field(default=None, max_length=4000)
+    original_video_url: Optional[str] = Field(default=None, max_length=4000)
+    enhanced_video_url: Optional[str] = Field(default=None, max_length=4000)
+    video_enhancement_status: Optional[
+        Literal["not_requested", "pending_approval", "approved", "reverted"]
+    ] = None
     original_image_url: Optional[str] = Field(default=None, max_length=4000)
     enhanced_image_url: Optional[str] = Field(default=None, max_length=4000)
     media_enhancement_status: Optional[
@@ -4735,6 +4787,8 @@ def _product_out(
     if image_url and not image_urls:
         image_urls = [image_url]
     stored_video_url = _stored_media_url(getattr(product, "video_url", None))
+    stored_original_video_url = _stored_media_url(getattr(product, "original_video_url", None))
+    stored_enhanced_video_url = _stored_media_url(getattr(product, "enhanced_video_url", None))
     video_url = (
         None
         if visibility_mode == VISIBILITY_VAULT
@@ -4776,6 +4830,8 @@ def _product_out(
         "image_url": image_url,
         "image_urls": image_urls,
         "video_url": video_url,
+        "original_video_url": stored_original_video_url if include_private_sale_details else None,
+        "enhanced_video_url": stored_enhanced_video_url if include_private_sale_details else None,
         "image_url_available": _media_url_available(image_url),
         "video_url_available": _media_url_available(video_url),
         "categories": taxonomy["categories"],
@@ -4792,6 +4848,14 @@ def _product_out(
             "enhanced_image_url_available": bool(
                 _stored_media_url(getattr(product, "enhanced_image_url", None))
             ),
+        },
+        "video_enhancement": {
+            "status": _safe_str(
+                getattr(product, "video_enhancement_status", None),
+                "not_requested",
+            ),
+            "original_video_url_available": bool(stored_original_video_url),
+            "enhanced_video_url_available": bool(stored_enhanced_video_url),
         },
         "visibility_mode": visibility_mode,
         "public_block_number": output_block_number,
@@ -7383,6 +7447,23 @@ def create_marketplace_product(
         payload.video_url,
         allow_private_vault_video=visibility_mode == VISIBILITY_VAULT,
     )
+    verified_original_video_url = _require_verified_marketplace_video_lineage(
+        payload.original_video_url
+    )
+    verified_enhanced_video_url = _require_verified_prepared_marketplace_video(
+        payload.enhanced_video_url
+    )
+    if payload.video_enhancement_status == "approved":
+        if not verified_enhanced_video_url:
+            raise HTTPException(
+                status_code=422,
+                detail="An approved video enhancement must include the enhanced video.",
+            )
+        if verified_video_url != verified_enhanced_video_url:
+            raise HTTPException(
+                status_code=422,
+                detail="The approved product video must be the enhanced video.",
+            )
     if visibility_mode == VISIBILITY_VAULT:
         require_domain_vault_enabled(
             db,
@@ -7422,6 +7503,9 @@ def create_marketplace_product(
                 "enhanced_image_url": _safe_str(payload.enhanced_image_url) or None,
                 "media_enhancement_status": payload.media_enhancement_status,
                 "video_url": verified_video_url,
+                "original_video_url": verified_original_video_url,
+                "enhanced_video_url": verified_enhanced_video_url,
+                "video_enhancement_status": payload.video_enhancement_status,
                 "visibility_mode": visibility_mode,
                 "vault_slot_number": int(payload.vault_slot_number) if payload.vault_slot_number is not None else None,
                 "taxonomy_concept_public_ids": payload.taxonomy_concept_public_ids,
@@ -7523,6 +7607,13 @@ def create_marketplace_product(
 
     if hasattr(product, "video_url"):
         setattr(product, "video_url", verified_video_url)
+    if hasattr(product, "original_video_url"):
+        product.original_video_url = verified_original_video_url
+        product.enhanced_video_url = verified_enhanced_video_url
+        product.video_enhancement_status = payload.video_enhancement_status
+        product.video_enhancement_approved_at = (
+            _now_utc() if payload.video_enhancement_status == "approved" else None
+        )
 
     try:
         db.add(product)
@@ -8024,6 +8115,22 @@ def update_marketplace_product(
             product.media_enhancement_status = next_media_status
             changed = True
 
+    if "original_video_url" in provided:
+        new_original_video = _require_verified_marketplace_video_lineage(
+            payload.original_video_url
+        )
+        if getattr(product, "original_video_url", None) != new_original_video:
+            product.original_video_url = new_original_video
+            changed = True
+
+    if "enhanced_video_url" in provided:
+        new_enhanced_video = _require_verified_prepared_marketplace_video(
+            payload.enhanced_video_url
+        )
+        if getattr(product, "enhanced_video_url", None) != new_enhanced_video:
+            product.enhanced_video_url = new_enhanced_video
+            changed = True
+
     if "taxonomy_concept_public_ids" in provided:
         changed = True
 
@@ -8055,6 +8162,38 @@ def update_marketplace_product(
             setattr(product, "video_url", new_video)
             if is_vault_private_video_reference(previous_video_url):
                 replaced_vault_video_url = previous_video_url
+            changed = True
+
+    if "video_enhancement_status" in provided and payload.video_enhancement_status:
+        next_video_status = payload.video_enhancement_status
+        if next_video_status == "approved":
+            approved_video = _require_verified_prepared_marketplace_video(
+                payload.enhanced_video_url or getattr(product, "enhanced_video_url", None)
+            )
+            if not approved_video:
+                raise HTTPException(
+                    status_code=422,
+                    detail="An approved video enhancement must include the enhanced video.",
+                )
+            if getattr(product, "video_url", None) != approved_video:
+                product.video_url = approved_video
+                changed = True
+            product.video_enhancement_approved_at = _now_utc()
+        elif next_video_status == "reverted":
+            original_video = _require_verified_marketplace_video_lineage(
+                getattr(product, "original_video_url", None)
+            )
+            if not original_video:
+                raise HTTPException(
+                    status_code=409,
+                    detail="This listing has no retained original video to restore.",
+                )
+            if getattr(product, "video_url", None) != original_video:
+                product.video_url = original_video
+                changed = True
+            product.video_enhancement_reverted_at = _now_utc()
+        if getattr(product, "video_enhancement_status", None) != next_video_status:
+            product.video_enhancement_status = next_video_status
             changed = True
 
     current_active = bool(getattr(product, "is_active", True))
@@ -8436,6 +8575,8 @@ def delete_marketplace_product(
                 _safe_str(getattr(product, "original_image_url", None)),
                 _safe_str(getattr(product, "enhanced_image_url", None)),
                 _safe_str(getattr(product, "video_url", None)),
+                _safe_str(getattr(product, "original_video_url", None)),
+                _safe_str(getattr(product, "enhanced_video_url", None)),
                 product_voice_url,
                 *vault_media_urls,
             )

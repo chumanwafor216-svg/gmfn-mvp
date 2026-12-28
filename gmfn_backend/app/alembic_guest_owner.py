@@ -15,6 +15,11 @@ PRODUCT_MEDIA_COLUMNS = (
     "media_enhancement_status",
     "media_enhancement_approved_at",
     "media_enhancement_reverted_at",
+    "original_video_url",
+    "enhanced_video_url",
+    "video_enhancement_status",
+    "video_enhancement_approved_at",
+    "video_enhancement_reverted_at",
 )
 SHOP_VOICE_PARENT_CONSTRAINT = "ck_shop_voice_parent_kind_v1"
 VAULT_BLOCK_TABLE = "vault_blocks"
@@ -483,6 +488,17 @@ def prepare_product_media_lineage() -> None:
                 "ADD COLUMN IF NOT EXISTS media_enhancement_approved_at TIMESTAMPTZ",
                 "ALTER TABLE public.marketplace_products "
                 "ADD COLUMN IF NOT EXISTS media_enhancement_reverted_at TIMESTAMPTZ",
+                "ALTER TABLE public.marketplace_products "
+                "ADD COLUMN IF NOT EXISTS original_video_url TEXT",
+                "ALTER TABLE public.marketplace_products "
+                "ADD COLUMN IF NOT EXISTS enhanced_video_url TEXT",
+                "ALTER TABLE public.marketplace_products "
+                "ADD COLUMN IF NOT EXISTS video_enhancement_status "
+                "VARCHAR(24) DEFAULT 'not_requested' NOT NULL",
+                "ALTER TABLE public.marketplace_products "
+                "ADD COLUMN IF NOT EXISTS video_enhancement_approved_at TIMESTAMPTZ",
+                "ALTER TABLE public.marketplace_products "
+                "ADD COLUMN IF NOT EXISTS video_enhancement_reverted_at TIMESTAMPTZ",
                 "ALTER TABLE public.marketplace_products "
                 "ADD COLUMN IF NOT EXISTS image_urls_json TEXT",
                 "UPDATE public.marketplace_products "

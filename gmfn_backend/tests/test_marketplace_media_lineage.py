@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from sqlalchemy import text
 
@@ -50,11 +51,15 @@ def _seed_lineage_product() -> None:
                     id, clan_id, shop_id, seller_user_id, title, description,
                     price, currency, image_url, image_urls_json,
                     original_image_url, enhanced_image_url, media_enhancement_status,
+                    video_url, original_video_url, enhanced_video_url,
+                    video_enhancement_status,
                     visibility_mode, is_active
                 ) VALUES (
                     1, 1, 1, 1, 'Lineage Product', 'Original stays retained',
                     '2500', 'NGN', :original_image, :image_urls,
                     :original_image, :enhanced_image, 'pending_approval',
+                    :enhanced_video, :original_video, :enhanced_video,
+                    'pending_approval',
                     'community_visible', 1
                 )
                 """
@@ -68,6 +73,8 @@ def _seed_lineage_product() -> None:
                         "/uploads/marketplace/images/alternate.jpg",
                     ]
                 ),
+                "original_video": "/uploads/marketplace/videos/qv0_lineage.mp4",
+                "enhanced_video": "/uploads/marketplace/videos/qv1_lineage.mp4",
             },
         )
 
@@ -116,4 +123,52 @@ def test_media_approval_and_revert_keep_public_gallery_first_image_in_sync(
     assert public_after_revert.status_code == 200, public_after_revert.text
     assert public_after_revert.json()["products"][0]["image_urls"][0].endswith(
         "original.jpg"
+    )
+
+
+def test_video_approval_and_revert_keep_the_retained_public_video_binding(
+    client, monkeypatch, tmp_path: Path
+):
+    monkeypatch.setenv("GMFN_SECRET_KEY", "media-lineage-video-test-secret")
+    upload_dir = tmp_path / "uploads"
+    video_dir = upload_dir / "marketplace" / "videos"
+    video_dir.mkdir(parents=True)
+    (video_dir / "qv0_lineage.mp4").write_bytes(b"original-video")
+    (video_dir / "qv1_lineage.mp4").write_bytes(b"prepared-video")
+    monkeypatch.setenv("GMFN_UPLOADS_DIR", str(upload_dir))
+    _seed_lineage_product()
+    headers = _owner_headers()
+
+    approved = client.patch(
+        "/marketplace/products/1",
+        headers=headers,
+        json={
+            "enhanced_video_url": "/uploads/marketplace/videos/qv1_lineage.mp4",
+            "video_enhancement_status": "approved",
+        },
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["item"]["video_url"].endswith("qv1_lineage.mp4")
+    assert approved.json()["item"]["video_enhancement"][
+        "original_video_url_available"
+    ] is True
+
+    public_after_approval = client.get("/marketplace/public/shop/GMFN-U-LINEAGE")
+    assert public_after_approval.status_code == 200, public_after_approval.text
+    assert public_after_approval.json()["products"][0]["video_url"].endswith(
+        "qv1_lineage.mp4"
+    )
+
+    reverted = client.patch(
+        "/marketplace/products/1",
+        headers=headers,
+        json={"video_enhancement_status": "reverted"},
+    )
+    assert reverted.status_code == 200, reverted.text
+    assert reverted.json()["item"]["video_url"].endswith("qv0_lineage.mp4")
+
+    public_after_revert = client.get("/marketplace/public/shop/GMFN-U-LINEAGE")
+    assert public_after_revert.status_code == 200, public_after_revert.text
+    assert public_after_revert.json()["products"][0]["video_url"].endswith(
+        "qv0_lineage.mp4"
     )
