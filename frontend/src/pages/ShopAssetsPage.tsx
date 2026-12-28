@@ -3741,7 +3741,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                   }}
                 />
                 <div style={{ ...helperText(), fontSize: 12.5, lineHeight: 1.35 }}>
-                  Supporting shop picture saved. The public billboard keeps the approved animated GSN entrance.
+                  Supporting shop picture saved. The public billboard uses the universal Blessed Satch template.
                 </div>
               </div>
             ) : null}

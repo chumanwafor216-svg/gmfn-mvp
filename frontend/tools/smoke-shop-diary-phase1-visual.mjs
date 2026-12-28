@@ -1508,10 +1508,10 @@ async function run() {
           throw new Error(`${item.name} did not render the shared universal shop signboard.`);
         }
         if (
-          metrics.shopHeroSource === "fallback" &&
-          metrics.universalShopSignboardArtwork !== "default"
+          metrics.universalShopSignboardPresent &&
+          metrics.universalShopSignboardArtwork !== "universal-template"
         ) {
-          throw new Error(`${item.name} did not use the default signboard artwork for a shop without uploaded artwork.`);
+          throw new Error(`${item.name} did not use the enforced Blessed Satch universal signboard template.`);
         }
       }
       if (item.name.includes("public-shop")) {

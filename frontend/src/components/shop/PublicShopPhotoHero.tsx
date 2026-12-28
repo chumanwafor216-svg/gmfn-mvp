@@ -1,7 +1,6 @@
 import React from "react";
 import type { ShopHeroSource } from "../../lib/shopHeroSelection";
 import UniversalShopSignboard from "./UniversalShopSignboard";
-import UniversalShopHero from "./UniversalShopHero";
 
 type PublicShopPhotoHeroProps = {
   source: ShopHeroSource;
@@ -24,11 +23,7 @@ export default function PublicShopPhotoHero({
   showIdentityMeta = false,
   ownerMenu,
   connectAction,
-  onImageError,
 }: PublicShopPhotoHeroProps) {
-  const useSharedSignboard =
-    source.kind === "fallback" ||
-    (source.kind === "shop" && !source.isVerifiedBlessedSatchArtwork);
   return (
     <section
       data-public-shop-photo-hero="true"
@@ -63,21 +58,11 @@ export default function PublicShopPhotoHero({
           borderRadius: "inherit",
         }}
       >
-        {useSharedSignboard ? (
-          <UniversalShopSignboard
-            shopName={shopName}
-            shopImageUrl={source.kind === "shop" ? source.imageUrl : undefined}
-            compact={compact}
-            context="shop"
-            onImageError={onImageError}
-          />
-        ) : (
-          <UniversalShopHero
-            source={source}
-            compact={compact}
-            onImageError={onImageError}
-          />
-        )}
+        <UniversalShopSignboard
+          shopName={shopName}
+          compact={compact}
+          context="shop"
+        />
       </div>
 
       {ownerMenu ? (

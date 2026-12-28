@@ -2,7 +2,7 @@ import React from "react";
 import { GsnRealisticIcon } from "../GsnRealisticIcon";
 import {
   BrightShopfrontBagMark,
-  GSN_SHOPFRONT_DEFAULT_ARTWORK,
+  GSN_UNIVERSAL_SIGNBOARD_ARTWORK,
 } from "./BrightShopfrontHero";
 
 type UniversalShopSignboardProps = {
@@ -20,14 +20,10 @@ function clean(value: unknown, fallback: string): string {
 
 export default function UniversalShopSignboard({
   shopName,
-  shopImageUrl,
   compact = false,
   context = "shop",
-  onImageError,
 }: UniversalShopSignboardProps) {
   const resolvedName = clean(shopName, "This shop");
-  const resolvedImageUrl = String(shopImageUrl ?? "").trim();
-  const artworkMode = resolvedImageUrl ? "uploaded" : "default";
   const iconSize = compact ? 42 : 72;
   const commerceIconSize = compact ? 54 : 72;
 
@@ -35,7 +31,7 @@ export default function UniversalShopSignboard({
     <div
       data-universal-shop-signboard="true"
       data-shop-signboard-context={context}
-      data-shop-signboard-artwork={artworkMode}
+      data-shop-signboard-artwork="universal-template"
       aria-label={`${resolvedName} shop signboard`}
       style={{
         position: "relative",
@@ -51,13 +47,12 @@ export default function UniversalShopSignboard({
       }}
     >
       <img
-        src={resolvedImageUrl || GSN_SHOPFRONT_DEFAULT_ARTWORK}
+        src={GSN_UNIVERSAL_SIGNBOARD_ARTWORK}
         alt=""
         aria-hidden="true"
         loading="eager"
         decoding="async"
         draggable={false}
-        onError={resolvedImageUrl ? () => onImageError?.(resolvedImageUrl) : undefined}
         style={{
           position: "absolute",
           inset: 0,
@@ -74,9 +69,7 @@ export default function UniversalShopSignboard({
         style={{
           position: "absolute",
           inset: 0,
-          background: resolvedImageUrl
-            ? "linear-gradient(180deg, rgba(3, 16, 31, 0.12) 0%, rgba(3, 16, 31, 0.08) 48%, rgba(3, 16, 31, 0.82) 100%)"
-            : "linear-gradient(180deg, rgba(3, 16, 31, 0.02) 0%, rgba(3, 16, 31, 0.04) 48%, rgba(3, 16, 31, 0.72) 100%)",
+          background: "linear-gradient(180deg, rgba(3, 16, 31, 0.08) 0%, rgba(3, 16, 31, 0.04) 48%, rgba(3, 16, 31, 0.78) 100%)",
           pointerEvents: "none",
         }}
       />
@@ -112,9 +105,9 @@ export default function UniversalShopSignboard({
           alignItems: "center",
           gap: compact ? 5 : 10,
           padding: compact ? "4px 5px" : "8px 10px",
-          background: "linear-gradient(180deg, rgba(4, 20, 37, 0.08), rgba(4, 20, 37, 0.28))",
+          background: "linear-gradient(180deg, rgba(4, 20, 37, 0.94), rgba(4, 20, 37, 0.88))",
           boxShadow:
-            "inset 0 1px 0 rgba(255,255,255,0.14)",
+            "0 8px 18px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.14)",
         }}
       >
         <span

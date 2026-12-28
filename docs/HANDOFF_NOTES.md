@@ -11877,3 +11877,18 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Focused Chromium capture after the responsive wordmark correction: `frontend/screenshots/shop-diary-phase1/30-public-shop-arinze-no-image-390.png`. The 390px render shows a readable GSN wordmark, centered Arinze identity, neon bag, storefront, footer actions and unchanged product journey.
 - Focused checks passed: `npm run audit:universal-shop-hero`, `git diff --check`, and frontend production build (`412` modules transformed). The existing Blessed Satch billboard asset was inspected as the visual control; no claim is made that a physical phone or external visitor was tested.
 - No push, deployment, production change, payment, tariff, commercial activation or broad Shop Diary retest occurred. Only `frontend/src/components/shop/UniversalShopSignboard.tsx` is changed in this follow-up.
+
+## 2026-12-28 - Blessed Satch artwork selected as universal signboard template
+
+- The shared no-upload signboard fallback now uses the existing Blessed Satch storefront artwork at `frontend/public/branding/gsn-blessed-satch-marketplace-billboard.webp` through `GSN_UNIVERSAL_SIGNBOARD_ARTWORK` in `frontend/src/components/shop/BrightShopfrontHero.tsx`.
+- `UniversalShopSignboard` keeps the supplied merchant name dynamic and places an opaque identity plate over the artwork's baked Blessed Satch title, preventing another merchant's billboard from falsely displaying the Blessed Satch name. Uploaded shop artwork remains unchanged and still takes precedence where supplied.
+- Focused verification passed: `node tools/test-shop-hero-selection.mjs`, `node tools/audit-universal-shop-hero.mjs`, `git diff --check`, and the frontend production build (`412` modules transformed).
+- This is an isolated uncommitted frontend change. No push, deployment, production change, payment, tariff, commercial activation or broad visual retest occurred. The existing temporary line-ending-only status on `frontend/tools/smoke-shop-diary-phase1-visual.mjs` remains non-semantic and has no content diff.
+
+## 2026-12-28 - Universal billboard override approved
+
+- The owner explicitly approved using the Blessed Satch artwork as the universal billboard template even when another merchant has uploaded shop artwork.
+- `UniversalShopSignboard` now always renders `GSN_UNIVERSAL_SIGNBOARD_ARTWORK` and reports `data-shop-signboard-artwork="universal-template"`; supplied merchant artwork props are retained only for caller compatibility and are not displayed on billboard surfaces.
+- `PublicShopPhotoHero` now always uses `UniversalShopSignboard`; the bespoke Blessed Satch/public-uploaded artwork branch is no longer rendered. Merchant names, GSN IDs, Connect actions and route permissions remain dynamic.
+- The Shop Assets preview copy now tells owners that the supporting picture is saved separately while the public billboard uses the universal template.
+- Updated the universal billboard audit and visual smoke contract to require the universal template marker. Focused selector/audit tests and the frontend production build pass (`411` modules transformed). No push, deployment, production, payment, tariff or commercial activation occurred.
