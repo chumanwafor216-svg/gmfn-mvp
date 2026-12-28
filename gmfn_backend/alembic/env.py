@@ -79,6 +79,7 @@ OWNER_MEDIATED_SHOP_REVISIONS = frozenset(
         "20261215_repair_commerce_taxonomy_runtime_access",
         "20261215_shop_vault_voice_introductions",
         "20261215_product_media_gallery",
+        "20261228_public_product_video_lineage",
     }
 )
 OWNER_MEDIATED_VAULT_REVISIONS = frozenset(
@@ -163,6 +164,7 @@ def _run_migration_preflight(
         if is_downgrade and downgrade_revisions & {
             "20261215_product_media_gallery",
             "20261215_public_shop_media_lineage",
+            "20261228_public_product_video_lineage",
         }:
             drop_product_media_lineage()
         if is_downgrade and "20261215_shop_vault_voice_introductions" in downgrade_revisions:
@@ -185,6 +187,7 @@ def _run_migration_preflight(
             "20261227_commerce_taxonomy_relationships",
             "20261227_public_discovery_retry_protection",
             "20261228_spotlight_moderation",
+            "20261228_public_product_video_lineage",
         }:
             prepare_pool_disbursement_schema(
                 migration_role=preflight["current_user"],
@@ -197,6 +200,7 @@ def _run_migration_preflight(
             "20261227_commerce_taxonomy_relationships",
             "20261227_public_discovery_retry_protection",
             "20261228_spotlight_moderation",
+            "20261228_public_product_video_lineage",
         }:
             if is_downgrade and "20261223_unified_private_conversations" in downgrade_revisions:
                 drop_private_conversation_schema()
@@ -213,6 +217,7 @@ def _run_migration_preflight(
             "20261227_commerce_taxonomy_relationships",
             "20261227_public_discovery_retry_protection",
             "20261228_spotlight_moderation",
+            "20261228_public_product_video_lineage",
         } and not is_downgrade:
             run_alembic_preparation(
                 connection,

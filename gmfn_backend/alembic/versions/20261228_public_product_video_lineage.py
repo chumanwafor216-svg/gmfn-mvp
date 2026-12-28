@@ -7,7 +7,7 @@ from app.alembic_execution import migration_preflight_enabled
 
 
 revision = "20261228_public_product_video_lineage"
-down_revision = "20261227_public_discovery_retry_protection"
+down_revision = "20261228_spotlight_moderation"
 branch_labels = None
 depends_on = None
 

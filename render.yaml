@@ -23,7 +23,7 @@ services:
       - key: GSN_MIGRATION_EXPECTED_CURRENT_REVISION
         value: 20261227_public_discovery_retry_protection
       - key: GSN_MIGRATION_EXPECTED_HEAD
-        value: 20261228_spotlight_moderation
+        value: 20261228_public_product_video_lineage
       - key: GSN_VAULT_PILOT_ENABLED
         sync: false
       - key: GSN_VAULT_PILOT_SHOP_IDS

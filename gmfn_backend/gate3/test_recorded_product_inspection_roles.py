@@ -14,7 +14,7 @@ from sqlalchemy.engine import URL, make_url
 DATABASE_PREFIX = "gsn_rpi_role_rehearsal_"
 EXPECTED_MIGRATION_HEAD = os.getenv(
     "GSN_MIGRATION_EXPECTED_HEAD",
-    "20261217_vault_logical_container",
+    "20261228_public_product_video_lineage",
 )
 MEDIA_LINEAGE_COLUMNS = {
     "original_image_url",
