@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import PageTopNav from "../components/PageTopNav";
 import GSNBrandMark from "../components/GSNBrandMark";
 import SocialTagShareButton from "../components/SocialTagShareButton";
-import BrightShopfrontHero from "../components/shop/BrightShopfrontHero";
+import UniversalShopSignboard from "../components/shop/UniversalShopSignboard";
 import {
   PrimaryButton,
   SecondaryButton,
@@ -3682,24 +3682,12 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                     "linear-gradient(180deg, #11263B 0%, #193A58 100%)",
                 }}
               >
-                {safeStr(shopPreviewUrl) ? (
-                  <img
-                    src={shopPreviewUrl}
-                    alt="Current shop picture preview"
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      display: "block",
-                      objectFit: "cover",
-                      objectPosition: "center",
-                    }}
-                  />
-                ) : (
-                  <BrightShopfrontHero
-                    compact
-                    shopName={firstTruthy(shopName, shop?.name, "My Shop")}
-                  />
-                )}
+                <UniversalShopSignboard
+                  shopName={firstTruthy(shopName, shop?.name, "My Shop")}
+                  shopImageUrl={shopPreviewUrl}
+                  compact={isCompact}
+                  context="owner-preview"
+                />
 
                 <div
                   style={{

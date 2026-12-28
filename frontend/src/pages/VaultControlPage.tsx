@@ -8,6 +8,7 @@ import {
 } from "../components/StableButton";
 import PaymentProofSubmissionPanel from "../components/PaymentProofSubmissionPanel";
 import SpotlightMediaFrame from "../components/SpotlightMediaFrame";
+import UniversalShopSignboard from "../components/shop/UniversalShopSignboard";
 import VideoSoundEditor from "../components/VideoSoundEditor";
 import SocialTagShareButton from "../components/SocialTagShareButton";
 import { GsnRealisticIcon } from "../components/GsnRealisticIcon";
@@ -2364,8 +2365,15 @@ export default function VaultControlPage() {
           <span style={{ ...vaultHeroBadge(vaultProducts.length > 0), background: "#0B2B4A", color: "#FFE69A", border: "none" }}>{vaultProducts.length} / {VAULT_SLOT_LIMIT} lessons</span>
         </div>
         <div style={{ margin: "0 12px", borderRadius: 24, overflow: "hidden", position: "relative", minHeight: isCompact ? 260 : 330, background: "#09253F" }}>
-          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(3,19,34,0.22) 0%, rgba(3,19,34,0.78) 100%)" }} />
-          <div style={{ position: "absolute", inset: 0, padding: isCompact ? 18 : 26, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+          <div aria-hidden="true" style={{ position: "relative", minHeight: isCompact ? 260 : 330 }}>
+            <UniversalShopSignboard
+              shopName={shopName}
+              shopImageUrl={shop?.image_url}
+              compact={isCompact}
+              context="vault"
+            />
+          </div>
+          <div style={{ padding: isCompact ? 18 : 26, background: "linear-gradient(180deg, #09253F 0%, #0B2B4A 100%)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#FFFFFF" }}>
               <GsnRealisticIcon name="vault-safe" size={48} label="GSN Vault" imageStyle={{ padding: 3 }} />
               <div><div style={{ fontSize: isCompact ? 28 : 38, fontWeight: 950, lineHeight: 0.98 }}>GSN <span style={{ color: "#F6D77A" }}>Vault</span></div><div style={{ marginTop: 6, fontSize: isCompact ? 13 : 16, fontWeight: 850 }}>Skill Acquisition &amp; Mentorship</div></div>

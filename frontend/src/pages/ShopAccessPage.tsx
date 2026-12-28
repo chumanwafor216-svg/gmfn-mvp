@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import ExplainToggle from "../components/ExplainToggle";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import SpotlightMediaFrame from "../components/SpotlightMediaFrame";
+import UniversalShopSignboard from "../components/shop/UniversalShopSignboard";
 import ShopVoiceNotePlayer from "../components/ShopVoiceNotePlayer";
 import VaultAppreciationPanel from "../components/VaultAppreciationPanel";
 import VaultEngagementBar from "../components/VaultEngagementBar";
@@ -944,19 +945,13 @@ export default function ShopAccessPage() {
           <div style={sectionLabel()}>
             {shopAccessIconText("vault", "Vault access", 22)}
           </div>
-          <div
-            style={{
-              marginTop: 10,
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              flexWrap: "wrap",
-            }}
-          >
-            {shopAccessIconTile("vault", 56)}
-            <div style={{ color: "#F8FBFF", fontSize: 34, fontWeight: 1000 }}>
-              {firstTruthy(view?.shop_name, "Private vault shop")}
-            </div>
+          <div style={{ marginTop: 12 }}>
+            <UniversalShopSignboard
+              shopName={firstTruthy(view?.shop_name, "Private vault shop")}
+              shopImageUrl={firstTruthy(view?.banner_url, view?.image_url)}
+              compact
+              context="vault"
+            />
           </div>
           <div style={{ marginTop: 12, ...helperText(), maxWidth: 860, color: "#D7E3F1" }}>
             Shared privately by {firstTruthy(view?.owner_name, view?.gmfn_id, "the shop owner")}.

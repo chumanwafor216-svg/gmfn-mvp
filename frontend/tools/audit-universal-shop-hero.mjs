@@ -9,10 +9,14 @@ const files = {
   selector: "src/lib/shopHeroSelection.ts",
   component: "src/components/shop/UniversalShopHero.tsx",
   bright: "src/components/shop/BrightShopfrontHero.tsx",
+  signboard: "src/components/shop/UniversalShopSignboard.tsx",
   entrance: "src/components/shop/GsnShopEntranceAnimation.tsx",
   publicHero: "src/components/shop/PublicShopPhotoHero.tsx",
   gallery: "src/pages/ShopGalleryPage.tsx",
   assets: "src/pages/ShopAssetsPage.tsx",
+  spotlight: "src/pages/SubscriptionSpotlightPage.tsx",
+  vault: "src/pages/VaultControlPage.tsx",
+  vaultAccess: "src/pages/ShopAccessPage.tsx",
 };
 const source = Object.fromEntries(
   Object.entries(files).map(([key, relativePath]) => [
@@ -79,6 +83,10 @@ for (const forbidden of ["Spotlight", "spotlight", "ShopDiary", "shopDiary", "Tr
 requireText("component", 'data-universal-shop-hero="true"', "The shared hero component contract is missing.");
 requireText("component", "onError={() => onImageError?.(source.imageUrl)}", "Hero image failures must trigger fallback selection.");
 requireText("component", 'name="shop-storefront"', "Neutral GSN storefront fallback is missing.");
+requireText("signboard", 'data-universal-shop-signboard="true"', "The universal signboard renderer is missing.");
+requireText("signboard", 'data-shop-signboard-name="true"', "The universal signboard must render the current merchant name.");
+requireText("signboard", 'name="public-globe"', "The universal signboard must use the realistic GSN globe artwork.");
+requireText("signboard", 'name="shopping-cart"', "The universal signboard must use the realistic shopping artwork.");
 requireText("bright", 'data-bright-shopfront="true"', "The bright ordinary-shop storefront is missing.");
 requireText("bright", 'data-bright-shopfront-name="true"', "The ordinary-shop storefront must render the current merchant name in its signboard.");
 requireText("bright", "GSN_SHOPFRONT_DEFAULT_ARTWORK", "The ordinary-shop storefront must reuse the approved realistic entrance asset.");
@@ -97,11 +105,11 @@ requireText("entrance", "onPlaying={hideLoopCover}", "The loop cover must clear 
 requireText("entrance", "/branding/gsn-shop-entrance-approved.mp4", "The approved cropped storefront asset is missing.");
 requireText("entrance", "/branding/gsn-shop-entrance-approved-poster.jpg", "The approved storefront poster fallback is missing.");
 requireText("publicHero", 'data-public-shop-photo-hero="true"', "The full-width Public Shop photo hero contract is missing.");
-requireText("publicHero", "<BrightShopfrontHero", "Public Shop must use the reusable bright storefront for ordinary shops.");
+requireText("publicHero", "<UniversalShopSignboard", "Public Shop must use the reusable universal signboard for ordinary shops and uploaded artwork.");
 requireText("publicHero", "data-public-shop-identity-meta", "Public Shop must retain GSN ID metadata in the shared hero.");
-requireText("publicHero", "isVerifiedBlessedSatchArtwork", "Uploaded photos and the exact verified bespoke artwork must have separate caption behavior.");
-requireText("publicHero", 'data-public-shop-photo-caption="true"', "Ordinary uploaded photos must show a compact merchant-name caption.");
-requireText("selector", "isVerifiedBlessedSatchArtwork: true", "Only the exact verified bespoke artwork branch may suppress the merchant-name caption.");
+requireText("publicHero", "isVerifiedBlessedSatchArtwork", "Uploaded photos and the exact verified bespoke artwork must have separate signboard behavior.");
+requireText("publicHero", "useSharedSignboard", "Public Shop must choose the shared signboard from the selected artwork source.");
+requireText("selector", "isVerifiedBlessedSatchArtwork: true", "Only the exact verified bespoke artwork branch may keep its own identity artwork treatment.");
 forbidText("publicHero", "GsnShopEntranceAnimation", "The ordinary-shop hero must not mount the retired dark entrance animation.");
 forbidText("publicHero", 'data-shared-shop-billboard-mask="true"', "The ordinary-shop hero must not use the old dark billboard mask.");
 forbidText("publicHero", 'data-shared-shop-billboard-title="true"', "The ordinary-shop hero must not use the old duplicate title overlay.");
@@ -132,7 +140,7 @@ requireText("assets", "Use this portrait publicly", "Portrait reuse must require
 requireText("assets", "new File(", "Portrait reuse must create an independent shop-media file.");
 requireText("assets", "setShopPreviewFromFile(profilePortraitFile)", "Portrait reuse must enter the ordinary shop preview path.");
 requireText("assets", "uploadMarketplaceImageFile(shopSelectedFile)", "Selected portraits must use the existing marketplace image engine.");
-requireText("assets", "BrightShopfrontHero", "The owner billboard preview must use the shared bright storefront.");
+requireText("assets", "<UniversalShopSignboard", "The owner billboard preview must use the universal signboard renderer.");
 forbidText("assets", "GsnShopEntranceAnimation", "The owner billboard preview must not mount the retired dark entrance animation.");
 requireText("assets", 'data-shop-supporting-picture-preview="true"', "The existing owner-selected shop picture must remain visibly reviewable.");
 requireText(
@@ -140,6 +148,12 @@ requireText(
   "change automatically when your profile portrait changes.",
   "Portrait consent copy must explain that shop media does not silently track profile changes."
 );
+requireText("spotlight", "<UniversalShopSignboard", "Paid Spotlight must use the universal signboard renderer.");
+requireText("spotlight", 'context="spotlight"', "Paid Spotlight must identify its shared signboard context.");
+requireText("vault", "<UniversalShopSignboard", "Vault control must use the universal signboard renderer.");
+requireText("vault", 'context="vault"', "Vault control must identify its shared signboard context.");
+requireText("vaultAccess", "<UniversalShopSignboard", "Private Vault access must use the universal signboard renderer.");
+requireText("vaultAccess", 'context="vault"', "Private Vault access must identify its shared signboard context.");
 
 if (findings.length) {
   console.error("Universal Shop Hero audit failed:\n");

@@ -6,6 +6,7 @@ import {
   SubtleButton,
 } from "../components/StableButton";
 import SpotlightMediaFrame from "../components/SpotlightMediaFrame";
+import UniversalShopSignboard from "../components/shop/UniversalShopSignboard";
 import VideoSoundEditor from "../components/VideoSoundEditor";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import PaymentProofSubmissionPanel from "../components/PaymentProofSubmissionPanel";
@@ -1312,9 +1313,6 @@ export default function SubscriptionSpotlightPage() {
             <h1 style={{ margin: isCompact ? 0 : "16px 0 0", color: "#FFFFFF", fontSize: isCompact ? 24 : 38, lineHeight: 1.04, fontWeight: 950, textTransform: isCompact ? "none" : "uppercase" }}>
               {isCompact ? shopName : "Subscription Spotlight"}
             </h1>
-            <div style={{ marginTop: 12, color: "#F8FBFF", fontSize: 28, lineHeight: 1.1, fontWeight: 950, display: isCompact ? "none" : "block" }}>
-              {shopName}
-            </div>
             <div style={{ marginTop: 14, color: "#E8F1FA", fontSize: 18, lineHeight: 1.55, maxWidth: 640, fontWeight: 760, display: isCompact ? "none" : "block" }}>
               Paid priority for one clear shop update. Choose credits, confirm the exact price, pay through the bank rail, then publish from this page only.
             </div>
@@ -1346,24 +1344,19 @@ export default function SubscriptionSpotlightPage() {
           </div>
           <div
             style={{
-              display: isCompact ? "none" : "grid",
-              minHeight: 220,
+              display: "grid",
+              minHeight: isCompact ? 180 : 220,
               borderRadius: 24,
-              border: "1px solid rgba(243,208,106,0.26)",
-              background: "linear-gradient(145deg, rgba(255,255,255,0.12), rgba(255,255,255,0.05))",
               position: "relative",
               overflow: "hidden",
-              placeItems: "center",
-              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08), 0 16px 34px rgba(0,0,0,0.16)",
             }}
           >
-            {shopHeroImage ? (
-              <img src={shopHeroImage} alt="" aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.24, pointerEvents: "none" }} />
-            ) : null}
-            <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(180deg, rgba(6,17,31,0.36), rgba(6,17,31,0.78))" }} />
-            <div style={{ position: "relative", width: 118, height: 118, borderRadius: 999, border: "1px solid rgba(243,208,106,0.42)", display: "grid", placeItems: "center", background: "radial-gradient(circle at 36% 28%, rgba(255,255,255,0.24), transparent 28%), linear-gradient(180deg, #174C78, #071424)", color: "#F3D06A", fontSize: 58, fontWeight: 950 }}>
-              S
-            </div>
+            <UniversalShopSignboard
+              shopName={shopName}
+              shopImageUrl={shopHeroImage}
+              compact={isCompact}
+              context="spotlight"
+            />
             <div style={{ position: "absolute", left: 18, right: 18, bottom: 18, textAlign: "center", color: "#FFFFFF", fontWeight: 950, fontSize: 20 }}>
               {labelWithIcon("spark", "Priority spotlight")}
             </div>
@@ -1832,7 +1825,7 @@ export default function SubscriptionSpotlightPage() {
                   videoPoster={resolveAssetSrc(imagePreviewUrl) || undefined}
                   alt="Subscription Spotlight preview"
                   frameStyle={{ width: "100%", minHeight: 220, height: 220, borderRadius: 18, border: "none" }}
-                  mediaStyle={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  mediaStyle={{ width: "100%", height: "100%", objectFit: "contain", objectPosition: "center center" }}
                   showVideoControls
                   showAudioUnlock={Boolean(finishedVideoUrl || videoPreviewUrl)}
                   audioUnlockLabel="Sound on"

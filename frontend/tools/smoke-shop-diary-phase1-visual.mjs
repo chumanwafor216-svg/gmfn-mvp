@@ -673,6 +673,9 @@ async function collectMetrics(page) {
       : null;
     const shopSignboard = document.querySelector(".public-shop-signboard");
     const shopSignboardStyle = shopSignboard ? getComputedStyle(shopSignboard) : null;
+    const universalShopSignboard = document.querySelector(
+      '[data-universal-shop-signboard="true"]'
+    );
     const shopHero = document.querySelector('[data-public-shop-photo-hero="true"]');
     const shopHeroSource = shopHero?.getAttribute("data-shop-hero-source") || null;
     const shopHeroRect = shopHero?.getBoundingClientRect();
@@ -895,6 +898,14 @@ async function collectMetrics(page) {
       shopSignboardBorderWidth: shopSignboardStyle?.borderTopWidth || null,
       shopSignboardOutlineWidth: shopSignboardStyle?.outlineWidth || null,
       shopSignboardBackgroundImage: shopSignboardStyle?.backgroundImage || null,
+      universalShopSignboardPresent: Boolean(universalShopSignboard),
+      universalShopSignboardContext:
+        universalShopSignboard?.getAttribute("data-shop-signboard-context") || null,
+      universalShopSignboardArtwork:
+        universalShopSignboard?.getAttribute("data-shop-signboard-artwork") || null,
+      universalShopSignboardName:
+        universalShopSignboard?.querySelector('[data-shop-signboard-name="true"]')
+          ?.textContent?.trim() || null,
       shopHeroBoundary: shopHero?.getAttribute("data-shop-hero-boundary") || null,
       shopHeroWidth: shopHeroRect ? Math.round(shopHeroRect.width) : null,
       shopHeroHeight: shopHeroRect ? Math.round(shopHeroRect.height) : null,
@@ -1493,38 +1504,14 @@ async function run() {
         throw new Error(`${item.name} widened horizontally: ${metrics.scrollWidth} > ${metrics.innerWidth}`);
       }
       if (item.route.startsWith("/shop/") || item.route.includes("#shop-assets-picture")) {
-        const minimumEntranceWidth = item.route.includes("#shop-assets-picture") ? 220 : 250;
-        const minimumEntranceHeight = item.route.includes("#shop-assets-picture") ? 180 : 220;
-        if (metrics.shopHeroSource === "fallback" && !metrics.shopEntranceVideoPresent) {
-          throw new Error(`${item.name} did not render the approved animated shop entrance.`);
+        if (metrics.shopHeroSource === "fallback" && !metrics.universalShopSignboardPresent) {
+          throw new Error(`${item.name} did not render the shared universal shop signboard.`);
         }
         if (
-          metrics.shopHeroSource === "fallback" && (
-            metrics.shopEntranceReadyState < 2 ||
-            metrics.shopEntranceWidth < minimumEntranceWidth ||
-            metrics.shopEntranceHeight < minimumEntranceHeight
-          )
+          metrics.shopHeroSource === "fallback" &&
+          metrics.universalShopSignboardArtwork !== "default"
         ) {
-          throw new Error(
-            `${item.name} did not load a visible approved shop-entrance video: ` +
-            JSON.stringify({
-              readyState: metrics.shopEntranceReadyState,
-              width: metrics.shopEntranceWidth,
-              height: metrics.shopEntranceHeight,
-              minimumEntranceWidth,
-              minimumEntranceHeight,
-            })
-          );
-        }
-        if (
-          metrics.shopHeroSource === "fallback" && (
-            !metrics.shopEntranceMuted ||
-            !metrics.shopEntranceLoop ||
-            !metrics.shopEntranceInline ||
-            metrics.shopEntranceControls
-          )
-        ) {
-          throw new Error(`${item.name} changed the muted inline looping entrance contract.`);
+          throw new Error(`${item.name} did not use the default signboard artwork for a shop without uploaded artwork.`);
         }
       }
       if (item.name.includes("public-shop")) {
@@ -1553,7 +1540,6 @@ async function run() {
         }
         if (
           metrics.shopHeroBoundary !== null ||
-          (metrics.shopHeroSource === "fallback" && metrics.shopEntranceObjectFit !== "cover") ||
           metrics.shopSignboardPadding !== "0px" ||
           metrics.shopSignboardBorderWidth !== "0px" ||
           metrics.shopSignboardOutlineWidth !== "0px" ||
@@ -1610,7 +1596,7 @@ async function run() {
         }
         if (
           !metrics.brightShopfrontNamePresent ||
-          metrics.brightShopfrontNameText !== item.shopName ||
+          metrics.brightShopfrontNameText !== (item.shopName || shop.name) ||
           metrics.brightShopfrontNameWhiteSpace !== "normal" ||
           !["anywhere", "break-word"].includes(metrics.brightShopfrontNameOverflowWrap) ||
           metrics.shopIdentityOverlayHeight !== null
