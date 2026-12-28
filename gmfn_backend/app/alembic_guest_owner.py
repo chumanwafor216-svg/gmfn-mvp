@@ -16,6 +16,7 @@ PRODUCT_MEDIA_COLUMNS = (
     "media_enhancement_approved_at",
     "media_enhancement_reverted_at",
     "original_video_url",
+    "compatible_original_video_url",
     "enhanced_video_url",
     "video_enhancement_status",
     "video_enhancement_approved_at",
@@ -490,6 +491,8 @@ def prepare_product_media_lineage() -> None:
                 "ADD COLUMN IF NOT EXISTS media_enhancement_reverted_at TIMESTAMPTZ",
                 "ALTER TABLE public.marketplace_products "
                 "ADD COLUMN IF NOT EXISTS original_video_url TEXT",
+                "ALTER TABLE public.marketplace_products "
+                "ADD COLUMN IF NOT EXISTS compatible_original_video_url TEXT",
                 "ALTER TABLE public.marketplace_products "
                 "ADD COLUMN IF NOT EXISTS enhanced_video_url TEXT",
                 "ALTER TABLE public.marketplace_products "

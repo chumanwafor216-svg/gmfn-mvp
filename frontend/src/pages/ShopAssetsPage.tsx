@@ -138,11 +138,13 @@ type ProductRecord = {
   } | null;
   video_url?: string | null;
   original_video_url?: string | null;
+  compatible_original_video_url?: string | null;
   enhanced_video_url?: string | null;
   video_enhancement_status?: string | null;
   video_enhancement?: {
     status?: string | null;
     original_video_url_available?: boolean;
+    compatible_original_video_url_available?: boolean;
     enhanced_video_url_available?: boolean;
   } | null;
   visibility_mode?: string | null;
@@ -767,7 +769,11 @@ async function uploadMarketplaceVideoFile(
   durationSeconds?: number | null,
   clanId?: number | null,
   sound?: MarketplaceVideoSoundOptions | null
-): Promise<{ url: string; originalUrl: string }> {
+): Promise<{
+  url: string;
+  originalUrl: string;
+  compatibleOriginalUrl: string;
+}> {
   const data = await uploadMarketplaceVideoFileApi(
     file,
     durationSeconds ?? null,
@@ -790,6 +796,7 @@ async function uploadMarketplaceVideoFile(
     return {
       url,
       originalUrl: firstTruthy(data?.original_url),
+      compatibleOriginalUrl: firstTruthy(data?.compatible_original_url),
     };
   }
 
@@ -2651,7 +2658,9 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
     setProductSelectedVideoFile(null);
     setProductVideoSound(null);
     setProductVideoDurationSeconds(null);
-    setProductOriginalVideoPreviewUrl(firstTruthy(item?.original_video_url));
+    setProductOriginalVideoPreviewUrl(
+      firstTruthy(item?.compatible_original_video_url, item?.original_video_url)
+    );
     setProductVideoEnhancementApproved(false);
     setProductVoice(null);
     setProductVoiceDurationSeconds(null);
@@ -2906,6 +2915,8 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
       let nextEnhancedImageUrl = safeStr(editingProduct?.enhanced_image_url) || null;
       let nextVideoUrl = safeStr(productVideoUrlInput) || null;
       let nextOriginalVideoUrl = safeStr(editingProduct?.original_video_url) || null;
+      let nextCompatibleOriginalVideoUrl =
+        safeStr(editingProduct?.compatible_original_video_url) || null;
       let nextEnhancedVideoUrl = safeStr(editingProduct?.enhanced_video_url) || null;
       const editingImageUrl = safeStr(editingProduct?.image_url);
       const editingVideoUrl = safeStr(editingProduct?.video_url);
@@ -2968,8 +2979,12 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
         nextVideoUrl = preparedVideo.url;
         nextEnhancedVideoUrl = preparedVideo.url;
         nextOriginalVideoUrl = preparedVideo.originalUrl || null;
+        nextCompatibleOriginalVideoUrl = preparedVideo.compatibleOriginalUrl || null;
         if (!nextOriginalVideoUrl) {
           throw new Error("GSN could not retain the original video for reversal.");
+        }
+        if (!nextCompatibleOriginalVideoUrl) {
+          throw new Error("GSN could not prepare a browser-compatible original for reversal.");
         }
         if (!mountedRef.current) return;
       }
@@ -3040,6 +3055,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
           : undefined,
         video_url: nextVideoUrl,
         original_video_url: nextOriginalVideoUrl,
+        compatible_original_video_url: nextCompatibleOriginalVideoUrl,
         enhanced_video_url: nextEnhancedVideoUrl,
         video_enhancement_status: productSelectedVideoFile
           ? productVideoEnhancementApproved
@@ -3220,10 +3236,13 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
       });
       await loadPage();
       if (mountedRef.current) {
-        const originalVideoUrl = firstTruthy(product?.original_video_url);
-        setProductVideoUrlInput(originalVideoUrl);
-        setProductVideoPreviewUrl(originalVideoUrl);
-        setProductOriginalVideoPreviewUrl(originalVideoUrl);
+        const compatibleOriginalVideoUrl = firstTruthy(
+          product?.compatible_original_video_url,
+          product?.original_video_url
+        );
+        setProductVideoUrlInput(compatibleOriginalVideoUrl);
+        setProductVideoPreviewUrl(compatibleOriginalVideoUrl);
+        setProductOriginalVideoPreviewUrl(compatibleOriginalVideoUrl);
         setProductVideoEnhancementApproved(false);
         showProductFormNotice(
           "success",

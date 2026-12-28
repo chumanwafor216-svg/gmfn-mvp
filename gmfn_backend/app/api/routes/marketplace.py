@@ -85,6 +85,7 @@ from app.services.marketplace_media_cleanup_service import (
     queue_marketplace_media_deletions,
 )
 from app.services.marketplace_media_quality_service import (
+    is_verified_compatible_original_video_url,
     is_verified_marketplace_video_url,
     is_verified_marketplace_video_lineage_url,
 )
@@ -307,6 +308,21 @@ def _require_verified_prepared_marketplace_video(value: Any) -> Optional[str]:
         detail={
             "code": "verified_prepared_video_required",
             "message": "The prepared product video must be a GSN-managed qv1 video.",
+        },
+    )
+
+
+def _require_verified_compatible_original_video(value: Any) -> Optional[str]:
+    video_url = _safe_str(value) or None
+    if video_url is None:
+        return None
+    if is_verified_compatible_original_video_url(video_url):
+        return video_url
+    raise HTTPException(
+        status_code=400,
+        detail={
+            "code": "verified_compatible_original_video_required",
+            "message": "The compatible original video must be a GSN-managed qv0c MP4.",
         },
     )
 SPOTLIGHT_OPPORTUNITY_CATEGORIES = {
@@ -4380,6 +4396,7 @@ class MarketplaceProductCreateIn(BaseModel):
     image_urls: Optional[list[str]] = Field(default=None, max_length=8)
     video_url: Optional[str] = Field(default=None, max_length=4000)
     original_video_url: Optional[str] = Field(default=None, max_length=4000)
+    compatible_original_video_url: Optional[str] = Field(default=None, max_length=4000)
     enhanced_video_url: Optional[str] = Field(default=None, max_length=4000)
     video_enhancement_status: Literal[
         "not_requested", "pending_approval", "approved", "reverted"
@@ -4406,6 +4423,7 @@ class MarketplaceProductUpdateIn(BaseModel):
     image_urls: Optional[list[str]] = Field(default=None, max_length=8)
     video_url: Optional[str] = Field(default=None, max_length=4000)
     original_video_url: Optional[str] = Field(default=None, max_length=4000)
+    compatible_original_video_url: Optional[str] = Field(default=None, max_length=4000)
     enhanced_video_url: Optional[str] = Field(default=None, max_length=4000)
     video_enhancement_status: Optional[
         Literal["not_requested", "pending_approval", "approved", "reverted"]
@@ -4788,6 +4806,9 @@ def _product_out(
         image_urls = [image_url]
     stored_video_url = _stored_media_url(getattr(product, "video_url", None))
     stored_original_video_url = _stored_media_url(getattr(product, "original_video_url", None))
+    stored_compatible_original_video_url = _stored_media_url(
+        getattr(product, "compatible_original_video_url", None)
+    )
     stored_enhanced_video_url = _stored_media_url(getattr(product, "enhanced_video_url", None))
     video_url = (
         None
@@ -4831,6 +4852,11 @@ def _product_out(
         "image_urls": image_urls,
         "video_url": video_url,
         "original_video_url": stored_original_video_url if include_private_sale_details else None,
+        "compatible_original_video_url": (
+            stored_compatible_original_video_url
+            if include_private_sale_details
+            else None
+        ),
         "enhanced_video_url": stored_enhanced_video_url if include_private_sale_details else None,
         "image_url_available": _media_url_available(image_url),
         "video_url_available": _media_url_available(video_url),
@@ -4855,6 +4881,9 @@ def _product_out(
                 "not_requested",
             ),
             "original_video_url_available": bool(stored_original_video_url),
+            "compatible_original_video_url_available": bool(
+                stored_compatible_original_video_url
+            ),
             "enhanced_video_url_available": bool(stored_enhanced_video_url),
         },
         "visibility_mode": visibility_mode,
@@ -7450,6 +7479,9 @@ def create_marketplace_product(
     verified_original_video_url = _require_verified_marketplace_video_lineage(
         payload.original_video_url
     )
+    verified_compatible_original_video_url = _require_verified_compatible_original_video(
+        payload.compatible_original_video_url
+    )
     verified_enhanced_video_url = _require_verified_prepared_marketplace_video(
         payload.enhanced_video_url
     )
@@ -7504,6 +7536,7 @@ def create_marketplace_product(
                 "media_enhancement_status": payload.media_enhancement_status,
                 "video_url": verified_video_url,
                 "original_video_url": verified_original_video_url,
+                "compatible_original_video_url": verified_compatible_original_video_url,
                 "enhanced_video_url": verified_enhanced_video_url,
                 "video_enhancement_status": payload.video_enhancement_status,
                 "visibility_mode": visibility_mode,
@@ -7609,6 +7642,7 @@ def create_marketplace_product(
         setattr(product, "video_url", verified_video_url)
     if hasattr(product, "original_video_url"):
         product.original_video_url = verified_original_video_url
+        product.compatible_original_video_url = verified_compatible_original_video_url
         product.enhanced_video_url = verified_enhanced_video_url
         product.video_enhancement_status = payload.video_enhancement_status
         product.video_enhancement_approved_at = (
@@ -8123,6 +8157,17 @@ def update_marketplace_product(
             product.original_video_url = new_original_video
             changed = True
 
+    if "compatible_original_video_url" in provided:
+        new_compatible_original_video = _require_verified_compatible_original_video(
+            payload.compatible_original_video_url
+        )
+        if (
+            getattr(product, "compatible_original_video_url", None)
+            != new_compatible_original_video
+        ):
+            product.compatible_original_video_url = new_compatible_original_video
+            changed = True
+
     if "enhanced_video_url" in provided:
         new_enhanced_video = _require_verified_prepared_marketplace_video(
             payload.enhanced_video_url
@@ -8188,8 +8233,32 @@ def update_marketplace_product(
                     status_code=409,
                     detail="This listing has no retained original video to restore.",
                 )
-            if getattr(product, "video_url", None) != original_video:
-                product.video_url = original_video
+            compatible_original_video = _safe_str(
+                getattr(product, "compatible_original_video_url", None)
+            )
+            if compatible_original_video:
+                compatible_original_video = _require_verified_compatible_original_video(
+                    compatible_original_video
+                )
+            else:
+                compatible_original_video = (
+                    original_video
+                    if (
+                        original_video.lower().endswith(".mp4")
+                        and is_verified_marketplace_video_lineage_url(original_video)
+                    )
+                    else None
+                )
+            if not compatible_original_video:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        "This listing has no browser-compatible retained original video. "
+                        "Upload the original again to create one."
+                    ),
+                )
+            if getattr(product, "video_url", None) != compatible_original_video:
+                product.video_url = compatible_original_video
                 changed = True
             product.video_enhancement_reverted_at = _now_utc()
         if getattr(product, "video_enhancement_status", None) != next_video_status:
@@ -8576,6 +8645,7 @@ def delete_marketplace_product(
                 _safe_str(getattr(product, "enhanced_image_url", None)),
                 _safe_str(getattr(product, "video_url", None)),
                 _safe_str(getattr(product, "original_video_url", None)),
+                _safe_str(getattr(product, "compatible_original_video_url", None)),
                 _safe_str(getattr(product, "enhanced_video_url", None)),
                 product_voice_url,
                 *vault_media_urls,

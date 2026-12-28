@@ -21,6 +21,10 @@ def upgrade() -> None:
     }
     columns = (
         ("original_video_url", sa.Column("original_video_url", sa.Text(), nullable=True)),
+        (
+            "compatible_original_video_url",
+            sa.Column("compatible_original_video_url", sa.Text(), nullable=True),
+        ),
         ("enhanced_video_url", sa.Column("enhanced_video_url", sa.Text(), nullable=True)),
         (
             "video_enhancement_status",
@@ -56,6 +60,7 @@ def downgrade() -> None:
         "video_enhancement_approved_at",
         "video_enhancement_status",
         "enhanced_video_url",
+        "compatible_original_video_url",
         "original_video_url",
     ):
         op.drop_column("marketplace_products", column_name)

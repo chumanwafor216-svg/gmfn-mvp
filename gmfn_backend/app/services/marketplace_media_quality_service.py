@@ -64,6 +64,9 @@ _MANAGED_VIDEO_PATH = re.compile(
 _MANAGED_ORIGINAL_VIDEO_PATH = re.compile(
     r"^/uploads/marketplace/videos/qv0_[A-Za-z0-9_-]+(?:[.]mp4|[.]webm|[.]mov)$"
 )
+_MANAGED_COMPATIBLE_ORIGINAL_VIDEO_PATH = re.compile(
+    r"^/uploads/marketplace/videos/qv0c_[A-Za-z0-9_-]+[.]mp4$"
+)
 
 
 def _runtime_memory_logging_enabled() -> bool:
@@ -909,6 +912,7 @@ def normalize_marketplace_video(
     sound_mode: str | None = None,
     delivery_profile: str = 'marketplace',
     max_duration_seconds: float | None = None,
+    preserve_source_visuals: bool = False,
 ) -> NormalizedVideo:
     input_path = Path(source_path)
     destination = Path(output_path)
@@ -1008,6 +1012,11 @@ def normalize_marketplace_video(
     )
     if finish_profile is not None and finish_seconds not in {5, 10}:
         raise MediaQualityError('video_finish_duration_invalid', 'Choose a 5-second or 10-second GSN finish.')
+    if preserve_source_visuals and finish_profile is not None:
+        raise MediaQualityError(
+            'compatible_original_finish_invalid',
+            'A compatible original copy cannot include a visual finish.',
+        )
 
     if (
         is_vault_delivery
@@ -1098,10 +1107,14 @@ def normalize_marketplace_video(
         [
             "-vf",
             (
-                f"scale={width}:{height},"
-                "hqdn3d=1.0:0.8:1.5:1.0,"
-                "eq=brightness=0.01:contrast=1.02:saturation=1.015,"
-                "unsharp=5:5:0.20:3:3:0"
+                f"scale={width}:{height}"
+                if preserve_source_visuals
+                else (
+                    f"scale={width}:{height},"
+                    "hqdn3d=1.0:0.8:1.5:1.0,"
+                    "eq=brightness=0.01:contrast=1.02:saturation=1.015,"
+                    "unsharp=5:5:0.20:3:3:0"
+                )
             ),
             "-r",
             f"{output_fps:g}",
@@ -1298,6 +1311,9 @@ def normalize_marketplace_video(
             "approved_shopfront_closing" if finish_profile is not None else None
         ),
         branding_seconds=branding_seconds,
+        visual_preparation=(
+            'compatible_original' if preserve_source_visuals else 'gsn_clear'
+        ) if finish_profile is None else 'gsn_natural',
     )
 
 
@@ -1644,3 +1660,26 @@ def is_verified_marketplace_video_url(value: Any) -> bool:
 
 def is_verified_marketplace_video_lineage_url(value: Any) -> bool:
     return verified_marketplace_video_lineage_path(value) is not None
+
+
+def verified_compatible_original_video_path(value: Any) -> Path | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    path = urlsplit(raw).path
+    if not _MANAGED_COMPATIBLE_ORIGINAL_VIDEO_PATH.fullmatch(path):
+        return None
+
+    filename = Path(path).name
+    root = _uploads_root().resolve()
+    candidate = (root / "marketplace" / "videos" / filename).resolve()
+    expected_parent = (root / "marketplace" / "videos").resolve()
+    try:
+        candidate.relative_to(expected_parent)
+    except ValueError:
+        return None
+    return candidate if candidate.is_file() else None
+
+
+def is_verified_compatible_original_video_url(value: Any) -> bool:
+    return verified_compatible_original_video_path(value) is not None

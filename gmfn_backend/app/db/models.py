@@ -3845,6 +3845,7 @@ class MarketplaceProduct(Base):
     video_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     full_video_storage_ref: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     original_video_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    compatible_original_video_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     enhanced_video_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     video_enhancement_status: Mapped[str] = mapped_column(
         String(24),

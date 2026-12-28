@@ -1247,11 +1247,15 @@ async def upload_marketplace_video(
         else None
     )
     output_path = _video_processing_dir() / f"{processing_token}.normalized.mp4"
+    compatible_output_path = _video_processing_dir() / f"{processing_token}.compatible.mp4"
     filename = f"qv1_{_random_name('.mp4')}"
     filepath = _video_upload_dir() / filename
     original_filename = f"qv0_{_random_name(ext)}"
     original_filepath = _video_upload_dir() / original_filename
+    compatible_original_filename = f"qv0c_{_random_name('.mp4')}"
+    compatible_original_filepath = _video_upload_dir() / compatible_original_filename
     original_retained = False
+    compatible_original_retained = False
 
     try:
         source_size_limit = (
@@ -1283,6 +1287,13 @@ async def upload_marketplace_video(
             sound_mode=selected_sound_mode,
             delivery_profile=selected_delivery_profile,
         )
+        if selected_delivery_profile != "vault":
+            normalize_marketplace_video(
+                input_path,
+                compatible_output_path,
+                delivery_profile=selected_delivery_profile,
+                preserve_source_visuals=True,
+            )
         vault_storage_ref = None
         if selected_delivery_profile == "vault":
             if not r2_configured():
@@ -1331,6 +1342,8 @@ async def upload_marketplace_video(
             shutil.copyfile(str(input_path), str(original_filepath))
             original_retained = True
             shutil.move(str(output_path), str(filepath))
+            shutil.move(str(compatible_output_path), str(compatible_original_filepath))
+            compatible_original_retained = True
     except MediaQualityError as exc:
         raise HTTPException(
             status_code=400,
@@ -1396,8 +1409,12 @@ async def upload_marketplace_video(
             sound_input_path.unlink(missing_ok=True)
         output_path.unlink(missing_ok=True)
         output_path.with_suffix('.overlay.png').unlink(missing_ok=True)
+        compatible_output_path.unlink(missing_ok=True)
+        compatible_output_path.with_suffix('.overlay.png').unlink(missing_ok=True)
         if not original_retained:
             original_filepath.unlink(missing_ok=True)
+        if not compatible_original_retained:
+            compatible_original_filepath.unlink(missing_ok=True)
 
     return {
         "ok": True,
@@ -1446,6 +1463,11 @@ async def upload_marketplace_video(
             None
             if selected_delivery_profile == "vault"
             else _public_url_for("videos", original_filename)
+        ),
+        "compatible_original_url": (
+            None
+            if selected_delivery_profile == "vault"
+            else _public_url_for("videos", compatible_original_filename)
         ),
         "storage_ref": vault_storage_ref,
         "storage_provider": "cloudflare_r2" if selected_delivery_profile == "vault" else "local",

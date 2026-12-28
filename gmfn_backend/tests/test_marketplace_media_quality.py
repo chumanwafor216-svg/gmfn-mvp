@@ -269,6 +269,33 @@ def test_quality_gate_accepts_reported_570x1280_spotlight_portrait(tmp_path: Pat
     assert result.output.long_edge <= SPOTLIGHT_MAX_VIDEO_LONG_EDGE
 
 
+def test_compatible_original_copy_keeps_shape_and_audio_without_visual_finish(
+    tmp_path: Path,
+):
+    source = _make_video(
+        tmp_path / "original-source.mp4",
+        size="720x1280",
+        seconds=2,
+        with_audio=True,
+    )
+    output = tmp_path / "qv0c_original.mp4"
+
+    result = normalize_marketplace_video(
+        source,
+        output,
+        preserve_source_visuals=True,
+    )
+
+    assert output.is_file()
+    assert result.visual_preparation == "compatible_original"
+    assert result.output.codec == "h264"
+    assert result.output.width == 720
+    assert result.output.height == 1280
+    assert result.source_had_audio is True
+    assert result.output_has_audio is True
+    assert result.output.duration_seconds <= MAX_VIDEO_DURATION_SECONDS + 0.1
+
+
 def test_vault_profile_accepts_compliant_video_without_transcoding(tmp_path: Path):
     source = _make_video(
         tmp_path / "vault-compliant.mp4",
@@ -773,6 +800,11 @@ def test_video_upload_is_server_verified_and_ignores_claimed_short_duration(
     assert body["original_url"].startswith("/uploads/marketplace/videos/qv0_")
     original_name = Path(body["original_url"]).name
     assert (upload_root / "marketplace" / "videos" / original_name).is_file()
+    assert body["compatible_original_url"].startswith(
+        "/uploads/marketplace/videos/qv0c_"
+    )
+    compatible_name = Path(body["compatible_original_url"]).name
+    assert (upload_root / "marketplace" / "videos" / compatible_name).is_file()
 
 
 def test_video_upload_rejects_sound_without_rights_confirmation(

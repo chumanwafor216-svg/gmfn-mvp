@@ -137,6 +137,7 @@ def _reference_columns():
         MarketplaceProduct.enhanced_image_url,
         MarketplaceProduct.video_url,
         MarketplaceProduct.original_video_url,
+        MarketplaceProduct.compatible_original_video_url,
         MarketplaceProduct.enhanced_video_url,
         MarketplaceShop.image_url,
         ShopDiaryEntry.image_url,
