@@ -28,8 +28,8 @@ export default function UniversalShopSignboard({
   const resolvedName = clean(shopName, "This shop");
   const resolvedImageUrl = String(shopImageUrl ?? "").trim();
   const artworkMode = resolvedImageUrl ? "uploaded" : "default";
-  const iconSize = compact ? 34 : 48;
-  const commerceIconSize = compact ? 30 : 42;
+  const iconSize = compact ? 42 : 72;
+  const commerceIconSize = compact ? 54 : 72;
 
   return (
     <div
@@ -41,7 +41,7 @@ export default function UniversalShopSignboard({
         position: "relative",
         width: "100%",
         height: "100%",
-        minHeight: compact ? 170 : 230,
+        minHeight: compact ? 230 : 500,
         overflow: "hidden",
         isolation: "isolate",
         background: "#061827",
@@ -75,8 +75,24 @@ export default function UniversalShopSignboard({
           position: "absolute",
           inset: 0,
           background: resolvedImageUrl
-            ? "linear-gradient(180deg, rgba(3, 16, 31, 0.08) 0%, rgba(3, 16, 31, 0.12) 50%, rgba(3, 16, 31, 0.82) 100%)"
-            : "linear-gradient(180deg, rgba(3, 16, 31, 0.04) 0%, rgba(3, 16, 31, 0.06) 48%, rgba(3, 16, 31, 0.72) 100%)",
+            ? "linear-gradient(180deg, rgba(3, 16, 31, 0.12) 0%, rgba(3, 16, 31, 0.08) 48%, rgba(3, 16, 31, 0.82) 100%)"
+            : "linear-gradient(180deg, rgba(3, 16, 31, 0.02) 0%, rgba(3, 16, 31, 0.04) 48%, rgba(3, 16, 31, 0.72) 100%)",
+          pointerEvents: "none",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          top: compact ? "5%" : "7%",
+          left: compact ? "11%" : "10%",
+          right: compact ? "11%" : "10%",
+          height: compact ? "26%" : "28%",
+          border: "2px solid rgba(83, 231, 255, 0.95)",
+          borderRadius: "48% / 36%",
+          boxShadow:
+            "0 0 8px rgba(83,231,255,0.9), 0 0 18px rgba(235,68,211,0.58), inset 0 0 10px rgba(246,215,122,0.18)",
+          transform: "rotate(-2deg)",
           pointerEvents: "none",
         }}
       />
@@ -84,22 +100,21 @@ export default function UniversalShopSignboard({
         data-shop-signboard-identity="true"
         style={{
           position: "absolute",
-          top: compact ? 12 : 18,
-          left: compact ? 12 : 20,
-          right: compact ? 12 : 20,
+          top: compact ? "6%" : "8%",
+          left: compact ? "7%" : "6%",
+          right: compact ? "7%" : "6%",
+          height: compact ? "25%" : "27%",
           zIndex: 2,
           display: "grid",
           gridTemplateColumns: compact
-            ? "minmax(78px, 1fr) minmax(0, 1.35fr) auto"
-            : "minmax(112px, 1fr) minmax(0, 1.6fr) auto",
+            ? "minmax(104px, 1.05fr) minmax(0, 1.55fr) minmax(54px, 0.65fr)"
+            : "minmax(140px, 0.85fr) minmax(0, 1.55fr) minmax(72px, 0.65fr)",
           alignItems: "center",
-          gap: compact ? 8 : 12,
-          padding: compact ? "6px 8px" : "9px 12px",
-          border: "1px solid rgba(255, 239, 176, 0.74)",
-          background: "rgba(4, 20, 37, 0.72)",
+          gap: compact ? 5 : 10,
+          padding: compact ? "4px 5px" : "8px 10px",
+          background: "linear-gradient(180deg, rgba(4, 20, 37, 0.08), rgba(4, 20, 37, 0.28))",
           boxShadow:
-            "0 0 0 1px rgba(53, 205, 255, 0.42), 0 0 10px rgba(53, 205, 255, 0.28)",
-          backdropFilter: "blur(3px)",
+            "inset 0 1px 0 rgba(255,255,255,0.14)",
         }}
       >
         <span
@@ -123,10 +138,11 @@ export default function UniversalShopSignboard({
             <strong
               style={{
                 color: "#FFF4B4",
-                fontSize: compact ? 12 : 15,
+                fontSize: compact ? 14 : 21,
                 lineHeight: 1,
                 fontWeight: 950,
                 letterSpacing: "0.04em",
+                textShadow: "0 0 7px rgba(255,212,78,0.75)",
               }}
             >
               GSN
@@ -134,12 +150,12 @@ export default function UniversalShopSignboard({
             <span
               style={{
                 color: "rgba(255,255,255,0.82)",
-                fontSize: compact ? 5.5 : 7,
+                fontSize: compact ? 6.5 : 9,
                 lineHeight: 1.05,
                 fontWeight: 850,
                 letterSpacing: compact ? 0.15 : 0.25,
                 textTransform: "uppercase",
-                overflowWrap: "anywhere",
+                overflowWrap: "normal",
               }}
             >
               Global Support Network
@@ -152,12 +168,13 @@ export default function UniversalShopSignboard({
             data-shop-signboard-name="true"
             style={{
               color: "#FFF4B4",
-              fontSize: compact ? "clamp(15px, 4.5vw, 22px)" : "clamp(19px, 3vw, 31px)",
-              lineHeight: 1.02,
+              fontSize: compact ? "clamp(17px, 5.2vw, 28px)" : "clamp(24px, 3.8vw, 44px)",
+              lineHeight: 0.98,
               fontWeight: 950,
-              letterSpacing: "-0.035em",
+              letterSpacing: "-0.045em",
               overflowWrap: "anywhere",
-              textShadow: "0 1px 0 #6F2B08, 0 2px 0 #8A4A08",
+              textShadow:
+                "0 0 4px rgba(255,255,255,0.7), 0 0 10px rgba(255,210,74,0.92), 0 2px 0 #8A4A08",
             }}
           >
             {resolvedName}
@@ -179,6 +196,7 @@ export default function UniversalShopSignboard({
               height: commerceIconSize,
               display: "block",
               overflow: "visible",
+              filter: "drop-shadow(0 0 5px rgba(255,66,210,0.92)) drop-shadow(0 0 9px rgba(255,212,78,0.55))",
             }}
           />
         </span>
