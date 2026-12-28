@@ -11775,3 +11775,19 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Closed the remaining report replay branch: after `create_support_case_record` returns a pre-existing case, the same campaign/placement/content-version binding validator now runs before `db.commit()`.
 - Added a focused regression for a creator-returned case bound to another placement; it returns the binding-specific `409` and does not commit a replay.
 - Targeted verification now passes `4` report tests, including the simultaneous unique-key race. No broad test suite, migration rehearsal, CI rerun, deployment, payment change or commercial activation was performed; prior passing evidence remains preserved.
+
+## 2026-12-28 - Managed publishing moved into existing Share action
+
+- Candidate branch `codex/social-publishing-share-cd1aaefc-20261228` starts exactly at live `cd1aaefcf840f946f274120fec9ade74b0b979db`. The dirty checkout was not modified or used as the release base.
+- Reused the existing social-publication engine and `SocialTagShareButton`; managed publishing is now an optional expandable section inside the normal Share dialog. Manual link/phone/provider-link sharing remains free and unchanged. The former permanent `SocialPublicationControls` mounts were removed from Shop Assets and DemandBox.
+- Manual and automatic managed publishing quote `1 PC` per selected destination before consent. Server-side confirmation is mandatory, retries use one idempotent debit per publication, opt-out disables the schedule without a new charge, and active public-shop checks reject private or withdrawn shops for both manual and scheduled paths.
+- Focused synthetic verification passed: `12 passed` covering Facebook and LinkedIn, explicit consent, exact-once debit and retry, failed delivery retry without a second debit, opt-out, and private/withdrawn schedule/manual blocking. No live providers, charging, or publication were used.
+- The candidate frontend build is not clean because the live baseline itself fails TypeScript before Vite on unrelated dependency/type drift (`react-router-dom` exports, widespread `CSSProperties`, QR props, and button contracts). No managed-publishing file appeared in the reported errors; no unrelated baseline repair was made.
+
+## 2026-12-28 - Managed publishing clean dependency and Share-dialog verification
+
+- The isolated candidate remained on `cd1aaefcf840f946f274120fec9ade74b0b979db` with Node `20.20.2` and npm `10.8.2`. Its temporary junction into the dirty main checkout was removed only after verifying the target; the main dependency tree remained present and untouched.
+- `npm ci` completed in the candidate `frontend` directory from the committed `frontend/package-lock.json`, resolving `react-router-dom@7.18.7`, `typescript@5.9.3`, `vite@7.3.8`, and `@playwright/test@1.60.0`. npm reported one moderate audit finding; no audit fix or dependency rewrite was applied.
+- The requested single clean frontend build passed: `npm run build` completed `tsc -b`, transformed `411` modules, and produced the Vite bundle. This supersedes the earlier junction-based build failure; no widespread TypeScript or button changes were made.
+- Isolated headless Chromium used the built candidate with synthetic API mocks only. On `/app/shop-assets#shop-assets-diary`, the existing `Share update` action opened one unified Share dialog; manual link sharing remained free; managed publishing was collapsed by default; expanding it showed the connected synthetic Facebook destination and quoted `1 PC per selected destination` / `1 PC for one destination`. The harness made `0` provider calls and caused `0` charges.
+- No real social publication, charging, provider activation, deployment or push occurred. The temporary browser harness was removed. The scoped changes remain ready for review/commit on `codex/social-publishing-share-cd1aaefc-20261228`.

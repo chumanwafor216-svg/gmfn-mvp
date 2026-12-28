@@ -45,6 +45,7 @@ type Schedule = {
   next_run_at: string;
   source_type?: SocialPublicationSource["source_type"];
   source_id?: string | number | null;
+  credit_cost?: string;
 };
 
 const PUBLIC_SHOP_SOURCE: SocialPublicationSource = {
@@ -76,8 +77,9 @@ export default function SocialPublicationControls({
   const [oauthSession, setOauthSession] = useState<{ id: number; provider: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [frequencyMinutes, setFrequencyMinutes] = useState(1440);
+  const frequencyMinutes = 1440;
   const [selectedConnectionIds, setSelectedConnectionIds] = useState<number[]>([]);
+  const dailyCreditCost = selectedConnectionIds.length;
   const availableSources = useMemo(
     () => (sources.some((source) => source.source_type === "public_shop") ? sources : [PUBLIC_SHOP_SOURCE, ...sources]),
     [sources]
@@ -162,7 +164,7 @@ export default function SocialPublicationControls({
       cleanedUrl.searchParams.delete("social_oauth_session");
       window.history.replaceState({}, document.title, `${cleanedUrl.pathname}${cleanedUrl.search}${cleanedUrl.hash}`);
       await refresh();
-      notify("success", `${providerLabel(oauthSession.provider)} connected. Automatic sharing remains off.`);
+      notify("success", `${providerLabel(oauthSession.provider)} connected. Daily sharing remains off until you approve the cost.`);
     } catch (error) {
       notify("error", error instanceof Error ? error.message : "That destination could not be connected.");
     } finally {
@@ -193,11 +195,15 @@ export default function SocialPublicationControls({
       notify("info", "Select at least one connected destination before sharing.");
       return;
     }
+    const creditCost = payload.connection_ids.length;
+    if (!window.confirm(`This sends the full Shop page to ${creditCost} selected social destination${creditCost === 1 ? "" : "s"} and costs ${creditCost} PC for this publication. Continue?`)) {
+      return;
+    }
     const result = selectedSource.source_type === "shop_diary"
-      ? await publishSocialShopDiary({ ...payload, entry_id: Number(selectedSource.source_id) })
+      ? await publishSocialShopDiary({ ...payload, confirm_credit_cost: true, entry_id: Number(selectedSource.source_id) })
       : selectedSource.source_type === "demand_box"
-        ? await publishSocialPublicDemand({ ...payload, request_id: Number(selectedSource.source_id) })
-        : await publishSocialPublicShop(payload);
+        ? await publishSocialPublicDemand({ ...payload, confirm_credit_cost: true, request_id: Number(selectedSource.source_id) })
+        : await publishSocialPublicShop({ ...payload, confirm_credit_cost: true });
     const confirmed = (result?.attempts || []).filter((attempt: any) => attempt.status === "confirmed").length;
     notify("success", `${selectedSource.label} share completed: ${confirmed} destination${confirmed === 1 ? "" : "s"} confirmed.`);
   }
@@ -217,7 +223,11 @@ export default function SocialPublicationControls({
     setBusy(true);
     try {
       if (schedule) {
-        const result = await updateSocialPublicationSchedule(schedule.id, { enabled: !schedule.enabled });
+        const enabling = !schedule.enabled;
+        if (enabling && !window.confirm(`Automatic sharing sends the full Shop page daily to ${selectedConnectionIds.length} selected social destination${selectedConnectionIds.length === 1 ? "" : "s"} and costs ${selectedConnectionIds.length} PC each day. Start it?`)) {
+          return;
+        }
+        const result = await updateSocialPublicationSchedule(schedule.id, { enabled: enabling, ...(enabling ? { confirm_credit_cost: true } : {}) });
         setSchedule({ ...schedule, enabled: Boolean(result.enabled) });
         notify("info", result.enabled ? "Automatic sharing enabled by your action." : "Automatic sharing paused.");
       } else {
@@ -225,16 +235,20 @@ export default function SocialPublicationControls({
           notify("info", "Select at least one connected destination before scheduling.");
           return;
         }
+        if (!window.confirm(`Automatic sharing sends the full Shop page daily to ${selectedConnectionIds.length} selected social destination${selectedConnectionIds.length === 1 ? "" : "s"} and costs ${selectedConnectionIds.length} PC each day. Start it?`)) {
+          return;
+        }
         const result = await createSocialPublicationSchedule({
           connection_ids: selectedConnectionIds,
           frequency_minutes: frequencyMinutes,
           next_run_at: new Date(Date.now() + frequencyMinutes * 60000).toISOString(),
-          enabled: false,
+          enabled: true,
+          confirm_credit_cost: true,
           source_type: selectedSource.source_type,
           ...(selectedSource.source_id ? { source_id: Number(selectedSource.source_id) } : {}),
         });
         setSchedule(result);
-        notify("info", "Automatic sharing is configured but paused by default. Enable it only after acceptance.");
+        notify("info", "Automatic sharing is enabled. It will publish daily at the scheduled time.");
       }
     } catch (error) {
       notify("error", error instanceof Error ? error.message : "Automatic sharing could not be changed.");
@@ -247,9 +261,9 @@ export default function SocialPublicationControls({
     <div style={{ marginTop: 12, padding: compact ? 12 : 14, borderRadius: 18, border: "1px solid rgba(20,52,83,0.18)", background: "linear-gradient(180deg, #F8FBFF 0%, #FFFFFF 100%)" }} data-social-publication-controls="true">
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
         <div>
-          <div style={{ color: "#07172C", fontSize: compact ? 14 : 15, fontWeight: 950 }}>External publication</div>
+          <div style={{ color: "#07172C", fontSize: compact ? 14 : 15, fontWeight: 950 }}>Share your GSN page</div>
           <div style={{ marginTop: 4, color: "#4E6680", fontSize: 12.5, lineHeight: 1.45 }}>
-            Choose an eligible GSN source. Each destination reports its own result.
+            Send the full GSN Shop page through the connected destinations you choose. The page itself is not priced separately.
           </div>
         </div>
         <span style={{ color: "#31506D", fontSize: 12, fontWeight: 900 }}>{activeConnections.length} connected</span>
@@ -280,25 +294,22 @@ export default function SocialPublicationControls({
           </SecondaryButton>
         ))}
         <SecondaryButton type="button" onClick={() => void shareSelected()} disabled={busy || loading || !selectedConnectionIds.length} fullWidth stableHeight={42}>
-          Share Selected
+          Share to selected
         </SecondaryButton>
         <StableButton type="button" onClick={() => void shareToAll()} disabled={busy || loading || !activeConnections.length} fullWidth stableHeight={42} debugId="shop-assets.social.share-all">
-          Share to All
+          Share to all connected
         </StableButton>
+      </div>
+      <div data-social-publication-credit-policy="destination-based" style={{ marginTop: 10, padding: "9px 10px", borderRadius: 10, background: "rgba(255,248,225,0.78)", color: "#5E4710", fontSize: 12.5, lineHeight: 1.45, fontWeight: 750 }}>
+        Price: 1 PC per selected destination · {dailyCreditCost} PC for this publication{dailyCreditCost === 1 ? "" : "s"}. Automatic sharing repeats this charge daily.
       </div>
       <div style={{ marginTop: 10, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <label style={{ display: "inline-flex", gap: 8, alignItems: "center", color: "#31506D", fontSize: 12.5, fontWeight: 850 }}>
           <input type="checkbox" checked={Boolean(schedule?.enabled)} onChange={() => void toggleAutomaticSharing()} disabled={busy || loading} />
-          Automatic Sharing
+          Share automatically every day
         </label>
-        {!schedule ? (
-          <select value={frequencyMinutes} onChange={(event) => setFrequencyMinutes(Number(event.target.value))} style={{ minHeight: 36, borderRadius: 10, border: "1px solid rgba(122,152,195,0.28)", color: "#0B1F33", background: "#FFFFFF" }} aria-label="Automatic sharing frequency">
-            <option value={1440}>Daily</option>
-            <option value={10080}>Weekly</option>
-          </select>
-        ) : null}
         <span style={{ color: "#657B92", fontSize: 12 }}>
-          {schedule?.enabled ? "Enabled" : "Off by default"}
+          {schedule?.enabled ? `On · ${schedule.credit_cost || dailyCreditCost} PC each day` : "Off until you approve the cost"}
         </span>
       </div>
       {connections.length > 0 ? (

@@ -5,6 +5,9 @@ import {
   SecondaryButton,
   SubtleButton,
 } from "./StableButton";
+import SocialPublicationControls, {
+  type SocialPublicationSource,
+} from "./SocialPublicationControls";
 import {
   buildFacebookShareUrl,
   buildLinkedInShareUrl,
@@ -50,6 +53,9 @@ type SocialTagShareButtonProps = {
   onBeforeOpen?: () => boolean | Promise<boolean>;
   onResult?: (tone: NoticeTone, text: string, channel?: ShareResultChannel) => void;
   nativeFileShare?: NativeFileShare;
+  managedPublishing?: {
+    sources?: SocialPublicationSource[];
+  };
 };
 
 const overlayStyle: React.CSSProperties = {
@@ -128,11 +134,13 @@ export default function SocialTagShareButton({
   onBeforeOpen,
   onResult,
   nativeFileShare,
+  managedPublishing,
 }: SocialTagShareButtonProps) {
   const [open, setOpen] = useState(false);
   const [shareName, setShareName] = useState("");
   const [handleOpen, setHandleOpen] = useState(false);
   const [moreCopyOpen, setMoreCopyOpen] = useState(false);
+  const [managedPublishingOpen, setManagedPublishingOpen] = useState(false);
   const [localNotice, setLocalNotice] = useState<{ tone: NoticeTone; text: string } | null>(null);
   const [nativeFileState, setNativeFileState] = useState<NativeFileShareState>({
     status: "idle",
@@ -467,6 +475,37 @@ export default function SocialTagShareButton({
               GSN prepares the message. You still review and post it yourself.
               It cannot guarantee delivery.
             </div>
+
+            {managedPublishing ? (
+              <div style={{ marginTop: 12 }} data-managed-publishing-option="true">
+                <SubtleButton
+                  type="button"
+                  onClick={() => setManagedPublishingOpen((current) => !current)}
+                  stableHeight={40}
+                  minWidth="100%"
+                  debugId="social-tag-share.managed-publishing-toggle"
+                  style={{
+                    justifyContent: "flex-start",
+                    color: "#173750",
+                    fontSize: 13,
+                    fontWeight: 1000,
+                    paddingInline: 10,
+                  }}
+                >
+                  {managedPublishingOpen ? "Hide managed publishing" : "Managed publishing (optional)"}
+                </SubtleButton>
+                <div style={{ ...noteStyle, marginTop: 6 }}>
+                  Manual link sharing is free. Managed publishing quotes the Pipeline Credit cost before you consent and can publish through connected providers.
+                </div>
+                {managedPublishingOpen ? (
+                  <SocialPublicationControls
+                    compact
+                    sources={managedPublishing.sources}
+                    onNotice={(tone, text) => report(tone === "error" ? "error" : "success", text)}
+                  />
+                ) : null}
+              </div>
+            ) : null}
 
             <div style={{ marginTop: 10 }}>
               <SubtleButton

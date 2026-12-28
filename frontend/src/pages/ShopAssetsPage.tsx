@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import PageTopNav from "../components/PageTopNav";
 import GSNBrandMark from "../components/GSNBrandMark";
 import SocialTagShareButton from "../components/SocialTagShareButton";
-import SocialPublicationControls, { type SocialPublicationSource } from "../components/SocialPublicationControls";
 import BrightShopfrontHero from "../components/shop/BrightShopfrontHero";
 import {
   PrimaryButton,
@@ -3248,21 +3247,6 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
 
       {notice ? <div style={noticeCard(notice.tone)}>{notice.text}</div> : null}
 
-      <SocialPublicationControls
-        compact={isCompact}
-        sources={[
-          { key: "public-shop", source_type: "public_shop", label: "My GSN Shop", description: "The rich public shop preview." },
-          ...diaryEntries.filter((entry) => isLivePublicDiaryEntry(entry)).map<SocialPublicationSource>((entry) => ({
-            key: `shop-diary:${entry.id}`,
-            source_type: "shop_diary",
-            source_id: Number(entry.id),
-            label: `Shop Diary: ${entry.activity_label || "Update"}`,
-            description: "Public for 24 hours while the update is live.",
-          })),
-        ]}
-        onNotice={(tone, text) => setDiaryNotice({ tone, text })}
-      />
-
       {!embedded ? (
         <>
       <section
@@ -4014,6 +3998,9 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
             <SocialTagShareButton
               target={buildShopDiaryShareTarget(recentlyPublishedDiaryEntry)}
               nativeFileShare={buildShopDiaryNativeFileShare(recentlyPublishedDiaryEntry)}
+              managedPublishing={{
+                sources: [{ key: "public-shop", source_type: "public_shop", label: "My GSN Shop", description: "The rich public shop preview." }],
+              }}
               buttonLabel="Share update"
               buttonKind="primary"
               minWidth={isCompact ? "100%" : 170}
@@ -4221,6 +4208,9 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                       <SocialTagShareButton
                         target={buildShopDiaryShareTarget(entry)}
                         nativeFileShare={buildShopDiaryNativeFileShare(entry)}
+                        managedPublishing={{
+                          sources: [{ key: "public-shop", source_type: "public_shop", label: "My GSN Shop", description: "The rich public shop preview." }],
+                        }}
                         buttonLabel="Share update"
                         buttonKind="secondary"
                         fullWidth

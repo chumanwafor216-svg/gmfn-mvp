@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.api.routes.share_preview import _demand_share_page_url, _demand_share_payload, _preview_payload, _share_page_url, _shop_update_page_url, _shop_update_payload
 from app.core.auth import get_current_user
 from app.db.database import get_db
-from app.db.models import MarketplaceRequest, ShopDiaryEntry, User
+from app.db.models import MarketplaceRequest, MarketplaceShop, ShopDiaryEntry, User
 from app.db.social_publication_models import SocialDataDeletionRequest, SocialOAuthSession, SocialPublication, SocialPublicationAttempt, SocialPublicationConnection, SocialPublicationSchedule
 from app.services.social_publication_service import (
     PROVIDERS,
@@ -31,6 +31,8 @@ from app.services.social_publication_service import (
     revoke_connection,
     schedule_source_descriptor,
     select_oauth_destination,
+    SOCIAL_PUBLICATION_CREDIT_PER_DESTINATION,
+    social_publication_credit_cost,
 )
 
 
@@ -47,6 +49,7 @@ class PublishIn(BaseModel):
     connection_ids: list[int] = Field(..., min_length=1, max_length=10)
     idempotency_key: str = Field(..., min_length=16, max_length=160)
     message: str | None = Field(default=None, max_length=520)
+    confirm_credit_cost: bool = False
 
 
 class ShopDiaryPublishIn(PublishIn):
@@ -64,10 +67,12 @@ class ScheduleIn(BaseModel):
     enabled: bool = False
     source_type: Literal["public_shop", "shop_diary", "demand_box"] = "public_shop"
     source_id: int | None = Field(default=None, ge=1)
+    confirm_credit_cost: bool = False
 
 
 class ScheduleUpdateIn(BaseModel):
     enabled: bool
+    confirm_credit_cost: bool = False
 
 
 def _user_gmfn_id(user: User) -> str:
@@ -75,6 +80,16 @@ def _user_gmfn_id(user: User) -> str:
     if not value:
         raise HTTPException(status_code=409, detail="A GSN ID is required before sharing the public shop.")
     return value
+
+
+def _require_active_public_shop(db: Session, user_id: int) -> MarketplaceShop:
+    shop = db.query(MarketplaceShop).filter(
+        MarketplaceShop.owner_user_id == int(user_id),
+        MarketplaceShop.is_active.is_(True),
+    ).order_by(MarketplaceShop.created_at.asc(), MarketplaceShop.id.asc()).first()
+    if shop is None:
+        raise HTTPException(status_code=409, detail="Managed publishing is unavailable because this shop is private or withdrawn.")
+    return shop
 
 
 def _serialize_connection(row: SocialPublicationConnection) -> dict[str, Any]:
@@ -98,6 +113,17 @@ def _meta_data_deletion_url(request: Request, confirmation_code: str) -> str:
     if configured:
         return configured.rstrip("/") + "/" + confirmation_code
     return str(request.url_for("social_data_deletion_status", confirmation_code=confirmation_code))
+
+
+def _raise_if_credit_blocked(publication: SocialPublication) -> None:
+    if publication.status == "blocked_credit":
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "social_publication_credit_blocked",
+                "message": "The social publication was not sent because its displayed Pipeline Credit charge could not be authorised.",
+            },
+        )
 
 
 def _oauth_return_url(result: dict[str, Any]) -> str | None:
@@ -128,7 +154,15 @@ def _oauth_return_url(result: dict[str, Any]) -> str | None:
 
 @router.get("/providers")
 def list_provider_status(current_user: User = Depends(get_current_user)) -> dict[str, Any]:
-    return {"providers": [provider_status(provider) for provider in PROVIDERS], "automatic_publication_default": False}
+    return {
+        "providers": [provider_status(provider) for provider in PROVIDERS],
+        "automatic_publication_default": False,
+        "credit_policy": {
+            "unit": "PC",
+            "per_destination": f"{SOCIAL_PUBLICATION_CREDIT_PER_DESTINATION:.2f}",
+            "description": "One full Shop page publication costs one Pipeline Credit per selected social destination for that publication.",
+        },
+    }
 
 
 @router.get("/connect/{provider}")
@@ -195,12 +229,16 @@ def disconnect(connection_id: int, db: Session = Depends(get_db), current_user: 
 
 @router.post("/publish")
 def publish_public_shop(payload: PublishIn, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> dict[str, Any]:
+    if not payload.confirm_credit_cost:
+        raise HTTPException(status_code=409, detail="Confirm the displayed Pipeline Credit cost before publishing.")
     gmfn_id = _user_gmfn_id(current_user)
+    _require_active_public_shop(db, int(current_user.id))
     try:
         source = _preview_payload(db, gmfn_id=gmfn_id, product_id=None)
         canonical_url = _share_page_url(request, gmfn_id)
         publication = create_publication(db, user_id=int(current_user.id), source_reference=f"public-shop:{gmfn_id}", canonical_url=canonical_url, title=source.get("title") or "My GSN Shop", message=payload.message or source.get("description") or "Open my GSN Shop", connection_ids=payload.connection_ids, idempotency_key=payload.idempotency_key)
         publication = execute_publication(db, publication)
+        _raise_if_credit_blocked(publication)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return publication_detail(db, publication.id, current_user)
@@ -208,6 +246,8 @@ def publish_public_shop(payload: PublishIn, request: Request, db: Session = Depe
 
 @router.post("/publish/shop-diary")
 def publish_shop_diary(payload: ShopDiaryPublishIn, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> dict[str, Any]:
+    if not payload.confirm_credit_cost:
+        raise HTTPException(status_code=409, detail="Confirm the displayed Pipeline Credit cost before publishing.")
     entry = db.query(ShopDiaryEntry).filter(
         ShopDiaryEntry.id == int(payload.entry_id),
         ShopDiaryEntry.owner_user_id == int(current_user.id),
@@ -229,6 +269,7 @@ def publish_shop_diary(payload: ShopDiaryPublishIn, request: Request, db: Sessio
             idempotency_key=payload.idempotency_key,
         )
         publication = execute_publication(db, publication)
+        _raise_if_credit_blocked(publication)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return publication_detail(db, publication.id, current_user)
@@ -236,6 +277,8 @@ def publish_shop_diary(payload: ShopDiaryPublishIn, request: Request, db: Sessio
 
 @router.post("/publish/demand-box")
 def publish_public_demand(payload: DemandPublishIn, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> dict[str, Any]:
+    if not payload.confirm_credit_cost:
+        raise HTTPException(status_code=409, detail="Confirm the displayed Pipeline Credit cost before publishing.")
     demand = db.query(MarketplaceRequest).filter(
         MarketplaceRequest.id == int(payload.request_id),
         MarketplaceRequest.user_id == int(current_user.id),
@@ -257,6 +300,7 @@ def publish_public_demand(payload: DemandPublishIn, request: Request, db: Sessio
             idempotency_key=payload.idempotency_key,
         )
         publication = execute_publication(db, publication)
+        _raise_if_credit_blocked(publication)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return publication_detail(db, publication.id, current_user)
@@ -268,7 +312,7 @@ def publication_detail(publication_id: int, db: Session = Depends(get_db), curre
     if publication is None:
         raise HTTPException(status_code=404, detail="Publication not found")
     attempts = db.query(SocialPublicationAttempt).filter(SocialPublicationAttempt.publication_id == publication.id).all()
-    return {"id": publication.id, "source_type": publication.source_type, "status": publication.status, "idempotency_key": publication.idempotency_key, "canonical_url": publication.canonical_url, "attempts": [{"id": row.id, "connection_id": row.connection_id, "status": row.status, "attempt_count": row.attempt_count, "provider_post_id": row.provider_post_id, "provider_permalink": row.provider_permalink, "provider_request_id": row.provider_request_id, "last_error": row.last_error, "confirmed_at": row.confirmed_at.isoformat() if row.confirmed_at else None} for row in attempts]}
+    return {"id": publication.id, "source_type": publication.source_type, "status": publication.status, "idempotency_key": publication.idempotency_key, "canonical_url": publication.canonical_url, "credit_cost": f"{social_publication_credit_cost(len(attempts)):.2f}" if attempts else "0.00", "credit_unit": "PC", "attempts": [{"id": row.id, "connection_id": row.connection_id, "status": row.status, "attempt_count": row.attempt_count, "provider_post_id": row.provider_post_id, "provider_permalink": row.provider_permalink, "provider_request_id": row.provider_request_id, "last_error": row.last_error, "confirmed_at": row.confirmed_at.isoformat() if row.confirmed_at else None} for row in attempts]}
 
 
 @router.post("/meta/deauthorize")
@@ -311,6 +355,8 @@ def social_data_deletion_status(confirmation_code: str, db: Session = Depends(ge
 @router.post("/schedules")
 def create_publication_schedule(payload: ScheduleIn, request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> dict[str, Any]:
     gmfn_id = _user_gmfn_id(current_user)
+    if payload.enabled and not payload.confirm_credit_cost:
+        raise HTTPException(status_code=409, detail="Confirm the displayed daily Pipeline Credit cost before enabling automatic sharing.")
     try:
         source_reference = f"public-shop:{gmfn_id}"
         if payload.source_type == "shop_diary":
@@ -332,18 +378,20 @@ def create_publication_schedule(payload: ScheduleIn, request: Request, db: Sessi
             source_reference = f"demand-box:{int(demand.id)}"
             canonical_url = _demand_share_page_url(request, int(demand.id))
         else:
+            _require_active_public_shop(db, int(current_user.id))
             source = _preview_payload(db, gmfn_id=gmfn_id, product_id=None)
             canonical_url = _share_page_url(request, gmfn_id)
         row = create_schedule(db, user_id=int(current_user.id), frequency_minutes=payload.frequency_minutes, connection_ids=payload.connection_ids, next_run_at=payload.next_run_at, source_reference=source_reference, canonical_url=canonical_url, title=source.get("title") or "My GSN Shop", message=source.get("description") or "Open this GSN share", enabled=payload.enabled)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat(), **schedule_source_descriptor(row.source_reference)}
+    destination_count = len(json.loads(row.connection_ids_json))
+    return {"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat(), "credit_cost": f"{social_publication_credit_cost(destination_count):.2f}", "credit_unit": "PC", **schedule_source_descriptor(row.source_reference)}
 
 
 @router.get("/schedules")
 def list_publication_schedules(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> dict[str, Any]:
     rows = db.query(SocialPublicationSchedule).filter(SocialPublicationSchedule.user_id == int(current_user.id)).order_by(SocialPublicationSchedule.id.desc()).all()
-    return {"schedules": [{"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat(), "last_run_at": row.last_run_at.isoformat() if row.last_run_at else None, **schedule_source_descriptor(row.source_reference)} for row in rows]}
+    return {"schedules": [{"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat(), "last_run_at": row.last_run_at.isoformat() if row.last_run_at else None, "credit_cost": f"{social_publication_credit_cost(len(json.loads(row.connection_ids_json))):.2f}", "credit_unit": "PC", **schedule_source_descriptor(row.source_reference)} for row in rows]}
 
 
 @router.patch("/schedules/{schedule_id}")
@@ -351,7 +399,10 @@ def update_publication_schedule(schedule_id: int, payload: ScheduleUpdateIn, db:
     row = db.query(SocialPublicationSchedule).filter(SocialPublicationSchedule.id == schedule_id, SocialPublicationSchedule.user_id == int(current_user.id)).first()
     if row is None:
         raise HTTPException(status_code=404, detail="Schedule not found")
+    if payload.enabled and not payload.confirm_credit_cost:
+        raise HTTPException(status_code=409, detail="Confirm the displayed daily Pipeline Credit cost before enabling automatic sharing.")
     row.enabled = payload.enabled
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
-    return {"id": row.id, "enabled": row.enabled, "next_run_at": row.next_run_at.isoformat()}
+    destination_count = len(json.loads(row.connection_ids_json))
+    return {"id": row.id, "enabled": row.enabled, "next_run_at": row.next_run_at.isoformat(), "credit_cost": f"{social_publication_credit_cost(destination_count):.2f}", "credit_unit": "PC"}

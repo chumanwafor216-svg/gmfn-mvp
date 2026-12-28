@@ -7,6 +7,7 @@ import json
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from typing import Any, Optional
 from urllib.parse import urlencode
 
@@ -14,7 +15,7 @@ import httpx
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy.orm import Session
 
-from app.db.models import MarketplaceRequest, ShopDiaryEntry
+from app.db.models import MarketplaceRequest, MarketplaceShop, ShopDiaryEntry
 from app.db.social_publication_models import (
     SocialOAuthSession,
     SocialPublication,
@@ -22,6 +23,13 @@ from app.db.social_publication_models import (
     SocialPublicationConnection,
     SocialPublicationSchedule,
     SocialDataDeletionRequest,
+)
+from app.services.payment_operations_policy import PaymentOperationsSuspended, require_payment_operations_enabled
+from app.services.pipeline_credit_service import (
+    ACCOUNT_PURPOSE_CUSTOMER,
+    InsufficientPipelineCreditError,
+    PipelineCreditError,
+    debit_pipeline_credits,
 )
 
 
@@ -31,6 +39,8 @@ LINKEDIN_SCOPES = ("openid", "profile", "r_organization_admin", "r_organization_
 SESSION_TTL = timedelta(minutes=10)
 MAX_RETRY_ATTEMPTS = 3
 SHOP_DIARY_PUBLIC_LIVE_HOURS = 24
+SOCIAL_PUBLICATION_CREDIT_PER_DESTINATION = Decimal("1.00")
+SOCIAL_PUBLICATION_WORKFLOW_KEY = "social_publication.daily"
 
 
 class SocialProviderError(RuntimeError):
@@ -40,8 +50,19 @@ class SocialProviderError(RuntimeError):
         self.provider_request_id = provider_request_id
 
 
+class SocialPublicationCreditError(RuntimeError):
+    pass
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def social_publication_credit_cost(destination_count: int) -> Decimal:
+    count = int(destination_count)
+    if count <= 0:
+        raise ValueError("At least one social destination is required")
+    return (SOCIAL_PUBLICATION_CREDIT_PER_DESTINATION * count).quantize(Decimal("0.01"))
 
 
 def _env(name: str) -> str:
@@ -435,8 +456,52 @@ def create_publication(db: Session, *, user_id: int, source_reference: str, cano
     return publication
 
 
+def _charge_publication(db: Session, publication: SocialPublication, destination_count: int) -> None:
+    amount = social_publication_credit_cost(destination_count)
+    try:
+        require_payment_operations_enabled()
+        debit_pipeline_credits(
+            db,
+            amount=amount,
+            account_purpose=ACCOUNT_PURPOSE_CUSTOMER,
+            owner_type="user",
+            owner_user_id=int(publication.user_id),
+            workflow_key=SOCIAL_PUBLICATION_WORKFLOW_KEY,
+            idempotency_key=f"social-publication:{int(publication.id)}:charge",
+            reference_type="social_publication",
+            reference_id=str(int(publication.id)),
+            note="GSN full Shop page publication: one Pipeline Credit per selected destination",
+            created_by_user_id=int(publication.user_id),
+            meta={
+                "publication_id": int(publication.id),
+                "destination_count": int(destination_count),
+                "credit_per_destination": f"{SOCIAL_PUBLICATION_CREDIT_PER_DESTINATION:.2f}",
+            },
+            commit=True,
+            credit_market="global",
+        )
+    except (PaymentOperationsSuspended, InsufficientPipelineCreditError, PipelineCreditError) as exc:
+        raise SocialPublicationCreditError(str(exc)) from exc
+
+
 def execute_publication(db: Session, publication: SocialPublication) -> SocialPublication:
     attempts = db.query(SocialPublicationAttempt).filter(SocialPublicationAttempt.publication_id == publication.id).all()
+    pending_attempts = [attempt for attempt in attempts if attempt.status != "confirmed"]
+    if pending_attempts:
+        try:
+            _charge_publication(db, publication, len(attempts))
+        except SocialPublicationCreditError as exc:
+            for attempt in pending_attempts:
+                attempt.status = "blocked_credit"
+                attempt.last_error = str(exc)[:500]
+                attempt.updated_at = _now()
+            publication.status = "blocked_credit"
+            db.commit()
+            db.refresh(publication)
+            return publication
+        for attempt in pending_attempts:
+            if attempt.status == "blocked_credit":
+                attempt.status = "queued"
     for attempt in attempts:
         if attempt.status == "confirmed":
             continue
@@ -506,7 +571,10 @@ def _scheduled_source_is_eligible(db: Session, schedule: SocialPublicationSchedu
     source_type = descriptor["source_type"]
     source_id = descriptor["source_id"]
     if source_type == "public_shop":
-        return True
+        return db.query(MarketplaceShop).filter(
+            MarketplaceShop.owner_user_id == int(schedule.user_id),
+            MarketplaceShop.is_active.is_(True),
+        ).first() is not None
     if not source_id or not str(source_id).isdigit():
         return False
     if source_type == "demand_box":

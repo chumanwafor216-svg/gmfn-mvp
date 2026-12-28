@@ -1,0 +1,221 @@
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+
+from app.api.routes.social_publication import (
+    PublishIn,
+    ScheduleUpdateIn,
+    _require_active_public_shop,
+    publish_public_shop,
+    update_publication_schedule,
+)
+from app.db.database import SessionLocal
+from app.db.models import User
+from app.db.pipeline_credit_models import PipelineCreditAccount, PipelineCreditLedgerEntry
+from app.db.social_publication_models import SocialPublication, SocialPublicationAttempt, SocialPublicationConnection
+from app.services import social_publication_service
+from app.services.pipeline_credit_service import ACCOUNT_PURPOSE_CUSTOMER, allocate_pipeline_credits, pipeline_credit_balance
+
+
+def _seed_publication(db, *, user_id: int, funded_credits: str, providers: tuple[str, ...]) -> SocialPublication:
+    db.add(User(id=user_id, email=f"managed-social-{user_id}@pytest.example", hashed_password="hashed", role="user"))
+    db.flush()
+    allocate_pipeline_credits(
+        db,
+        amount=funded_credits,
+        idempotency_key=f"managed-social-allocation-{user_id}",
+        owner_type="user",
+        owner_user_id=user_id,
+        account_purpose=ACCOUNT_PURPOSE_CUSTOMER,
+        currency="PC",
+        workflow_key="test.managed_social.allocation",
+        commit=True,
+    )
+    publication = SocialPublication(
+        user_id=user_id,
+        idempotency_key=f"managed-social-publication-{user_id}",
+        source_type="public_shop",
+        source_reference=f"public-shop:TEST-{user_id}",
+        canonical_url=f"https://example.test/shop/{user_id}",
+        title="Test GSN Shop",
+        message="Open this GSN Shop",
+        requested_at=datetime.now(timezone.utc),
+    )
+    db.add(publication)
+    db.flush()
+    for index, provider in enumerate(providers):
+        connection = SocialPublicationConnection(
+            user_id=user_id,
+            provider=provider,
+            destination_kind="test_destination",
+            destination_id=f"destination-{user_id}-{index}",
+            destination_name=f"Destination {index + 1}",
+            access_token_encrypted="unused-in-test",
+            status="connected",
+            scopes="test",
+        )
+        db.add(connection)
+        db.flush()
+        db.add(SocialPublicationAttempt(publication_id=publication.id, connection_id=connection.id))
+    db.commit()
+    db.refresh(publication)
+    return publication
+
+
+def test_supported_managed_providers_are_exactly_facebook_and_linkedin():
+    assert social_publication_service.PROVIDERS == ("facebook", "linkedin")
+
+
+def test_managed_publish_requires_explicit_cost_confirmation():
+    with pytest.raises(HTTPException) as caught:
+        publish_public_shop(
+            PublishIn(connection_ids=[1], idempotency_key="managed-confirmation-001"),
+            request=SimpleNamespace(),
+            db=None,
+            current_user=SimpleNamespace(id=1, gmfn_id="GSN-U-1"),
+        )
+    assert caught.value.status_code == 409
+    assert "Confirm" in str(caught.value.detail)
+
+
+def test_managed_publish_debits_facebook_and_linkedin_once_and_retry_is_free(monkeypatch):
+    db = SessionLocal()
+    try:
+        publication = _seed_publication(
+            db,
+            user_id=91077,
+            funded_credits="3.00",
+            providers=("facebook", "linkedin"),
+        )
+        monkeypatch.setattr(social_publication_service, "require_payment_operations_enabled", lambda: None)
+        seen_providers = []
+
+        def publish(connection, current_publication):
+            seen_providers.append(connection.provider)
+            return {
+                "provider_post_id": f"post-{connection.id}",
+                "provider_permalink": f"https://example.test/post/{connection.id}",
+                "provider_request_id": f"request-{connection.id}",
+            }
+
+        monkeypatch.setattr(social_publication_service, "_publish_one", publish)
+        first = social_publication_service.execute_publication(db, publication)
+        assert first.status == "confirmed"
+        assert seen_providers == ["facebook", "linkedin"]
+
+        account = db.query(PipelineCreditAccount).filter_by(account_key="customer_service:user:91077").one()
+        assert pipeline_credit_balance(db, account_id=account.id) == 1
+        assert db.query(PipelineCreditLedgerEntry).filter_by(workflow_key="social_publication.daily").count() == 1
+
+        second = social_publication_service.execute_publication(db, publication)
+        assert second.status == "confirmed"
+        assert pipeline_credit_balance(db, account_id=account.id) == 1
+        assert db.query(PipelineCreditLedgerEntry).filter_by(workflow_key="social_publication.daily").count() == 1
+    finally:
+        db.close()
+
+
+def test_failed_delivery_can_retry_without_a_second_debit(monkeypatch):
+    db = SessionLocal()
+    try:
+        publication = _seed_publication(
+            db,
+            user_id=91078,
+            funded_credits="2.00",
+            providers=("facebook",),
+        )
+        monkeypatch.setattr(social_publication_service, "require_payment_operations_enabled", lambda: None)
+        calls = {"count": 0}
+
+        def publish(connection, current_publication):
+            calls["count"] += 1
+            if calls["count"] == 1:
+                raise social_publication_service.SocialProviderError("temporary provider failure", retryable=True)
+            return {
+                "provider_post_id": "post-retry",
+                "provider_permalink": "https://example.test/post/retry",
+                "provider_request_id": "request-retry",
+            }
+
+        monkeypatch.setattr(social_publication_service, "_publish_one", publish)
+        failed = social_publication_service.execute_publication(db, publication)
+        assert failed.status == "retryable"
+
+        account = db.query(PipelineCreditAccount).filter_by(account_key="customer_service:user:91078").one()
+        assert pipeline_credit_balance(db, account_id=account.id) == 1
+        assert db.query(PipelineCreditLedgerEntry).filter_by(workflow_key="social_publication.daily").count() == 1
+
+        retried = social_publication_service.execute_publication(db, publication)
+        assert retried.status == "confirmed"
+        assert pipeline_credit_balance(db, account_id=account.id) == 1
+        assert db.query(PipelineCreditLedgerEntry).filter_by(workflow_key="social_publication.daily").count() == 1
+    finally:
+        db.close()
+
+
+class _Query:
+    def __init__(self, row):
+        self.row = row
+
+    def filter(self, *args, **kwargs):
+        return self
+
+    def order_by(self, *args, **kwargs):
+        return self
+
+    def first(self):
+        return self.row
+
+
+class _ShopDb:
+    def __init__(self, shop):
+        self.shop = shop
+
+    def query(self, model):
+        return _Query(self.shop)
+
+
+def test_private_or_withdrawn_shop_is_blocked_for_manual_and_scheduled_managed_publishing():
+    with pytest.raises(HTTPException) as caught:
+        _require_active_public_shop(_ShopDb(None), 91)
+    assert caught.value.status_code == 409
+
+    withdrawn_schedule = SimpleNamespace(source_reference="public-shop:GSN-U-91", user_id=91)
+    assert social_publication_service._scheduled_source_is_eligible(_ShopDb(None), withdrawn_schedule) is False
+    assert social_publication_service._scheduled_source_is_eligible(
+        _ShopDb(SimpleNamespace(is_active=True)),
+        withdrawn_schedule,
+    ) is True
+
+
+class _ScheduleDb:
+    def __init__(self, row):
+        self.row = row
+
+    def query(self, model):
+        return _Query(self.row)
+
+    def commit(self):
+        return None
+
+
+def test_opt_out_disables_automatic_publishing_without_a_new_charge_confirmation():
+    row = SimpleNamespace(
+        id=5,
+        user_id=91,
+        enabled=True,
+        updated_at=None,
+        next_run_at=datetime.now(timezone.utc),
+        connection_ids_json="[1, 2]",
+    )
+    result = update_publication_schedule(
+        5,
+        ScheduleUpdateIn(enabled=False),
+        db=_ScheduleDb(row),
+        current_user=SimpleNamespace(id=91),
+    )
+    assert row.enabled is False
+    assert result["enabled"] is False
+    assert result["credit_cost"] == "2.00"

@@ -4,7 +4,6 @@ import PageTopNav from "../components/PageTopNav";
 import DemandResponsePanel from "../components/DemandResponsePanel";
 import PostPurchaseSupplyCompanionModal from "../components/PostPurchaseSupplyCompanionModal";
 import DemandHistoryCard from "../components/DemandHistoryCard";
-import SocialPublicationControls, { type SocialPublicationSource } from "../components/SocialPublicationControls";
 import SimpleCommunityInviteCard from "../components/SimpleCommunityInviteCard";
 import ProtectedVoiceNotePlayer from "../components/ProtectedVoiceNotePlayer";
 import ProtectedDemandMedia from "../components/ProtectedDemandMedia";
@@ -4714,24 +4713,6 @@ export default function DemandBoxPage() {
       ) : null}
 
       {notice ? <div style={noticeCard(notice.tone)}>{notice.text}</div> : null}
-      {myOpenRows.some((row) => row.visibility_scope === "public" && row.external_publication_authorized === true) ? (
-        <SocialPublicationControls
-          compact={isCompact}
-          sources={[
-            { key: "public-shop", source_type: "public_shop", label: "My GSN Shop", description: "The rich public shop preview." },
-            ...myOpenRows
-              .filter((row) => row.visibility_scope === "public" && row.external_publication_authorized === true && Number(row.id || 0) > 0)
-              .map<SocialPublicationSource>((row) => ({
-                key: `demand-box:${row.id}`,
-                source_type: "demand_box",
-                source_id: Number(row.id),
-                label: `Public DemandBox: ${safeStr(row.title) || `Request ${row.id}`}`,
-                description: "Externally publishable only while public, authorised and open.",
-              })),
-          ]}
-          onNotice={(tone, text) => showNotice(tone === "error" ? "error" : "success", text)}
-        />
-      ) : null}
       {purchaseContinuation ? (
         <div
           data-demand-box-purchase-continuation="reused"

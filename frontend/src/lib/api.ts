@@ -7570,6 +7570,7 @@ export async function publishSocialPublicShop(payload: {
   connection_ids: number[];
   idempotency_key: string;
   message?: string;
+  confirm_credit_cost: boolean;
 }): Promise<any> {
   return httpJson("/social-publication/publish", "POST", payload);
 }
@@ -7579,6 +7580,7 @@ export async function publishSocialShopDiary(payload: {
   connection_ids: number[];
   idempotency_key: string;
   message?: string;
+  confirm_credit_cost: boolean;
 }): Promise<any> {
   return httpJson("/social-publication/publish/shop-diary", "POST", payload);
 }
@@ -7588,6 +7590,7 @@ export async function publishSocialPublicDemand(payload: {
   connection_ids: number[];
   idempotency_key: string;
   message?: string;
+  confirm_credit_cost: boolean;
 }): Promise<any> {
   return httpJson("/social-publication/publish/demand-box", "POST", payload);
 }
@@ -7597,6 +7600,7 @@ export async function createSocialPublicationSchedule(payload: {
   frequency_minutes: number;
   next_run_at: string;
   enabled: boolean;
+  confirm_credit_cost: boolean;
   source_type?: "public_shop" | "shop_diary" | "demand_box";
   source_id?: number;
 }): Promise<any> {
@@ -7609,7 +7613,7 @@ export async function listSocialPublicationSchedules(): Promise<{ schedules: any
 
 export async function updateSocialPublicationSchedule(
   scheduleId: number,
-  payload: { enabled: boolean }
+  payload: { enabled: boolean; confirm_credit_cost?: boolean }
 ): Promise<any> {
   return httpJson(`/social-publication/schedules/${Number(scheduleId)}`, "PATCH", payload);
 }
