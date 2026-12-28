@@ -3999,7 +3999,8 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
               target={buildShopDiaryShareTarget(recentlyPublishedDiaryEntry)}
               nativeFileShare={buildShopDiaryNativeFileShare(recentlyPublishedDiaryEntry)}
               managedPublishing={{
-                sources: [{ key: "public-shop", source_type: "public_shop", label: "My GSN Shop", description: "The rich public shop preview." }],
+                sources: [{ key: "public-shop", source_type: "public_shop", label: shopShareName, description: "The rich public shop preview." }],
+                shopName: shopShareName,
               }}
               buttonLabel="Share update"
               buttonKind="primary"
@@ -4209,7 +4210,8 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                         target={buildShopDiaryShareTarget(entry)}
                         nativeFileShare={buildShopDiaryNativeFileShare(entry)}
                         managedPublishing={{
-                          sources: [{ key: "public-shop", source_type: "public_shop", label: "My GSN Shop", description: "The rich public shop preview." }],
+                          sources: [{ key: "public-shop", source_type: "public_shop", label: shopShareName, description: "The rich public shop preview." }],
+                          shopName: shopShareName,
                         }}
                         buttonLabel="Share update"
                         buttonKind="secondary"

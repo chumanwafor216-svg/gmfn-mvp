@@ -21,6 +21,7 @@ type SocialPublicationControlsProps = {
   compact?: boolean;
   onNotice?: (tone: NoticeTone, text: string) => void;
   sources?: SocialPublicationSource[];
+  shopName?: string;
 };
 
 export type SocialPublicationSource = {
@@ -48,13 +49,6 @@ type Schedule = {
   credit_cost?: string;
 };
 
-const PUBLIC_SHOP_SOURCE: SocialPublicationSource = {
-  key: "public-shop",
-  source_type: "public_shop",
-  label: "My GSN Shop",
-  description: "The rich public shop preview.",
-};
-
 function providerLabel(provider: string): string {
   return provider === "facebook" ? "Facebook Page" : "LinkedIn Organization";
 }
@@ -68,7 +62,8 @@ function newIdempotencyKey(): string {
 export default function SocialPublicationControls({
   compact = false,
   onNotice,
-  sources = [PUBLIC_SHOP_SOURCE],
+  sources = [],
+  shopName = "My GSN Shop",
 }: SocialPublicationControlsProps) {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [providers, setProviders] = useState<any[]>([]);
@@ -80,16 +75,26 @@ export default function SocialPublicationControls({
   const frequencyMinutes = 1440;
   const [selectedConnectionIds, setSelectedConnectionIds] = useState<number[]>([]);
   const dailyCreditCost = selectedConnectionIds.length;
+  const publicShopSource = useMemo<SocialPublicationSource>(() => ({
+    key: "public-shop",
+    source_type: "public_shop",
+    label: shopName,
+    description: "The current public Shop page.",
+  }), [shopName]);
   const availableSources = useMemo(
-    () => (sources.some((source) => source.source_type === "public_shop") ? sources : [PUBLIC_SHOP_SOURCE, ...sources]),
-    [sources]
+    () => (sources.some((source) => source.source_type === "public_shop") ? sources : [publicShopSource, ...sources]),
+    [publicShopSource, sources]
   );
-  const [selectedSourceKey, setSelectedSourceKey] = useState(availableSources[0]?.key || PUBLIC_SHOP_SOURCE.key);
-  const selectedSource = availableSources.find((source) => source.key === selectedSourceKey) || availableSources[0] || PUBLIC_SHOP_SOURCE;
+  const [selectedSourceKey, setSelectedSourceKey] = useState(availableSources[0]?.key || publicShopSource.key);
+  const selectedSource = availableSources.find((source) => source.key === selectedSourceKey) || availableSources[0] || publicShopSource;
 
   const activeConnections = useMemo(
     () => connections.filter((connection) => connection.status === "connected"),
     [connections]
+  );
+  const connectableProviders = useMemo(
+    () => providers.filter((provider) => provider.configured && !activeConnections.some((connection) => connection.provider === provider.provider)),
+    [activeConnections, providers]
   );
 
   function notify(tone: NoticeTone, text: string) {
@@ -123,18 +128,61 @@ export default function SocialPublicationControls({
     void refresh();
   }, [selectedSource.source_id, selectedSource.source_type]);
 
+  function clearOAuthReturnParams() {
+    const cleanedUrl = new URL(window.location.href);
+    cleanedUrl.searchParams.delete("social_oauth_provider");
+    cleanedUrl.searchParams.delete("social_oauth_session");
+    window.history.replaceState({}, document.title, `${cleanedUrl.pathname}${cleanedUrl.search}${cleanedUrl.hash}`);
+  }
+
+  async function saveDestination(session: { id: number; provider: string }, candidate: any) {
+    await selectSocialOAuthDestination(session.provider, {
+      session_id: session.id,
+      destination_id: String(candidate.id),
+      destination_name: candidate.name,
+    });
+    setOauthSession(null);
+    setOauthCandidates([]);
+    clearOAuthReturnParams();
+    await refresh();
+    notify("success", `${providerLabel(session.provider)} connected. Daily sharing remains off until you approve the cost.`);
+  }
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const provider = params.get("social_oauth_provider");
     const sessionId = Number(params.get("social_oauth_session") || 0);
     if (!provider || sessionId <= 0) return;
+    let cancelled = false;
+    const session = { id: sessionId, provider };
     void getSocialOAuthSession(provider, sessionId)
-      .then((result) => {
-        setOauthSession({ id: sessionId, provider });
-        setOauthCandidates(result?.candidates || []);
-        notify("info", `Choose the ${providerLabel(provider)} to connect.`);
+      .then(async (result) => {
+        if (cancelled) return;
+        const candidates = result?.candidates || [];
+        if (candidates.length === 1) {
+          setBusy(true);
+          try {
+            await saveDestination(session, candidates[0]);
+          } catch (error) {
+            notify("error", error instanceof Error ? error.message : "That destination could not be connected.");
+          } finally {
+            if (!cancelled) setBusy(false);
+          }
+          return;
+        }
+        if (!candidates.length) {
+          clearOAuthReturnParams();
+          notify("error", `No eligible ${providerLabel(provider)} destination was found.`);
+          return;
+        }
+        setOauthSession(session);
+        setOauthCandidates(candidates);
+        notify("info", `Choose one eligible ${providerLabel(provider)} destination.`);
       })
       .catch((error) => notify("error", error instanceof Error ? error.message : "The provider connection expired."));
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function connect(provider: string) {
@@ -152,19 +200,7 @@ export default function SocialPublicationControls({
     if (!oauthSession) return;
     setBusy(true);
     try {
-      await selectSocialOAuthDestination(oauthSession.provider, {
-        session_id: oauthSession.id,
-        destination_id: String(candidate.id),
-        destination_name: candidate.name,
-      });
-      setOauthSession(null);
-      setOauthCandidates([]);
-      const cleanedUrl = new URL(window.location.href);
-      cleanedUrl.searchParams.delete("social_oauth_provider");
-      cleanedUrl.searchParams.delete("social_oauth_session");
-      window.history.replaceState({}, document.title, `${cleanedUrl.pathname}${cleanedUrl.search}${cleanedUrl.hash}`);
-      await refresh();
-      notify("success", `${providerLabel(oauthSession.provider)} connected. Daily sharing remains off until you approve the cost.`);
+      await saveDestination(oauthSession, candidate);
     } catch (error) {
       notify("error", error instanceof Error ? error.message : "That destination could not be connected.");
     } finally {
@@ -172,27 +208,10 @@ export default function SocialPublicationControls({
     }
   }
 
-  async function shareToAll() {
-    if (!activeConnections.length) {
-      notify("info", "Connect at least one Page or Organization before sharing.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const basePayload = { connection_ids: activeConnections.map((connection) => connection.id), idempotency_key: newIdempotencyKey() };
-      setSelectedConnectionIds(basePayload.connection_ids);
-      await publishSelected(basePayload);
-    } catch (error) {
-      notify("error", error instanceof Error ? error.message : `${selectedSource.label} share could not be confirmed.`);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function publishSelected(basePayload?: { connection_ids: number[]; idempotency_key: string }) {
-    const payload = basePayload || { connection_ids: selectedConnectionIds, idempotency_key: newIdempotencyKey() };
+  async function publishSelected() {
+    const payload = { connection_ids: selectedConnectionIds, idempotency_key: newIdempotencyKey() };
     if (!payload.connection_ids.length) {
-      notify("info", "Select at least one connected destination before sharing.");
+      notify("info", "Connect or select at least one destination before sharing.");
       return;
     }
     const creditCost = payload.connection_ids.length;
@@ -293,28 +312,32 @@ export default function SocialPublicationControls({
         </label>
       ) : null}
       <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: compact ? "1fr" : "repeat(3, minmax(0, 1fr))", gap: 8 }}>
-        {providers.map((provider) => (
+        {connectableProviders.map((provider) => (
           <SecondaryButton key={provider.provider} onClick={() => void connect(provider.provider)} disabled={busy || !provider.configured} fullWidth stableHeight={42}>
-            Connect {providerLabel(provider.provider)}
+            Connect {providerLabel(provider.provider)} once
           </SecondaryButton>
         ))}
         <SecondaryButton type="button" onClick={() => void shareSelected()} disabled={busy || loading || !selectedConnectionIds.length} fullWidth stableHeight={42}>
-          Share to selected
+          Share now
         </SecondaryButton>
-        <StableButton type="button" onClick={() => void shareToAll()} disabled={busy || loading || !activeConnections.length} fullWidth stableHeight={42} debugId="shop-assets.social.share-all">
-          Share to all connected
-        </StableButton>
       </div>
-      <div data-social-publication-credit-policy="destination-based" style={{ marginTop: 10, padding: "9px 10px", borderRadius: 10, background: "rgba(255,248,225,0.78)", color: "#5E4710", fontSize: 12.5, lineHeight: 1.45, fontWeight: 750 }}>
-        Price: 1 PC per selected destination · {dailyCreditCost} PC for this publication{dailyCreditCost === 1 ? "" : "s"}. Automatic sharing repeats this charge daily.
-      </div>
+      {dailyCreditCost > 0 || schedule?.enabled ? (
+        <div data-social-publication-credit-policy="destination-based" style={{ marginTop: 10, padding: "9px 10px", borderRadius: 10, background: "rgba(255,248,225,0.78)", color: "#5E4710", fontSize: 12.5, lineHeight: 1.45, fontWeight: 750 }}>
+          Price: 1 PC per selected destination · {dailyCreditCost} PC for this publication{dailyCreditCost === 1 ? "" : "s"}. Automatic sharing repeats this charge daily.
+        </div>
+      ) : null}
       <div style={{ marginTop: 10, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <label style={{ display: "inline-flex", gap: 8, alignItems: "center", color: "#31506D", fontSize: 12.5, fontWeight: 850 }}>
-          <input type="checkbox" checked={Boolean(schedule?.enabled)} onChange={() => void toggleAutomaticSharing()} disabled={busy || loading} />
-          Share automatically every day
-        </label>
+        <StableButton
+          type="button"
+          onClick={() => void toggleAutomaticSharing()}
+          disabled={busy || loading || (!schedule?.enabled && !selectedConnectionIds.length)}
+          fullWidth={compact}
+          stableHeight={42}
+        >
+          {schedule?.enabled ? "Pause automatic sharing" : "Share automatically every day"}
+        </StableButton>
         <span style={{ color: "#657B92", fontSize: 12 }}>
-          {schedule?.enabled ? `On · ${schedule.credit_cost || dailyCreditCost} PC each day` : "Off until you approve the cost"}
+          {schedule?.enabled ? `On · ${schedule.credit_cost || dailyCreditCost} PC each day` : selectedConnectionIds.length ? "Off until you approve the cost" : "Connect a destination to schedule"}
         </span>
       </div>
       {connections.length > 0 ? (

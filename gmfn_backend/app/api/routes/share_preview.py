@@ -1588,8 +1588,6 @@ def _draw_public_shop_share_card_png(payload: dict[str, str]) -> bytes:
     card_payload["product_line"] = "Open this shop on GSN"
     card_payload["trust_line"] = "Current shop, products and services"
     card_payload["suppress_owner_label"] = "1"
-    if card_payload.get("verified_blessed_satch") == "1":
-        card_payload["shop_name"] = "GSN shop"
     return _draw_share_card_png(
         card_payload,
         target_url=card_payload.get("target_url", ""),
@@ -1618,9 +1616,7 @@ def _draw_public_shop_share_story_png(payload: dict[str, str]) -> bytes:
 
     panel = (52, 1412, STORY_WIDTH - 52, 1838)
     draw.rounded_rectangle(panel, radius=42, fill=(4, 21, 38, 238), outline="#D6AA45", width=3)
-    display_name = payload.get("shop_name", "GSN shop")
-    if payload.get("verified_blessed_satch") == "1":
-        display_name = "GSN shop"
+    display_name = _safe_str(payload.get("shop_name"), "GSN public shop")
     name_font, name_lines = _fitted_png_text_lines(
         display_name,
         draw=draw,
@@ -1945,6 +1941,8 @@ def public_trustslip_share_preview(
     title = escape(payload["title"])
     description = escape(payload["description"])
     target = escape(target_url, quote=True)
+    shop_name = escape(payload["shop_name"])
+    image_alt = escape(f"{payload['shop_name']} shop preview")
 
     html = f"""<!doctype html>
 <html lang="en">
@@ -2378,7 +2376,7 @@ def public_shop_share_preview(
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="GSN public shop poster" />
+    <meta property="og:image:alt" content="{image_alt}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="{title}" />
     <meta name="twitter:description" content="{description}" />
@@ -2392,7 +2390,7 @@ def public_shop_share_preview(
   </head>
   <body>
     <main>
-      <p>Opening this GSN shop...</p>
+      <p>Opening {shop_name} on GSN...</p>
       <p><a href="{target}">Open Shop</a></p>
     </main>
   </body>
@@ -2474,8 +2472,6 @@ def public_shop_share_card_png(
     else:
         target_url = _shop_frontend_url(payload["gmfn_id"], product_id=product_id, block=block)
         card_payload = dict(payload)
-        if card_payload.get("verified_blessed_satch") == "1":
-            card_payload["shop_name"] = "GSN shop"
         card_payload["suppress_owner_label"] = "1"
         png = _draw_share_card_png(
             card_payload,

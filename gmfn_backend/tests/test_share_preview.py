@@ -501,6 +501,23 @@ def test_share_shop_card_png_uses_approved_shopfront(client, monkeypatch):
         assert card.convert("RGB").getpixel((900, 250)) == (255, 0, 255)
 
 
+def test_product_share_card_preserves_exact_merchant_name(client, monkeypatch):
+    monkeypatch.setenv("PUBLIC_FRONTEND_URL", "https://pilot.gsn.example")
+    _seed_public_shop()
+    captured_names = []
+
+    def capture_card(payload, **kwargs):
+        captured_names.append(payload["shop_name"])
+        return b"png"
+
+    monkeypatch.setattr(share_preview_route, "_draw_share_card_png", capture_card)
+
+    response = client.get("/share/shop/GMFN-U-SHARE/card.png?product_id=3&block=1")
+
+    assert response.status_code == 200
+    assert captured_names == ["Ada Trust Shop"]
+
+
 def test_root_share_shop_card_keeps_current_storefront_as_primary_image(client, monkeypatch):
     monkeypatch.setenv("PUBLIC_FRONTEND_URL", "https://pilot.gsn.example")
     _seed_public_shop()
@@ -533,13 +550,22 @@ def test_current_shopfront_artwork_is_packaged_with_frontend():
         assert artwork.height >= 400
 
 
-def test_public_shop_story_png_is_framed_and_uses_the_current_artwork(client):
+def test_public_shop_story_png_is_framed_and_preserves_exact_merchant_name(client, monkeypatch):
     _seed_public_shop()
+    captured_names = []
+    original_fitter = share_preview_route._fitted_png_text_lines
+
+    def capture_name(text, **kwargs):
+        captured_names.append(text)
+        return original_fitter(text, **kwargs)
+
+    monkeypatch.setattr(share_preview_route, "_fitted_png_text_lines", capture_name)
 
     response = client.get("/share/shop/GMFN-U-SHARE/story.png")
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("image/png")
+    assert "Ada Trust Shop" in captured_names
     with Image.open(BytesIO(response.content)) as story:
         assert story.size == (1080, 1920)
 
@@ -554,6 +580,8 @@ def test_public_shop_preview_uses_merchant_name_and_crawler_route(client, monkey
     assert '<meta property="og:title" content="Ada Trust Shop | Open Shop" />' in response.text
     assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/open" in response.text
     assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/card.png?preview=open-shop-v4" in response.text
+    assert '<meta property="og:image:alt" content="Ada Trust Shop shop preview" />' in response.text
+    assert "Opening Ada Trust Shop on GSN..." in response.text
     assert "Open Ada Trust Shop on GSN" in response.text
 
 

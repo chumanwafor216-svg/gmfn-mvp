@@ -55,6 +55,7 @@ type SocialTagShareButtonProps = {
   nativeFileShare?: NativeFileShare;
   managedPublishing?: {
     sources?: SocialPublicationSource[];
+    shopName?: string;
   };
 };
 
@@ -112,6 +113,41 @@ const shareButtonStyle: React.CSSProperties = {
   fontWeight: 1000,
   padding: "7px 9px",
 };
+
+function SocialChannelMark({ channel }: { channel: string }) {
+  const marks: Record<string, string> = {
+    whatsapp: "WA",
+    facebook: "f",
+    linkedin: "in",
+    x: "𝕏",
+    instagram: "◎",
+    tiktok: "♪",
+    copy: "↗",
+    native: "↗",
+  };
+
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: 22,
+        height: 22,
+        marginRight: 6,
+        borderRadius: 7,
+        background: "rgba(194, 151, 48, 0.14)",
+        color: "#7A560B",
+        fontSize: 11,
+        fontWeight: 1000,
+        lineHeight: 1,
+      }}
+    >
+      {marks[channel] || "↗"}
+    </span>
+  );
+}
 
 function openExternal(url: string): boolean {
   if (!url) return false;
@@ -472,8 +508,7 @@ export default function SocialTagShareButton({
             </div>
 
             <div style={noteStyle}>
-              GSN prepares the message. You still review and post it yourself.
-              It cannot guarantee delivery.
+              Manual sharing is free and ready now. If you choose managed publishing, authorise a social account once; GSN finds eligible destinations and saves the connection without a profile URL or separate setup page.
             </div>
 
             {managedPublishing ? (
@@ -517,6 +552,7 @@ export default function SocialTagShareButton({
                   <SocialPublicationControls
                     compact
                     sources={managedPublishing.sources}
+                    shopName={managedPublishing.shopName}
                     onNotice={(tone, text) => report(tone === "error" ? "error" : "success", text)}
                   />
                 ) : null}
@@ -628,6 +664,7 @@ export default function SocialTagShareButton({
                 debugId="social-tag-share.whatsapp"
                 style={shareButtonStyle}
               >
+                <SocialChannelMark channel="whatsapp" />
                 {nativeFileShare ? "WhatsApp link" : "WhatsApp"}
               </PrimaryButton>
               {nativeShareAvailable && !nativeFileShare ? (
@@ -640,6 +677,7 @@ export default function SocialTagShareButton({
                   debugId="social-tag-share.native"
                   style={shareButtonStyle}
                 >
+                  <SocialChannelMark channel="native" />
                   Phone share
                 </SecondaryButton>
               ) : null}
@@ -650,6 +688,7 @@ export default function SocialTagShareButton({
                 debugId="social-tag-share.x"
                 style={shareButtonStyle}
               >
+                <SocialChannelMark channel="x" />
                 X
               </SecondaryButton>
               <SecondaryButton
@@ -661,6 +700,7 @@ export default function SocialTagShareButton({
                 debugId="social-tag-share.linkedin"
                 style={shareButtonStyle}
               >
+                <SocialChannelMark channel="linkedin" />
                 LinkedIn
               </SecondaryButton>
               <SecondaryButton
@@ -670,6 +710,7 @@ export default function SocialTagShareButton({
                 debugId="social-tag-share.facebook"
                 style={shareButtonStyle}
               >
+                <SocialChannelMark channel="facebook" />
                 Facebook
               </SecondaryButton>
               <SecondaryButton
@@ -680,9 +721,10 @@ export default function SocialTagShareButton({
                 stableHeight={46}
                 debugId="social-tag-share.copy-text"
                 style={shareButtonStyle}
-              >
-                Copy message
-              </SecondaryButton>
+                >
+                  <SocialChannelMark channel="copy" />
+                  Copy message
+                </SecondaryButton>
             </CardActionRow>
 
             <div style={{ marginTop: 10 }}>
@@ -722,6 +764,7 @@ export default function SocialTagShareButton({
                   debugId="social-tag-share.instagram-copy"
                   style={shareButtonStyle}
                 >
+                  <SocialChannelMark channel="instagram" />
                   Instagram
                 </SecondaryButton>
                 <SecondaryButton
@@ -733,6 +776,7 @@ export default function SocialTagShareButton({
                   debugId="social-tag-share.tiktok-copy"
                   style={shareButtonStyle}
                 >
+                  <SocialChannelMark channel="tiktok" />
                   TikTok
                 </SecondaryButton>
                 <SecondaryButton
