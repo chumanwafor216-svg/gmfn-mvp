@@ -8956,6 +8956,32 @@ def unhide_spotlight_advert(
     return {"ok": True, "hidden": False, "campaign_id": int(campaign_id), "viewer_only": True}
 
 
+def _assert_spotlight_report_binding(
+    existing: SupportCase,
+    *,
+    campaign_id: int,
+    broadcast_id: int,
+    content_version: int,
+) -> None:
+    try:
+        existing_context = json.loads(existing.context_json or "{}")
+    except (TypeError, ValueError):
+        existing_context = {}
+    if not isinstance(existing_context, dict):
+        existing_context = {}
+    existing_binding = (
+        int(existing_context.get("campaign_id", 0) or 0),
+        int(existing_context.get("broadcast_id", 0) or 0),
+        int(existing_context.get("content_version", 0) or 0),
+    )
+    requested_binding = (int(campaign_id), int(broadcast_id), int(content_version))
+    if existing_binding != requested_binding:
+        raise HTTPException(
+            status_code=409,
+            detail="This idempotency key is already bound to a different viewed advert",
+        )
+
+
 @router.post("/spotlight-adverts/{campaign_id}/report", status_code=201)
 def report_spotlight_advert(
     campaign_id: int,
@@ -8989,25 +9015,12 @@ def report_spotlight_advert(
         .first()
     )
     if existing is not None:
-        try:
-            existing_context = json.loads(existing.context_json or "{}")
-        except (TypeError, ValueError):
-            existing_context = {}
-        requested_binding = (
-            int(campaign.id),
-            int(broadcast.id),
-            viewed_content_version,
+        _assert_spotlight_report_binding(
+            existing,
+            campaign_id=int(campaign.id),
+            broadcast_id=int(broadcast.id),
+            content_version=viewed_content_version,
         )
-        existing_binding = (
-            int(existing_context.get("campaign_id", 0) or 0),
-            int(existing_context.get("broadcast_id", 0) or 0),
-            int(existing_context.get("content_version", 0) or 0),
-        )
-        if existing_binding != requested_binding:
-            raise HTTPException(
-                status_code=409,
-                detail="This idempotency key is already bound to a different viewed advert",
-            )
         return {
             "ok": True,
             "idempotent_replay": True,
@@ -9051,6 +9064,12 @@ def report_spotlight_advert(
         )
         if row is None:
             raise HTTPException(status_code=409, detail="Report could not be safely deduplicated")
+        _assert_spotlight_report_binding(
+            row,
+            campaign_id=int(campaign.id),
+            broadcast_id=int(broadcast.id),
+            content_version=viewed_content_version,
+        )
         idempotent_replay = True
         notifications_created = 0
     db.refresh(row)

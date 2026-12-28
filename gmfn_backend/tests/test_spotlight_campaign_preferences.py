@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+import threading
+
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
@@ -346,3 +349,64 @@ def test_paid_spotlight_report_scopes_same_key_and_preserves_viewed_version(clie
         },
     )
     assert mismatched_retry.status_code == 409, mismatched_retry.text
+
+
+def test_paid_spotlight_report_concurrent_same_key_rejects_binding_mismatch(
+    client,
+    monkeypatch,
+):
+    _seed_commercial_spotlight()
+    with engine.begin() as conn:
+        conn.execute(text("""
+            INSERT INTO marketplace_broadcasts (
+                id, spotlight_campaign_id, clan_id, author_user_id,
+                message, advertiser_contact_phone, priority_mode,
+                visibility_scope, serving_status
+            ) VALUES (
+                2, 1, 1, 1,
+                'Premium commercial advert | Concurrent second placement',
+                '+441234567890', 'paid', 'direct_communities', 'serving'
+            )
+        """))
+
+    barrier = threading.Barrier(2)
+    original_creator = marketplace.create_support_case_record
+
+    def concurrent_creator(*args, **kwargs):
+        barrier.wait(timeout=5)
+        return original_creator(*args, **kwargs)
+
+    monkeypatch.setattr(marketplace, 'create_support_case_record', concurrent_creator)
+    headers = _headers('advert-viewer@example.com')
+    same_key = 'spotlight-report-concurrent-key'
+
+    def submit(broadcast_id: int):
+        return client.post(
+            '/marketplace/spotlight-adverts/1/report',
+            headers=headers,
+            json={
+                'reason': 'spam',
+                'idempotency_key': same_key,
+                'broadcast_id': broadcast_id,
+                'content_version': 1,
+            },
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [executor.submit(submit, broadcast_id) for broadcast_id in (1, 2)]
+        responses = [future.result(timeout=10) for future in futures]
+
+    assert sorted(response.status_code for response in responses) == [201, 409]
+    failed = next(response for response in responses if response.status_code == 409)
+    assert failed.json()['detail'] == (
+        'This idempotency key is already bound to a different viewed advert'
+    )
+
+    with engine.connect() as conn:
+        case_count = conn.execute(text("""
+            SELECT COUNT(*)
+            FROM support_cases
+            WHERE requester_user_id = 2
+              AND idempotency_key = 'spotlight-report-concurrent-key'
+        """)).scalar_one()
+    assert case_count == 1
