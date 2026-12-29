@@ -26,9 +26,11 @@ await page.getByRole("button", { name: "Sign in to GSN" }).click();
 await page.waitForURL(/\/app\//, { timeout: 20_000 });
 
 const api = async (path, init = {}) => page.evaluate(async ({ path, init }) => {
+  const headers = { Accept: "application/json", ...(init.headers || {}) };
+  if (init.body !== undefined && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
   const response = await fetch(`/api${path}`, {
     ...init,
-    headers: { Accept: "application/json", ...(init.headers || {}) },
+    headers,
   });
   let body = null;
   try { body = await response.json(); } catch { body = await response.text(); }
@@ -88,7 +90,9 @@ const browserCredential = async (kind, options) => page.evaluate(async ({ kind, 
     return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   };
   const serialized = { id: credential.id, rawId: toB64(credential.rawId), type: credential.type, response: {} };
-  for (const [key, value] of Object.entries(response)) if (value instanceof ArrayBuffer) serialized.response[key] = toB64(value);
+  for (const key of ["clientDataJSON", "attestationObject", "authenticatorData", "signature", "userHandle"]) {
+    if (response[key] instanceof ArrayBuffer) serialized.response[key] = toB64(response[key]);
+  }
   return serialized;
 }, { kind, options });
 
