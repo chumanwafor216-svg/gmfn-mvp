@@ -72,26 +72,13 @@ export default function UniversalShopSignboard({
         }}
       />
       <div
-        aria-hidden="true"
         style={{
           position: "absolute",
-          top: compact ? "5%" : "6%",
-          left: compact ? "25%" : "24%",
-          right: compact ? "18%" : "17%",
-          height: compact ? "35%" : "34%",
-          zIndex: 1,
-          background: "#041425",
-          pointerEvents: "none",
-        }}
-      />
-      <div
-        style={{
-          position: "absolute",
-          top: compact ? "5%" : "6%",
-          left: compact ? "26%" : "25%",
+          top: compact ? "7%" : "8%",
+          left: compact ? "24%" : "23%",
           right: compact ? "19%" : "18%",
-          height: compact ? "35%" : "34%",
-          zIndex: 2,
+          height: compact ? "29%" : "30%",
+          zIndex: 1,
           display: "grid",
           placeItems: "center",
           padding: compact ? "4px 6px" : "8px 12px",
@@ -106,7 +93,7 @@ export default function UniversalShopSignboard({
           style={{
             color: "#FFF4B4",
             fontSize: compact ? "clamp(15px, 4.8vw, 25px)" : "clamp(22px, 3.6vw, 42px)",
-            lineHeight: 1.04,
+            lineHeight: 1.02,
             fontWeight: 950,
             letterSpacing: "-0.045em",
             overflowWrap: "anywhere",

@@ -10,6 +10,7 @@ type PublicShopPhotoHeroProps = {
   personalName?: string | null;
   gmfnId?: string;
   communityName?: string;
+  shopDetails?: React.ReactNode;
   showIdentityMeta?: boolean;
   ownerMenu?: React.ReactNode;
   connectAction?: React.ReactNode;
@@ -24,6 +25,7 @@ export default function PublicShopPhotoHero({
   personalName,
   gmfnId,
   communityName,
+  shopDetails,
   showIdentityMeta = false,
   ownerMenu,
   connectAction,
@@ -152,7 +154,9 @@ export default function PublicShopPhotoHero({
             minWidth: 0,
           }}
         >
-          {gmfnId ? (
+          {shopDetails ? (
+            <div style={{ pointerEvents: "auto", minWidth: 0 }}>{shopDetails}</div>
+          ) : gmfnId ? (
             <span
               style={{
                 maxWidth: compact ? 190 : 300,

@@ -27,7 +27,7 @@ const source = Object.fromEntries(
 const findings = [];
 for (const { assetPath, minimumBytes } of [
   {
-    assetPath: "public/branding/gsn-blessed-satch-marketplace-billboard.webp",
+    assetPath: "public/branding/gsn-blessed-satch-marketplace-billboard-master.png",
     minimumBytes: 200_000,
   },
   {
@@ -72,7 +72,7 @@ if (shopImageIndex < 0 || fallbackIndex < shopImageIndex || !source.selector.inc
 
 requireText(
   "selector",
-  "gsn-blessed-satch-marketplace-billboard.webp",
+  "gsn-blessed-satch-marketplace-billboard-master.png",
   "Blessed Satch Marketplace must resolve to its approved merchant billboard artwork."
 );
 
@@ -87,7 +87,7 @@ requireText("signboard", 'data-universal-shop-signboard="true"', "The universal 
 requireText("signboard", "GSN_UNIVERSAL_SIGNBOARD_ARTWORK", "The universal signboard must use the approved Blessed Satch artwork.");
 requireText("signboard", "src={GSN_UNIVERSAL_SIGNBOARD_ARTWORK}", "The universal signboard must render one approved artwork layer.");
 requireText("signboard", 'data-shop-signboard-name="true"', "The universal signboard must bind the visible title to the current merchant name.");
-requireText("signboard", 'background: "#041425"', "The dynamic title mask must be opaque so the baked template title cannot bleed through.");
+forbidText("signboard", 'background: "#041425"', "The signboard must not add an opaque mask over the clear centre globe artwork.");
 requireText("signboard", "businessName", "The universal signboard must accept an explicit business name.");
 requireText("signboard", "personalName", "The universal signboard must accept a personal-name fallback.");
 requireText("signboard", "resolveMerchantName", "The universal signboard must centralize business-first name resolution.");
@@ -138,8 +138,13 @@ requireText("gallery", "image_url_available === false", "Public Shop must respec
 requireText("gallery", "<PublicShopPhotoHero", "Public Shop must render the full-width photo-led hero component.");
 requireText(
   "gallery",
-  'data-public-shop-community-context="true"',
-  "Public Shop must place the community context below the storefront rather than inside the billboard title."
+  'data-public-shop-details="true"',
+  "Public Shop must combine the personal GSN ID and selected community identifiers in one details disclosure."
+);
+requireText(
+  "gallery",
+  "shopDetails={shopDetailsDisclosure}",
+  "Public Shop must place Shop details where the personal GSN ID was previously shown."
 );
 requireText(
   "gallery",
@@ -213,5 +218,5 @@ if (findings.length) {
 
 console.log("Universal Shop Hero audit passed.");
 console.log("Public hero presentation: the Blessed Satch artwork is the enforced universal signboard template for every merchant.");
-console.log("Presentation: the universal artwork supplies the GSN globe and neon bag; the opaque central title binds to the current merchant name.");
+console.log("Presentation: the universal artwork uses a clear photographic centre globe and realistic trolley with the small left globe removed; the dynamic merchant title renders directly over the centre artwork.");
 console.log("Profile portrait: explicit consent -> ordinary preview -> existing marketplace media engine.");

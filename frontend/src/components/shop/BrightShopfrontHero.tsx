@@ -4,7 +4,7 @@ export const GSN_SHOPFRONT_DEFAULT_ARTWORK =
   "/branding/gsn-shopfront-default-v2.png";
 
 export const GSN_UNIVERSAL_SIGNBOARD_ARTWORK =
-  "/branding/gsn-blessed-satch-marketplace-billboard.webp";
+  "/branding/gsn-blessed-satch-marketplace-billboard-master.png";
 
 export function BrightShopfrontBagMark({
   className = "bright-shopfront-brand-mark bright-shopfront-brand-mark--bag",

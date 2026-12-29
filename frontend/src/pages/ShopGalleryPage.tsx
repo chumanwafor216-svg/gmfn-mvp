@@ -6713,6 +6713,134 @@ export default function ShopGalleryPage() {
         verificationCommunityId
       )
     : "";
+  const shopDetailsDisclosure = (
+    <details
+      data-public-shop-details="true"
+      style={{ position: "relative", minWidth: 0, color: "#FFFFFF" }}
+    >
+      <summary
+        aria-label="Open GSN ID, community name and community ID"
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+          maxWidth: isCompact ? 168 : 230,
+          minHeight: isCompact ? 28 : 34,
+          padding: isCompact ? "4px 9px" : "6px 11px",
+          borderRadius: 999,
+          color: "#FFFFFF",
+          background: "rgba(3,20,36,0.78)",
+          border: "1px solid rgba(255,255,255,0.52)",
+          boxShadow: "0 8px 18px rgba(0,0,0,0.18)",
+          cursor: "pointer",
+          listStyle: "none",
+          fontSize: isCompact ? 10 : 12,
+          fontWeight: 900,
+          lineHeight: 1.15,
+          whiteSpace: "nowrap",
+        }}
+      >
+        <span>GSN ID: {shopGmfnText || "Not ready"}</span>
+        <span aria-hidden="true">⌄</span>
+      </summary>
+      <div
+        role="group"
+        aria-label="Shop identity and community details"
+        style={{
+          position: "absolute",
+          left: 0,
+          bottom: "calc(100% + 7px)",
+          zIndex: 30,
+          width: isCompact ? "min(258px, calc(100vw - 32px))" : 300,
+          display: "grid",
+          gap: 8,
+          padding: 10,
+          borderRadius: 16,
+          background:
+            "linear-gradient(145deg, rgba(6,24,39,0.98) 0%, rgba(8,46,79,0.98) 68%, rgba(24,31,80,0.98) 100%)",
+          border: "1px solid rgba(83,177,255,0.72)",
+          boxShadow: "0 18px 36px rgba(0,0,0,0.34)",
+        }}
+      >
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "minmax(92px, auto) minmax(0, 1fr)",
+            gap: 10,
+            alignItems: "start",
+            fontSize: isCompact ? 11 : 12,
+            lineHeight: 1.25,
+          }}
+        >
+          <span style={{ color: "rgba(255,255,255,0.68)", fontWeight: 800 }}>
+            Personal GSN ID
+          </span>
+          <strong style={{ overflowWrap: "anywhere", textAlign: "right" }}>
+            {shopGmfnText || "Not ready"}
+          </strong>
+        </div>
+        {shopCommunityMarketplacePath && shopCommunityText ? (
+          <StableCtaLink
+            to={shopCommunityMarketplacePath}
+            aria-label={`Open ${shopCommunityText} community marketplace`}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "minmax(92px, auto) minmax(0, 1fr) auto",
+              gap: 8,
+              alignItems: "start",
+              color: "#FFFFFF",
+              fontSize: isCompact ? 11 : 12,
+              lineHeight: 1.25,
+              textDecoration: "none",
+            }}
+          >
+            <span style={{ color: "rgba(255,255,255,0.68)", fontWeight: 800 }}>
+              Community
+            </span>
+            <strong style={{ overflowWrap: "anywhere", textAlign: "right" }}>
+              {shopCommunityText}
+            </strong>
+            <span aria-hidden="true">›</span>
+          </StableCtaLink>
+        ) : (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "minmax(92px, auto) minmax(0, 1fr)",
+              gap: 10,
+              alignItems: "start",
+              fontSize: isCompact ? 11 : 12,
+              lineHeight: 1.25,
+            }}
+          >
+            <span style={{ color: "rgba(255,255,255,0.68)", fontWeight: 800 }}>
+              Community
+            </span>
+            <strong style={{ overflowWrap: "anywhere", textAlign: "right" }}>
+              No community selected
+            </strong>
+          </div>
+        )}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "minmax(92px, auto) minmax(0, 1fr)",
+            gap: 10,
+            alignItems: "start",
+            fontSize: isCompact ? 11 : 12,
+            lineHeight: 1.25,
+          }}
+        >
+          <span style={{ color: "rgba(255,255,255,0.68)", fontWeight: 800 }}>
+            Community ID
+          </span>
+          <strong style={{ overflowWrap: "anywhere", textAlign: "right" }}>
+            {shopCommunityIdText || "Not shown"}
+          </strong>
+        </div>
+      </div>
+    </details>
+  );
   const shopVerificationStatusText = shopVerificationQrKind === "community"
     ? "Community record ready"
     : shopVerificationQrKind === "shop"
@@ -8642,6 +8770,7 @@ export default function ShopGalleryPage() {
             businessName={effectiveShop?.businessName}
             personalName={effectiveShop?.ownerName || signedInDisplayName}
             gmfnId={firstMeaningful(shopGmfnText, gmfnId)}
+            shopDetails={shopDetailsDisclosure}
             showIdentityMeta={false}
             connectAction={
               <StableButton
@@ -8761,7 +8890,7 @@ export default function ShopGalleryPage() {
               }));
             }}
           />
-          {shopCommunityText ? (
+          {false && shopCommunityText ? (
             shopCommunityMarketplacePath ? (
               <StableCtaLink
                 to={shopCommunityMarketplacePath}

@@ -39,7 +39,7 @@ function isBlessedSatchArtworkUrl(value: string): boolean {
 }
 
 const BLESSED_SATCH_BILLBOARD_IMAGE =
-  "/branding/gsn-blessed-satch-marketplace-billboard.webp";
+  "/branding/gsn-blessed-satch-marketplace-billboard-master.png";
 
 export const BLESSED_SATCH_VERIFIED_SHOP_ID = 4;
 export const BLESSED_SATCH_VERIFIED_SHOP_GMFN_ID = "GMFN-U-63655DE6";

@@ -11923,3 +11923,32 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - `UniversalShopSignboard` now uses the truthful `Shop identity not set` fallback, keeps the title mask tall enough for responsive names, and preserves the full left GSN mark and right neon bag. `ShopGalleryPage` now reuses the existing `/auth/me` display name as the personal-name fallback when no shop record is loaded; business/shop data still wins first.
 - Before capture: `C:\tmp\gsn-billboard-before-390.png` (`Shop`). Final authenticated capture: `C:\tmp\gsn-billboard-final-390-v2.png` (`Admin Test Merchant`, full GSN mark, centered title, neon bag). The local synthetic account and display name exist only in the disposable dev SQLite runtime.
 - Focused universal audit, frontend production build (`411` modules transformed), `git diff --check`, and repository preflight pass. No backend source, production data, push, deployment, payment, tariff or commercial activation changed.
+
+## 2026-12-29 - Combined globe-and-trolley billboard concept (candidate-only)
+
+- Combined the approved concepts in `frontend/public/branding/gsn-blessed-satch-marketplace-billboard-master.png`: the large photographic globe is now the centre title background, the three gold sticks are removed, the right neon bag is replaced by a sharp realistic trolley, and the small globe above the left GSN wordmark is removed. The centre merchant title remains application-rendered and dynamic.
+- The existing universal signboard selector and public-shop details dropdown remain the only rendering paths; no parallel artwork or sharing engine was added. Uploaded merchant media remains preserved as data and the universal billboard policy remains unchanged.
+- Focused `npm.cmd run audit:universal-shop-hero` and `npm.cmd run build` pass. Isolated Chromium 390px capture: `C:\tmp\gsn-combined-billboard-390.png`. The requested inactive fixture truthfully shows `Shop identity not set`; this is fixture state, not an artwork failure.
+- This candidate is not committed, pushed, deployed or activated. No backend, payment, tariff or commercial change occurred.
+
+## 2026-12-29 - Clarified final billboard composition (candidate-only)
+
+- The owner clarified the desired combination: retain the clear photographic centre globe and realistic trolley from the combined concept, while removing only the small globe above the left GSN wordmark. The current master asset now follows that exact composition.
+- `UniversalShopSignboard` renders the existing dynamic merchant title directly over the centre globe; no opaque title mask or duplicate baked merchant title is used.
+- Focused universal-hero audit and frontend build pass. Actual Chromium capture: `C:\tmp\gsn-clear-centre-globe-no-small-left-globe-390.png`. The local route fixture is inactive and therefore displays `Shop identity not set`; this is not an artwork failure.
+- No commit, push, deployment, backend, payment, tariff or commercial activation occurred.
+
+## 2026-12-29 - GSN ID and community disclosure restored (candidate-only)
+
+- Restored the visible bottom `GSN ID: ...` trigger on the public Shop hero while retaining the existing three-dot More menu in `PublicShopPhotoHero`.
+- The GSN ID trigger opens the existing disclosure and now presents the personal GSN ID, community name and community ID; community name remains linked through the existing community Marketplace route when available.
+- Focused audit passed. Chromium verified one More control and one GSN ID trigger; opening the trigger verified `Community` and `Community ID` rows. Capture: `C:\tmp\gsn-id-community-dropdown-open-390.png`.
+- The inactive local fixture correctly displays `Not ready`, `No community selected`, and `Not shown`. No commit, push or deployment occurred.
+
+## 2026-12-29 - Superseded intermediate billboard experiment (candidate-only)
+
+- Replaced the globe-and-trolley experiment with the owner-preferred original composition: left GSN mark without the small globe, original neon shopping bag on the right, original neon frame/storefront, and a clean centre slot for the dynamic merchant title.
+- No centre globe, trolley, gold sticks, baked merchant text or placeholder title is included in the new master artwork. The application still owns the merchant-name binding.
+- Focused universal-hero audit and frontend build must be rerun after this asset-only correction. No commit, push, deployment, backend, payment, tariff or commercial change has occurred.
+
+- Superseded by the clarified final composition recorded above: clear centre globe, realistic trolley and no small left globe.
