@@ -173,6 +173,33 @@ def test_passkey_reverification_grant_is_bound_to_session_and_single_use(monkeyp
         assert replay.value.status_code == 403
 
 
+def test_passkey_reverification_grant_expires(monkeypatch):
+    monkeypatch.setenv("SECRET_KEY", "passkey-test-secret")
+    with SessionLocal() as db:
+        user = User(email="passkey-expiry@example.com", hashed_password="active")
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        grant = issue_passkey_reverification_grant(
+            db,
+            user=user,
+            access_token="session-expiry",
+        )
+        row = db.query(WebAuthnChallenge).filter(WebAuthnChallenge.user_id == int(user.id)).one()
+        row.expires_at = _now() - timedelta(seconds=1)
+        db.add(row)
+        db.commit()
+
+        with pytest.raises(HTTPException) as expired:
+            require_passkey_reverification_grant(
+                db,
+                user=user,
+                access_token="session-expiry",
+                grant=grant,
+            )
+        assert expired.value.status_code == 403
+
+
 def test_passkey_config_requires_explicit_approved_https_origin(client, monkeypatch):
     monkeypatch.setenv("GMFN_DEV_MODE", "0")
     monkeypatch.setenv("GSN_WEBAUTHN_RP_ID", "gmfn-frontend.onrender.com")
