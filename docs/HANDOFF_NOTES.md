@@ -12163,3 +12163,22 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - The historical ASP-01 role rehearsal now checks table existence, ownership,
   constraints, runtime privileges, a runtime insert smoke, downgrade and
   re-upgrade. Stripe remains disabled.
+
+## 2026-12-29 - MP-01–05 owner-preparation head-gate follow-up
+
+- Exact-SHA CI for `d535f687aebdb70c54959e7f7e11d67454457251` still failed only
+  at the ASP-01 role-separated rehearsal; backend tests, Vault rehearsal and
+  PostgreSQL concurrency tests passed. GitHub exposed only a generic exit code
+  because this repository does not permit log downloads for this actor.
+- The merchant checkout head was missing from three existing `env.py` gates
+  that prepare pool disbursement, private-conversation and member-commerce
+  dependencies for the full migration path. This skipped established
+  owner-mediated preparation when the expected head became
+  `20261229_merchant_checkout`.
+- Added `pipeline_credit_acquisition_orders` to the existing parent
+  `REFERENCES` preparation and preflight contract, then added the merchant
+  checkout head to those three existing preparation gates. No broad ownership,
+  role bypass, Stripe credential, activation or deployment was added.
+- Local focused validation passes: 31 tests, compile check, diff check and
+  repository engineering preflight. New exact-SHA CI is pending for the
+  follow-up commit.

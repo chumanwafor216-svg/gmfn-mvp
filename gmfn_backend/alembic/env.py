@@ -197,6 +197,7 @@ def _run_migration_preflight(
             "20261227_public_discovery_retry_protection",
             "20261228_spotlight_moderation",
             "20261228_public_product_video_lineage",
+            "20261229_merchant_checkout",
         }:
             prepare_pool_disbursement_schema(
                 migration_role=preflight["current_user"],
@@ -210,6 +211,7 @@ def _run_migration_preflight(
             "20261227_public_discovery_retry_protection",
             "20261228_spotlight_moderation",
             "20261228_public_product_video_lineage",
+            "20261229_merchant_checkout",
         }:
             if is_downgrade and "20261223_unified_private_conversations" in downgrade_revisions:
                 drop_private_conversation_schema()
@@ -227,6 +229,7 @@ def _run_migration_preflight(
             "20261227_public_discovery_retry_protection",
             "20261228_spotlight_moderation",
             "20261228_public_product_video_lineage",
+            "20261229_merchant_checkout",
         } and not is_downgrade:
             run_alembic_preparation(
                 connection,
