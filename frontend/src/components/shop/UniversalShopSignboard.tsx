@@ -21,7 +21,12 @@ function resolveMerchantName(
   shopName: unknown,
   personalName: unknown
 ): string {
-  return clean(businessName, "") || clean(personalName, "") || clean(shopName, "") || "This shop";
+  return (
+    clean(businessName, "") ||
+    clean(personalName, "") ||
+    clean(shopName, "") ||
+    "Shop identity not set"
+  );
 }
 
 export default function UniversalShopSignboard({
@@ -70,10 +75,10 @@ export default function UniversalShopSignboard({
         aria-hidden="true"
         style={{
           position: "absolute",
-          top: compact ? "7%" : "8%",
-          left: compact ? "22%" : "21%",
+          top: compact ? "5%" : "6%",
+          left: compact ? "25%" : "24%",
           right: compact ? "18%" : "17%",
-          height: compact ? "27%" : "29%",
+          height: compact ? "35%" : "34%",
           zIndex: 1,
           background: "#041425",
           pointerEvents: "none",
@@ -82,10 +87,10 @@ export default function UniversalShopSignboard({
       <div
         style={{
           position: "absolute",
-          top: compact ? "7%" : "8%",
-          left: compact ? "23%" : "22%",
+          top: compact ? "5%" : "6%",
+          left: compact ? "26%" : "25%",
           right: compact ? "19%" : "18%",
-          height: compact ? "27%" : "29%",
+          height: compact ? "35%" : "34%",
           zIndex: 2,
           display: "grid",
           placeItems: "center",
@@ -100,8 +105,8 @@ export default function UniversalShopSignboard({
           data-shop-signboard-name="true"
           style={{
             color: "#FFF4B4",
-            fontSize: compact ? "clamp(17px, 5.2vw, 28px)" : "clamp(24px, 3.8vw, 44px)",
-            lineHeight: 0.98,
+            fontSize: compact ? "clamp(15px, 4.8vw, 25px)" : "clamp(22px, 3.6vw, 42px)",
+            lineHeight: 1.04,
             fontWeight: 950,
             letterSpacing: "-0.045em",
             overflowWrap: "anywhere",

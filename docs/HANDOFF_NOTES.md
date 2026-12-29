@@ -11916,3 +11916,10 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - The public Shop page now places one quiet `Community: [name]` row directly below the storefront billboard and above Products & Services. When the existing community id is present, the row links to the existing community-scoped Marketplace route; if the id is absent it remains truthful non-clickable text rather than guessing a destination.
 - The label remains neutral because the current public-shop payload does not prove whether the viewer opened the shop through that community or holds confirmed membership. No `Member of` or endorsement claim is fabricated, and no second neon/card engine was added.
 - Focused source audit, build and preflight remain required after this candidate-only correction. No push, deployment, payment, tariff, commercial activation or production change occurred.
+
+## 2026-12-29 - Local billboard identity fallback and title-mask repair (candidate-only)
+
+- The isolated local phone/Chromium capture exposed two real presentation issues: an authenticated owner with no active shop record rendered the misleading generic title `Shop`, and the title mask clipped the edge of the GSN wordmark at 390px.
+- `UniversalShopSignboard` now uses the truthful `Shop identity not set` fallback, keeps the title mask tall enough for responsive names, and preserves the full left GSN mark and right neon bag. `ShopGalleryPage` now reuses the existing `/auth/me` display name as the personal-name fallback when no shop record is loaded; business/shop data still wins first.
+- Before capture: `C:\tmp\gsn-billboard-before-390.png` (`Shop`). Final authenticated capture: `C:\tmp\gsn-billboard-final-390-v2.png` (`Admin Test Merchant`, full GSN mark, centered title, neon bag). The local synthetic account and display name exist only in the disposable dev SQLite runtime.
+- Focused universal audit, frontend production build (`411` modules transformed), `git diff --check`, and repository preflight pass. No backend source, production data, push, deployment, payment, tariff or commercial activation changed.

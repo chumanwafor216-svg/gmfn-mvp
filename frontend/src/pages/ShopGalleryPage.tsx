@@ -2482,6 +2482,7 @@ export default function ShopGalleryPage() {
   const [signedInGmfnId, setSignedInGmfnId] = useState<string>(
     () => getStoredGmfnId() || ""
   );
+  const [signedInDisplayName, setSignedInDisplayName] = useState<string>("");
   const [ownerSpotlightInspection, setOwnerSpotlightInspection] =
     useState<OwnerSpotlightInspection | null>(null);
   const autoRefreshAttemptedRef = useRef("");
@@ -2713,7 +2714,10 @@ export default function ShopGalleryPage() {
 
     async function refreshSignedInIdentity() {
       if (!getAccessToken()) {
-        if (alive) setSignedInGmfnId("");
+        if (alive) {
+          setSignedInGmfnId("");
+          setSignedInDisplayName("");
+        }
         return;
       }
 
@@ -2721,6 +2725,9 @@ export default function ShopGalleryPage() {
       if (!alive) return;
       setSignedInGmfnId(
         firstMeaningful(meRes?.gmfn_id, meRes?.gmfnId, getStoredGmfnId())
+      );
+      setSignedInDisplayName(
+        firstMeaningful(meRes?.display_name, meRes?.nickname)
       );
     }
 
@@ -6513,7 +6520,12 @@ export default function ShopGalleryPage() {
     routeShopEnquiryRequested,
     signedInOwnsShop,
   ]);
-  const shopNameText = safeStr(effectiveShop?.shopName || "Shop");
+  const shopNameText = safeStr(
+    effectiveShop?.shopName ||
+      effectiveShop?.ownerName ||
+      signedInDisplayName ||
+      "Shop identity not set"
+  );
   const shopCategoryText = publicShopCategory();
   const shopDescriptionText = safeStr(
     autoRefreshingShop
@@ -8628,7 +8640,7 @@ export default function ShopGalleryPage() {
             compact={isCompact}
             shopName={shopNameText}
             businessName={effectiveShop?.businessName}
-            personalName={effectiveShop?.ownerName}
+            personalName={effectiveShop?.ownerName || signedInDisplayName}
             gmfnId={firstMeaningful(shopGmfnText, gmfnId)}
             showIdentityMeta={false}
             connectAction={
