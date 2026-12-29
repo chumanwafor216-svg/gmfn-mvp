@@ -32,6 +32,7 @@ PIPELINE_CREDIT_PARENT_TABLES = (
     "pipeline_credit_accounts",
     "pipeline_credit_service_quotes",
     "pipeline_credit_service_spend_orders",
+    "pipeline_credit_acquisition_orders",
 )
 POOL_DISBURSEMENT_TABLE = "pool_events"
 
