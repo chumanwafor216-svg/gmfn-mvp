@@ -860,25 +860,56 @@ function assertPasskeySupport(): void {
   }
 }
 
+const PASSKEY_REVERIFICATION_KEY = "gsn.passkey.reverification";
+
+function passkeyReverificationHeader(): Record<string, string> {
+  try {
+    const token = String(window.sessionStorage.getItem(PASSKEY_REVERIFICATION_KEY) || "").trim();
+    return token ? { "X-GSN-Passkey-Reverification": token } : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function getPasskeyAvailability(): Promise<boolean> {
+  if (typeof window === "undefined" || !window.isSecureContext || !navigator.credentials || !(window as any).PublicKeyCredential) {
+    return false;
+  }
+  try {
+    const result = await httpJson("/auth/passkeys/config", "GET", undefined, {
+      includeAuth: false,
+      quiet: true,
+      timeoutMs: 5000,
+    });
+    return Boolean(result?.available && String(result?.origin || "") === window.location.origin);
+  } catch {
+    return false;
+  }
+}
+
 export async function listPasskeys(): Promise<{ ok: boolean; passkeys: any[] }> {
   return httpJson("/auth/passkeys", "GET");
 }
 
 export async function enrollPasskey(label?: string): Promise<any> {
   assertPasskeySupport();
-  const options = await httpJson("/auth/passkeys/registration/options", "POST", {});
+  const options = await httpJson("/auth/passkeys/registration/options", "POST", {}, { headers: passkeyReverificationHeader() });
   const credential = await navigator.credentials.create({
     publicKey: preparePasskeyCreationOptions(options),
   } as any);
   if (!credential) throw new Error("Passkey setup was cancelled.");
-  return httpJson("/auth/passkeys/registration/verify", "POST", {
+  const result = await httpJson("/auth/passkeys/registration/verify", "POST", {
     credential: serializePasskeyCredential(credential),
     label: String(label || "").trim() || undefined,
-  });
+  }, { headers: passkeyReverificationHeader() });
+  try { window.sessionStorage.removeItem(PASSKEY_REVERIFICATION_KEY); } catch { /* ignore storage cleanup issues */ }
+  return result;
 }
 
 export async function removePasskey(passkeyId: number): Promise<any> {
-  return httpJson(`/auth/passkeys/${encodeURIComponent(String(passkeyId))}`, "DELETE");
+  const result = await httpJson(`/auth/passkeys/${encodeURIComponent(String(passkeyId))}`, "DELETE", undefined, { headers: passkeyReverificationHeader() });
+  try { window.sessionStorage.removeItem(PASSKEY_REVERIFICATION_KEY); } catch { /* ignore storage cleanup issues */ }
+  return result;
 }
 
 export async function loginWithPasskey(): Promise<any> {
@@ -6025,8 +6056,17 @@ export async function setupIdentityRecovery(payload: {
 
 export async function verifyIdentityRecovery(payload: {
   answers: string[];
+  operation?: "passkey_management";
 }): Promise<any> {
-  return httpJson("/identity-risk/recovery/verify", "POST", payload);
+  const result = await httpJson("/identity-risk/recovery/verify", "POST", payload);
+  if (payload.operation === "passkey_management" && result?.passkey_reverification_token) {
+    try {
+      window.sessionStorage.setItem(PASSKEY_REVERIFICATION_KEY, String(result.passkey_reverification_token));
+    } catch {
+      // The server still enforces the grant; storage failure only requires re-verification.
+    }
+  }
+  return result;
 }
 
 export async function getAdminIdentityRisk(limit: number = 100): Promise<any> {

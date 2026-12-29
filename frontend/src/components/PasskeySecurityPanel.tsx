@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { GsnLegacyIcon } from "./GsnLegacyIcon";
 import { PrimaryButton, SecondaryButton, SubtleButton } from "./StableButton";
-import { enrollPasskey, listPasskeys, removePasskey } from "../lib/api";
+import { enrollPasskey, getPasskeyAvailability, listPasskeys, removePasskey } from "../lib/api";
 
 type Props = { isCompact?: boolean };
 
@@ -11,6 +11,7 @@ export default function PasskeySecurityPanel({ isCompact = false }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [available, setAvailable] = useState(false);
 
   async function refresh() {
     try {
@@ -22,8 +23,17 @@ export default function PasskeySecurityPanel({ isCompact = false }: Props) {
   }
 
   useEffect(() => {
-    refresh();
+    let active = true;
+    (async () => {
+      const supported = await getPasskeyAvailability();
+      if (!active) return;
+      setAvailable(supported);
+      if (supported) await refresh();
+    })();
+    return () => { active = false; };
   }, []);
+
+  if (!available) return null;
 
   async function addPasskey() {
     setBusy(true);

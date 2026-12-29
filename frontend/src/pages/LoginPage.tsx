@@ -15,6 +15,7 @@ import {
   getAccessToken,
   getMe,
   getMeWithToken,
+  getPasskeyAvailability,
   loginAndStore,
   loginWithPasskey,
   resetPasswordWithRecovery,
@@ -583,6 +584,7 @@ export default function LoginPage() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const [passkeyAvailable, setPasskeyAvailable] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [sessionNotice, setSessionNotice] = useState<string | null>(() =>
     activationComplete
@@ -664,6 +666,14 @@ export default function LoginPage() {
     if (typeof document !== "undefined") {
       document.title = "GSN | Sign In";
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    getPasskeyAvailability().then((available) => {
+      if (active) setPasskeyAvailable(available);
+    });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -1542,7 +1552,7 @@ export default function LoginPage() {
               </PrimaryButton>
             </div>
 
-            <div style={{ marginTop: 10, display: "grid", gap: 7 }}>
+            {passkeyAvailable ? <div style={{ marginTop: 10, display: "grid", gap: 7 }}>
               <SecondaryButton
                 type="button"
                 onClick={onPasskeySignIn}
@@ -1562,7 +1572,7 @@ export default function LoginPage() {
               <div style={{ textAlign: "center", color: "rgba(235,243,252,0.72)", fontSize: 12 }}>
                 Use your device screen lock or security key. Password and recovery remain available.
               </div>
-            </div>
+            </div> : null}
 
             <details style={quietDisclosureStyle()}>
               <StableDisclosureSummary

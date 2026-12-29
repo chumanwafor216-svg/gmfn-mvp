@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi.security import OAuth2PasswordBearer
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
@@ -22,9 +23,11 @@ from app.services.identity_service import (
     upsert_identity_recovery_profile,
     verify_identity_recovery_profile,
 )
+from app.services.passkey_service import issue_passkey_reverification_grant
 from app.services.trust_events_services import build_trust_meta, log_trust_event
 
 router = APIRouter(prefix="/identity-risk", tags=["identity-risk"])
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 
 
 def _require_admin(current_user: User) -> None:
@@ -254,6 +257,7 @@ class RecoverySetupIn(BaseModel):
 
 class RecoveryVerifyIn(BaseModel):
     answers: list[str] = Field(..., min_length=3, max_length=3)
+    operation: str | None = Field(default=None, max_length=64)
 
     @field_validator("answers", mode="before")
     @classmethod
@@ -543,7 +547,11 @@ def verify_identity_recovery(
     payload: RecoveryVerifyIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    access_token: str | None = Depends(oauth2_scheme),
 ) -> Dict[str, Any]:
+    operation = str(payload.operation or "").strip()
+    if operation and operation != "passkey_management":
+        raise HTTPException(status_code=400, detail="Unsupported recovery operation.")
     try:
         result = verify_identity_recovery_profile(
             db,
@@ -556,6 +564,16 @@ def verify_identity_recovery(
         raise HTTPException(status_code=423, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+    if result.get("verified") and operation == "passkey_management":
+        if not access_token:
+            raise HTTPException(status_code=401, detail="An authenticated session is required for passkey verification.")
+        result["passkey_reverification_token"] = issue_passkey_reverification_grant(
+            db,
+            user=current_user,
+            access_token=access_token,
+        )
+        result["passkey_reverification_expires_in_seconds"] = 300
 
     return result
 

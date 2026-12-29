@@ -10,7 +10,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi.security import OAuth2PasswordBearer
 from pydantic import BaseModel, Field
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
@@ -36,14 +37,15 @@ from app.db.identity_models import IdentityRecoveryProfile
 from app.db.models import User
 from app.db.passkey_models import WebAuthnChallenge, WebAuthnCredential
 from app.services.identity_service import get_identity_risk_summary
+from app.services.passkey_service import require_passkey_reverification_grant
 
 
 router = APIRouter(prefix="/auth/passkeys", tags=["auth-passkeys"])
 
 CHALLENGE_TTL = timedelta(minutes=2)
-RECENT_REVERIFICATION_WINDOW = timedelta(hours=24)
 RATE_WINDOW = timedelta(minutes=5)
 RATE_LIMIT = 10
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 
 
 class PasskeyRegistrationFinishIn(BaseModel):
@@ -103,6 +105,24 @@ def _public_config() -> tuple[str, str]:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={"code": "passkey_not_configured", "message": "Passkeys require an HTTPS origin outside local development."},
         )
+    origin_host = str(parsed.hostname or "").lower().rstrip(".")
+    rp_host = rp_id.rstrip(".")
+    if origin_host != rp_host and not origin_host.endswith(f".{rp_host}"):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "passkey_not_configured", "message": "The passkey RP ID is not valid for the configured frontend origin."},
+        )
+    if not dev_mode:
+        allowed_origins = {
+            item.strip().rstrip("/")
+            for item in str(os.getenv("GSN_WEBAUTHN_ALLOWED_ORIGINS", "") or "").split(",")
+            if item.strip()
+        }
+        if origin not in allowed_origins:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={"code": "passkey_not_configured", "message": "Passkeys remain disabled until the exact HTTPS frontend origin is explicitly approved."},
+            )
     return rp_id, origin
 
 
@@ -133,30 +153,40 @@ def _enforce_rate_limit(db: Session, request: Request) -> str:
     return requester_hash
 
 
-def _require_recent_reverification(db: Session, user: User) -> None:
+def _require_recent_reverification(
+    db: Session,
+    user: User,
+    *,
+    access_token: str | None,
+    reverification_token: str | None,
+    consume: bool = False,
+) -> None:
     if is_user_activation_pending(user):
         raise HTTPException(status_code=403, detail={"code": "account_activation_pending", "message": "Activate this GSN account before adding a passkey."})
-    profile = (
-        db.query(IdentityRecoveryProfile)
-        .filter(IdentityRecoveryProfile.user_id == int(user.id))
-        .first()
-    )
-    verified_at = profile.last_verified_at if profile else None
-    verified_at = _as_utc(verified_at)
-    if not verified_at or verified_at < _now() - RECENT_REVERIFICATION_WINDOW:
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "code": "passkey_reverification_required",
-                "message": "Verify your private recovery challenge before adding a passkey.",
-                "next_action": "verify_private_recovery",
-            },
-        )
+    profile = db.query(IdentityRecoveryProfile).filter(IdentityRecoveryProfile.user_id == int(user.id)).first()
+    if not profile:
+        raise HTTPException(status_code=403, detail={"code": "passkey_reverification_required", "message": "Verify your private recovery challenge before adding a passkey.", "next_action": "verify_private_recovery"})
     if _as_utc(profile.locked_until) and _as_utc(profile.locked_until) > _now():
         raise HTTPException(status_code=423, detail={"code": "passkey_reverification_locked", "message": "Passkey changes are paused while recovery protection is locked."})
     continuity = (get_identity_risk_summary(db, user_id=int(user.id)) or {}).get("continuity") or {}
     if continuity.get("status") in {"protected_lock", "reverify_required"}:
         raise HTTPException(status_code=423, detail={"code": "passkey_identity_continuity_blocked", "message": "Passkey changes are paused until identity continuity is restored."})
+    require_passkey_reverification_grant(
+        db,
+        user=user,
+        access_token=access_token,
+        grant=reverification_token,
+        consume=consume,
+    )
+
+
+@router.get("/config")
+def passkey_config() -> Dict[str, Any]:
+    try:
+        rp_id, origin = _public_config()
+    except HTTPException:
+        return {"ok": True, "available": False}
+    return {"ok": True, "available": True, "rp_id": rp_id, "origin": origin}
 
 
 def _create_challenge(db: Session, *, user_id: Optional[int], operation: str, requester_hash: str) -> tuple[bytes, WebAuthnChallenge]:
@@ -246,9 +276,11 @@ def registration_options(
     request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    access_token: str | None = Depends(oauth2_scheme),
+    reverification_token: str | None = Header(default=None, alias="X-GSN-Passkey-Reverification"),
 ) -> Dict[str, Any]:
     rp_id, _ = _public_config()
-    _require_recent_reverification(db, current_user)
+    _require_recent_reverification(db, current_user, access_token=access_token, reverification_token=reverification_token)
     requester_hash = _enforce_rate_limit(db, request)
     active = (
         db.query(WebAuthnCredential)
@@ -279,9 +311,11 @@ def registration_verify(
     payload: PasskeyRegistrationFinishIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    access_token: str | None = Depends(oauth2_scheme),
+    reverification_token: str | None = Header(default=None, alias="X-GSN-Passkey-Reverification"),
 ) -> Dict[str, Any]:
     rp_id, origin = _public_config()
-    _require_recent_reverification(db, current_user)
+    _require_recent_reverification(db, current_user, access_token=access_token, reverification_token=reverification_token)
     try:
         challenge = _challenge_from_payload(payload.credential)
         row = _consume_challenge(db, challenge=challenge, operation="registration")
@@ -309,6 +343,7 @@ def registration_verify(
     )
     db.add(credential)
     try:
+        _require_recent_reverification(db, current_user, access_token=access_token, reverification_token=reverification_token, consume=True)
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -322,8 +357,10 @@ def revoke_passkey(
     passkey_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    access_token: str | None = Depends(oauth2_scheme),
+    reverification_token: str | None = Header(default=None, alias="X-GSN-Passkey-Reverification"),
 ) -> Dict[str, Any]:
-    _require_recent_reverification(db, current_user)
+    _require_recent_reverification(db, current_user, access_token=access_token, reverification_token=reverification_token)
     row = (
         db.query(WebAuthnCredential)
         .filter(WebAuthnCredential.id == int(passkey_id), WebAuthnCredential.user_id == int(current_user.id))
@@ -334,6 +371,7 @@ def revoke_passkey(
         raise HTTPException(status_code=404, detail="Passkey not found.")
     row.revoked_at = _now()
     db.add(row)
+    _require_recent_reverification(db, current_user, access_token=access_token, reverification_token=reverification_token, consume=True)
     db.commit()
     return {"ok": True, "removed": True}
 

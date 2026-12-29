@@ -2936,6 +2936,7 @@ export default function IdentityIntegrityPage() {
     try {
       const out = await verifyIdentityRecovery({
         answers,
+        operation: "passkey_management",
       });
       setIdentityRisk(out?.summary || null);
       setIdentityRecovery(out?.recovery || null);
