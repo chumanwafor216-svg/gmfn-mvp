@@ -22,6 +22,7 @@ from app.services.merchant_checkout_service import (
     merchant_stripe_readiness,
     payment_attempt_status,
     process_stripe_event,
+    sync_merchant_stripe_readiness,
 )
 from app.services.payment_operations_policy import PaymentOperationsSuspended
 from app.services.stripe_member_credit_service import construct_verified_stripe_event
@@ -61,6 +62,21 @@ def begin_my_stripe_onboarding(
             country=payload.country,
             return_url=payload.return_url,
             refresh_url=payload.refresh_url,
+            adapter=StripeMerchantCheckoutAdapter.from_environment(),
+        )
+    except Exception as exc:
+        _raise(exc)
+    raise AssertionError("unreachable")
+
+
+@router.post("/me/stripe/readiness/sync", response_model=MerchantStripeAccountOut)
+def sync_my_stripe_readiness(
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+):
+    try:
+        return sync_merchant_stripe_readiness(
+            db,
+            merchant_user_id=int(current_user.id),
             adapter=StripeMerchantCheckoutAdapter.from_environment(),
         )
     except Exception as exc:

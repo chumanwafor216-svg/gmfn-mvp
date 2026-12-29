@@ -12182,3 +12182,38 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Local focused validation passes: 31 tests, compile check, diff check and
   repository engineering preflight. New exact-SHA CI is pending for the
   follow-up commit.
+
+## 2026-12-29 - Merchant checkout journey surface
+
+- Extended the existing merchant checkout and protected Trade Record path on
+  the isolated candidate without changing the migration work or enabling live
+  payments.
+- Merchant Stripe onboarding now resumes the existing connected account rather
+  than creating a replacement. The existing webhook now consumes
+  `account.updated` to move readiness between pending, complete and suspended;
+  the owner-facing Payout Details surface also provides connect-once, resume and
+  refresh-readiness actions.
+- Added the shared `MerchantCheckoutControl` to the existing Shop product
+  purchase modal and buyer-side private Trade Record conversation. Both expose
+  Stripe and existing bank-transfer actions, preserve the Trade Record boundary,
+  and keep payment confirmation separate from delivery and settlement.
+- Negotiated amount coverage proves £18 product + £4 delivery = £22 is snapshotted
+  in the Trade Record, survives a later listing-price change, and deduplicates
+  the Shop and conversation entrances to one payment attempt/provider session.
+- Corrected frontend idempotency scope: a product checkout uses the existing
+  purchase draft request key, while a conversation checkout uses the bound Trade
+  Record key. Separate future purchases of the same product no longer replay an
+  earlier attempt.
+- Focused backend tests: `11 passed`. Frontend production build: passed.
+  Repository engineering preflight: passed.
+- Local Chromium at `390x844` against the built candidate, with mocked shop and
+  checkout API responses, opened the real Shop `Shop now` modal, entered £4
+  delivery, displayed `GBP 22.00`, posted the bank-transfer fallback once, and
+  showed no horizontal overflow. Screenshot evidence is
+  `C:\tmp\merchant-checkout-shop-390x844.png`.
+- The private-conversation control is compiled and covered by the backend
+  Trade Record cross-entrance test; a separate browser conversation fixture was
+  not claimed because the existing mobile harness does not yet expose a
+  merchant-checkout conversation fixture. Stripe credentials, connected test
+  merchant, real checkout, activation, PC acceptance and deployment remain
+  blocked/off by instruction.

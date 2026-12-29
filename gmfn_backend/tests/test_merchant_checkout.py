@@ -19,8 +19,10 @@ from app.db.pipeline_credit_models import PipelineCreditAcquisitionOrder, Pipeli
 from app.schemas.merchant_checkout import MerchantCheckoutCreateIn
 from app.services.merchant_checkout_service import (
     MerchantCheckoutError,
+    begin_merchant_stripe_onboarding,
     create_checkout,
     process_stripe_event,
+    sync_merchant_stripe_readiness,
 )
 from app.services.pipeline_credit_uk_policy import uk_pipeline_credit_catalogue
 from app.services.pipeline_credit_acquisition_service import create_acquisition_instruction
@@ -44,6 +46,27 @@ class FakeMerchantStripeAdapter:
             "id": f"cs_test_{self.session_calls}",
             "url": f"https://checkout.example/{self.session_calls}",
             "livemode": False,
+        }
+
+    def create_onboarding_link(self, *, merchant, country, return_url, refresh_url, connected_account_id=None):
+        return {
+            "connected_account_id": connected_account_id or "acct_test_new",
+            "url": "https://checkout.example/onboarding",
+            "stripe_mode": "test",
+            "livemode": False,
+            "country": country,
+            "default_currency": "GBP",
+        }
+
+    def retrieve_account(self, *, connected_account_id):
+        return {
+            "id": connected_account_id,
+            "livemode": False,
+            "country": "GB",
+            "default_currency": "GBP",
+            "details_submitted": True,
+            "charges_enabled": True,
+            "payouts_enabled": True,
         }
 
 
@@ -281,6 +304,123 @@ def test_bank_transfer_uses_same_trade_contract_without_claiming_payment(monkeyp
         assert attempt.status == "instruction_pending_seller"
         assert trade.payment_status == "not_started"
         assert trade.release_status == "not_requested"
+
+
+def test_negotiated_total_is_snapshot_and_both_checkout_entrances_share_one_attempt(monkeypatch):
+    _seed_checkout_case()
+    monkeypatch.setenv("GSN_MERCHANT_CHECKOUT_ENABLED", "1")
+    monkeypatch.setenv("GSN_MERCHANT_STRIPE_CONNECT_ENABLED", "1")
+    monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "1")
+    monkeypatch.setenv("GSN_STRIPE_MODE", "test")
+    monkeypatch.setenv("GSN_MERCHANT_CHECKOUT_SUCCESS_URL", "https://example.test/success")
+    monkeypatch.setenv("GSN_MERCHANT_CHECKOUT_CANCEL_URL", "https://example.test/cancel")
+    adapter = FakeMerchantStripeAdapter()
+
+    with SessionLocal() as db:
+        buyer = db.get(User, 2)
+        first_payload = _payload("negotiated-shop-001").model_copy(update={
+            "quantity": 1,
+            "agreed_product_amount": "18.00",
+            "delivery_amount": "4.00",
+        })
+        first = create_checkout(db, current_user=buyer, payload=first_payload, adapter=adapter)
+        trade = db.get(ProtectedTradeRecord, first["trade_id"])
+        assert trade.amount == Decimal("22.00")
+        assert trade.meta["unit_amount"] == "18.00"
+        assert trade.meta["delivery_amount"] == "4.00"
+
+        db.query(MarketplaceProduct).filter(MarketplaceProduct.id == 20).update({"price": "999.00"})
+        db.commit()
+
+        second = create_checkout(
+            db,
+            current_user=buyer,
+            payload=first_payload.model_copy(update={
+                "trade_id": first["trade_id"],
+                "checkout_channel": "conversation",
+                "conversation_id": 30,
+                "idempotency_key": "negotiated-conversation-001",
+            }),
+            adapter=adapter,
+        )
+        attempts = db.query(ProtectedTradePaymentAttempt).filter_by(trade_id=first["trade_id"]).all()
+        assert second["trade_id"] == first["trade_id"]
+        assert second["attempt_id"] == first["attempt_id"]
+        assert second["amount_minor"] == 2200
+        assert len(attempts) == 1
+        assert adapter.session_calls == 1
+
+
+def test_merchant_onboarding_resumes_bound_account_and_readiness_syncs(monkeypatch):
+    _seed_checkout_case()
+    monkeypatch.setenv("GSN_MERCHANT_CHECKOUT_ENABLED", "1")
+    monkeypatch.setenv("GSN_MERCHANT_STRIPE_CONNECT_ENABLED", "1")
+    monkeypatch.setenv("GSN_STRIPE_MODE", "test")
+    adapter = FakeMerchantStripeAdapter()
+    with SessionLocal() as db:
+        seller = db.get(User, 1)
+        result = begin_merchant_stripe_onboarding(
+            db,
+            merchant=seller,
+            country="GB",
+            return_url="https://example.test/return",
+            refresh_url="https://example.test/refresh",
+            adapter=adapter,
+        )
+        assert result["connected_account_id"] == "acct_test_seller"
+        refreshed = sync_merchant_stripe_readiness(db, merchant_user_id=1, adapter=adapter)
+        assert refreshed["eligible"] is True
+        assert refreshed["onboarding_status"] == "complete"
+
+
+def test_merchant_account_updated_webhook_tracks_suspension_and_reenable(monkeypatch):
+    _seed_checkout_case()
+    monkeypatch.setenv("GSN_STRIPE_MODE", "test")
+    with SessionLocal() as db:
+        suspended = process_stripe_event(
+            db,
+            event={
+                "id": "evt_account_suspended",
+                "type": "account.updated",
+                "account": "acct_test_seller",
+                "livemode": False,
+                "data": {"object": {
+                    "id": "acct_test_seller",
+                    "livemode": False,
+                    "country": "GB",
+                    "default_currency": "GBP",
+                    "details_submitted": True,
+                    "charges_enabled": False,
+                    "payouts_enabled": False,
+                    "requirements": {"disabled_reason": "requirements.past_due"},
+                }},
+            },
+        )
+        row = db.query(MerchantStripeAccount).filter_by(merchant_user_id=1).one()
+        assert suspended["onboarding_status"] == "suspended"
+        assert suspended["eligible"] is False
+        assert row.onboarding_status == "suspended"
+
+        reenabled = process_stripe_event(
+            db,
+            event={
+                "id": "evt_account_reenabled",
+                "type": "account.updated",
+                "account": "acct_test_seller",
+                "livemode": False,
+                "data": {"object": {
+                    "id": "acct_test_seller",
+                    "livemode": False,
+                    "country": "GB",
+                    "default_currency": "GBP",
+                    "details_submitted": True,
+                    "charges_enabled": True,
+                    "payouts_enabled": True,
+                }},
+            },
+        )
+        assert reenabled["onboarding_status"] == "complete"
+        assert reenabled["eligible"] is True
 
 
 def test_uk_pipeline_credit_catalogue_exposes_only_approved_rate_and_methods():

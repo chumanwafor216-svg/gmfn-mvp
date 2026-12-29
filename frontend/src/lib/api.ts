@@ -8743,6 +8743,75 @@ export async function addProtectedTradeEvent(
   );
 }
 
+export type MerchantStripeReadiness = {
+  configured: boolean;
+  merchant_user_id: number;
+  connected_account_id?: string | null;
+  country?: string | null;
+  default_currency?: string | null;
+  stripe_mode: string;
+  onboarding_status: string;
+  details_submitted: boolean;
+  charges_enabled: boolean;
+  payouts_enabled: boolean;
+  eligible: boolean;
+  boundary: string;
+};
+
+export type MerchantPaymentAttempt = {
+  attempt_id: number;
+  trade_id: number;
+  trade_code: string;
+  payment_method: "stripe" | "bank_transfer" | string;
+  status: string;
+  amount_minor: number;
+  currency: string;
+  checkout_url?: string | null;
+  bank_transfer_next_step?: string | null;
+  payment_confirmation_separate_from_delivery: boolean;
+  boundary: string;
+};
+
+export async function getMerchantStripeReadiness(): Promise<MerchantStripeReadiness> {
+  return httpJson("/merchant-checkout/me/stripe/readiness", "GET");
+}
+
+export async function beginMerchantStripeOnboarding(input: {
+  country?: string;
+  return_url: string;
+  refresh_url: string;
+}): Promise<MerchantStripeReadiness & { onboarding_url: string }> {
+  return httpJson("/merchant-checkout/me/stripe/onboarding", "POST", {
+    country: input.country || "GB",
+    return_url: input.return_url,
+    refresh_url: input.refresh_url,
+  });
+}
+
+export async function syncMerchantStripeReadiness(): Promise<MerchantStripeReadiness> {
+  return httpJson("/merchant-checkout/me/stripe/readiness/sync", "POST");
+}
+
+export async function createMerchantCheckout(input: {
+  product_id?: number | null;
+  shop_id?: number | null;
+  trade_id?: number | null;
+  quantity?: number;
+  checkout_channel: "shop" | "conversation";
+  conversation_id?: number | null;
+  payment_method: "stripe" | "bank_transfer";
+  fulfilment_method: "collection" | "delivery" | "on_request";
+  agreed_product_amount?: string | null;
+  delivery_amount?: string;
+  idempotency_key: string;
+}): Promise<MerchantPaymentAttempt> {
+  return httpJson("/merchant-checkout/orders", "POST", {
+    ...input,
+    quantity: input.quantity || 1,
+    delivery_amount: input.delivery_amount || "0.00",
+  });
+}
+
 export type GsnHouseCampaignDestination = {
   clan_id: number;
   community_name: string;

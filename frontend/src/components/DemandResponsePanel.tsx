@@ -84,6 +84,7 @@ import {
 } from "./StableButton";
 import OriginLink from "./OriginLink";
 import VoiceNoteRecorder from "./VoiceNoteRecorder";
+import MerchantCheckoutControl from "./MerchantCheckoutControl";
 
 const SELLER_QUICK_REPLIES = [
   "I can help.",
@@ -3941,6 +3942,21 @@ export default function DemandResponsePanel({
                   <div style={{ color: "#587087", fontSize: 11, lineHeight: 1.4 }}>
                     Use the saved Trade Record here. GSN will add the action to this private conversation without creating another sale.
                   </div>
+                  {matchedProtectedTrade?.id && isBuyerForTrade ? (
+                    <MerchantCheckoutControl
+                      tradeId={Number(matchedProtectedTrade.id)}
+                      productId={Number(matchedProtectedTrade.product_id || 0) || undefined}
+                      shopId={Number(matchedProtectedTrade.shop_id || 0) || undefined}
+                      conversationId={Number(privateConversationId || matchedTradeMeta.private_conversation_id || 0) || undefined}
+                      productTitle={String(matchedProtectedTrade.item_title || "Agreed product")}
+                      currency={String(matchedProtectedTrade.currency || "GBP")}
+                      agreedTotalText={`${String(matchedProtectedTrade.currency || "GBP").toUpperCase()} ${String(matchedProtectedTrade.amount || "")}`}
+                      quantity={Number(matchedTradeMeta.quantity || 1)}
+                      fulfilmentMethod={matchedFulfilmentMethod || "on_request"}
+                      channel="conversation"
+                      idempotencyKey={`gsn-merchant-checkout-trade-${Number(matchedProtectedTrade.id)}`}
+                    />
+                  ) : null}
                   {multipleTradeSelection ? (
                     <div
                       data-gsn-demand-trade-selector={ambiguousTradeSelection ? "required" : "switch"}

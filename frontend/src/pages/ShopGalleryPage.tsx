@@ -20,6 +20,7 @@ import SpotlightMediaFrame, {
   type SpotlightPlaybackStateDetails,
 } from "../components/SpotlightMediaFrame";
 import { PrimaryButton, SecondaryButton, StableButton, StableCtaLink, StableDisclosureSummary, SubtleButton } from "../components/StableButton";
+import MerchantCheckoutControl from "../components/MerchantCheckoutControl";
 import {
   acknowledgeSpotlightPresentationSupply,
   createMarketplaceShop,
@@ -7468,6 +7469,19 @@ export default function ShopGalleryPage() {
             conversation and Trade Record remain authoritative; no payment is
             marked successful here.
           </div>
+          {action.intentType === "buy_now" ? (
+            <MerchantCheckoutControl
+              productId={productId}
+              shopId={positiveNumber(effectiveShop?.id)}
+              productTitle={productDisplayTitle(product)}
+              productPriceText={product.priceText}
+              currency={product.currency}
+              quantity={shopPurchaseDraft.quantity}
+              fulfilmentMethod={shopPurchaseDraft.fulfilmentMethod}
+              channel="shop"
+              idempotencyKey={shopPurchaseDraft.clientRequestId}
+            />
+          ) : null}
           <PrimaryButton
             onClick={() => void submitShopProductPurchase(product)}
             disabled={shopPurchaseBusy}

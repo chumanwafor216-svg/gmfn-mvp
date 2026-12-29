@@ -46,8 +46,11 @@ class MerchantStripeAdapter(Protocol):
     ) -> Mapping[str, Any]: ...
 
     def create_onboarding_link(
-        self, *, merchant: User, country: str, return_url: str, refresh_url: str
+        self, *, merchant: User, country: str, return_url: str, refresh_url: str,
+        connected_account_id: Optional[str] = None,
     ) -> Mapping[str, Any]: ...
+
+    def retrieve_account(self, *, connected_account_id: str) -> Mapping[str, Any]: ...
 
 
 class StripeMerchantCheckoutAdapter:
@@ -70,18 +73,23 @@ class StripeMerchantCheckoutAdapter:
         return cls(client=stripe.StripeClient(secret), mode=mode)
 
     def create_onboarding_link(
-        self, *, merchant: User, country: str, return_url: str, refresh_url: str
+        self, *, merchant: User, country: str, return_url: str, refresh_url: str,
+        connected_account_id: Optional[str] = None,
     ) -> Mapping[str, Any]:
-        account = self.client.v1.accounts.create(
-            {
-                "type": "express",
-                "country": str(country).upper(),
-                "email": str(merchant.email),
-                "capabilities": {
-                    "card_payments": {"requested": True},
-                    "transfers": {"requested": True},
-                },
-            }
+        account = (
+            self.client.v1.accounts.retrieve(str(connected_account_id))
+            if connected_account_id
+            else self.client.v1.accounts.create(
+                {
+                    "type": "express",
+                    "country": str(country).upper(),
+                    "email": str(merchant.email),
+                    "capabilities": {
+                        "card_payments": {"requested": True},
+                        "transfers": {"requested": True},
+                    },
+                }
+            )
         )
         account_data = _as_mapping(account)
         account_id = str(account_data.get("id") or "")
@@ -155,6 +163,9 @@ class StripeMerchantCheckoutAdapter:
             raise MerchantCheckoutError("stripe_session_mode_mismatch", "Stripe session mode does not match the configured mode.")
         return data
 
+    def retrieve_account(self, *, connected_account_id: str) -> Mapping[str, Any]:
+        return _as_mapping(self.client.v1.accounts.retrieve(str(connected_account_id)))
+
 
 def _enabled(name: str) -> bool:
     return str(os.getenv(name, "0") or "0").strip().lower() in {"1", "true", "yes", "on"}
@@ -210,6 +221,16 @@ def _money(value: Any, *, field: str) -> Decimal:
     return amount
 
 
+def _nonnegative_money(value: Any, *, field: str) -> Decimal:
+    try:
+        amount = Decimal(str(value).replace(",", "").strip()).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, ValueError) as exc:
+        raise MerchantCheckoutError("invalid_delivery_amount", f"{field} is not a valid amount") from exc
+    if amount < Decimal("0.00"):
+        raise MerchantCheckoutError("invalid_delivery_amount", f"{field} cannot be negative")
+    return amount
+
+
 def _amount_minor(amount: Decimal, currency: str) -> int:
     if str(currency).upper() in {"JPY", "KRW"}:
         return int(amount.quantize(Decimal("1")))
@@ -256,6 +277,31 @@ def _account_out(row: Optional[MerchantStripeAccount], *, merchant_user_id: int)
     }
 
 
+def _sync_account_row(row: MerchantStripeAccount, provider: Mapping[str, Any]) -> None:
+    details_submitted = bool(provider.get("details_submitted"))
+    charges_enabled = bool(provider.get("charges_enabled"))
+    payouts_enabled = bool(provider.get("payouts_enabled"))
+    previously_complete = str(row.onboarding_status or "").lower() == "complete"
+    disabled_reason = str(
+        _as_mapping(provider.get("requirements")).get("disabled_reason") or ""
+    ).strip()
+    if details_submitted and charges_enabled and payouts_enabled:
+        status = "complete"
+    elif previously_complete and (disabled_reason or not charges_enabled or not payouts_enabled):
+        status = "suspended"
+    else:
+        status = "pending"
+    row.details_submitted = details_submitted
+    row.charges_enabled = charges_enabled
+    row.payouts_enabled = payouts_enabled
+    row.livemode = bool(provider.get("livemode"))
+    row.country = str(provider.get("country") or row.country or "").upper() or None
+    row.default_currency = str(provider.get("default_currency") or row.default_currency or "").upper() or None
+    row.onboarding_status = status
+    row.last_synced_at = _now()
+    row.updated_at = _now()
+
+
 def merchant_stripe_readiness(db: Session, *, merchant_user_id: int) -> dict[str, Any]:
     row = db.query(MerchantStripeAccount).filter_by(merchant_user_id=int(merchant_user_id)).one_or_none()
     return _account_out(row, merchant_user_id=int(merchant_user_id))
@@ -273,15 +319,20 @@ def begin_merchant_stripe_onboarding(
     _require_feature()
     if not merchant_stripe_connect_enabled():
         raise MerchantCheckoutError("merchant_stripe_connect_disabled", "Merchant Stripe Connect is disabled.")
+    existing = db.query(MerchantStripeAccount).filter_by(merchant_user_id=int(merchant.id)).one_or_none()
     result = _as_mapping(
         adapter.create_onboarding_link(
-            merchant=merchant, country=str(country).upper(), return_url=return_url, refresh_url=refresh_url
+            merchant=merchant,
+            country=str(country).upper(),
+            return_url=return_url,
+            refresh_url=refresh_url,
+            connected_account_id=(str(existing.connected_account_id) if existing else None),
         )
     )
     connected_account_id = str(result.get("connected_account_id") or "")
     if not connected_account_id or not str(result.get("url") or ""):
         raise MerchantCheckoutError("stripe_onboarding_link_incomplete", "Stripe did not return a usable onboarding link.")
-    row = db.query(MerchantStripeAccount).filter_by(merchant_user_id=int(merchant.id)).one_or_none()
+    row = existing
     if row is None:
         row = MerchantStripeAccount(
             merchant_user_id=int(merchant.id), connected_account_id=connected_account_id,
@@ -297,6 +348,25 @@ def begin_merchant_stripe_onboarding(
     db.commit()
     db.refresh(row)
     return {"onboarding_url": str(result.get("url")), **_account_out(row, merchant_user_id=int(merchant.id))}
+
+
+def sync_merchant_stripe_readiness(
+    db: Session, *, merchant_user_id: int, adapter: MerchantStripeAdapter
+) -> dict[str, Any]:
+    row = db.query(MerchantStripeAccount).filter_by(merchant_user_id=int(merchant_user_id)).one_or_none()
+    if row is None:
+        return _account_out(None, merchant_user_id=int(merchant_user_id))
+    if not merchant_stripe_connect_enabled():
+        raise MerchantCheckoutError("merchant_stripe_connect_disabled", "Merchant Stripe Connect is disabled.")
+    provider = _as_mapping(adapter.retrieve_account(connected_account_id=str(row.connected_account_id)))
+    if not provider:
+        raise MerchantCheckoutError("stripe_account_refresh_incomplete", "Stripe did not return the connected account status.")
+    if bool(provider.get("livemode")) != (str(os.getenv("GSN_STRIPE_MODE", "test")).strip().lower() == "live"):
+        raise MerchantCheckoutError("stripe_account_mode_mismatch", "Stripe account mode does not match the configured mode.")
+    _sync_account_row(row, provider)
+    db.commit()
+    db.refresh(row)
+    return _account_out(row, merchant_user_id=int(merchant_user_id))
 
 
 def _require_feature() -> None:
@@ -391,8 +461,24 @@ def create_checkout(
     adapter: Optional[MerchantStripeAdapter] = None,
 ) -> dict[str, Any]:
     _require_feature()
-    product, shop = _load_product(db, product_id=payload.product_id, shop_id=payload.shop_id)
     buyer_id = int(current_user.id)
+    existing_trade = db.get(ProtectedTradeRecord, int(payload.trade_id)) if payload.trade_id else None
+    if payload.trade_id and existing_trade is None:
+        raise MerchantCheckoutError("trade_not_found", "The agreed Trade Record was not found.")
+    if existing_trade is not None:
+        product_id = int(existing_trade.product_id or 0)
+        shop_id = int(existing_trade.shop_id or 0)
+        product, shop = _load_product(db, product_id=product_id, shop_id=shop_id)
+        if int(existing_trade.buyer_user_id or 0) != buyer_id:
+            raise MerchantCheckoutError("trade_buyer_binding_invalid", "Only the agreed buyer can check out this Trade Record.")
+        if payload.product_id and int(payload.product_id) != product_id:
+            raise MerchantCheckoutError("checkout_binding_conflict", "The product does not match the agreed Trade Record.")
+        if payload.shop_id and int(payload.shop_id) != shop_id:
+            raise MerchantCheckoutError("checkout_binding_conflict", "The shop does not match the agreed Trade Record.")
+    else:
+        if not payload.product_id or not payload.shop_id:
+            raise MerchantCheckoutError("product_binding_required", "A product and shop are required for a new checkout.")
+        product, shop = _load_product(db, product_id=payload.product_id, shop_id=payload.shop_id)
     seller_id = int(product.seller_user_id)
     if buyer_id == seller_id:
         raise MerchantCheckoutError("seller_cannot_buy_own_product", "A seller cannot buy their own product.")
@@ -405,17 +491,25 @@ def create_checkout(
     elif payload.conversation_id is not None:
         raise MerchantCheckoutError("conversation_not_allowed", "Shop checkout cannot include a conversation id.")
 
-    unit_amount = _money(product.price, field="product price")
-    currency = str(product.currency or "NGN").strip().upper()
-    total = (unit_amount * int(payload.quantity)).quantize(Decimal("0.01"))
-    order_key = _trade_code(
-        payload.idempotency_key,
-        buyer_id=buyer_id,
-        product_id=int(product.id),
-        quantity=int(payload.quantity),
-    )
-    existing_trade = db.query(ProtectedTradeRecord).filter(ProtectedTradeRecord.trade_code == order_key).one_or_none()
     if existing_trade is not None:
+        trade = db.query(ProtectedTradeRecord).filter(ProtectedTradeRecord.id == int(existing_trade.id)).with_for_update().one()
+        total = Decimal(str(trade.amount))
+        currency = str(trade.currency or "NGN").strip().upper()
+        unit_amount = _money((trade.meta or {}).get("unit_amount") or product.price, field="agreed product price")
+        order_key = str(trade.trade_code)
+    else:
+        unit_amount = _money(payload.agreed_product_amount or product.price, field="product price")
+        delivery_amount = _nonnegative_money(payload.delivery_amount, field="delivery amount")
+        currency = str(product.currency or "NGN").strip().upper()
+        total = (unit_amount * int(payload.quantity) + delivery_amount).quantize(Decimal("0.01"))
+        order_key = _trade_code(
+            payload.idempotency_key,
+            buyer_id=buyer_id,
+            product_id=int(product.id),
+            quantity=int(payload.quantity),
+        )
+        existing_trade = db.query(ProtectedTradeRecord).filter(ProtectedTradeRecord.trade_code == order_key).one_or_none()
+    if existing_trade is not None and payload.trade_id is None:
         if (
             int(existing_trade.buyer_user_id or 0) != buyer_id
             or int(existing_trade.seller_user_id or 0) != seller_id
@@ -426,7 +520,7 @@ def create_checkout(
         ):
             raise MerchantCheckoutError("checkout_binding_conflict", "This checkout key is bound to a different order.")
         trade = existing_trade
-    else:
+    elif payload.trade_id is None:
         trade = create_trade(
             db,
             payload=ProtectedTradeCreateIn(
@@ -441,11 +535,13 @@ def create_checkout(
                 currency=currency,
                 terms_summary=(
                     f"Listed product checkout; quantity {int(payload.quantity)}; "
-                    f"unit price {unit_amount} {currency}; fulfilment {payload.fulfilment_method}."
+                    f"unit price {unit_amount} {currency}; delivery {payload.delivery_amount} {currency}; "
+                    f"fulfilment {payload.fulfilment_method}."
                 ),
                 meta={
                     "quantity": int(payload.quantity),
                     "unit_amount": str(unit_amount),
+                    "delivery_amount": str(payload.delivery_amount),
                     "payment_timing": "pay_now",
                     "fulfilment_method": payload.fulfilment_method,
                 },
@@ -507,6 +603,21 @@ def create_checkout(
                 raise
         return _attempt_out(attempt, trade=trade, checkout_url=(attempt.meta or {}).get("checkout_url") if isinstance(attempt.meta, dict) else None)
 
+    existing_trade_attempt = (
+        db.query(ProtectedTradePaymentAttempt)
+        .filter(ProtectedTradePaymentAttempt.trade_id == int(trade.id))
+        .order_by(ProtectedTradePaymentAttempt.id.asc())
+        .first()
+    )
+    if existing_trade_attempt is not None:
+        if str(existing_trade_attempt.request_fingerprint) != fingerprint:
+            raise MerchantCheckoutError("payment_attempt_binding_conflict", "This Trade Record is bound to different payment details.")
+        return _attempt_out(
+            existing_trade_attempt,
+            trade=trade,
+            checkout_url=(existing_trade_attempt.meta or {}).get("checkout_url") if isinstance(existing_trade_attempt.meta, dict) else None,
+        )
+
     existing_paid = (
         db.query(ProtectedTradePaymentAttempt)
         .filter(ProtectedTradePaymentAttempt.trade_id == int(trade.id))
@@ -556,6 +667,37 @@ def process_stripe_event(db: Session, *, event: Mapping[str, Any], now: Optional
     event_type = str(event.get("type") or "")
     data = _as_mapping(event.get("data"))
     session = _as_mapping(data.get("object"))
+
+    if event_type == "account.updated":
+        account_id = str(event.get("account") or session.get("id") or "").strip()
+        if not account_id:
+            return {"handled": False, "reason": "stripe_account_id_missing"}
+        account = (
+            db.query(MerchantStripeAccount)
+            .filter(MerchantStripeAccount.connected_account_id == account_id)
+            .one_or_none()
+        )
+        if account is None:
+            return {"handled": False, "reason": "unrelated_stripe_account"}
+        expected_live_mode = str(os.getenv("GSN_STRIPE_MODE", "test") or "test").strip().lower() == "live"
+        if bool(session.get("livemode")) != expected_live_mode:
+            raise MerchantCheckoutError("stripe_account_mode_mismatch", "Stripe account mode does not match the configured mode.")
+        _sync_account_row(account, session)
+        db.commit()
+        db.refresh(account)
+        return {
+            "handled": True,
+            "reason": "merchant_readiness_updated",
+            "merchant_user_id": int(account.merchant_user_id),
+            "onboarding_status": str(account.onboarding_status),
+            "eligible": bool(
+                account.onboarding_status == "complete"
+                and account.details_submitted
+                and account.charges_enabled
+                and account.payouts_enabled
+            ),
+        }
+
     metadata = _as_mapping(session.get("metadata"))
     if str(metadata.get("gsn_purpose") or "") != MERCHANT_STRIPE_PURPOSE:
         return {"handled": False, "reason": "unrelated_stripe_event"}

@@ -6,20 +6,25 @@ from pydantic import BaseModel, Field, field_validator
 
 
 class MerchantCheckoutCreateIn(BaseModel):
-    product_id: int = Field(..., ge=1)
-    shop_id: int = Field(..., ge=1)
+    product_id: Optional[int] = Field(default=None, ge=1)
+    shop_id: Optional[int] = Field(default=None, ge=1)
+    trade_id: Optional[int] = Field(default=None, ge=1)
     quantity: int = Field(default=1, ge=1, le=1000)
     checkout_channel: Literal["shop", "conversation"] = "shop"
     conversation_id: Optional[int] = Field(default=None, ge=1)
     payment_method: Literal["stripe", "bank_transfer"] = "stripe"
     fulfilment_method: Literal["collection", "delivery", "on_request"] = "on_request"
+    agreed_product_amount: Optional[str] = Field(default=None, min_length=1, max_length=32)
+    delivery_amount: str = Field(default="0.00", min_length=1, max_length=32)
     idempotency_key: str = Field(..., min_length=8, max_length=160)
 
-    @field_validator("idempotency_key", mode="before")
+    @field_validator("idempotency_key", "agreed_product_amount", "delivery_amount", mode="before")
     @classmethod
     def _key_text(cls, value: Any) -> str:
+        if value is None:
+            return value
         if not isinstance(value, str):
-            raise ValueError("idempotency_key must be text")
+            raise ValueError("checkout amount and idempotency values must be text")
         return value.strip()
 
 

@@ -20,6 +20,7 @@ import {
   updateWithdrawalDestination,
 } from "../lib/api";
 import { buildGsnPaymentInstructionPackage } from "../lib/gsnSnapshotPaper";
+import MerchantStripeConnectCard from "../components/MerchantStripeConnectCard";
 
 type CommunityLite = {
   id?: number;
@@ -1000,6 +1001,8 @@ export default function PayoutDetailsPage() {
           </div>
         </div>
       </section>
+
+      <MerchantStripeConnectCard />
 
       <section
         style={{
