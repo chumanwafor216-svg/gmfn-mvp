@@ -12217,3 +12217,29 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   merchant-checkout conversation fixture. Stripe credentials, connected test
   merchant, real checkout, activation, PC acceptance and deployment remain
   blocked/off by instruction.
+
+## 2026-12-29 - MP-05 Pipeline Credit acquisition journey
+
+- Reused the existing customer Pipeline Credit acquisition route and ledger.
+  The Profile/My GSN Pipeline Credits surface now presents the approved regional
+  pack, one selected payment method, pending state, resumable purchase history,
+  and the existing separate legacy member-credit entitlement.
+- The UK policy remains £1 = 50 PC by verified bank transfer and £10 = 500 PC
+  through the eligible Stripe route. Stripe customer acquisition no longer
+  requires a configured local receiving bank; bank-transfer orders still require
+  and snapshot the receiving account. The Stripe checkout switch remains off by
+  default and no credentials or live charging were added.
+- Card checkout shows only the secure Stripe action and never renders bank
+  account details or bank references. The UI states that a checkout return does
+  not award credits; existing webhook/provider verification and exactly-once
+  ledger allocation remain authoritative.
+- Focused backend regression: 3 Stripe/UK tests passed, including the no-bank
+  Stripe path and duplicate verified-event protection. Frontend production build
+  passed.
+- Isolated Chromium at `390x844` exercised both the £1 bank branch and £10 Stripe
+  branch with synthetic API fixtures. It verified pending-until-verification,
+  bank details hidden for Stripe and no horizontal overflow. Screenshot:
+  `C:\tmp\mp05-profile-390x844.png`.
+- No Monzo or Stripe credentials were available or used. Provider sandbox
+  success/cancellation/failure and live PC award remain a separate authorised
+  acceptance step; this candidate is not deployed.

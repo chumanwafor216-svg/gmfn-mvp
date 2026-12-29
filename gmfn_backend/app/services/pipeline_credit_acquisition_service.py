@@ -36,6 +36,7 @@ from app.services.payment_operations_policy import (
     PaymentOperationsSuspended,
     require_payment_operations_enabled,
 )
+from app.services.pipeline_credit_uk_policy import UkPipelineCreditPolicyError, validate_uk_pack
 from app.services.pipeline_credit_pricing_service import (
     PipelineCreditPricingValidationError,
     active_pricing_policy,
@@ -229,13 +230,18 @@ def create_acquisition_instruction(
             "Stripe is available only for eligible UK Pipeline Credit purchases of £10 or more",
         )
     selected_country = normalize_settlement_country(country_code) if country_code else None
+    if funding == "customer_paid" and selected_country == "GB":
+        try:
+            validate_uk_pack(pack)
+        except UkPipelineCreditPolicyError as exc:
+            raise PipelineCreditAcquisitionError("uk_pipeline_credit_pack_not_approved", str(exc)) from exc
     settlement_snapshot: Optional[dict[str, Any]] = None
-    if funding == "customer_paid" and not selected_country:
+    if funding == "customer_paid" and method == "bank_transfer" and not selected_country:
         raise PipelineCreditAcquisitionError(
             "settlement_not_configured",
             "A settlement country is required for customer-paid Pipeline Credit acquisition",
         )
-    if funding == "customer_paid" and selected_country:
+    if funding == "customer_paid" and method == "bank_transfer" and selected_country:
         try:
             pack_countries = [
                 normalize_settlement_country(value)

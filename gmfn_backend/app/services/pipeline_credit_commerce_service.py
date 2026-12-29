@@ -41,6 +41,7 @@ from app.services.pipeline_credit_acquisition_service import (
     PipelineCreditAcquisitionError,
     apply_cash_backing_to_spend,
 )
+from app.services.pipeline_credit_stripe_service import pipeline_credit_stripe_enabled
 from app.services.feature_entitlements_service import grant_or_extend_entitlement
 from app.services.spotlight_commercial_access_service import (
     SpotlightCommercialAccessError,
@@ -827,11 +828,13 @@ def pricing_catalogue(
             "creator_cashout_from_pipeline_credits": False,
             "refund_mode": "original_pack_currency_recorded_not_disbursed",
         },
-        "acquisition_checkout_connected": False,
+        "acquisition_checkout_connected": bool(pipeline_credit_stripe_enabled()),
         "acquisition_instruction_connected": True,
         "acquisition_boundary": (
             "Versioned cash-backed acquisition instructions use the canonical bank reconciliation path. "
-            "Online checkout and automatic collection are not connected by this catalogue."
+            "Stripe checkout is available only when the isolated Stripe feature switch and authorised credentials are enabled."
+            if pipeline_credit_stripe_enabled()
+            else "Online checkout and automatic collection are not connected by this catalogue."
         ),
         "service_region_code": "global",
         "boundary": CUSTOMER_SERVICE_CREDIT_BOUNDARY,

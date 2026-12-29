@@ -11,6 +11,7 @@ import {
   type MemberCreditSelf,
 } from "../lib/api";
 import { PrimaryButton, SecondaryButton, StableDisclosureSummary } from "./StableButton";
+import PipelineCreditPurchasePanel from "./PipelineCreditPurchasePanel";
 
 type Props = { isCompact: boolean; selectedCommunityId?: number | null };
 type PipelineBalance = {
@@ -75,6 +76,15 @@ function marketForCountry(country: string): string {
   return String(country).toUpperCase() === "GB" ? "gb-pilot" : "ng-pilot";
 }
 
+function paymentMethodsForPack(pack: PipelineCreditAcquisitionPack | null): Array<"bank_transfer" | "stripe"> {
+  if (!pack) return [];
+  const declared = pack.payment_methods || {};
+  const methods: Array<"bank_transfer" | "stripe"> = [];
+  if (declared.bank_transfer) methods.push("bank_transfer");
+  if (declared.stripe) methods.push("stripe");
+  return methods.length ? methods : [Number(pack.cash_amount) >= 10 ? "stripe" : "bank_transfer"];
+}
+
 function isExpired(acquisition: PipelineCreditCustomerAcquisition): boolean {
   if (String(acquisition.payment_status || "").toLowerCase() === "expired") return true;
   if (String(acquisition.customer_state || "").toLowerCase() !== "waiting_for_payment" || !acquisition.due_at) return false;
@@ -90,7 +100,7 @@ function field(value: unknown): string {
   return String(value ?? "").trim();
 }
 
-export default function MyPipelineCreditsSection({ isCompact, selectedCommunityId }: Props) {
+function LegacyPipelineCreditsSection({ isCompact, selectedCommunityId }: Props) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -101,7 +111,9 @@ export default function MyPipelineCreditsSection({ isCompact, selectedCommunityI
   const [country, setCountry] = useState("GB");
   const [settlement, setSettlement] = useState<Settlement | null>(null);
   const [selectedPackId, setSelectedPackId] = useState<number | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<"bank_transfer" | "stripe">("bank_transfer");
   const [instruction, setInstruction] = useState<PipelineCreditCustomerAcquisition | null>(null);
+  const [checkoutUrl, setCheckoutUrl] = useState("");
   const [copied, setCopied] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -174,9 +186,15 @@ export default function MyPipelineCreditsSection({ isCompact, selectedCommunityI
     if (!packs.some((pack) => pack.id === selectedPackId)) setSelectedPackId(packs[0]?.id || null);
   }, [packs, selectedPackId]);
 
+  useEffect(() => {
+    const methods = paymentMethodsForPack(selectedPack);
+    if (!methods.includes(paymentMethod)) setPaymentMethod(methods[0] || "bank_transfer");
+  }, [selectedPack, paymentMethod]);
+
   async function chooseCountry(next: string) {
     setCountry(next);
     setInstruction(null);
+    setCheckoutUrl("");
     setSettlement(null);
     setActionError("");
     attemptRef.current = "";
@@ -185,16 +203,17 @@ export default function MyPipelineCreditsSection({ isCompact, selectedCommunityI
   async function createInstruction() {
     if (!selectedPack) return;
     if (!selectedCommunityId) {
-      setActionError("Select a community before creating a bank-transfer instruction.");
+      setActionError("Select a community before preparing a Pipeline Credit purchase.");
       return;
     }
     setBusy(true);
     setActionError("");
     if (!attemptRef.current) attemptRef.current = newAttemptKey(`profile-bank-pc-${country}-${selectedPack.id}`);
     try {
-      const result = await createPipelineCreditCustomerAcquisition({ clan_id: selectedCommunityId, pack_version_id: selectedPack.id, country_code: country, idempotency_key: attemptRef.current });
+      const result = await createPipelineCreditCustomerAcquisition({ clan_id: selectedCommunityId, pack_version_id: selectedPack.id, country_code: country, payment_method: paymentMethod, idempotency_key: attemptRef.current });
       setInstruction(result.acquisition);
-      setSettlement(result.settlement as Settlement | null);
+      setCheckoutUrl(String(result.payment_attempt?.checkout_url || result.acquisition.provider_checkout_url || ""));
+      setSettlement(paymentMethod === "bank_transfer" ? result.settlement as Settlement | null : null);
       setAcquisitions((rows) => [result.acquisition, ...rows.filter((row) => row.id !== result.acquisition.id)]);
       await refresh(true);
     } catch (error) {
@@ -217,7 +236,10 @@ export default function MyPipelineCreditsSection({ isCompact, selectedCommunityI
 
   function showInstruction(row: PipelineCreditCustomerAcquisition) {
     setInstruction(row);
-    setSettlement((row.settlement || null) as Settlement | null);
+    const rowMethod = row.payment_method === "stripe" ? "stripe" : "bank_transfer";
+    setPaymentMethod(rowMethod);
+    setCheckoutUrl(String(row.provider_checkout_url || ""));
+    setSettlement(rowMethod === "bank_transfer" ? (row.settlement || null) as Settlement | null : null);
     setCountry(row.settlement_country || "GB");
     setActionError("");
   }
@@ -228,6 +250,8 @@ export default function MyPipelineCreditsSection({ isCompact, selectedCommunityI
   );
   const instructionExpired = Boolean(instruction && isExpired(instruction));
   const instructionAwarded = instruction?.customer_state === "credit_awarded";
+  const availablePaymentMethods = paymentMethodsForPack(selectedPack);
+  const isStripePurchase = paymentMethod === "stripe";
   return (
     <details data-my-pipeline-credits="true" open={open} onToggle={(event) => setOpen(event.currentTarget.open)} style={shellStyle}>
       <StableDisclosureSummary debugId="my-gsn.pipeline-credits.toggle" stableHeight={58} aria-label={`My Pipeline Credits, ${selectedMarket} balance ${balanceText}`} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: isCompact ? "10px 12px" : "12px 16px", color: "#07172C", background: "rgba(255,255,255,0.92)", fontWeight: 1000 }}>
@@ -244,8 +268,8 @@ export default function MyPipelineCreditsSection({ isCompact, selectedCommunityI
         {loadError ? <div role="status" style={{ ...cardStyle, color: "#8A4B08", background: "#FFF8E7", ...helperStyle }}>{loadError}</div> : null}
         {actionError ? <div role="alert" style={{ ...cardStyle, color: "#991B1B", background: "#FEF2F2", ...helperStyle }}>{actionError}</div> : null}
         <section aria-labelledby="pipeline-credit-purchase-heading" style={cardStyle}>
-          <div id="pipeline-credit-purchase-heading" style={labelStyle}>Buy Pipeline Credits by bank transfer</div>
-          <p style={{ margin: "7px 0 0", ...helperStyle }}>Choose the approved regional pack. Use the exact receiving account, amount and short reference; no receipt upload or manual confirmation can award PC.</p>
+          <div id="pipeline-credit-purchase-heading" style={labelStyle}>Buy Pipeline Credits</div>
+          <p style={{ margin: "7px 0 0", ...helperStyle }}>Choose one approved regional pack and one payment method. PC stays pending until GSN verifies the payment; returning from checkout alone never awards credits.</p>
           <div style={{ marginTop: 10, display: "grid", gap: 9 }}>
             <label style={{ display: "grid", gap: 5, color: "#07172C", fontSize: 12.5, fontWeight: 900 }}>Receiving market<select aria-label="Pipeline Credit receiving market" value={country} onChange={(event) => void chooseCountry(event.target.value)} style={{ minHeight: 44, borderRadius: 12, border: "1px solid rgba(15,23,42,0.16)", padding: "8px 10px", background: "#FFFFFF", color: "#07172C", fontWeight: 850 }}><option value="GB">United Kingdom (GBP)</option><option value="NG">Nigeria (NGN)</option></select></label>
             {packs.length ? <label style={{ display: "grid", gap: 5, color: "#07172C", fontSize: 12.5, fontWeight: 900 }}>Approved regional pack<select aria-label="Approved regional Pipeline Credit pack" value={selectedPack?.id || ""} onChange={(event) => { setSelectedPackId(Number(event.target.value)); setInstruction(null); setSettlement(null); setActionError(""); attemptRef.current = ""; }} style={{ minHeight: 44, borderRadius: 12, border: "1px solid rgba(15,23,42,0.16)", padding: "8px 10px", background: "#FFFFFF", color: "#07172C", fontWeight: 850 }}>{packs.map((pack) => <option key={pack.id} value={pack.id}>{pack.profile_label} · {pack.credit_quantity} PC · {formatAmount(pack.cash_amount, pack.currency)}</option>)}</select></label> : <div style={{ ...helperStyle, color: "#8A4B08" }}>No approved {country === "GB" ? "GBP" : "NGN"} pack is available for this market.</div>}
@@ -267,4 +291,8 @@ export default function MyPipelineCreditsSection({ isCompact, selectedCommunityI
       </div>
     </details>
   );
+}
+
+export default function MyPipelineCreditsSection(props: Props) {
+  return <PipelineCreditPurchasePanel {...props} />;
 }

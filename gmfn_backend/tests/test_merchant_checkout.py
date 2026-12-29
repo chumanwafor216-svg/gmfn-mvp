@@ -7,6 +7,7 @@ import pytest
 from app.db.database import SessionLocal
 from app.db.merchant_checkout_models import MerchantStripeAccount, ProtectedTradePaymentAttempt
 from app.db.pipeline_credit_acquisition_payment_models import PipelineCreditAcquisitionPaymentAttempt
+from app.db.bank_models import ExpectedPayment
 from app.db.models import (
     Clan,
     MarketplacePrivateConversation,
@@ -508,6 +509,36 @@ def test_uk_stripe_pipeline_credit_is_verified_and_awarded_once(monkeypatch):
         assert order.status == "allocated"
         assert order.allocated_credit_amount == Decimal("500.00")
         assert len(attempts) == 1
+
+
+def test_uk_stripe_pipeline_credit_does_not_require_a_receiving_bank(monkeypatch):
+    _seed_checkout_case()
+    monkeypatch.setenv("GSN_PAYMENT_OPERATIONS_ENABLED", "1")
+    monkeypatch.setenv("GSN_PIPELINE_CREDIT_STRIPE_ENABLED", "1")
+    monkeypatch.setenv("GSN_STRIPE_MODE", "test")
+    monkeypatch.setenv("GSN_STRIPE_MERCHANT_KEY", "acct_test_gsn")
+    import app.services.pipeline_credit_acquisition_service as acquisition_service
+    monkeypatch.setattr(acquisition_service, "get_settlement_config", lambda country: {
+        "configured": False, "country": "GB",
+    })
+    monkeypatch.setattr(acquisition_service, "settlement_is_usable_for_customer", lambda config: False)
+    monkeypatch.setattr(acquisition_service, "acquisition_pack_price_metrics", lambda *args, **kwargs: {
+        "cash_amount": Decimal("10.00"), "credit_quantity": Decimal("500.00"), "rate": Decimal("50"),
+    })
+    with SessionLocal() as db:
+        db.add(PipelineCreditAcquisitionPackVersion(
+            id=42, profile_code="gb-pilot", profile_label="UK pilot", country_codes_json='["GB"]',
+            currency="GBP", pack_code="uk-10", version=1, credit_quantity=Decimal("500"),
+            cash_amount=Decimal("10"), lifecycle_status="pilot", created_by_user_id=1,
+        ))
+        db.commit()
+        order = create_acquisition_instruction(
+            db, purchaser_user_id=2, beneficiary_user_id=2, clan_id=1, pack_version_id=42,
+            funding_classification="customer_paid", idempotency_key="pc-stripe-no-bank",
+            country_code="GB", payment_method="stripe",
+        )
+        assert order.status == "pending_payment"
+        assert db.get(ExpectedPayment, int(order.expected_payment_id)).meta_json.find("settlement_snapshot") == -1
 
 
 def test_uk_stripe_pipeline_credit_rejects_provider_amount_mismatch(monkeypatch):

@@ -9879,6 +9879,7 @@ export type PipelineCreditAcquisitionPack = {
   cash_amount: string;
   lifecycle_status: string;
   decision_note?: string | null;
+  payment_methods?: { bank_transfer?: boolean; stripe?: boolean };
 };
 
 export type PipelineCreditCustomerAcquisition = {
@@ -9901,6 +9902,10 @@ export type PipelineCreditCustomerAcquisition = {
   refund_cash_classified: string;
   funding_classification: string;
   status: string;
+  payment_method?: "bank_transfer" | "stripe";
+  provider_payment_status?: string | null;
+  provider_session_id?: string | null;
+  provider_checkout_url?: string | null;
   settlement?: Record<string, unknown> | null;
   settlement_country?: string | null;
   reference_max_length?: number | null;
@@ -9912,12 +9917,23 @@ export async function createPipelineCreditCustomerAcquisition(payload: {
   pack_version_id: number;
   country_code: string;
   idempotency_key: string;
+  payment_method?: "bank_transfer" | "stripe";
 }): Promise<{
   ok: boolean;
   acquisition: PipelineCreditCustomerAcquisition;
   settlement: Record<string, unknown> | null;
+  payment_method?: "bank_transfer" | "stripe";
+  payment_attempt?: {
+    id: number;
+    status: string;
+    provider_session_id?: string | null;
+    checkout_url?: string | null;
+  } | null;
 }> {
-  return httpJson("/pipeline-credits/acquisitions/customer", "POST", payload);
+  return httpJson("/pipeline-credits/acquisitions/customer", "POST", {
+    ...payload,
+    payment_method: payload.payment_method || "bank_transfer",
+  });
 }
 
 export async function listMyPipelineCreditCustomerAcquisitions(
