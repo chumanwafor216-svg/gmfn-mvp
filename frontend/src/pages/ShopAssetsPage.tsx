@@ -750,7 +750,9 @@ async function uploadMarketplaceImagePreparation(
     file,
     clanId ?? null,
     deliveryProfile,
-    originalFile
+    originalFile,
+    null,
+    deliveryProfile === "marketplace" ? "studio" : "conservative"
   );
   const url = firstTruthy(
     deliveryProfile === "vault" ? data?.storage_ref : null,
@@ -5159,6 +5161,21 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                 <div style={{ marginTop: 10, ...helperText(), fontSize: 12 }}>
                   {SPOTLIGHT_VIDEO_QUALITY_GUIDANCE}
                 </div>
+                <div
+                  data-shop-product-photo-guidance="true"
+                  style={{
+                    marginTop: 10,
+                    padding: "9px 10px",
+                    borderRadius: 12,
+                    background: "rgba(11,108,227,0.07)",
+                    border: "1px solid rgba(11,108,227,0.14)",
+                    color: "#31506D",
+                    fontSize: 12,
+                    lineHeight: 1.4,
+                  }}
+                >
+                  For the strongest product photo: use daylight, a clean background, a level phone and the full item in frame. Add a close-up when labels, texture or a small detail matters.
+                </div>
                 {productSelectedVideoFile ? (
                   <VideoSoundEditor
                     value={productVideoSound}
@@ -5633,7 +5650,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                     style={{
                       width: "100%",
                       height: "100%",
-                      objectFit: "cover",
+                      objectFit: "contain",
                       display: "block",
                     }}
                   />
@@ -5668,7 +5685,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                         style={{
                           width: "100%",
                           height: 96,
-                          objectFit: "cover",
+                          objectFit: "contain",
                           borderRadius: 12,
                           display: "block",
                         }}

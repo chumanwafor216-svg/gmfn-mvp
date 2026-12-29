@@ -11952,3 +11952,195 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Focused universal-hero audit and frontend build must be rerun after this asset-only correction. No commit, push, deployment, backend, payment, tariff or commercial change has occurred.
 
 - Superseded by the clarified final composition recorded above: clear centre globe, realistic trolley and no small left globe.
+## 2026-12-29 - Protocol 111 AVS-01 to AVS-03 feasibility gate
+
+- Completed the non-destructive AVS-01 baseline audit on candidate
+  `2669f2aa4fdcc06d3553cfc670c4c36bd0ff46d5`. Existing Pillow/FFmpeg
+  preparation, authenticated upload routes, product approval/revert, public
+  playback and qv0/qv0c/qv1 video lineage are reusable; no parallel media or AI
+  engine was added.
+- Focused media validation passed `37` tests after isolating pytest's temporary
+  directory. The initial default-temp failure was a Windows ACL/setup problem,
+  not a product failure.
+- Captured Amazon, Temu, TikTok Shop and Whatnot at 390px under
+  `C:\tmp\avs-benchmark-20261229`. Amazon exposed a usable search result;
+  Temu and Whatnot presented security verification and the requested TikTok
+  root returned 404. No competitor artwork entered the repository.
+- AVS-03 is blocked, not passed: no authorized product stills are present for
+  the mandated three-way comparison, and no model artifact has been downloaded
+  or measured. BiRefNet is the only candidate currently supported by a direct
+  original-publisher MIT commercial-use statement, subject to exact artifact
+  verification; BRIA RMBG 2.0 self-hosted weights are non-commercial.
+- No code/runtime, production, pricing, payment, protected-video, database,
+  commit, push or deployment change was made. Full evidence is recorded in
+  `docs/AVS_01_03_FEASIBILITY_2026-12-29.md`.
+
+## 2026-12-29 - AVS Gate 1 supplied-product feasibility comparison
+
+- The supplied archive `C:\Users\chukwuma pc\Downloads\GSN-AVS-Gate1-product-photos.zip`
+  contains three actual phone photos (two views of the blue storage bag and one
+  packaged self-adhesive roll) plus two advertising references. Originals and
+  hashes are preserved under disposable `C:\tmp\avs-gate1-input`; references
+  were never used as product inputs.
+- The current Pillow conventional preparation was measured first. It improved
+  neither staging enough to remove the clutter nor the buyer-facing quality gap;
+  it remained fast at 170.30–318.36 ms per image.
+- An isolated `onnx-community/BiRefNet_lite-ONNX` MIT model trial materially
+  improved staging by removing the cupboard/bedding background. It took 17.31–
+  31.79 seconds CPU inference per image and reached about 7.04 GB RSS on the
+  i7-8650U test machine. The bag mask retained visible edge artefacts and the
+  model correctly did not reconstruct the advertised upright bag geometry.
+- Evidence boards: `C:\tmp\avs-gate1-evidence\blue-storage-bag-four-way.jpg` and
+  `C:\tmp\avs-gate1-evidence\self-adhesive-roll-four-way.jpg`.
+- Result: AVS-03 feasibility is complete but production AI integration is not
+  approved. No code, upload route, queue, database, tariff, payment, production
+  flag, commit, push or deployment changed. The model runtime stayed outside
+  the repository; its disposable npm audit reported three high-severity issues.
+## 2026-12-29 - AVS Gate 2 lighter inference decision
+
+- Reused the three Gate 1 actual photos and existing conventional outputs; no completed audit was repeated and no source/runtime/deployment code changed.
+- Render configuration declares `gmfn-api` `1c-2g` (1 CPU / 2 GiB RAM), `gmfn-postgres` `basic-1gb`, and a 10 GB upload disk; no AI worker or GPU is declared.
+- fp32 BiRefNet-lite at max-side 768 and 512 took 80.39 s and 82.72 s for three images, with 6.35 GiB and 6.67 GiB peak RSS respectively — 317% and 334% of the API memory limit. The q8 attempt failed before inference with `Unsupported model type: swin`.
+- 390px-wide card boards are preserved under `C:\tmp\avs-gate2-evidence\`. Bag outputs at both settings have visible edge/fragmentation defects; the roll is cleaner and faithful but does not rescue the overall model decision.
+- Gate 2 is **AI integration FAIL / evidence generation PASS**. Originals and existing conventional fallback remain authoritative. No AI dependency, worker, paid provider, feature flag, deployment or production change was made.
+
+## 2026-12-29 - AVS-04 non-AI premium product photo studio
+
+- Reused the existing Pillow image-quality service, original/enhanced media
+  lineage, `ShopAssetsPage` preview/approve/save/revert journey and
+  `ShopGalleryPage` product-card/fullscreen viewer. No AI, paid provider,
+  protected-video path, migration, payment or deployment changed.
+- Added an opt-in deterministic `studio` image finish for new marketplace
+  product uploads. It applies bounded exposure, autocontrast, colour and
+  sharpness adjustments while preserving source geometry and product detail;
+  the existing `conservative` profile remains available and Vault continues to
+  use it.
+- Repaired product-photo presentation from `cover` to `contain` in public
+  cards, enlarged photo view and owner review so labels, edges and defects are
+  not silently cropped. Added simple daylight, clean-background, level-phone,
+  full-frame and close-up capture guidance in the existing upload card.
+- 390px comparison boards are under
+  `tmp/avs-gate4-candidate/*avs04-390-comparison.jpg`. The packaged roll gains
+  useful clarity; the two bag photos improve exposure but still require a
+  better capture. Non-AI processing cannot honestly turn the dark cluttered
+  source into a studio photograph.
+- Focused verification passed: `5` image-quality tests and `1` existing image
+  upload-boundary test. Local batch peak working set was 84,713,472 bytes
+  (80.77 MiB); this is local measurement, not live Render telemetry.
+- AVS-04 is **ready for founder visual approval, not deployment**. Full report:
+  `docs/AVS_04_PREMIUM_PHOTO_STUDIO_2026-12-29.md`.
+
+## 2026-12-29 - AVS-04 card presentation refinement (candidate-only)
+
+- Preserved the existing two-column public Shop shelf, product open/full-screen
+  journey, and existing purchase/media handlers.
+- Reduced card borders and nested framing, enlarged the neutral product canvas,
+  retained `contain`, and added a compact closed-card Like/Share row using the
+  existing handlers and canonical product share target.
+- Generated four-way 390px boards comparing Current GSN photo / Improved GSN
+  photo in both the Current Card and Proposed Card layouts:
+  `tmp/avs-gate4-candidate/*avs04-card-layout-comparison.jpg`.
+- Corrected an evidence-only label so the adhesive-roll board identifies the
+  roll rather than the bag. These boards are review evidence, not Chromium
+  captures.
+- No tests were repeated, no commit or push occurred, and no deployment or
+  activation occurred. Founder visual approval remains the release gate.
+
+## 2026-12-29 - AVS-04 mobile gallery and opened-view refinement (candidate-only)
+
+- Preserved the existing two-column Shop Gallery, product media lineage,
+  purchase flow, swipe navigation and owner-only management controls.
+- Moved closed-card Like and Share to transparent overlays on the media;
+  product name, price and one `Shop now` action remain directly below.
+- Added bounded photo zoom with reset in the opened media view. Zoom resets on
+  close and on media changes; existing full-screen and swipe behavior remains.
+- Focused frontend build passed (`tsc -b && vite build`, 411 modules).
+- Generated 390px current/proposed gallery and opened-view boards under
+  `tmp/avs-gate4-candidate/*avs04-gallery-open-comparison.jpg` and reviewed all
+  three. They use the preserved conservative/studio photographs and are not
+  Chromium captures.
+- No backend tests, commit, push, deployment or activation occurred. Founder
+  visual approval remains the release gate.
+
+## 2026-12-29 - AVS-04D product description and checkout boundary (candidate-only)
+
+- Added a compact `Read more` disclosure to the existing opened Shop product
+  view. It renders only the merchant-supplied description and does not invent
+  size, material, condition or availability facts.
+- Renamed the existing purchase-intention overlay to `Order summary` and made
+  the seller/shop identity explicit alongside the listed price, quantity and
+  fulfilment choice. The existing protected seller conversation handoff is
+  preserved and the copy explicitly says that no payment is marked successful.
+- Verified the current payment boundary: no merchant-specific Stripe connected
+  account or readiness contract exists; the existing Stripe adapter is for GSN
+  Pipeline Credit collection, while bank instructions are seller-direct and
+  explicitly non-confirming.
+- Immediate merchant Stripe checkout and conversation Stripe checkout are
+  therefore blocked from honest sandbox testing until connected-account
+  binding, merchant readiness, webhook confirmation and payment-bound Trade
+  Record handling are implemented. No fake checkout, charge, payment success,
+  migration, commit, push or deployment was created.
+
+## 2026-12-29 - Protocol 111 MP-01–05 merchant checkout contract (candidate-only)
+
+- Implemented the reusable merchant checkout boundary on top of the existing
+  Protected Trade Record, protected conversation, seller-direct bank-transfer
+  and Pipeline Credit accounting infrastructure. No parallel order or payment
+  engine was introduced.
+- Added merchant connected-account readiness, exact order/payment-attempt
+  binding, idempotent Stripe session creation, signed webhook verification and
+  separate payment/delivery/settlement states. Shop and conversation checkout
+  resolve the same exact seller, product, amount and currency.
+- Added the approved UK PC catalogue (`£1 = 50 PC`, `£10 = 500 PC`) with bank
+  transfer available for both packs and Stripe eligibility reported only from
+  `£10`.
+- Focused tests pass (`6` merchant-checkout tests; `10` migration plus checkout
+  tests) and repository engineering preflight passes.
+- Added the optional Stripe PC route behind disabled-by-default flags. It
+  creates a provider-attempt record, verifies a signed event against the exact
+  acquisition order and GSN account, then uses the existing regional ledger
+  with exact-once allocation. It rejects provider amount/currency and
+  beneficiary mismatches; duplicate success delivery is a no-op.
+- The route was exercised only with a synthetic adapter. No live provider
+  onboarding, charge, bank reconciliation, PC award, activation or deployment
+  occurred.
+- See `docs/MP_01_05_MERCHANT_CHECKOUT_PC_ACQUISITION_2026-12-29.md` for the
+  evidence boundary. This candidate is not committed, pushed or deployed.
+
+## 2026-12-29 - MP-01–05 focused acceptance gate (candidate-only)
+
+- Corrected the confirmed migration-head drift: `render.yaml`, both test
+  workflow environment blocks, `render-deploy.yml`, and the runtime migration
+  guard now expect `20261229_merchant_checkout`; the production starting
+  revision remains `20261228_spotlight_moderation`. The strict test graph now
+  rehearses moderation → video lineage → merchant checkout.
+- Focused local contracts pass: `31 passed` across migration-path,
+  commerce-head, and merchant-checkout tests. This includes synthetic exact
+  binding, failure, amount-mismatch and repeated-delivery idempotency checks.
+- Real disposable PostgreSQL rehearsal is blocked on this workstation: no
+  configured test database URL, no local PostgreSQL binaries, and Docker is
+  installed but its Linux engine is unavailable. No migration rehearsal was
+  represented as successful.
+- Authorized Stripe sandbox acceptance is blocked: `STRIPE_SECRET_KEY`,
+  `STRIPE_WEBHOOK_SECRET`, and `GSN_STRIPE_MERCHANT_KEY` are absent, and no
+  connected merchant account is available. Therefore real signed confirmation,
+  merchant-account routing, simultaneous immediate/conversation contention,
+  cancellation/failure/retry, and £1/£10 provider acquisition were not claimed.
+- No credentials, payment, PC award, production activation, commit, push or
+  deployment occurred. The candidate remains uncommitted at base
+  `2669f2aa4fdcc06d3553cfc670c4c36bd0ff46d5` with the AVS and payment changes
+  preserved.
+
+## 2026-12-29 - MP-01–05 migration-start correction
+
+- Founder correction: the independently verified production starting revision
+  is `20261228_public_product_video_lineage`, not
+  `20261228_spotlight_moderation`. The candidate target remains
+  `20261229_merchant_checkout`.
+- Updated `render.yaml`, the Render deployment workflow, runtime fallback, and
+  strict migration-path fixtures to use that start revision. Stripe remains
+  disabled by default; no keys or connected accounts were added.
+- The AVS and payment batch remains otherwise unchanged and is prepared for an
+  isolated review-branch commit. GitHub PostgreSQL migration/concurrency CI is
+  the required next acceptance evidence; local synthetic tests are not a
+  substitute for it.

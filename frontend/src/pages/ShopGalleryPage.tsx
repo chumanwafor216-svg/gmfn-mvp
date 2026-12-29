@@ -2411,8 +2411,11 @@ export default function ShopGalleryPage() {
   const [shopDiaryEntries, setShopDiaryEntries] = useState<ShopDiaryEntryRecord[]>([]);
   const [publicVaultPreview, setPublicVaultPreview] = useState<PublicVaultPreview | null>(null);
   const [openProductId, setOpenProductId] = useState<number | null>(null);
+  const [expandedProductDescriptionId, setExpandedProductDescriptionId] =
+    useState<number | null>(null);
   const productFocusScrollTopRef = useRef<number | null>(null);
   const [focusedProductMediaIndex, setFocusedProductMediaIndex] = useState(0);
+  const [focusedProductMediaZoom, setFocusedProductMediaZoom] = useState(1);
   const [focusedProductVideoOpen, setFocusedProductVideoOpen] = useState(false);
   const [brokenProductMediaUrls, setBrokenProductMediaUrls] = useState<
     Record<string, boolean>
@@ -2547,7 +2550,9 @@ export default function ShopGalleryPage() {
       const restoreTop = productFocusScrollTopRef.current;
       productFocusScrollTopRef.current = null;
       setFocusedProductMediaIndex(0);
+      setFocusedProductMediaZoom(1);
       setFocusedProductVideoOpen(false);
+      setExpandedProductDescriptionId(null);
       setOpenProductId(null);
       if (restoreTop !== null && typeof window !== "undefined") {
         window.requestAnimationFrame(() => {
@@ -2561,9 +2566,17 @@ export default function ShopGalleryPage() {
       productFocusScrollTopRef.current = window.scrollY;
     }
     setFocusedProductMediaIndex(0);
+    setFocusedProductMediaZoom(1);
     setFocusedProductVideoOpen(false);
+    setExpandedProductDescriptionId(null);
     setOpenProductId(productId);
   }, [openProductId]);
+
+  const adjustFocusedProductMediaZoom = useCallback((delta: number) => {
+    setFocusedProductMediaZoom((current) =>
+      Math.min(2.5, Math.max(1, Number((current + delta).toFixed(2))))
+    );
+  }, []);
 
   const openProductMediaFullscreen = useCallback((productId: number) => {
     if (typeof document === "undefined") return;
@@ -2662,6 +2675,7 @@ export default function ShopGalleryPage() {
       const deltaX = event.clientX - start.x;
       const deltaY = event.clientY - start.y;
       if (Math.abs(deltaX) < 48 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
+      setFocusedProductMediaZoom(1);
       setFocusedProductMediaIndex((current) =>
         deltaX < 0
           ? current >= mediaCount - 1
@@ -7373,9 +7387,14 @@ export default function ShopGalleryPage() {
         >
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
             <div style={{ display: "grid", gap: 3 }}>
-              <strong style={{ fontSize: isCompact ? 18 : 21 }}>{action.label}</strong>
+              <strong
+                data-avs04d-order-summary="true"
+                style={{ fontSize: isCompact ? 18 : 21 }}
+              >
+                Order summary
+              </strong>
               <span style={{ color: "#52677C", fontSize: 12, fontWeight: 760 }}>
-                Check the saved product before sending one private request.
+                Review the exact product before continuing in the protected seller conversation.
               </span>
             </div>
             <SecondaryButton
@@ -7393,6 +7412,9 @@ export default function ShopGalleryPage() {
             <strong>{productDisplayTitle(product)}</strong>
             <span style={{ color: "#0757BC", fontSize: 15, fontWeight: 900 }}>
               {product.priceText}
+            </span>
+            <span style={{ color: "#52677C", fontSize: 11.5, lineHeight: 1.35 }}>
+              Seller: {firstMeaningful(product.originShopName, shopNameText)}
             </span>
           </div>
           <div
@@ -7441,8 +7463,10 @@ export default function ShopGalleryPage() {
             </label>
           </div>
           <div style={{ marginTop: 10, color: "#52677C", fontSize: 11.5, lineHeight: 1.4 }}>
-            Sending this request is not an agreement. Any later agreement is not
-            payment, and a payment report is not bank verification.
+            This summary preserves the exact product, seller, listed price,
+            quantity and fulfilment choice. The existing GSN protected
+            conversation and Trade Record remain authoritative; no payment is
+            marked successful here.
           </div>
           <PrimaryButton
             onClick={() => void submitShopProductPurchase(product)}
@@ -12537,8 +12561,8 @@ export default function ShopGalleryPage() {
                 gridTemplateColumns: isCompact
                   ? "repeat(2, minmax(0, 1fr))"
                   : "repeat(2, minmax(0, 1fr))",
-                columnGap: isCompact ? 14 : 12,
-                rowGap: isCompact ? 14 : 12,
+                columnGap: isCompact ? 12 : 14,
+                rowGap: isCompact ? 16 : 14,
                 alignItems: "stretch",
                 paddingInline: isCompact ? 1 : 0,
               }}
@@ -12574,6 +12598,8 @@ export default function ShopGalleryPage() {
                 const productDescription = firstMeaningful(product.description);
                 const productOpenId = product.id ?? product.slotNumber;
                 const isProductOpen = openProductId === productOpenId;
+                const isProductDescriptionExpanded =
+                  expandedProductDescriptionId === productOpenId;
                 const hasProductVoice =
                   positiveNumber(product.voiceAttachmentId) > 0 &&
                   !product.voiceDeletedAt;
@@ -12629,6 +12655,10 @@ export default function ShopGalleryPage() {
                   false;
                 const showProductMediaShareAction =
                   isProductOpen && !shopLoadFailed;
+                const showClosedProductActionRow =
+                  !isProductOpen &&
+                  !shopLoadFailed &&
+                  positiveNumber(product.id) > 0;
                 const showPublicProductLikeAction =
                   isProductOpen &&
                   !shopLoadFailed &&
@@ -12716,11 +12746,11 @@ export default function ShopGalleryPage() {
                       gridColumn: isProductOpen ? "1 / -1" : undefined,
                       gridTemplateRows: isProductOpen ? "1fr" : "auto auto",
                       gap: 0,
-                      borderRadius: 12,
-                      border: "1px solid #E5E7EB",
+                      borderRadius: 16,
+                      border: "0",
                       background: "#FFFFFF",
                       overflow: "hidden",
-                      boxShadow: "0 4px 12px rgba(8,38,67,0.06)",
+                      boxShadow: "0 8px 24px rgba(8,38,67,0.08)",
                       width: "100%",
                       maxWidth: "100%",
                       boxSizing: "border-box",
@@ -12733,6 +12763,12 @@ export default function ShopGalleryPage() {
                       position: "relative",
                     }}
                   >
+                    <div
+                      style={{
+                        position: "relative",
+                        display: isProductOpen ? "none" : "block",
+                      }}
+                    >
                     <SecondaryButton
                       data-public-shop-product-image="true"
                       debugId={`shop-gallery.product.${productOpenId}.focus`}
@@ -12744,20 +12780,20 @@ export default function ShopGalleryPage() {
                         }
                       }}
                       minWidth={0}
-                      stableHeight={isCompact ? 190 : 220}
+                      stableHeight={isCompact ? 212 : 220}
                       aria-label={productMediaAvailabilityLabel}
                       style={{
                         display: isProductOpen ? "none" : "grid",
                         width: "100%",
                         height: isCompact ? "auto" : 300,
                         minHeight: 0,
-                        aspectRatio: isCompact ? "1 / 1" : undefined,
+                        aspectRatio: isCompact ? "4 / 5" : undefined,
                         placeItems: "center",
                         padding: 0,
                         boxSizing: "border-box",
-                        background: "#FFFFFF",
+                        background: "#F7F7F4",
                         border: 0,
-                        borderRadius: isProductOpen ? 0 : "14px 14px 0 0",
+                        borderRadius: isProductOpen ? 0 : "16px 16px 0 0",
                         boxShadow: "none",
                         overflow: "hidden",
                         cursor: "zoom-in",
@@ -12779,10 +12815,12 @@ export default function ShopGalleryPage() {
                           style={{
                             width: "100%",
                             height: "100%",
-                            objectFit: "cover",
+                            padding: isCompact ? 8 : 12,
+                            boxSizing: "border-box",
+                            objectFit: "contain",
                             objectPosition: "center",
                             display: "block",
-                            background: "#FFFFFF",
+                            background: "#F7F7F4",
                           }}
                         />
                       ) : (
@@ -12864,6 +12902,151 @@ export default function ShopGalleryPage() {
                         </span>
                       ) : null}
                     </SecondaryButton>
+                    {showClosedProductActionRow ? (
+                      <div
+                        data-public-shop-product-actions="closed-overlay"
+                        style={{
+                          position: "absolute",
+                          right: 8,
+                          bottom: 8,
+                          zIndex: 4,
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 6,
+                          pointerEvents: "auto",
+                        }}
+                      >
+                        <SecondaryButton
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void togglePublicProductLike(product);
+                          }}
+                          minWidth={0}
+                          stableHeight={32}
+                          debugId={`shop-gallery.product.${productOpenId}.closed-like-overlay`}
+                          aria-label={isProductLiked ? `Unlike ${displayTitle}` : `Like ${displayTitle}`}
+                          title={isProductLiked ? "Unlike" : "Like"}
+                          style={{
+                            ...secondaryBtn(false),
+                            width: 34,
+                            minWidth: 34,
+                            height: 32,
+                            minHeight: 32,
+                            padding: 0,
+                            borderRadius: 999,
+                            color: isProductLiked ? "#FFDB4D" : "#FFFFFF",
+                            background: "rgba(6,24,39,0.42)",
+                            border: "1px solid rgba(255,255,255,0.7)",
+                            backdropFilter: "blur(5px)",
+                            fontSize: 18,
+                            lineHeight: 1,
+                          }}
+                        >
+                          {isProductLiked ? "â™¥" : "â™¡"}
+                        </SecondaryButton>
+                        <SocialTagShareButton
+                          target={buildProductSocialShareTarget(product)}
+                          buttonLabel=""
+                          triggerIcon={<span style={{ fontSize: 18 }}>â†—</span>}
+                          minWidth={0}
+                          stableHeight={32}
+                          debugId={`shop-gallery.product.${productOpenId}.closed-share-overlay`}
+                          onResult={(tone, text, channel) => {
+                            if (tone === "success") {
+                              trackShopShareAction(
+                                "share_product",
+                                appendShopShareAttribution(
+                                  publicShopShareUrl({
+                                    gmfnId: firstMeaningful(effectiveShop?.gmfnId, gmfnId),
+                                    productId: product.id,
+                                    block: product.slotNumber,
+                                  }),
+                                  "share_product",
+                                  channel
+                                ),
+                                product
+                              );
+                            }
+                            setNotice({ tone, text });
+                          }}
+                          style={{
+                            ...secondaryBtn(false),
+                            width: 34,
+                            minWidth: 34,
+                            height: 32,
+                            minHeight: 32,
+                            padding: 0,
+                            borderRadius: 999,
+                            color: "#FFFFFF",
+                            background: "rgba(6,24,39,0.42)",
+                            border: "1px solid rgba(255,255,255,0.7)",
+                            backdropFilter: "blur(5px)",
+                          }}
+                        />
+                      </div>
+                    ) : null}
+                    </div>
+                    {isProductOpen && isProductDescriptionExpanded && productDescription ? (
+                      <div
+                        data-shop-product-description="expanded"
+                        style={{
+                          position: "absolute",
+                          left: isCompact ? 8 : 12,
+                          right: isCompact ? 8 : 12,
+                          bottom: diaryOpenDockHeight + (isCompact ? 8 : 12),
+                          zIndex: 8,
+                          maxHeight: isCompact ? 150 : 190,
+                          overflowY: "auto",
+                          padding: isCompact ? "12px 13px" : "14px 16px",
+                          borderRadius: 16,
+                          color: "#0B1F33",
+                          background: "rgba(255,255,255,0.98)",
+                          border: "1px solid rgba(13,95,168,0.18)",
+                          boxShadow: "0 16px 34px rgba(2,12,27,0.28)",
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 10,
+                            marginBottom: 6,
+                          }}
+                        >
+                          <strong style={{ fontSize: isCompact ? 13 : 14 }}>
+                            Product details
+                          </strong>
+                          <SecondaryButton
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setExpandedProductDescriptionId(null);
+                            }}
+                            minWidth={0}
+                            stableHeight={28}
+                            debugId={`shop-gallery.product.${productOpenId}.description.close`}
+                            aria-label="Close product details"
+                            style={{
+                              width: 28,
+                              minHeight: 28,
+                              padding: 0,
+                              borderRadius: 999,
+                            }}
+                          >
+                            {"\u00D7"}
+                          </SecondaryButton>
+                        </div>
+                        <div
+                          style={{
+                            fontSize: isCompact ? 12 : 13,
+                            lineHeight: 1.45,
+                            whiteSpace: "pre-wrap",
+                          }}
+                        >
+                          {productDescription}
+                        </div>
+                      </div>
+                    ) : null}
                     <div
                       data-public-shop-product-info="true"
                       style={{
@@ -12871,12 +13054,12 @@ export default function ShopGalleryPage() {
                         minHeight: 0,
                         height: "auto",
                         alignContent: "start",
-                        gap: isCompact ? 6 : 8,
+                        gap: isCompact ? 7 : 8,
                         gridTemplateColumns: isCompact
                           ? "minmax(0, 1fr)"
                           : undefined,
                         gridTemplateRows: isCompact ? "auto auto auto" : undefined,
-                        padding: isCompact ? "10px 8px 10px" : "8px 10px 9px",
+                        padding: isCompact ? "12px 10px 12px" : "10px 12px 11px",
                         boxSizing: "border-box",
                         background: "#FFFFFF",
                       }}
@@ -13019,7 +13202,7 @@ export default function ShopGalleryPage() {
                           mediaStyle={{
                             width: "100%",
                             height: "100%",
-                            objectFit: "cover",
+                            objectFit: "contain",
                             objectPosition: "center",
                             background: "#0B1F33",
                           }}
@@ -13038,10 +13221,20 @@ export default function ShopGalleryPage() {
                           style={{
                             width: "100%",
                             height: "100%",
-                            objectFit: "cover",
+                            objectFit: "contain",
                             objectPosition: "center",
                             display: "block",
                             background: "#FFFFFF",
+                            transform: `scale(${focusedProductMediaZoom})`,
+                            transformOrigin: "center",
+                            transition: "transform 160ms ease-out",
+                            cursor: focusedProductMediaZoom > 1 ? "zoom-out" : "zoom-in",
+                          }}
+                          onDoubleClick={(event) => {
+                            event.stopPropagation();
+                            adjustFocusedProductMediaZoom(
+                              focusedProductMediaZoom > 1 ? -1.5 : 0.75
+                            );
                           }}
                         />
                       ) : (
@@ -13160,6 +13353,66 @@ export default function ShopGalleryPage() {
                           >
                             Full screen
                           </SecondaryButton>
+                          {!focusedProductMediaIsVideo && productImageUrl ? (
+                            <SecondaryButton
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                adjustFocusedProductMediaZoom(0.5);
+                              }}
+                              minWidth={0}
+                              stableHeight={diaryMediaControlHeight}
+                              debugId={`shop-gallery.product.${productOpenId}.zoom-in`}
+                              aria-label={`Zoom in on ${displayTitle}`}
+                              title="Zoom in"
+                              style={{
+                                ...secondaryBtn(false),
+                                width: diaryMediaControlHeight,
+                                minWidth: diaryMediaControlHeight,
+                                height: diaryMediaControlHeight,
+                                minHeight: diaryMediaControlHeight,
+                                padding: 0,
+                                borderRadius: 999,
+                                color: "#FFFFFF",
+                                background: "rgba(6,24,39,0.58)",
+                                border: "1px solid rgba(255,255,255,0.62)",
+                                backdropFilter: "blur(5px)",
+                                fontSize: 18,
+                                fontWeight: 950,
+                              }}
+                            >
+                              +
+                            </SecondaryButton>
+                          ) : null}
+                          {focusedProductMediaZoom > 1 ? (
+                            <SecondaryButton
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setFocusedProductMediaZoom(1);
+                              }}
+                              minWidth={0}
+                              stableHeight={diaryMediaControlHeight}
+                              debugId={`shop-gallery.product.${productOpenId}.zoom-reset`}
+                              aria-label={`Reset zoom for ${displayTitle}`}
+                              title="Reset zoom"
+                              style={{
+                                ...secondaryBtn(false),
+                                width: diaryMediaControlHeight,
+                                minWidth: diaryMediaControlHeight,
+                                height: diaryMediaControlHeight,
+                                minHeight: diaryMediaControlHeight,
+                                padding: 0,
+                                borderRadius: 999,
+                                color: "#FFFFFF",
+                                background: "rgba(6,24,39,0.58)",
+                                border: "1px solid rgba(255,255,255,0.62)",
+                                backdropFilter: "blur(5px)",
+                                fontSize: 10,
+                                fontWeight: 950,
+                              }}
+                            >
+                              1x
+                            </SecondaryButton>
+                          ) : null}
                         </div>
                       ) : null}
                       {isProductOpen && (showPublicProductLikeAction || showProductMediaShareAction || showBlockPlacementAction) ? (
@@ -13329,6 +13582,7 @@ export default function ShopGalleryPage() {
                           <SecondaryButton
                             onClick={(event) => {
                               event.stopPropagation();
+                              setFocusedProductMediaZoom(1);
                               setFocusedProductMediaIndex((current) =>
                                 current <= 0 ? productMediaCount - 1 : current - 1
                               );
@@ -13373,8 +13627,9 @@ export default function ShopGalleryPage() {
                               <SecondaryButton
                                 key={`${productOpenId}-media-dot-${mediaIndex}`}
                                 onClick={(event) => {
-                                  event.stopPropagation();
-                                  setFocusedProductMediaIndex(mediaIndex);
+                                event.stopPropagation();
+                                setFocusedProductMediaZoom(1);
+                                setFocusedProductMediaIndex(mediaIndex);
                                 }}
                                 minWidth={0}
                                 stableHeight={20}
@@ -13407,6 +13662,7 @@ export default function ShopGalleryPage() {
                           <SecondaryButton
                             onClick={(event) => {
                               event.stopPropagation();
+                              setFocusedProductMediaZoom(1);
                               setFocusedProductMediaIndex((current) =>
                                 current >= productMediaCount - 1 ? 0 : current + 1
                               );
@@ -13496,13 +13752,50 @@ export default function ShopGalleryPage() {
                             lineHeight: 1.12,
                             gridColumn: "1 / -1",
                             gridRow: "2",
-                            display: "-webkit-box",
-                            WebkitLineClamp: 1,
-                            WebkitBoxOrient: "vertical" as any,
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 7,
                             overflow: "hidden",
                           }}
                         >
-                          {buyerCue}
+                          <span
+                            style={{
+                              minWidth: 0,
+                              flex: "1 1 auto",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {buyerCue}
+                          </span>
+                          {productDescription ? (
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setExpandedProductDescriptionId((current) =>
+                                  current === productOpenId ? null : productOpenId
+                                );
+                              }}
+                              data-shop-product-description-toggle="true"
+                              aria-expanded={isProductDescriptionExpanded}
+                              style={{
+                                flex: "0 0 auto",
+                                border: 0,
+                                padding: 0,
+                                color: "#0757BC",
+                                background: "transparent",
+                                font: "inherit",
+                                fontSize: isCompact ? 11 : 12,
+                                fontWeight: 900,
+                                textDecoration: "underline",
+                                cursor: "pointer",
+                              }}
+                            >
+                              {isProductDescriptionExpanded ? "Close" : "Read more"}
+                            </button>
+                          ) : null}
                         </div>
                       ) : null}
                       {isProductOpen && !showBlockPlacementAction ? (

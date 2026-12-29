@@ -53,6 +53,7 @@ TRADE_ACTION_FINGERPRINT_META_KEY = "protected_trade_action_fingerprint"
 REPEATABLE_EVENT_KEYS = {"community.note_added", "dispute.note_added", "evidence.attached"}
 
 EVENT_EFFECTS: Dict[str, Dict[str, str]] = {
+    "checkout.order_created": {"status": "agreed"},
     "terms.proposed": {"status": "awaiting_seller_review"},
     "terms.issued": {"status": "awaiting_buyer_acceptance"},
     "terms.reissued": {"status": "awaiting_buyer_acceptance"},
@@ -133,6 +134,7 @@ SELLER_EVENT_KEYS = {
     "release.declined",
 }
 BUYER_EVENT_KEYS = {
+    "checkout.order_created",
     "terms.proposed",
     "terms.agreed",
     "terms.amendment_requested",
@@ -921,6 +923,7 @@ def create_trade(
     *,
     payload: ProtectedTradeCreateIn,
     current_user: User,
+    checkout_context: Optional[Dict[str, Any]] = None,
 ) -> ProtectedTradeRecord:
     actor_id = _positive_int(getattr(current_user, "id", None))
     if not actor_id:
@@ -936,7 +939,7 @@ def create_trade(
         return existing_trade
     source_identity = _source_trade_identity(source_handoff)
     role = "seller" if source_handoff else _safe_str(payload.participant_role, "seller").lower()
-    if role != "seller" and not general_chat_context:
+    if role != "seller" and not general_chat_context and not checkout_context:
         raise PermissionError("A Trade Record is issued by the seller to the buyer unless it is a verified General Chat proposal.")
     seller_user_id = _positive_int(payload.seller_user_id)
     buyer_user_id = _positive_int(payload.buyer_user_id)
@@ -945,6 +948,25 @@ def create_trade(
     product_id = _positive_int(payload.product_id)
     source_demand_response_id: Optional[int] = None
     source_meta: Dict[str, Any] = {}
+
+    if checkout_context:
+        if role != "buyer":
+            raise PermissionError("A marketplace checkout Trade Record must be buyer-originated.")
+        if int(actor_id) != int(buyer_user_id or actor_id):
+            raise PermissionError("The checkout buyer must be the authenticated user.")
+        if not seller_user_id or int(seller_user_id) == int(actor_id):
+            raise ValueError("A checkout needs a different seller.")
+        source_meta = {
+            "source": "merchant_checkout",
+            "checkout_channel": _safe_str(checkout_context.get("channel"), "shop"),
+            "checkout_order_key": _safe_str(checkout_context.get("order_key")),
+            "checkout_product_snapshot": checkout_context.get("product_snapshot"),
+            "not_escrow": True,
+            "not_money_custody": True,
+            "payment_confirmation_separate_from_delivery": True,
+        }
+        if checkout_context.get("conversation_id"):
+            source_meta["private_conversation_id"] = int(checkout_context["conversation_id"])
 
     if general_chat_context:
         seller_user_id = general_chat_context["seller_user_id"]
@@ -1021,7 +1043,11 @@ def create_trade(
         raise ValueError("fulfilment_method must be collection, delivery, or on_request")
 
     trade = ProtectedTradeRecord(
-        trade_code=_source_trade_code(source_identity) if source_identity else _make_trade_code(),
+        trade_code=(
+            _safe_str(checkout_context.get("trade_code"))
+            if checkout_context and checkout_context.get("trade_code")
+            else (_source_trade_code(source_identity) if source_identity else _make_trade_code())
+        ),
         clan_id=clan_id,
         creator_user_id=actor_id,
         seller_user_id=seller_user_id,
@@ -1061,12 +1087,16 @@ def create_trade(
             current_user=current_user,
             commit=False,
         )
-        initial_event_type = "terms.proposed" if general_chat_context and role == "buyer" else "terms.issued"
-        initial_event_note = (
-            "Buyer proposed the Trade Record terms for the seller to review."
-            if initial_event_type == "terms.proposed"
-            else "Seller issued the Trade Record agreement to the buyer."
-        )
+        if checkout_context:
+            initial_event_type = "checkout.order_created"
+            initial_event_note = "Buyer created a fixed-price marketplace checkout Trade Record."
+        else:
+            initial_event_type = "terms.proposed" if general_chat_context and role == "buyer" else "terms.issued"
+            initial_event_note = (
+                "Buyer proposed the Trade Record terms for the seller to review."
+                if initial_event_type == "terms.proposed"
+                else "Seller issued the Trade Record agreement to the buyer."
+            )
         add_trade_event(
             db,
             trade=trade,

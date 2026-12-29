@@ -276,6 +276,8 @@ class ImageReelVideo:
 def normalize_marketplace_image(
     source: bytes | bytearray,
     output_path: str | Path,
+    *,
+    finish_profile: str = "conservative",
 ) -> NormalizedImage:
     """Create a bounded, web-ready product image without inventing product detail.
 
@@ -339,16 +341,31 @@ def normalize_marketplace_image(
     else:
         rgb = prepared.convert("RGB")
 
-    # The adjustment ceiling is intentionally small. It improves ordinary
-    # phone images while preserving truthful product colour and condition.
+    selected_finish_profile = str(finish_profile or "conservative").strip().lower()
+    if selected_finish_profile not in {"conservative", "studio"}:
+        raise MediaQualityError(
+            "image_finish_profile_invalid",
+            "Choose a supported GSN image finish profile.",
+        )
+
     sample = ImageOps.grayscale(rgb.copy())
     sample.thumbnail((256, 256), _image_resample_filter())
     luminance = float(ImageStat.Stat(sample).mean[0] or 0.0)
-    brightness_factor = 1.02 if luminance < 105 else (1.01 if luminance < 145 else 1.0)
+    if selected_finish_profile == "studio":
+        brightness_factor = 1.07 if luminance < 85 else (1.04 if luminance < 125 else 1.01)
+        rgb = ImageOps.autocontrast(rgb, cutoff=0.35, preserve_tone=True)
+        contrast_factor = 1.05
+        colour_factor = 1.03
+        sharpness_factor = 1.18
+    else:
+        brightness_factor = 1.02 if luminance < 105 else (1.01 if luminance < 145 else 1.0)
+        contrast_factor = 1.03
+        colour_factor = 1.02
+        sharpness_factor = 1.10
     rgb = ImageEnhance.Brightness(rgb).enhance(brightness_factor)
-    rgb = ImageEnhance.Contrast(rgb).enhance(1.03)
-    rgb = ImageEnhance.Color(rgb).enhance(1.02)
-    rgb = ImageEnhance.Sharpness(rgb).enhance(1.10)
+    rgb = ImageEnhance.Contrast(rgb).enhance(contrast_factor)
+    rgb = ImageEnhance.Color(rgb).enhance(colour_factor)
+    rgb = ImageEnhance.Sharpness(rgb).enhance(sharpness_factor)
 
     if alpha is not None:
         prepared_output = rgb.convert("RGBA")

@@ -18,6 +18,7 @@ from app.db.pipeline_credit_models import (
     PipelineCreditAcquisitionRefund,
     PipelineCreditServiceSpendOrder,
 )
+from app.db.pipeline_credit_acquisition_payment_models import PipelineCreditAcquisitionPaymentAttempt
 from app.db.spotlight_commercial_models import SpotlightCommercialBooking
 from app.services.expected_payments_service import create_expected_payment
 from app.services.pipeline_credit_service import (
@@ -164,8 +165,12 @@ def create_acquisition_instruction(
     idempotency_key: str,
     country_code: Optional[str] = None,
     settlement: Optional[dict[str, Any]] = None,
+    payment_method: str = "bank_transfer",
 ) -> PipelineCreditAcquisitionOrder:
     funding = str(funding_classification or "").strip().lower()
+    method = str(payment_method or "bank_transfer").strip().lower()
+    if method not in {"bank_transfer", "stripe"}:
+        raise PipelineCreditAcquisitionError("invalid_payment_method", "Payment method must be bank_transfer or stripe")
     if funding not in CASH_BACKED_FUNDING:
         raise PipelineCreditAcquisitionError(
             "invalid_funding_classification",
@@ -180,6 +185,7 @@ def create_acquisition_instruction(
         "clan_id": int(clan_id),
         "pack_version_id": int(pack_version_id),
         "funding_classification": funding,
+        "payment_method": method,
     }
     if country_code:
         request["country_code"] = normalize_settlement_country(country_code)
@@ -215,6 +221,13 @@ def create_acquisition_instruction(
     if funding == "merchant_paid" and int(purchaser_user_id) != int(beneficiary_user_id):
         raise PipelineCreditAcquisitionError("merchant_beneficiary_mismatch", "A merchant acquisition must fund the purchasing merchant")
     pack = _pack_or_error(db, pack_version_id=int(pack_version_id))
+    if method == "stripe" and (
+        str(pack.currency).upper() != "GBP" or Decimal(str(pack.cash_amount)).quantize(CREDIT_QUANT) < Decimal("10.00")
+    ):
+        raise PipelineCreditAcquisitionError(
+            "stripe_minimum_amount",
+            "Stripe is available only for eligible UK Pipeline Credit purchases of £10 or more",
+        )
     selected_country = normalize_settlement_country(country_code) if country_code else None
     settlement_snapshot: Optional[dict[str, Any]] = None
     if funding == "customer_paid" and not selected_country:
@@ -256,6 +269,7 @@ def create_acquisition_instruction(
         "pack_version_id": int(pack.id),
         "beneficiary_user_id": int(beneficiary_user_id),
         "funding_classification": funding,
+        "payment_method": method,
         "credit_quantity": str(pack.credit_quantity),
         "cash_amount": str(pack.cash_amount),
         "credit_market": str(pack.profile_code).strip().lower(),
@@ -618,6 +632,12 @@ def acquisition_order_out(db: Session, row: PipelineCreditAcquisitionOrder) -> d
         .scalar()
     )
     expected_meta = _json_object(exp.meta_json) if exp else {}
+    payment_attempt = (
+        db.query(PipelineCreditAcquisitionPaymentAttempt)
+        .filter(PipelineCreditAcquisitionPaymentAttempt.acquisition_order_id == int(row.id))
+        .order_by(PipelineCreditAcquisitionPaymentAttempt.id.desc())
+        .first()
+    )
     review_event = (
         db.query(BankEvent)
         .filter(BankEvent.clan_id == int(row.clan_id))
@@ -630,6 +650,8 @@ def acquisition_order_out(db: Session, row: PipelineCreditAcquisitionOrder) -> d
     )
     if str(row.status or "").lower() == "allocated":
         customer_state = "credit_awarded"
+    elif payment_attempt and str(payment_attempt.status or "").lower() in {"verified", "paid"}:
+        customer_state = "payment_received_award_pending" if str(row.status) != "allocated" else "credit_awarded"
     elif exp and str(exp.status or "").lower() == "confirmed":
         customer_state = "payment_received_award_pending"
     elif (exp and str(exp.status or "").lower() in {"partial", "expired"}) or review_event:
@@ -645,6 +667,14 @@ def acquisition_order_out(db: Session, row: PipelineCreditAcquisitionOrder) -> d
         "reference": exp.reference_display if exp else None,
         "due_at": exp.due_at.isoformat() if exp and exp.due_at else None,
         "payment_status": exp.status if exp else None,
+        "payment_method": expected_meta.get("payment_method", "bank_transfer"),
+        "provider_payment_status": payment_attempt.status if payment_attempt else None,
+        "provider_session_id": payment_attempt.provider_session_id if payment_attempt else None,
+        "provider_checkout_url": (
+            _json_object(payment_attempt.meta_json).get("checkout_url")
+            if payment_attempt and payment_attempt.meta_json
+            else None
+        ),
         "customer_state": customer_state,
         "application_status": row.status,
         "payment_exception": (
@@ -666,6 +696,110 @@ def acquisition_order_out(db: Session, row: PipelineCreditAcquisitionOrder) -> d
         "collection_enabled": True,
         "real_collection_performed_by_this_endpoint": False,
         "refund_boundary": "Refund classification reverses credits in the original market bucket and records the original pack currency; it does not disburse cash.",
+    }
+
+
+def apply_verified_provider_acquisition(
+    db: Session,
+    *,
+    payment_attempt: PipelineCreditAcquisitionPaymentAttempt,
+    provider_event_id: str,
+    provider_payment_intent_id: str,
+    verified_at: datetime,
+) -> dict[str, Any]:
+    """Allocate one provider-verified PC acquisition through the existing ledger."""
+    order = (
+        db.query(PipelineCreditAcquisitionOrder)
+        .filter(PipelineCreditAcquisitionOrder.id == int(payment_attempt.acquisition_order_id))
+        .with_for_update()
+        .one_or_none()
+    )
+    if order is None:
+        raise PipelineCreditAcquisitionError("acquisition_order_missing", "Pipeline Credit acquisition order not found")
+    if order.allocation_ledger_entry_id is not None:
+        payment_attempt.status = "verified"
+        payment_attempt.provider_event_id = str(provider_event_id)
+        payment_attempt.provider_payment_intent_id = str(provider_payment_intent_id)
+        payment_attempt.verified_at = verified_at
+        payment_attempt.updated_at = _now()
+        db.commit()
+        return {"ok": True, "awarded": False, "reason": "already_awarded", "acquisition_order_id": int(order.id)}
+    pack = db.get(PipelineCreditAcquisitionPackVersion, int(order.pack_version_id))
+    if pack is None:
+        raise PipelineCreditAcquisitionError("acquisition_pack_missing", "Pipeline Credit acquisition pack not found")
+    if str(order.payment_method if hasattr(order, "payment_method") else "stripe") not in {"stripe", "bank_transfer"}:
+        raise PipelineCreditAcquisitionError("payment_method_invalid", "Acquisition payment method is invalid")
+    if str(payment_attempt.currency).upper() != str(order.currency).upper():
+        raise PipelineCreditAcquisitionError("currency_mismatch", "Provider currency does not match the acquisition order")
+    if int(payment_attempt.amount_minor) != int((Decimal(str(order.cash_amount)) * 100).quantize(Decimal("1"))):
+        raise PipelineCreditAcquisitionError("cash_amount_mismatch", "Provider amount does not match the acquisition order")
+    try:
+        _require_acquisition_operations(
+            db,
+            user_id=int(order.purchaser_user_id),
+            clan_id=int(order.clan_id),
+            funding_classification=str(order.funding_classification),
+        )
+    except (SpotlightCommercialAccessError, PipelineCreditAcquisitionError) as exc:
+        order.status = "payment_received_permission_hold"
+        payment_attempt.status = "verified_permission_hold"
+        payment_attempt.failure_code = str(exc.code)
+        payment_attempt.provider_event_id = str(provider_event_id)
+        payment_attempt.provider_payment_intent_id = str(provider_payment_intent_id)
+        payment_attempt.verified_at = verified_at
+        order.updated_at = _now()
+        payment_attempt.updated_at = _now()
+        db.commit()
+        return {"ok": False, "awarded": False, "reason": exc.code, "acquisition_order_id": int(order.id)}
+    entry = allocate_pipeline_credits(
+        db,
+        owner_type="user",
+        owner_user_id=int(order.beneficiary_user_id),
+        account_purpose=ACCOUNT_PURPOSE_CUSTOMER,
+        pricing_region=str(pack.profile_code).strip().lower(),
+        credit_market=str(pack.profile_code).strip().lower(),
+        amount=order.credit_quantity,
+        currency="PC",
+        workflow_key="pipeline_credit.acquisition.stripe_verified",
+        idempotency_key=f"pipeline-credit-acquisition:provider-payment:{int(payment_attempt.id)}",
+        reference_type="pipeline_credit_acquisition_order",
+        reference_id=str(int(order.id)),
+        note="Pipeline Credits allocated from a provider-verified UK acquisition pack",
+        created_by_user_id=int(order.purchaser_user_id),
+        meta={
+            "provider_event_id": str(provider_event_id),
+            "provider_payment_intent_id": str(provider_payment_intent_id),
+            "provider_payment_attempt_id": int(payment_attempt.id),
+            "cash_amount": str(order.cash_amount),
+            "cash_currency": order.currency,
+            "funding_classification": order.funding_classification,
+            "credit_market": str(pack.profile_code).strip().lower(),
+            "settlement_country": _json_object(db.get(ExpectedPayment, int(order.expected_payment_id)).meta_json).get("settlement_country") if order.expected_payment_id else None,
+        },
+        commit=False,
+    )
+    order.account_id = int(entry.account_id)
+    order.allocated_credit_amount = order.credit_quantity
+    order.remaining_credit_amount = order.credit_quantity
+    order.allocation_ledger_entry_id = int(entry.id)
+    order.status = "allocated"
+    order.allocated_at = _now()
+    order.updated_at = _now()
+    payment_attempt.status = "verified"
+    payment_attempt.provider_event_id = str(provider_event_id)
+    payment_attempt.provider_payment_intent_id = str(provider_payment_intent_id)
+    payment_attempt.verified_at = verified_at
+    payment_attempt.updated_at = _now()
+    db.add(order)
+    db.add(payment_attempt)
+    db.commit()
+    db.refresh(order)
+    return {
+        "ok": True,
+        "awarded": True,
+        "acquisition_order_id": int(order.id),
+        "pipeline_credit_ledger_entry_id": int(entry.id),
+        "credit_quantity": f"{Decimal(str(order.credit_quantity)):.2f}",
     }
 
 

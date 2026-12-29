@@ -29,6 +29,8 @@ import app.db.pipeline_credit_models  # noqa: F401
 import app.db.digital_appreciation_models  # noqa: F401
 import app.db.spotlight_commercial_models  # noqa: F401
 import app.db.member_credit_models  # noqa: F401
+import app.db.merchant_checkout_models  # noqa: F401
+import app.db.pipeline_credit_acquisition_payment_models  # noqa: F401
 import app.db.verification_models  # noqa: F401
 import app.db.social_publication_models  # noqa: F401
 

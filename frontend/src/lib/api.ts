@@ -10593,11 +10593,13 @@ export async function uploadMarketplaceImageFile(
   deliveryProfile?: "marketplace" | "spotlight" | "vault",
   originalFile?: File | null,
   paidVaultPreview?: { leaseId: number; productId: number } | null,
+  finishProfile?: "conservative" | "studio",
 ): Promise<any> {
   const fd = new FormData();
   fd.append("file", file);
   if (originalFile) fd.append("original_file", originalFile);
   if (deliveryProfile) fd.append("delivery_profile", deliveryProfile);
+  if (finishProfile) fd.append("finish_profile", finishProfile);
   if (paidVaultPreview) {
     fd.append("vault_preview_lease_id", String(paidVaultPreview.leaseId));
     fd.append("vault_product_id", String(paidVaultPreview.productId));

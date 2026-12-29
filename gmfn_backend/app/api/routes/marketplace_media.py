@@ -814,6 +814,7 @@ async def upload_marketplace_image(
     original_file: Optional[UploadFile] = File(default=None),
     clan_id: Optional[int] = Form(default=None),
     delivery_profile: str = Form(default="marketplace"),
+    finish_profile: str = Form(default="conservative"),
     vault_preview_lease_id: Optional[int] = Form(default=None, ge=1),
     vault_product_id: Optional[int] = Form(default=None, ge=1),
     current_user: User = Depends(get_current_user),
@@ -853,10 +854,15 @@ async def upload_marketplace_image(
     with capacity_guard:
         temporary_path = _image_upload_dir() / f".{_random_name('.processing')}"
         try:
-            normalized = normalize_marketplace_image(data, temporary_path)
             selected_delivery_profile = str(delivery_profile or "marketplace").strip().lower()
             if selected_delivery_profile not in {"marketplace", "spotlight", "vault"}:
                 raise MediaQualityError("image_delivery_profile_invalid", "Choose a supported GSN media delivery profile.")
+            selected_finish_profile = str(finish_profile or "conservative").strip().lower()
+            normalized = normalize_marketplace_image(
+                data,
+                temporary_path,
+                finish_profile=selected_finish_profile,
+            )
             if (
                 selected_delivery_profile == "spotlight"
                 and min(normalized.output_width, normalized.output_height) < 720
@@ -955,7 +961,8 @@ async def upload_marketplace_image(
         "delivery_profile": selected_delivery_profile,
         "finish": "gsn_clear",
         "preparation": normalized.as_dict(),
-        "boundary": "GSN applied a conservative non-generative finish; it did not invent detail or change product identity.",
+        "finish_profile": selected_finish_profile,
+        "boundary": "GSN applied a bounded non-generative finish; it did not invent detail or change product identity.",
     }
 
 

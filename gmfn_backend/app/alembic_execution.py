@@ -133,11 +133,11 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
     owner_role = _configured("GSN_TAXONOMY_OWNER_ROLE", "gsn_taxonomy_owner")
     expected_current = _configured(
         "GSN_MIGRATION_EXPECTED_CURRENT_REVISION",
-        "20261228_spotlight_moderation",
+        "20261228_public_product_video_lineage",
     )
     expected_head = _configured(
         "GSN_MIGRATION_EXPECTED_HEAD",
-        "20261228_public_product_video_lineage",
+        "20261229_merchant_checkout",
     )
 
     identity = connection.execute(
@@ -216,6 +216,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
         "20261227_public_discovery_retry_protection",
         "20261228_spotlight_moderation",
         "20261228_public_product_video_lineage",
+        "20261229_merchant_checkout",
     }:
         application_role = _configured_application_role()
         if application_role == expected_role:

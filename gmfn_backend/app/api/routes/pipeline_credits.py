@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
@@ -20,6 +21,13 @@ from app.services.pipeline_credit_acquisition_service import (
     list_customer_acquisitions,
     record_acquisition_refund,
 )
+from app.services.pipeline_credit_uk_policy import uk_pipeline_credit_catalogue
+from app.services.pipeline_credit_stripe_service import (
+    StripePipelineCreditAdapter,
+    ensure_pipeline_credit_stripe_session,
+    process_pipeline_credit_stripe_event,
+)
+from app.services.stripe_member_credit_service import construct_verified_stripe_event
 from app.services.spotlight_capacity_measurement_service import (
     SpotlightCapacityMeasurementError,
     spotlight_capacity_measurement_report,
@@ -226,6 +234,7 @@ class PipelineCreditCustomerAcquisitionIn(BaseModel):
     pack_version_id: int = Field(..., ge=1)
     country_code: str = Field(..., min_length=2, max_length=40)
     idempotency_key: str = Field(..., min_length=8, max_length=160)
+    payment_method: str = Field(default="bank_transfer", min_length=4, max_length=24)
 
     @field_validator("country_code", "idempotency_key", mode="before")
     @classmethod
@@ -756,6 +765,7 @@ def pipeline_credit_create_customer_acquisition(
             funding_classification="customer_paid",
             idempotency_key=payload.idempotency_key,
             country_code=payload.country_code,
+            payment_method=payload.payment_method,
         )
     except PipelineCreditAcquisitionError as exc:
         db.rollback()
@@ -767,10 +777,12 @@ def pipeline_credit_create_customer_acquisition(
                 "settlement_not_configured",
                 "pack_market_mismatch",
                 "pack_currency_market_mismatch",
+                "stripe_minimum_amount",
+                "invalid_payment_method",
             } else 422,
             detail={"code": exc.code, "message": str(exc)},
         ) from exc
-    return {
+    response = {
         "ok": True,
         "instruction_type": "pipeline_credit_customer_acquisition",
         "acquisition": acquisition_order_out(db, row),
@@ -778,6 +790,55 @@ def pipeline_credit_create_customer_acquisition(
         "boundary": PIPELINE_CREDIT_BOUNDARY,
         "applies_after": "automatic bank reconciliation confirms the exact payment reference and amount",
     }
+    if str(payload.payment_method).strip().lower() == "stripe":
+        try:
+            attempt = ensure_pipeline_credit_stripe_session(
+                db,
+                order=row,
+                idempotency_key=payload.idempotency_key,
+                adapter=StripePipelineCreditAdapter.from_environment(),
+            )
+        except (PipelineCreditAcquisitionError, PaymentOperationsSuspended) as exc:
+            db.rollback()
+            code = str(getattr(exc, "code", type(exc).__name__))
+            raise HTTPException(status_code=503 if code.endswith("disabled") or code.endswith("required") or code == "payment_operations_suspended" else 409, detail={"code": code, "message": str(exc)}) from exc
+        response["instruction_type"] = "pipeline_credit_customer_stripe_checkout"
+        response["payment_method"] = "stripe"
+        response["payment_attempt"] = {
+            "id": int(attempt.id),
+            "status": attempt.status,
+            "provider_session_id": attempt.provider_session_id,
+            "checkout_url": (json.loads(attempt.meta_json or "{}").get("checkout_url") if attempt.meta_json else None),
+        }
+        response["applies_after"] = "signed Stripe webhook verifies the exact paid session and then allocates Pipeline Credits once"
+    return response
+
+
+@router.post("/acquisitions/customer/stripe/webhook")
+async def pipeline_credit_customer_stripe_webhook(
+    request: Request,
+    stripe_signature: str = Header(default="", alias="Stripe-Signature"),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    try:
+        event = construct_verified_stripe_event(await request.body(), stripe_signature)
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail="Invalid Stripe webhook signature") from exc
+    try:
+        return {"ok": True, **process_pipeline_credit_stripe_event(db, event=event)}
+    except (PipelineCreditAcquisitionError, PaymentOperationsSuspended) as exc:
+        db.rollback()
+        code = str(getattr(exc, "code", type(exc).__name__))
+        raise HTTPException(status_code=409, detail={"code": code, "message": str(exc)}) from exc
+
+
+@router.get("/acquisitions/customer/catalogue")
+def pipeline_credit_customer_uk_catalogue(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    _ = current_user
+    return uk_pipeline_credit_catalogue(db)
 
 
 @router.get("/acquisitions/customer")

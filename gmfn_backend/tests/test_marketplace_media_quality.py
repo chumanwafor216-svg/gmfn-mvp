@@ -104,6 +104,30 @@ def test_image_finish_preserves_transparency_with_webp(tmp_path: Path):
         assert prepared.getchannel("A").getextrema() == (180, 180)
 
 
+def test_studio_image_finish_is_bounded_and_preserves_source_geometry(tmp_path: Path):
+    source = _image_bytes(size=(900, 1600))
+    output = tmp_path / "studio.jpg"
+
+    result = normalize_marketplace_image(source, output, finish_profile="studio")
+
+    assert output.is_file()
+    assert result.output_format == "JPEG"
+    assert result.output_width == 900
+    assert result.output_height == 1600
+    assert result.size_bytes <= MAX_NORMALIZED_IMAGE_BYTES
+
+
+def test_image_finish_rejects_unknown_profile(tmp_path: Path):
+    with pytest.raises(MediaQualityError) as exc_info:
+        normalize_marketplace_image(
+            _image_bytes(size=(900, 1600)),
+            tmp_path / "invalid.jpg",
+            finish_profile="invented",
+        )
+
+    assert exc_info.value.code == "image_finish_profile_invalid"
+
+
 def test_gsn_finish_overlay_has_standard_navy_and_gold_frame(tmp_path: Path):
     overlay_path = tmp_path / "gsn-reel-frame.png"
 
