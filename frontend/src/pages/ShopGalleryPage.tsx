@@ -6695,6 +6695,12 @@ export default function ShopGalleryPage() {
   const shopVerificationQrTarget = verificationPrimaryScanPath
     ? publicFrontendUrl(verificationPrimaryScanPath)
     : "";
+  const shopCommunityMarketplacePath = verificationCommunityId
+    ? routeWithCommunity(
+        `${APP_ROUTES.MARKETPLACE}#marketplace-members-shops`,
+        verificationCommunityId
+      )
+    : "";
   const shopVerificationStatusText = shopVerificationQrKind === "community"
     ? "Community record ready"
     : shopVerificationQrKind === "shop"
@@ -8743,6 +8749,62 @@ export default function ShopGalleryPage() {
               }));
             }}
           />
+          {shopCommunityText ? (
+            shopCommunityMarketplacePath ? (
+              <StableCtaLink
+                to={shopCommunityMarketplacePath}
+                data-public-shop-community-context="true"
+                aria-label={`Open ${shopCommunityText} community marketplace`}
+                debugId="shop-gallery.community-context"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 10,
+                  width: "100%",
+                  minHeight: isCompact ? 38 : 44,
+                  padding: isCompact ? "7px 10px" : "8px 14px",
+                  border: 0,
+                  borderBottom: "1px solid rgba(255,255,255,0.18)",
+                  borderRadius: 0,
+                  color: "rgba(255,255,255,0.88)",
+                  background: "transparent",
+                  boxShadow: "none",
+                  fontSize: isCompact ? 12 : 14,
+                  fontWeight: 700,
+                  lineHeight: 1.25,
+                  textAlign: "left",
+                  textDecoration: "none",
+                }}
+              >
+                <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                  Community: {shopCommunityText}
+                </span>
+                <span aria-hidden="true" style={{ flex: "0 0 auto", fontSize: 22, lineHeight: 1 }}>
+                  ›
+                </span>
+              </StableCtaLink>
+            ) : (
+              <div
+                data-public-shop-community-context="true"
+                aria-label={`Community: ${shopCommunityText}`}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  width: "100%",
+                  minHeight: isCompact ? 38 : 44,
+                  padding: isCompact ? "7px 10px" : "8px 14px",
+                  borderBottom: "1px solid rgba(255,255,255,0.18)",
+                  color: "rgba(255,255,255,0.88)",
+                  fontSize: isCompact ? 12 : 14,
+                  fontWeight: 700,
+                  lineHeight: 1.25,
+                }}
+              >
+                Community: {shopCommunityText}
+              </div>
+            )
+          ) : null}
           <div
             style={{
               position: "relative",

@@ -11909,4 +11909,10 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 
 - The universal signboard now resolves the visible centre title as business name first, personal name second, then the legacy shop-name fallback. The title remains bold, sharp and 3D-styled; the GSN globe, neon shopping bag and universal storefront artwork remain unchanged.
 - Explicit business and personal identity props are passed through Public Shop, My Shop owner preview, Subscription Spotlight, Vault control and private Vault access. The private access API view now accepts `business_name` without breaking older payloads.
-- Focused universal audit and frontend build pass. This correction has not been committed, pushed or deployed; physical-device acceptance remains outstanding.
+- Focused universal audit and frontend build pass. The identity correction is committed locally but has not been pushed or deployed; physical-device acceptance remains outstanding.
+
+## 2026-12-29 - Public shop community context hierarchy (candidate-only)
+
+- The public Shop page now places one quiet `Community: [name]` row directly below the storefront billboard and above Products & Services. When the existing community id is present, the row links to the existing community-scoped Marketplace route; if the id is absent it remains truthful non-clickable text rather than guessing a destination.
+- The label remains neutral because the current public-shop payload does not prove whether the viewer opened the shop through that community or holds confirmed membership. No `Member of` or endorsement claim is fabricated, and no second neon/card engine was added.
+- Focused source audit, build and preflight remain required after this candidate-only correction. No push, deployment, payment, tariff, commercial activation or production change occurred.

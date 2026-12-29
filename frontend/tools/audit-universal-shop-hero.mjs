@@ -136,6 +136,16 @@ forbidText("gallery", 'repeating-linear-gradient(135deg, transparent 0 34px', "T
 requireText("gallery", "selectShopHeroSource({", "Public Shop must use the deterministic selector.");
 requireText("gallery", "image_url_available === false", "Public Shop must respect backend media availability.");
 requireText("gallery", "<PublicShopPhotoHero", "Public Shop must render the full-width photo-led hero component.");
+requireText(
+  "gallery",
+  'data-public-shop-community-context="true"',
+  "Public Shop must place the community context below the storefront rather than inside the billboard title."
+);
+requireText(
+  "gallery",
+  "shopCommunityMarketplacePath",
+  "Public Shop community context must reuse the existing community-scoped marketplace route."
+);
 forbidText("gallery", "src?.profile_image_url", "Public Shop must not silently inherit profile portraits.");
 
 requireText("assets", "Use my GSN portrait (optional)", "Shop Picture must expose portrait reuse only as an optional disclosure.");
