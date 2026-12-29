@@ -1,0 +1,402 @@
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import secrets
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, Optional
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from webauthn import (
+    generate_authentication_options,
+    generate_registration_options,
+    options_to_json,
+    verify_authentication_response,
+    verify_registration_response,
+)
+from webauthn.helpers.structs import (
+    AuthenticatorSelectionCriteria,
+    PublicKeyCredentialDescriptor,
+    ResidentKeyRequirement,
+    UserVerificationRequirement,
+)
+
+from app.core.auth import get_current_user, is_user_activation_pending
+from app.core.security import create_access_token
+from app.db.database import get_db
+from app.db.identity_models import IdentityRecoveryProfile
+from app.db.models import User
+from app.db.passkey_models import WebAuthnChallenge, WebAuthnCredential
+from app.services.identity_service import get_identity_risk_summary
+
+
+router = APIRouter(prefix="/auth/passkeys", tags=["auth-passkeys"])
+
+CHALLENGE_TTL = timedelta(minutes=2)
+RECENT_REVERIFICATION_WINDOW = timedelta(hours=24)
+RATE_WINDOW = timedelta(minutes=5)
+RATE_LIMIT = 10
+
+
+class PasskeyRegistrationFinishIn(BaseModel):
+    credential: Dict[str, Any]
+    label: Optional[str] = Field(default=None, max_length=80)
+
+
+class PasskeyAuthenticationFinishIn(BaseModel):
+    credential: Dict[str, Any]
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _as_utc(value: Optional[datetime]) -> Optional[datetime]:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def _b64url_encode(value: bytes) -> str:
+    return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(value: str) -> bytes:
+    raw = str(value or "").strip()
+    if not raw:
+        raise ValueError("missing base64url value")
+    return base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
+
+
+def _public_config() -> tuple[str, str]:
+    rp_id = str(os.getenv("GSN_WEBAUTHN_RP_ID", "") or "").strip().lower()
+    origin = str(os.getenv("GSN_WEBAUTHN_ORIGIN", "") or "").strip().rstrip("/")
+    parsed = urlsplit(origin)
+    dev_mode = str(os.getenv("GMFN_DEV_MODE", "") or "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    if not rp_id or not origin or not parsed.scheme or not parsed.hostname:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "passkey_not_configured", "message": "Passkeys are not configured for this GSN environment."},
+        )
+    if parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "passkey_not_configured", "message": "Passkey origin must be an explicit site origin."},
+        )
+    if parsed.scheme != "https" and not (dev_mode and parsed.hostname in {"localhost", "127.0.0.1"}):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "passkey_not_configured", "message": "Passkeys require an HTTPS origin outside local development."},
+        )
+    return rp_id, origin
+
+
+def _requester_hash(request: Request) -> str:
+    secret = (
+        str(os.getenv("GSN_WEBAUTHN_RATE_SECRET", "") or "").strip()
+        or str(os.getenv("GMFN_SECRET_KEY", "") or "").strip()
+        or str(os.getenv("SECRET_KEY", "") or "").strip()
+    )
+    if not secret:
+        raise HTTPException(status_code=503, detail="Passkeys are not configured for this environment.")
+    host = str(request.client.host if request.client else "unknown")
+    agent = str(request.headers.get("user-agent", "") or "")[:240]
+    return hmac.new(secret.encode("utf-8"), f"{host}|{agent}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _enforce_rate_limit(db: Session, request: Request) -> str:
+    requester_hash = _requester_hash(request)
+    cutoff = _now() - RATE_WINDOW
+    recent = (
+        db.query(WebAuthnChallenge.id)
+        .filter(WebAuthnChallenge.requester_hash == requester_hash)
+        .filter(WebAuthnChallenge.created_at >= cutoff)
+        .count()
+    )
+    if recent >= RATE_LIMIT:
+        raise HTTPException(status_code=429, detail="Passkey sign-in is temporarily rate limited. Try again shortly.")
+    return requester_hash
+
+
+def _require_recent_reverification(db: Session, user: User) -> None:
+    if is_user_activation_pending(user):
+        raise HTTPException(status_code=403, detail={"code": "account_activation_pending", "message": "Activate this GSN account before adding a passkey."})
+    profile = (
+        db.query(IdentityRecoveryProfile)
+        .filter(IdentityRecoveryProfile.user_id == int(user.id))
+        .first()
+    )
+    verified_at = profile.last_verified_at if profile else None
+    verified_at = _as_utc(verified_at)
+    if not verified_at or verified_at < _now() - RECENT_REVERIFICATION_WINDOW:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "passkey_reverification_required",
+                "message": "Verify your private recovery challenge before adding a passkey.",
+                "next_action": "verify_private_recovery",
+            },
+        )
+    if _as_utc(profile.locked_until) and _as_utc(profile.locked_until) > _now():
+        raise HTTPException(status_code=423, detail={"code": "passkey_reverification_locked", "message": "Passkey changes are paused while recovery protection is locked."})
+    continuity = (get_identity_risk_summary(db, user_id=int(user.id)) or {}).get("continuity") or {}
+    if continuity.get("status") in {"protected_lock", "reverify_required"}:
+        raise HTTPException(status_code=423, detail={"code": "passkey_identity_continuity_blocked", "message": "Passkey changes are paused until identity continuity is restored."})
+
+
+def _create_challenge(db: Session, *, user_id: Optional[int], operation: str, requester_hash: str) -> tuple[bytes, WebAuthnChallenge]:
+    challenge = secrets.token_bytes(32)
+    now = _now()
+    row = WebAuthnChallenge(
+        user_id=user_id,
+        operation=operation,
+        challenge_hash=hashlib.sha256(challenge).hexdigest(),
+        requester_hash=requester_hash,
+        expires_at=now + CHALLENGE_TTL,
+        created_at=now,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return challenge, row
+
+
+def _consume_challenge(db: Session, *, challenge: bytes, operation: str) -> WebAuthnChallenge:
+    now = _now()
+    challenge_hash = hashlib.sha256(challenge).hexdigest()
+    row = (
+        db.query(WebAuthnChallenge)
+        .filter(WebAuthnChallenge.challenge_hash == challenge_hash)
+        .filter(WebAuthnChallenge.operation == operation)
+        .with_for_update()
+        .first()
+    )
+    expires_at = _as_utc(row.expires_at) if row else None
+    if not row or row.used_at or not expires_at or expires_at < now:
+        raise HTTPException(status_code=401, detail="Passkey request is invalid or has expired.")
+    changed = (
+        db.execute(
+            update(WebAuthnChallenge)
+            .where(WebAuthnChallenge.id == row.id)
+            .where(WebAuthnChallenge.used_at.is_(None))
+            .values(used_at=now)
+        ).rowcount
+        or 0
+    )
+    if changed != 1:
+        db.rollback()
+        raise HTTPException(status_code=401, detail="Passkey request is invalid or has already been used.")
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+def _credential_id_from_payload(payload: Dict[str, Any]) -> bytes:
+    return _b64url_decode(str(payload.get("rawId") or payload.get("id") or ""))
+
+
+def _challenge_from_payload(payload: Dict[str, Any]) -> bytes:
+    response = payload.get("response") if isinstance(payload.get("response"), dict) else {}
+    encoded_client_data = str(response.get("clientDataJSON") or payload.get("clientDataJSON") or "")
+    client_data = json.loads(_b64url_decode(encoded_client_data).decode("utf-8"))
+    return _b64url_decode(str(client_data.get("challenge") or ""))
+
+
+def _credential_view(row: WebAuthnCredential) -> Dict[str, Any]:
+    return {
+        "id": int(row.id),
+        "label": row.label or "Passkey",
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "last_used_at": row.last_used_at.isoformat() if row.last_used_at else None,
+    }
+
+
+@router.get("")
+def list_passkeys(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    rows = (
+        db.query(WebAuthnCredential)
+        .filter(WebAuthnCredential.user_id == int(current_user.id))
+        .filter(WebAuthnCredential.revoked_at.is_(None))
+        .order_by(WebAuthnCredential.created_at.desc())
+        .all()
+    )
+    return {"ok": True, "passkeys": [_credential_view(row) for row in rows]}
+
+
+@router.post("/registration/options")
+def registration_options(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    rp_id, _ = _public_config()
+    _require_recent_reverification(db, current_user)
+    requester_hash = _enforce_rate_limit(db, request)
+    active = (
+        db.query(WebAuthnCredential)
+        .filter(WebAuthnCredential.user_id == int(current_user.id))
+        .filter(WebAuthnCredential.revoked_at.is_(None))
+        .all()
+    )
+    challenge, _ = _create_challenge(db, user_id=int(current_user.id), operation="registration", requester_hash=requester_hash)
+    options = generate_registration_options(
+        rp_id=rp_id,
+        rp_name="Global Support Network",
+        user_id=hashlib.sha256(f"gsn-user:{int(current_user.id)}".encode()).digest(),
+        user_name=str(current_user.email),
+        user_display_name=str(getattr(current_user, "display_name", None) or current_user.email),
+        challenge=challenge,
+        authenticator_selection=AuthenticatorSelectionCriteria(
+            resident_key=ResidentKeyRequirement.REQUIRED,
+            require_resident_key=True,
+            user_verification=UserVerificationRequirement.REQUIRED,
+        ),
+        exclude_credentials=[PublicKeyCredentialDescriptor(id=row.credential_id) for row in active],
+    )
+    return json.loads(options_to_json(options))
+
+
+@router.post("/registration/verify")
+def registration_verify(
+    payload: PasskeyRegistrationFinishIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    rp_id, origin = _public_config()
+    _require_recent_reverification(db, current_user)
+    try:
+        challenge = _challenge_from_payload(payload.credential)
+        row = _consume_challenge(db, challenge=challenge, operation="registration")
+        if row.user_id != int(current_user.id):
+            raise HTTPException(status_code=401, detail="Passkey request is invalid.")
+        verified = verify_registration_response(
+            credential=payload.credential,
+            expected_challenge=challenge,
+            expected_rp_id=rp_id,
+            expected_origin=origin,
+            require_user_verification=True,
+        )
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=401, detail="Passkey could not be verified.")
+
+    credential = WebAuthnCredential(
+        user_id=int(current_user.id),
+        credential_id=verified.credential_id,
+        public_key=verified.credential_public_key,
+        sign_count=int(verified.sign_count),
+        label=(str(payload.label or "").strip() or "Passkey")[:80],
+        created_at=_now(),
+    )
+    db.add(credential)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="That passkey is already registered.")
+    db.refresh(credential)
+    return {"ok": True, "passkey": _credential_view(credential)}
+
+
+@router.delete("/{passkey_id}")
+def revoke_passkey(
+    passkey_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    _require_recent_reverification(db, current_user)
+    row = (
+        db.query(WebAuthnCredential)
+        .filter(WebAuthnCredential.id == int(passkey_id), WebAuthnCredential.user_id == int(current_user.id))
+        .filter(WebAuthnCredential.revoked_at.is_(None))
+        .first()
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Passkey not found.")
+    row.revoked_at = _now()
+    db.add(row)
+    db.commit()
+    return {"ok": True, "removed": True}
+
+
+@router.post("/authentication/options")
+def authentication_options(request: Request, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    rp_id, _ = _public_config()
+    requester_hash = _enforce_rate_limit(db, request)
+    challenge, _ = _create_challenge(db, user_id=None, operation="authentication", requester_hash=requester_hash)
+    options = generate_authentication_options(
+        rp_id=rp_id,
+        challenge=challenge,
+        user_verification=UserVerificationRequirement.REQUIRED,
+    )
+    return json.loads(options_to_json(options))
+
+
+@router.post("/authentication/verify")
+def authentication_verify(
+    payload: PasskeyAuthenticationFinishIn,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    rp_id, origin = _public_config()
+    try:
+        challenge = _challenge_from_payload(payload.credential)
+        challenge_row = _consume_challenge(db, challenge=challenge, operation="authentication")
+        credential_id = _credential_id_from_payload(payload.credential)
+        credential = (
+            db.query(WebAuthnCredential)
+            .filter(WebAuthnCredential.credential_id == credential_id)
+            .filter(WebAuthnCredential.revoked_at.is_(None))
+            .with_for_update()
+            .first()
+        )
+        if not credential:
+            raise HTTPException(status_code=401, detail="Passkey sign-in failed.")
+        verified = verify_authentication_response(
+            credential=payload.credential,
+            expected_challenge=challenge,
+            expected_rp_id=rp_id,
+            expected_origin=origin,
+            credential_public_key=credential.public_key,
+            credential_current_sign_count=int(credential.sign_count or 0),
+            require_user_verification=True,
+        )
+        new_count = int(verified.new_sign_count)
+        if new_count and new_count <= int(credential.sign_count or 0):
+            raise HTTPException(status_code=401, detail="Passkey sign-in failed.")
+        credential.sign_count = max(int(credential.sign_count or 0), new_count)
+        credential.last_used_at = _now()
+        db.add(credential)
+        db.commit()
+        user = db.query(User).filter(User.id == int(credential.user_id)).first()
+        if not user or is_user_activation_pending(user):
+            raise HTTPException(status_code=401, detail="Passkey sign-in failed.")
+    except HTTPException:
+        raise
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=401, detail="Passkey sign-in failed.")
+
+    return {
+        "access_token": create_access_token(data={"sub": user.email}),
+        "token_type": "bearer",
+        "gmfn_id": getattr(user, "gmfn_id", None),
+    }

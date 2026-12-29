@@ -152,7 +152,7 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
     ).group(1)
 
     assert current_revision == "20261228_public_product_video_lineage"
-    assert expected_head == "20261229_merchant_checkout"
+    assert expected_head == "20261230_functional_passkeys"
     assert workflow_current_revision == current_revision
     assert workflow_expected_head == expected_head
     assert "OWNER_MEDIATED_COMMERCE_REVISIONS" in env_contents
@@ -347,11 +347,12 @@ class _FakeRevision:
 class _FakeScriptDirectory:
     def get_heads(self):
         return (
-            os.getenv("GSN_MIGRATION_EXPECTED_HEAD", "20261229_merchant_checkout"),
+            os.getenv("GSN_MIGRATION_EXPECTED_HEAD", "20261230_functional_passkeys"),
         )
 
     def get_revision(self, revision):
         revisions = {
+            "20261230_functional_passkeys": "20261229_merchant_checkout",
             "20261229_merchant_checkout": "20261228_public_product_video_lineage",
             "20261228_public_product_video_lineage": "20261228_spotlight_moderation",
             "20261228_spotlight_moderation": "20261227_public_discovery_retry_protection",
@@ -380,7 +381,7 @@ def test_required_preflight_checks_identity_grants_and_pending_revision(monkeypa
 
     assert result["database"] == "gmfn"
     assert result["current_user"] == "gsn_migrator"
-    assert result["pending_revision"] == "20261229_merchant_checkout"
+    assert result["pending_revision"] == "20261230_functional_passkeys"
     assert connection.session_commands == [
         'SET ROLE "gsn_taxonomy_owner"',
         "RESET ROLE",

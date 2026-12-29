@@ -559,6 +559,80 @@ def drop_merchant_checkout_schema() -> None:
         engine.dispose()
 
 
+def prepare_passkey_schema() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(connection, owner_role, table_name="users")
+            connection.execute(
+                sa.text(
+                    """
+                    CREATE TABLE IF NOT EXISTS public.webauthn_credentials (
+                        id SERIAL PRIMARY KEY,
+                        user_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+                        credential_id BYTEA NOT NULL,
+                        public_key BYTEA NOT NULL,
+                        sign_count BIGINT NOT NULL DEFAULT 0,
+                        transports_json TEXT,
+                        label VARCHAR(80),
+                        created_at TIMESTAMPTZ NOT NULL,
+                        last_used_at TIMESTAMPTZ,
+                        revoked_at TIMESTAMPTZ,
+                        CONSTRAINT uq_webauthn_credentials_credential_id_v1 UNIQUE (credential_id)
+                    )
+                    """
+                )
+            )
+            connection.execute(
+                sa.text(
+                    """
+                    CREATE TABLE IF NOT EXISTS public.webauthn_challenges (
+                        id SERIAL PRIMARY KEY,
+                        user_id INTEGER REFERENCES public.users(id) ON DELETE CASCADE,
+                        operation VARCHAR(24) NOT NULL,
+                        challenge_hash VARCHAR(64) NOT NULL,
+                        requester_hash VARCHAR(64) NOT NULL,
+                        expires_at TIMESTAMPTZ NOT NULL,
+                        used_at TIMESTAMPTZ,
+                        created_at TIMESTAMPTZ NOT NULL,
+                        CONSTRAINT uq_webauthn_challenges_hash_v1 UNIQUE (challenge_hash)
+                    )
+                    """
+                )
+            )
+            for statement in (
+                "CREATE INDEX IF NOT EXISTS ix_webauthn_credentials_user_id ON public.webauthn_credentials (user_id)",
+                "CREATE INDEX IF NOT EXISTS ix_webauthn_credentials_user_active_v1 ON public.webauthn_credentials (user_id, revoked_at)",
+                "CREATE INDEX IF NOT EXISTS ix_webauthn_challenges_user_id ON public.webauthn_challenges (user_id)",
+                "CREATE INDEX IF NOT EXISTS ix_webauthn_challenges_requester_hash ON public.webauthn_challenges (requester_hash)",
+                "CREATE INDEX IF NOT EXISTS ix_webauthn_challenges_operation_created_v1 ON public.webauthn_challenges (operation, created_at)",
+            ):
+                connection.execute(sa.text(statement))
+            _grant_application_access(
+                connection,
+                "webauthn_credentials",
+                "webauthn_credentials_id_seq",
+            )
+            _grant_application_access(
+                connection,
+                "webauthn_challenges",
+                "webauthn_challenges_id_seq",
+            )
+    finally:
+        engine.dispose()
+
+
+def drop_passkey_schema() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(connection, owner_role, table_name="users")
+            connection.execute(sa.text("DROP TABLE IF EXISTS public.webauthn_challenges"))
+            connection.execute(sa.text("DROP TABLE IF EXISTS public.webauthn_credentials"))
+    finally:
+        engine.dispose()
+
+
 def drop_public_discovery_retry_protection() -> None:
     engine, owner_role = _owner_engine()
     try:

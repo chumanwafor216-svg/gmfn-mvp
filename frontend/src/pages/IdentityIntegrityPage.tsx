@@ -60,6 +60,7 @@ import { resolveProfileImageUrl } from "../lib/profileImage";
 import { getRealLifeTrustGuidance } from "../lib/realLifeTrustGuidance";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import GsnLandscapeIdentityCard from "../components/GsnLandscapeIdentityCard";
+import PasskeySecurityPanel from "../components/PasskeySecurityPanel";
 import gsnConnectedGlobeMark from "../assets/identity/gsn-connected-globe-mark.jpg";
 
 const LazyQRCodeSVG = React.lazy(async () => {
@@ -5092,6 +5093,8 @@ export default function IdentityIntegrityPage() {
           </form>
         ) : null}
       </section>
+
+      <PasskeySecurityPanel isCompact={isCompact} />
 
       <section data-identity-integrity-secondary-section="reasons" style={decongestedSectionCard(collapsed.reasons, isCompact)}>
         {sectionIconHeader(

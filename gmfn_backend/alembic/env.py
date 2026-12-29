@@ -15,6 +15,7 @@ from app.db import spotlight_commercial_models  # noqa: F401  (ensure Spotlight 
 from app.db import member_credit_models  # noqa: F401  (ensure inactive member-credit models are registered)
 from app.db import verification_models  # noqa: F401  (ensure verification models are registered)
 from app.db import social_publication_models  # noqa: F401  (ensure social publication models are registered)
+from app.db import passkey_models  # noqa: F401  (ensure WebAuthn models are registered)
 from app.alembic_execution import (
     alembic_config_url,
     database_url_from_environment,
@@ -55,6 +56,8 @@ from app.alembic_guest_owner import (
     drop_private_conversation_schema,
     prepare_merchant_checkout_schema,
     drop_merchant_checkout_schema,
+    prepare_passkey_schema,
+    drop_passkey_schema,
 )
 
 
@@ -100,6 +103,11 @@ OWNER_MEDIATED_VAULT_VIDEO_REVISIONS = frozenset(
 OWNER_MEDIATED_COMMERCE_REVISIONS = frozenset(
     {
         "20261229_merchant_checkout",
+    }
+)
+OWNER_MEDIATED_PASSKEY_REVISIONS = frozenset(
+    {
+        "20261230_functional_passkeys",
     }
 )
 
@@ -192,12 +200,15 @@ def _run_migration_preflight(
             drop_pool_disbursement_schema()
         if is_downgrade and downgrade_revisions & OWNER_MEDIATED_COMMERCE_REVISIONS:
             drop_merchant_checkout_schema()
+        if is_downgrade and downgrade_revisions & OWNER_MEDIATED_PASSKEY_REVISIONS:
+            drop_passkey_schema()
         elif not is_downgrade and expected_head in {
             "20261227_commerce_taxonomy_relationships",
             "20261227_public_discovery_retry_protection",
             "20261228_spotlight_moderation",
             "20261228_public_product_video_lineage",
             "20261229_merchant_checkout",
+            "20261230_functional_passkeys",
         }:
             prepare_pool_disbursement_schema(
                 migration_role=preflight["current_user"],
@@ -212,6 +223,7 @@ def _run_migration_preflight(
             "20261228_spotlight_moderation",
             "20261228_public_product_video_lineage",
             "20261229_merchant_checkout",
+            "20261230_functional_passkeys",
         }:
             if is_downgrade and "20261223_unified_private_conversations" in downgrade_revisions:
                 drop_private_conversation_schema()
@@ -230,6 +242,7 @@ def _run_migration_preflight(
             "20261228_spotlight_moderation",
             "20261228_public_product_video_lineage",
             "20261229_merchant_checkout",
+            "20261230_functional_passkeys",
         } and not is_downgrade:
             run_alembic_preparation(
                 connection,
@@ -280,6 +293,8 @@ def _run_migration_preflight(
             prepare_product_media_lineage()
         if pending_revisions & OWNER_MEDIATED_COMMERCE_REVISIONS:
             prepare_merchant_checkout_schema()
+        if pending_revisions & OWNER_MEDIATED_PASSKEY_REVISIONS:
+            prepare_passkey_schema()
         if "20261215_shop_vault_voice_introductions" in pending_revisions:
             prepare_vault_shop_voice_parent_kind()
         if "20261217_vault_logical_container" in pending_revisions:

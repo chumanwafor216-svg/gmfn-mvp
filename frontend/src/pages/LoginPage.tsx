@@ -16,6 +16,7 @@ import {
   getMe,
   getMeWithToken,
   loginAndStore,
+  loginWithPasskey,
   resetPasswordWithRecovery,
   startPasswordRecovery,
 } from "../lib/api";
@@ -581,6 +582,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [sessionNotice, setSessionNotice] = useState<string | null>(() =>
     activationComplete
@@ -787,6 +789,31 @@ export default function LoginPage() {
       }
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function onPasskeySignIn() {
+    setPasskeyBusy(true);
+    setErr(null);
+    setMsg(null);
+    try {
+      const result = await loginWithPasskey();
+      const token = safeStr(result?.access_token);
+      const me = token ? await getMeWithTokenRetry(token) : null;
+      if (!me?.id) throw new Error("Passkey sign-in could not open the GSN session.");
+      setMsg("Passkey sign-in successful. Opening your workspace...");
+      setTimeout(() => {
+        nav(publishRecoveryTarget() || redirectTarget, { replace: true });
+      }, 500);
+    } catch (e: any) {
+      const raw = String(e?.message || "Passkey sign-in could not be completed.");
+      setErr(
+        raw.toLowerCase().includes("cancel")
+          ? "Passkey sign-in was cancelled. Use your password or recovery instead."
+          : "Passkey sign-in could not be completed. Use your password or recovery instead."
+      );
+    } finally {
+      setPasskeyBusy(false);
     }
   }
 
@@ -1513,6 +1540,28 @@ export default function LoginPage() {
               >
                 Sign in to GSN
               </PrimaryButton>
+            </div>
+
+            <div style={{ marginTop: 10, display: "grid", gap: 7 }}>
+              <SecondaryButton
+                type="button"
+                onClick={onPasskeySignIn}
+                disabled={busy || passkeyBusy || recoveryBusy}
+                stableHeight={52}
+                fullWidth
+                debugId="login.passkey.sign-in"
+                style={{
+                  borderColor: "rgba(243,208,106,0.55)",
+                  color: "#FFF7D6",
+                  background: "rgba(243,208,106,0.10)",
+                  fontWeight: 900,
+                }}
+              >
+                {passkeyBusy ? "Waiting for your device..." : "Sign in with passkey"}
+              </SecondaryButton>
+              <div style={{ textAlign: "center", color: "rgba(235,243,252,0.72)", fontSize: 12 }}>
+                Use your device screen lock or security key. Password and recovery remain available.
+              </div>
             </div>
 
             <details style={quietDisclosureStyle()}>

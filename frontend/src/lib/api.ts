@@ -787,6 +787,119 @@ export async function loginAndStore(username: string, password: string) {
   return out;
 }
 
+function passkeyBufferToBase64Url(value: ArrayBuffer | ArrayBufferView): string {
+  const bytes = value instanceof ArrayBuffer
+    ? new Uint8Array(value)
+    : new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function passkeyBase64UrlToBuffer(value: string): ArrayBuffer {
+  const normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes.buffer;
+}
+
+function preparePasskeyCreationOptions(options: any): any {
+  return {
+    ...options,
+    challenge: passkeyBase64UrlToBuffer(options.challenge),
+    user: { ...options.user, id: passkeyBase64UrlToBuffer(options.user.id) },
+    excludeCredentials: Array.isArray(options.excludeCredentials)
+      ? options.excludeCredentials.map((item: any) => ({ ...item, id: passkeyBase64UrlToBuffer(item.id) }))
+      : undefined,
+  };
+}
+
+function preparePasskeyRequestOptions(options: any): any {
+  return {
+    ...options,
+    challenge: passkeyBase64UrlToBuffer(options.challenge),
+    allowCredentials: Array.isArray(options.allowCredentials)
+      ? options.allowCredentials.map((item: any) => ({ ...item, id: passkeyBase64UrlToBuffer(item.id) }))
+      : undefined,
+  };
+}
+
+function serializePasskeyCredential(credential: any): Record<string, any> {
+  const response = credential?.response || {};
+  const serialized: Record<string, any> = {
+    id: String(credential?.id || ""),
+    rawId: passkeyBufferToBase64Url(credential.rawId),
+    type: String(credential?.type || "public-key"),
+    response: {
+      clientDataJSON: passkeyBufferToBase64Url(response.clientDataJSON),
+    },
+  };
+  if (response.attestationObject) {
+    serialized.response.attestationObject = passkeyBufferToBase64Url(response.attestationObject);
+  }
+  if (response.authenticatorData) {
+    serialized.response.authenticatorData = passkeyBufferToBase64Url(response.authenticatorData);
+  }
+  if (response.signature) {
+    serialized.response.signature = passkeyBufferToBase64Url(response.signature);
+  }
+  if (response.userHandle) {
+    serialized.response.userHandle = passkeyBufferToBase64Url(response.userHandle);
+  }
+  if (credential?.authenticatorAttachment) {
+    serialized.authenticatorAttachment = credential.authenticatorAttachment;
+  }
+  return serialized;
+}
+
+function assertPasskeySupport(): void {
+  if (typeof window === "undefined" || !window.isSecureContext || !navigator.credentials || !(window as any).PublicKeyCredential) {
+    throw new Error("Passkeys need a supported browser on the secure GSN site. Use password or recovery sign-in here.");
+  }
+}
+
+export async function listPasskeys(): Promise<{ ok: boolean; passkeys: any[] }> {
+  return httpJson("/auth/passkeys", "GET");
+}
+
+export async function enrollPasskey(label?: string): Promise<any> {
+  assertPasskeySupport();
+  const options = await httpJson("/auth/passkeys/registration/options", "POST", {});
+  const credential = await navigator.credentials.create({
+    publicKey: preparePasskeyCreationOptions(options),
+  } as any);
+  if (!credential) throw new Error("Passkey setup was cancelled.");
+  return httpJson("/auth/passkeys/registration/verify", "POST", {
+    credential: serializePasskeyCredential(credential),
+    label: String(label || "").trim() || undefined,
+  });
+}
+
+export async function removePasskey(passkeyId: number): Promise<any> {
+  return httpJson(`/auth/passkeys/${encodeURIComponent(String(passkeyId))}`, "DELETE");
+}
+
+export async function loginWithPasskey(): Promise<any> {
+  assertPasskeySupport();
+  const options = await httpJson("/auth/passkeys/authentication/options", "POST", {});
+  const credential = await navigator.credentials.get({
+    publicKey: preparePasskeyRequestOptions(options),
+  } as any);
+  if (!credential) throw new Error("Passkey sign-in was cancelled.");
+  const out = await httpJson("/auth/passkeys/authentication/verify", "POST", {
+    credential: serializePasskeyCredential(credential),
+  });
+  if (out?.access_token) {
+    setAccessToken(out.access_token);
+    setStoredGmfnId(null);
+  }
+  rememberGmfnIdFrom(out);
+  rememberRoleFrom(out);
+  return out;
+}
+
 export async function startPasswordRecovery(payload: {
   gmfn_id: string;
   phone_e164: string;

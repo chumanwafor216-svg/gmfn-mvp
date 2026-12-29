@@ -4,6 +4,7 @@ from fastapi import APIRouter
 # Core
 # =========================
 from app.api.routes.auth import router as auth_router
+from app.api.routes.passkeys import router as passkeys_router
 from app.api.routes.entry import router as entry_router
 from app.api.routes.entry_verification import router as entry_verification_router
 from app.api.routes.clans import router as clans_router
@@ -146,6 +147,7 @@ api_router = APIRouter()
 
 # CORE
 api_router.include_router(auth_router)
+api_router.include_router(passkeys_router)
 api_router.include_router(entry_router)
 api_router.include_router(entry_verification_router)
 api_router.include_router(clans_router)

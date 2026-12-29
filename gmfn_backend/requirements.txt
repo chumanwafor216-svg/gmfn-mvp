@@ -14,4 +14,5 @@ imageio-ffmpeg==0.6.0
 pywebpush
 boto3
 stripe>=15.6.0,<16
+webauthn==3.1.0
 httpx>=0.28,<1
