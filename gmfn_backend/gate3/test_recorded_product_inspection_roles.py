@@ -14,7 +14,7 @@ from sqlalchemy.engine import URL, make_url
 DATABASE_PREFIX = "gsn_rpi_role_rehearsal_"
 EXPECTED_MIGRATION_HEAD = os.getenv(
     "GSN_MIGRATION_EXPECTED_HEAD",
-    "20261228_public_product_video_lineage",
+    "20261229_merchant_checkout",
 )
 MEDIA_LINEAGE_COLUMNS = {
     "original_image_url",
@@ -50,6 +50,16 @@ RPI_TABLES = {
 RPI_SEQUENCES = (
     "recorded_product_inspections_id_seq",
     "recorded_product_inspection_events_id_seq",
+)
+MERCHANT_CHECKOUT_TABLES = (
+    "merchant_stripe_accounts",
+    "protected_trade_payment_attempts",
+    "pipeline_credit_acquisition_payment_attempts",
+)
+MERCHANT_CHECKOUT_SEQUENCES = (
+    "merchant_stripe_accounts_id_seq",
+    "protected_trade_payment_attempts_id_seq",
+    "pipeline_credit_acquisition_payment_attempts_id_seq",
 )
 GUEST_TABLE_PRIVILEGES = {
     "marketplace_public_discovery_guest_messages": "SELECT,INSERT,UPDATE,DELETE",
@@ -409,6 +419,45 @@ def _assert_migration_contract(admin_url: URL) -> None:
             "marketplace_member_capabilities",
             "marketplace_member_recurring_needs",
         }
+        merchant_tables = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT table_name
+                FROM information_schema.tables
+                WHERE table_schema = 'public'
+                  AND table_name = ANY(%s)
+                """,
+                (list(MERCHANT_CHECKOUT_TABLES),),
+            )
+        }
+        assert merchant_tables == set(MERCHANT_CHECKOUT_TABLES)
+        constraints = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT c.conname
+                FROM pg_constraint c
+                JOIN pg_class t ON t.oid = c.conrelid
+                JOIN pg_namespace n ON n.oid = t.relnamespace
+                WHERE n.nspname = 'public'
+                  AND t.relname = ANY(%s)
+                """,
+                (list(MERCHANT_CHECKOUT_TABLES),),
+            )
+        }
+        assert {
+            "uq_merchant_stripe_accounts_merchant_v1",
+            "uq_merchant_stripe_accounts_connected_v1",
+            "uq_protected_trade_payment_attempt_idem_v1",
+            "uq_protected_trade_payment_attempt_session_v1",
+            "uq_protected_trade_payment_attempt_intent_v1",
+            "uq_protected_trade_payment_attempt_event_v1",
+            "uq_pipeline_credit_acq_payment_idem_v1",
+            "uq_pipeline_credit_acq_payment_session_v1",
+            "uq_pipeline_credit_acq_payment_intent_v1",
+            "uq_pipeline_credit_acq_payment_event_v1",
+        } <= constraints
         owners = {
             row[0]: row[1]
             for row in connection.execute(
@@ -430,6 +479,9 @@ def _assert_migration_contract(admin_url: URL) -> None:
                       'social_data_deletion_requests',
                       'marketplace_public_discovery_guest_messages',
                       'public_guest_web_push_subscriptions',
+                      'merchant_stripe_accounts',
+                      'protected_trade_payment_attempts',
+                      'pipeline_credit_acquisition_payment_attempts',
                       'pool_events'
                   )
                 """
@@ -442,6 +494,7 @@ def _assert_migration_contract(admin_url: URL) -> None:
             "recorded_product_inspection_events": "gsn_taxonomy_owner",
             **{table_name: "gsn_migrator" for table_name in SOCIAL_TABLES},
             **{table_name: "gmfn" for table_name in GUEST_TABLE_PRIVILEGES},
+            **{table_name: "gmfn" for table_name in MERCHANT_CHECKOUT_TABLES},
             "pool_events": "gmfn",
         }
         assert connection.execute(
@@ -486,6 +539,16 @@ def _assert_migration_contract(admin_url: URL) -> None:
                 "SELECT has_sequence_privilege('gmfn', %s, 'USAGE,SELECT')",
                 (f"public.{sequence_name}",),
             ).fetchone()[0]
+        for table_name in MERCHANT_CHECKOUT_TABLES:
+            assert connection.execute(
+                "SELECT has_table_privilege('gmfn', %s, %s)",
+                (f"public.{table_name}", "SELECT,INSERT,UPDATE,DELETE"),
+            ).fetchone()[0]
+        for sequence_name in MERCHANT_CHECKOUT_SEQUENCES:
+            assert connection.execute(
+                "SELECT has_sequence_privilege('gmfn', %s, 'USAGE,SELECT')",
+                (f"public.{sequence_name}",),
+            ).fetchone()[0]
 
 
 def _assert_role_boundaries(migrator_url: str, application_url: str) -> None:
@@ -524,6 +587,30 @@ def _assert_media_lineage_contract(application_url: URL) -> None:
         assert connection.execute(
             "SELECT has_table_privilege('gmfn', 'public.marketplace_products', 'SELECT,INSERT,UPDATE')"
         ).fetchone()[0]
+
+
+def _assert_merchant_checkout_runtime_contract(application_url: URL) -> None:
+    with psycopg.connect(_psycopg_dsn(application_url)) as connection:
+        for table_name in MERCHANT_CHECKOUT_TABLES:
+            assert connection.execute(
+                "SELECT has_table_privilege('gmfn', %s, %s)",
+                (f"public.{table_name}", "SELECT,INSERT,UPDATE,DELETE"),
+            ).fetchone()[0]
+        for sequence_name in MERCHANT_CHECKOUT_SEQUENCES:
+            assert connection.execute(
+                "SELECT has_sequence_privilege('gmfn', %s, 'USAGE,SELECT')",
+                (f"public.{sequence_name}",),
+            ).fetchone()[0]
+        merchant_id = connection.execute(
+            """
+            INSERT INTO public.merchant_stripe_accounts
+                (merchant_user_id, connected_account_id, created_at, updated_at)
+            VALUES (2, 'acct_role_rehearsal', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            RETURNING id
+            """
+        ).fetchone()[0]
+        assert merchant_id > 0
+        connection.rollback()
 
 
 def test_recorded_product_inspection_role_separation() -> None:
@@ -567,6 +654,7 @@ def test_recorded_product_inspection_role_separation() -> None:
     _assert_migration_contract(admin_url)
     _assert_role_boundaries(migrator_url, application_url)
     _assert_media_lineage_contract(application_url)
+    _assert_merchant_checkout_runtime_contract(application_url)
     inspection_id, event_id = _exercise_application_identity(application_url)
 
     repeated = _run_alembic(

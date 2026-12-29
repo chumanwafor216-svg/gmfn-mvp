@@ -78,6 +78,9 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
     workflow_contents = (
         repository_root / ".github" / "workflows" / "render-deploy.yml"
     ).read_text(encoding="utf-8")
+    env_contents = (
+        repository_root / "gmfn_backend" / "alembic" / "env.py"
+    ).read_text(encoding="utf-8")
     vault_contents = (
         repository_root
         / "gmfn_backend"
@@ -152,6 +155,9 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
     assert expected_head == "20261229_merchant_checkout"
     assert workflow_current_revision == current_revision
     assert workflow_expected_head == expected_head
+    assert "OWNER_MEDIATED_COMMERCE_REVISIONS" in env_contents
+    assert "prepare_merchant_checkout_schema()" in env_contents
+    assert "drop_merchant_checkout_schema()" in env_contents
     assert vault_parent == "20261215_product_media_gallery"
     assert appreciation_revision == "20261217_digital_appreciation"
     assert appreciation_parent == vault_revision

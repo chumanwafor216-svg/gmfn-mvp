@@ -391,6 +391,173 @@ def drop_spotlight_moderation_schema() -> None:
         engine.dispose()
 
 
+def prepare_merchant_checkout_schema() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(connection, owner_role, table_name="users")
+            connection.execute(
+                sa.text(
+                    """
+                    CREATE TABLE IF NOT EXISTS public.merchant_stripe_accounts (
+                        id SERIAL PRIMARY KEY,
+                        merchant_user_id INTEGER NOT NULL REFERENCES public.users(id)
+                            ON DELETE CASCADE,
+                        connected_account_id VARCHAR(64) NOT NULL,
+                        country VARCHAR(2),
+                        default_currency VARCHAR(8),
+                        stripe_mode VARCHAR(8) NOT NULL DEFAULT 'test',
+                        onboarding_status VARCHAR(24) NOT NULL DEFAULT 'pending',
+                        details_submitted BOOLEAN NOT NULL DEFAULT FALSE,
+                        charges_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+                        payouts_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+                        livemode BOOLEAN NOT NULL DEFAULT FALSE,
+                        last_synced_at TIMESTAMPTZ,
+                        created_at TIMESTAMPTZ NOT NULL,
+                        updated_at TIMESTAMPTZ NOT NULL,
+                        CONSTRAINT uq_merchant_stripe_accounts_merchant_v1
+                            UNIQUE (merchant_user_id),
+                        CONSTRAINT uq_merchant_stripe_accounts_connected_v1
+                            UNIQUE (connected_account_id)
+                    )
+                    """
+                )
+            )
+            connection.execute(
+                sa.text(
+                    """
+                    CREATE TABLE IF NOT EXISTS public.protected_trade_payment_attempts (
+                        id SERIAL PRIMARY KEY,
+                        trade_id INTEGER NOT NULL REFERENCES public.protected_trade_records(id)
+                            ON DELETE CASCADE,
+                        buyer_user_id INTEGER NOT NULL REFERENCES public.users(id)
+                            ON DELETE RESTRICT,
+                        seller_user_id INTEGER NOT NULL REFERENCES public.users(id)
+                            ON DELETE RESTRICT,
+                        merchant_stripe_account_id INTEGER REFERENCES
+                            public.merchant_stripe_accounts(id) ON DELETE RESTRICT,
+                        payment_method VARCHAR(24) NOT NULL,
+                        provider_key VARCHAR(48) NOT NULL DEFAULT 'stripe-connect',
+                        idempotency_key VARCHAR(160) NOT NULL,
+                        request_fingerprint VARCHAR(64) NOT NULL,
+                        amount_minor INTEGER NOT NULL,
+                        currency VARCHAR(8) NOT NULL,
+                        provider_session_id VARCHAR(128),
+                        provider_payment_intent_id VARCHAR(128),
+                        provider_event_id VARCHAR(128),
+                        status VARCHAR(32) NOT NULL DEFAULT 'created',
+                        failure_code VARCHAR(96),
+                        verified_at TIMESTAMPTZ,
+                        cancelled_at TIMESTAMPTZ,
+                        meta_json TEXT,
+                        created_at TIMESTAMPTZ NOT NULL,
+                        updated_at TIMESTAMPTZ NOT NULL,
+                        CONSTRAINT uq_protected_trade_payment_attempt_idem_v1
+                            UNIQUE (trade_id, idempotency_key),
+                        CONSTRAINT uq_protected_trade_payment_attempt_session_v1
+                            UNIQUE (provider_session_id),
+                        CONSTRAINT uq_protected_trade_payment_attempt_intent_v1
+                            UNIQUE (provider_payment_intent_id),
+                        CONSTRAINT uq_protected_trade_payment_attempt_event_v1
+                            UNIQUE (provider_event_id)
+                    )
+                    """
+                )
+            )
+            connection.execute(
+                sa.text(
+                    """
+                    CREATE TABLE IF NOT EXISTS
+                        public.pipeline_credit_acquisition_payment_attempts (
+                        id SERIAL PRIMARY KEY,
+                        acquisition_order_id INTEGER NOT NULL REFERENCES
+                            public.pipeline_credit_acquisition_orders(id)
+                            ON DELETE CASCADE,
+                        provider_key VARCHAR(48) NOT NULL,
+                        merchant_key VARCHAR(128) NOT NULL,
+                        idempotency_key VARCHAR(160) NOT NULL,
+                        request_fingerprint VARCHAR(64) NOT NULL,
+                        amount_minor INTEGER NOT NULL,
+                        currency VARCHAR(8) NOT NULL,
+                        provider_session_id VARCHAR(128),
+                        provider_payment_intent_id VARCHAR(128),
+                        provider_event_id VARCHAR(128),
+                        status VARCHAR(32) NOT NULL DEFAULT 'created',
+                        failure_code VARCHAR(96),
+                        verified_at TIMESTAMPTZ,
+                        cancelled_at TIMESTAMPTZ,
+                        meta_json TEXT,
+                        created_at TIMESTAMPTZ NOT NULL,
+                        updated_at TIMESTAMPTZ NOT NULL,
+                        CONSTRAINT uq_pipeline_credit_acq_payment_idem_v1
+                            UNIQUE (acquisition_order_id, idempotency_key),
+                        CONSTRAINT uq_pipeline_credit_acq_payment_session_v1
+                            UNIQUE (provider_session_id),
+                        CONSTRAINT uq_pipeline_credit_acq_payment_intent_v1
+                            UNIQUE (provider_payment_intent_id),
+                        CONSTRAINT uq_pipeline_credit_acq_payment_event_v1
+                            UNIQUE (provider_event_id)
+                    )
+                    """
+                )
+            )
+            for statement in (
+                "CREATE INDEX IF NOT EXISTS ix_merchant_stripe_accounts_ready_v1 "
+                "ON public.merchant_stripe_accounts "
+                "(onboarding_status, charges_enabled, payouts_enabled)",
+                "CREATE INDEX IF NOT EXISTS ix_merchant_stripe_accounts_merchant_user_id "
+                "ON public.merchant_stripe_accounts (merchant_user_id)",
+                "CREATE INDEX IF NOT EXISTS ix_merchant_stripe_accounts_connected_account_id "
+                "ON public.merchant_stripe_accounts (connected_account_id)",
+                "CREATE INDEX IF NOT EXISTS ix_protected_trade_payment_attempt_trade_id "
+                "ON public.protected_trade_payment_attempts (trade_id)",
+                "CREATE INDEX IF NOT EXISTS ix_protected_trade_payment_attempt_buyer_user_id "
+                "ON public.protected_trade_payment_attempts (buyer_user_id)",
+                "CREATE INDEX IF NOT EXISTS ix_protected_trade_payment_attempt_seller_user_id "
+                "ON public.protected_trade_payment_attempts (seller_user_id)",
+                "CREATE INDEX IF NOT EXISTS ix_protected_trade_payment_attempt_merchant_stripe_account_id "
+                "ON public.protected_trade_payment_attempts (merchant_stripe_account_id)",
+                "CREATE INDEX IF NOT EXISTS ix_protected_trade_payment_attempt_provider_status_v1 "
+                "ON public.protected_trade_payment_attempts (provider_key, status)",
+                "CREATE INDEX IF NOT EXISTS ix_pipeline_credit_acq_payment_order_v1 "
+                "ON public.pipeline_credit_acquisition_payment_attempts (acquisition_order_id)",
+                "CREATE INDEX IF NOT EXISTS ix_pipeline_credit_acq_payment_status_v1 "
+                "ON public.pipeline_credit_acquisition_payment_attempts (provider_key, status)",
+            ):
+                connection.execute(sa.text(statement))
+            for table_name, sequence_name in (
+                ("merchant_stripe_accounts", "merchant_stripe_accounts_id_seq"),
+                (
+                    "protected_trade_payment_attempts",
+                    "protected_trade_payment_attempts_id_seq",
+                ),
+                (
+                    "pipeline_credit_acquisition_payment_attempts",
+                    "pipeline_credit_acquisition_payment_attempts_id_seq",
+                ),
+            ):
+                _grant_application_access(connection, table_name, sequence_name)
+    finally:
+        engine.dispose()
+
+
+def drop_merchant_checkout_schema() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(connection, owner_role, table_name="users")
+            for table_name in (
+                "pipeline_credit_acquisition_payment_attempts",
+                "protected_trade_payment_attempts",
+                "merchant_stripe_accounts",
+            ):
+                connection.execute(
+                    sa.text(f"DROP TABLE IF EXISTS public.{table_name}")
+                )
+    finally:
+        engine.dispose()
+
+
 def drop_public_discovery_retry_protection() -> None:
     engine, owner_role = _owner_engine()
     try:

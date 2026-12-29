@@ -53,6 +53,8 @@ from app.alembic_guest_owner import (
     prepare_member_commerce_parent_references,
     prepare_private_conversation_schema,
     drop_private_conversation_schema,
+    prepare_merchant_checkout_schema,
+    drop_merchant_checkout_schema,
 )
 
 
@@ -93,6 +95,11 @@ OWNER_MEDIATED_VAULT_REVISIONS = frozenset(
 OWNER_MEDIATED_VAULT_VIDEO_REVISIONS = frozenset(
     {
         "20261222_vault_video_entitlements",
+    }
+)
+OWNER_MEDIATED_COMMERCE_REVISIONS = frozenset(
+    {
+        "20261229_merchant_checkout",
     }
 )
 
@@ -183,6 +190,8 @@ def _run_migration_preflight(
             "20261227_commerce_taxonomy_relationships",
         }:
             drop_pool_disbursement_schema()
+        if is_downgrade and downgrade_revisions & OWNER_MEDIATED_COMMERCE_REVISIONS:
+            drop_merchant_checkout_schema()
         elif not is_downgrade and expected_head in {
             "20261227_commerce_taxonomy_relationships",
             "20261227_public_discovery_retry_protection",
@@ -266,6 +275,8 @@ def _run_migration_preflight(
             drop_public_discovery_retry_protection()
         if pending_revisions & OWNER_MEDIATED_SHOP_REVISIONS:
             prepare_product_media_lineage()
+        if pending_revisions & OWNER_MEDIATED_COMMERCE_REVISIONS:
+            prepare_merchant_checkout_schema()
         if "20261215_shop_vault_voice_introductions" in pending_revisions:
             prepare_vault_shop_voice_parent_kind()
         if "20261217_vault_logical_container" in pending_revisions:

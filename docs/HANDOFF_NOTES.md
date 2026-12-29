@@ -12144,3 +12144,22 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   isolated review-branch commit. GitHub PostgreSQL migration/concurrency CI is
   the required next acceptance evidence; local synthetic tests are not a
   substitute for it.
+
+## 2026-12-29 - MP-01–05 owner-mediated migration repair
+
+- Exact-SHA CI for `2fc3bf4100d25e4e6001adf6b6520d423338f7fd` showed the
+  backend test job passing, PostgreSQL concurrency steps passing, and the
+  role-separated ASP-01 migration rehearsal failing. GitHub exposed only a
+  generic exit-code annotation because log download requires repository-admin
+  permission.
+- Root cause confirmed from the code path: guarded PostgreSQL migrations return
+  before ordinary Alembic DDL, but `20261229_merchant_checkout` had no
+  owner-mediated preparation hook in `alembic/env.py`.
+- Added the existing owner-mediated pattern for the three merchant-checkout
+  tables. It creates the exact foreign keys, unique constraints and indexes as
+  the migration, then grants only runtime DML and sequence access. It verifies
+  the existing owner connection and does not grant broad ownership or bypass
+  preflight.
+- The historical ASP-01 role rehearsal now checks table existence, ownership,
+  constraints, runtime privileges, a runtime insert smoke, downgrade and
+  re-upgrade. Stripe remains disabled.
