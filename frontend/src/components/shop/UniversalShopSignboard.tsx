@@ -54,6 +54,52 @@ export default function UniversalShopSignboard({
           objectPosition: "center",
         }}
       />
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          top: compact ? "7%" : "8%",
+          left: compact ? "22%" : "21%",
+          right: compact ? "18%" : "17%",
+          height: compact ? "27%" : "29%",
+          zIndex: 1,
+          background: "#041425",
+          pointerEvents: "none",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          top: compact ? "7%" : "8%",
+          left: compact ? "23%" : "22%",
+          right: compact ? "19%" : "18%",
+          height: compact ? "27%" : "29%",
+          zIndex: 2,
+          display: "grid",
+          placeItems: "center",
+          padding: compact ? "4px 6px" : "8px 12px",
+          boxSizing: "border-box",
+          textAlign: "center",
+          overflow: "hidden",
+          pointerEvents: "none",
+        }}
+      >
+        <strong
+          data-shop-signboard-name="true"
+          style={{
+            color: "#FFF4B4",
+            fontSize: compact ? "clamp(17px, 5.2vw, 28px)" : "clamp(24px, 3.8vw, 44px)",
+            lineHeight: 0.98,
+            fontWeight: 950,
+            letterSpacing: "-0.045em",
+            overflowWrap: "anywhere",
+            textShadow:
+              "0 0 4px rgba(255,255,255,0.7), 0 0 10px rgba(255,210,74,0.92), 0 2px 0 #8A4A08",
+          }}
+        >
+          {resolvedName}
+        </strong>
+      </div>
     </div>
   );
 }

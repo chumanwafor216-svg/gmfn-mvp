@@ -11898,3 +11898,9 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - The deployed dynamic identity plate was rejected because its translucent overlay exposed the baked Blessed Satch title behind another merchant name. The approved reference is now treated literally: one Blessed Satch artwork layer supplies the GSN globe, title and neon shopping bag, with no second merchant-name overlay.
 - Existing GSN ID, Connect, owner-menu and route permission controls remain in the surrounding Public Shop hero. Existing uploaded media records and selector compatibility remain stored, but the universal billboard does not display uploaded merchant artwork.
 - Updated `frontend/tools/audit-universal-shop-hero.mjs` so it verifies the single artwork layer instead of requiring a contradictory dynamic title/icon overlay. Focused validation is pending; this correction has not been committed, pushed or deployed.
+
+## 2026-12-29 - Merchant-bound universal billboard title (candidate-only)
+
+- Restored the canonical merchant name as the centre title while retaining the Blessed Satch artwork as the universal visual frame. The opaque title mask prevents the baked Blessed Satch wording from showing through for CBUK Energy, Arinze Nnamani, or any other merchant.
+- The title binds to the existing `shopName` supplied by the page; no merchant name is hardcoded. GSN globe, neon shopping bag, storefront, GSN ID and Connect remain unchanged.
+- Focused source audit and production build pass, and the existing isolated Chromium captures show the dynamic title for the CBUK and Arinze fixtures. The smoke harness accepted the additional ordinary-merchant case but emitted an empty metrics array, so no new screenshot claim is made from that invocation. All five production call sites now have source-level dynamic-name guards. This correction is ready for frontend-only deployment; no backend, payment, tariff or commercial change is included.

@@ -1597,11 +1597,11 @@ async function run() {
         if (
           !metrics.universalShopSignboardPresent ||
           metrics.universalShopSignboardArtwork !== "universal-template" ||
-          metrics.universalShopSignboardName !== null ||
+          metrics.universalShopSignboardName !== (item.shopName || shop.name) ||
           metrics.shopIdentityOverlayHeight !== null
         ) {
           throw new Error(
-            `${item.name} did not keep the single Blessed Satch universal billboard: ` +
+            `${item.name} did not keep the merchant-bound universal billboard: ` +
               JSON.stringify({
                 signboardPresent: metrics.universalShopSignboardPresent,
                 artwork: metrics.universalShopSignboardArtwork,
