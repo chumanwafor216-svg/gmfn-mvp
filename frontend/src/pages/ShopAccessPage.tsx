@@ -948,6 +948,8 @@ export default function ShopAccessPage() {
           <div style={{ marginTop: 12 }}>
             <UniversalShopSignboard
               shopName={firstTruthy(view?.shop_name, "Private vault shop")}
+              businessName={firstTruthy(view?.business_name, view?.shop_name)}
+              personalName={view?.owner_name}
               shopImageUrl={firstTruthy(view?.banner_url, view?.image_url)}
               compact
               context="vault"

@@ -122,6 +122,7 @@ type ShopRecord = {
   id: number;
   clan_id?: number | null;
   gmfn_id?: string | null;
+  business_name?: string | null;
   name?: string | null;
   description?: string | null;
   image_url?: string | null;
@@ -1258,7 +1259,9 @@ export default function VaultControlPage() {
     : "No link";
   const selectedBlockLinkedAt = firstTruthy(selectedBlockPrimaryLink?.created_at);
   const selectedBlockLinkExpiresAt = firstTruthy(selectedBlockPrimaryLink?.expires_at);
-  const shopName = firstTruthy(shop?.name, me?.display_name, me?.gmfn_id, "Your shop");
+  const businessName = firstTruthy(shop?.business_name, shop?.name, me?.business_name);
+  const personalName = firstTruthy(me?.display_name, me?.name);
+  const shopName = firstTruthy(businessName, personalName, me?.gmfn_id, "Your shop");
   function buildVaultInvitePackage(
     linkUrl: string,
     link: VaultLinkItem | null | undefined
@@ -2368,6 +2371,8 @@ export default function VaultControlPage() {
           <div aria-hidden="true" style={{ position: "relative", minHeight: isCompact ? 260 : 330 }}>
             <UniversalShopSignboard
               shopName={shopName}
+              businessName={businessName}
+              personalName={personalName}
               shopImageUrl={shop?.image_url}
               compact={isCompact}
               context="vault"

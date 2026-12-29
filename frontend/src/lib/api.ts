@@ -12589,6 +12589,7 @@ export type VaultShopAccessView = {
   vault_shop_id?: number | string;
   product_id?: number | string | null;
   block_id?: number | string | null;
+  business_name?: string | null;
   shop_name?: string | null;
   shop_description?: string | null;
   vault_welcome_message?: string | null;

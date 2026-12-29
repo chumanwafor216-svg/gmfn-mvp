@@ -11904,3 +11904,9 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Restored the canonical merchant name as the centre title while retaining the Blessed Satch artwork as the universal visual frame. The opaque title mask prevents the baked Blessed Satch wording from showing through for CBUK Energy, Arinze Nnamani, or any other merchant.
 - The title binds to the existing `shopName` supplied by the page; no merchant name is hardcoded. GSN globe, neon shopping bag, storefront, GSN ID and Connect remain unchanged.
 - Focused source audit and production build pass, and the existing isolated Chromium captures show the dynamic title for the CBUK and Arinze fixtures. The smoke harness accepted the additional ordinary-merchant case but emitted an empty metrics array, so no new screenshot claim is made from that invocation. All five production call sites now have source-level dynamic-name guards. This correction is ready for frontend-only deployment; no backend, payment, tariff or commercial change is included.
+
+## 2026-12-29 - Universal billboard business-first identity rule (candidate-only)
+
+- The universal signboard now resolves the visible centre title as business name first, personal name second, then the legacy shop-name fallback. The title remains bold, sharp and 3D-styled; the GSN globe, neon shopping bag and universal storefront artwork remain unchanged.
+- Explicit business and personal identity props are passed through Public Shop, My Shop owner preview, Subscription Spotlight, Vault control and private Vault access. The private access API view now accepts `business_name` without breaking older payloads.
+- Focused universal audit and frontend build pass. This correction has not been committed, pushed or deployed; physical-device acceptance remains outstanding.

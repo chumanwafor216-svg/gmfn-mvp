@@ -6,6 +6,8 @@ type PublicShopPhotoHeroProps = {
   source: ShopHeroSource;
   compact?: boolean;
   shopName: string;
+  businessName?: string | null;
+  personalName?: string | null;
   gmfnId?: string;
   communityName?: string;
   showIdentityMeta?: boolean;
@@ -18,6 +20,8 @@ export default function PublicShopPhotoHero({
   source,
   compact = false,
   shopName,
+  businessName,
+  personalName,
   gmfnId,
   communityName,
   showIdentityMeta = false,
@@ -60,6 +64,8 @@ export default function PublicShopPhotoHero({
       >
         <UniversalShopSignboard
           shopName={shopName}
+          businessName={businessName}
+          personalName={personalName}
           compact={compact}
           context="shop"
         />

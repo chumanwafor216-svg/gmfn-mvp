@@ -88,6 +88,9 @@ requireText("signboard", "GSN_UNIVERSAL_SIGNBOARD_ARTWORK", "The universal signb
 requireText("signboard", "src={GSN_UNIVERSAL_SIGNBOARD_ARTWORK}", "The universal signboard must render one approved artwork layer.");
 requireText("signboard", 'data-shop-signboard-name="true"', "The universal signboard must bind the visible title to the current merchant name.");
 requireText("signboard", 'background: "#041425"', "The dynamic title mask must be opaque so the baked template title cannot bleed through.");
+requireText("signboard", "businessName", "The universal signboard must accept an explicit business name.");
+requireText("signboard", "personalName", "The universal signboard must accept a personal-name fallback.");
+requireText("signboard", "resolveMerchantName", "The universal signboard must centralize business-first name resolution.");
 requireText("bright", 'data-bright-shopfront="true"', "The bright ordinary-shop storefront is missing.");
 requireText("bright", 'data-bright-shopfront-name="true"', "The ordinary-shop storefront must render the current merchant name in its signboard.");
 requireText("bright", "GSN_SHOPFRONT_DEFAULT_ARTWORK", "The ordinary-shop storefront must reuse the approved realistic entrance asset.");
@@ -159,26 +162,36 @@ requireText(
   "shopName={shopName}",
   "Public Shop must bind the signboard title to the current merchant name."
 );
+requireText("publicHero", "businessName={businessName}", "Public Shop must pass the business name explicitly.");
+requireText("publicHero", "personalName={personalName}", "Public Shop must pass the personal fallback explicitly.");
 requireText(
   "assets",
   'shopName={firstTruthy(shopName, shop?.name, "My Shop")}',
   "Owner preview must bind the signboard title to the current merchant name."
 );
+requireText("assets", "businessName={firstTruthy(shop?.business_name", "Owner preview must pass the business name explicitly.");
+requireText("assets", "personalName={firstTruthy(shop?.owner_display_name", "Owner preview must pass the personal fallback explicitly.");
 requireText(
   "spotlight",
   "shopName={shopName}",
   "Spotlight must bind the signboard title to the current merchant name."
 );
+requireText("spotlight", "businessName={businessName}", "Spotlight must pass the business name explicitly.");
+requireText("spotlight", "personalName={personalName}", "Spotlight must pass the personal fallback explicitly.");
 requireText(
   "vault",
   "shopName={shopName}",
   "Vault control must bind the signboard title to the current merchant name."
 );
+requireText("vault", "businessName={businessName}", "Vault control must pass the business name explicitly.");
+requireText("vault", "personalName={personalName}", "Vault control must pass the personal fallback explicitly.");
 requireText(
   "vaultAccess",
   'shopName={firstTruthy(view?.shop_name, "Private vault shop")}',
   "Private Vault access must bind the signboard title to the current merchant name."
 );
+requireText("vaultAccess", "businessName={firstTruthy(view?.business_name", "Private Vault access must pass the business name explicitly.");
+requireText("vaultAccess", "personalName={view?.owner_name}", "Private Vault access must pass the personal fallback explicitly.");
 
 if (findings.length) {
   console.error("Universal Shop Hero audit failed:\n");

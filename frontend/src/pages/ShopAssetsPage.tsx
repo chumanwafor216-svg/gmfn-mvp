@@ -96,6 +96,7 @@ type ShopRecord = {
   owner_gmfn_id?: string | null;
   owner_name?: string | null;
   owner_display_name?: string | null;
+  business_name?: string | null;
   name?: string | null;
   description?: string | null;
   whatsapp_number?: string | null;
@@ -3684,6 +3685,8 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
               >
                 <UniversalShopSignboard
                   shopName={firstTruthy(shopName, shop?.name, "My Shop")}
+                  businessName={firstTruthy(shop?.business_name, shop?.name, shopName, me?.business_name)}
+                  personalName={firstTruthy(shop?.owner_display_name, shop?.owner_name, me?.display_name, me?.name)}
                   shopImageUrl={shopPreviewUrl}
                   compact={isCompact}
                   context="owner-preview"

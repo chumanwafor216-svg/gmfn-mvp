@@ -3,6 +3,8 @@ import { GSN_UNIVERSAL_SIGNBOARD_ARTWORK } from "./BrightShopfrontHero";
 
 type UniversalShopSignboardProps = {
   shopName: string;
+  businessName?: string | null;
+  personalName?: string | null;
   shopImageUrl?: string | null;
   compact?: boolean;
   context?: "shop" | "spotlight" | "vault" | "owner-preview";
@@ -14,12 +16,22 @@ function clean(value: unknown, fallback: string): string {
   return resolved || fallback;
 }
 
+function resolveMerchantName(
+  businessName: unknown,
+  shopName: unknown,
+  personalName: unknown
+): string {
+  return clean(businessName, "") || clean(personalName, "") || clean(shopName, "") || "This shop";
+}
+
 export default function UniversalShopSignboard({
   shopName,
+  businessName,
+  personalName,
   compact = false,
   context = "shop",
 }: UniversalShopSignboardProps) {
-  const resolvedName = clean(shopName, "This shop");
+  const resolvedName = resolveMerchantName(businessName, shopName, personalName);
 
   return (
     <div
@@ -93,8 +105,9 @@ export default function UniversalShopSignboard({
             fontWeight: 950,
             letterSpacing: "-0.045em",
             overflowWrap: "anywhere",
+            WebkitTextStroke: "0.6px rgba(255,248,196,0.92)",
             textShadow:
-              "0 0 4px rgba(255,255,255,0.7), 0 0 10px rgba(255,210,74,0.92), 0 2px 0 #8A4A08",
+              "1px 1px 0 #FFF0A0, 2px 2px 0 #D89A25, 3px 3px 0 #7B3E0C, 0 0 10px rgba(255,210,74,0.72)",
           }}
         >
           {resolvedName}

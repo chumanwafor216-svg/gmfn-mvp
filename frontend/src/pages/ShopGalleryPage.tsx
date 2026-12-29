@@ -150,6 +150,7 @@ type ShopProfile = {
   clanId?: number;
   ownerUserId?: number;
   gmfnId: string;
+  businessName: string;
   shopName: string;
   ownerName: string;
   description: string;
@@ -1266,6 +1267,7 @@ function normalizeShop(
       positiveNumber(currentClan?.community_id) ||
       undefined,
     gmfnId: ownerGmfnId,
+    businessName: shopName,
     ownerName,
     shopName,
     description,
@@ -3776,6 +3778,7 @@ export default function ShopGalleryPage() {
       clanId: shop?.clanId,
       ownerUserId: shop?.ownerUserId,
       gmfnId: effectiveGmfnId,
+      businessName: effectiveShopName,
       shopName: effectiveShopName,
       ownerName: effectiveOwnerName,
       description: effectiveDescription,
@@ -8618,6 +8621,8 @@ export default function ShopGalleryPage() {
             source={shopHeroSource}
             compact={isCompact}
             shopName={shopNameText}
+            businessName={effectiveShop?.businessName}
+            personalName={effectiveShop?.ownerName}
             gmfnId={firstMeaningful(shopGmfnText, gmfnId)}
             showIdentityMeta={false}
             connectAction={

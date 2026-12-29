@@ -92,6 +92,7 @@ type ShopRecord = {
   id: number;
   clan_id?: number | null;
   gmfn_id?: string | null;
+  business_name?: string | null;
   name?: string | null;
   description?: string | null;
   image_url?: string | null;
@@ -757,7 +758,9 @@ export default function SubscriptionSpotlightPage() {
   const currentQuoteKey = quoteKey(selectedCredits);
   const quoteConfirmed = confirmedQuoteKey === currentQuoteKey;
   const agreementText = `${selectedCredits} spotlight credit${selectedCredits === 1 ? "" : "s"} = ${selectedLabel}`;
-  const shopName = firstTruthy(shop?.name, me?.display_name, me?.gmfn_id, "Your shop");
+  const businessName = firstTruthy(shop?.business_name, shop?.name, me?.business_name);
+  const personalName = firstTruthy(me?.display_name, me?.name);
+  const shopName = firstTruthy(businessName, personalName, me?.gmfn_id, "Your shop");
   const shopHeroImage = resolveAssetSrc(shop?.image_url);
   const shopClanId = Number(shop?.clan_id || selectedClanId || 0);
   const spotlightDomainFeatureMatch = useMemo(
@@ -1353,6 +1356,8 @@ export default function SubscriptionSpotlightPage() {
           >
             <UniversalShopSignboard
               shopName={shopName}
+              businessName={businessName}
+              personalName={personalName}
               shopImageUrl={shopHeroImage}
               compact={isCompact}
               context="spotlight"
