@@ -3,8 +3,6 @@ type BeforeInstallPromptChoice = {
   platform?: string;
 };
 
-import { GSN_LITE_SERVICE_WORKER_PATH, isGsnLiteHost } from "./gsnLite";
-
 export type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<BeforeInstallPromptChoice>;
@@ -385,9 +383,8 @@ export function registerGsnServiceWorker(): void {
   if (!("serviceWorker" in navigator)) return;
 
   window.addEventListener("load", () => {
-    const serviceWorkerPath = isGsnLiteHost() ? GSN_LITE_SERVICE_WORKER_PATH : "/sw.js";
     navigator.serviceWorker
-      .register(serviceWorkerPath, { updateViaCache: "none" })
+      .register("/sw.js", { updateViaCache: "none" })
       .then((registration) => {
         if (!isIosInstalledShortcut()) {
           nudgeWaitingServiceWorker(registration);

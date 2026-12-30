@@ -12508,3 +12508,10 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Verified candidate `b2273a1ddac028667a4839b8bb35a4ee9df93e42` is a fast-forward descendant of current `origin/main` `85ed83e1cda3e13c3725dabb42c64b268cd337dd`; no newer main work was overwritten.
 - Added `https://lite.globalsupportnetwork.org` to the existing production CORS fallback while preserving the branded app origin, legacy Render origins, and all payment/commercial flags.
 - Render service inspection confirms `gmfn-frontend` is the existing static site on `main` and `gmfn-api` is the existing backend on `main`. Custom-domain registration, DNS CNAME, and TLS issuance require the Render/DNS control plane and are not represented in the repository.
+
+## 2026-12-30 - Protocol 111 GSN Shops existing Shop Diary shortcut correction (review only)
+
+- Replaced the public Shop Diary's independent Lite install prompt with the shared `GsnInstallPrompt`. The visible action is `Save My GSN Shop`; it keeps the current merchant URL, query and section in place and gives truthful Android/iPhone browser shortcut guidance without pretending to install anything.
+- Removed the active Lite host, manifest, service-worker, shell and launch-target runtime from the frontend. Retired Lite paths return 404; Full GSN keeps its existing manifest and `sw.js`. TrustSlip's unrelated `/lite` verification routes were not changed.
+- Preserved ordinary Shop Diary sharing and merchant-specific public links. No new engine, origin, database, checkout, tariff, payment or commercial behavior was added.
+- Focused audit, two-browser-context Shop Diary shortcut smoke, server syntax, repository preflight and frontend production build pass. The browser proof is disposable Chromium evidence; physical Android/iPhone home-screen behavior remains pending release approval and device acceptance.

@@ -32,14 +32,6 @@ const publicApiOrigin = firstOrigin(
   ],
   "https://gmfn-api.onrender.com"
 );
-const GSN_LITE_HOSTNAME = "lite.globalsupportnetwork.org";
-const GSN_LITE_MANIFEST_PATH = "/lite-manifest.json";
-const GSN_LITE_INSTALL_COOKIE = "gsn_lite_install_target";
-const GSN_LITE_HTML_CACHE_HEADERS = {
-  "Cache-Control": "private, no-store, max-age=0",
-  "CDN-Cache-Control": "private, no-store, max-age=0",
-};
-
 const mimeTypes = new Map([
   [".css", "text/css; charset=utf-8"],
   [".gif", "image/gif"],
@@ -98,26 +90,7 @@ function frontendUrl(pathname, search = "", hash = "", origin = publicFrontendOr
 }
 
 function requestOriginFromHeaders(req) {
-  const host = String(req?.headers?.host || "").trim().toLowerCase().replace(/:\d+$/, "");
-  if (host === GSN_LITE_HOSTNAME) return `https://${GSN_LITE_HOSTNAME}`;
   return publicFrontendOrigin;
-}
-
-function cookieValue(req, name) {
-  const cookies = String(req?.headers?.cookie || "").split(";");
-  const prefix = `${name}=`;
-  const match = cookies.map((cookie) => cookie.trim()).find((cookie) => cookie.startsWith(prefix));
-  if (!match) return "";
-  try {
-    return decodeURIComponent(match.slice(prefix.length));
-  } catch {
-    return "";
-  }
-}
-
-function safeLiteTarget(value) {
-  const target = String(value || "").trim();
-  return /^\/shop\/[^/]+(?:[?#].*)?$/i.test(target) ? target : "";
 }
 
 function firstText(...values) {
@@ -314,44 +287,12 @@ async function indexHtmlWithMeta(meta) {
   return cleaned.replace("</head>", `    ${metaTags(meta)}\n  </head>`);
 }
 
-function liteManifestHref(url, req) {
-  const savedTarget = safeLiteTarget(cookieValue(req, GSN_LITE_INSTALL_COOKIE));
-  const currentTarget = safeLiteTarget(`${url.pathname}${url.search}`);
-  const target = savedTarget || currentTarget;
-  return target ? `${GSN_LITE_MANIFEST_PATH}?target=${encodeURIComponent(target)}` : GSN_LITE_MANIFEST_PATH;
-}
-
-function liteShellHtml(indexHtml, url, req) {
-  return indexHtml
-    .replace(/<link id="gsn-app-manifest" rel="manifest" href="[^"]*"\s*\/>/i, `<link id="gsn-app-manifest" rel="manifest" href="${liteManifestHref(url, req)}" />`)
-    .replace(/<link rel="icon" type="image\/svg\+xml" href="[^"]*"\s*\/>/i, '<link rel="icon" type="image/svg+xml" href="/gsn-lite-icon.svg" />')
-    .replace(/<link rel="apple-touch-icon"[^>]*\/>/i, '<link rel="apple-touch-icon" sizes="180x180" href="/gsn-lite-icon.svg" />')
-    .replace(/<meta name="theme-color" content="[^"]*"\s*\/>/i, '<meta name="theme-color" content="#1379CF" />')
-    .replace(/<meta name="apple-mobile-web-app-title" content="[^"]*"\s*\/>/i, '<meta name="apple-mobile-web-app-title" content="GSN Lite" />')
-    .replace(/<title>GSN<\/title>/i, '<title>GSN Lite</title>');
-}
-
-async function indexLiteHtmlWithMeta(meta, url, req) {
-  const indexHtml = await fs.readFile(indexPath, "utf8");
-  const shell = liteShellHtml(indexHtml, url, req);
-  const cleaned = shell
-    .replace(/<title>[\s\S]*?<\/title>/i, "")
-    .replace(/\s*<meta\s+name="description"[\s\S]*?>/gi, "")
-    .replace(/\s*<link\s+rel="canonical"[\s\S]*?>/gi, "")
-    .replace(/\s*<meta\s+(?:property|name)="(?:og|twitter):[\s\S]*?>/gi, "");
-  return cleaned.replace("</head>", `    ${metaTags(meta)}\n  </head>`);
-}
-
-async function serveShopHtml(res, gmfnId, searchParams, requestOrigin = publicFrontendOrigin, requestUrl = null, req = null) {
-  const isLiteHtml = requestUrl?.hostname?.toLowerCase() === GSN_LITE_HOSTNAME;
-  const frontendOrigin = new URL(requestOrigin).hostname.toLowerCase() === GSN_LITE_HOSTNAME
-    ? requestOrigin
-    : publicFrontendOrigin;
+async function serveShopHtml(res, gmfnId, searchParams) {
   let meta = fallbackShopMeta(
     gmfnId,
     searchParams.get("product_id") || "",
     searchParams.get("block") || "",
-    frontendOrigin
+    publicFrontendOrigin
   );
 
   try {
@@ -359,21 +300,19 @@ async function serveShopHtml(res, gmfnId, searchParams, requestOrigin = publicFr
       gmfnId,
       searchParams.get("product_id") || "",
       searchParams.get("block") || "",
-      frontendOrigin
+      publicFrontendOrigin
     );
   } catch {
     // Keep social previews shop-shaped even when the public API lookup times out.
   }
 
   try {
-    const html = requestUrl?.hostname?.toLowerCase() === GSN_LITE_HOSTNAME
-      ? await indexLiteHtmlWithMeta(meta, requestUrl, req)
-      : await indexHtmlWithMeta(meta);
+    const html = await indexHtmlWithMeta(meta);
     send(res, 200, html, "text/html; charset=utf-8", {
-      ...(isLiteHtml ? GSN_LITE_HTML_CACHE_HEADERS : { "Cache-Control": "public, max-age=300" }),
+      "Cache-Control": "public, max-age=300",
     });
   } catch {
-    createReadStream(indexPath).pipe(writeHead(res, 200, "text/html; charset=utf-8", isLiteHtml ? GSN_LITE_HTML_CACHE_HEADERS : {}));
+    createReadStream(indexPath).pipe(writeHead(res, 200, "text/html; charset=utf-8"));
   }
 }
 
@@ -467,26 +406,6 @@ async function serveShareCardProxy(res, gmfnId, searchParams) {
   }
 }
 
-function liteManifest(shopId = "") {
-  const startUrl = safeLiteTarget(shopId) || "/lite-start.html";
-  return {
-    name: "GSN Lite",
-    short_name: "GSN Lite",
-    description: "Your shops, always within reach.",
-    id: "https://lite.globalsupportnetwork.org/gsn-lite",
-    start_url: startUrl,
-    scope: "/",
-    display: "standalone",
-    display_override: ["standalone", "minimal-ui", "browser"],
-    background_color: "#F4FAFF",
-    theme_color: "#1379CF",
-    orientation: "portrait",
-    categories: ["shopping", "business"],
-    icons: [{ src: "/gsn-lite-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }],
-    prefer_related_applications: false,
-  };
-}
-
 function writeHead(res, status, contentType, extraHeaders = {}) {
   res.writeHead(status, {
     "Content-Type": contentType,
@@ -541,10 +460,7 @@ async function serveStaticOrFallback(res, urlPathname) {
             urlPathname === "/sw.js" ||
             urlPathname === "/manifest.json" ||
             urlPathname === "/manifest.webmanifest" ||
-            urlPathname === "/lite-manifest.json" ||
-            urlPathname === "/lite-manifest.webmanifest" ||
-            urlPathname === "/lite-sw.js" ||
-            urlPathname === "/lite-start.html"
+            urlPathname === "/manifest.webmanifest"
           ? "no-store, max-age=0"
           : "public, max-age=300";
       createReadStream(target).pipe(writeHead(res, 200, contentType, {
@@ -563,20 +479,14 @@ async function serveStaticOrFallback(res, urlPathname) {
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url || "/", requestOriginFromHeaders(req));
-    if (
-      (url.pathname === "/lite-manifest.json" || url.pathname === "/lite-manifest.webmanifest") &&
-      url.hostname.toLowerCase() !== GSN_LITE_HOSTNAME
-    ) {
-      send(res, 404, "GSN Lite manifest is only available on the Lite origin", "text/plain; charset=utf-8");
-      return;
-    }
-    if (url.pathname === "/lite-manifest.json" || url.pathname === "/lite-manifest.webmanifest") {
-      const savedTarget = safeLiteTarget(cookieValue(req, GSN_LITE_INSTALL_COOKIE));
-      const requestedTarget = safeLiteTarget(url.searchParams.get("target"));
-      send(res, 200, JSON.stringify(liteManifest(savedTarget || requestedTarget), null, 2), "application/manifest+json; charset=utf-8", {
-        "Cache-Control": "no-store, max-age=0",
-        "CDN-Cache-Control": "no-store",
-      });
+    if ([
+      "/gsn-lite-icon.svg",
+      "/lite-manifest.json",
+      "/lite-manifest.webmanifest",
+      "/lite-start.html",
+      "/lite-sw.js",
+    ].includes(url.pathname)) {
+      send(res, 404, "GSN Lite is not available", "text/plain; charset=utf-8");
       return;
     }
     if (welcomeShouldRedirectToCover(url)) {
@@ -606,7 +516,7 @@ createServer(async (req, res) => {
       return;
     }
     if (match) {
-      await serveShopHtml(res, decodeURIComponent(match[1]), url.searchParams, url.origin, url, req);
+      await serveShopHtml(res, decodeURIComponent(match[1]), url.searchParams);
       return;
     }
     const joinCardMatch = url.pathname.match(
@@ -623,14 +533,6 @@ createServer(async (req, res) => {
     const joinMatch = url.pathname.match(/^\/(?:start\/join|start\/invite|join|get-invite|join\/community)\/([^/]+)$/);
     if (joinMatch) {
       await serveJoinInviteHtml(res, url);
-      return;
-    }
-    const acceptsHtml = String(req.headers.accept || "").toLowerCase().includes("text/html");
-    if (url.hostname.toLowerCase() === GSN_LITE_HOSTNAME && req.method === "GET" && acceptsHtml && !url.pathname.startsWith("/assets/")) {
-      const html = await fs.readFile(indexPath, "utf8");
-      send(res, 200, liteShellHtml(html, url, req), "text/html; charset=utf-8", {
-        ...GSN_LITE_HTML_CACHE_HEADERS,
-      });
       return;
     }
     await serveStaticOrFallback(res, url.pathname);

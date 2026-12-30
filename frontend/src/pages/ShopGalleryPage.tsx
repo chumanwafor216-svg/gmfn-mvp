@@ -15,7 +15,7 @@ import ShopDiaryEnvironmentNav, {
   type ShopDiaryEnvironmentIndex,
 } from "../components/ShopDiaryEnvironmentNav";
 import ExistingWorkflowPlusLink from "../components/ExistingWorkflowPlusLink";
-import GsnLiteInstallPrompt from "../components/GsnLiteInstallPrompt";
+import GsnInstallPrompt from "../components/GsnInstallPrompt";
 import SpotlightMediaFrame, {
   type SpotlightMediaReadyDetails,
   type SpotlightPlaybackStateDetails,
@@ -8938,9 +8938,11 @@ export default function ShopGalleryPage() {
             }}
           />
           <div style={{ margin: isCompact ? "10px 0 0" : "14px 0 0" }}>
-            <GsnLiteInstallPrompt
-              gmfnId={firstMeaningful(shopGmfnText, gmfnId)}
-              shopName={shopNameText}
+            <GsnInstallPrompt
+              surface="public-shop"
+              title="Save My GSN Shop"
+              shortcutName={`My GSN Shop – ${shopNameText}`}
+              shortcutTarget={`${location.pathname}${location.search}${location.hash}`}
               compact={isCompact}
             />
           </div>

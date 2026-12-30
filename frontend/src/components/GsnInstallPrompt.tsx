@@ -19,6 +19,8 @@ type Props = {
   dismissible?: boolean;
   title?: string;
   collapsedLauncher?: boolean;
+  shortcutTarget?: string | null;
+  shortcutName?: string | null;
 };
 
 const GSN_SHORTCUT_SETUP_SESSION_KEY = "gsn.shortcut.setup.requested";
@@ -115,6 +117,8 @@ export default function GsnInstallPrompt({
   dismissible = false,
   title = "Keep GSN nearby",
   collapsedLauncher = false,
+  shortcutTarget = null,
+  shortcutName = null,
 }: Props) {
   const environment = useMemo(() => getPwaInstallEnvironment(), []);
   const [state, setState] = useState(installState);
@@ -131,6 +135,10 @@ export default function GsnInstallPrompt({
     surface === "cover" &&
     typeof window !== "undefined" &&
     window.location.pathname === "/cover";
+  const isShopShortcutSurface =
+    typeof shortcutTarget === "string" &&
+    /^\/shop\/[^/]+(?:[?#].*)?$/i.test(shortcutTarget);
+  const suggestedShortcutName = String(shortcutName || "GSN Shops").trim() || "GSN Shops";
 
   useEffect(() => subscribePwaInstall(() => setState(installState())), []);
 
@@ -185,6 +193,12 @@ export default function GsnInstallPrompt({
   if (state.installed || !visible) return null;
 
   function addToPhone() {
+    if (isShopShortcutSurface) {
+      setStatus(
+        `Open this page's browser menu and choose Create shortcut or Add to Home screen. Confirm “${suggestedShortcutName}” and this exact shop address.`,
+      );
+      return;
+    }
     setStatus(
       environment.inAppBrowser
         ? "This in-app browser cannot install GSN safely. Open the same page in your phone browser, then follow these steps."
@@ -193,6 +207,12 @@ export default function GsnInstallPrompt({
   }
 
   function openShortcutSetup() {
+    if (isShopShortcutSurface) {
+      setStatus(
+        `This guide stays on the current shop. Use the browser menu to save “${suggestedShortcutName}” with this exact link.`,
+      );
+      return;
+    }
     if (isIos) {
       if (!isCanonicalShortcutSurface) {
         requestCanonicalShortcutSetup();
@@ -300,6 +320,19 @@ export default function GsnInstallPrompt({
                   >
                     Open GSN anytime without searching for the link again.
                   </p>
+                  {isShopShortcutSurface ? (
+                    <p
+                      style={{
+                        margin: "7px 0 0",
+                        color: "#0B4F8A",
+                        fontSize: 13,
+                        lineHeight: 1.4,
+                        fontWeight: 850,
+                      }}
+                    >
+                      Suggested name: {suggestedShortcutName}
+                    </p>
+                  ) : null}
                 </div>
                 <SubtleButton
                   type="button"
@@ -335,7 +368,11 @@ export default function GsnInstallPrompt({
                   cursor: busy ? "wait" : "pointer",
                 }}
               >
-                {busy ? "Opening your browser…" : "Install and create shortcut"}
+                {busy
+                  ? "Opening your browser…"
+                  : isShopShortcutSurface
+                  ? "Show save steps"
+                  : "Install and create shortcut"}
               </PrimaryButton>
 
               {!isIos ? (

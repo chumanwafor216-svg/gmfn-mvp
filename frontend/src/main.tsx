@@ -14,7 +14,6 @@ import {
   configuredPublicFrontendOrigin,
   isSuspendedPublicFrontendHost,
 } from "./lib/publicLinks";
-import { restoreLiteInstallSection } from "./lib/gsnLite";
 import "./styles/tokens.css";
 import "./styles/public-shop.css";
 import "./index.css";
@@ -88,7 +87,6 @@ installMobileTapGuard();
 registerPwaInstallSupport();
 registerGsnServiceWorker();
 installGsnAppBadgeSync();
-restoreLiteInstallSection();
 
 if (!migrateSuspendedPublicHost()) {
   ReactDOM.createRoot(document.getElementById("root")!).render(
