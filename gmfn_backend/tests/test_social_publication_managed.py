@@ -1,4 +1,6 @@
 from datetime import datetime, timezone
+from decimal import Decimal
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -12,11 +14,11 @@ from app.api.routes.social_publication import (
     update_publication_schedule,
 )
 from app.db.database import SessionLocal
-from app.db.models import User
+from app.db.models import CommunityDomain, User
 from app.db.pipeline_credit_models import PipelineCreditAccount, PipelineCreditLedgerEntry
-from app.db.social_publication_models import SocialPublication, SocialPublicationAttempt, SocialPublicationConnection
+from app.db.social_publication_models import SocialPublication, SocialPublicationAttempt, SocialPublicationCommunityRoute, SocialPublicationConnection, SocialPublicationCreditReservation
 from app.services import social_publication_service
-from app.services.pipeline_credit_service import ACCOUNT_PURPOSE_CUSTOMER, allocate_pipeline_credits, pipeline_credit_balance
+from app.services.pipeline_credit_service import ACCOUNT_PURPOSE_CUSTOMER, InsufficientPipelineCreditError, allocate_pipeline_credits, debit_pipeline_credits, pipeline_credit_balance
 
 
 def _seed_publication(db, *, user_id: int, funded_credits: str, providers: tuple[str, ...]) -> SocialPublication:
@@ -195,6 +197,190 @@ def test_accepted_post_retry_verifies_without_creating_a_duplicate(monkeypatch):
         assert retried.status == "confirmed"
         assert publish_calls["count"] == 1
         assert verify_calls == ["accepted-post-1"]
+    finally:
+        db.close()
+
+
+def _seed_community_publication(db, *, user_id: int, community_count: int, tariff: str = "1.00", funded: str = "10.00"):
+    user = User(id=user_id, email=f"soc01-community-{user_id}@pytest.example", hashed_password="hashed", role="user")
+    db.add(user)
+    db.flush()
+    communities = [
+        CommunityDomain(
+            domain_name=f"soc01-route-{user_id}-{index}",
+            display_name=f"SOC01 Route {index}",
+            owner_user_id=user_id,
+            status="active",
+            verification_status="verified",
+        )
+        for index in range(community_count)
+    ]
+    db.add_all(communities)
+    db.flush()
+    connection = SocialPublicationConnection(
+        user_id=user_id,
+        provider="facebook",
+        destination_kind="page",
+        destination_id=f"route-destination-{user_id}",
+        destination_name="Route test destination",
+        access_token_encrypted="unused-in-test",
+        status="connected",
+        scopes="test",
+    )
+    db.add(connection)
+    db.flush()
+    allocate_pipeline_credits(
+        db,
+        amount=funded,
+        idempotency_key=f"soc01-route-allocation-{user_id}",
+        owner_type="user",
+        owner_user_id=user_id,
+        account_purpose=ACCOUNT_PURPOSE_CUSTOMER,
+        currency="PC",
+        pricing_region="uk",
+        credit_market="uk",
+        workflow_key="test.soc01.route.allocation",
+        commit=True,
+    )
+    snapshot = json.dumps({"community_ids": [row.id for row in communities], "tariff_unit_credit_cost": tariff, "credit_market": "uk"})
+    publication = social_publication_service.create_publication(
+        db,
+        user_id=user_id,
+        source_reference=f"public-shop:ROUTE-{user_id}",
+        canonical_url=f"https://example.test/route/{user_id}",
+        title="Route test shop",
+        message="Route test",
+        connection_ids=[connection.id],
+        idempotency_key=f"soc01-route-publication-{user_id}",
+        community_ids=[row.id for row in communities],
+        timezone_name="Europe/London",
+        tariff_version=2,
+        tariff_unit_credit_cost=Decimal(tariff),
+        consent_snapshot_json=snapshot,
+        consented_at=datetime.now(timezone.utc),
+    )
+    return publication, connection, communities
+
+
+def test_soc01_reservation_uses_consented_tariff_region_and_blocks_competing_spend(monkeypatch):
+    db = SessionLocal()
+    try:
+        publication, _, _ = _seed_community_publication(db, user_id=91101, community_count=1, tariff="2.50", funded="5.00")
+        monkeypatch.setattr(social_publication_service, "require_payment_operations_enabled", lambda: None)
+        reservation = social_publication_service._reserve_community_credits(db, publication)
+        db.flush()
+        account = db.query(PipelineCreditAccount).filter_by(account_key="customer_service:user:91101").one()
+        assert reservation.reserved_amount == Decimal("2.50")
+        assert account.reserved_balance == Decimal("2.50")
+        with pytest.raises(InsufficientPipelineCreditError):
+            debit_pipeline_credits(
+                db,
+                amount="3.00",
+                account_id=account.id,
+                account_purpose=ACCOUNT_PURPOSE_CUSTOMER,
+                credit_market="uk",
+                workflow_key="test.soc01.competing-spend",
+                idempotency_key="soc01-competing-spend-blocked",
+                commit=False,
+            )
+        ledger = debit_pipeline_credits(
+            db,
+            amount="2.50",
+            account_id=account.id,
+            account_purpose=ACCOUNT_PURPOSE_CUSTOMER,
+            credit_market="uk",
+            workflow_key="test.soc01.competing-spend",
+            idempotency_key="soc01-competing-spend-allowed",
+            commit=False,
+        )
+        assert ledger.credit_market == "uk"
+    finally:
+        db.close()
+
+
+def test_soc01_only_explicit_community_evidence_settles_and_survives_reload(monkeypatch):
+    db = SessionLocal()
+    try:
+        publication, connection, communities = _seed_community_publication(db, user_id=91102, community_count=3)
+        monkeypatch.setattr(social_publication_service, "require_payment_operations_enabled", lambda: None)
+
+        def publish(current_connection, current_publication):
+            return {
+                "provider_post_id": "route-post-1",
+                "provider_permalink": "https://example.test/route-post-1",
+                "provider_request_id": "route-request-1",
+                "community_delivery_evidence": [{
+                    "community_id": communities[2].id,
+                    "connection_id": connection.id,
+                    "provider_post_id": "route-post-1",
+                    "provider_request_id": "route-request-1",
+                    "delivery": "community-confirmed",
+                }],
+            }
+
+        monkeypatch.setattr(social_publication_service, "_publish_one", publish)
+        result = social_publication_service.execute_publication(db, publication)
+        assert result.status == "confirmed"
+        account = db.query(PipelineCreditAccount).filter_by(account_key="customer_service:user:91102").one()
+        assert pipeline_credit_balance(db, account_id=account.id) == Decimal("9.00")
+        routes = db.query(SocialPublicationCommunityRoute).filter_by(publication_id=publication.id).all()
+        assert {route.route_status for route in routes} == {"community_delivery_confirmed", "provider_post_confirmed"}
+        assert db.query(SocialPublicationCreditReservation).filter_by(publication_id=publication.id).one().settled_amount == Decimal("1.00")
+        db.expunge_all()
+        reloaded = db.query(SocialPublication).filter_by(id=publication.id).one()
+        second = social_publication_service.execute_publication(db, reloaded)
+        assert second.status == "confirmed"
+        assert pipeline_credit_balance(db, account_id=account.id) == Decimal("9.00")
+    finally:
+        db.close()
+
+
+def test_soc01_schedule_binds_commitment_end_and_explicit_until_paused():
+    db = SessionLocal()
+    try:
+        _, connection, communities = _seed_community_publication(db, user_id=91103, community_count=1)
+        snapshot = json.dumps({"community_ids": [communities[0].id], "connection_ids": [connection.id], "timezone_name": "Europe/London", "commitment_days": 7, "tariff_unit_credit_cost": "1.00", "run_until_paused": False})
+        bounded = social_publication_service.create_schedule(
+            db,
+            user_id=91103,
+            frequency_minutes=1440,
+            connection_ids=[connection.id],
+            next_run_at=datetime(2026, 12, 30, 9, 0, tzinfo=timezone.utc),
+            source_reference="public-shop:ROUTE-91103",
+            canonical_url="https://example.test/route/91103",
+            title="Bounded schedule",
+            message="Bounded",
+            community_ids=[communities[0].id],
+            timezone_name="Europe/London",
+            commitment_days=7,
+            run_until_paused=False,
+            tariff_version=2,
+            tariff_unit_credit_cost=Decimal("1.00"),
+            consent_snapshot_json=snapshot,
+        )
+        assert bounded.commitment_end_date.isoformat() == "2027-01-05"
+        assert bounded.run_until_paused is False
+
+        open_ended = social_publication_service.create_schedule(
+            db,
+            user_id=91103,
+            frequency_minutes=1440,
+            connection_ids=[connection.id],
+            next_run_at=datetime(2026, 12, 30, 9, 0, tzinfo=timezone.utc),
+            source_reference="public-shop:ROUTE-91103",
+            canonical_url="https://example.test/route/91103",
+            title="Open schedule",
+            message="Open",
+            community_ids=[communities[0].id],
+            timezone_name="Europe/London",
+            commitment_days=1,
+            run_until_paused=True,
+            tariff_version=2,
+            tariff_unit_credit_cost=Decimal("1.00"),
+            consent_snapshot_json=json.dumps({"community_ids": [communities[0].id], "connection_ids": [connection.id], "timezone_name": "Europe/London", "commitment_days": 1, "tariff_unit_credit_cost": "1.00", "run_until_paused": True}),
+        )
+        assert open_ended.commitment_end_date is None
+        assert open_ended.run_until_paused is True
     finally:
         db.close()
 

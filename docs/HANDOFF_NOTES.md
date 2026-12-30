@@ -12394,3 +12394,40 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Settlement is deliberately conservative: a public provider post alone does not prove delivery to every selected community. Only explicit per-community delivery confirmation can settle a community charge; otherwise reservations are released or remain reserved for retry. No targeted organic reach is claimed.
 - Focused backend/migration/social checks pass: `27 passed`. Frontend `npm ci` and `npm run build` pass. Repository preflight passes. npm reported two moderate dependency advisories; no `npm audit fix` was applied.
 - No real Facebook or LinkedIn publication, live PC debit, deployment, payment activation, or provider readback was performed. Provider prerequisites remain authorised test-mode OAuth credentials, connected test destinations, and a permitted readback path. Candidate remains review-only pending exact-SHA CI and release approval.
+
+## 2026-12-30 - SOC-01 final acceptance hardening (review only)
+
+- Continued from `f21a49e18c59edfb4b843ecb8bf95ce8efa9e0ef` on the isolated
+  SOC-01 branch. Added the hardening migration
+  `20261230_social_community_publishing_hardening` after the existing social
+  publishing head.
+- Shared Pipeline Credit spending now honours account-level `reserved_balance`;
+  managed reservations store the exact consented unit tariff and regional
+  market, and ordinary customer debits see held credits as unavailable.
+- New managed publications and schedules require non-empty communities and a
+  versioned immutable consent snapshot. Pre-SOC-01 legacy rows remain visible
+  and retry-compatible for history, while new requests cannot use the old
+  destination-priced path.
+- Added durable community-to-destination route records and provider evidence.
+  A provider post alone is `provider_post_confirmed`; only exact evidence with
+  the selected community, connection, provider post and request IDs can become
+  `community_delivery_confirmed` and settle that community. Evidence survives
+  process restart.
+- Schedules now bind commitment start/end, timezone, daily limit and explicit
+  `run_until_paused`; bounded commitments disable at their local end date and
+  late retries keep the original scheduled service date. Status responses use
+  community-day pricing for new schedules.
+- The existing Share companion now loads managed publication history and
+  clearly states bounded commitment behavior; manual sharing remains free and
+  pause remains one tap.
+- The main public Shop and product Share actions now expose the same managed
+  companion, while WhatsApp/manual sharing remains free. The 390px Chromium
+  journey on a disposable mocked provider stack proved manual share, connected
+  destinations, three-community `3 PC/day` quote, publish, schedule, and an
+  observed pause PATCH; screenshots are in `C:\tmp\soc01-share-quote-390.png`
+  and `C:\tmp\soc01-share-after-390.png`.
+- Focused backend/social/migration checks pass `31`; commerce migration tests
+  pass `4`; frontend production build and repository preflight pass. No real
+  Facebook/LinkedIn post, live debit, deployment, or provider readback was
+  performed. The browser proof is simulated-provider engineering evidence, not
+  Facebook/LinkedIn acceptance.

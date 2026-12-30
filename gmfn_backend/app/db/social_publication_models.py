@@ -103,6 +103,9 @@ class SocialPublicationAttempt(Base):
     provider_post_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     provider_permalink: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     provider_request_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    provider_evidence_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    community_delivery_confirmed_ids_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    delivery_status: Mapped[str] = mapped_column(String(40), nullable=False, default="not_confirmed", server_default="not_confirmed")
     last_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     requested_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -125,6 +128,10 @@ class SocialPublicationSchedule(Base):
     community_ids_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]", server_default="[]")
     timezone_name: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC", server_default="UTC")
     commitment_days: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    commitment_start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    commitment_end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    run_until_paused: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")
+    daily_credit_limit: Mapped[Optional[Decimal]] = mapped_column(Numeric(18, 2), nullable=True)
     tariff_version: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     tariff_unit_credit_cost: Mapped[Optional[Decimal]] = mapped_column(Numeric(18, 2), nullable=True)
     consent_quote_id: Mapped[Optional[int]] = mapped_column(
@@ -162,6 +169,7 @@ class SocialPublicationCreditReservation(Base):
         ForeignKey("pipeline_credit_accounts.id", ondelete="RESTRICT"), nullable=False
     )
     reserved_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    credit_market: Mapped[str] = mapped_column(String(32), nullable=False, default="global", server_default="global")
     settled_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False, default=Decimal("0.00"), server_default="0")
     released_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False, default=Decimal("0.00"), server_default="0")
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="reserved", server_default="reserved")
@@ -192,6 +200,7 @@ class SocialPublicationCommunityCharge(Base):
     )
     charge_day: Mapped[date] = mapped_column(Date, nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False, default=Decimal("1.00"), server_default="1")
+    credit_market: Mapped[str] = mapped_column(String(32), nullable=False, default="global", server_default="global")
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending", server_default="pending")
     ledger_entry_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("pipeline_credit_ledger_entries.id", ondelete="SET NULL"), nullable=True
@@ -209,6 +218,28 @@ class SocialPublicationCommunityCharge(Base):
         ),
         Index("ix_social_publication_community_charges_publication_v1", "publication_id", "status"),
         Index("ix_social_publication_community_charges_reservation_v1", "reservation_id", "status"),
+    )
+
+
+class SocialPublicationCommunityRoute(Base):
+    __tablename__ = "social_publication_community_routes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    publication_id: Mapped[int] = mapped_column(ForeignKey("social_publications.id", ondelete="CASCADE"), nullable=False)
+    attempt_id: Mapped[int] = mapped_column(ForeignKey("social_publication_attempts.id", ondelete="CASCADE"), nullable=False)
+    connection_id: Mapped[int] = mapped_column(ForeignKey("social_publication_connections.id", ondelete="RESTRICT"), nullable=False)
+    community_domain_id: Mapped[int] = mapped_column(ForeignKey("community_domains.id", ondelete="RESTRICT"), nullable=False)
+    route_status: Mapped[str] = mapped_column(String(40), nullable=False, default="authorised", server_default="authorised")
+    provider_post_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    provider_request_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    provider_evidence_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_now_utc)
+
+    __table_args__ = (
+        UniqueConstraint("publication_id", "attempt_id", "community_domain_id", name="uq_social_publication_community_route_v1"),
+        Index("ix_social_publication_community_routes_status_v1", "publication_id", "route_status"),
     )
 
 

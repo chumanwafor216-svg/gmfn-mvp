@@ -16,8 +16,8 @@ from app.api.routes.share_preview import _demand_share_page_url, _demand_share_p
 from app.core.auth import get_current_user
 from app.db.database import get_db
 from app.db.models import MarketplaceRequest, MarketplaceShop, ShopDiaryEntry, User
-from app.db.pipeline_credit_models import PipelineCreditServiceQuote
-from app.db.social_publication_models import SocialDataDeletionRequest, SocialOAuthSession, SocialPublication, SocialPublicationAttempt, SocialPublicationConnection, SocialPublicationSchedule
+from app.db.pipeline_credit_models import PipelineCreditAccount, PipelineCreditServiceQuote
+from app.db.social_publication_models import SocialDataDeletionRequest, SocialOAuthSession, SocialPublication, SocialPublicationAttempt, SocialPublicationCommunityRoute, SocialPublicationConnection, SocialPublicationSchedule
 from app.services.social_publication_service import (
     PROVIDERS,
     SocialProviderError,
@@ -79,6 +79,7 @@ class ScheduleIn(BaseModel):
     community_ids: list[int] = Field(default_factory=list, max_length=20)
     timezone_name: str = Field(default="UTC", min_length=1, max_length=64)
     commitment_days: int = Field(default=1, ge=1, le=365)
+    run_until_paused: bool = False
     quote_key: str | None = Field(default=None, min_length=8, max_length=96)
     confirm_credit_cost: bool = False
 
@@ -96,6 +97,7 @@ class SocialPublicationQuoteIn(BaseModel):
     source_id: int | None = Field(default=None, ge=1)
     timezone_name: str = Field(default="UTC", min_length=1, max_length=64)
     commitment_days: int = Field(default=1, ge=1, le=365)
+    run_until_paused: bool = False
     idempotency_key: str = Field(..., min_length=16, max_length=160)
 
 
@@ -109,7 +111,7 @@ def _quote_consent(
 ) -> dict[str, Any]:
     communities = sorted({int(item) for item in payload.community_ids})
     if not communities:
-        return {}
+        raise HTTPException(status_code=409, detail="Select at least one eligible community before requesting managed publishing.")
     if not payload.quote_key:
         raise HTTPException(status_code=409, detail="Request and approve the server-calculated community publishing quote first.")
     quote = (
@@ -132,6 +134,12 @@ def _quote_consent(
         raise HTTPException(status_code=409, detail="The schedule timezone changed; renewed consent is required.")
     if int(context.get("commitment_days") or 1) != int(getattr(payload, "commitment_days", 1) or 1):
         raise HTTPException(status_code=409, detail="The commitment changed; renewed consent is required.")
+    if bool(context.get("run_until_paused")) != bool(getattr(payload, "run_until_paused", False)):
+        raise HTTPException(status_code=409, detail="The recurring approval mode changed; renewed consent is required.")
+    account = db.query(PipelineCreditAccount).filter(PipelineCreditAccount.id == int(quote.account_id), PipelineCreditAccount.owner_user_id == int(current_user.id)).first()
+    current_market = str(getattr(account, "pricing_region", None) or "global").strip().lower() if account else ""
+    if current_market and current_market != str(context.get("credit_market") or "global").strip().lower():
+        raise HTTPException(status_code=409, detail="The regional Pipeline Credit account changed; renewed consent is required.")
     quote.status = "consented"
     db.add(quote)
     db.flush()
@@ -264,6 +272,7 @@ def create_social_publication_quote(
             source_reference=source_reference,
             timezone_name=payload.timezone_name,
             commitment_days=payload.commitment_days,
+            run_until_paused=payload.run_until_paused,
             idempotency_key=payload.idempotency_key,
         )
     except ValueError as exc:
@@ -425,6 +434,19 @@ def publish_public_demand(payload: DemandPublishIn, request: Request, db: Sessio
     return publication_detail(db, publication.id, current_user)
 
 
+@router.get("/publications")
+def list_publications(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> dict[str, Any]:
+    rows = db.query(SocialPublication).filter(SocialPublication.user_id == int(current_user.id)).order_by(SocialPublication.requested_at.desc(), SocialPublication.id.desc()).limit(20).all()
+    return {"publications": [{
+        "id": row.id,
+        "source_type": row.source_type,
+        "status": row.status,
+        "requested_at": row.requested_at.isoformat() if row.requested_at else None,
+        "community_ids": json.loads(row.community_ids_json or "[]"),
+        "credit_cost": f"{(Decimal(str(row.tariff_unit_credit_cost or '0.00')) * len(json.loads(row.community_ids_json or '[]'))).quantize(Decimal('0.01')):.2f}",
+    } for row in rows]}
+
+
 @router.get("/publications/{publication_id}")
 def publication_detail(publication_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> dict[str, Any]:
     publication = db.query(SocialPublication).filter(SocialPublication.id == publication_id, SocialPublication.user_id == int(current_user.id)).first()
@@ -436,7 +458,8 @@ def publication_detail(publication_id: int, db: Session = Depends(get_db), curre
         Decimal(str(publication.tariff_unit_credit_cost or "1.00")) * len(community_ids)
         if community_ids else social_publication_credit_cost(len(attempts)) if attempts else Decimal("0.00")
     )
-    return {"id": publication.id, "source_type": publication.source_type, "status": publication.status, "idempotency_key": publication.idempotency_key, "canonical_url": publication.canonical_url, "community_ids": community_ids, "credit_cost": f"{credit_cost.quantize(Decimal('0.01')):.2f}", "credit_unit": "PC", "credit_basis": "community_day" if community_ids else "legacy_destination", "attempts": [{"id": row.id, "connection_id": row.connection_id, "status": row.status, "attempt_count": row.attempt_count, "provider_post_id": row.provider_post_id, "provider_permalink": row.provider_permalink, "provider_request_id": row.provider_request_id, "last_error": row.last_error, "confirmed_at": row.confirmed_at.isoformat() if row.confirmed_at else None} for row in attempts]}
+    routes = db.query(SocialPublicationCommunityRoute).filter(SocialPublicationCommunityRoute.publication_id == publication.id).all()
+    return {"id": publication.id, "source_type": publication.source_type, "status": publication.status, "idempotency_key": publication.idempotency_key, "canonical_url": publication.canonical_url, "community_ids": community_ids, "credit_cost": f"{credit_cost.quantize(Decimal('0.01')):.2f}", "credit_unit": "PC", "credit_basis": "community_day" if community_ids else "legacy_destination", "attempts": [{"id": row.id, "connection_id": row.connection_id, "status": row.status, "delivery_status": row.delivery_status, "attempt_count": row.attempt_count, "provider_post_id": row.provider_post_id, "provider_permalink": row.provider_permalink, "provider_request_id": row.provider_request_id, "last_error": row.last_error, "confirmed_at": row.confirmed_at.isoformat() if row.confirmed_at else None} for row in attempts], "routes": [{"attempt_id": row.attempt_id, "connection_id": row.connection_id, "community_id": row.community_domain_id, "status": row.route_status, "confirmed_at": row.confirmed_at.isoformat() if row.confirmed_at else None} for row in routes]}
 
 
 @router.post("/meta/deauthorize")
@@ -506,18 +529,18 @@ def create_publication_schedule(payload: ScheduleIn, request: Request, db: Sessi
             source = _preview_payload(db, gmfn_id=gmfn_id, product_id=None)
             canonical_url = _share_page_url(request, gmfn_id)
         consent = _quote_consent(db, current_user=current_user, payload=payload, source_type=payload.source_type, source_reference=source_reference)
-        row = create_schedule(db, user_id=int(current_user.id), frequency_minutes=payload.frequency_minutes, connection_ids=payload.connection_ids, next_run_at=payload.next_run_at, source_reference=source_reference, canonical_url=canonical_url, title=source.get("title") or "My GSN Shop", message=source.get("description") or "Open this GSN share", enabled=payload.enabled, community_ids=payload.community_ids, timezone_name=payload.timezone_name, commitment_days=payload.commitment_days, **consent)
+        row = create_schedule(db, user_id=int(current_user.id), frequency_minutes=payload.frequency_minutes, connection_ids=payload.connection_ids, next_run_at=payload.next_run_at, source_reference=source_reference, canonical_url=canonical_url, title=source.get("title") or "My GSN Shop", message=source.get("description") or "Open this GSN share", enabled=payload.enabled, community_ids=payload.community_ids, timezone_name=payload.timezone_name, commitment_days=payload.commitment_days, run_until_paused=payload.run_until_paused, **consent)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     community_count = len(json.loads(row.community_ids_json or "[]"))
     credit_cost = Decimal(str(row.tariff_unit_credit_cost or "1.00")) * community_count if community_count else social_publication_credit_cost(len(json.loads(row.connection_ids_json)))
-    return {"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat(), "community_ids": json.loads(row.community_ids_json or "[]"), "timezone_name": row.timezone_name, "pricing_status": row.pricing_status, "credit_cost": f"{credit_cost.quantize(Decimal('0.01')):.2f}", "credit_unit": "PC", "credit_basis": "community_day" if community_count else "legacy_destination", **schedule_source_descriptor(row.source_reference)}
+    return {"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat(), "community_ids": json.loads(row.community_ids_json or "[]"), "timezone_name": row.timezone_name, "commitment_days": row.commitment_days, "run_until_paused": row.run_until_paused, "commitment_end_date": row.commitment_end_date.isoformat() if row.commitment_end_date else None, "pricing_status": row.pricing_status, "credit_cost": f"{credit_cost.quantize(Decimal('0.01')):.2f}", "credit_unit": "PC", "credit_basis": "community_day" if community_count else "legacy_destination", **schedule_source_descriptor(row.source_reference)}
 
 
 @router.get("/schedules")
 def list_publication_schedules(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> dict[str, Any]:
     rows = db.query(SocialPublicationSchedule).filter(SocialPublicationSchedule.user_id == int(current_user.id)).order_by(SocialPublicationSchedule.id.desc()).all()
-    return {"schedules": [{"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat(), "last_run_at": row.last_run_at.isoformat() if row.last_run_at else None, "community_ids": json.loads(row.community_ids_json or "[]"), "timezone_name": row.timezone_name, "pricing_status": row.pricing_status, "credit_cost": f"{((Decimal(str(row.tariff_unit_credit_cost or '1.00')) * len(json.loads(row.community_ids_json or '[]'))) if json.loads(row.community_ids_json or '[]') else social_publication_credit_cost(len(json.loads(row.connection_ids_json)))).quantize(Decimal('0.01')):.2f}", "credit_unit": "PC", "credit_basis": "community_day" if json.loads(row.community_ids_json or "[]") else "legacy_destination", **schedule_source_descriptor(row.source_reference)} for row in rows]}
+    return {"schedules": [{"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat(), "last_run_at": row.last_run_at.isoformat() if row.last_run_at else None, "community_ids": json.loads(row.community_ids_json or "[]"), "timezone_name": row.timezone_name, "commitment_days": row.commitment_days, "run_until_paused": row.run_until_paused, "commitment_end_date": row.commitment_end_date.isoformat() if row.commitment_end_date else None, "pricing_status": row.pricing_status, "credit_cost": f"{((Decimal(str(row.tariff_unit_credit_cost or '1.00')) * len(json.loads(row.community_ids_json or '[]'))) if json.loads(row.community_ids_json or '[]') else social_publication_credit_cost(len(json.loads(row.connection_ids_json)))).quantize(Decimal('0.01')):.2f}", "credit_unit": "PC", "credit_basis": "community_day" if json.loads(row.community_ids_json or '[]') else "legacy_destination", **schedule_source_descriptor(row.source_reference)} for row in rows]}
 
 
 @router.patch("/schedules/{schedule_id}")
@@ -532,5 +555,11 @@ def update_publication_schedule(schedule_id: int, payload: ScheduleUpdateIn, db:
     row.enabled = payload.enabled
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
-    destination_count = len(json.loads(row.connection_ids_json))
-    return {"id": row.id, "enabled": row.enabled, "next_run_at": row.next_run_at.isoformat(), "credit_cost": f"{social_publication_credit_cost(destination_count):.2f}", "credit_unit": "PC"}
+    community_count = len(json.loads(getattr(row, "community_ids_json", "[]") or "[]"))
+    credit_cost = (
+        (Decimal(str(getattr(row, "tariff_unit_credit_cost", None) or "0.00")) * community_count).quantize(Decimal("0.01"))
+        if community_count
+        else social_publication_credit_cost(len(json.loads(getattr(row, "connection_ids_json", "[]") or "[]")))
+    )
+    commitment_end_date = getattr(row, "commitment_end_date", None)
+    return {"id": row.id, "enabled": row.enabled, "next_run_at": row.next_run_at.isoformat(), "commitment_end_date": commitment_end_date.isoformat() if commitment_end_date else None, "run_until_paused": bool(getattr(row, "run_until_paused", False)), "credit_cost": f"{credit_cost:.2f}", "credit_unit": "PC", "credit_basis": "community_day" if community_count else "legacy_destination"}

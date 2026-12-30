@@ -10,6 +10,7 @@ import {
   listSocialPublicationConnections,
   listSocialPublicationProviders,
   listSocialPublicationSchedules,
+  listSocialPublications,
   publishSocialPublicDemand,
   publishSocialPublicShop,
   publishSocialShopDiary,
@@ -37,6 +38,7 @@ export type SocialPublicationSource = {
 type Connection = { id: number; provider: string; destination_name?: string | null; status?: string | null };
 type Community = { id: number; display_name?: string | null; domain_name?: string | null; role?: string | null };
 type Schedule = { id: number; enabled: boolean; frequency_minutes: number; next_run_at: string; source_type?: SocialPublicationSource["source_type"]; source_id?: string | number | null; credit_cost?: string };
+type PublicationHistory = { id: number; status: string; source_type?: string; requested_at?: string | null; credit_cost?: string; community_ids?: number[] };
 
 function providerLabel(provider: string): string {
   return provider === "facebook" ? "Facebook Page" : "LinkedIn Organization";
@@ -55,6 +57,7 @@ export default function SocialPublicationControls({ compact = false, onNotice, s
   const [communities, setCommunities] = useState<Community[]>([]);
   const [providers, setProviders] = useState<any[]>([]);
   const [schedule, setSchedule] = useState<Schedule | null>(null);
+  const [history, setHistory] = useState<PublicationHistory[]>([]);
   const [quote, setQuote] = useState<any | null>(null);
   const [oauthCandidates, setOauthCandidates] = useState<any[]>([]);
   const [oauthSession, setOauthSession] = useState<{ id: number; provider: string } | null>(null);
@@ -62,6 +65,7 @@ export default function SocialPublicationControls({ compact = false, onNotice, s
   const [busy, setBusy] = useState(false);
   const [selectedConnectionIds, setSelectedConnectionIds] = useState<number[]>([]);
   const [selectedCommunityIds, setSelectedCommunityIds] = useState<number[]>([]);
+  const [runUntilPaused, setRunUntilPaused] = useState(false);
   const frequencyMinutes = 1440;
   const publicShopSource = useMemo<SocialPublicationSource>(() => ({ key: "public-shop", source_type: "public_shop", label: shopName, description: "The current public Shop page." }), [shopName]);
   const availableSources = useMemo(() => sources.some((source) => source.source_type === "public_shop") ? sources : [publicShopSource, ...sources], [publicShopSource, sources]);
@@ -77,7 +81,7 @@ export default function SocialPublicationControls({ compact = false, onNotice, s
   async function refresh() {
     setLoading(true);
     try {
-      const [providerResult, connectionResult, communityResult, scheduleResult] = await Promise.all([listSocialPublicationProviders(), listSocialPublicationConnections(), listSocialPublicationCommunities(), listSocialPublicationSchedules()]);
+      const [providerResult, connectionResult, communityResult, scheduleResult, publicationResult] = await Promise.all([listSocialPublicationProviders(), listSocialPublicationConnections(), listSocialPublicationCommunities(), listSocialPublicationSchedules(), listSocialPublications()]);
       setProviders(providerResult?.providers || []);
       setConnections(connectionResult?.connections || []);
       setCommunities(communityResult?.communities || []);
@@ -85,6 +89,7 @@ export default function SocialPublicationControls({ compact = false, onNotice, s
       setSelectedCommunityIds((communityResult?.communities || []).map((community: Community) => community.id));
       const matchingSchedule = (scheduleResult?.schedules || []).find((item: Schedule) => item.source_type === selectedSource.source_type && String(item.source_id || "") === String(selectedSource.source_id || ""));
       setSchedule(matchingSchedule || null);
+      setHistory(publicationResult?.publications || []);
       setQuote(null);
     } catch (error) {
       notify("error", error instanceof Error ? error.message : "Social sharing is not ready yet.");
@@ -141,7 +146,7 @@ export default function SocialPublicationControls({ compact = false, onNotice, s
     if (!selectedConnectionIds.length || !selectedCommunityIds.length) { notify("info", "Choose at least one authorised destination and one eligible community."); return; }
     setBusy(true);
     try {
-      const result = await createSocialPublicationQuote({ connection_ids: selectedConnectionIds, community_ids: selectedCommunityIds, source_type: selectedSource.source_type, ...(selectedSource.source_id ? { source_id: Number(selectedSource.source_id) } : {}), timezone_name: timezoneName(), commitment_days: 1, idempotency_key: newIdempotencyKey() });
+      const result = await createSocialPublicationQuote({ connection_ids: selectedConnectionIds, community_ids: selectedCommunityIds, source_type: selectedSource.source_type, ...(selectedSource.source_id ? { source_id: Number(selectedSource.source_id) } : {}), timezone_name: timezoneName(), commitment_days: 1, run_until_paused: runUntilPaused, idempotency_key: newIdempotencyKey() });
       setQuote(result?.quote || null);
       notify("info", "Quote ready. Confirm the exact communities, destinations and daily cost before publishing.");
     } catch (error) { notify("error", error instanceof Error ? error.message : "The managed publishing quote could not be created."); }
@@ -171,7 +176,7 @@ export default function SocialPublicationControls({ compact = false, onNotice, s
       } else {
         if (!selectedConnectionIds.length || !selectedCommunityIds.length) { notify("info", "Choose at least one destination and community before scheduling."); return; }
         if (!quote?.quote_key) { notify("info", "Review and approve the server-calculated community quote first."); return; }
-        const result = await createSocialPublicationSchedule({ connection_ids: selectedConnectionIds, community_ids: selectedCommunityIds, timezone_name: timezoneName(), commitment_days: 1, quote_key: quote.quote_key, frequency_minutes: frequencyMinutes, next_run_at: new Date(Date.now() + frequencyMinutes * 60000).toISOString(), enabled: true, confirm_credit_cost: true, source_type: selectedSource.source_type, ...(selectedSource.source_id ? { source_id: Number(selectedSource.source_id) } : {}) });
+        const result = await createSocialPublicationSchedule({ connection_ids: selectedConnectionIds, community_ids: selectedCommunityIds, timezone_name: timezoneName(), commitment_days: 1, run_until_paused: runUntilPaused, quote_key: quote.quote_key, frequency_minutes: frequencyMinutes, next_run_at: new Date(Date.now() + frequencyMinutes * 60000).toISOString(), enabled: true, confirm_credit_cost: true, source_type: selectedSource.source_type, ...(selectedSource.source_id ? { source_id: Number(selectedSource.source_id) } : {}) });
         setSchedule(result); notify("info", "Automatic sharing is enabled. It will publish daily at the scheduled time.");
       }
     } catch (error) { notify("error", error instanceof Error ? error.message : "Automatic sharing could not be changed."); }
@@ -191,9 +196,13 @@ export default function SocialPublicationControls({ compact = false, onNotice, s
       {availableSources.length > 1 ? <label style={{ display: "grid", gap: 6, marginTop: 10, color: "#31506D", fontSize: 12.5, fontWeight: 850 }}>Source<select value={selectedSource.key} onChange={(event) => { setSelectedSourceKey(event.target.value); setSchedule(null); setQuote(null); }} disabled={busy || loading} style={{ minHeight: 40, borderRadius: 10, border: "1px solid rgba(122,152,195,0.28)", color: "#0B1F33", background: "#FFFFFF", padding: "0 10px" }}>{availableSources.map((source) => <option key={source.key} value={source.key}>{source.label}</option>)}</select><span style={{ color: "#657B92", fontSize: 12, fontWeight: 600 }}>{selectedSource.description || "Eligible source only."}</span></label> : null}
       <div style={{ marginTop: 12, display: "grid", gridTemplateColumns: compact ? "1fr" : "repeat(3, minmax(0, 1fr))", gap: 8 }}>{connectableProviders.map((provider) => <SecondaryButton key={provider.provider} onClick={() => void connect(provider.provider)} disabled={busy || !provider.configured} fullWidth stableHeight={42}>Connect {providerLabel(provider.provider)} once</SecondaryButton>)}<SecondaryButton type="button" onClick={() => void requestQuote()} disabled={busy || loading || !selectedConnectionIds.length || !selectedCommunityIds.length} fullWidth stableHeight={42}>{quote ? "Refresh quote" : "Show managed price"}</SecondaryButton></div>
       <div style={{ marginTop: 10, display: "grid", gap: 6 }}><div style={{ color: "#31506D", fontSize: 12, fontWeight: 850 }}>Eligible communities</div>{communities.length ? communities.map((community) => <label key={community.id} style={{ display: "inline-flex", gap: 7, alignItems: "center", color: "#31506D", fontSize: 12 }}><input type="checkbox" checked={selectedCommunityIds.includes(community.id)} onChange={() => { setQuote(null); setSelectedCommunityIds((current) => current.includes(community.id) ? current.filter((id) => id !== community.id) : [...current, community.id]); }} disabled={busy} /><span>{community.display_name || community.domain_name || `Community ${community.id}`}</span></label>) : <span style={{ color: "#657B92", fontSize: 12 }}>No eligible community is available for managed publishing.</span>}</div>
+      {selectedCommunityIds.length > 0 ? <label style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "center", color: "#31506D", fontSize: 12.5, fontWeight: 750 }}><input type="checkbox" checked={runUntilPaused} onChange={(event) => { setRunUntilPaused(event.target.checked); setQuote(null); }} disabled={busy} /><span>Keep publishing every day until I pause it</span></label> : null}
+      {runUntilPaused && selectedCommunityIds.length > 0 ? <div style={{ marginTop: 5, color: "#657B92", fontSize: 12 }}>The quote and approval will say until paused; daily charges continue only while this schedule remains enabled.</div> : null}
       {selectedCommunityIds.length > 0 ? <div data-social-publication-credit-policy="community-day" style={{ marginTop: 10, padding: "9px 10px", borderRadius: 10, background: "rgba(255,248,225,0.78)", color: "#5E4710", fontSize: 12.5, lineHeight: 1.45, fontWeight: 750 }}><strong>{quote ? "Server quote · consent required" : "Managed publishing tariff"}</strong><br />{quote ? `${dailyCreditCost} PC per day · ${totalCommitment} PC for the selected commitment.` : "1 PC per selected community per day. Destination count does not change the price."}<div style={{ marginTop: 5, fontWeight: 650 }}>Communities: {communityNames}</div><div style={{ fontWeight: 650 }}>Destinations: {destinationNames || "None selected"}</div></div> : null}
       {quote ? <StableButton type="button" onClick={() => void shareSelected()} disabled={busy || loading} fullWidth={compact} stableHeight={42}>Share now · approve {dailyCreditCost} PC/day</StableButton> : null}
       <div style={{ marginTop: 10, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><StableButton type="button" onClick={() => void toggleAutomaticSharing()} disabled={busy || loading || (!schedule?.enabled && (!selectedConnectionIds.length || !selectedCommunityIds.length))} fullWidth={compact} stableHeight={42}>{schedule?.enabled ? "Pause automatic sharing" : "Share automatically every day"}</StableButton><span style={{ color: "#657B92", fontSize: 12 }}>{schedule?.enabled ? `On · ${schedule.credit_cost || dailyCreditCost} PC each day` : selectedConnectionIds.length && selectedCommunityIds.length ? "Off until you approve the quote" : "Choose a destination and community"}</span></div>
+      {schedule?.enabled ? <div style={{ marginTop: 6, color: "#657B92", fontSize: 12 }}>This approval covers the displayed commitment and stops when it ends; a recurring “until paused” approval must be explicit.</div> : null}
+      {history.length > 0 ? <div style={{ marginTop: 12, display: "grid", gap: 6 }} data-social-publication-history="true"><div style={{ color: "#31506D", fontSize: 12, fontWeight: 850 }}>Managed publishing history</div>{history.slice(0, 5).map((item) => <div key={item.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, color: "#657B92", fontSize: 12 }}><span>{item.status} · {(item.community_ids || []).length} {(item.community_ids || []).length === 1 ? "community" : "communities"}</span><strong style={{ color: "#31506D" }}>{item.credit_cost || "0.00"} PC</strong></div>)}</div> : null}
       {connections.length > 0 ? <div style={{ marginTop: 10, display: "grid", gap: 6 }}>{connections.map((connection) => <div key={connection.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", color: "#31506D", fontSize: 12 }}><label style={{ display: "inline-flex", gap: 7, alignItems: "center" }}><input type="checkbox" checked={selectedConnectionIds.includes(connection.id)} onChange={() => { setQuote(null); setSelectedConnectionIds((current) => current.includes(connection.id) ? current.filter((id) => id !== connection.id) : [...current, connection.id]); }} disabled={busy || connection.status !== "connected"} /><span>{providerLabel(connection.provider)}: {connection.destination_name || "Connected destination"}</span></label><SecondaryButton type="button" debugId={`shop-assets.social.disconnect.${connection.id}`} onClick={() => void disconnectSocialPublicationConnection(connection.id).then(refresh)} disabled={busy} style={{ border: 0, background: "transparent", color: "#8D3B32", fontWeight: 800, cursor: "pointer" }}>Disconnect</SecondaryButton></div>)}</div> : null}
     </div>
   );

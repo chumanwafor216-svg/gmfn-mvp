@@ -260,6 +260,7 @@ def record_pipeline_credit_entry(
     market = _credit_market(credit_market or getattr(account, "pricing_region", None))
     if is_customer_account:
         current_balance = Decimal(str(getattr(account, "balance", "0.00") or "0.00")).quantize(CREDIT_QUANT)
+        reserved_balance = Decimal(str(getattr(account, "reserved_balance", "0.00") or "0.00")).quantize(CREDIT_QUANT)
         expected_version = int(getattr(account, "version", 0) or 0)
         if current_balance + amount < Decimal("0.00"):
             raise InsufficientPipelineCreditError("insufficient Pipeline Credits")
@@ -277,13 +278,17 @@ def record_pipeline_credit_entry(
                 raise InsufficientPipelineCreditError(
                     f"insufficient Pipeline Credits in market bucket {market}"
                 )
+            if current_balance - reserved_balance < -amount:
+                raise InsufficientPipelineCreditError("Pipeline Credits are reserved for another authorised operation")
         statement = (
             update(PipelineCreditAccount)
             .where(PipelineCreditAccount.id == int(account.id))
             .where(PipelineCreditAccount.version == expected_version)
         )
         if amount < Decimal("0.00"):
-            statement = statement.where(PipelineCreditAccount.balance >= -amount)
+            statement = statement.where(
+                (PipelineCreditAccount.balance - PipelineCreditAccount.reserved_balance) >= -amount
+            )
         changed = db.execute(
             statement.values(
                 balance=PipelineCreditAccount.balance + amount,
@@ -459,6 +464,8 @@ def serialize_pipeline_credit_account(db: Session, account: PipelineCreditAccoun
         "pricing_region": _clean(getattr(account, "pricing_region", None), "global"),
         "status": account.status,
         "balance": f"{pipeline_credit_balance(db, account_id=int(account.id)):.2f}",
+        "reserved_balance": f"{Decimal(str(getattr(account, 'reserved_balance', '0.00') or '0.00')).quantize(CREDIT_QUANT):.2f}",
+        "available_balance": f"{(Decimal(str(account.balance or '0.00')) - Decimal(str(getattr(account, 'reserved_balance', '0.00') or '0.00'))).quantize(CREDIT_QUANT):.2f}",
         "market_balances": {
             market: f"{balance:.2f}"
             for market, balance in pipeline_credit_market_balances(db, account_id=int(account.id)).items()

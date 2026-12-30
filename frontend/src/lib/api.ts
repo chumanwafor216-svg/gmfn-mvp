@@ -7767,6 +7767,7 @@ export async function createSocialPublicationQuote(payload: {
   source_reference?: string;
   timezone_name?: string;
   commitment_days?: number;
+  run_until_paused?: boolean;
   idempotency_key: string;
 }): Promise<any> {
   return httpJson("/social-publication/quotes", "POST", payload);
@@ -7819,6 +7820,7 @@ export async function createSocialPublicationSchedule(payload: {
   community_ids?: number[];
   timezone_name?: string;
   commitment_days?: number;
+  run_until_paused?: boolean;
   quote_key?: string;
   frequency_minutes: number;
   next_run_at: string;
@@ -7832,6 +7834,10 @@ export async function createSocialPublicationSchedule(payload: {
 
 export async function listSocialPublicationSchedules(): Promise<{ schedules: any[] }> {
   return httpJson("/social-publication/schedules", "GET");
+}
+
+export async function listSocialPublications(): Promise<{ publications: any[] }> {
+  return httpJson("/social-publication/publications", "GET");
 }
 
 export async function updateSocialPublicationSchedule(

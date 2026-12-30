@@ -8627,6 +8627,10 @@ export default function ShopGalleryPage() {
           url: attributedShopShareLink || absoluteShopShareLink,
         }}
         nativeFileShare={publicShopNativeFileShare}
+        managedPublishing={{
+          sources: [{ key: "public-shop", source_type: "public_shop", label: shopNameText, description: "The rich public shop preview." }],
+          shopName: shopNameText,
+        }}
         disabled={shopLoadFailed || !absoluteShopShareLink}
         buttonLabel={buttonLabel}
         buttonKind="secondary"
@@ -12992,6 +12996,10 @@ export default function ShopGalleryPage() {
                         </SecondaryButton>
                         <SocialTagShareButton
                           target={buildProductSocialShareTarget(product)}
+                          managedPublishing={{
+                            sources: [{ key: "public-shop", source_type: "public_shop", label: shopNameText, description: "The rich public shop preview." }],
+                            shopName: shopNameText,
+                          }}
                           buttonLabel=""
                           triggerIcon={<span style={{ fontSize: 18, fontWeight: 900 }}>{"\u2197"}</span>}
                           minWidth={0}
@@ -13511,6 +13519,10 @@ export default function ShopGalleryPage() {
                           {(showProductMediaShareAction || showBlockPlacementAction) ? (
                             <SocialTagShareButton
                               target={buildProductSocialShareTarget(product)}
+                              managedPublishing={{
+                                sources: [{ key: "public-shop", source_type: "public_shop", label: shopNameText, description: "The rich public shop preview." }],
+                                shopName: shopNameText,
+                              }}
                               buttonLabel=""
                               triggerIcon={<span style={{ fontSize: isCompact ? 18 : 20 }}>↗</span>}
                               minWidth={0}

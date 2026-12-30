@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
-from sqlalchemy import func, or_
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.db.models import CommunityDomain, CommunityDomainMembership, MarketplaceRequest, MarketplaceShop, ShopDiaryEntry
@@ -25,6 +25,7 @@ from app.db.social_publication_models import (
     SocialPublicationAttempt,
     SocialPublicationConnection,
     SocialPublicationSchedule,
+    SocialPublicationCommunityRoute,
     SocialDataDeletionRequest,
     SocialPublicationCommunityCharge,
     SocialPublicationCreditReservation,
@@ -214,6 +215,7 @@ def issue_social_publication_quote(
     timezone_name: str,
     commitment_days: int,
     idempotency_key: str,
+    run_until_paused: bool = False,
 ) -> PipelineCreditServiceQuote:
     connections = _unique_ids(connection_ids, field="connection_ids")
     communities = _eligible_community_rows(db, user_id=int(actor_user_id), community_ids=community_ids)
@@ -232,6 +234,14 @@ def issue_social_publication_quote(
         raise ValueError("commitment_days must be between 1 and 365")
     zone = _timezone(timezone_name)
     service = _ensure_social_publication_service(db, actor_user_id=int(actor_user_id))
+    credit_account = get_or_create_pipeline_credit_account(
+        db,
+        owner_type="user",
+        owner_user_id=int(actor_user_id),
+        account_purpose=ACCOUNT_PURPOSE_CUSTOMER,
+        currency="PC",
+    )
+    credit_market = str(getattr(credit_account, "pricing_region", None) or "global").strip().lower() or "global"
     unit_cost = Decimal(str(service.credit_cost)).quantize(Decimal("0.01"))
     daily_cost = social_publication_community_cost(len(communities), unit_cost=unit_cost)
     safe_context = {
@@ -246,8 +256,10 @@ def issue_social_publication_quote(
         "source_reference": str(source_reference),
         "timezone_name": zone.key,
         "commitment_days": int(commitment_days),
+        "run_until_paused": bool(run_until_paused),
         "daily_credit_cost": f"{daily_cost:.2f}",
         "total_commitment_credit_cost": f"{(daily_cost * int(commitment_days)).quantize(Decimal('0.01')):.2f}",
+        "credit_market": credit_market,
         "manual_sharing_free": True,
         "organic_reach_not_targeted": True,
     }
@@ -265,16 +277,10 @@ def issue_social_publication_quote(
     quote = PipelineCreditServiceQuote(
         quote_key=f"spq_{secrets.token_urlsafe(24)}",
         actor_user_id=int(actor_user_id),
-        account_id=int(get_or_create_pipeline_credit_account(
-            db,
-            owner_type="user",
-            owner_user_id=int(actor_user_id),
-            account_purpose=ACCOUNT_PURPOSE_CUSTOMER,
-            currency="PC",
-        ).id),
+        account_id=int(credit_account.id),
         service_version_id=int(service.id),
         service_code=SOCIAL_PUBLICATION_SERVICE_CODE,
-        region_code="global",
+        region_code=credit_market,
         quantity=len(communities) * int(commitment_days),
         unit_credit_cost=unit_cost,
         total_credit_cost=(daily_cost * int(commitment_days)).quantize(Decimal("0.01")),
@@ -306,8 +312,10 @@ def social_publication_quote_out(quote: PipelineCreditServiceQuote) -> dict[str,
         "destination_names": list(context.get("destination_names") or []),
         "timezone_name": context.get("timezone_name") or "UTC",
         "commitment_days": int(context.get("commitment_days") or 1),
+        "run_until_paused": bool(context.get("run_until_paused")),
         "daily_credit_cost": str(context.get("daily_credit_cost") or "0.00"),
         "total_commitment_credit_cost": str(context.get("total_commitment_credit_cost") or "0.00"),
+        "credit_market": context.get("credit_market") or quote.region_code or "global",
         "expires_at": quote.expires_at.isoformat() if quote.expires_at else None,
         "manual_sharing_free": bool(context.get("manual_sharing_free")),
         "organic_reach_not_targeted": bool(context.get("organic_reach_not_targeted")),
@@ -725,7 +733,7 @@ def _refresh_if_needed(db: Session, connection: SocialPublicationConnection) -> 
 def _reserve_community_credits(db: Session, publication: SocialPublication) -> SocialPublicationCreditReservation | None:
     community_ids = _unique_ids(json.loads(publication.community_ids_json or "[]"), field="community_ids")
     if not community_ids:
-        return None
+        raise SocialPublicationCreditError("Managed publishing requires at least one selected community")
     existing = (
         db.query(SocialPublicationCreditReservation)
         .filter(SocialPublicationCreditReservation.publication_id == int(publication.id))
@@ -752,6 +760,10 @@ def _reserve_community_credits(db: Session, publication: SocialPublication) -> S
             currency="PC",
         )
         db.flush()
+    credit_market = str(getattr(account, "pricing_region", None) or "global").strip().lower() or "global"
+    tariff_unit = Decimal(str(publication.tariff_unit_credit_cost or "0.00")).quantize(Decimal("0.01"))
+    if tariff_unit <= Decimal("0.00"):
+        raise SocialPublicationCreditError("The publication has no valid consented tariff")
     charge_day = _charge_day(publication.requested_at, publication.timezone_name)
     charges: list[SocialPublicationCommunityCharge] = []
     for community_id in community_ids:
@@ -769,7 +781,8 @@ def _reserve_community_credits(db: Session, publication: SocialPublication) -> S
                     user_id=int(publication.user_id),
                     community_domain_id=int(community_id),
                     charge_day=charge_day,
-                    amount=Decimal("1.00"),
+                    amount=tariff_unit,
+                    credit_market=credit_market,
                     status="pending",
                     created_at=_now(),
                     updated_at=_now(),
@@ -783,24 +796,17 @@ def _reserve_community_credits(db: Session, publication: SocialPublication) -> S
     if not charges:
         return None
     amount = sum((Decimal(str(row.amount)) for row in charges), Decimal("0.00")).quantize(Decimal("0.01"))
-    held = (
-        db.query(func.coalesce(func.sum(
-            SocialPublicationCreditReservation.reserved_amount
-            - SocialPublicationCreditReservation.settled_amount
-            - SocialPublicationCreditReservation.released_amount
-        ), 0))
-        .filter(SocialPublicationCreditReservation.account_id == int(account.id))
-        .filter(SocialPublicationCreditReservation.status == "reserved")
-        .scalar()
-    )
-    held_amount = Decimal(str(held or "0.00")).quantize(Decimal("0.01"))
     balance = Decimal(str(account.balance or "0.00")).quantize(Decimal("0.01"))
-    if balance - held_amount < amount:
+    reserved_balance = Decimal(str(getattr(account, "reserved_balance", "0.00") or "0.00")).quantize(Decimal("0.01"))
+    if balance - reserved_balance < amount:
         raise SocialPublicationCreditError("insufficient Pipeline Credits for the selected communities")
+    account.reserved_balance = (reserved_balance + amount).quantize(Decimal("0.01"))
+    account.updated_at = _now()
     reservation = SocialPublicationCreditReservation(
         publication_id=int(publication.id),
         account_id=int(account.id),
         reserved_amount=amount,
+        credit_market=credit_market,
         settled_amount=Decimal("0.00"),
         released_amount=Decimal("0.00"),
         status="reserved",
@@ -832,6 +838,14 @@ def _settle_or_release_community_credits(
     )
     if reservation is None or reservation.status != "reserved":
         return
+    account = (
+        db.query(PipelineCreditAccount)
+        .filter(PipelineCreditAccount.id == int(reservation.account_id))
+        .with_for_update()
+        .first()
+    )
+    if account is None:
+        raise SocialPublicationCreditError("Pipeline Credit reservation account is unavailable")
     charges = (
         db.query(SocialPublicationCommunityCharge)
         .filter(SocialPublicationCommunityCharge.reservation_id == int(reservation.id))
@@ -844,28 +858,37 @@ def _settle_or_release_community_credits(
         for charge in charges:
             if int(charge.community_domain_id) not in confirmed_community_ids:
                 continue
-            ledger = debit_pipeline_credits(
-                db,
-                amount=charge.amount,
-                account_id=int(reservation.account_id),
-                workflow_key=SOCIAL_PUBLICATION_WORKFLOW_KEY,
-                idempotency_key=(
-                    f"social-publication:{int(publication.id)}:community:{int(charge.community_domain_id)}:{charge.charge_day.isoformat()}"
-                ),
-                reference_type="social_publication_community_day",
-                reference_id=f"{int(publication.id)}:{int(charge.community_domain_id)}:{charge.charge_day.isoformat()}",
-                note="GSN managed social promotion: confirmed community-day delivery",
-                created_by_user_id=int(publication.user_id),
-                meta={
-                    "publication_id": int(publication.id),
-                    "community_domain_id": int(charge.community_domain_id),
-                    "charge_day": charge.charge_day.isoformat(),
-                    "tariff_version": int(publication.tariff_version or 0),
-                },
-                commit=False,
-                account_purpose=ACCOUNT_PURPOSE_CUSTOMER,
-                credit_market="global",
-            )
+            held_amount = Decimal(str(charge.amount)).quantize(Decimal("0.01"))
+            account.reserved_balance = max(
+                Decimal("0.00"),
+                Decimal(str(account.reserved_balance or "0.00")) - held_amount,
+            ).quantize(Decimal("0.01"))
+            try:
+                ledger = debit_pipeline_credits(
+                    db,
+                    amount=charge.amount,
+                    account_id=int(reservation.account_id),
+                    workflow_key=SOCIAL_PUBLICATION_WORKFLOW_KEY,
+                    idempotency_key=(
+                        f"social-publication:{int(publication.id)}:community:{int(charge.community_domain_id)}:{charge.charge_day.isoformat()}"
+                    ),
+                    reference_type="social_publication_community_day",
+                    reference_id=f"{int(publication.id)}:{int(charge.community_domain_id)}:{charge.charge_day.isoformat()}",
+                    note="GSN managed social promotion: confirmed community-day delivery",
+                    created_by_user_id=int(publication.user_id),
+                    meta={
+                        "publication_id": int(publication.id),
+                        "community_domain_id": int(charge.community_domain_id),
+                        "charge_day": charge.charge_day.isoformat(),
+                        "tariff_version": int(publication.tariff_version or 0),
+                    },
+                    commit=False,
+                    account_purpose=ACCOUNT_PURPOSE_CUSTOMER,
+                    credit_market=str(charge.credit_market or reservation.credit_market or "global"),
+                )
+            except Exception:
+                account.reserved_balance = (Decimal(str(account.reserved_balance or "0.00")) + held_amount).quantize(Decimal("0.01"))
+                raise
             charge.status = "settled"
             charge.ledger_entry_id = int(ledger.id)
             charge.confirmed_delivery_at = _now()
@@ -875,9 +898,14 @@ def _settle_or_release_community_credits(
             ).quantize(Decimal("0.01"))
         remaining = [charge for charge in charges if charge.status == "pending"]
         if not retryable_remaining:
+            released_now = sum((Decimal(str(charge.amount)) for charge in remaining), Decimal("0.00")).quantize(Decimal("0.01"))
             for charge in remaining:
                 charge.status = "released"
                 charge.updated_at = _now()
+            account.reserved_balance = max(
+                Decimal("0.00"),
+                Decimal(str(account.reserved_balance or "0.00")) - released_now,
+            ).quantize(Decimal("0.01"))
             remaining = []
         reservation.released_amount = Decimal("0.00")
         if remaining:
@@ -893,6 +921,7 @@ def _settle_or_release_community_credits(
         return
     if retryable_remaining:
         return
+    release_amount = sum((Decimal(str(charge.amount)) for charge in charges), Decimal("0.00")).quantize(Decimal("0.01"))
     for charge in charges:
         charge.status = "released"
         charge.updated_at = _now()
@@ -902,6 +931,10 @@ def _settle_or_release_community_credits(
     reservation.status = "released"
     reservation.released_at = _now()
     reservation.updated_at = _now()
+    account.reserved_balance = max(
+        Decimal("0.00"),
+        Decimal(str(account.reserved_balance or "0.00")) - release_amount,
+    ).quantize(Decimal("0.01"))
     db.flush()
 
 
@@ -935,11 +968,17 @@ def create_publication(
     if len(connections) != len(set(connection_ids)) or not connections:
         raise ValueError("All selected destinations must be active connections owned by this merchant")
     safe_communities = _unique_ids(community_ids or [], field="community_ids")
-    if safe_communities:
-        _eligible_community_rows(db, user_id=int(user_id), community_ids=safe_communities)
-        _timezone(timezone_name)
-        if tariff_version is None or tariff_unit_credit_cost is None or not consent_snapshot_json:
-            raise ValueError("Community publishing requires a versioned quote and immutable consent snapshot")
+    if not safe_communities:
+        raise ValueError("Managed publishing requires at least one selected community")
+    _eligible_community_rows(db, user_id=int(user_id), community_ids=safe_communities)
+    _timezone(timezone_name)
+    if tariff_version is None or tariff_unit_credit_cost is None or not consent_snapshot_json:
+        raise ValueError("Community publishing requires a versioned quote and immutable consent snapshot")
+    consent_context = json.loads(consent_snapshot_json)
+    if sorted(int(item) for item in consent_context.get("community_ids") or []) != sorted(safe_communities):
+        raise ValueError("The consented communities do not match the publication")
+    if Decimal(str(consent_context.get("tariff_unit_credit_cost") or "0.00")).quantize(Decimal("0.01")) != Decimal(str(tariff_unit_credit_cost)).quantize(Decimal("0.01")):
+        raise ValueError("The consented tariff does not match the publication")
     publication = SocialPublication(
         user_id=user_id,
         idempotency_key=idempotency_key,
@@ -959,7 +998,21 @@ def create_publication(
     db.add(publication)
     db.flush()
     for connection in connections:
-        db.add(SocialPublicationAttempt(publication_id=publication.id, connection_id=connection.id))
+        attempt = SocialPublicationAttempt(publication_id=publication.id, connection_id=connection.id)
+        db.add(attempt)
+        db.flush()
+        for community_id in safe_communities:
+            db.add(
+                SocialPublicationCommunityRoute(
+                    publication_id=int(publication.id),
+                    attempt_id=int(attempt.id),
+                    connection_id=int(connection.id),
+                    community_domain_id=int(community_id),
+                    route_status="authorised",
+                    created_at=_now(),
+                    updated_at=_now(),
+                )
+            )
     db.commit()
     db.refresh(publication)
     return publication
@@ -993,6 +1046,84 @@ def _charge_publication(db: Session, publication: SocialPublication, destination
         raise SocialPublicationCreditError(str(exc)) from exc
 
 
+def _persist_attempt_delivery_evidence(
+    db: Session,
+    publication: SocialPublication,
+    attempt: SocialPublicationAttempt,
+    result: dict[str, Any],
+    *,
+    provider_confirmed: bool,
+) -> set[int]:
+    provider_post_id = str(result.get("provider_post_id") or "").strip() or None
+    provider_request_id = str(result.get("provider_request_id") or "").strip() or None
+    evidence = result.get("community_delivery_evidence") or []
+    if isinstance(evidence, dict):
+        evidence = [evidence]
+    confirmed: set[int] = set()
+    routes = db.query(SocialPublicationCommunityRoute).filter(
+        SocialPublicationCommunityRoute.attempt_id == int(attempt.id),
+        SocialPublicationCommunityRoute.publication_id == int(publication.id),
+    ).all()
+    routes_by_community = {int(route.community_domain_id): route for route in routes}
+    for item in evidence:
+        if not isinstance(item, dict):
+            continue
+        try:
+            community_id = int(item.get("community_id"))
+            connection_id = int(item.get("connection_id"))
+        except (TypeError, ValueError):
+            continue
+        item_post_id = str(item.get("provider_post_id") or "").strip()
+        item_request_id = str(item.get("provider_request_id") or "").strip()
+        route = routes_by_community.get(community_id)
+        if (
+            route is None
+            or connection_id != int(attempt.connection_id)
+            or not provider_post_id
+            or item_post_id != provider_post_id
+            or (provider_request_id and item_request_id != provider_request_id)
+        ):
+            continue
+        route.route_status = "community_delivery_confirmed"
+        route.provider_post_id = provider_post_id
+        route.provider_request_id = provider_request_id
+        route.provider_evidence_json = json.dumps(item, sort_keys=True, separators=(",", ":"))
+        route.confirmed_at = _now()
+        route.updated_at = _now()
+        confirmed.add(community_id)
+    if provider_confirmed:
+        for route in routes:
+            if int(route.community_domain_id) not in confirmed and route.route_status == "authorised":
+                route.route_status = "provider_post_confirmed"
+                route.provider_post_id = provider_post_id
+                route.provider_request_id = provider_request_id
+                route.provider_evidence_json = json.dumps(
+                    {"provider_post_id": provider_post_id, "provider_request_id": provider_request_id},
+                    sort_keys=True,
+                    separators=(",", ":"),
+                )
+                route.updated_at = _now()
+        selected_community_count = len(json.loads(publication.community_ids_json or "[]"))
+        attempt.delivery_status = (
+            "community_delivery_confirmed"
+            if len(confirmed) >= selected_community_count
+            else "partial" if confirmed else "provider_post_confirmed"
+        )
+    else:
+        attempt.delivery_status = "failed"
+        for route in routes:
+            if route.route_status == "authorised":
+                route.route_status = "failed"
+                route.updated_at = _now()
+    attempt.provider_evidence_json = json.dumps(
+        {"provider_post_id": provider_post_id, "provider_request_id": provider_request_id, "community_delivery_evidence": evidence},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    attempt.community_delivery_confirmed_ids_json = json.dumps(sorted(confirmed))
+    return confirmed
+
+
 def execute_publication(db: Session, publication: SocialPublication) -> SocialPublication:
     attempts = db.query(SocialPublicationAttempt).filter(SocialPublicationAttempt.publication_id == publication.id).all()
     pending_attempts = [attempt for attempt in attempts if attempt.status != "confirmed"]
@@ -1002,8 +1133,15 @@ def execute_publication(db: Session, publication: SocialPublication) -> SocialPu
             if community_aware:
                 _reserve_community_credits(db, publication)
                 db.flush()
-            else:
+            elif publication.consent_snapshot_json is None:
+                # Existing pre-SOC-01 rows remain readable and retryable for history
+                # compatibility. New managed requests cannot enter this path because
+                # create_publication requires a community-scoped consent snapshot.
                 _charge_publication(db, publication, len(attempts))
+            else:
+                raise SocialPublicationCreditError(
+                    "Managed publishing requires a community-scoped quote before retrying"
+                )
         except (SocialPublicationCreditError, PaymentOperationsSuspended, InsufficientPipelineCreditError, PipelineCreditError) as exc:
             db.rollback()
             for attempt in pending_attempts:
@@ -1034,19 +1172,26 @@ def execute_publication(db: Session, publication: SocialPublication) -> SocialPu
                 if attempt.provider_post_id
                 else _publish_one(connection, publication)
             )
-            attempt.community_delivery_confirmed_ids = result.get("community_delivery_confirmed_ids")
             attempt.provider_post_id = result["provider_post_id"]
             attempt.provider_permalink = result["provider_permalink"]
             attempt.provider_request_id = result["provider_request_id"]
             attempt.status = "confirmed"
             attempt.confirmed_at = _now()
             attempt.last_error = None
+            _persist_attempt_delivery_evidence(db, publication, attempt, result, provider_confirmed=True)
         except SocialProviderError as exc:
             attempt.status = "retryable" if exc.retryable and attempt.attempt_count < MAX_RETRY_ATTEMPTS else "failed"
             attempt.last_error = str(exc)[:500]
             attempt.provider_request_id = exc.provider_request_id
             if exc.provider_post_id:
                 attempt.provider_post_id = exc.provider_post_id
+            _persist_attempt_delivery_evidence(
+                db,
+                publication,
+                attempt,
+                {"provider_post_id": exc.provider_post_id, "provider_request_id": exc.provider_request_id},
+                provider_confirmed=False,
+            )
         attempt.updated_at = _now()
         db.commit()
     statuses = [attempt.status for attempt in attempts]
@@ -1061,10 +1206,11 @@ def execute_publication(db: Session, publication: SocialPublication) -> SocialPu
         publication.status = "failed"
     if community_aware:
         confirmed_community_ids: set[int] = set()
-        for attempt in attempts:
-            result_community_ids = getattr(attempt, "community_delivery_confirmed_ids", None)
-            if result_community_ids:
-                confirmed_community_ids.update(int(item) for item in result_community_ids)
+        routes = db.query(SocialPublicationCommunityRoute).filter(
+            SocialPublicationCommunityRoute.publication_id == int(publication.id),
+            SocialPublicationCommunityRoute.route_status == "community_delivery_confirmed",
+        ).all()
+        confirmed_community_ids.update(int(route.community_domain_id) for route in routes)
         try:
             _settle_or_release_community_credits(
                 db,
@@ -1098,6 +1244,7 @@ def create_schedule(
     community_ids: list[int] | None = None,
     timezone_name: str = "UTC",
     commitment_days: int = 1,
+    run_until_paused: bool = False,
     tariff_version: int | None = None,
     tariff_unit_credit_cost: Decimal | None = None,
     consent_quote_id: int | None = None,
@@ -1111,13 +1258,27 @@ def create_schedule(
     connections = db.query(SocialPublicationConnection).filter(SocialPublicationConnection.user_id == user_id, SocialPublicationConnection.id.in_(safe_connections), SocialPublicationConnection.status == "connected").all()
     if len(connections) != len(safe_connections) or not connections:
         raise ValueError("All scheduled destinations must be active connections owned by this merchant")
-    if safe_communities:
-        _eligible_community_rows(db, user_id=int(user_id), community_ids=safe_communities)
-        _timezone(timezone_name)
-        if tariff_version is None or tariff_unit_credit_cost is None or not consent_snapshot_json:
-            raise ValueError("Community scheduling requires a versioned quote and immutable consent snapshot")
-        if int(commitment_days) < 1 or int(commitment_days) > 365:
-            raise ValueError("commitment_days must be between 1 and 365")
+    if not safe_communities:
+        raise ValueError("Managed scheduling requires at least one selected community")
+    _eligible_community_rows(db, user_id=int(user_id), community_ids=safe_communities)
+    zone = _timezone(timezone_name)
+    if tariff_version is None or tariff_unit_credit_cost is None or not consent_snapshot_json:
+        raise ValueError("Community scheduling requires a versioned quote and immutable consent snapshot")
+    if int(commitment_days) < 1 or int(commitment_days) > 365:
+        raise ValueError("commitment_days must be between 1 and 365")
+    consent_context = json.loads(consent_snapshot_json)
+    if sorted(int(item) for item in consent_context.get("community_ids") or []) != safe_communities:
+        raise ValueError("The selected communities changed; renewed consent is required")
+    if sorted(int(item) for item in consent_context.get("connection_ids") or []) != safe_connections:
+        raise ValueError("The selected destinations changed; renewed consent is required")
+    if str(consent_context.get("timezone_name") or "UTC") != str(timezone_name or "UTC"):
+        raise ValueError("The schedule timezone changed; renewed consent is required")
+    if int(consent_context.get("commitment_days") or 1) != int(commitment_days):
+        raise ValueError("The commitment changed; renewed consent is required")
+    if bool(consent_context.get("run_until_paused")) != bool(run_until_paused):
+        raise ValueError("The recurring approval mode changed; renewed consent is required")
+    local_start = (next_run_at if next_run_at.tzinfo is not None else next_run_at.replace(tzinfo=timezone.utc)).astimezone(zone).date()
+    local_end = None if run_until_paused else local_start + timedelta(days=int(commitment_days) - 1)
     row = SocialPublicationSchedule(
         user_id=user_id,
         frequency_minutes=frequency_minutes,
@@ -1125,6 +1286,10 @@ def create_schedule(
         community_ids_json=json.dumps(sorted(safe_communities)),
         timezone_name=str(timezone_name or "UTC"),
         commitment_days=int(commitment_days),
+        commitment_start_date=local_start,
+        commitment_end_date=local_end,
+        run_until_paused=bool(run_until_paused),
+        daily_credit_limit=(Decimal(str(tariff_unit_credit_cost)) * len(safe_communities)).quantize(Decimal("0.01")),
         tariff_version=tariff_version,
         tariff_unit_credit_cost=tariff_unit_credit_cost,
         consent_quote_id=consent_quote_id,
@@ -1222,6 +1387,18 @@ def dispatch_due_social_publications_once(db: Session, *, limit: int = 10) -> in
             schedule.updated_at = now
             db.commit()
             continue
+        schedule_zone = _timezone(schedule.timezone_name)
+        local_service_date = (
+            (schedule.next_run_at if schedule.next_run_at.tzinfo is not None else schedule.next_run_at.replace(tzinfo=timezone.utc))
+            .astimezone(schedule_zone)
+            .date()
+        )
+        if not bool(schedule.run_until_paused) and schedule.commitment_end_date is not None and local_service_date > schedule.commitment_end_date:
+            schedule.enabled = False
+            schedule.pricing_status = "completed"
+            schedule.updated_at = now
+            db.commit()
+            continue
         service = active_service_version(db, service_code=SOCIAL_PUBLICATION_SERVICE_CODE, region_code="global")
         if service is None or int(service.version) != int(schedule.tariff_version or 0) or Decimal(str(service.credit_cost)).quantize(Decimal("0.01")) != Decimal(str(schedule.tariff_unit_credit_cost or "0.00")).quantize(Decimal("0.01")):
             schedule.enabled = False
@@ -1237,6 +1414,7 @@ def dispatch_due_social_publications_once(db: Session, *, limit: int = 10) -> in
             continue
         connection_ids = _unique_ids(json.loads(schedule.connection_ids_json), field="connection_ids")
         descriptor = schedule_source_descriptor(schedule.source_reference)
+        scheduled_run_at = schedule.next_run_at
         publication = create_publication(
             db,
             user_id=schedule.user_id,
@@ -1257,7 +1435,17 @@ def dispatch_due_social_publications_once(db: Session, *, limit: int = 10) -> in
         )
         execute_publication(db, publication)
         schedule.last_run_at = now
-        schedule.next_run_at = now + timedelta(minutes=schedule.frequency_minutes)
+        next_run_at = scheduled_run_at + timedelta(minutes=schedule.frequency_minutes)
+        if not bool(schedule.run_until_paused) and schedule.commitment_end_date is not None:
+            next_local_date = (
+                (next_run_at if next_run_at.tzinfo is not None else next_run_at.replace(tzinfo=timezone.utc))
+                .astimezone(schedule_zone)
+                .date()
+            )
+            if next_local_date > schedule.commitment_end_date:
+                schedule.enabled = False
+                schedule.pricing_status = "completed"
+        schedule.next_run_at = next_run_at
         schedule.updated_at = now
         db.commit()
         processed += 1
