@@ -43,6 +43,8 @@ const BACKGROUND_SESSION_NOTICE =
   "GSN secured your member session when the app left the screen. Sign in again to continue.";
 const LOGIN_SHORTCUT_REMINDER_MS = 10_000;
 const PASSKEY_COMPANION_SHOWN_KEY = "gsn.passkey.enrollment-companion-shown";
+const PASSKEY_SIGN_IN_ATTEMPT_KEY = "gsn.passkey.sign-in-attempt";
+const PASSKEY_SIGN_IN_DAILY_LIMIT = 2;
 
 function pageShell(compact = false): React.CSSProperties {
   return {
@@ -586,9 +588,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
   const [passkeyCompanionOpen, setPasskeyCompanionOpen] = useState(false);
+  const [passkeyAutoChecking, setPasskeyAutoChecking] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [sessionNotice, setSessionNotice] = useState<string | null>(() =>
     activationComplete
@@ -674,11 +676,37 @@ export default function LoginPage() {
 
   useEffect(() => {
     let active = true;
-    getPasskeyAvailability().then((available) => {
-      if (active) setPasskeyAvailable(available);
-    });
+    (async () => {
+      const available = await getPasskeyAvailability();
+      if (!active) return;
+      setPasskeyAvailable(available);
+      if (!available || recoveryRequested) return;
+      try {
+        const stored = JSON.parse(window.localStorage.getItem(PASSKEY_SIGN_IN_ATTEMPT_KEY) || "{}");
+        if (stored.completed === true) return;
+        const day = new Date().toISOString().slice(0, 10);
+        const count = stored.day === day ? Number(stored.count || 0) : 0;
+        if (count >= PASSKEY_SIGN_IN_DAILY_LIMIT) return;
+        window.localStorage.setItem(PASSKEY_SIGN_IN_ATTEMPT_KEY, JSON.stringify({ day, count: count + 1 }));
+        setPasskeyAutoChecking(true);
+        try {
+          await onPasskeySignIn();
+        } catch (error: any) {
+          if (!active) return;
+          const message = safeStr(error?.message || error).toLowerCase();
+          setErr(
+            message.includes("cancel")
+              ? "Passkey sign-in was cancelled. Use your password or recovery instead."
+              : "Passkey sign-in could not be completed on this device. Use your password or recovery instead."
+          );
+          setPasskeyAutoChecking(false);
+        }
+      } catch {
+        // A storage-restricted browser should simply keep the normal sign-in form.
+      }
+    })();
     return () => { active = false; };
-  }, []);
+  }, [recoveryRequested]);
 
   useEffect(() => {
     if (!sessionClosed) return;
@@ -831,28 +859,20 @@ export default function LoginPage() {
   }
 
   async function onPasskeySignIn() {
-    setPasskeyBusy(true);
-    setErr(null);
-    setMsg(null);
+    const result = await loginWithPasskey({ mediation: "optional" });
+    const token = safeStr(result?.access_token);
+    const me = token ? await getMeWithTokenRetry(token) : null;
+    if (!me?.id) throw new Error("Passkey sign-in could not open the GSN session.");
     try {
-      const result = await loginWithPasskey();
-      const token = safeStr(result?.access_token);
-      const me = token ? await getMeWithTokenRetry(token) : null;
-      if (!me?.id) throw new Error("Passkey sign-in could not open the GSN session.");
-      setMsg("Passkey sign-in successful. Opening your workspace...");
-      setTimeout(() => {
-        nav(publishRecoveryTarget() || redirectTarget, { replace: true });
-      }, 500);
-    } catch (e: any) {
-      const raw = String(e?.message || "Passkey sign-in could not be completed.");
-      setErr(
-        raw.toLowerCase().includes("cancel")
-          ? "Passkey sign-in was cancelled. Use your password or recovery instead."
-          : "Passkey sign-in could not be completed. Use your password or recovery instead."
-      );
-    } finally {
-      setPasskeyBusy(false);
+      window.localStorage.setItem(PASSKEY_SIGN_IN_ATTEMPT_KEY, JSON.stringify({ completed: true }));
+    } catch {
+      // The server session is still authoritative if browser storage is unavailable.
     }
+    setPasskeyAutoChecking(false);
+    setMsg("Passkey sign-in successful. Opening your workspace...");
+    setTimeout(() => {
+      nav(publishRecoveryTarget() || redirectTarget, { replace: true });
+    }, 500);
   }
 
   function openCreateRoute() {
@@ -1464,7 +1484,34 @@ export default function LoginPage() {
             <div style={{ marginBottom: 16, ...noticeStyle("success") }}>{msg}</div>
           ) : null}
 
-          <form onSubmit={onSubmit} autoComplete="on">
+          {passkeyAutoChecking ? (
+            <div
+              role="status"
+              aria-live="polite"
+              data-gsn-passkey-auto-sign-in="checking"
+              style={{
+                marginBottom: 16,
+                borderRadius: 22,
+                border: "1px solid rgba(243,208,106,0.30)",
+                background: "linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.045) 100%)",
+                color: "#F8FBFF",
+                padding: "18px 16px",
+                textAlign: "center",
+                fontWeight: 850,
+                lineHeight: 1.45,
+                boxShadow: "0 18px 34px rgba(0,8,18,0.18)",
+              }}
+            >
+              Checking for your GSN passkey. Confirm with your phone screen lock if your device asks.
+            </div>
+          ) : null}
+
+          <form
+            onSubmit={onSubmit}
+            autoComplete="on"
+            hidden={passkeyAutoChecking}
+            aria-hidden={passkeyAutoChecking}
+          >
             <div
               style={{
                 borderRadius: 26,
@@ -1507,7 +1554,7 @@ export default function LoginPage() {
                     onChange={(e) => setEmail(e.target.value)}
                     aria-label="Phone number, email, or GSN ID"
                     placeholder="Enter phone, email, or GSN ID"
-                    autoComplete="username"
+                    autoComplete="username webauthn"
                     inputMode="text"
                     autoCapitalize="none"
                     spellCheck={false}
@@ -1592,28 +1639,6 @@ export default function LoginPage() {
                 Sign in to GSN
               </PrimaryButton>
             </div>
-
-            {passkeyAvailable ? <div style={{ marginTop: 10, display: "grid", gap: 7 }}>
-              <SecondaryButton
-                type="button"
-                onClick={onPasskeySignIn}
-                disabled={busy || passkeyBusy || recoveryBusy}
-                stableHeight={52}
-                fullWidth
-                debugId="login.passkey.sign-in"
-                style={{
-                  borderColor: "rgba(243,208,106,0.55)",
-                  color: "#FFF7D6",
-                  background: "rgba(243,208,106,0.10)",
-                  fontWeight: 900,
-                }}
-              >
-                {passkeyBusy ? "Waiting for your device..." : "Sign in with passkey"}
-              </SecondaryButton>
-              <div style={{ textAlign: "center", color: "rgba(235,243,252,0.72)", fontSize: 12 }}>
-                Use your device screen lock or security key. Password and recovery remain available.
-              </div>
-            </div> : null}
 
             <details style={quietDisclosureStyle()}>
               <StableDisclosureSummary

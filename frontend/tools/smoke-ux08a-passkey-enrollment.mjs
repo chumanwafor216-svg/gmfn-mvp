@@ -20,8 +20,10 @@ async function addAuthenticator(context, page) {
   });
 }
 
-async function signInWithPassword(page) {
-  await page.goto(`${baseUrl}/login?force=1`, { waitUntil: "domcontentloaded" });
+async function signInWithPassword(page, { currentPage = false } = {}) {
+  if (!currentPage) {
+    await page.goto(`${baseUrl}/login?force=1`, { waitUntil: "domcontentloaded" });
+  }
   await page.getByLabel("Phone number, email, or GSN ID").fill(testEmail);
   await page.getByRole("textbox", { name: "Password" }).fill(testPassword);
   await page.getByRole("button", { name: "Sign in to GSN" }).click();
@@ -61,7 +63,8 @@ async function companionOrDiagnostic(page) {
 const dismissContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const dismissPage = await dismissContext.newPage();
 await addAuthenticator(dismissContext, dismissPage);
-await signInWithPassword(dismissPage);
+await dismissPage.goto(`${baseUrl}/login?force=1`, { waitUntil: "domcontentloaded" });
+await signInWithPassword(dismissPage, { currentPage: true });
 const dismissCompanion = await companionOrDiagnostic(dismissPage);
 await dismissPage.screenshot({ path: "C:\\tmp\\ux08a-passkey-companion-390.png", fullPage: true });
 await dismissCompanion.getByRole("button", { name: "Not now" }).click();
@@ -70,7 +73,8 @@ await dismissPage.waitForURL(/\/app\//, { timeout: 20_000 });
 const enableContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const enablePage = await enableContext.newPage();
 await addAuthenticator(enableContext, enablePage);
-await signInWithPassword(enablePage);
+await enablePage.goto(`${baseUrl}/login?force=1`, { waitUntil: "domcontentloaded" });
+await signInWithPassword(enablePage, { currentPage: true });
 const enableCompanion = await companionOrDiagnostic(enablePage);
 await enableCompanion.getByRole("button", { name: "Enable passkey" }).click();
 await enablePage.waitForURL(/\/shop\//, { timeout: 20_000 });
@@ -99,7 +103,6 @@ const meResponsePromise = enablePage.waitForResponse(
   (response) => response.url().includes("/auth/me") && response.status() === 200,
   { timeout: 20_000 }
 );
-await enablePage.getByRole("button", { name: "Sign in with passkey" }).click();
 const meResponse = await meResponsePromise;
 const meBody = await meResponse.json();
 if (String(meBody?.email || "").toLowerCase() !== testEmail.toLowerCase()) {

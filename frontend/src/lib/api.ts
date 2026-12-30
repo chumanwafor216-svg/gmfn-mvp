@@ -816,14 +816,20 @@ function preparePasskeyCreationOptions(options: any): any {
   };
 }
 
-function preparePasskeyRequestOptions(options: any): any {
-  return {
+function preparePasskeyRequestOptions(options: any, discoverable = false): any {
+  const prepared = {
     ...options,
     challenge: passkeyBase64UrlToBuffer(options.challenge),
     allowCredentials: Array.isArray(options.allowCredentials)
       ? options.allowCredentials.map((item: any) => ({ ...item, id: passkeyBase64UrlToBuffer(item.id) }))
       : undefined,
   };
+
+  if (discoverable) {
+    delete prepared.allowCredentials;
+  }
+
+  return prepared;
 }
 
 function serializePasskeyCredential(credential: any): Record<string, any> {
@@ -876,6 +882,11 @@ export async function getPasskeyAvailability(): Promise<boolean> {
     return false;
   }
   try {
+    const publicKeyCredential = (window as any).PublicKeyCredential;
+    if (typeof publicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === "function") {
+      const nativeAvailable = await publicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+      if (!nativeAvailable) return false;
+    }
     const result = await httpJson("/auth/passkeys/config", "GET", undefined, {
       includeAuth: false,
       quiet: true,
@@ -938,11 +949,14 @@ export async function removePasskey(passkeyId: number): Promise<any> {
   return result;
 }
 
-export async function loginWithPasskey(): Promise<any> {
+export async function loginWithPasskey(options: {
+  mediation?: "optional" | "conditional";
+} = {}): Promise<any> {
   assertPasskeySupport();
-  const options = await httpJson("/auth/passkeys/authentication/options", "POST", {});
+  const requestOptions = await httpJson("/auth/passkeys/authentication/options", "POST", {});
   const credential = await navigator.credentials.get({
-    publicKey: preparePasskeyRequestOptions(options),
+    publicKey: preparePasskeyRequestOptions(requestOptions, true),
+    mediation: options.mediation || "optional",
   } as any);
   if (!credential) throw new Error("Passkey sign-in was cancelled.");
   const out = await httpJson("/auth/passkeys/authentication/verify", "POST", {

@@ -12360,3 +12360,28 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - No browser UX, recovery policy, payment, DNS or deployment behavior was
   changed beyond this narrowly scoped registration distinction. Exact-SHA CI
   and release approval remain required.
+
+## 2026-12-30 - Passkey sign-in Companion simplification (review only)
+
+- Removed the permanent `Sign in with passkey` action from the login form.
+- Reused the existing WebAuthn availability contract and added native
+  platform-authenticator gating before showing a sign-in Companion.
+- The sign-in Companion has only `Sign in with passkey` and `Not now`, is
+  limited to two displays per local calendar day, and stops after successful
+  passkey sign-in. Password, recovery and Identity Integrity management remain
+  available.
+- Passkey failures stay inside the Companion and direct the member to the
+  existing password form instead of adding a persistent error/action block.
+- Frontend production build, smoke-script syntax, repository preflight and
+  `git diff --check` pass. No isolated Chromium server was running, so no new
+  browser or physical-phone acceptance is claimed. No push or deployment was
+  performed.
+## 2026-12-30 - Automatic passkey sign-in attempt (review only)
+
+- Reused the existing identifier-free `/auth/passkeys/authentication/options` flow and the current `/auth/me` identity check.
+- The branded `/login` route now attempts discoverable WebAuthn sign-in automatically when the exact approved HTTPS origin, server configuration, secure context, and platform authenticator are available.
+- The permanent sign-in button and separate sign-in popup are no longer rendered. Cancellation, browser suppression, missing credentials, unsupported devices, origin mismatch, or unavailable configuration returns the existing password/recovery form.
+- Automatic attempts are limited to two per local calendar day until a successful passkey sign-in marks the device complete. Public shop links remain public and do not trigger authentication.
+- The existing `GsnInstallPrompt` remains the shortcut path. Browsers may offer an install prompt; iOS and unsupported browsers still require the documented manual Add to Home Screen steps. Websites cannot silently install a phone shortcut.
+- Validation: `npm run build` passed, `git diff --check` passed. The focused Chromium smoke was updated but not run because no local frontend/backend server was available in this worktree; no physical phone acceptance is claimed.
+- No push, deployment, DNS, payment, recovery, or backend changes were made for this review-only change.
