@@ -1270,6 +1270,7 @@ def login(
             "sub": user.email,
             "auth_method": "password",
             "auth_time": int(datetime.now(timezone.utc).timestamp()),
+            "session_id": secrets.token_urlsafe(32),
         }
     )
     return {

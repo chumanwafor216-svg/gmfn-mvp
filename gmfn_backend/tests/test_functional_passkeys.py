@@ -11,8 +11,8 @@ from sqlalchemy import inspect
 from app.db.database import SessionLocal, engine
 from app.db.passkey_models import WebAuthnChallenge, WebAuthnCredential
 from app.db.models import User
-from app.api.routes.passkeys import _consume_challenge, _now
-from app.core.security import create_access_token, get_password_hash
+from app.api.routes.passkeys import _consume_challenge, _now, _require_recent_reverification
+from app.core.security import create_access_token, decode_token, get_password_hash
 from app.services.passkey_service import (
     issue_passkey_password_session_grant,
     issue_passkey_reverification_grant,
@@ -221,6 +221,7 @@ def test_password_session_enrollment_grant_is_fresh_and_session_bound(client, mo
                 "sub": user.email,
                 "auth_method": "password",
                 "auth_time": int(_now().timestamp()),
+                "session_id": "session-one-signed-id",
             }
         )
 
@@ -237,6 +238,14 @@ def test_password_session_enrollment_grant_is_fresh_and_session_bound(client, mo
             access_token=token,
             grant=grant,
         )
+        with pytest.raises(HTTPException) as revocation_grant:
+            _require_recent_reverification(
+                db,
+                user,
+                access_token=token,
+                reverification_token=grant,
+            )
+        assert revocation_grant.value.status_code == 403
 
         wrong_password = client.post(
             "/auth/passkeys/enrollment/confirm-password",
@@ -266,6 +275,7 @@ def test_password_session_enrollment_grant_is_fresh_and_session_bound(client, mo
                 "sub": user.email,
                 "auth_method": "password",
                 "auth_time": int((_now() - timedelta(minutes=6)).timestamp()),
+                "session_id": "stale-signed-id",
             }
         )
         stale = client.post(
@@ -296,6 +306,73 @@ def test_password_session_enrollment_grant_is_fresh_and_session_bound(client, mo
                 grant=password_grant,
             )
         assert expired.value.status_code == 403
+
+
+def test_password_login_issues_unique_signed_session_ids(client, monkeypatch):
+    monkeypatch.setenv("GMFN_DEV_MODE", "1")
+    monkeypatch.setenv("SECRET_KEY", "passkey-test-secret")
+    with SessionLocal() as db:
+        db.add(User(email="password-session@example.com", hashed_password=get_password_hash("correct-password")))
+        db.commit()
+
+    first = client.post(
+        "/auth/login",
+        data={"username": "password-session@example.com", "password": "correct-password"},
+    )
+    second = client.post(
+        "/auth/login",
+        data={"username": "password-session@example.com", "password": "correct-password"},
+    )
+    assert first.status_code == 200, first.text
+    assert second.status_code == 200, second.text
+    first_claims = decode_token(first.json()["access_token"])
+    second_claims = decode_token(second.json()["access_token"])
+    assert first_claims["auth_method"] == "password"
+    assert second_claims["auth_method"] == "password"
+    assert first_claims["session_id"]
+    assert second_claims["session_id"]
+    assert first_claims["session_id"] != second_claims["session_id"]
+
+
+def test_password_confirmation_failures_are_rate_limited(client, monkeypatch):
+    monkeypatch.setenv("GMFN_DEV_MODE", "1")
+    monkeypatch.setenv("SECRET_KEY", "passkey-test-secret")
+    monkeypatch.setenv("GSN_WEBAUTHN_RP_ID", "localhost")
+    monkeypatch.setenv("GSN_WEBAUTHN_ORIGIN", "http://localhost:5173")
+
+    with SessionLocal() as db:
+        user = User(
+            email="passkey-confirm-rate@example.com",
+            hashed_password=get_password_hash("correct-password"),
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        token = create_access_token(
+            data={
+                "sub": user.email,
+                "auth_method": "password",
+                "auth_time": int(_now().timestamp()),
+                "session_id": "rate-limit-session-id",
+            }
+        )
+
+    headers = {"Authorization": f"Bearer {token}"}
+    for _ in range(5):
+        failed = client.post(
+            "/auth/passkeys/enrollment/confirm-password",
+            headers=headers,
+            json={"password": "wrong-password"},
+        )
+        assert failed.status_code == 401, failed.text
+
+    limited = client.post(
+        "/auth/passkeys/enrollment/confirm-password",
+        headers=headers,
+        json={"password": "wrong-password"},
+    )
+    assert limited.status_code == 429, limited.text
+    assert limited.json()["detail"]["code"] == "passkey_password_confirmation_rate_limited"
 
 
 def test_passkey_config_requires_explicit_approved_https_origin(client, monkeypatch):

@@ -12288,3 +12288,35 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Exact-SHA CI and review-branch push remain pending. Do not deploy until CI and
   a browser run against the matching backend prove the companion, dismissal,
   native confirmation and fallback path.
+
+## 2026-12-30 - UX-08A final acceptance hardening (review only)
+
+- Continued from exact candidate `16e7cf6c58ca40d347f809f4cced35da9e596082`
+  on isolated branch `codex/ux08a-passkey-20261230`. The earlier companion
+  evidence was not reused as final proof because the first local browser run
+  was connected to an older backend and returned `404` for the grant route.
+- Corrected the diagnostic grant request in
+  `frontend/tools/smoke-ux08a-passkey-enrollment.mjs` to `POST` and expanded
+  the same 390px runner to prove both `Not now` and the complete enrollment,
+  logout and discoverable sign-in path. The runner opens the existing mobile
+  navigation drawer before using its existing `Log out` action; no product UI
+  was added for the test.
+- Password-issued JWTs now carry a unique signed `session_id`. Fresh-session
+  validation requires that claim, password-confirmation failures are limited
+  to five per requester/user in the existing WebAuthn challenge store, and a
+  password-session grant is accepted only by initial registration, never by
+  revocation. Existing recovery, activation and enrollment policy gates remain
+  in force.
+- Focused backend tests: `13 passed`. Frontend production build passed and
+  repository engineering preflight passed.
+- Fresh disposable SQLite rehearsal upgraded through
+  `20261230_functional_passkeys`. Chromium virtual authenticator at `390x844`
+  passed: password login -> companion -> `Not now`; password login ->
+  companion -> `Enable passkey` -> native device consent -> existing mobile
+  logout -> discoverable passkey sign-in -> `/auth/me` `200`, exact synthetic
+  account email `ux08a-final-2@test.com` and GSN ID `GMFN-U-B1B4B7A4`.
+  Screenshots: `C:\tmp\ux08a-passkey-companion-390.png` and
+  `C:\tmp\ux08a-passkey-signin-390.png`.
+- This is Chromium virtual-authenticator evidence only; it does not claim
+  physical iPhone, Android or Windows-device acceptance. The candidate remains
+  review-only, with no deployment, payment, DNS or activation change.

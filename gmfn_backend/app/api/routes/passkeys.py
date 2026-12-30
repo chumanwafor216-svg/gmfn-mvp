@@ -51,6 +51,8 @@ CHALLENGE_TTL = timedelta(minutes=2)
 RATE_WINDOW = timedelta(minutes=5)
 RATE_LIMIT = 10
 PASSWORD_SESSION_MAX_AGE = timedelta(minutes=5)
+PASSWORD_CONFIRM_FAILURE_OPERATION = "password_confirm_failure"
+PASSWORD_CONFIRM_FAILURE_LIMIT = 5
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 
 
@@ -170,6 +172,7 @@ def _require_recent_reverification(
     access_token: str | None,
     reverification_token: str | None,
     consume: bool = False,
+    allow_password_session: bool = False,
 ) -> None:
     if is_user_activation_pending(user):
         raise HTTPException(status_code=403, detail={"code": "account_activation_pending", "message": "Activate this GSN account before adding a passkey."})
@@ -188,6 +191,8 @@ def _require_recent_reverification(
     )
     if grant_row.operation == PASSKEY_REVERIFICATION_OPERATION and not profile:
         raise HTTPException(status_code=403, detail={"code": "passkey_reverification_required", "message": "Verify your private recovery challenge before adding a passkey.", "next_action": "verify_private_recovery"})
+    if grant_row.operation == PASSKEY_PASSWORD_SESSION_OPERATION and not allow_password_session:
+        raise HTTPException(status_code=403, detail={"code": "passkey_reverification_required", "message": "This password-session grant is valid only for initial passkey enrolment."})
 
 
 def _require_enrollment_policy(db: Session, user: User) -> None:
@@ -225,6 +230,7 @@ def _require_fresh_password_session(access_token: str | None) -> None:
         claims = decode_token(str(access_token or ""))
         auth_method = str(claims.get("auth_method") or "")
         auth_time = int(claims.get("auth_time") or 0)
+        session_id = str(claims.get("session_id") or "").strip()
     except Exception as exc:
         raise HTTPException(
             status_code=403,
@@ -234,7 +240,7 @@ def _require_fresh_password_session(access_token: str | None) -> None:
             },
         ) from exc
     age = _now().timestamp() - auth_time
-    if auth_method != "password" or age < 0 or age > PASSWORD_SESSION_MAX_AGE.total_seconds():
+    if not session_id or auth_method != "password" or age < 0 or age > PASSWORD_SESSION_MAX_AGE.total_seconds():
         raise HTTPException(
             status_code=403,
             detail={
@@ -274,9 +280,47 @@ def issue_enrollment_grant(
     return _enrollment_grant_response(db, current_user, access_token)
 
 
+def _password_confirmation_requester(db: Session, request: Request, user: User) -> str:
+    requester_hash = _requester_hash(request)
+    cutoff = _now() - RATE_WINDOW
+    recent_failures = (
+        db.query(WebAuthnChallenge.id)
+        .filter(WebAuthnChallenge.user_id == int(user.id))
+        .filter(WebAuthnChallenge.operation == PASSWORD_CONFIRM_FAILURE_OPERATION)
+        .filter(WebAuthnChallenge.requester_hash == requester_hash)
+        .filter(WebAuthnChallenge.created_at >= cutoff)
+        .count()
+    )
+    if recent_failures >= PASSWORD_CONFIRM_FAILURE_LIMIT:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "code": "passkey_password_confirmation_rate_limited",
+                "message": "Too many password confirmation attempts. Try again shortly.",
+            },
+        )
+    return requester_hash
+
+
+def _record_password_confirmation_failure(db: Session, user: User, requester_hash: str) -> None:
+    now = _now()
+    db.add(
+        WebAuthnChallenge(
+            user_id=int(user.id),
+            operation=PASSWORD_CONFIRM_FAILURE_OPERATION,
+            challenge_hash=hashlib.sha256(secrets.token_bytes(32)).hexdigest(),
+            requester_hash=requester_hash,
+            expires_at=now + RATE_WINDOW,
+            created_at=now,
+        )
+    )
+    db.commit()
+
+
 @router.post("/enrollment/confirm-password")
 def confirm_enrollment_password(
     payload: PasskeyPasswordConfirmIn,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     access_token: str | None = Depends(oauth2_scheme),
@@ -285,7 +329,9 @@ def confirm_enrollment_password(
     _require_enrollment_policy(db, current_user)
     if not access_token:
         raise HTTPException(status_code=401, detail="An authenticated session is required for passkey enrollment.")
+    requester_hash = _password_confirmation_requester(db, request, current_user)
     if not verify_password(payload.password, str(current_user.hashed_password or "")):
+        _record_password_confirmation_failure(db, current_user, requester_hash)
         raise HTTPException(
             status_code=401,
             detail={
@@ -387,7 +433,7 @@ def registration_options(
     reverification_token: str | None = Header(default=None, alias="X-GSN-Passkey-Reverification"),
 ) -> Dict[str, Any]:
     rp_id, _ = _public_config()
-    _require_recent_reverification(db, current_user, access_token=access_token, reverification_token=reverification_token)
+    _require_recent_reverification(db, current_user, access_token=access_token, reverification_token=reverification_token, allow_password_session=True)
     requester_hash = _enforce_rate_limit(db, request)
     active = (
         db.query(WebAuthnCredential)
@@ -422,7 +468,7 @@ def registration_verify(
     reverification_token: str | None = Header(default=None, alias="X-GSN-Passkey-Reverification"),
 ) -> Dict[str, Any]:
     rp_id, origin = _public_config()
-    _require_recent_reverification(db, current_user, access_token=access_token, reverification_token=reverification_token)
+    _require_recent_reverification(db, current_user, access_token=access_token, reverification_token=reverification_token, allow_password_session=True)
     try:
         challenge = _challenge_from_payload(payload.credential)
         row = _consume_challenge(db, challenge=challenge, operation="registration")
@@ -450,7 +496,7 @@ def registration_verify(
     )
     db.add(credential)
     try:
-        _require_recent_reverification(db, current_user, access_token=access_token, reverification_token=reverification_token, consume=True)
+        _require_recent_reverification(db, current_user, access_token=access_token, reverification_token=reverification_token, consume=True, allow_password_session=True)
         db.commit()
     except IntegrityError:
         db.rollback()
