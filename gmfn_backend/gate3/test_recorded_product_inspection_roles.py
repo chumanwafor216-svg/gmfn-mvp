@@ -35,8 +35,6 @@ PARENT_TABLES = (
     "pipeline_credit_service_quotes",
     "pipeline_credit_service_spend_orders",
     "pipeline_credit_acquisition_orders",
-    "pipeline_credit_ledger_entries",
-    "community_domains",
 )
 OWNER_CONTROLLED_EXISTING_TABLES = (
     "marketplace_public_discovery_enquiries",

@@ -12439,3 +12439,19 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   boundary to the hardening migration's actual predecessor, avoiding an
   unrelated historical `marketplace_products` DDL lock. Local SOC-01
   regressions remain green; the corrected candidate is awaiting exact-SHA CI.
+
+## 2026-12-30 — SOC-01 migration guard correction
+
+- The social revisions now start from the verified live
+  `20261230_functional_passkeys` head in deployment guards and runtime
+  preflight, with the social loop explicitly disabled.
+- Owner-mediated preparation adds only the application-owned
+  `pipeline_credit_accounts.reserved_balance` column and grants migration
+  references where the configured owner owns the parent. Migration-created
+  `community_domains` and `pipeline_credit_ledger_entries` remain owned by
+  `gsn_migrator`; the rehearsal does not transfer their ownership.
+- The first exact-SHA PostgreSQL run exposed that fixture ownership mistake;
+  focused regressions and repository preflight now pass after correcting it.
+- No deployment, live publishing, live Pipeline Credit debit, or provider
+  acceptance was performed. Existing 390px simulated-provider evidence remains
+  the accepted browser evidence for this batch.

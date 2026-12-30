@@ -33,7 +33,6 @@ PIPELINE_CREDIT_PARENT_TABLES = (
     "pipeline_credit_service_quotes",
     "pipeline_credit_service_spend_orders",
     "pipeline_credit_acquisition_orders",
-    "pipeline_credit_ledger_entries",
 )
 SOCIAL_PUBLICATION_PARENT_TABLES = (
     "community_domains",
@@ -1258,11 +1257,26 @@ def prepare_social_publication_parent_references(migration_role: str) -> None:
     try:
         with engine.begin() as connection:
             for table_name in SOCIAL_PUBLICATION_PARENT_TABLES:
-                _verify_owner_connection(
-                    connection,
-                    owner_role,
-                    table_name=table_name,
-                )
+                table_owner = connection.execute(
+                    sa.text(
+                        "SELECT pg_get_userbyid(c.relowner) "
+                        "FROM pg_class c "
+                        "JOIN pg_namespace n ON n.oid = c.relnamespace "
+                        "WHERE n.nspname = 'public' AND c.relname = :table_name"
+                    ),
+                    {"table_name": table_name},
+                ).scalar_one_or_none()
+                if table_owner is None:
+                    raise RuntimeError(
+                        f"Social publication parent table is missing: {table_name}"
+                    )
+                if table_owner == migration_role:
+                    continue
+                if table_owner != owner_role:
+                    raise RuntimeError(
+                        f"Social publication parent table {table_name} is owned by "
+                        f"unexpected role {table_owner}"
+                    )
                 connection.execute(
                     sa.text(
                         "GRANT REFERENCES ON TABLE public."
