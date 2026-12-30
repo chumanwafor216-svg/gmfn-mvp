@@ -7,7 +7,6 @@ const frontendPort = 4184;
 const apiPort = 4185;
 const liteOrigin = `http://lite.globalsupportnetwork.org:${frontendPort}`;
 const fullOrigin = `http://app.globalsupportnetwork.org:${frontendPort}`;
-const targetCookieName = "gsn_lite_install_target";
 const targetA = "/shop/GMFN-U-A?product_id=7#shop-block-3";
 const targetB = "/shop/GMFN-U-B?product_id=9#shop-block-2";
 
@@ -67,7 +66,7 @@ async function manifestFor(page) {
 }
 
 async function open(page, origin, target) {
-  await page.goto(`${origin}${target}`, { waitUntil: "domcontentloaded" });
+  return page.goto(`${origin}${target}`, { waitUntil: "domcontentloaded" });
 }
 
 const api = startMockApi();
@@ -87,7 +86,9 @@ try {
   const context = await browser.newContext();
   const page = await context.newPage();
 
-  await open(page, liteOrigin, targetA);
+  const initialResponse = await open(page, liteOrigin, targetA);
+  assert.equal(initialResponse?.headers()["cache-control"], "private, no-store, max-age=0", "personalized Lite HTML must be private and uncached");
+  assert.equal(initialResponse?.headers()["cdn-cache-control"], "private, no-store, max-age=0", "personalized Lite HTML must be private at the CDN");
   const initialA = await manifestFor(page);
   assert.match(initialA.href, /\/lite-manifest\.json\?target=/, "Lite HTML must serve the Lite manifest directly");
   assert.equal(initialA.manifest.start_url, "/shop/GMFN-U-A?product_id=7", "A manifest must retain A's exact path and query");
@@ -101,9 +102,9 @@ try {
   assert.doesNotMatch(await page.evaluate(() => document.cookie), /gsn_lite_install_target=/, "cancelled installation must leave no merchant target");
 
   await open(page, liteOrigin, targetA);
-  await page.evaluate((target) => {
-    document.cookie = `${"gsn_lite_install_target"}=${encodeURIComponent(target)}; Path=/; Max-Age=31536000; SameSite=Lax`;
-  }, targetA);
+  await page.getByRole("button", { name: "Install GSN Lite" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "I installed GSN Lite" }).click();
+  assert.match(await page.evaluate(() => document.cookie), /gsn_lite_install_target=/, "the real manual confirmation must save the launch target");
   const acceptedA = await manifestFor(page);
   assert.equal(acceptedA.manifest.start_url, "/shop/GMFN-U-A?product_id=7#shop-block-3", "accepted installation must retain A's path, query and section");
 
@@ -112,27 +113,32 @@ try {
   assert.equal(savedAWhileViewingB.manifest.start_url, "/shop/GMFN-U-A?product_id=7#shop-block-3", "viewing B must not silently replace installed A");
   assert.match(page.url(), /\/shop\/GMFN-U-B\?product_id=9#shop-block-2$/, "B must still open in the browser while A remains the saved launch target");
 
-  const installedContext = await browser.newContext();
-  await installedContext.addInitScript(() => {
+  await context.addInitScript(() => {
     const nativeMatchMedia = window.matchMedia.bind(window);
     window.matchMedia = (query) => {
       if (query === "(display-mode: standalone)") return { matches: true, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } };
       return nativeMatchMedia(query);
     };
   });
-  await installedContext.addCookies([{ name: targetCookieName, value: encodeURIComponent(targetA), domain: "lite.globalsupportnetwork.org", path: "/" }]);
-  const reopened = await installedContext.newPage();
+  const reopened = await context.newPage();
   await open(reopened, liteOrigin, "/shop/GMFN-U-A?product_id=7");
   assert.match(reopened.url(), /\/shop\/GMFN-U-A\?product_id=7#shop-block-3$/, "standalone reopen must restore A's accepted section");
 
-  const fullPage = await context.newPage();
+  const secondContext = await browser.newContext();
+  const secondPage = await secondContext.newPage();
+  await open(secondPage, liteOrigin, targetB);
+  const independentB = await manifestFor(secondPage);
+  assert.equal(independentB.manifest.start_url, "/shop/GMFN-U-B?product_id=9", "a separate browser context must not inherit A's launch target");
+  assert.doesNotMatch(await secondPage.evaluate(() => document.cookie), /gsn_lite_install_target=/, "a separate browser context must have no saved Lite target");
+
+  const fullPage = await secondContext.newPage();
   await open(fullPage, fullOrigin, targetA);
   const full = await manifestFor(fullPage);
   assert.match(full.href, /\/manifest\.json$/, "full GSN must retain its own manifest");
   assert.match(await fullPage.evaluate(() => document.title), /^GSN Marketplace/, "full GSN must retain its own document identity");
   assert.equal(await fullPage.evaluate(() => document.cookie), "", "Lite install state must not cross into full GSN");
 
-  await installedContext.close();
+  await secondContext.close();
   console.log("GSN Lite browser journey passed: A is consented and reopened, B does not replace A, and full GSN remains independent.");
 } finally {
   if (browser) await browser.close().catch(() => {});

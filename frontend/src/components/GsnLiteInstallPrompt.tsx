@@ -157,7 +157,7 @@ export default function GsnLiteInstallPrompt({ gmfnId, shopName, compact = false
             <ol style={{ margin: 0, paddingLeft: 20, color: "#214661", fontSize: 13, lineHeight: 1.6 }}>
               {guideText(environment).map((step) => <li key={step}>{step}</li>)}
             </ol>
-            <button type="button" onClick={() => setOpen(false)} style={{ marginTop: 18, width: "100%", minHeight: 44, borderRadius: 999, border: "1px solid #C9D9E8", background: "#F5FAFF", color: "#123E61", font: "inherit", fontWeight: 900, cursor: "pointer" }}>
+            <button type="button" onClick={confirmManualInstall} style={{ marginTop: 18, width: "100%", minHeight: 44, borderRadius: 999, border: "1px solid #C9D9E8", background: "#F5FAFF", color: "#123E61", font: "inherit", fontWeight: 900, cursor: "pointer" }}>
               I installed GSN Lite
             </button>
             <button type="button" onClick={() => setOpen(false)} style={{ marginTop: 8, width: "100%", minHeight: 40, border: 0, background: "transparent", color: "#47657D", font: "inherit", fontWeight: 800, cursor: "pointer" }}>

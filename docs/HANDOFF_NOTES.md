@@ -12496,3 +12496,10 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Full-to-Lite handoff now preserves the current shared pathname, query and hash. The saved hash/section is restored only when the installed Lite app reopens the same saved path/query; opening another merchant in a browser does not replace the saved launch target.
 - Added `npm run smoke:gsn-lite-install`, a local Playwright journey with two merchant links and separate full/Lite host identities. It passed: cancelled A leaves no target, A is accepted and reopens with its section, B opens without changing A, and full GSN retains its own manifest and identity.
 - Focused audit, frontend build and repository diff checks pass. No deployment, DNS/TLS configuration, payment or commercial activation was performed. Physical Android/iPhone coexistence remains pending domain/TLS setup and controlled device acceptance.
+
+## 2026-12-30 - GL-04–06 Lite manual confirmation and cache correction (review only)
+
+- Wired the existing `confirmManualInstall` handler to the visible `I installed GSN Lite` button; manual confirmation now records the launch target instead of only closing the dialog.
+- Lite HTML responses now send `Cache-Control: private, no-store, max-age=0` and `CDN-Cache-Control: private, no-store, max-age=0`, including personalized Shop Diary HTML and the Lite shell. Full GSN HTML caching remains unchanged.
+- Updated the focused browser journey to click the real confirmation button, assert both cache headers, and use two separate browser contexts. It passed cancellation, A consent/reopen, B non-replacement, and full-GSN independence without cookie injection.
+- Focused Lite audit, production frontend build, and browser smoke passed. No deployment, DNS/TLS configuration, payment or commercial activation was performed; physical Android/iPhone acceptance remains pending.

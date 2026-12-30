@@ -35,6 +35,10 @@ const publicApiOrigin = firstOrigin(
 const GSN_LITE_HOSTNAME = "lite.globalsupportnetwork.org";
 const GSN_LITE_MANIFEST_PATH = "/lite-manifest.json";
 const GSN_LITE_INSTALL_COOKIE = "gsn_lite_install_target";
+const GSN_LITE_HTML_CACHE_HEADERS = {
+  "Cache-Control": "private, no-store, max-age=0",
+  "CDN-Cache-Control": "private, no-store, max-age=0",
+};
 
 const mimeTypes = new Map([
   [".css", "text/css; charset=utf-8"],
@@ -339,6 +343,7 @@ async function indexLiteHtmlWithMeta(meta, url, req) {
 }
 
 async function serveShopHtml(res, gmfnId, searchParams, requestOrigin = publicFrontendOrigin, requestUrl = null, req = null) {
+  const isLiteHtml = requestUrl?.hostname?.toLowerCase() === GSN_LITE_HOSTNAME;
   const frontendOrigin = new URL(requestOrigin).hostname.toLowerCase() === GSN_LITE_HOSTNAME
     ? requestOrigin
     : publicFrontendOrigin;
@@ -365,10 +370,10 @@ async function serveShopHtml(res, gmfnId, searchParams, requestOrigin = publicFr
       ? await indexLiteHtmlWithMeta(meta, requestUrl, req)
       : await indexHtmlWithMeta(meta);
     send(res, 200, html, "text/html; charset=utf-8", {
-      "Cache-Control": "public, max-age=300",
+      ...(isLiteHtml ? GSN_LITE_HTML_CACHE_HEADERS : { "Cache-Control": "public, max-age=300" }),
     });
   } catch {
-    createReadStream(indexPath).pipe(writeHead(res, 200, "text/html; charset=utf-8"));
+    createReadStream(indexPath).pipe(writeHead(res, 200, "text/html; charset=utf-8", isLiteHtml ? GSN_LITE_HTML_CACHE_HEADERS : {}));
   }
 }
 
@@ -624,8 +629,7 @@ createServer(async (req, res) => {
     if (url.hostname.toLowerCase() === GSN_LITE_HOSTNAME && req.method === "GET" && acceptsHtml && !url.pathname.startsWith("/assets/")) {
       const html = await fs.readFile(indexPath, "utf8");
       send(res, 200, liteShellHtml(html, url, req), "text/html; charset=utf-8", {
-        "Cache-Control": "no-store, max-age=0",
-        "CDN-Cache-Control": "no-store",
+        ...GSN_LITE_HTML_CACHE_HEADERS,
       });
       return;
     }

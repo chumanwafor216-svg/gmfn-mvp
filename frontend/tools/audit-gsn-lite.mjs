@@ -37,6 +37,8 @@ expect(server.includes('requestOriginFromHeaders(req)'), "Server must preserve t
 expect(server.includes('const GSN_LITE_MANIFEST_PATH = "/lite-manifest.json"'), "Server must define the Lite manifest path");
 expect(server.includes("function liteShellHtml"), "Server must transform the initial Lite HTML before the browser reads its manifest");
 expect(server.includes('acceptsHtml'), "Lite shell transformation must be limited to HTML document requests");
+expect(server.includes('"Cache-Control": "private, no-store, max-age=0"'), "Personalized Lite HTML must not be publicly cached");
+expect(server.includes('"CDN-Cache-Control": "private, no-store, max-age=0"'), "Personalized Lite HTML must not be cached by the CDN");
 expect(server.includes('url.pathname === "/lite-manifest.json"'), "Server must support the dynamic Lite manifest");
 expect(installPrompt.includes("Install GSN Lite"), "Shop Diary must expose the Lite install action");
 expect(installPrompt.includes("rememberLiteInstallTarget"), "Lite install must preserve the launch target only after installation confirmation");
