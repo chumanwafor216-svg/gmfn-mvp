@@ -2914,10 +2914,8 @@ export default function IdentityIntegrityPage() {
     }
   }
 
-  async function handleRecoveryVerify(e: React.FormEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (recoveryBusy) return;
+  async function verifyRecoveryForPasskey(): Promise<boolean> {
+    if (recoveryBusy) return false;
 
     const answers = recoveryAnswers.map((item) => safeStr(item));
 
@@ -2926,7 +2924,7 @@ export default function IdentityIntegrityPage() {
       setRecoverySuccess("");
       setActiveIdentityTask("recovery");
       setCollapsed((prev) => ({ ...prev, recovery: false }));
-      return;
+      return false;
     }
 
     setRecoveryBusy(true);
@@ -2947,17 +2945,25 @@ export default function IdentityIntegrityPage() {
         setRecoverySuccess(
           "Recovery challenge passed. Identity continuity has been updated for this account."
         );
-        return;
+        return true;
       }
 
       setRecoveryError(
         "Recovery answers did not match. The app recorded the failed attempt and kept the account in its protected state."
       );
+      return false;
     } catch (err: any) {
       setRecoveryError(structuredErrorMessage(err, "Recovery answers did not match."));
+      return false;
     } finally {
       setRecoveryBusy(false);
     }
+  }
+
+  async function handleRecoveryVerify(e: React.FormEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    await verifyRecoveryForPasskey();
   }
 
   const explainers = useMemo<IdentityExplainers>(() => {
@@ -5095,7 +5101,24 @@ export default function IdentityIntegrityPage() {
         ) : null}
       </section>
 
-      <PasskeySecurityPanel isCompact={isCompact} />
+      <PasskeySecurityPanel
+        isCompact={isCompact}
+        recoveryVerification={{
+          configured: recovery.configured,
+          prompts: recovery.prompts,
+          answers: recoveryAnswers,
+          busy: recoveryBusy,
+          locked: recovery.locked,
+          error: recoveryError,
+          success: recoverySuccess,
+          onAnswer: (index, value) => {
+            setRecoveryAnswers((current) =>
+              current.map((item, itemIndex) => (itemIndex === index ? value : item))
+            );
+          },
+          onVerify: verifyRecoveryForPasskey,
+        }}
+      />
 
       <section data-identity-integrity-secondary-section="reasons" style={decongestedSectionCard(collapsed.reasons, isCompact)}>
         {sectionIconHeader(
