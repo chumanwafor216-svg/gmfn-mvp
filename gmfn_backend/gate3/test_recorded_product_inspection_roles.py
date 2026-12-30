@@ -35,6 +35,8 @@ PARENT_TABLES = (
     "pipeline_credit_service_quotes",
     "pipeline_credit_service_spend_orders",
     "pipeline_credit_acquisition_orders",
+    "pipeline_credit_ledger_entries",
+    "community_domains",
 )
 OWNER_CONTROLLED_EXISTING_TABLES = (
     "marketplace_public_discovery_enquiries",
@@ -86,6 +88,16 @@ SOCIAL_SEQUENCES = (
     "social_publication_attempts_id_seq",
     "social_publication_schedules_id_seq",
     "social_data_deletion_requests_id_seq",
+)
+SOCIAL_HARDENED_TABLE_PRIVILEGES = {
+    "social_publication_credit_reservations": "SELECT,INSERT,UPDATE,DELETE",
+    "social_publication_community_charges": "SELECT,INSERT,UPDATE,DELETE",
+    "social_publication_community_routes": "SELECT,INSERT,UPDATE,DELETE",
+}
+SOCIAL_HARDENED_SEQUENCES = (
+    "social_publication_credit_reservations_id_seq",
+    "social_publication_community_charges_id_seq",
+    "social_publication_community_routes_id_seq",
 )
 
 
@@ -298,6 +310,31 @@ def _seed_parent_rows(application_url: URL) -> None:
                  'RPI-POOL-EVENT-001')
             """
         )
+        connection.execute(
+            """
+            INSERT INTO pipeline_credit_accounts
+                (id, account_key, account_purpose, owner_type, owner_user_id,
+                 currency, pricing_region, balance, version, status,
+                 created_at, updated_at)
+            VALUES
+                (9901, 'customer_service:user:1', 'customer_service', 'user', 1,
+                 'GBP', 'global', 12.00, 0, 'active', CURRENT_TIMESTAMP,
+                 CURRENT_TIMESTAMP)
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO social_publication_schedules
+                (id, user_id, frequency_minutes, connection_ids_json,
+                 source_reference, canonical_url, title, message, enabled,
+                 next_run_at, created_at, updated_at)
+            VALUES
+                (9901, 1, 1440, '[]', 'legacy-shop',
+                 'https://example.invalid/shop/legacy', 'Legacy schedule',
+                 'Legacy schedule must pause', true, CURRENT_TIMESTAMP,
+                 CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            """
+        )
 
 
 def _exercise_application_identity(application_url: URL) -> tuple[int, int]:
@@ -498,6 +535,28 @@ def _assert_migration_contract(admin_url: URL) -> None:
             **{table_name: "gmfn" for table_name in MERCHANT_CHECKOUT_TABLES},
             "pool_events": "gmfn",
         }
+        hardened_tables = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT table_name
+                FROM information_schema.tables
+                WHERE table_schema = 'public'
+                  AND table_name = ANY(%s)
+                """,
+                (list(SOCIAL_HARDENED_TABLE_PRIVILEGES),),
+            )
+        }
+        assert hardened_tables == set(SOCIAL_HARDENED_TABLE_PRIVILEGES)
+        assert connection.execute(
+            """
+            SELECT 1
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'pipeline_credit_accounts'
+              AND column_name = 'reserved_balance'
+            """
+        ).fetchone() == (1,)
         assert connection.execute(
             "SELECT count(*) FROM public.pool_events "
             "WHERE reference = 'RPI-POOL-EVENT-001'"
@@ -526,6 +585,16 @@ def _assert_migration_contract(admin_url: URL) -> None:
                 (f"public.{table_name}", privileges),
             ).fetchone()[0]
         for sequence_name in SOCIAL_SEQUENCES:
+            assert connection.execute(
+                "SELECT has_sequence_privilege('gmfn', %s, 'USAGE,SELECT')",
+                (f"public.{sequence_name}",),
+            ).fetchone()[0]
+        for table_name, privileges in SOCIAL_HARDENED_TABLE_PRIVILEGES.items():
+            assert connection.execute(
+                "SELECT has_table_privilege('gmfn', %s, %s)",
+                (f"public.{table_name}", privileges),
+            ).fetchone()[0]
+        for sequence_name in SOCIAL_HARDENED_SEQUENCES:
             assert connection.execute(
                 "SELECT has_sequence_privilege('gmfn', %s, 'USAGE,SELECT')",
                 (f"public.{sequence_name}",),
@@ -614,6 +683,43 @@ def _assert_merchant_checkout_runtime_contract(application_url: URL) -> None:
         connection.rollback()
 
 
+def _assert_social_migration_data_contract(application_url: URL) -> None:
+    with psycopg.connect(_psycopg_dsn(application_url), autocommit=True) as connection:
+        account = connection.execute(
+            """
+            SELECT balance, reserved_balance
+            FROM public.pipeline_credit_accounts
+            WHERE id = 9901
+            """
+        ).fetchone()
+        assert account == (12, 0)
+        schedule = connection.execute(
+            """
+            SELECT enabled, pricing_status
+            FROM public.social_publication_schedules
+            WHERE id = 9901
+            """
+        ).fetchone()
+        assert schedule == (False, "legacy_paused")
+        assert connection.execute(
+            "SELECT has_table_privilege('gmfn', 'public.pipeline_credit_accounts', 'SELECT,UPDATE')"
+        ).fetchone()[0]
+        read_balance = connection.execute(
+            "SELECT balance FROM public.pipeline_credit_accounts WHERE id = 9901"
+        ).fetchone()[0]
+        assert read_balance == 12
+        connection.execute(
+            """
+            UPDATE public.pipeline_credit_accounts
+            SET balance = balance - 1, updated_at = CURRENT_TIMESTAMP
+            WHERE id = 9901 AND balance >= 1
+            """
+        )
+        assert connection.execute(
+            "SELECT balance FROM public.pipeline_credit_accounts WHERE id = 9901"
+        ).fetchone()[0] == 11
+
+
 def test_recorded_product_inspection_role_separation() -> None:
     raw_admin_url = str(os.getenv("GSN_RPI_ROLE_ADMIN_URL", "") or "").strip()
     if not raw_admin_url:
@@ -656,6 +762,7 @@ def test_recorded_product_inspection_role_separation() -> None:
     _assert_role_boundaries(migrator_url, application_url)
     _assert_media_lineage_contract(application_url)
     _assert_merchant_checkout_runtime_contract(application_url)
+    _assert_social_migration_data_contract(application_url)
     inspection_id, event_id = _exercise_application_identity(application_url)
 
     repeated = _run_alembic(

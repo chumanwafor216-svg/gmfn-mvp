@@ -58,6 +58,9 @@ from app.alembic_guest_owner import (
     drop_merchant_checkout_schema,
     prepare_passkey_schema,
     drop_passkey_schema,
+    prepare_social_publication_parent_references,
+    prepare_social_publication_parent_schema,
+    drop_social_publication_parent_schema,
 )
 
 
@@ -110,6 +113,12 @@ OWNER_MEDIATED_PASSKEY_REVISIONS = frozenset(
         "20261230_functional_passkeys",
     }
 )
+OWNER_MEDIATED_SOCIAL_REVISIONS = frozenset(
+    {
+        "20261230_social_community_publishing",
+        "20261230_social_community_publishing_hardening",
+    }
+)
 
 
 def _database_url_from_env() -> str:
@@ -148,6 +157,13 @@ def _run_migration_preflight(
                 or "gsn_migrator"
             ).strip()
         )
+        if expected_head in OWNER_MEDIATED_SOCIAL_REVISIONS:
+            prepare_social_publication_parent_references(
+                migration_role=str(
+                    os.getenv("GSN_MIGRATION_EXPECTED_ROLE", "gsn_migrator")
+                    or "gsn_migrator"
+                ).strip()
+            )
         if expected_head in {
             "20261222_vault_video_refund_contract",
             "20261222_vault_preview_hosting",
@@ -202,6 +218,8 @@ def _run_migration_preflight(
             drop_merchant_checkout_schema()
         if is_downgrade and downgrade_revisions & OWNER_MEDIATED_PASSKEY_REVISIONS:
             drop_passkey_schema()
+        if is_downgrade and downgrade_revisions & OWNER_MEDIATED_SOCIAL_REVISIONS:
+            drop_social_publication_parent_schema()
         elif not is_downgrade and expected_head in {
             "20261227_commerce_taxonomy_relationships",
             "20261227_public_discovery_retry_protection",
@@ -298,6 +316,8 @@ def _run_migration_preflight(
             prepare_merchant_checkout_schema()
         if pending_revisions & OWNER_MEDIATED_PASSKEY_REVISIONS:
             prepare_passkey_schema()
+        if pending_revisions & OWNER_MEDIATED_SOCIAL_REVISIONS:
+            prepare_social_publication_parent_schema()
         if "20261215_shop_vault_voice_introductions" in pending_revisions:
             prepare_vault_shop_voice_parent_kind()
         if "20261217_vault_logical_container" in pending_revisions:

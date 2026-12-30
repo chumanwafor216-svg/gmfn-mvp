@@ -21,7 +21,7 @@ services:
       - key: GSN_MIGRATION_DATABASE_URL
         sync: false
       - key: GSN_MIGRATION_EXPECTED_CURRENT_REVISION
-        value: 20261229_merchant_checkout
+        value: 20261230_functional_passkeys
       - key: GSN_MIGRATION_EXPECTED_HEAD
         value: 20261230_social_community_publishing_hardening
       - key: GSN_VAULT_PILOT_ENABLED
@@ -39,6 +39,8 @@ services:
       - key: GSN_SHOP_LOW_BALANCE_THRESHOLD_PC
         value: "10.00"
       - key: GSN_SPOTLIGHT_PC_PILOT_ENABLED
+        value: "0"
+      - key: GSN_ENABLE_SOCIAL_PUBLICATION_LOOP
         value: "0"
       - key: GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED
         value: "0"

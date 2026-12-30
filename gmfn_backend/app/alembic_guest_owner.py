@@ -33,7 +33,23 @@ PIPELINE_CREDIT_PARENT_TABLES = (
     "pipeline_credit_service_quotes",
     "pipeline_credit_service_spend_orders",
     "pipeline_credit_acquisition_orders",
+    "pipeline_credit_ledger_entries",
 )
+SOCIAL_PUBLICATION_PARENT_TABLES = (
+    "community_domains",
+    "pipeline_credit_ledger_entries",
+)
+SOCIAL_PUBLICATION_RUNTIME_TABLES = {
+    "social_oauth_sessions": "SELECT, INSERT, UPDATE, DELETE",
+    "social_publication_connections": "SELECT, INSERT, UPDATE, DELETE",
+    "social_publications": "SELECT, INSERT, UPDATE, DELETE",
+    "social_publication_attempts": "SELECT, INSERT, UPDATE, DELETE",
+    "social_publication_schedules": "SELECT, INSERT, UPDATE, DELETE",
+    "social_data_deletion_requests": "SELECT, INSERT",
+    "social_publication_credit_reservations": "SELECT, INSERT, UPDATE, DELETE",
+    "social_publication_community_charges": "SELECT, INSERT, UPDATE, DELETE",
+    "social_publication_community_routes": "SELECT, INSERT, UPDATE, DELETE",
+}
 POOL_DISBURSEMENT_TABLE = "pool_events"
 
 
@@ -1227,6 +1243,129 @@ def prepare_pipeline_credit_parent_references(migration_role: str) -> None:
                         f"{table_name} TO {_quoted_role(migration_role)}"
                     )
                 )
+    finally:
+        engine.dispose()
+
+
+def prepare_social_publication_parent_references(migration_role: str) -> None:
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", migration_role):
+        raise RuntimeError("Social publication migration role is invalid")
+    if migration_role == application_role():
+        raise RuntimeError(
+            "Social publication parent reference preparation requires a distinct migration role"
+        )
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            for table_name in SOCIAL_PUBLICATION_PARENT_TABLES:
+                _verify_owner_connection(
+                    connection,
+                    owner_role,
+                    table_name=table_name,
+                )
+                connection.execute(
+                    sa.text(
+                        "GRANT REFERENCES ON TABLE public."
+                        f"{table_name} TO {_quoted_role(migration_role)}"
+                    )
+                )
+    finally:
+        engine.dispose()
+
+
+def prepare_social_publication_parent_schema() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name="pipeline_credit_accounts",
+            )
+            columns = {
+                item["name"]
+                for item in sa.inspect(connection).get_columns(
+                    "pipeline_credit_accounts"
+                )
+            }
+            if "reserved_balance" not in columns:
+                connection.execute(
+                    sa.text(
+                        "ALTER TABLE public.pipeline_credit_accounts "
+                        "ADD COLUMN reserved_balance NUMERIC(18, 2) "
+                        "NOT NULL DEFAULT 0"
+                    )
+                )
+            if sa.inspect(connection).has_table(
+                "social_publication_credit_reservations"
+            ):
+                connection.execute(
+                    sa.text(
+                        "UPDATE public.pipeline_credit_accounts a "
+                        "SET reserved_balance = COALESCE((SELECT "
+                        "SUM(r.reserved_amount - r.settled_amount - r.released_amount) "
+                        "FROM public.social_publication_credit_reservations r "
+                        "WHERE r.account_id = a.id AND r.status = 'reserved'), 0)"
+                    )
+                )
+    finally:
+        engine.dispose()
+
+
+def grant_social_publication_runtime_access(connection: sa.Connection) -> None:
+    if connection.dialect.name != "postgresql":
+        return
+    role = _quoted_role(application_role())
+    inspector = sa.inspect(connection)
+    for table_name, privileges in SOCIAL_PUBLICATION_RUNTIME_TABLES.items():
+        if not inspector.has_table(table_name):
+            continue
+        connection.execute(
+            sa.text(
+                f"GRANT {privileges} ON TABLE public.{table_name} TO {role}"
+            )
+        )
+        sequence_name = connection.execute(
+            sa.text("SELECT pg_get_serial_sequence(:table_name, 'id')"),
+            {"table_name": f"public.{table_name}"},
+        ).scalar_one_or_none()
+        if sequence_name:
+            connection.execute(
+                sa.text(
+                    f"GRANT USAGE, SELECT ON SEQUENCE {sequence_name} TO {role}"
+                )
+            )
+
+
+def drop_social_publication_parent_schema() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name="pipeline_credit_accounts",
+            )
+            if sa.inspect(connection).has_table(
+                "social_publication_credit_reservations"
+            ):
+                active = connection.execute(
+                    sa.text(
+                        "SELECT 1 FROM public.social_publication_credit_reservations "
+                        "WHERE status = 'reserved' AND "
+                        "reserved_amount > settled_amount + released_amount LIMIT 1"
+                    )
+                ).first()
+                if active is not None:
+                    raise RuntimeError(
+                        "Cannot downgrade social publication schema with active credit reservations"
+                    )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.pipeline_credit_accounts "
+                    "DROP COLUMN IF EXISTS reserved_balance"
+                )
+            )
     finally:
         engine.dispose()
 

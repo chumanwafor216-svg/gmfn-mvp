@@ -3,7 +3,7 @@
 from alembic import op
 import sqlalchemy as sa
 
-from app.alembic_execution import migration_preflight_enabled
+from app.alembic_guest_owner import grant_social_publication_runtime_access
 
 
 revision = "20261230_social_community_publishing"
@@ -21,8 +21,6 @@ def _add_column_if_missing(bind, table: str, column: sa.Column) -> None:
 
 def upgrade() -> None:
     bind = op.get_bind()
-    if bind.dialect.name == "postgresql" and migration_preflight_enabled():
-        return
 
     _add_column_if_missing(bind, "social_publications", sa.Column("community_ids_json", sa.Text(), nullable=True))
     _add_column_if_missing(bind, "social_publications", sa.Column("timezone_name", sa.String(length=64), nullable=True))
@@ -159,6 +157,7 @@ def upgrade() -> None:
             ("social_publication_schedules", "pricing_status", "legacy_paused"),
         ):
             op.alter_column(table, column, nullable=False, server_default=default)
+        grant_social_publication_runtime_access(bind)
 
 
 def downgrade() -> None:

@@ -18,8 +18,10 @@ EXPECTED_PARENT_TABLES = (
     "pipeline_credit_service_quotes",
     "pipeline_credit_service_spend_orders",
     "pipeline_credit_acquisition_orders",
+    "pipeline_credit_ledger_entries",
     "protected_trade_records",
     "users",
+    "community_domains",
 )
 
 
@@ -134,7 +136,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
     owner_role = _configured("GSN_TAXONOMY_OWNER_ROLE", "gsn_taxonomy_owner")
     expected_current = _configured(
         "GSN_MIGRATION_EXPECTED_CURRENT_REVISION",
-        "20261229_merchant_checkout",
+        "20261230_functional_passkeys",
     )
     expected_head = _configured(
         "GSN_MIGRATION_EXPECTED_HEAD",
@@ -217,6 +219,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
         "20261227_public_discovery_retry_protection",
         "20261228_spotlight_moderation",
         "20261228_public_product_video_lineage",
+        "20261230_social_community_publishing",
         "20261230_social_community_publishing_hardening",
     }:
         application_role = _configured_application_role()

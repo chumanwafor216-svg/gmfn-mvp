@@ -151,7 +151,7 @@ def test_render_and_workflow_migration_contract_matches_vault_graph():
         welcome_contents,
     ).group(1)
 
-    assert current_revision == "20261229_merchant_checkout"
+    assert current_revision == "20261230_functional_passkeys"
     assert expected_head == "20261230_social_community_publishing_hardening"
     assert workflow_current_revision == current_revision
     assert workflow_expected_head == expected_head
@@ -292,7 +292,7 @@ class _FakeConnection:
 
     dialect = _Dialect()
 
-    def __init__(self, current_revision="20261229_merchant_checkout"):
+    def __init__(self, current_revision="20261230_functional_passkeys"):
         self.session_commands = []
         self.current_revision = current_revision
 
