@@ -78,7 +78,7 @@ export default function PublicShopPhotoHero({
           className="public-shop-owner-menu"
           style={{
             position: "absolute",
-            top: compact ? 7 : 10,
+            bottom: compact ? 54 : 64,
             right: compact ? 10 : 16,
             zIndex: 6,
           }}
@@ -111,7 +111,7 @@ export default function PublicShopPhotoHero({
             aria-label="Shop owner controls"
             style={{
               position: "absolute",
-              top: "calc(100% + 6px)",
+              bottom: "calc(100% + 6px)",
               right: 0,
               zIndex: 20,
               width: compact ? "min(260px, calc(100vw - 32px))" : 300,
