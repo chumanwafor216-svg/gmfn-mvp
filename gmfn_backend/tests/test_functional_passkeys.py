@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import hashlib
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
@@ -11,7 +12,14 @@ from sqlalchemy import inspect
 from app.db.database import SessionLocal, engine
 from app.db.passkey_models import WebAuthnChallenge, WebAuthnCredential
 from app.db.models import User
-from app.api.routes.passkeys import _consume_challenge, _now, _require_recent_reverification
+from app.api.routes import passkeys as passkey_routes
+from app.api.routes.passkeys import (
+    PasskeyRegistrationFinishIn,
+    _consume_challenge,
+    _now,
+    _require_recent_reverification,
+    registration_verify,
+)
 from app.core.security import create_access_token, decode_token, get_password_hash
 from app.services.passkey_service import (
     issue_passkey_password_session_grant,
@@ -416,6 +424,58 @@ def test_initial_enrollment_grant_rejects_existing_active_passkey(client, monkey
 
     assert response.status_code == 409, response.text
     assert response.json()["detail"]["code"] == "passkey_already_enrolled"
+
+
+def test_registration_verification_guard_rejects_existing_active_passkey(monkeypatch):
+    with SessionLocal() as db:
+        user = User(
+            email="passkey-registration-guard@example.com",
+            hashed_password=get_password_hash("correct-password"),
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        db.add(
+            WebAuthnCredential(
+                user_id=int(user.id),
+                credential_id=b"registration-guard-credential",
+                public_key=b"registration-guard-public-key",
+                sign_count=0,
+                label="Existing passkey",
+                created_at=_now(),
+            )
+        )
+        db.commit()
+
+        monkeypatch.setattr(passkey_routes, "_public_config", lambda: ("localhost", "http://localhost:5173"))
+        monkeypatch.setattr(passkey_routes, "_require_recent_reverification", lambda *args, **kwargs: None)
+        monkeypatch.setattr(passkey_routes, "_challenge_from_payload", lambda credential: b"registration-challenge")
+        monkeypatch.setattr(
+            passkey_routes,
+            "_consume_challenge",
+            lambda *args, **kwargs: SimpleNamespace(user_id=int(user.id)),
+        )
+        monkeypatch.setattr(
+            passkey_routes,
+            "verify_registration_response",
+            lambda **kwargs: SimpleNamespace(
+                credential_id=b"new-registration-credential",
+                credential_public_key=b"new-registration-public-key",
+                sign_count=0,
+            ),
+        )
+
+        with pytest.raises(HTTPException) as exc:
+            registration_verify(
+                PasskeyRegistrationFinishIn(credential={"id": "synthetic"}),
+                db=db,
+                current_user=user,
+                access_token="synthetic-access-token",
+                reverification_token="synthetic-reverification-token",
+            )
+
+    assert exc.value.status_code == 409
+    assert exc.value.detail["code"] == "passkey_already_enrolled"
 
 
 def test_passkey_config_requires_explicit_approved_https_origin(client, monkeypatch):

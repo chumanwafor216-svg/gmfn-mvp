@@ -216,6 +216,18 @@ def _active_passkey_exists(db: Session, user: User) -> bool:
     )
 
 
+def _lock_initial_enrollment_account(db: Session, user: User) -> None:
+    db.query(User.id).filter(User.id == int(user.id)).with_for_update().one()
+    if _active_passkey_exists(db, user):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "passkey_already_enrolled",
+                "message": "This account already has a registered passkey.",
+            },
+        )
+
+
 @router.get("/config")
 def passkey_config() -> Dict[str, Any]:
     try:
@@ -289,6 +301,7 @@ def issue_enrollment_grant(
 def _password_confirmation_requester(db: Session, request: Request, user: User) -> str:
     requester_hash = _requester_hash(request)
     cutoff = _now() - RATE_WINDOW
+    db.query(User.id).filter(User.id == int(user.id)).with_for_update().one()
     recent_failures = (
         db.query(WebAuthnChallenge.id)
         .filter(WebAuthnChallenge.user_id == int(user.id))
@@ -490,6 +503,20 @@ def registration_verify(
         raise
     except Exception:
         raise HTTPException(status_code=401, detail="Passkey could not be verified.")
+
+    try:
+        _lock_initial_enrollment_account(db, current_user)
+    except HTTPException as exc:
+        if exc.status_code == 409:
+            _require_recent_reverification(
+                db,
+                current_user,
+                access_token=access_token,
+                reverification_token=reverification_token,
+                consume=True,
+                allow_password_session=True,
+            )
+        raise
 
     credential = WebAuthnCredential(
         user_id=int(current_user.id),

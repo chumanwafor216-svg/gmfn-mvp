@@ -12334,3 +12334,17 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   these changes tighten only failure and duplicate-grant paths.
 - The correction is not deployed. Push, exact-SHA CI and explicit release
   approval remain required before backend-first then frontend deployment.
+
+## 2026-12-30 - UX-08A registration race correction (review only)
+
+- Registration verification now locks the account's user row immediately before
+  credential insertion and re-checks for an active passkey. A valid initial
+  grant therefore cannot be used after another passkey has been registered;
+  the grant is consumed before returning the duplicate-enrolment conflict.
+- Password-confirmation failure counting now locks the same user row before
+  reading the account-wide five-attempt window, preventing overlapping
+  requests from bypassing the limit on PostgreSQL.
+- The focused passkey suite passes `15`, including a direct
+  `registration_verify` regression. The successful 390px Companion and native
+  passkey journey remains unchanged and is preserved as prior evidence.
+- No deployment occurred. Exact-SHA CI and release approval remain required.
