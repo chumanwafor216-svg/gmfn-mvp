@@ -19,6 +19,7 @@ type Props = {
   productId?: number;
   protectedTradeId?: number;
   persistent?: boolean;
+  conversationKind?: "request" | "response";
   inspectionId?: number;
   requesterName?: string;
   recipientName?: string;
@@ -47,6 +48,7 @@ export default function RecordedProductInspectionPanel({
   productId,
   protectedTradeId,
   persistent = false,
+  conversationKind,
   inspectionId,
   requesterName,
   recipientName,
@@ -65,10 +67,12 @@ export default function RecordedProductInspectionPanel({
   const [playingId, setPlayingId] = useState(0);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const stopTimerRef = useRef<number | null>(null);
   const recordingIntervalRef = useRef<number | null>(null);
   const recordingRemainingRef = useRef(10);
+  const recordingInspectionIdRef = useRef<number | null>(null);
   const previewUrlRef = useRef("");
 
   const scopedItems = useMemo(
@@ -135,6 +139,7 @@ export default function RecordedProductInspectionPanel({
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     recorderRef.current = null;
+    if (liveVideoRef.current) liveVideoRef.current.srcObject = null;
     if (stopTimerRef.current) window.clearTimeout(stopTimerRef.current);
     stopTimerRef.current = null;
     if (recordingIntervalRef.current) window.clearInterval(recordingIntervalRef.current);
@@ -142,11 +147,22 @@ export default function RecordedProductInspectionPanel({
     setRecording(false);
   }
 
-  async function startRecording() {
+  async function startRecording(requestedInspectionId?: number) {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setNotice("This browser cannot record an inspection. Use a modern camera-enabled browser.");
       return;
     }
+    const exactInspectionId = requestedInspectionId ?? latestPending?.id ?? null;
+    if (!exactInspectionId) {
+      setNotice("This recording is no longer attached to a pending inspection request.");
+      return;
+    }
+    const exactItem = scopedItems.find((item) => Number(item.id) === Number(exactInspectionId));
+    if (!exactItem || exactItem.status !== "requested" || Number(exactItem.seller_user_id) !== Number(currentUserId)) {
+      setNotice("This recording is no longer attached to that seller's pending inspection request.");
+      return;
+    }
+    recordingInspectionIdRef.current = Number(exactInspectionId);
     setNotice("");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: true });
@@ -154,6 +170,10 @@ export default function RecordedProductInspectionPanel({
       streamRef.current = stream;
       recorderRef.current = recorder;
       chunksRef.current = [];
+      if (liveVideoRef.current) {
+        liveVideoRef.current.srcObject = stream;
+        void liveVideoRef.current.play().catch(() => undefined);
+      }
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) chunksRef.current.push(event.data);
       };
@@ -179,6 +199,7 @@ export default function RecordedProductInspectionPanel({
         if (recorder.state === "recording") recorder.stop();
       }, 10_000);
     } catch (error: any) {
+      recordingInspectionIdRef.current = null;
       releaseCapture();
       setNotice(String(error?.message || "Camera and microphone permission is required."));
     }
@@ -194,12 +215,18 @@ export default function RecordedProductInspectionPanel({
     setPreviewUrl("");
     setRecordingBlob(null);
     setRecordingSeconds(10);
-    void startRecording();
+    void startRecording(recordingInspectionIdRef.current ?? undefined);
   }
 
   async function submitRecording() {
-    const pending = displayedItem?.status === "requested" ? displayedItem : latestPending;
-    if (!pending || !recordingBlob) return;
+    const exactInspectionId = recordingInspectionIdRef.current;
+    const pending = exactInspectionId == null
+      ? null
+      : scopedItems.find((item) => Number(item.id) === Number(exactInspectionId)) || null;
+    if (!pending || pending.status !== "requested" || !recordingBlob) {
+      setNotice("This recording is no longer attached to the original pending inspection request.");
+      return;
+    }
     setBusy(true);
     setNotice("");
     try {
@@ -208,6 +235,7 @@ export default function RecordedProductInspectionPanel({
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
       previewUrlRef.current = "";
       setPreviewUrl("");
+      recordingInspectionIdRef.current = null;
       await refresh();
       setNotice("Inspection recording submitted.");
     } catch (error: any) {
@@ -294,8 +322,12 @@ export default function RecordedProductInspectionPanel({
     const pendingForSeller = item.status === "requested" && isSeller;
     const pendingForRequester = item.status === "requested" && isRequester;
     const submitted = item.status === "submitted" || item.status === "accepted" || item.status === "rejected";
+    const cardKind = conversationKind || (item.status === "requested" ? "request" : "response");
+    const responseCard = cardKind === "response";
     const statusLabel = item.status === "requested"
       ? "Pending"
+      : cardKind === "request" && item.status === "submitted"
+        ? "Submitted"
       : item.status === "submitted"
         ? "Ready to play"
         : item.status === "accepted"
@@ -306,7 +338,7 @@ export default function RecordedProductInspectionPanel({
     return (
       <div
         key={item.id}
-        data-gsn-video-evidence-card={item.status === "requested" ? "request" : "response"}
+        data-gsn-video-evidence-card={cardKind}
         style={{
           display: "grid",
           gap: 8,
@@ -334,19 +366,25 @@ export default function RecordedProductInspectionPanel({
         {pendingForSeller ? (
           <div style={{ display: "grid", gap: 7 }}>
             <span style={{ color: "#49677F", fontSize: 10.5, lineHeight: 1.35 }}>Allow camera and microphone when your device asks. GSN records directly in this chat for up to 10 seconds.</span>
-            {!recording && !recordingBlob ? <StableButton type="button" debugId={`recorded-inspection.${item.id}.record`} onClick={() => void startRecording()} disabled={busy}>Record evidence</StableButton> : null}
-            {recording ? <><span role="status" style={{ color: "#8B5B00", fontSize: 11 }}>Recording — {recordingSeconds} seconds remaining</span><StableButton type="button" debugId={`recorded-inspection.${item.id}.stop`} onClick={stopRecording}>Stop now</StableButton></> : null}
+            {!recording && !recordingBlob ? <StableButton type="button" debugId={`recorded-inspection.${item.id}.record`} onClick={() => void startRecording(item.id)} disabled={busy}>Record evidence</StableButton> : null}
+            {recording ? <div style={{ display: "grid", gap: 7, padding: 8, borderRadius: 12, background: "#07172C" }}>
+              <video ref={liveVideoRef} autoPlay muted playsInline aria-label="Live camera preview" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 9, background: "#000" }} />
+              <span role="status" aria-live="polite" data-gsn-video-evidence-countdown={String(recordingSeconds)} style={{ color: "#FFF4CC", fontSize: 24, lineHeight: 1, fontWeight: 1000, textAlign: "center" }}>{recordingSeconds}<span style={{ display: "block", marginTop: 4, color: "#BFD4EA", fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase" }}>seconds remaining</span></span>
+              <StableButton type="button" debugId={`recorded-inspection.${item.id}.stop`} onClick={stopRecording}>Stop now</StableButton>
+            </div> : null}
             {previewUrl && recordingBlob ? <><video controls playsInline src={previewUrl} style={{ width: "100%", borderRadius: 10 }} /><div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 7 }}><SecondaryButton type="button" debugId={`recorded-inspection.${item.id}.retake`} onClick={retakeRecording} disabled={busy}>Retake</SecondaryButton><PrimaryButton type="button" debugId={`recorded-inspection.${item.id}.send`} onClick={() => void submitRecording()} disabled={busy}>Send</PrimaryButton></div></> : null}
           </div>
         ) : null}
         {pendingForRequester ? <span style={{ color: "#49677F", fontSize: 10.5 }}>Pending — the recipient has not submitted the recording.</span> : null}
-        {submitted ? (
+        {submitted && responseCard ? (
           <>
             <div style={{ color: "#526579", fontSize: 10, lineHeight: 1.4 }}>
               Submitted: {item.submitted_at ? new Date(item.submitted_at).toLocaleString() : "server time recorded"} · Duration: {item.duration_seconds != null ? `${item.duration_seconds}s` : "verified on server"}
             </div>
-            <div style={{ color: "#526579", fontSize: 10 }}>The untouched original and server hash are retained in protected storage.</div>
+            <div style={{ color: "#526579", fontSize: 10, lineHeight: 1.4 }}>The untouched original and server hash are retained in protected storage.</div>
+            {item.sha256 ? <div style={{ color: "#526579", fontSize: 9.5, lineHeight: 1.35, overflowWrap: "anywhere" }}>SHA-256: <code>{item.sha256}</code></div> : null}
             {item.media_status === "available" ? <SecondaryButton type="button" debugId={`recorded-inspection.${item.id}.toggle-playback`} onClick={() => void togglePlayback(item)} disabled={busy}>{playingId === item.id ? "Hide recording" : "Play protected recording"}</SecondaryButton> : null}
+            {item.media_status === "available" ? <SecondaryButton type="button" debugId={`recorded-inspection.${item.id}.download`} onClick={() => void downloadRecording(item)} disabled={busy}>Download protected recording</SecondaryButton> : null}
             {item.status === "submitted" && isRequester ? <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 7 }}><StableButton type="button" debugId={`recorded-inspection.${item.id}.approve`} onClick={() => void decide(item, true)} disabled={busy}>Approve</StableButton><SecondaryButton type="button" debugId={`recorded-inspection.${item.id}.request-another`} onClick={() => void decide(item, false)} disabled={busy}>Request another</SecondaryButton></div> : null}
           </>
         ) : null}
@@ -368,8 +406,8 @@ export default function RecordedProductInspectionPanel({
       {sellerPending ? (
         <div style={{ display: "grid", gap: 8 }}>
           <span style={{ color: "#49677F", fontSize: 11 }}>Record the actual item directly in the browser. Imported videos are not accepted.</span>
-{!recording && !recordingBlob ? <StableButton type="button" debugId="recorded-inspection.start-recording" onClick={() => void startRecording()} disabled={busy}>Record Video Evidence</StableButton> : null}
-{recording ? <><span role="status" style={{ color: "#8B5B00", fontSize: 11 }}>Recording — {recordingSeconds} seconds remaining</span><StableButton type="button" debugId="recorded-inspection.stop-recording" onClick={stopRecording}>Stop now</StableButton></> : null}
+{!recording && !recordingBlob ? <StableButton type="button" debugId="recorded-inspection.start-recording" onClick={() => void startRecording(latestPending?.id)} disabled={busy}>Record Video Evidence</StableButton> : null}
+{recording ? <div style={{ display: "grid", gap: 7, padding: 8, borderRadius: 12, background: "#07172C" }}><video ref={liveVideoRef} autoPlay muted playsInline aria-label="Live camera preview" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 9, background: "#000" }} /><span role="status" aria-live="polite" data-gsn-video-evidence-countdown={String(recordingSeconds)} style={{ color: "#FFF4CC", fontSize: 24, lineHeight: 1, fontWeight: 1000, textAlign: "center" }}>{recordingSeconds}<span style={{ display: "block", marginTop: 4, color: "#BFD4EA", fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase" }}>seconds remaining</span></span><StableButton type="button" debugId="recorded-inspection.stop-recording" onClick={stopRecording}>Stop now</StableButton></div> : null}
 {previewUrl && recordingBlob ? <><video controls playsInline src={previewUrl} style={{ width: "100%", borderRadius: 10 }} /><div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 7 }}><SecondaryButton type="button" debugId="recorded-inspection.retake" onClick={retakeRecording} disabled={busy}>Retake</SecondaryButton><PrimaryButton type="button" debugId="recorded-inspection.submit-recording" onClick={() => void submitRecording()} disabled={busy}>Send</PrimaryButton></div></> : null}
         </div>
       ) : null}

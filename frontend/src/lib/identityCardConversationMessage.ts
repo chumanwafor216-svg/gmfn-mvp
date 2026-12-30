@@ -7,7 +7,7 @@ export type IdentityCardConversationMessage = {
 
 const IDENTITY_CARD_CONVERSATION_PREFIX = "GSN_ID_CARD_SHARE_V1:";
 const TRUSTED_LEGACY_PUBLIC_FRONTEND_ORIGINS = new Set([
-  "https://globalsupportnetwork.org",
+  "https://gmfn-frontend.onrender.com",
 ]);
 
 export function isBoundPublicIdentityUrl(url: string, memberId: string): boolean {

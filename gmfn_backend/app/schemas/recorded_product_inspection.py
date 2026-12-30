@@ -52,6 +52,7 @@ class RecordedProductInspectionOut(BaseModel):
     mime_type: Optional[str] = None
     byte_size: Optional[int] = None
     duration_seconds: Optional[float] = None
+    sha256: Optional[str] = None
     submitted_at: Optional[datetime] = None
     decided_at: Optional[datetime] = None
     expires_at: Optional[datetime] = None

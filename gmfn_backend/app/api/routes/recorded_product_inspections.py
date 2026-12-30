@@ -130,6 +130,7 @@ def _inspection_out(row: RecordedProductInspection) -> RecordedProductInspection
         mime_type=row.mime_type,
         byte_size=row.byte_size,
         duration_seconds=(float(row.duration_seconds) if row.duration_seconds is not None else None),
+        sha256=row.sha256,
         submitted_at=row.submitted_at,
         decided_at=row.decided_at,
         expires_at=row.expires_at,

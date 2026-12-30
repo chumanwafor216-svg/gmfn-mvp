@@ -3444,6 +3444,8 @@ export default function DemandResponsePanel({
                         requestOwnerId={ownerUserId}
                         persistent
                         inspectionId={recordedInspectionMessage.inspectionId}
+                        conversationKind={recordedInspectionMessage.kind}
+                        onRequestCreated={() => void load({ silent: false })}
                         requesterName={String(recordedInspectionMessage.kind === "request" ? row.author_display_name || "" : row.recipient_display_name || "").trim() || undefined}
                         requesterReference={recordedInspectionMessage.kind === "request" ? String(row.author_gmfn_id || "").trim() || undefined : String(row.recipient_gmfn_id || "").trim() || undefined}
                         recipientName={String(recordedInspectionMessage.kind === "request" ? row.recipient_display_name || "" : row.author_display_name || "").trim() || undefined}
@@ -3923,7 +3925,12 @@ export default function DemandResponsePanel({
                     sourceResponseId={rows.length ? Number(rows[rows.length - 1]?.id || 0) || undefined : undefined}
                     productId={Number(supplyProductId || 0) || undefined}
                     protectedTradeId={Number(matchedProtectedTrade?.id || 0) || undefined}
-                    onRequestCreated={() => void load({ silent: false })}
+                    onRequestCreated={() => {
+                      void (async () => {
+                        await load({ silent: false });
+                        setVideoEvidenceOpen(false);
+                      })();
+                    }}
                   />
                   </div>
                 ) : null}

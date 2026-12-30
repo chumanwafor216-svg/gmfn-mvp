@@ -12095,6 +12095,7 @@ export type RecordedProductInspectionItem = {
   mime_type?: string | null;
   byte_size?: number | null;
   duration_seconds?: number | null;
+  sha256?: string | null;
   submitted_at?: string | null;
   decided_at?: string | null;
   expires_at?: string | null;

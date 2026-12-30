@@ -412,6 +412,7 @@ def test_inspection_lifecycle_preserves_evidence_and_routes_companion_notificati
         )
         assert row is not None
         assert row.sha256
+        assert submitted.json()["sha256"] == row.sha256
         assert [event_type for (event_type,) in events] == ["requested", "submitted", "accepted"]
         seller_notice = (
             db.query(Notification)

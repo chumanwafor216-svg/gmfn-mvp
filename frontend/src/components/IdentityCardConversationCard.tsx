@@ -1,4 +1,5 @@
 import type { IdentityCardConversationMessage } from "../lib/identityCardConversationMessage";
+import { canonicalPublicFrontendUrl } from "../lib/publicLinks";
 import GSNBrandMark from "./GSNBrandMark";
 import OriginLink from "./OriginLink";
 import { TrustPaperIcon, TrustPaperWatermark } from "./TrustPaperMarks";
@@ -8,6 +9,9 @@ export default function IdentityCardConversationCard({
 }: {
   card: IdentityCardConversationMessage;
 }) {
+  const currentPublicCardUrl = canonicalPublicFrontendUrl(
+    `/id/${encodeURIComponent(card.memberId)}`,
+  );
   return (
     <section
       data-gsn-demand-identity-card="true"
@@ -43,7 +47,7 @@ export default function IdentityCardConversationCard({
         <span>{card.memberId ? `GSN ID: ${card.memberId}` : "The sender shared their GSN identity card."}</span>
       </div>
       <OriginLink
-        to={card.url}
+        to={currentPublicCardUrl}
         data-cta-id="conversation.identity-card.open"
         target="_blank"
         rel="noreferrer"

@@ -12463,3 +12463,11 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - No deployment, live publishing, live Pipeline Credit debit, or provider
   acceptance was performed. Existing 390px simulated-provider evidence remains
   the accepted browser evidence for this batch.
+## 2026-12-30 - Protocol 111 Video Evidence final narrow correction (candidate-only)
+
+- Continued exact candidate `ac5d3f5e18e381954e8e4202e59e52c709efe3be` in isolated worktree `codex/protocol111-video-evidence-repair-20261230`; no production fixture, feature activation or deployment was used.
+- Restored the exact trusted historical ID-card origin `https://gmfn-frontend.onrender.com` with strict `/id/{memberId}` binding. Accepted legacy cards navigate to the current branded frontend origin; forged origins and mismatched IDs remain rejected.
+- Bound browser recording to the clicked inspection ID, kept the existing camera/MediaRecorder path, visible live preview, ten-second countdown/auto-stop, Retake/Send-only preview, stream release, protected playback/download, server hash and retention behavior. The chat now preserves distinct request and response cards by their durable conversation marker after submission and reload.
+- Added the stored SHA-256 to the inspection response schema/API and asserted the returned digest equals the persisted database digest. The existing focused backend suite covers idempotent request retry, cancellation, exact participant/trade binding, outsider denial, imported-media rejection, protected playback, expiry and audit events.
+- Isolated Playwright/Vite fixture passed with two 390px contexts: buyer request, seller live camera/countdown, retake/send, buyer reload/playback, exactly one request and one response card after reload, and outsider denial. Screenshots: `C:\tmp\gsn-video-evidence-buyer-390.png` and `C:\tmp\gsn-video-evidence-seller-390.png`.
+- This browser fixture uses a fake camera and mocked local protected-inspection API; it proves the UI and binding contract, not physical camera acceptance or production RPI behavior. Existing SVG `height="auto"` console warnings are unrelated pre-existing page warnings and were not changed. Render production flags remain disabled.
