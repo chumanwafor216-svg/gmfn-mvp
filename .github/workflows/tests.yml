@@ -282,8 +282,10 @@ jobs:
 
       - name: Run PostgreSQL concurrency tests
         if: always()
+        env:
+          PGOPTIONS: "-c lock_timeout=15s -c statement_timeout=120s"
         run: |
-          python -m pytest -q \
+          python -m pytest -vv -x \
             tests/test_postgres_corrected_community_entry_concurrency.py \
             tests/test_postgres_spotlight_slice3a_concurrency.py \
             tests/test_postgres_spotlight_slice4a_concurrency.py \
