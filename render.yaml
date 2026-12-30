@@ -23,7 +23,7 @@ services:
       - key: GSN_MIGRATION_EXPECTED_CURRENT_REVISION
         value: 20261229_merchant_checkout
       - key: GSN_MIGRATION_EXPECTED_HEAD
-        value: 20261230_functional_passkeys
+        value: 20261230_social_community_publishing
       - key: GSN_VAULT_PILOT_ENABLED
         sync: false
       - key: GSN_VAULT_PILOT_SHOP_IDS

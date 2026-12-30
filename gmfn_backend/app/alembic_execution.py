@@ -138,7 +138,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
     )
     expected_head = _configured(
         "GSN_MIGRATION_EXPECTED_HEAD",
-        "20261230_functional_passkeys",
+        "20261230_social_community_publishing",
     )
 
     identity = connection.execute(
@@ -217,7 +217,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
         "20261227_public_discovery_retry_protection",
         "20261228_spotlight_moderation",
         "20261228_public_product_video_lineage",
-        "20261230_functional_passkeys",
+        "20261230_social_community_publishing",
     }:
         application_role = _configured_application_role()
         if application_role == expected_role:

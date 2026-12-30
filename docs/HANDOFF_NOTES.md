@@ -12385,3 +12385,12 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - The existing `GsnInstallPrompt` remains the shortcut path. Browsers may offer an install prompt; iOS and unsupported browsers still require the documented manual Add to Home Screen steps. Websites cannot silently install a phone shortcut.
 - Validation: `npm run build` passed, `git diff --check` passed. The focused Chromium smoke was updated but not run because no local frontend/backend server was available in this worktree; no physical phone acceptance is claimed.
 - No push, deployment, DNS, payment, recovery, or backend changes were made for this review-only change.
+
+## 2026-12-30 - SOC-01 community social publishing (review only)
+
+- Started from verified `origin/main` `4f9699681a052bb03dc290f63db046808432f5b7` in isolated clone `.soc01-candidate`; primary worktree was left untouched.
+- Reused the existing Share, Facebook/LinkedIn OAuth, publication, schedule and Pipeline Credit services. Added community selection, eligibility checks, versioned server quotes, immutable consent snapshots, timezone and commitment fields, legacy schedule pausing, reservation/settlement tables, and community-day pricing.
+- Managed publishing now displays 1 PC per selected community per day; destination count does not change the quote. Manual sharing remains free. The UI requires a visible quote before Share now or Daily and keeps one-tap pause.
+- Settlement is deliberately conservative: a public provider post alone does not prove delivery to every selected community. Only explicit per-community delivery confirmation can settle a community charge; otherwise reservations are released or remain reserved for retry. No targeted organic reach is claimed.
+- Focused backend/migration/social checks pass: `27 passed`. Frontend `npm ci` and `npm run build` pass. Repository preflight passes. npm reported two moderate dependency advisories; no `npm audit fix` was applied.
+- No real Facebook or LinkedIn publication, live PC debit, deployment, payment activation, or provider readback was performed. Provider prerequisites remain authorised test-mode OAuth credentials, connected test destinations, and a permitted readback path. Candidate remains review-only pending exact-SHA CI and release approval.

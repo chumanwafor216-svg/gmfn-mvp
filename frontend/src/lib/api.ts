@@ -7755,12 +7755,32 @@ export async function listSocialPublicationConnections(): Promise<{ connections:
   return httpJson("/social-publication/connections", "GET");
 }
 
+export async function listSocialPublicationCommunities(): Promise<{ communities: any[] }> {
+  return httpJson("/social-publication/communities", "GET");
+}
+
+export async function createSocialPublicationQuote(payload: {
+  connection_ids: number[];
+  community_ids: number[];
+  source_type?: "public_shop" | "shop_diary" | "demand_box";
+  source_id?: number;
+  source_reference?: string;
+  timezone_name?: string;
+  commitment_days?: number;
+  idempotency_key: string;
+}): Promise<any> {
+  return httpJson("/social-publication/quotes", "POST", payload);
+}
+
 export async function disconnectSocialPublicationConnection(connectionId: number): Promise<{ ok: boolean }> {
   return httpJson(`/social-publication/connections/${Number(connectionId)}`, "DELETE");
 }
 
 export async function publishSocialPublicShop(payload: {
   connection_ids: number[];
+  community_ids?: number[];
+  timezone_name?: string;
+  quote_key?: string;
   idempotency_key: string;
   message?: string;
   confirm_credit_cost: boolean;
@@ -7771,6 +7791,9 @@ export async function publishSocialPublicShop(payload: {
 export async function publishSocialShopDiary(payload: {
   entry_id: number;
   connection_ids: number[];
+  community_ids?: number[];
+  timezone_name?: string;
+  quote_key?: string;
   idempotency_key: string;
   message?: string;
   confirm_credit_cost: boolean;
@@ -7781,6 +7804,9 @@ export async function publishSocialShopDiary(payload: {
 export async function publishSocialPublicDemand(payload: {
   request_id: number;
   connection_ids: number[];
+  community_ids?: number[];
+  timezone_name?: string;
+  quote_key?: string;
   idempotency_key: string;
   message?: string;
   confirm_credit_cost: boolean;
@@ -7790,6 +7816,10 @@ export async function publishSocialPublicDemand(payload: {
 
 export async function createSocialPublicationSchedule(payload: {
   connection_ids: number[];
+  community_ids?: number[];
+  timezone_name?: string;
+  commitment_days?: number;
+  quote_key?: string;
   frequency_minutes: number;
   next_run_at: string;
   enabled: boolean;

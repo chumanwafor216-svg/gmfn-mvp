@@ -155,6 +155,13 @@ SERVICE_DEFINITIONS: dict[str, dict[str, Any]] = {
         "max_quantity": 1,
         "connected": True,
     },
+    "social_publication.community_day": {
+        "label": "Managed social promotion",
+        "unit_label": "community-day",
+        "duration_days": 1,
+        "max_quantity": 365,
+        "connected": True,
+    },
     "shop.extra_space": {
         "label": "Extra public shop space",
         "unit_label": "space",

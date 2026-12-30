@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import json
 import os
+from decimal import Decimal
 from typing import Any, Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -15,6 +16,7 @@ from app.api.routes.share_preview import _demand_share_page_url, _demand_share_p
 from app.core.auth import get_current_user
 from app.db.database import get_db
 from app.db.models import MarketplaceRequest, MarketplaceShop, ShopDiaryEntry, User
+from app.db.pipeline_credit_models import PipelineCreditServiceQuote
 from app.db.social_publication_models import SocialDataDeletionRequest, SocialOAuthSession, SocialPublication, SocialPublicationAttempt, SocialPublicationConnection, SocialPublicationSchedule
 from app.services.social_publication_service import (
     PROVIDERS,
@@ -31,6 +33,10 @@ from app.services.social_publication_service import (
     revoke_connection,
     schedule_source_descriptor,
     select_oauth_destination,
+    eligible_social_communities,
+    issue_social_publication_quote,
+    social_publication_quote_out,
+    SOCIAL_PUBLICATION_SERVICE_CODE,
     SOCIAL_PUBLICATION_CREDIT_PER_DESTINATION,
     social_publication_credit_cost,
 )
@@ -49,6 +55,9 @@ class PublishIn(BaseModel):
     connection_ids: list[int] = Field(..., min_length=1, max_length=10)
     idempotency_key: str = Field(..., min_length=16, max_length=160)
     message: str | None = Field(default=None, max_length=520)
+    community_ids: list[int] = Field(default_factory=list, max_length=20)
+    timezone_name: str = Field(default="UTC", min_length=1, max_length=64)
+    quote_key: str | None = Field(default=None, min_length=8, max_length=96)
     confirm_credit_cost: bool = False
 
 
@@ -67,12 +76,72 @@ class ScheduleIn(BaseModel):
     enabled: bool = False
     source_type: Literal["public_shop", "shop_diary", "demand_box"] = "public_shop"
     source_id: int | None = Field(default=None, ge=1)
+    community_ids: list[int] = Field(default_factory=list, max_length=20)
+    timezone_name: str = Field(default="UTC", min_length=1, max_length=64)
+    commitment_days: int = Field(default=1, ge=1, le=365)
+    quote_key: str | None = Field(default=None, min_length=8, max_length=96)
     confirm_credit_cost: bool = False
 
 
 class ScheduleUpdateIn(BaseModel):
     enabled: bool
     confirm_credit_cost: bool = False
+
+
+class SocialPublicationQuoteIn(BaseModel):
+    connection_ids: list[int] = Field(..., min_length=1, max_length=10)
+    community_ids: list[int] = Field(..., min_length=1, max_length=20)
+    source_type: Literal["public_shop", "shop_diary", "demand_box"] = "public_shop"
+    source_reference: str = Field(default="", max_length=160)
+    source_id: int | None = Field(default=None, ge=1)
+    timezone_name: str = Field(default="UTC", min_length=1, max_length=64)
+    commitment_days: int = Field(default=1, ge=1, le=365)
+    idempotency_key: str = Field(..., min_length=16, max_length=160)
+
+
+def _quote_consent(
+    db: Session,
+    *,
+    current_user: User,
+    payload: PublishIn | ScheduleIn,
+    source_type: str,
+    source_reference: str,
+) -> dict[str, Any]:
+    communities = sorted({int(item) for item in payload.community_ids})
+    if not communities:
+        return {}
+    if not payload.quote_key:
+        raise HTTPException(status_code=409, detail="Request and approve the server-calculated community publishing quote first.")
+    quote = (
+        db.query(PipelineCreditServiceQuote)
+        .filter(PipelineCreditServiceQuote.quote_key == payload.quote_key)
+        .filter(PipelineCreditServiceQuote.actor_user_id == int(current_user.id))
+        .filter(PipelineCreditServiceQuote.service_code == SOCIAL_PUBLICATION_SERVICE_CODE)
+        .first()
+    )
+    if quote is None or quote.expires_at <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=409, detail="The managed publishing quote has expired; request a fresh quote.")
+    context = json.loads(quote.context_json or "{}")
+    if sorted(int(item) for item in context.get("community_ids") or []) != communities:
+        raise HTTPException(status_code=409, detail="The selected communities changed; renewed consent is required.")
+    if sorted(int(item) for item in context.get("connection_ids") or []) != sorted({int(item) for item in payload.connection_ids}):
+        raise HTTPException(status_code=409, detail="The selected destinations changed; renewed consent is required.")
+    if str(context.get("source_type") or "") != str(source_type) or str(context.get("source_reference") or "") != str(source_reference):
+        raise HTTPException(status_code=409, detail="The shared source changed; renewed consent is required.")
+    if str(context.get("timezone_name") or "UTC") != str(payload.timezone_name or "UTC"):
+        raise HTTPException(status_code=409, detail="The schedule timezone changed; renewed consent is required.")
+    if int(context.get("commitment_days") or 1) != int(getattr(payload, "commitment_days", 1) or 1):
+        raise HTTPException(status_code=409, detail="The commitment changed; renewed consent is required.")
+    quote.status = "consented"
+    db.add(quote)
+    db.flush()
+    return {
+        "tariff_version": int(context.get("tariff_version") or 0),
+        "tariff_unit_credit_cost": Decimal(str(context.get("tariff_unit_credit_cost") or "1.00")),
+        "consent_quote_id": int(quote.id),
+        "consent_snapshot_json": json.dumps(context, sort_keys=True, separators=(",", ":")),
+        "consented_at": datetime.now(timezone.utc),
+    }
 
 
 def _user_gmfn_id(user: User) -> str:
@@ -159,10 +228,48 @@ def list_provider_status(current_user: User = Depends(get_current_user)) -> dict
         "automatic_publication_default": False,
         "credit_policy": {
             "unit": "PC",
-            "per_destination": f"{SOCIAL_PUBLICATION_CREDIT_PER_DESTINATION:.2f}",
-            "description": "One full Shop page publication costs one Pipeline Credit per selected social destination for that publication.",
+            "per_community_day": "1.00",
+            "manual_sharing": "free",
+            "description": "Managed publishing costs one Pipeline Credit per selected community per day, regardless of destination count. Manual sharing remains free.",
         },
     }
+
+
+@router.get("/communities")
+def list_social_communities(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> dict[str, Any]:
+    return {"communities": eligible_social_communities(db, user_id=int(current_user.id))}
+
+
+@router.post("/quotes")
+def create_social_publication_quote(
+    payload: SocialPublicationQuoteIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    source_reference = str(payload.source_reference or "").strip()
+    if not source_reference:
+        if payload.source_type == "shop_diary" and payload.source_id:
+            source_reference = f"shop-diary:{int(payload.source_id)}"
+        elif payload.source_type == "demand_box" and payload.source_id:
+            source_reference = f"demand-box:{int(payload.source_id)}"
+        else:
+            source_reference = f"public-shop:{_user_gmfn_id(current_user)}"
+    try:
+        quote = issue_social_publication_quote(
+            db,
+            actor_user_id=int(current_user.id),
+            connection_ids=payload.connection_ids,
+            community_ids=payload.community_ids,
+            source_type=payload.source_type,
+            source_reference=source_reference,
+            timezone_name=payload.timezone_name,
+            commitment_days=payload.commitment_days,
+            idempotency_key=payload.idempotency_key,
+        )
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "quote": social_publication_quote_out(quote)}
 
 
 @router.get("/connect/{provider}")
@@ -236,7 +343,9 @@ def publish_public_shop(payload: PublishIn, request: Request, db: Session = Depe
     try:
         source = _preview_payload(db, gmfn_id=gmfn_id, product_id=None)
         canonical_url = _share_page_url(request, gmfn_id)
-        publication = create_publication(db, user_id=int(current_user.id), source_reference=f"public-shop:{gmfn_id}", canonical_url=canonical_url, title=source.get("title") or "My GSN Shop", message=payload.message or source.get("description") or "Open my GSN Shop", connection_ids=payload.connection_ids, idempotency_key=payload.idempotency_key)
+        source_reference = f"public-shop:{gmfn_id}"
+        consent = _quote_consent(db, current_user=current_user, payload=payload, source_type="public_shop", source_reference=source_reference)
+        publication = create_publication(db, user_id=int(current_user.id), source_reference=source_reference, canonical_url=canonical_url, title=source.get("title") or "My GSN Shop", message=payload.message or source.get("description") or "Open my GSN Shop", connection_ids=payload.connection_ids, idempotency_key=payload.idempotency_key, community_ids=payload.community_ids, timezone_name=payload.timezone_name, **consent)
         publication = execute_publication(db, publication)
         _raise_if_credit_blocked(publication)
     except ValueError as exc:
@@ -257,16 +366,21 @@ def publish_shop_diary(payload: ShopDiaryPublishIn, request: Request, db: Sessio
     try:
         source = _shop_update_payload(db, entry_id=int(entry.id))
         canonical_url = _shop_update_page_url(request, int(entry.id), gsn_share="social_publication", utm_source="gsn_social")
+        source_reference = f"shop-diary:{int(entry.id)}"
+        consent = _quote_consent(db, current_user=current_user, payload=payload, source_type="shop_diary", source_reference=source_reference)
         publication = create_publication(
             db,
             user_id=int(current_user.id),
             source_type="shop_diary",
-            source_reference=f"shop-diary:{int(entry.id)}",
+            source_reference=source_reference,
             canonical_url=canonical_url,
             title=source.get("title") or "GSN Shop Update",
             message=payload.message or source.get("description") or "Open this GSN Shop Update",
             connection_ids=payload.connection_ids,
             idempotency_key=payload.idempotency_key,
+            community_ids=payload.community_ids,
+            timezone_name=payload.timezone_name,
+            **consent,
         )
         publication = execute_publication(db, publication)
         _raise_if_credit_blocked(publication)
@@ -288,16 +402,21 @@ def publish_public_demand(payload: DemandPublishIn, request: Request, db: Sessio
     try:
         source = _demand_share_payload(db, request_id=int(demand.id))
         canonical_url = _demand_share_page_url(request, int(demand.id))
+        source_reference = f"demand-box:{int(demand.id)}"
+        consent = _quote_consent(db, current_user=current_user, payload=payload, source_type="demand_box", source_reference=source_reference)
         publication = create_publication(
             db,
             user_id=int(current_user.id),
             source_type="demand_box",
-            source_reference=f"demand-box:{int(demand.id)}",
+            source_reference=source_reference,
             canonical_url=canonical_url,
             title=source.get("title") or "Public DemandBox request",
             message=payload.message or source.get("description") or "Open this public GSN DemandBox request",
             connection_ids=payload.connection_ids,
             idempotency_key=payload.idempotency_key,
+            community_ids=payload.community_ids,
+            timezone_name=payload.timezone_name,
+            **consent,
         )
         publication = execute_publication(db, publication)
         _raise_if_credit_blocked(publication)
@@ -312,7 +431,12 @@ def publication_detail(publication_id: int, db: Session = Depends(get_db), curre
     if publication is None:
         raise HTTPException(status_code=404, detail="Publication not found")
     attempts = db.query(SocialPublicationAttempt).filter(SocialPublicationAttempt.publication_id == publication.id).all()
-    return {"id": publication.id, "source_type": publication.source_type, "status": publication.status, "idempotency_key": publication.idempotency_key, "canonical_url": publication.canonical_url, "credit_cost": f"{social_publication_credit_cost(len(attempts)):.2f}" if attempts else "0.00", "credit_unit": "PC", "attempts": [{"id": row.id, "connection_id": row.connection_id, "status": row.status, "attempt_count": row.attempt_count, "provider_post_id": row.provider_post_id, "provider_permalink": row.provider_permalink, "provider_request_id": row.provider_request_id, "last_error": row.last_error, "confirmed_at": row.confirmed_at.isoformat() if row.confirmed_at else None} for row in attempts]}
+    community_ids = json.loads(publication.community_ids_json or "[]")
+    credit_cost = (
+        Decimal(str(publication.tariff_unit_credit_cost or "1.00")) * len(community_ids)
+        if community_ids else social_publication_credit_cost(len(attempts)) if attempts else Decimal("0.00")
+    )
+    return {"id": publication.id, "source_type": publication.source_type, "status": publication.status, "idempotency_key": publication.idempotency_key, "canonical_url": publication.canonical_url, "community_ids": community_ids, "credit_cost": f"{credit_cost.quantize(Decimal('0.01')):.2f}", "credit_unit": "PC", "credit_basis": "community_day" if community_ids else "legacy_destination", "attempts": [{"id": row.id, "connection_id": row.connection_id, "status": row.status, "attempt_count": row.attempt_count, "provider_post_id": row.provider_post_id, "provider_permalink": row.provider_permalink, "provider_request_id": row.provider_request_id, "last_error": row.last_error, "confirmed_at": row.confirmed_at.isoformat() if row.confirmed_at else None} for row in attempts]}
 
 
 @router.post("/meta/deauthorize")
@@ -381,17 +505,19 @@ def create_publication_schedule(payload: ScheduleIn, request: Request, db: Sessi
             _require_active_public_shop(db, int(current_user.id))
             source = _preview_payload(db, gmfn_id=gmfn_id, product_id=None)
             canonical_url = _share_page_url(request, gmfn_id)
-        row = create_schedule(db, user_id=int(current_user.id), frequency_minutes=payload.frequency_minutes, connection_ids=payload.connection_ids, next_run_at=payload.next_run_at, source_reference=source_reference, canonical_url=canonical_url, title=source.get("title") or "My GSN Shop", message=source.get("description") or "Open this GSN share", enabled=payload.enabled)
+        consent = _quote_consent(db, current_user=current_user, payload=payload, source_type=payload.source_type, source_reference=source_reference)
+        row = create_schedule(db, user_id=int(current_user.id), frequency_minutes=payload.frequency_minutes, connection_ids=payload.connection_ids, next_run_at=payload.next_run_at, source_reference=source_reference, canonical_url=canonical_url, title=source.get("title") or "My GSN Shop", message=source.get("description") or "Open this GSN share", enabled=payload.enabled, community_ids=payload.community_ids, timezone_name=payload.timezone_name, commitment_days=payload.commitment_days, **consent)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    destination_count = len(json.loads(row.connection_ids_json))
-    return {"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat(), "credit_cost": f"{social_publication_credit_cost(destination_count):.2f}", "credit_unit": "PC", **schedule_source_descriptor(row.source_reference)}
+    community_count = len(json.loads(row.community_ids_json or "[]"))
+    credit_cost = Decimal(str(row.tariff_unit_credit_cost or "1.00")) * community_count if community_count else social_publication_credit_cost(len(json.loads(row.connection_ids_json)))
+    return {"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat(), "community_ids": json.loads(row.community_ids_json or "[]"), "timezone_name": row.timezone_name, "pricing_status": row.pricing_status, "credit_cost": f"{credit_cost.quantize(Decimal('0.01')):.2f}", "credit_unit": "PC", "credit_basis": "community_day" if community_count else "legacy_destination", **schedule_source_descriptor(row.source_reference)}
 
 
 @router.get("/schedules")
 def list_publication_schedules(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> dict[str, Any]:
     rows = db.query(SocialPublicationSchedule).filter(SocialPublicationSchedule.user_id == int(current_user.id)).order_by(SocialPublicationSchedule.id.desc()).all()
-    return {"schedules": [{"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat(), "last_run_at": row.last_run_at.isoformat() if row.last_run_at else None, "credit_cost": f"{social_publication_credit_cost(len(json.loads(row.connection_ids_json))):.2f}", "credit_unit": "PC", **schedule_source_descriptor(row.source_reference)} for row in rows]}
+    return {"schedules": [{"id": row.id, "enabled": row.enabled, "frequency_minutes": row.frequency_minutes, "next_run_at": row.next_run_at.isoformat(), "last_run_at": row.last_run_at.isoformat() if row.last_run_at else None, "community_ids": json.loads(row.community_ids_json or "[]"), "timezone_name": row.timezone_name, "pricing_status": row.pricing_status, "credit_cost": f"{((Decimal(str(row.tariff_unit_credit_cost or '1.00')) * len(json.loads(row.community_ids_json or '[]'))) if json.loads(row.community_ids_json or '[]') else social_publication_credit_cost(len(json.loads(row.connection_ids_json)))).quantize(Decimal('0.01')):.2f}", "credit_unit": "PC", "credit_basis": "community_day" if json.loads(row.community_ids_json or "[]") else "legacy_destination", **schedule_source_descriptor(row.source_reference)} for row in rows]}
 
 
 @router.patch("/schedules/{schedule_id}")
@@ -401,6 +527,8 @@ def update_publication_schedule(schedule_id: int, payload: ScheduleUpdateIn, db:
         raise HTTPException(status_code=404, detail="Schedule not found")
     if payload.enabled and not payload.confirm_credit_cost:
         raise HTTPException(status_code=409, detail="Confirm the displayed daily Pipeline Credit cost before enabling automatic sharing.")
+    if payload.enabled and (row.pricing_status != "active" or not json.loads(row.community_ids_json or "[]")):
+        raise HTTPException(status_code=409, detail="This legacy schedule is paused. Choose communities and approve a new versioned quote before enabling it.")
     row.enabled = payload.enabled
     row.updated_at = datetime.now(timezone.utc)
     db.commit()

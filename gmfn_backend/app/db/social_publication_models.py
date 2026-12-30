@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -71,6 +72,17 @@ class SocialPublication(Base):
     canonical_url: Mapped[str] = mapped_column(Text, nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
+    community_ids_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]", server_default="[]")
+    timezone_name: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC", server_default="UTC")
+    tariff_version: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    tariff_unit_credit_cost: Mapped[Optional[Decimal]] = mapped_column(Numeric(18, 2), nullable=True)
+    consent_quote_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("pipeline_credit_service_quotes.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    consent_snapshot_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    consented_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="created", server_default="created")
     requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_now_utc)
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -110,6 +122,19 @@ class SocialPublicationSchedule(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     frequency_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     connection_ids_json: Mapped[str] = mapped_column(Text, nullable=False)
+    community_ids_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]", server_default="[]")
+    timezone_name: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC", server_default="UTC")
+    commitment_days: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    tariff_version: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    tariff_unit_credit_cost: Mapped[Optional[Decimal]] = mapped_column(Numeric(18, 2), nullable=True)
+    consent_quote_id: Mapped[Optional[int]] = mapped_column(
+        Integer,
+        ForeignKey("pipeline_credit_service_quotes.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    consent_snapshot_json: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    consented_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    pricing_status: Mapped[str] = mapped_column(String(32), nullable=False, default="active", server_default="active")
     source_reference: Mapped[str] = mapped_column(String(160), nullable=False, default="public-shop")
     canonical_url: Mapped[str] = mapped_column(Text, nullable=False)
     title: Mapped[str] = mapped_column(String(200), nullable=False, default="My GSN Shop")
@@ -122,6 +147,68 @@ class SocialPublicationSchedule(Base):
 
     __table_args__ = (
         Index("ix_social_publication_schedules_due_v1", "enabled", "next_run_at"),
+        Index("ix_social_publication_schedules_pricing_status_v1", "pricing_status", "enabled"),
+    )
+
+
+class SocialPublicationCreditReservation(Base):
+    __tablename__ = "social_publication_credit_reservations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    publication_id: Mapped[int] = mapped_column(
+        ForeignKey("social_publications.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("pipeline_credit_accounts.id", ondelete="RESTRICT"), nullable=False
+    )
+    reserved_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    settled_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False, default=Decimal("0.00"), server_default="0")
+    released_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False, default=Decimal("0.00"), server_default="0")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="reserved", server_default="reserved")
+    idempotency_key: Mapped[str] = mapped_column(String(192), nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_now_utc)
+    settled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    released_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        Index("ix_social_publication_credit_reservations_account_status_v1", "account_id", "status"),
+    )
+
+
+class SocialPublicationCommunityCharge(Base):
+    __tablename__ = "social_publication_community_charges"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    reservation_id: Mapped[int] = mapped_column(
+        ForeignKey("social_publication_credit_reservations.id", ondelete="CASCADE"), nullable=False
+    )
+    publication_id: Mapped[int] = mapped_column(
+        ForeignKey("social_publications.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    community_domain_id: Mapped[int] = mapped_column(
+        ForeignKey("community_domains.id", ondelete="RESTRICT"), nullable=False
+    )
+    charge_day: Mapped[date] = mapped_column(Date, nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False, default=Decimal("1.00"), server_default="1")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending", server_default="pending")
+    ledger_entry_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("pipeline_credit_ledger_entries.id", ondelete="SET NULL"), nullable=True
+    )
+    confirmed_delivery_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_now_utc)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "community_domain_id",
+            "charge_day",
+            name="uq_social_publication_community_charge_day_v1",
+        ),
+        Index("ix_social_publication_community_charges_publication_v1", "publication_id", "status"),
+        Index("ix_social_publication_community_charges_reservation_v1", "reservation_id", "status"),
     )
 
 
