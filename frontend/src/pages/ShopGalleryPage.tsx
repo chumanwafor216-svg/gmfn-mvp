@@ -12786,7 +12786,7 @@ export default function ShopGalleryPage() {
                     <SecondaryButton
                       data-public-shop-product-image="true"
                       debugId={`shop-gallery.product.${productOpenId}.focus`}
-                      onDoubleClick={() => toggleProductFocus(productOpenId)}
+                      onClick={() => toggleProductFocus(productOpenId)}
                       onKeyDown={(event) => {
                         if (event.key === "Enter" || event.key === " ") {
                           event.preventDefault();
@@ -12829,9 +12829,8 @@ export default function ShopGalleryPage() {
                           style={{
                             width: "100%",
                             height: "100%",
-                            padding: isCompact ? 8 : 12,
                             boxSizing: "border-box",
-                            objectFit: "contain",
+                            objectFit: "cover",
                             objectPosition: "center",
                             display: "block",
                             background: "#F7F7F4",
@@ -12956,12 +12955,12 @@ export default function ShopGalleryPage() {
                             lineHeight: 1,
                           }}
                         >
-                          {isProductLiked ? "â™¥" : "â™¡"}
+                          {isProductLiked ? "♥" : "♡"}
                         </SecondaryButton>
                         <SocialTagShareButton
                           target={buildProductSocialShareTarget(product)}
                           buttonLabel=""
-                          triggerIcon={<span style={{ fontSize: 18 }}>â†—</span>}
+                          triggerIcon={<span style={{ fontSize: 18 }}>↗</span>}
                           minWidth={0}
                           stableHeight={32}
                           debugId={`shop-gallery.product.${productOpenId}.closed-share-overlay`}
