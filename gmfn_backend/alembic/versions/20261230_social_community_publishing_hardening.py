@@ -70,14 +70,19 @@ def upgrade() -> None:
         op.create_index("ix_social_publication_community_routes_status_v1", "social_publication_community_routes", ["publication_id", "route_status"])
 
     if bind.dialect.name != "sqlite":
-        for table, column, default in (
-            ("pipeline_credit_accounts", "reserved_balance", "0"),
+        hardening_columns = (
             ("social_publication_attempts", "community_delivery_confirmed_ids_json", "[]"),
             ("social_publication_attempts", "delivery_status", "not_confirmed"),
             ("social_publication_schedules", "run_until_paused", "false"),
             ("social_publication_credit_reservations", "credit_market", "global"),
             ("social_publication_community_charges", "credit_market", "global"),
-        ):
+        )
+        if not (bind.dialect.name == "postgresql" and migration_preflight_enabled()):
+            hardening_columns = (
+                ("pipeline_credit_accounts", "reserved_balance", "0"),
+                *hardening_columns,
+            )
+        for table, column, default in hardening_columns:
             op.alter_column(table, column, nullable=False, server_default=default)
         grant_social_publication_runtime_access(bind)
 
