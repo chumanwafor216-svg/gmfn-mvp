@@ -1,3 +1,11 @@
+## 2026-12-30 - Video Evidence live-camera preview binding (candidate-only)
+
+- Continued from `e3e21493238bef9af51497a13ba1cb584ac3a785` on isolated branch `codex/protocol111-video-evidence-repair-20261230`; the mixed root worktree and production remain untouched.
+- Repaired `RecordedProductInspectionPanel` so the acquired `MediaStream` is assigned only from a post-mount effect after the recording video element exists. The effect starts playback, listens for decoded media readiness, uses `requestVideoFrameCallback` where available, clears the stream on exit, and exposes a `Camera preview live` state only after non-zero decoded video dimensions are observed.
+- Upgraded the isolated Chromium fixture from a stream-shaped stub to a canvas `captureStream(30)` source. The 390px seller screenshot now visibly contains the synthetic camera frame and the fixture asserts `preview=ready`, `videoWidth > 0` and `videoHeight > 0` on initial capture and Retake. Evidence: `C:\tmp\gsn-video-evidence-seller-390.png`; buyer replay evidence remains `C:\tmp\gsn-video-evidence-buyer-390.png`.
+- Added one focused real FastAPI/TestClient regression on the repository's disposable SQLite migration database: two eligible seller conversations create separate inspection records, each seller sees/submits only their own record, and an outsider receives 404 for both. The suite passes `9 passed`.
+- Docker Desktop was unavailable (`dockerDesktopLinuxEngine` named pipe missing), so no PostgreSQL local acceptance service or real two-browser/API process was claimed. The real route proof is isolated SQLite/TestClient API evidence; browser proof uses the explicitly permitted fake camera source and local API mocks. No production activation, deployment, live recording or physical-device acceptance occurred.
+
 ## 2026-12-30 - Protocol 111 Video Evidence repair (candidate-only)
 
 - Started isolated branch `codex/protocol111-video-evidence-repair-20261230` from the current remote `main` at `8c60e2b65ef5b0168f83daf9d3a98b0e8be68faa`. The requested `4f9699681a052bb03dc290f63db046808432f5b7` is stale locally/remotely; using it would omit deployed social hardening. The mixed root worktree was not edited.

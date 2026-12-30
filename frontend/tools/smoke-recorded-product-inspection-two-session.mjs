@@ -161,10 +161,36 @@ async function addCameraStubs(page) {
   await page.addInitScript(() => {
     localStorage.setItem("access_token", "local-recorded-inspection-token");
     localStorage.setItem("gmfn_selected_clan_id", "8");
-    const track = { stop() {} };
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
-      value: { getUserMedia: async () => ({ getTracks: () => [track] }) },
+      value: {
+        getUserMedia: async () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = 640;
+          canvas.height = 360;
+          const context = canvas.getContext("2d");
+          let frame = 0;
+          const drawFrame = () => {
+            frame += 1;
+            context.fillStyle = frame % 2 === 0 ? "#0B4FA8" : "#D6AA45";
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            context.fillStyle = "#FFFFFF";
+            context.font = "bold 42px sans-serif";
+            context.fillText("GSN CAMERA FRAME", 120, 180);
+          };
+          drawFrame();
+          const timer = window.setInterval(drawFrame, 1000 / 30);
+          const stream = canvas.captureStream(30);
+          for (const track of stream.getTracks()) {
+            const originalStop = track.stop.bind(track);
+            track.stop = () => {
+              window.clearInterval(timer);
+              originalStop();
+            };
+          }
+          return stream;
+        },
+      },
     });
     class FakeMediaRecorder {
       static isTypeSupported() { return true; }
@@ -246,10 +272,32 @@ async function run() {
     const countdown = seller.locator('[data-gsn-video-evidence-countdown]');
     assert(await countdown.isVisible(), "The prominent ten-second countdown is missing.");
     assert(Number(await countdown.getAttribute("data-gsn-video-evidence-countdown")) >= 0 && Number(await countdown.getAttribute("data-gsn-video-evidence-countdown")) <= 10, "The countdown is outside the ten-second capture window.");
+    await seller.waitForFunction(() => {
+      const video = document.querySelector('video[aria-label="Live camera preview"]');
+      return video?.getAttribute("data-gsn-video-evidence-preview") === "ready"
+        && video instanceof HTMLVideoElement
+        && video.videoWidth > 0
+        && video.videoHeight > 0;
+    }, { timeout: 10000 });
+    const frameMetrics = await seller.locator('video[aria-label="Live camera preview"]').evaluate((video) => ({
+      previewState: video.getAttribute("data-gsn-video-evidence-preview"),
+      readyState: video.readyState,
+      videoWidth: video.videoWidth,
+      videoHeight: video.videoHeight,
+    }));
+    assert(frameMetrics.previewState === "ready", "The camera preview did not report a decoded frame.");
+    assert(frameMetrics.videoWidth > 0 && frameMetrics.videoHeight > 0, `The camera preview has no decoded dimensions: ${JSON.stringify(frameMetrics)}`);
     await seller.screenshot({ path: process.env.GSN_VIDEO_EVIDENCE_SELLER_SCREENSHOT || "C:\\tmp\\gsn-video-evidence-seller-390.png", fullPage: true });
     await requestCard.getByRole("button", { name: "Stop now", exact: true }).click();
     await requestCard.getByRole("button", { name: "Retake", exact: true }).click();
     assert(await seller.locator('video[aria-label="Live camera preview"]').isVisible(), "Retake did not reopen the live camera preview.");
+    await seller.waitForFunction(() => {
+      const video = document.querySelector('video[aria-label="Live camera preview"]');
+      return video?.getAttribute("data-gsn-video-evidence-preview") === "ready"
+        && video instanceof HTMLVideoElement
+        && video.videoWidth > 0
+        && video.videoHeight > 0;
+    }, { timeout: 10000 });
     await requestCard.getByRole("button", { name: "Stop now", exact: true }).click();
     await requestCard.getByRole("button", { name: "Send", exact: true }).click();
     await seller.waitForTimeout(200);

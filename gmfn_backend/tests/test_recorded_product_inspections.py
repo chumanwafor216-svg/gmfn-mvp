@@ -65,12 +65,55 @@ def _seed_conversation() -> None:
         )
 
 
+def _seed_second_seller_conversations() -> None:
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO users
+                    (id, email, hashed_password, display_name, role, gmfn_id)
+                VALUES
+                    (4, 'inspection-seller-two@example.com', 'hashed', 'Seller Two', 'member', 'GSN-U-INSPECTION-SELLER-TWO'),
+                    (5, 'inspection-seller-three@example.com', 'hashed', 'Seller Three', 'member', 'GSN-U-INSPECTION-SELLER-THREE')
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_requests
+                    (id, user_id, conversation_kind, direct_recipient_user_id,
+                     direct_status, title, status, created_at)
+                VALUES
+                    (2, 1, 'general_chat', 4, 'accepted',
+                     'Second seller inspection chat', 'open', CURRENT_TIMESTAMP),
+                    (3, 1, 'general_chat', 5, 'accepted',
+                     'Third seller inspection chat', 'open', CURRENT_TIMESTAMP)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_request_responses
+                    (id, marketplace_request_id, author_user_id, recipient_user_id,
+                     client_response_id, text, show_sender_photo, created_at)
+                VALUES
+                    (2, 2, 1, 4, 'inspection-message-0002', 'Please inspect seller two item', 0, CURRENT_TIMESTAMP),
+                    (3, 3, 1, 5, 'inspection-message-0003', 'Please inspect seller three item', 0, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+
+
 @pytest.fixture()
 def acting_user():
     users = {
         1: type("UserStub", (), {"id": 1, "role": "member"})(),
         2: type("UserStub", (), {"id": 2, "role": "member"})(),
         3: type("UserStub", (), {"id": 3, "role": "member"})(),
+        4: type("UserStub", (), {"id": 4, "role": "member"})(),
+        5: type("UserStub", (), {"id": 5, "role": "member"})(),
     }
     selected = {"user": users[1]}
 
@@ -309,6 +352,91 @@ def test_inspection_transaction_binding_is_enforced_for_creation_access_and_reus
         params={"protected_trade_id": 21},
     )
     assert unauthorized_listing.status_code == 404, unauthorized_listing.text
+
+
+def test_two_eligible_sellers_are_bound_to_separate_real_api_inspections_and_outsider_is_denied(
+    client,
+    acting_user,
+    monkeypatch,
+    tmp_path: Path,
+):
+    _seed_conversation()
+    _seed_second_seller_conversations()
+    monkeypatch.setenv("GMFN_UPLOADS_DIR", str(tmp_path))
+    storage_counter = {"value": 0}
+
+    async def fake_store(_upload):
+        storage_counter["value"] += 1
+        storage_key = f"real-api-inspection-{storage_counter['value']}.webm"
+        path = recorded_inspection_media_path(storage_key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"isolated-real-api-camera-recording")
+        return StoredDemandMedia(
+            storage_key=storage_key,
+            original_filename="camera.webm",
+            mime_type="video/webm",
+            byte_size=path.stat().st_size,
+            duration_seconds=3.0,
+        )
+
+    monkeypatch.setattr(inspection_routes, "store_recorded_inspection_media", fake_store)
+
+    first = client.post(
+        "/protected-sales/inspections/requests",
+        json={
+            "request_id": 2,
+            "response_id": 2,
+            "client_request_id": "real-api-two-sellers-one",
+            "instruction": "Show seller two's item from each side.",
+        },
+    )
+    second = client.post(
+        "/protected-sales/inspections/requests",
+        json={
+            "request_id": 3,
+            "response_id": 3,
+            "client_request_id": "real-api-two-sellers-two",
+            "instruction": "Show seller three's item from each side.",
+        },
+    )
+    assert first.status_code == 201, first.text
+    assert second.status_code == 201, second.text
+    first_id = int(first.json()["id"])
+    second_id = int(second.json()["id"])
+    assert first.json()["seller_user_id"] == 4
+    assert second.json()["seller_user_id"] == 5
+
+    acting_user(4)
+    seller_two_first = client.get("/protected-sales/inspections/requests/2")
+    seller_two_second = client.get("/protected-sales/inspections/requests/3")
+    assert seller_two_first.status_code == 200, seller_two_first.text
+    assert [item["id"] for item in seller_two_first.json()] == [first_id]
+    assert seller_two_second.status_code == 404, seller_two_second.text
+    seller_two_submit = client.post(
+        f"/protected-sales/inspections/{first_id}/recording",
+        data={"capture_mode": "browser_mediarecorder"},
+        files={"file": ("seller-two.webm", b"ignored", "video/webm")},
+    )
+    assert seller_two_submit.status_code == 200, seller_two_submit.text
+
+    acting_user(5)
+    seller_three_first = client.get("/protected-sales/inspections/requests/3")
+    seller_three_second = client.get("/protected-sales/inspections/requests/2")
+    assert seller_three_first.status_code == 200, seller_three_first.text
+    assert [item["id"] for item in seller_three_first.json()] == [second_id]
+    assert seller_three_second.status_code == 404, seller_three_second.text
+    seller_three_submit = client.post(
+        f"/protected-sales/inspections/{second_id}/recording",
+        data={"capture_mode": "browser_mediarecorder"},
+        files={"file": ("seller-three.webm", b"ignored", "video/webm")},
+    )
+    assert seller_three_submit.status_code == 200, seller_three_submit.text
+
+    acting_user(3)
+    outsider_first = client.get("/protected-sales/inspections/requests/2")
+    outsider_second = client.get("/protected-sales/inspections/requests/3")
+    assert outsider_first.status_code == 404, outsider_first.text
+    assert outsider_second.status_code == 404, outsider_second.text
 
 
 def test_inspection_lifecycle_preserves_evidence_and_routes_companion_notifications(

@@ -61,6 +61,7 @@ export default function RecordedProductInspectionPanel({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [livePreviewReady, setLivePreviewReady] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [recordingBlob, setRecordingBlob] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
@@ -102,6 +103,40 @@ export default function RecordedProductInspectionPanel({
   useEffect(() => {
     if (enabled) void refresh();
   }, [protectedTradeId, requestId]);
+
+  useEffect(() => {
+    setLivePreviewReady(false);
+    if (!recording) return undefined;
+
+    const video = liveVideoRef.current;
+    const stream = streamRef.current;
+    if (!video || !stream) return undefined;
+
+    let cancelled = false;
+    const markFrameReady = () => {
+      if (!cancelled && video.videoWidth > 0 && video.videoHeight > 0) {
+        setLivePreviewReady(true);
+      }
+    };
+    const frameVideo = video as HTMLVideoElement & {
+      requestVideoFrameCallback?: (callback: () => void) => number;
+    };
+
+    video.srcObject = stream;
+    video.addEventListener("loadeddata", markFrameReady);
+    video.addEventListener("canplay", markFrameReady);
+    void video.play().then(markFrameReady).catch(() => undefined);
+    if (typeof frameVideo.requestVideoFrameCallback === "function") {
+      frameVideo.requestVideoFrameCallback(markFrameReady);
+    }
+
+    return () => {
+      cancelled = true;
+      video.removeEventListener("loadeddata", markFrameReady);
+      video.removeEventListener("canplay", markFrameReady);
+      if (video.srcObject === stream) video.srcObject = null;
+    };
+  }, [recording]);
 
   useEffect(() => () => {
     if (stopTimerRef.current) window.clearTimeout(stopTimerRef.current);
@@ -145,6 +180,7 @@ export default function RecordedProductInspectionPanel({
     if (recordingIntervalRef.current) window.clearInterval(recordingIntervalRef.current);
     recordingIntervalRef.current = null;
     setRecording(false);
+    setLivePreviewReady(false);
   }
 
   async function startRecording(requestedInspectionId?: number) {
@@ -170,10 +206,6 @@ export default function RecordedProductInspectionPanel({
       streamRef.current = stream;
       recorderRef.current = recorder;
       chunksRef.current = [];
-      if (liveVideoRef.current) {
-        liveVideoRef.current.srcObject = stream;
-        void liveVideoRef.current.play().catch(() => undefined);
-      }
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) chunksRef.current.push(event.data);
       };
@@ -368,7 +400,8 @@ export default function RecordedProductInspectionPanel({
             <span style={{ color: "#49677F", fontSize: 10.5, lineHeight: 1.35 }}>Allow camera and microphone when your device asks. GSN records directly in this chat for up to 10 seconds.</span>
             {!recording && !recordingBlob ? <StableButton type="button" debugId={`recorded-inspection.${item.id}.record`} onClick={() => void startRecording(item.id)} disabled={busy}>Record evidence</StableButton> : null}
             {recording ? <div style={{ display: "grid", gap: 7, padding: 8, borderRadius: 12, background: "#07172C" }}>
-              <video ref={liveVideoRef} autoPlay muted playsInline aria-label="Live camera preview" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 9, background: "#000" }} />
+              <video ref={liveVideoRef} autoPlay muted playsInline aria-label="Live camera preview" data-gsn-video-evidence-preview={livePreviewReady ? "ready" : "waiting"} style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 9, background: "#000" }} />
+              <span role="status" aria-live="polite" data-gsn-video-evidence-preview-status={livePreviewReady ? "ready" : "waiting"} style={{ color: livePreviewReady ? "#D8FFD8" : "#FFF4CC", fontSize: 10, textAlign: "center" }}>{livePreviewReady ? "Camera preview live" : "Starting camera preview…"}</span>
               <span role="status" aria-live="polite" data-gsn-video-evidence-countdown={String(recordingSeconds)} style={{ color: "#FFF4CC", fontSize: 24, lineHeight: 1, fontWeight: 1000, textAlign: "center" }}>{recordingSeconds}<span style={{ display: "block", marginTop: 4, color: "#BFD4EA", fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase" }}>seconds remaining</span></span>
               <StableButton type="button" debugId={`recorded-inspection.${item.id}.stop`} onClick={stopRecording}>Stop now</StableButton>
             </div> : null}
@@ -407,7 +440,7 @@ export default function RecordedProductInspectionPanel({
         <div style={{ display: "grid", gap: 8 }}>
           <span style={{ color: "#49677F", fontSize: 11 }}>Record the actual item directly in the browser. Imported videos are not accepted.</span>
 {!recording && !recordingBlob ? <StableButton type="button" debugId="recorded-inspection.start-recording" onClick={() => void startRecording(latestPending?.id)} disabled={busy}>Record Video Evidence</StableButton> : null}
-{recording ? <div style={{ display: "grid", gap: 7, padding: 8, borderRadius: 12, background: "#07172C" }}><video ref={liveVideoRef} autoPlay muted playsInline aria-label="Live camera preview" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 9, background: "#000" }} /><span role="status" aria-live="polite" data-gsn-video-evidence-countdown={String(recordingSeconds)} style={{ color: "#FFF4CC", fontSize: 24, lineHeight: 1, fontWeight: 1000, textAlign: "center" }}>{recordingSeconds}<span style={{ display: "block", marginTop: 4, color: "#BFD4EA", fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase" }}>seconds remaining</span></span><StableButton type="button" debugId="recorded-inspection.stop-recording" onClick={stopRecording}>Stop now</StableButton></div> : null}
+{recording ? <div style={{ display: "grid", gap: 7, padding: 8, borderRadius: 12, background: "#07172C" }}><video ref={liveVideoRef} autoPlay muted playsInline aria-label="Live camera preview" data-gsn-video-evidence-preview={livePreviewReady ? "ready" : "waiting"} style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 9, background: "#000" }} /><span role="status" aria-live="polite" data-gsn-video-evidence-preview-status={livePreviewReady ? "ready" : "waiting"} style={{ color: livePreviewReady ? "#D8FFD8" : "#FFF4CC", fontSize: 10, textAlign: "center" }}>{livePreviewReady ? "Camera preview live" : "Starting camera preview…"}</span><span role="status" aria-live="polite" data-gsn-video-evidence-countdown={String(recordingSeconds)} style={{ color: "#FFF4CC", fontSize: 24, lineHeight: 1, fontWeight: 1000, textAlign: "center" }}>{recordingSeconds}<span style={{ display: "block", marginTop: 4, color: "#BFD4EA", fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase" }}>seconds remaining</span></span><StableButton type="button" debugId="recorded-inspection.stop-recording" onClick={stopRecording}>Stop now</StableButton></div> : null}
 {previewUrl && recordingBlob ? <><video controls playsInline src={previewUrl} style={{ width: "100%", borderRadius: 10 }} /><div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 7 }}><SecondaryButton type="button" debugId="recorded-inspection.retake" onClick={retakeRecording} disabled={busy}>Retake</SecondaryButton><PrimaryButton type="button" debugId="recorded-inspection.submit-recording" onClick={() => void submitRecording()} disabled={busy}>Send</PrimaryButton></div></> : null}
         </div>
       ) : null}
