@@ -12515,3 +12515,41 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Removed the active Lite host, manifest, service-worker, shell and launch-target runtime from the frontend. Retired Lite paths return 404; Full GSN keeps its existing manifest and `sw.js`. TrustSlip's unrelated `/lite` verification routes were not changed.
 - Preserved ordinary Shop Diary sharing and merchant-specific public links. No new engine, origin, database, checkout, tariff, payment or commercial behavior was added.
 - Focused audit, two-browser-context Shop Diary shortcut smoke, server syntax, repository preflight and frontend production build pass. The browser proof is disposable Chromium evidence; physical Android/iPhone home-screen behavior remains pending release approval and device acceptance.
+
+## 2026-12-30 - UX-08 passkey management verification handoff (review only)
+
+- In isolated worktree `codex/passkey-recovery-inline-20261230` at baseline
+  `22a419823762cac3e0014ac699c61003da55718f`, the Identity Integrity passkey
+  panel now opens the existing recovery prompts inline when the member taps
+  `Add a passkey`, regardless of whether the page-level continuity state says
+  `shouldVerify`.
+- The inline flow calls the existing session-bound
+  `verifyIdentityRecovery({ operation: "passkey_management" })` first, then
+  calls the existing WebAuthn enrollment path. It does not add recovery to
+  ordinary passkey sign-in, and it only shows `Passkey added` after native
+  registration succeeds. Existing passkeys, revocation and password fallback
+  remain on their existing paths.
+- Frontend production build and the existing Identity Integrity front-package
+  audit pass. The exact two-session disposable-browser journey for a second
+  passkey was not run in this worktree because no disposable API/database
+  fixture was available; no physical-device or production claim is made.
+- The isolated clone contains an unstaged, unrelated newline-only change in
+  `gmfn_backend/tests/test_postgres_corrected_community_entry_concurrency.py`;
+  it is not part of this correction and must not be staged.
+
+## 2026-12-30 - UX-08 passkey inline recovery browser acceptance (review only)
+
+- Ran the corrected frontend against a matching disposable FastAPI backend and
+  worktree-local SQLite database at a 390x844 Chromium viewport. The fixture
+  account was `admin@test.com` / `GMFN-U-PASSKEY01`, with one existing active
+  credential and configured recovery whose `last_verified_at` was null.
+- The focused journey passed: cancellation leaves no new credential; `Add a
+  passkey` opens the inline recovery confirmation; successful answers register
+  a second key; sign-out followed by discoverable passkey sign-in returns the
+  same email and GSN ID through `/auth/me`; password sign-in remains available.
+- Evidence screenshots were captured at the disposable worktree-local paths
+  `tmp/passkey-before-add-390.png` and `tmp/passkey-after-add-390.png`. The
+  temporary browser harness was removed and is not part of the candidate.
+- Unrelated disposable-only API noise (`/trust-slips/me` 500 and no-community
+  `/loans` 404) was not part of the passkey path and was not changed. No
+  production, physical-device, payment, DNS or deployment claim is made.

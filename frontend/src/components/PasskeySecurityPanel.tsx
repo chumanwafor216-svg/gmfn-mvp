@@ -3,11 +3,27 @@ import { GsnLegacyIcon } from "./GsnLegacyIcon";
 import { PrimaryButton, SecondaryButton, SubtleButton } from "./StableButton";
 import { enrollPasskey, getPasskeyAvailability, listPasskeys, removePasskey } from "../lib/api";
 
-type Props = { isCompact?: boolean };
+type RecoveryVerification = {
+  configured: boolean;
+  prompts: string[];
+  answers: string[];
+  busy: boolean;
+  locked: boolean;
+  error: string;
+  success: string;
+  onAnswer: (index: number, value: string) => void;
+  onVerify: () => Promise<boolean>;
+};
 
-export default function PasskeySecurityPanel({ isCompact = false }: Props) {
+type Props = {
+  isCompact?: boolean;
+  recoveryVerification: RecoveryVerification;
+};
+
+export default function PasskeySecurityPanel({ isCompact = false, recoveryVerification }: Props) {
   const [passkeys, setPasskeys] = useState<any[]>([]);
   const [open, setOpen] = useState(false);
+  const [verificationOpen, setVerificationOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -35,11 +51,22 @@ export default function PasskeySecurityPanel({ isCompact = false }: Props) {
 
   if (!available) return null;
 
-  async function addPasskey() {
+  function openPasskeyVerification() {
+    setError("");
+    setMessage("");
+    setVerificationOpen(true);
+  }
+
+  async function verifyAndAddPasskey(event: React.FormEvent) {
+    event.preventDefault();
+    event.stopPropagation();
     setBusy(true);
     setError("");
     setMessage("");
     try {
+      const verified = await recoveryVerification.onVerify();
+      if (!verified) return;
+      setVerificationOpen(false);
       await enrollPasskey();
       await refresh();
       setMessage("Passkey added. Your device will ask for its own screen-lock or security-key consent when you use it.");
@@ -95,7 +122,7 @@ export default function PasskeySecurityPanel({ isCompact = false }: Props) {
       {open ? (
         <div style={{ marginTop: 14, display: "grid", gap: 12 }}>
           <div style={{ color: "#526579", fontSize: 13, lineHeight: 1.5 }}>
-            GSN stores only the public credential and counter. It never receives your fingerprint, face data, or device secret. Verify private recovery recently before adding or removing a passkey.
+            GSN stores only the public credential and counter. It never receives your fingerprint, face data, or device secret. Verify private recovery before adding or removing a passkey.
           </div>
           {error ? <div style={{ borderRadius: 14, padding: 12, background: "#FFF1F2", color: "#9F1239", fontWeight: 750, fontSize: 13 }}>{error}</div> : null}
           {message ? <div style={{ borderRadius: 14, padding: 12, background: "#ECFDF5", color: "#166534", fontWeight: 750, fontSize: 13 }}>{message}</div> : null}
@@ -116,10 +143,49 @@ export default function PasskeySecurityPanel({ isCompact = false }: Props) {
           ) : (
             <div style={{ color: "#64748B", fontSize: 13 }}>No passkey is registered on this account yet.</div>
           )}
-          <PrimaryButton type="button" busy={busy} busyLabel="Waiting for device..." onClick={addPasskey} stableHeight={52} fullWidth={isCompact} debugId="identity-integrity.passkey.add">
+          <PrimaryButton type="button" busy={busy} busyLabel="Waiting for device..." disabled={busy || recoveryVerification.busy} onClick={openPasskeyVerification} stableHeight={52} fullWidth={isCompact} debugId="identity-integrity.passkey.add">
             <GsnLegacyIcon name="shield" size={28} />
             Add a passkey
           </PrimaryButton>
+          {verificationOpen ? (
+            <form
+              data-identity-integrity-passkey-recovery-verify="true"
+              onSubmit={verifyAndAddPasskey}
+              style={{ display: "grid", gap: 12, padding: 14, borderRadius: 18, border: "1px solid rgba(180, 114, 13, 0.25)", background: "#FFF8EA" }}
+            >
+              <div style={{ color: "#5A3604", fontWeight: 900, fontSize: 15 }}>Confirm it is you before adding this passkey</div>
+              <div style={{ color: "#76501C", fontSize: 13, lineHeight: 1.5 }}>
+                Answer your private recovery prompts. After verification, your phone will open its own fingerprint, Face ID or PIN prompt.
+              </div>
+              {!recoveryVerification.configured || recoveryVerification.prompts.length === 0 ? (
+                <div style={{ borderRadius: 14, padding: 12, background: "#FFF1F2", color: "#9F1239", fontWeight: 750, fontSize: 13 }}>
+                  Private recovery is not configured for this account yet. Set it up before adding a passkey.
+                </div>
+              ) : (
+                <>
+                  {recoveryVerification.prompts.map((prompt, index) => (
+                    <label key={`passkey-recovery-${index}`} style={{ display: "grid", gap: 6, color: "#253B53", fontWeight: 800, fontSize: 13 }}>
+                      {prompt}
+                      <input
+                        value={recoveryVerification.answers[index] || ""}
+                        onChange={(event) => recoveryVerification.onAnswer(index, event.target.value)}
+                        placeholder="Enter your private answer"
+                        autoComplete="off"
+                        disabled={recoveryVerification.busy || recoveryVerification.locked || busy}
+                        style={{ width: "100%", boxSizing: "border-box", borderRadius: 12, border: "1px solid rgba(37,78,119,0.18)", padding: "12px 14px", fontSize: 15, color: "#0B1F33", background: "#FFFFFF" }}
+                      />
+                    </label>
+                  ))}
+                  {recoveryVerification.error ? <div style={{ borderRadius: 14, padding: 12, background: "#FFF1F2", color: "#9F1239", fontWeight: 750, fontSize: 13 }}>{recoveryVerification.error}</div> : null}
+                  {recoveryVerification.success ? <div style={{ borderRadius: 14, padding: 12, background: "#ECFDF5", color: "#166534", fontWeight: 750, fontSize: 13 }}>{recoveryVerification.success}</div> : null}
+                  <PrimaryButton type="submit" busy={recoveryVerification.busy || busy} busyLabel="Verifying..." disabled={recoveryVerification.locked} stableHeight={52} fullWidth={isCompact} debugId="identity-integrity.passkey.verify-recovery">
+                    <GsnLegacyIcon name="shield" size={28} />
+                    Verify and continue
+                  </PrimaryButton>
+                </>
+              )}
+            </form>
+          ) : null}
         </div>
       ) : null}
     </section>
