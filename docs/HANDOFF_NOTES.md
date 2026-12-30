@@ -12431,3 +12431,10 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   Facebook/LinkedIn post, live debit, deployment, or provider readback was
   performed. The browser proof is simulated-provider engineering evidence, not
   Facebook/LinkedIn acceptance.
+- Exact-SHA CI exposed a stale PostgreSQL concurrency fixture: Slice 4A rebuilt
+  its disposable schema only to `20261228_spotlight_moderation` while the
+  current ORM requires the hardening migration's `reserved_balance` column.
+  Updated that fixture to restore
+  `20261230_social_community_publishing_hardening` while retaining its
+  historical downgrade boundary. Local SOC-01 regressions remain green; the
+  corrected candidate is awaiting exact-SHA CI.
