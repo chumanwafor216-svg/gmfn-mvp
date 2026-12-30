@@ -358,21 +358,64 @@ def test_password_confirmation_failures_are_rate_limited(client, monkeypatch):
         )
 
     headers = {"Authorization": f"Bearer {token}"}
-    for _ in range(5):
+    for attempt in range(5):
         failed = client.post(
             "/auth/passkeys/enrollment/confirm-password",
-            headers=headers,
+            headers={**headers, "User-Agent": f"ux08a-requester-{attempt}"},
             json={"password": "wrong-password"},
         )
         assert failed.status_code == 401, failed.text
 
     limited = client.post(
         "/auth/passkeys/enrollment/confirm-password",
-        headers=headers,
+        headers={**headers, "User-Agent": "ux08a-requester-sixth"},
         json={"password": "wrong-password"},
     )
     assert limited.status_code == 429, limited.text
     assert limited.json()["detail"]["code"] == "passkey_password_confirmation_rate_limited"
+
+
+def test_initial_enrollment_grant_rejects_existing_active_passkey(client, monkeypatch):
+    monkeypatch.setenv("GMFN_DEV_MODE", "1")
+    monkeypatch.setenv("SECRET_KEY", "passkey-test-secret")
+    monkeypatch.setenv("GSN_WEBAUTHN_RP_ID", "localhost")
+    monkeypatch.setenv("GSN_WEBAUTHN_ORIGIN", "http://localhost:5173")
+
+    with SessionLocal() as db:
+        user = User(
+            email="passkey-already-enrolled@example.com",
+            hashed_password=get_password_hash("correct-password"),
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        db.add(
+            WebAuthnCredential(
+                user_id=int(user.id),
+                credential_id=b"existing-passkey-credential",
+                public_key=b"existing-passkey-public-key",
+                sign_count=0,
+                label="Existing passkey",
+                created_at=_now(),
+            )
+        )
+        db.commit()
+        token = create_access_token(
+            data={
+                "sub": user.email,
+                "auth_method": "password",
+                "auth_time": int(_now().timestamp()),
+                "session_id": "already-enrolled-session-id",
+            }
+        )
+
+    response = client.post(
+        "/auth/passkeys/enrollment/grant",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"]["code"] == "passkey_already_enrolled"
 
 
 def test_passkey_config_requires_explicit_approved_https_origin(client, monkeypatch):

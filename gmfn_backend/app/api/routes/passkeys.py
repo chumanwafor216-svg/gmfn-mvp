@@ -252,7 +252,13 @@ def _require_fresh_password_session(access_token: str | None) -> None:
 
 def _enrollment_grant_response(db: Session, user: User, access_token: str) -> Dict[str, Any]:
     if _active_passkey_exists(db, user):
-        return {"ok": True, "eligible": False, "reason": "already_enrolled"}
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "passkey_already_enrolled",
+                "message": "This account already has a registered passkey.",
+            },
+        )
     grant = issue_passkey_password_session_grant(
         db,
         user=user,
@@ -287,7 +293,6 @@ def _password_confirmation_requester(db: Session, request: Request, user: User) 
         db.query(WebAuthnChallenge.id)
         .filter(WebAuthnChallenge.user_id == int(user.id))
         .filter(WebAuthnChallenge.operation == PASSWORD_CONFIRM_FAILURE_OPERATION)
-        .filter(WebAuthnChallenge.requester_hash == requester_hash)
         .filter(WebAuthnChallenge.created_at >= cutoff)
         .count()
     )

@@ -12320,3 +12320,17 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - This is Chromium virtual-authenticator evidence only; it does not claim
   physical iPhone, Android or Windows-device acceptance. The candidate remains
   review-only, with no deployment, payment, DNS or activation change.
+
+## 2026-12-30 - UX-08A security correction (review only)
+
+- Password-confirmation failures are now rate-limited account-wide within the
+  existing five-attempt window, regardless of requester or user-agent changes;
+  the requester hash remains stored for audit evidence.
+- Initial-enrolment grant issuance now returns `409 passkey_already_enrolled`
+  when the account already has an active passkey. Recovery-managed additional
+  passkey registration remains unchanged.
+- Focused backend passkey tests pass `14`; the prior successful Chromium
+  `390x844` companion and discoverable sign-in evidence remains valid because
+  these changes tighten only failure and duplicate-grant paths.
+- The correction is not deployed. Push, exact-SHA CI and explicit release
+  approval remain required before backend-first then frontend deployment.
