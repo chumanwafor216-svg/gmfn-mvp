@@ -12503,3 +12503,8 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Lite HTML responses now send `Cache-Control: private, no-store, max-age=0` and `CDN-Cache-Control: private, no-store, max-age=0`, including personalized Shop Diary HTML and the Lite shell. Full GSN HTML caching remains unchanged.
 - Updated the focused browser journey to click the real confirmation button, assert both cache headers, and use two separate browser contexts. It passed cancellation, A consent/reopen, B non-replacement, and full-GSN independence without cookie injection.
 - Focused Lite audit, production frontend build, and browser smoke passed. No deployment, DNS/TLS configuration, payment or commercial activation was performed; physical Android/iPhone acceptance remains pending.
+## 2026-12-30 - GL-04-06 Lite rollout preparation (review only)
+
+- Verified candidate `b2273a1ddac028667a4839b8bb35a4ee9df93e42` is a fast-forward descendant of current `origin/main` `85ed83e1cda3e13c3725dabb42c64b268cd337dd`; no newer main work was overwritten.
+- Added `https://lite.globalsupportnetwork.org` to the existing production CORS fallback while preserving the branded app origin, legacy Render origins, and all payment/commercial flags.
+- Render service inspection confirms `gmfn-frontend` is the existing static site on `main` and `gmfn-api` is the existing backend on `main`. Custom-domain registration, DNS CNAME, and TLS issuance require the Render/DNS control plane and are not represented in the repository.
