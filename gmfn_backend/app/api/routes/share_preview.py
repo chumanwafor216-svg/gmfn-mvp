@@ -31,7 +31,7 @@ from app.services.trust_slip_decision_packs import DECISION_PACKS, DecisionPackD
 
 router = APIRouter(prefix="/share", tags=["share-preview"])
 
-PUBLIC_FRONTEND_ORIGIN = "https://gmfn-frontend.onrender.com"
+PUBLIC_FRONTEND_ORIGIN = "https://app.globalsupportnetwork.org"
 SHOP_DIARY_ACTIVITY_LABELS = {
     "work_completed": "Work completed",
     "sale_order": "Sale/order",

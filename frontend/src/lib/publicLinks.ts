@@ -1,4 +1,4 @@
-const DEFAULT_PUBLIC_FRONTEND_ORIGIN = "https://gmfn-frontend.onrender.com";
+const DEFAULT_PUBLIC_FRONTEND_ORIGIN = "https://app.globalsupportnetwork.org";
 const DEFAULT_PUBLIC_API_ORIGIN = "https://gmfn-api.onrender.com";
 
 export const PUBLIC_SHOP_DIARIES_ANCHOR = "shop-diaries";

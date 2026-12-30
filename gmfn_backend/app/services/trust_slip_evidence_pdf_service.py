@@ -41,7 +41,7 @@ LEGACY_REPAYMENT_EVENTS = {
     "loan_repayment_completed",
 }
 
-PUBLIC_FRONTEND_ORIGIN = "https://gmfn-frontend.onrender.com"
+PUBLIC_FRONTEND_ORIGIN = "https://app.globalsupportnetwork.org"
 PALE_BLUE = colors.HexColor("#F4F8FB")
 PALE_GOLD = colors.HexColor("#FFF8E8")
 SUCCESS_GREEN = colors.HexColor("#176B4D")

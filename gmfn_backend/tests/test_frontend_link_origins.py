@@ -22,7 +22,7 @@ def test_frontend_origin_does_not_leak_localhost_into_public_invites(monkeypatch
 
     request = _request_with_origin("http://localhost:5174")
 
-    assert clans_route._frontend_origin(request) == "https://gmfn-frontend.onrender.com"
+    assert clans_route._frontend_origin(request) == "https://app.globalsupportnetwork.org"
 
 
 def test_frontend_origin_does_not_leak_private_lan_into_public_invites(monkeypatch):
@@ -32,7 +32,7 @@ def test_frontend_origin_does_not_leak_private_lan_into_public_invites(monkeypat
 
     request = _request_with_origin("http://192.168.1.38:5173")
 
-    assert clans_route._frontend_origin(request) == "https://gmfn-frontend.onrender.com"
+    assert clans_route._frontend_origin(request) == "https://app.globalsupportnetwork.org"
 
 
 def test_frontend_origin_uses_configured_public_url_even_from_local_request(monkeypatch):
@@ -50,7 +50,7 @@ def test_frontend_origin_rejects_suspended_configured_public_host(monkeypatch):
 
     request = _request_with_origin("https://frontend.onrender.com")
 
-    assert clans_route._frontend_origin(request) == "https://gmfn-frontend.onrender.com"
+    assert clans_route._frontend_origin(request) == "https://app.globalsupportnetwork.org"
 
 
 def test_frontend_origin_can_use_public_request_origin_when_unconfigured(monkeypatch):
@@ -70,7 +70,7 @@ def test_invites_service_join_link_ignores_private_configured_frontend(monkeypat
 
     link = invites_service.frontend_join_link("abc 123")
 
-    assert link == "https://gmfn-frontend.onrender.com/start/join/abc%20123"
+    assert link == "https://app.globalsupportnetwork.org/start/join/abc%20123"
 
 
 def test_invites_service_join_link_uses_public_configured_frontend(monkeypatch):
@@ -90,4 +90,4 @@ def test_invites_service_join_link_rejects_suspended_public_frontend(monkeypatch
 
     link = invites_service.frontend_join_link("abc")
 
-    assert link == "https://gmfn-frontend.onrender.com/start/join/abc"
+    assert link == "https://app.globalsupportnetwork.org/start/join/abc"

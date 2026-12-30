@@ -21,7 +21,7 @@ const publicFrontendOrigin = firstOrigin(
       process.env.VITE_FRONTEND_BASE_URL,
     process.env.FRONTEND_BASE_URL,
   ],
-  "https://gmfn-frontend.onrender.com"
+  "https://app.globalsupportnetwork.org"
 );
 const publicApiOrigin = firstOrigin(
   [

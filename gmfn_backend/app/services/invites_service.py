@@ -22,7 +22,7 @@ _INVITE_CREATE_BUCKET: dict[tuple[int, int], list[float]] = {}
 _JOIN_BUCKET: dict[int, list[float]] = {}
 _INVITE_LAST_SWEEP_AT = 0.0
 _JOIN_LAST_SWEEP_AT = 0.0
-PUBLIC_FRONTEND_ORIGIN = "https://gmfn-frontend.onrender.com"
+PUBLIC_FRONTEND_ORIGIN = "https://app.globalsupportnetwork.org"
 SUSPENDED_PUBLIC_FRONTEND_HOSTS = {"frontend.onrender.com"}
 COMMUNITY_QR_POLICY_KEYS = {
     "open_growth",

@@ -3304,7 +3304,7 @@ def _resolve_public_join_clan(
 
     return None, None
 
-PUBLIC_FRONTEND_ORIGIN = "https://gmfn-frontend.onrender.com"
+PUBLIC_FRONTEND_ORIGIN = "https://app.globalsupportnetwork.org"
 SUSPENDED_PUBLIC_FRONTEND_HOSTS = {"frontend.onrender.com"}
 
 

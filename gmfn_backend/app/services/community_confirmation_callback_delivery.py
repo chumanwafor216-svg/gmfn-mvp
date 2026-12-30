@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.services.pipeline_credit_spend_gate import debit_provider_spend
 
 
-PUBLIC_FRONTEND_ORIGIN = "https://gmfn-frontend.onrender.com"
+PUBLIC_FRONTEND_ORIGIN = "https://app.globalsupportnetwork.org"
 
 
 def _safe_text(value: object, fallback: str = "") -> str:
