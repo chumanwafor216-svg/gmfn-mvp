@@ -12,7 +12,8 @@ import {
   GSN_FULL_ORIGIN,
   isGsnLiteHost,
   liteShopUrl,
-  rememberLiteStartShop,
+  liteCurrentLocationUrl,
+  rememberLiteInstallTarget,
 } from "../lib/gsnLite";
 
 type Props = {
@@ -58,14 +59,15 @@ export default function GsnLiteInstallPrompt({ gmfnId, shopName, compact = false
   function beginInstall() {
     const value = String(gmfnId || "").trim();
     if (!inLite) {
-      window.location.assign(liteShopUrl(value));
+      const currentLocation = liteCurrentLocationUrl();
+      window.location.assign(currentLocation || `${liteShopUrl(value)}${window.location.search}${window.location.hash}`);
       return;
     }
 
-    rememberLiteStartShop(value);
     if (hasNativeInstallPrompt()) {
       void promptGsnInstall().then((choice) => {
         if (choice?.outcome === "accepted") {
+          rememberLiteInstallTarget();
           setStatus("GSN Lite is ready on your home screen.");
           setInstalled(true);
         } else if (choice?.outcome === "dismissed") {
@@ -75,6 +77,12 @@ export default function GsnLiteInstallPrompt({ gmfnId, shopName, compact = false
       return;
     }
     setOpen(true);
+  }
+
+  function confirmManualInstall() {
+    rememberLiteInstallTarget();
+    setOpen(false);
+    setStatus("GSN Lite launch target saved for this installed app.");
   }
 
   return (
@@ -144,13 +152,16 @@ export default function GsnLiteInstallPrompt({ gmfnId, shopName, compact = false
           <div style={{ width: "min(100%, 420px)", borderRadius: 22, padding: 20, background: "#FFF", color: "#0A2C4E", boxShadow: "0 24px 60px rgba(0,0,0,.3)" }}>
             <h2 style={{ margin: 0, fontSize: 20 }}>Install GSN Lite</h2>
             <p style={{ margin: "8px 0 14px", color: "#47657D", fontSize: 13 }}>
-              This keeps {displayName} as the first diary when you reopen the Lite app. Other shared links still open their own diary and do not replace it.
+              This keeps {displayName} as the first diary only after you confirm installation. Other shared links still open their own diary and do not replace it.
             </p>
             <ol style={{ margin: 0, paddingLeft: 20, color: "#214661", fontSize: 13, lineHeight: 1.6 }}>
               {guideText(environment).map((step) => <li key={step}>{step}</li>)}
             </ol>
             <button type="button" onClick={() => setOpen(false)} style={{ marginTop: 18, width: "100%", minHeight: 44, borderRadius: 999, border: "1px solid #C9D9E8", background: "#F5FAFF", color: "#123E61", font: "inherit", fontWeight: 900, cursor: "pointer" }}>
-              Close
+              I installed GSN Lite
+            </button>
+            <button type="button" onClick={() => setOpen(false)} style={{ marginTop: 8, width: "100%", minHeight: 40, border: 0, background: "transparent", color: "#47657D", font: "inherit", fontWeight: 800, cursor: "pointer" }}>
+              Not now
             </button>
           </div>
         </div>

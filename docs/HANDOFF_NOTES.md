@@ -12488,3 +12488,11 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Full GSN keeps its existing `/cover?source=pwa` manifest and `sw.js` cache boundary. Lite never reuses the full shortcut redirect and its manifest endpoint is host-restricted to the exact Lite hostname.
 - Focused `npm run audit:gsn-lite`, server syntax, `git diff --check`, and frontend production build pass. The built-server smoke returned the expected merchant-specific Lite manifest, full-origin 404 guard, and Lite canonical shop HTML; the PowerShell wrapper reported a cleanup exit code after the pass, so this is recorded as a smoke result rather than CI evidence.
 - Android/iPhone native installation, two-install-order coexistence, offline recovery, and production-domain behavior remain pending until the Lite hostname has DNS/TLS and the frontend CORS allow-list includes it. No deployment or activation was performed.
+
+## 2026-12-30 - GL-04–06 Lite install handoff correction (review only)
+
+- Corrected the two release blockers without changing the Lite architecture: the initial Lite HTML is now transformed server-side for the exact Lite host, so its first manifest link is Lite rather than a JavaScript swap from the full manifest. Static assets remain served normally.
+- Removed the browsing-time localStorage merchant pin. A Lite launch target is written only after native install acceptance or explicit manual-install confirmation, as a scoped cookie. A cancelled install and ordinary browsing leave no saved merchant.
+- Full-to-Lite handoff now preserves the current shared pathname, query and hash. The saved hash/section is restored only when the installed Lite app reopens the same saved path/query; opening another merchant in a browser does not replace the saved launch target.
+- Added `npm run smoke:gsn-lite-install`, a local Playwright journey with two merchant links and separate full/Lite host identities. It passed: cancelled A leaves no target, A is accepted and reopens with its section, B opens without changing A, and full GSN retains its own manifest and identity.
+- Focused audit, frontend build and repository diff checks pass. No deployment, DNS/TLS configuration, payment or commercial activation was performed. Physical Android/iPhone coexistence remains pending domain/TLS setup and controlled device acceptance.

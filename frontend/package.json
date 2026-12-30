@@ -25,6 +25,7 @@
     "audit:pwa-boot-recovery": "node tools/audit-pwa-boot-recovery.mjs",
     "audit:android-home-shortcut": "node tools/audit-android-home-shortcut-resilience.mjs",
     "audit:gsn-lite": "node tools/audit-gsn-lite.mjs",
+    "smoke:gsn-lite-install": "node tools/smoke-gsn-lite-install-journey.mjs",
     "smoke:android-home-shortcut": "node tools/smoke-android-home-shortcut-resilience.mjs",
     "audit:entry-auth": "node tools/audit-entry-auth-contracts.mjs",
     "test:authenticated-return-target": "node tools/test-authenticated-return-target.mjs",

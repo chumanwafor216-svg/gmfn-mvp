@@ -33,6 +33,8 @@ const publicApiOrigin = firstOrigin(
   "https://gmfn-api.onrender.com"
 );
 const GSN_LITE_HOSTNAME = "lite.globalsupportnetwork.org";
+const GSN_LITE_MANIFEST_PATH = "/lite-manifest.json";
+const GSN_LITE_INSTALL_COOKIE = "gsn_lite_install_target";
 
 const mimeTypes = new Map([
   [".css", "text/css; charset=utf-8"],
@@ -95,6 +97,23 @@ function requestOriginFromHeaders(req) {
   const host = String(req?.headers?.host || "").trim().toLowerCase().replace(/:\d+$/, "");
   if (host === GSN_LITE_HOSTNAME) return `https://${GSN_LITE_HOSTNAME}`;
   return publicFrontendOrigin;
+}
+
+function cookieValue(req, name) {
+  const cookies = String(req?.headers?.cookie || "").split(";");
+  const prefix = `${name}=`;
+  const match = cookies.map((cookie) => cookie.trim()).find((cookie) => cookie.startsWith(prefix));
+  if (!match) return "";
+  try {
+    return decodeURIComponent(match.slice(prefix.length));
+  } catch {
+    return "";
+  }
+}
+
+function safeLiteTarget(value) {
+  const target = String(value || "").trim();
+  return /^\/shop\/[^/]+(?:[?#].*)?$/i.test(target) ? target : "";
 }
 
 function firstText(...values) {
@@ -291,7 +310,35 @@ async function indexHtmlWithMeta(meta) {
   return cleaned.replace("</head>", `    ${metaTags(meta)}\n  </head>`);
 }
 
-async function serveShopHtml(res, gmfnId, searchParams, requestOrigin = publicFrontendOrigin) {
+function liteManifestHref(url, req) {
+  const savedTarget = safeLiteTarget(cookieValue(req, GSN_LITE_INSTALL_COOKIE));
+  const currentTarget = safeLiteTarget(`${url.pathname}${url.search}`);
+  const target = savedTarget || currentTarget;
+  return target ? `${GSN_LITE_MANIFEST_PATH}?target=${encodeURIComponent(target)}` : GSN_LITE_MANIFEST_PATH;
+}
+
+function liteShellHtml(indexHtml, url, req) {
+  return indexHtml
+    .replace(/<link id="gsn-app-manifest" rel="manifest" href="[^"]*"\s*\/>/i, `<link id="gsn-app-manifest" rel="manifest" href="${liteManifestHref(url, req)}" />`)
+    .replace(/<link rel="icon" type="image\/svg\+xml" href="[^"]*"\s*\/>/i, '<link rel="icon" type="image/svg+xml" href="/gsn-lite-icon.svg" />')
+    .replace(/<link rel="apple-touch-icon"[^>]*\/>/i, '<link rel="apple-touch-icon" sizes="180x180" href="/gsn-lite-icon.svg" />')
+    .replace(/<meta name="theme-color" content="[^"]*"\s*\/>/i, '<meta name="theme-color" content="#1379CF" />')
+    .replace(/<meta name="apple-mobile-web-app-title" content="[^"]*"\s*\/>/i, '<meta name="apple-mobile-web-app-title" content="GSN Lite" />')
+    .replace(/<title>GSN<\/title>/i, '<title>GSN Lite</title>');
+}
+
+async function indexLiteHtmlWithMeta(meta, url, req) {
+  const indexHtml = await fs.readFile(indexPath, "utf8");
+  const shell = liteShellHtml(indexHtml, url, req);
+  const cleaned = shell
+    .replace(/<title>[\s\S]*?<\/title>/i, "")
+    .replace(/\s*<meta\s+name="description"[\s\S]*?>/gi, "")
+    .replace(/\s*<link\s+rel="canonical"[\s\S]*?>/gi, "")
+    .replace(/\s*<meta\s+(?:property|name)="(?:og|twitter):[\s\S]*?>/gi, "");
+  return cleaned.replace("</head>", `    ${metaTags(meta)}\n  </head>`);
+}
+
+async function serveShopHtml(res, gmfnId, searchParams, requestOrigin = publicFrontendOrigin, requestUrl = null, req = null) {
   const frontendOrigin = new URL(requestOrigin).hostname.toLowerCase() === GSN_LITE_HOSTNAME
     ? requestOrigin
     : publicFrontendOrigin;
@@ -314,7 +361,9 @@ async function serveShopHtml(res, gmfnId, searchParams, requestOrigin = publicFr
   }
 
   try {
-    const html = await indexHtmlWithMeta(meta);
+    const html = requestUrl?.hostname?.toLowerCase() === GSN_LITE_HOSTNAME
+      ? await indexLiteHtmlWithMeta(meta, requestUrl, req)
+      : await indexHtmlWithMeta(meta);
     send(res, 200, html, "text/html; charset=utf-8", {
       "Cache-Control": "public, max-age=300",
     });
@@ -414,12 +463,7 @@ async function serveShareCardProxy(res, gmfnId, searchParams) {
 }
 
 function liteManifest(shopId = "") {
-  const safeShopId = /^[A-Za-z0-9_-]{4,80}$/.test(String(shopId || ""))
-    ? String(shopId)
-    : "";
-  const startUrl = safeShopId
-    ? `/shop/${encodeURIComponent(safeShopId)}?source=lite`
-    : "/lite-start.html";
+  const startUrl = safeLiteTarget(shopId) || "/lite-start.html";
   return {
     name: "GSN Lite",
     short_name: "GSN Lite",
@@ -522,7 +566,9 @@ createServer(async (req, res) => {
       return;
     }
     if (url.pathname === "/lite-manifest.json" || url.pathname === "/lite-manifest.webmanifest") {
-      send(res, 200, JSON.stringify(liteManifest(url.searchParams.get("shop")), null, 2), "application/manifest+json; charset=utf-8", {
+      const savedTarget = safeLiteTarget(cookieValue(req, GSN_LITE_INSTALL_COOKIE));
+      const requestedTarget = safeLiteTarget(url.searchParams.get("target"));
+      send(res, 200, JSON.stringify(liteManifest(savedTarget || requestedTarget), null, 2), "application/manifest+json; charset=utf-8", {
         "Cache-Control": "no-store, max-age=0",
         "CDN-Cache-Control": "no-store",
       });
@@ -555,7 +601,7 @@ createServer(async (req, res) => {
       return;
     }
     if (match) {
-      await serveShopHtml(res, decodeURIComponent(match[1]), url.searchParams, url.origin);
+      await serveShopHtml(res, decodeURIComponent(match[1]), url.searchParams, url.origin, url, req);
       return;
     }
     const joinCardMatch = url.pathname.match(
@@ -572,6 +618,15 @@ createServer(async (req, res) => {
     const joinMatch = url.pathname.match(/^\/(?:start\/join|start\/invite|join|get-invite|join\/community)\/([^/]+)$/);
     if (joinMatch) {
       await serveJoinInviteHtml(res, url);
+      return;
+    }
+    const acceptsHtml = String(req.headers.accept || "").toLowerCase().includes("text/html");
+    if (url.hostname.toLowerCase() === GSN_LITE_HOSTNAME && req.method === "GET" && acceptsHtml && !url.pathname.startsWith("/assets/")) {
+      const html = await fs.readFile(indexPath, "utf8");
+      send(res, 200, liteShellHtml(html, url, req), "text/html; charset=utf-8", {
+        "Cache-Control": "no-store, max-age=0",
+        "CDN-Cache-Control": "no-store",
+      });
       return;
     }
     await serveStaticOrFallback(res, url.pathname);
