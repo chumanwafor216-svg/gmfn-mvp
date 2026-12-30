@@ -16,6 +16,7 @@ from app.db.passkey_models import WebAuthnChallenge
 
 
 PASSKEY_REVERIFICATION_OPERATION = "passkey_reverification"
+PASSKEY_PASSWORD_SESSION_OPERATION = "passkey_password_session"
 PASSKEY_REVERIFICATION_TTL = timedelta(minutes=5)
 
 
@@ -53,26 +54,55 @@ def _session_hash(token: str, *, operation: str = PASSKEY_REVERIFICATION_OPERATI
     return hmac.new(secret.encode("utf-8"), value, hashlib.sha256).hexdigest()
 
 
-def issue_passkey_reverification_grant(
+def _issue_passkey_grant(
     db: Session,
     *,
     user: User,
     access_token: str,
+    operation: str,
 ) -> str:
     grant = secrets.token_bytes(32)
     now = _now()
     db.add(
         WebAuthnChallenge(
             user_id=int(user.id),
-            operation=PASSKEY_REVERIFICATION_OPERATION,
+            operation=operation,
             challenge_hash=hashlib.sha256(grant).hexdigest(),
-            requester_hash=_session_hash(access_token),
+            requester_hash=_session_hash(access_token, operation=operation),
             expires_at=now + PASSKEY_REVERIFICATION_TTL,
             created_at=now,
         )
     )
     db.commit()
     return base64.urlsafe_b64encode(grant).rstrip(b"=").decode("ascii")
+
+
+def issue_passkey_reverification_grant(
+    db: Session,
+    *,
+    user: User,
+    access_token: str,
+) -> str:
+    return _issue_passkey_grant(
+        db,
+        user=user,
+        access_token=access_token,
+        operation=PASSKEY_REVERIFICATION_OPERATION,
+    )
+
+
+def issue_passkey_password_session_grant(
+    db: Session,
+    *,
+    user: User,
+    access_token: str,
+) -> str:
+    return _issue_passkey_grant(
+        db,
+        user=user,
+        access_token=access_token,
+        operation=PASSKEY_PASSWORD_SESSION_OPERATION,
+    )
 
 
 def require_passkey_reverification_grant(
@@ -100,7 +130,11 @@ def require_passkey_reverification_grant(
     row = (
         db.query(WebAuthnChallenge)
         .filter(WebAuthnChallenge.user_id == int(user.id))
-        .filter(WebAuthnChallenge.operation == PASSKEY_REVERIFICATION_OPERATION)
+        .filter(
+            WebAuthnChallenge.operation.in_(
+                (PASSKEY_REVERIFICATION_OPERATION, PASSKEY_PASSWORD_SESSION_OPERATION)
+            )
+        )
         .filter(WebAuthnChallenge.challenge_hash == hashlib.sha256(raw_grant).hexdigest())
         .with_for_update()
         .first()
@@ -111,7 +145,10 @@ def require_passkey_reverification_grant(
         or row.used_at is not None
         or not _as_utc(row.expires_at)
         or _as_utc(row.expires_at) < now
-        or not hmac.compare_digest(row.requester_hash, _session_hash(access_token))
+        or not hmac.compare_digest(
+            row.requester_hash,
+            _session_hash(access_token, operation=row.operation),
+        )
     ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

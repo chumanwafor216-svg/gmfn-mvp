@@ -4,6 +4,7 @@ import { EntryBackLink } from "../components/EntryControls";
 import GSNBrandMonument from "../components/GSNBrandMonument";
 import { GsnLegacyIcon, type GsnIconName } from "../components/GsnLegacyIcon";
 import GsnInstallPrompt from "../components/GsnInstallPrompt";
+import PasskeyEnrollmentCompanion from "../components/PasskeyEnrollmentCompanion";
 import {
   PrimaryButton,
   SecondaryButton,
@@ -18,6 +19,7 @@ import {
   getPasskeyAvailability,
   loginAndStore,
   loginWithPasskey,
+  requestPasskeyEnrollmentGrant,
   resetPasswordWithRecovery,
   startPasswordRecovery,
 } from "../lib/api";
@@ -40,6 +42,7 @@ const LOGIN_SESSION_NOTICE_MS = 12_000;
 const BACKGROUND_SESSION_NOTICE =
   "GSN secured your member session when the app left the screen. Sign in again to continue.";
 const LOGIN_SHORTCUT_REMINDER_MS = 10_000;
+const PASSKEY_COMPANION_SHOWN_KEY = "gsn.passkey.enrollment-companion-shown";
 
 function pageShell(compact = false): React.CSSProperties {
   return {
@@ -585,6 +588,7 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
+  const [passkeyCompanionOpen, setPasskeyCompanionOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [sessionNotice, setSessionNotice] = useState<string | null>(() =>
     activationComplete
@@ -691,6 +695,28 @@ export default function LoginPage() {
     return () => window.clearTimeout(timerId);
   }, [sessionNotice]);
 
+  function navigateAfterPasswordSignIn() {
+    nav(publishRecoveryTarget() || redirectTarget, { replace: true });
+  }
+
+  async function maybeOfferPasskeyCompanion(): Promise<boolean> {
+    if (typeof window === "undefined") return false;
+    if (window.sessionStorage.getItem(PASSKEY_COMPANION_SHOWN_KEY) === "1") return false;
+
+    const available = passkeyAvailable || (await getPasskeyAvailability());
+    if (!available) return false;
+
+    try {
+      const result = await requestPasskeyEnrollmentGrant();
+      if (!result?.eligible) return false;
+      window.sessionStorage.setItem(PASSKEY_COMPANION_SHOWN_KEY, "1");
+      setPasskeyCompanionOpen(true);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   useEffect(() => {
     (async () => {
       try {
@@ -753,7 +779,7 @@ export default function LoginPage() {
         if (isNetworkSessionError(sessionError)) {
           setMsg("Sign-in accepted. Opening your workspace...");
           setTimeout(() => {
-            nav(publishRecoveryTarget() || redirectTarget, { replace: true });
+            navigateAfterPasswordSignIn();
           }, 500);
           return;
         }
@@ -761,9 +787,11 @@ export default function LoginPage() {
         throw new Error(signInSessionError(sessionError, tokenStored));
       }
 
+      if (await maybeOfferPasskeyCompanion()) return;
+
       setMsg("Sign-in successful. Opening your workspace...");
       setTimeout(() => {
-        nav(publishRecoveryTarget() || redirectTarget, { replace: true });
+        navigateAfterPasswordSignIn();
       }, 500);
     } catch (e: any) {
       const raw = String(
@@ -982,6 +1010,19 @@ export default function LoginPage() {
 
   return (
     <div style={pageShell(isCompact)}>
+      {passkeyCompanionOpen ? (
+        <PasskeyEnrollmentCompanion
+          isCompact={isCompact}
+          onDismiss={() => {
+            setPasskeyCompanionOpen(false);
+            navigateAfterPasswordSignIn();
+          }}
+          onComplete={() => {
+            setPasskeyCompanionOpen(false);
+            navigateAfterPasswordSignIn();
+          }}
+        />
+      ) : null}
       <div
         style={{
           ...heroCard(),

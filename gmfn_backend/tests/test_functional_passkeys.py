@@ -12,7 +12,9 @@ from app.db.database import SessionLocal, engine
 from app.db.passkey_models import WebAuthnChallenge, WebAuthnCredential
 from app.db.models import User
 from app.api.routes.passkeys import _consume_challenge, _now
+from app.core.security import create_access_token, get_password_hash
 from app.services.passkey_service import (
+    issue_passkey_password_session_grant,
     issue_passkey_reverification_grant,
     require_passkey_reverification_grant,
 )
@@ -196,6 +198,102 @@ def test_passkey_reverification_grant_expires(monkeypatch):
                 user=user,
                 access_token="session-expiry",
                 grant=grant,
+            )
+        assert expired.value.status_code == 403
+
+
+def test_password_session_enrollment_grant_is_fresh_and_session_bound(client, monkeypatch):
+    monkeypatch.setenv("GMFN_DEV_MODE", "1")
+    monkeypatch.setenv("SECRET_KEY", "passkey-test-secret")
+    monkeypatch.setenv("GSN_WEBAUTHN_RP_ID", "localhost")
+    monkeypatch.setenv("GSN_WEBAUTHN_ORIGIN", "http://localhost:5173")
+
+    with SessionLocal() as db:
+        user = User(
+            email="passkey-password-session@example.com",
+            hashed_password=get_password_hash("correct-password"),
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        token = create_access_token(
+            data={
+                "sub": user.email,
+                "auth_method": "password",
+                "auth_time": int(_now().timestamp()),
+            }
+        )
+
+        response = client.post(
+            "/auth/passkeys/enrollment/grant",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 200, response.text
+        grant = response.json()["passkey_reverification_token"]
+
+        require_passkey_reverification_grant(
+            db,
+            user=user,
+            access_token=token,
+            grant=grant,
+        )
+
+        wrong_password = client.post(
+            "/auth/passkeys/enrollment/confirm-password",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"password": "not-the-password"},
+        )
+        assert wrong_password.status_code == 401, wrong_password.text
+        confirmed = client.post(
+            "/auth/passkeys/enrollment/confirm-password",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"password": "correct-password"},
+        )
+        assert confirmed.status_code == 200, confirmed.text
+        assert confirmed.json()["eligible"] is True
+
+        with pytest.raises(HTTPException) as different_session:
+            require_passkey_reverification_grant(
+                db,
+                user=user,
+                access_token="another-session",
+                grant=grant,
+            )
+        assert different_session.value.status_code == 403
+
+        stale_token = create_access_token(
+            data={
+                "sub": user.email,
+                "auth_method": "password",
+                "auth_time": int((_now() - timedelta(minutes=6)).timestamp()),
+            }
+        )
+        stale = client.post(
+            "/auth/passkeys/enrollment/grant",
+            headers={"Authorization": f"Bearer {stale_token}"},
+        )
+        assert stale.status_code == 403, stale.text
+        assert stale.json()["detail"]["code"] == "passkey_password_confirmation_required"
+
+        password_grant = issue_passkey_password_session_grant(
+            db,
+            user=user,
+            access_token=token,
+        )
+        row = db.query(WebAuthnChallenge).filter(
+            WebAuthnChallenge.challenge_hash == hashlib.sha256(
+                _decode_challenge(password_grant)
+            ).hexdigest()
+        ).one()
+        row.expires_at = _now() - timedelta(seconds=1)
+        db.add(row)
+        db.commit()
+        with pytest.raises(HTTPException) as expired:
+            require_passkey_reverification_grant(
+                db,
+                user=user,
+                access_token=token,
+                grant=password_grant,
             )
         assert expired.value.status_code == 403
 

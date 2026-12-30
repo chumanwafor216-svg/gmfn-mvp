@@ -887,6 +887,32 @@ export async function getPasskeyAvailability(): Promise<boolean> {
   }
 }
 
+function rememberPasskeyReverificationGrant(result: any): any {
+  if (result?.passkey_reverification_token) {
+    try {
+      window.sessionStorage.setItem(
+        PASSKEY_REVERIFICATION_KEY,
+        String(result.passkey_reverification_token)
+      );
+    } catch {
+      // The server still enforces the grant; storage failure requires confirmation again.
+    }
+  }
+  return result;
+}
+
+export async function requestPasskeyEnrollmentGrant(): Promise<any> {
+  return rememberPasskeyReverificationGrant(
+    await httpJson("/auth/passkeys/enrollment/grant", "POST", {})
+  );
+}
+
+export async function confirmPasskeyEnrollmentPassword(password: string): Promise<any> {
+  return rememberPasskeyReverificationGrant(
+    await httpJson("/auth/passkeys/enrollment/confirm-password", "POST", { password })
+  );
+}
+
 export async function listPasskeys(): Promise<{ ok: boolean; passkeys: any[] }> {
   return httpJson("/auth/passkeys", "GET");
 }

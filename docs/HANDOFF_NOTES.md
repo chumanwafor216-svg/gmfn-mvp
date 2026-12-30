@@ -12260,3 +12260,31 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Added focused unit coverage for session separation, replay, expiry/configuration, exact `/auth/me` identity checks in the Chromium runner, and a disposable virtual-authenticator security runner for wrong-origin, revoked credential, replay, cancellation and optional cross-account registration rejection. A cross-account run requires a separately authorised disposable second-account token; the runner reports that as a blocker rather than fabricating proof.
 - Existing passed evidence remains preserved: candidate `920de806` backend/PostgreSQL and preflight runs were green. The focused local backend tests pass `28`; the disposable Chromium virtual-authenticator run rejected wrong-origin, replayed, revoked-credential and cross-account registration responses, returned `AbortError` for cancellation, and verified `/auth/me` as `admin@test.com` with a non-empty GSN ID. The Chromium run used synthetic second-account credentials only; no production credential or payment was used.
 - The runner-only serialization correction is now part of the final candidate and requires a fresh exact-SHA CI result before deployment approval. The earlier local dependency blocker was resolved by installing the repository-pinned `webauthn==3.1.0` package outside the repository; no dependency file changed.
+
+## 2026-12-30 - UX-08A passkey enrollment companion (review only)
+
+- Started from live `58f1f823eaf1f8cf8a7ae6930f54febf76224568` in isolated
+  branch `codex/ux08a-passkey-20261230`. Reused the deployed WebAuthn routes,
+  JWT session, Identity Integrity policy gates and existing login destination
+  handling. No DNS, payment, activation or credential changes were made.
+- Normal password login now records a password authentication time in its JWT.
+  The new enrollment grant endpoint accepts only a fresh five-minute password
+  session and issues a single-use grant bound to that exact session. An
+  in-place password confirmation issues the same grant when the session is
+  older. Existing recovery grants remain supported and retain their lock and
+  continuity protections.
+- Added the dismissible, one-time login companion. It is requested only when
+  the browser/server reports passkey availability and the account has no active
+  credential. Enable invokes the existing native WebAuthn ceremony; Not now
+  returns to the intended destination. Fingerprint, face and device secrets are
+  not sent to GSN. Management and revocation remain in Identity Integrity.
+- Focused backend tests pass `11`; entry-auth and Identity Integrity frontend
+  audits pass; frontend build and repository engineering preflight pass.
+- A focused Chromium 390x844 runner was added, but the currently running local
+  backend returned `404` for the new enrollment-grant route, proving that the
+  local service is older than this worktree. The companion screenshot therefore
+  is not claimed as passed. The legacy passkey smoke harness also expects the
+  old recovery response shape and was not changed or used as UX-08A evidence.
+- Exact-SHA CI and review-branch push remain pending. Do not deploy until CI and
+  a browser run against the matching backend prove the companion, dismissal,
+  native confirmation and fallback path.

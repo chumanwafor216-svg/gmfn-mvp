@@ -1265,7 +1265,13 @@ def login(
 
     user = _ensure_user_gmfn_id(db, user)
 
-    access_token = create_access_token(data={"sub": user.email})
+    access_token = create_access_token(
+        data={
+            "sub": user.email,
+            "auth_method": "password",
+            "auth_time": int(datetime.now(timezone.utc).timestamp()),
+        }
+    )
     return {
         "access_token": access_token,
         "token_type": "bearer",

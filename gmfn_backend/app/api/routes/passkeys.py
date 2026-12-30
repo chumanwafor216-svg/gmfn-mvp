@@ -31,13 +31,18 @@ from webauthn.helpers.structs import (
 )
 
 from app.core.auth import get_current_user, is_user_activation_pending
-from app.core.security import create_access_token
+from app.core.security import create_access_token, decode_token, verify_password
 from app.db.database import get_db
 from app.db.identity_models import IdentityRecoveryProfile
 from app.db.models import User
 from app.db.passkey_models import WebAuthnChallenge, WebAuthnCredential
 from app.services.identity_service import get_identity_risk_summary
-from app.services.passkey_service import require_passkey_reverification_grant
+from app.services.passkey_service import (
+    PASSKEY_PASSWORD_SESSION_OPERATION,
+    PASSKEY_REVERIFICATION_OPERATION,
+    issue_passkey_password_session_grant,
+    require_passkey_reverification_grant,
+)
 
 
 router = APIRouter(prefix="/auth/passkeys", tags=["auth-passkeys"])
@@ -45,6 +50,7 @@ router = APIRouter(prefix="/auth/passkeys", tags=["auth-passkeys"])
 CHALLENGE_TTL = timedelta(minutes=2)
 RATE_WINDOW = timedelta(minutes=5)
 RATE_LIMIT = 10
+PASSWORD_SESSION_MAX_AGE = timedelta(minutes=5)
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 
 
@@ -55,6 +61,10 @@ class PasskeyRegistrationFinishIn(BaseModel):
 
 class PasskeyAuthenticationFinishIn(BaseModel):
     credential: Dict[str, Any]
+
+
+class PasskeyPasswordConfirmIn(BaseModel):
+    password: str = Field(..., min_length=6, max_length=256)
 
 
 def _now() -> datetime:
@@ -164,19 +174,40 @@ def _require_recent_reverification(
     if is_user_activation_pending(user):
         raise HTTPException(status_code=403, detail={"code": "account_activation_pending", "message": "Activate this GSN account before adding a passkey."})
     profile = db.query(IdentityRecoveryProfile).filter(IdentityRecoveryProfile.user_id == int(user.id)).first()
-    if not profile:
-        raise HTTPException(status_code=403, detail={"code": "passkey_reverification_required", "message": "Verify your private recovery challenge before adding a passkey.", "next_action": "verify_private_recovery"})
-    if _as_utc(profile.locked_until) and _as_utc(profile.locked_until) > _now():
+    if profile and _as_utc(profile.locked_until) and _as_utc(profile.locked_until) > _now():
         raise HTTPException(status_code=423, detail={"code": "passkey_reverification_locked", "message": "Passkey changes are paused while recovery protection is locked."})
     continuity = (get_identity_risk_summary(db, user_id=int(user.id)) or {}).get("continuity") or {}
     if continuity.get("status") in {"protected_lock", "reverify_required"}:
         raise HTTPException(status_code=423, detail={"code": "passkey_identity_continuity_blocked", "message": "Passkey changes are paused until identity continuity is restored."})
-    require_passkey_reverification_grant(
+    grant_row = require_passkey_reverification_grant(
         db,
         user=user,
         access_token=access_token,
         grant=reverification_token,
         consume=consume,
+    )
+    if grant_row.operation == PASSKEY_REVERIFICATION_OPERATION and not profile:
+        raise HTTPException(status_code=403, detail={"code": "passkey_reverification_required", "message": "Verify your private recovery challenge before adding a passkey.", "next_action": "verify_private_recovery"})
+
+
+def _require_enrollment_policy(db: Session, user: User) -> None:
+    if is_user_activation_pending(user):
+        raise HTTPException(status_code=403, detail={"code": "account_activation_pending", "message": "Activate this GSN account before adding a passkey."})
+    profile = db.query(IdentityRecoveryProfile).filter(IdentityRecoveryProfile.user_id == int(user.id)).first()
+    if profile and _as_utc(profile.locked_until) and _as_utc(profile.locked_until) > _now():
+        raise HTTPException(status_code=423, detail={"code": "passkey_reverification_locked", "message": "Passkey changes are paused while recovery protection is locked."})
+    continuity = (get_identity_risk_summary(db, user_id=int(user.id)) or {}).get("continuity") or {}
+    if continuity.get("status") in {"protected_lock", "reverify_required"}:
+        raise HTTPException(status_code=423, detail={"code": "passkey_identity_continuity_blocked", "message": "Passkey changes are paused until identity continuity is restored."})
+
+
+def _active_passkey_exists(db: Session, user: User) -> bool:
+    return (
+        db.query(WebAuthnCredential.id)
+        .filter(WebAuthnCredential.user_id == int(user.id))
+        .filter(WebAuthnCredential.revoked_at.is_(None))
+        .first()
+        is not None
     )
 
 
@@ -187,6 +218,82 @@ def passkey_config() -> Dict[str, Any]:
     except HTTPException:
         return {"ok": True, "available": False}
     return {"ok": True, "available": True, "rp_id": rp_id, "origin": origin}
+
+
+def _require_fresh_password_session(access_token: str | None) -> None:
+    try:
+        claims = decode_token(str(access_token or ""))
+        auth_method = str(claims.get("auth_method") or "")
+        auth_time = int(claims.get("auth_time") or 0)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "passkey_password_confirmation_required",
+                "message": "Confirm your password before enabling a passkey.",
+            },
+        ) from exc
+    age = _now().timestamp() - auth_time
+    if auth_method != "password" or age < 0 or age > PASSWORD_SESSION_MAX_AGE.total_seconds():
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "passkey_password_confirmation_required",
+                "message": "Confirm your password before enabling a passkey.",
+            },
+        )
+
+
+def _enrollment_grant_response(db: Session, user: User, access_token: str) -> Dict[str, Any]:
+    if _active_passkey_exists(db, user):
+        return {"ok": True, "eligible": False, "reason": "already_enrolled"}
+    grant = issue_passkey_password_session_grant(
+        db,
+        user=user,
+        access_token=access_token,
+    )
+    return {
+        "ok": True,
+        "eligible": True,
+        "passkey_reverification_token": grant,
+        "passkey_reverification_expires_in_seconds": 300,
+    }
+
+
+@router.post("/enrollment/grant")
+def issue_enrollment_grant(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    access_token: str | None = Depends(oauth2_scheme),
+) -> Dict[str, Any]:
+    _public_config()
+    _require_enrollment_policy(db, current_user)
+    _require_fresh_password_session(access_token)
+    if not access_token:
+        raise HTTPException(status_code=401, detail="An authenticated session is required for passkey enrollment.")
+    return _enrollment_grant_response(db, current_user, access_token)
+
+
+@router.post("/enrollment/confirm-password")
+def confirm_enrollment_password(
+    payload: PasskeyPasswordConfirmIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    access_token: str | None = Depends(oauth2_scheme),
+) -> Dict[str, Any]:
+    _public_config()
+    _require_enrollment_policy(db, current_user)
+    if not access_token:
+        raise HTTPException(status_code=401, detail="An authenticated session is required for passkey enrollment.")
+    if not verify_password(payload.password, str(current_user.hashed_password or "")):
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "code": "passkey_password_confirmation_failed",
+                "message": "Password confirmation did not match.",
+            },
+        )
+    return _enrollment_grant_response(db, current_user, access_token)
 
 
 def _create_challenge(db: Session, *, user_id: Optional[int], operation: str, requester_hash: str) -> tuple[bytes, WebAuthnChallenge]:
