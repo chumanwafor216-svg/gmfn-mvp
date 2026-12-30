@@ -55,6 +55,18 @@ requirePattern(
   "The private heart control must route to the correct product or advert authority."
 );
 requirePattern(
+  /useEffect\(\(\) => \{\s*if \(!getAccessToken\(\)\) return;[\s\S]*?listLikedMarketplaceProducts\(\)[\s\S]*?\}, \[products\.length, spotlightSourceProductId\]\);/,
+  "Public Products & Services must hydrate private product Likes independently of whether Spotlight currently has a linked source product."
+);
+requirePattern(
+  /async function togglePublicProductLike\(product: ShopProduct\)[\s\S]*?setNotice\(\{\s*tone: "success"[\s\S]*?Private Like removed\./,
+  "Public Products & Services Likes must reuse Spotlight's honest success feedback."
+);
+requirePattern(
+  /data-public-shop-product-actions="closed-overlay"[\s\S]*?disabled=\{likingProductId === positiveNumber\(product\.id\)\}[\s\S]*?HeartBlossom[\s\S]*?heartBlossomTarget === `product:\$\{String\(product\.id\)\}`/,
+  "Closed Products & Services cards must guard duplicate Like clicks and show the shared heart animation."
+);
+requirePattern(
   /async function contactSpotlightProductSeller\(\)[\s\S]*?createMarketplaceProductEnquiry\([\s\S]*?product_id: productId[\s\S]*?shop_id: shopId/,
   "Optional Ask seller must retain the product-linked DemandBox enquiry path."
 );

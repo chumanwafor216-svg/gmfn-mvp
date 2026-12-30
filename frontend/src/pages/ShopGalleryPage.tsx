@@ -4645,7 +4645,7 @@ export default function ShopGalleryPage() {
   );
 
   useEffect(() => {
-    if (!getAccessToken() || !spotlightSourceProductId) return;
+    if (!getAccessToken()) return;
     let alive = true;
 
     void Promise.all([
@@ -4672,7 +4672,7 @@ export default function ShopGalleryPage() {
     return () => {
       alive = false;
     };
-  }, [spotlightSourceProductId]);
+  }, [products.length, spotlightSourceProductId]);
 
   useEffect(() => {
     if (!getAccessToken() || !spotlightCampaignId) return;
@@ -7199,6 +7199,12 @@ export default function ShopGalleryPage() {
       const liked = typeof result?.liked === "boolean" ? result.liked : !wasLiked;
       setLikedProductIds((current) => ({ ...current, [key]: liked }));
       if (liked && !wasLiked) triggerHeartBlossom(`product:${key}`);
+      setNotice({
+        tone: "success",
+        text: liked
+          ? "Liked privately. No public count, ranking signal, or advertiser notification was created."
+          : "Private Like removed.",
+      });
     } catch {
       setNotice({
         tone: "error",
@@ -12331,6 +12337,19 @@ export default function ShopGalleryPage() {
               >
                 {labelWithShopIcon("cart", "Products & Services")}
               </div>
+              {!focusedBlockLinkActive ? (
+                <div
+                  style={{
+                    marginTop: 4,
+                    color: "#526C84",
+                    fontSize: isCompact ? 11.5 : 13,
+                    lineHeight: 1.3,
+                    fontWeight: 700,
+                  }}
+                >
+                  Find something you need.
+                </div>
+              ) : null}
               {focusedBlockLinkActive ? (
                 <div
                   style={{
@@ -12978,6 +12997,7 @@ export default function ShopGalleryPage() {
                             event.stopPropagation();
                             void togglePublicProductLike(product);
                           }}
+                          disabled={likingProductId === positiveNumber(product.id)}
                           minWidth={0}
                           stableHeight={32}
                           debugId={`shop-gallery.product.${productOpenId}.closed-like-overlay`}
@@ -13053,6 +13073,9 @@ export default function ShopGalleryPage() {
                         />
                       </div>
                     ) : null}
+                    <HeartBlossom
+                      active={heartBlossomTarget === `product:${String(product.id)}`}
+                    />
                     </div>
                     {isProductOpen && isProductDescriptionExpanded && productDescription ? (
                       <div
@@ -13502,6 +13525,7 @@ export default function ShopGalleryPage() {
                                 event.stopPropagation();
                                 void togglePublicProductLike(product);
                               }}
+                              disabled={likingProductId === positiveNumber(product.id)}
                               minWidth={0}
                               stableHeight={diaryMediaControlHeight}
                               debugId={`shop-gallery.product.${productOpenId}.like`}
