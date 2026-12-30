@@ -22,6 +22,8 @@ from app.api.routes.passkeys import (
 )
 from app.core.security import create_access_token, decode_token, get_password_hash
 from app.services.passkey_service import (
+    PASSKEY_PASSWORD_SESSION_OPERATION,
+    PASSKEY_REVERIFICATION_OPERATION,
     issue_passkey_password_session_grant,
     issue_passkey_reverification_grant,
     require_passkey_reverification_grant,
@@ -448,7 +450,11 @@ def test_registration_verification_guard_rejects_existing_active_passkey(monkeyp
         db.commit()
 
         monkeypatch.setattr(passkey_routes, "_public_config", lambda: ("localhost", "http://localhost:5173"))
-        monkeypatch.setattr(passkey_routes, "_require_recent_reverification", lambda *args, **kwargs: None)
+        monkeypatch.setattr(
+            passkey_routes,
+            "_require_recent_reverification",
+            lambda *args, **kwargs: SimpleNamespace(operation=PASSKEY_PASSWORD_SESSION_OPERATION),
+        )
         monkeypatch.setattr(passkey_routes, "_challenge_from_payload", lambda credential: b"registration-challenge")
         monkeypatch.setattr(
             passkey_routes,
@@ -476,6 +482,68 @@ def test_registration_verification_guard_rejects_existing_active_passkey(monkeyp
 
     assert exc.value.status_code == 409
     assert exc.value.detail["code"] == "passkey_already_enrolled"
+
+
+def test_recovery_verified_registration_allows_second_active_passkey(monkeypatch):
+    with SessionLocal() as db:
+        user = User(
+            email="passkey-recovery-second@example.com",
+            hashed_password=get_password_hash("correct-password"),
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        db.add(
+            WebAuthnCredential(
+                user_id=int(user.id),
+                credential_id=b"recovery-existing-credential",
+                public_key=b"recovery-existing-public-key",
+                sign_count=0,
+                label="Existing passkey",
+                created_at=_now(),
+            )
+        )
+        db.commit()
+
+        monkeypatch.setattr(passkey_routes, "_public_config", lambda: ("localhost", "http://localhost:5173"))
+        monkeypatch.setattr(
+            passkey_routes,
+            "_require_recent_reverification",
+            lambda *args, **kwargs: SimpleNamespace(operation=PASSKEY_REVERIFICATION_OPERATION),
+        )
+        monkeypatch.setattr(passkey_routes, "_challenge_from_payload", lambda credential: b"recovery-registration-challenge")
+        monkeypatch.setattr(
+            passkey_routes,
+            "_consume_challenge",
+            lambda *args, **kwargs: SimpleNamespace(user_id=int(user.id)),
+        )
+        monkeypatch.setattr(
+            passkey_routes,
+            "verify_registration_response",
+            lambda **kwargs: SimpleNamespace(
+                credential_id=b"recovery-second-credential",
+                credential_public_key=b"recovery-second-public-key",
+                sign_count=0,
+            ),
+        )
+
+        response = registration_verify(
+            PasskeyRegistrationFinishIn(credential={"id": "synthetic"}),
+            db=db,
+            current_user=user,
+            access_token="synthetic-access-token",
+            reverification_token="synthetic-reverification-token",
+        )
+
+        active_count = (
+            db.query(WebAuthnCredential)
+            .filter(WebAuthnCredential.user_id == int(user.id))
+            .filter(WebAuthnCredential.revoked_at.is_(None))
+            .count()
+        )
+
+    assert response["ok"] is True
+    assert active_count == 2
 
 
 def test_passkey_config_requires_explicit_approved_https_origin(client, monkeypatch):

@@ -173,7 +173,7 @@ def _require_recent_reverification(
     reverification_token: str | None,
     consume: bool = False,
     allow_password_session: bool = False,
-) -> None:
+) -> WebAuthnChallenge:
     if is_user_activation_pending(user):
         raise HTTPException(status_code=403, detail={"code": "account_activation_pending", "message": "Activate this GSN account before adding a passkey."})
     profile = db.query(IdentityRecoveryProfile).filter(IdentityRecoveryProfile.user_id == int(user.id)).first()
@@ -193,6 +193,7 @@ def _require_recent_reverification(
         raise HTTPException(status_code=403, detail={"code": "passkey_reverification_required", "message": "Verify your private recovery challenge before adding a passkey.", "next_action": "verify_private_recovery"})
     if grant_row.operation == PASSKEY_PASSWORD_SESSION_OPERATION and not allow_password_session:
         raise HTTPException(status_code=403, detail={"code": "passkey_reverification_required", "message": "This password-session grant is valid only for initial passkey enrolment."})
+    return grant_row
 
 
 def _require_enrollment_policy(db: Session, user: User) -> None:
@@ -216,9 +217,9 @@ def _active_passkey_exists(db: Session, user: User) -> bool:
     )
 
 
-def _lock_initial_enrollment_account(db: Session, user: User) -> None:
+def _lock_enrollment_account(db: Session, user: User, *, initial_enrollment: bool) -> None:
     db.query(User.id).filter(User.id == int(user.id)).with_for_update().one()
-    if _active_passkey_exists(db, user):
+    if initial_enrollment and _active_passkey_exists(db, user):
         raise HTTPException(
             status_code=409,
             detail={
@@ -451,7 +452,13 @@ def registration_options(
     reverification_token: str | None = Header(default=None, alias="X-GSN-Passkey-Reverification"),
 ) -> Dict[str, Any]:
     rp_id, _ = _public_config()
-    _require_recent_reverification(db, current_user, access_token=access_token, reverification_token=reverification_token, allow_password_session=True)
+    _require_recent_reverification(
+        db,
+        current_user,
+        access_token=access_token,
+        reverification_token=reverification_token,
+        allow_password_session=True,
+    )
     requester_hash = _enforce_rate_limit(db, request)
     active = (
         db.query(WebAuthnCredential)
@@ -486,7 +493,13 @@ def registration_verify(
     reverification_token: str | None = Header(default=None, alias="X-GSN-Passkey-Reverification"),
 ) -> Dict[str, Any]:
     rp_id, origin = _public_config()
-    _require_recent_reverification(db, current_user, access_token=access_token, reverification_token=reverification_token, allow_password_session=True)
+    grant_row = _require_recent_reverification(
+        db,
+        current_user,
+        access_token=access_token,
+        reverification_token=reverification_token,
+        allow_password_session=True,
+    )
     try:
         challenge = _challenge_from_payload(payload.credential)
         row = _consume_challenge(db, challenge=challenge, operation="registration")
@@ -505,7 +518,11 @@ def registration_verify(
         raise HTTPException(status_code=401, detail="Passkey could not be verified.")
 
     try:
-        _lock_initial_enrollment_account(db, current_user)
+        _lock_enrollment_account(
+            db,
+            current_user,
+            initial_enrollment=grant_row.operation == PASSKEY_PASSWORD_SESSION_OPERATION,
+        )
     except HTTPException as exc:
         if exc.status_code == 409:
             _require_recent_reverification(

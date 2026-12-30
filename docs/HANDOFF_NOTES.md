@@ -12348,3 +12348,15 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   `registration_verify` regression. The successful 390px Companion and native
   passkey journey remains unchanged and is preserved as prior evidence.
 - No deployment occurred. Exact-SHA CI and release approval remain required.
+
+## 2026-12-30 - UX-08A recovery-management regression correction (review only)
+
+- The verification-time duplicate check is now conditional on the
+  `passkey_password_session` initial-enrolment grant only. Existing
+  `passkey_reverification` Identity Integrity management retains the account
+  lock but may add a second active passkey.
+- Focused tests prove both initial-grant rejection and recovery-verified second
+  passkey registration; the suite passes `16`.
+- No browser UX, recovery policy, payment, DNS or deployment behavior was
+  changed beyond this narrowly scoped registration distinction. Exact-SHA CI
+  and release approval remain required.
