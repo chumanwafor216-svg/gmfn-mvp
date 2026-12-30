@@ -12435,6 +12435,7 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   its disposable schema only to `20261228_spotlight_moderation` while the
   current ORM requires the hardening migration's `reserved_balance` column.
   Updated that fixture to restore
-  `20261230_social_community_publishing_hardening` while retaining its
-  historical downgrade boundary. Local SOC-01 regressions remain green; the
-  corrected candidate is awaiting exact-SHA CI.
+  `20261230_social_community_publishing_hardening` and narrowed its round-trip
+  boundary to the hardening migration's actual predecessor, avoiding an
+  unrelated historical `marketplace_products` DDL lock. Local SOC-01
+  regressions remain green; the corrected candidate is awaiting exact-SHA CI.

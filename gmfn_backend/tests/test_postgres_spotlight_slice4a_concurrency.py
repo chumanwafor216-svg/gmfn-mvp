@@ -69,7 +69,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-MIGRATION_PREDECESSOR = "20261221_storage_retention_leases"
+MIGRATION_PREDECESSOR = "20261230_social_community_publishing"
 MIGRATION_HEAD = "20261230_social_community_publishing_hardening"
 
 
@@ -447,15 +447,19 @@ def test_postgres_slice4_migration_round_trip_and_pack_constraints(postgres_engi
     with postgres_engine.begin() as connection:
         command.downgrade(_config(connection), MIGRATION_PREDECESSOR)
         inspector = inspect(connection)
-        assert "vault_video_entitlements" not in inspector.get_table_names()
-        assert "full_video_storage_ref" not in {
+        assert "social_publication_community_routes" not in inspector.get_table_names()
+        assert "reserved_balance" not in {
             column["name"]
-            for column in inspector.get_columns("marketplace_products")
+            for column in inspector.get_columns("pipeline_credit_accounts")
         }
         command.upgrade(_config(connection), MIGRATION_HEAD)
         inspector = inspect(connection)
         assert "pipeline_credit_acquisition_orders" in inspector.get_table_names()
-        assert "vault_video_entitlements" in inspector.get_table_names()
+        assert "social_publication_community_routes" in inspector.get_table_names()
+        assert "reserved_balance" in {
+            column["name"]
+            for column in inspector.get_columns("pipeline_credit_accounts")
+        }
         settlement_columns = {
             column["name"]
             for column in inspector.get_columns("advertising_campaign_settlements")
