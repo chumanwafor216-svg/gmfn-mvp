@@ -32,12 +32,15 @@ from app.services.demand_media_service import (
     recorded_inspection_media_path,
     store_recorded_inspection_media,
 )
+from app.services.private_conversation_service import ensure_private_conversation
 
 
 router = APIRouter(
     prefix="/protected-sales/inspections",
     tags=["recorded-product-inspections"],
 )
+
+RECORDED_INSPECTION_CONVERSATION_PREFIX = "GSN_VIDEO_EVIDENCE_V1:"
 
 
 def _truthy(value: str | None) -> bool:
@@ -172,6 +175,52 @@ def _inspection_notification(
         action_label="Open conversation",
         commit=False,
     )
+
+
+def _inspection_conversation_marker(*, inspection_id: int, kind: str) -> str:
+    return (
+        f'{RECORDED_INSPECTION_CONVERSATION_PREFIX}{{"inspectionId":{int(inspection_id)},'
+        f'"kind":"{str(kind)}"}}'
+    )
+
+
+def _ensure_inspection_conversation_card(
+    db: Session,
+    *,
+    request: MarketplaceRequest,
+    inspection: RecordedProductInspection,
+    author_user_id: int,
+    recipient_user_id: int,
+    kind: str,
+) -> MarketplaceRequestResponse:
+    marker = _inspection_conversation_marker(
+        inspection_id=int(inspection.id),
+        kind=kind,
+    )
+    existing = (
+        db.query(MarketplaceRequestResponse)
+        .filter(
+            MarketplaceRequestResponse.author_user_id == int(author_user_id),
+            MarketplaceRequestResponse.client_response_id == marker,
+        )
+        .first()
+    )
+    if existing:
+        return existing
+    conversation = ensure_private_conversation(db, request=request)
+    row = MarketplaceRequestResponse(
+        marketplace_request_id=int(request.id),
+        private_conversation_id=(int(conversation.id) if conversation else None),
+        author_user_id=int(author_user_id),
+        recipient_user_id=int(recipient_user_id),
+        client_response_id=marker,
+        text=marker,
+        show_sender_photo=False,
+        delivered_at=datetime.now(timezone.utc),
+    )
+    db.add(row)
+    db.flush()
+    return row
 
 
 def _seller_for_request(
@@ -348,6 +397,15 @@ def create_inspection_request(
             or int(existing.source_response_id or 0) != int(response.id if response is not None else 0)
         ):
             raise HTTPException(status_code=409, detail="Inspection request key is already in use for another transaction.")
+        _ensure_inspection_conversation_card(
+            db,
+            request=request,
+            inspection=existing,
+            author_user_id=int(existing.requesting_user_id),
+            recipient_user_id=int(existing.seller_user_id),
+            kind="request",
+        )
+        db.commit()
         return _inspection_out(existing)
 
     row = RecordedProductInspection(
@@ -371,6 +429,14 @@ def create_inspection_request(
         event_type="requested",
         detail="Product inspection requested.",
     )
+    _ensure_inspection_conversation_card(
+        db,
+        request=request,
+        inspection=row,
+        author_user_id=int(row.requesting_user_id),
+        recipient_user_id=int(row.seller_user_id),
+        kind="request",
+    )
     notification = _inspection_notification(
         db,
         user_id=seller_id,
@@ -391,6 +457,15 @@ def create_inspection_request(
             .first()
         )
         if existing:
+            _ensure_inspection_conversation_card(
+                db,
+                request=request,
+                inspection=existing,
+                author_user_id=int(existing.requesting_user_id),
+                recipient_user_id=int(existing.seller_user_id),
+                kind="request",
+            )
+            db.commit()
             return _inspection_out(existing)
         raise
     from app.services.notification_service import dispatch_notification_channels
@@ -514,6 +589,21 @@ async def submit_inspection_recording(
             event_type="submitted",
             detail="Inspection recording submitted.",
         )
+        _ensure_inspection_conversation_card(
+            db,
+            request=(
+                db.get(MarketplaceRequest, int(row.marketplace_request_id))
+                or _require_request_access(
+                    db,
+                    request_id=int(row.marketplace_request_id),
+                    current_user=current_user,
+                )
+            ),
+            inspection=row,
+            author_user_id=int(row.seller_user_id),
+            recipient_user_id=int(row.requesting_user_id),
+            kind="response",
+        )
         notification = _inspection_notification(
             db,
             user_id=int(row.requesting_user_id),
@@ -526,6 +616,50 @@ async def submit_inspection_recording(
         db.rollback()
         delete_recorded_inspection_media(stored.storage_key)
         raise
+    from app.services.notification_service import dispatch_notification_channels
+
+    dispatch_notification_channels(db, notification)
+    db.refresh(row)
+    return _inspection_out(row)
+
+
+@router.post("/{inspection_id}/cancel", response_model=RecordedProductInspectionOut)
+def cancel_inspection(
+    inspection_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    _require_feature_enabled()
+    row = (
+        db.query(RecordedProductInspection)
+        .filter(RecordedProductInspection.id == int(inspection_id))
+        .with_for_update()
+        .first()
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Inspection not found")
+    _require_participant(db, row=row, current_user=current_user)
+    if int(current_user.id) != int(row.requesting_user_id):
+        raise HTTPException(status_code=403, detail="Only the requesting member can cancel this request.")
+    if row.status != "requested":
+        raise HTTPException(status_code=409, detail="Only a pending inspection can be cancelled.")
+    row.status = "cancelled"
+    row.decided_at = datetime.now(timezone.utc)
+    _add_event(
+        db,
+        inspection_id=int(row.id),
+        actor_user_id=int(current_user.id),
+        event_type="cancelled",
+        detail="Inspection request cancelled before recording.",
+    )
+    notification = _inspection_notification(
+        db,
+        user_id=int(row.seller_user_id),
+        title="Video evidence request cancelled",
+        message="The requester cancelled the pending protected video evidence request.",
+        request_id=int(row.marketplace_request_id),
+    )
+    db.commit()
     from app.services.notification_service import dispatch_notification_channels
 
     dispatch_notification_channels(db, notification)

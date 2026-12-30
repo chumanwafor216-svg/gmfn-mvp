@@ -1,3 +1,11 @@
+## 2026-12-30 - Protocol 111 Video Evidence repair (candidate-only)
+
+- Started isolated branch `codex/protocol111-video-evidence-repair-20261230` from the current remote `main` at `8c60e2b65ef5b0168f83daf9d3a98b0e8be68faa`. The requested `4f9699681a052bb03dc290f63db046808432f5b7` is stale locally/remotely; using it would omit deployed social hardening. The mixed root worktree was not edited.
+- Reused the existing `RecordedProductInspectionPanel`, DemandResponsePanel, protected inspection routes/storage, participant/trade authorization, server duration/hash and retention behavior. Added durable request/response markers in the existing private conversation response table, persistent polished cards, requester cancellation, a 10-second browser MediaRecorder countdown/auto-stop, Retake/Send-only preview, and protected playback metadata. No import, trim, enhancement or alternate media engine was added.
+- Extended identity-card conversation binding to the explicitly trusted legacy origin `https://globalsupportnetwork.org` only, while retaining exact `/id/{memberId}` binding and rejecting other origins or mismatched IDs.
+- Focused backend suite passes `8 passed`; frontend production build passed before the final backend-only test assertions; repository engineering preflight passed. Existing broader General Chat and DemandBox audits still report unrelated pre-existing UX/voice-note contract failures and were not changed.
+- Production readiness remains unchanged: `GMFN_RECORDED_PRODUCT_INSPECTION_ENABLED=0`, retention is configured for 7 days, and no deployment, feature activation, payment or social publication occurred. Physical authenticity, live-flag acceptance and two-device browser evidence remain release-review requirements.
+
 ## 2026-12-27 - Shared default storefront visual correction (candidate-only)
 
 - Continued exact candidate `d8bfef26ce6bad1a06c81f19147535a301324b67` in isolated worktree `codex/shared-bright-shop-hero-20261226`; the original mixed workspace remains untouched.

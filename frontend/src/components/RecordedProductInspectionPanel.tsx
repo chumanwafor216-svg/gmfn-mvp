@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   acceptRecordedProductInspection,
+  cancelRecordedProductInspection,
   createRecordedProductInspection,
   fetchRecordedProductInspectionBlob,
   listRecordedProductInspections,
@@ -17,6 +18,13 @@ type Props = {
   sourceResponseId?: number;
   productId?: number;
   protectedTradeId?: number;
+  persistent?: boolean;
+  inspectionId?: number;
+  requesterName?: string;
+  recipientName?: string;
+  requesterReference?: string;
+  recipientReference?: string;
+  onRequestCreated?: () => void;
 };
 
 const enabled = String(import.meta.env.VITE_RECORDED_PRODUCT_INSPECTION_ENABLED || "")
@@ -38,6 +46,13 @@ export default function RecordedProductInspectionPanel({
   sourceResponseId,
   productId,
   protectedTradeId,
+  persistent = false,
+  inspectionId,
+  requesterName,
+  recipientName,
+  requesterReference,
+  recipientReference,
+  onRequestCreated,
 }: Props) {
   const [items, setItems] = useState<RecordedProductInspectionItem[]>([]);
   const [instruction, setInstruction] = useState("");
@@ -53,6 +68,7 @@ export default function RecordedProductInspectionPanel({
   const chunksRef = useRef<Blob[]>([]);
   const stopTimerRef = useRef<number | null>(null);
   const recordingIntervalRef = useRef<number | null>(null);
+  const recordingRemainingRef = useRef(10);
   const previewUrlRef = useRef("");
 
   const scopedItems = useMemo(
@@ -67,6 +83,9 @@ export default function RecordedProductInspectionPanel({
   );
   const sellerPending = latestPending && latestPending.seller_user_id === currentUserId;
   const buyerPending = latestPending && latestPending.requesting_user_id === currentUserId;
+  const displayedItem = inspectionId
+    ? scopedItems.find((item) => Number(item.id) === Number(inspectionId)) || null
+    : null;
 
   async function refresh() {
     try {
@@ -103,6 +122,7 @@ export default function RecordedProductInspectionPanel({
       });
       setInstruction("");
       await refresh();
+      onRequestCreated?.();
       setNotice("Inspection requested. The seller will see it in this protected conversation.");
     } catch (error: any) {
       setNotice(String(error?.message || "The inspection request could not be saved."));
@@ -117,6 +137,8 @@ export default function RecordedProductInspectionPanel({
     recorderRef.current = null;
     if (stopTimerRef.current) window.clearTimeout(stopTimerRef.current);
     stopTimerRef.current = null;
+    if (recordingIntervalRef.current) window.clearInterval(recordingIntervalRef.current);
+    recordingIntervalRef.current = null;
     setRecording(false);
   }
 
@@ -145,11 +167,17 @@ export default function RecordedProductInspectionPanel({
       };
       recorder.start(250);
       setRecording(true);
-      setRecordingSeconds(0);
+      recordingRemainingRef.current = 10;
+      setRecordingSeconds(10);
       recordingIntervalRef.current = window.setInterval(() => {
-        setRecordingSeconds((current) => Math.min(60, current + 1));
+        const remaining = Math.max(0, recordingRemainingRef.current - 1);
+        recordingRemainingRef.current = remaining;
+        setRecordingSeconds(remaining);
+        if (remaining === 0 && recorder.state === "recording") recorder.stop();
       }, 1000);
-      stopTimerRef.current = window.setTimeout(() => recorder.stop(), 60_000);
+      stopTimerRef.current = window.setTimeout(() => {
+        if (recorder.state === "recording") recorder.stop();
+      }, 10_000);
     } catch (error: any) {
       releaseCapture();
       setNotice(String(error?.message || "Camera and microphone permission is required."));
@@ -160,12 +188,22 @@ export default function RecordedProductInspectionPanel({
     if (recorderRef.current?.state === "recording") recorderRef.current.stop();
   }
 
+  function retakeRecording() {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = "";
+    setPreviewUrl("");
+    setRecordingBlob(null);
+    setRecordingSeconds(10);
+    void startRecording();
+  }
+
   async function submitRecording() {
-    if (!latestPending || !recordingBlob) return;
+    const pending = displayedItem?.status === "requested" ? displayedItem : latestPending;
+    if (!pending || !recordingBlob) return;
     setBusy(true);
     setNotice("");
     try {
-      await submitRecordedProductInspectionRecording(latestPending.id, recordingBlob);
+      await submitRecordedProductInspectionRecording(pending.id, recordingBlob);
       setRecordingBlob(null);
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
       previewUrlRef.current = "";
@@ -174,6 +212,20 @@ export default function RecordedProductInspectionPanel({
       setNotice("Inspection recording submitted.");
     } catch (error: any) {
       setNotice(String(error?.message || "The recording could not be submitted."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelRequest(item: RecordedProductInspectionItem) {
+    setBusy(true);
+    setNotice("");
+    try {
+      const next = await cancelRecordedProductInspection(item.id);
+      setItems((current) => current.map((candidate) => candidate.id === next.id ? next : candidate));
+      setNotice("Video evidence request cancelled.");
+    } catch (error: any) {
+      setNotice(String(error?.message || "The video evidence request could not be cancelled."));
     } finally {
       setBusy(false);
     }
@@ -230,19 +282,95 @@ export default function RecordedProductInspectionPanel({
     }
   }
 
+  function participantLabel(name: string | undefined, reference: string | undefined, fallback: string) {
+    const safeName = String(name || fallback).trim() || fallback;
+    const safeReference = String(reference || "").trim();
+    return safeReference ? `${safeName} (${safeReference})` : safeName;
+  }
+
+  function renderInspectionCard(item: RecordedProductInspectionItem, compactCard = false) {
+    const isSeller = Number(item.seller_user_id) === Number(currentUserId);
+    const isRequester = Number(item.requesting_user_id) === Number(currentUserId);
+    const pendingForSeller = item.status === "requested" && isSeller;
+    const pendingForRequester = item.status === "requested" && isRequester;
+    const submitted = item.status === "submitted" || item.status === "accepted" || item.status === "rejected";
+    const statusLabel = item.status === "requested"
+      ? "Pending"
+      : item.status === "submitted"
+        ? "Ready to play"
+        : item.status === "accepted"
+          ? "Accepted"
+          : item.status === "cancelled"
+            ? "Cancelled"
+            : "Another recording requested";
+    return (
+      <div
+        key={item.id}
+        data-gsn-video-evidence-card={item.status === "requested" ? "request" : "response"}
+        style={{
+          display: "grid",
+          gap: 8,
+          padding: compactCard ? 10 : 12,
+          borderRadius: 15,
+          border: "1px solid rgba(172,125,29,0.28)",
+          borderTop: "3px solid #D6AA45",
+          background: "linear-gradient(145deg, #FFFFFF 0%, #FFFDF5 68%, #F4F8FF 100%)",
+          boxShadow: "0 8px 18px rgba(7,20,36,0.08)",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <strong style={{ color: "#123B63", fontSize: compactCard ? 12 : 13 }}>GSN Video Evidence</strong>
+          <span style={{ marginLeft: "auto", padding: "4px 7px", borderRadius: 999, background: statusLabel === "Pending" ? "#FFF4CC" : "#EAF3FF", color: statusLabel === "Pending" ? "#7A5A10" : "#0B4FA8", fontSize: 9.5, fontWeight: 950 }}>{statusLabel}</span>
+        </div>
+        <div style={{ color: "#41556B", fontSize: 10.5, lineHeight: 1.4 }}>
+          {item.instruction ? item.instruction : "Show the actual item clearly, without importing or editing a recording."}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 6, color: "#526579", fontSize: 10 }}>
+          <span>Requester: {participantLabel(requesterName, requesterReference, "Requester")}</span>
+          <span>Recipient: {participantLabel(recipientName, recipientReference, "Recipient")}</span>
+          <span>Reference: {item.client_request_id}</span>
+          <span>Requested: {new Date(item.created_at).toLocaleString()}</span>
+        </div>
+        {pendingForSeller ? (
+          <div style={{ display: "grid", gap: 7 }}>
+            <span style={{ color: "#49677F", fontSize: 10.5, lineHeight: 1.35 }}>Allow camera and microphone when your device asks. GSN records directly in this chat for up to 10 seconds.</span>
+            {!recording && !recordingBlob ? <StableButton type="button" debugId={`recorded-inspection.${item.id}.record`} onClick={() => void startRecording()} disabled={busy}>Record evidence</StableButton> : null}
+            {recording ? <><span role="status" style={{ color: "#8B5B00", fontSize: 11 }}>Recording — {recordingSeconds} seconds remaining</span><StableButton type="button" debugId={`recorded-inspection.${item.id}.stop`} onClick={stopRecording}>Stop now</StableButton></> : null}
+            {previewUrl && recordingBlob ? <><video controls playsInline src={previewUrl} style={{ width: "100%", borderRadius: 10 }} /><div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 7 }}><SecondaryButton type="button" debugId={`recorded-inspection.${item.id}.retake`} onClick={retakeRecording} disabled={busy}>Retake</SecondaryButton><PrimaryButton type="button" debugId={`recorded-inspection.${item.id}.send`} onClick={() => void submitRecording()} disabled={busy}>Send</PrimaryButton></div></> : null}
+          </div>
+        ) : null}
+        {pendingForRequester ? <span style={{ color: "#49677F", fontSize: 10.5 }}>Pending — the recipient has not submitted the recording.</span> : null}
+        {submitted ? (
+          <>
+            <div style={{ color: "#526579", fontSize: 10, lineHeight: 1.4 }}>
+              Submitted: {item.submitted_at ? new Date(item.submitted_at).toLocaleString() : "server time recorded"} · Duration: {item.duration_seconds != null ? `${item.duration_seconds}s` : "verified on server"}
+            </div>
+            <div style={{ color: "#526579", fontSize: 10 }}>The untouched original and server hash are retained in protected storage.</div>
+            {item.media_status === "available" ? <SecondaryButton type="button" debugId={`recorded-inspection.${item.id}.toggle-playback`} onClick={() => void togglePlayback(item)} disabled={busy}>{playingId === item.id ? "Hide recording" : "Play protected recording"}</SecondaryButton> : null}
+            {item.status === "submitted" && isRequester ? <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 7 }}><StableButton type="button" debugId={`recorded-inspection.${item.id}.approve`} onClick={() => void decide(item, true)} disabled={busy}>Approve</StableButton><SecondaryButton type="button" debugId={`recorded-inspection.${item.id}.request-another`} onClick={() => void decide(item, false)} disabled={busy}>Request another</SecondaryButton></div> : null}
+          </>
+        ) : null}
+        {pendingForRequester ? <SecondaryButton type="button" debugId={`recorded-inspection.${item.id}.cancel`} onClick={() => void cancelRequest(item)} disabled={busy}>Cancel request</SecondaryButton> : null}
+        {playingId === item.id && previewUrl ? <video controls autoPlay playsInline src={previewUrl} style={{ width: "100%", marginTop: 2, borderRadius: 10 }} /> : null}
+      </div>
+    );
+  }
+
   return (
-    <section aria-label="Video Evidence" data-gsn-recorded-product-inspection="enabled" style={{ marginTop: 10, padding: 12, borderRadius: 14, border: "1px solid rgba(11,78,125,0.18)", background: "rgba(255,255,255,0.72)" }}>
+    <section aria-label="Video Evidence" data-gsn-recorded-product-inspection="enabled" style={{ marginTop: 10, padding: persistent ? 0 : 12, borderRadius: 14, border: persistent ? "none" : "1px solid rgba(11,78,125,0.18)", background: persistent ? "transparent" : "rgba(255,255,255,0.72)" }}>
+      {persistent ? (displayedItem ? renderInspectionCard(displayedItem) : <span role="status" style={{ color: "#49677F", fontSize: 11 }}>Loading protected video evidence…</span>) : null}
+      {!persistent ? <>
       <strong style={{ color: "#123B63", fontSize: 13 }}>Recorded Product Inspection</strong>
       <p style={{ margin: "5px 0 9px", color: "#49677F", fontSize: 11, lineHeight: 1.4 }}>
-        Request a short, unedited video of the actual item before deciding. About 30 seconds is recommended; recordings stop at 60 seconds. This does not confirm payment or delivery.
+        Request a short, unedited video of the actual item before deciding. The camera recording stops at 10 seconds. This does not confirm payment or delivery.
       </p>
       {buyerPending ? <span style={{ color: "#49677F", fontSize: 11 }}>Waiting for the seller to record this inspection.</span> : null}
       {sellerPending ? (
         <div style={{ display: "grid", gap: 8 }}>
-          <span style={{ color: "#49677F", fontSize: 11 }}>Record the actual item directly in the browser. Aim for about 30 seconds; imported videos are not accepted.</span>
+          <span style={{ color: "#49677F", fontSize: 11 }}>Record the actual item directly in the browser. Imported videos are not accepted.</span>
 {!recording && !recordingBlob ? <StableButton type="button" debugId="recorded-inspection.start-recording" onClick={() => void startRecording()} disabled={busy}>Record Video Evidence</StableButton> : null}
-{recording ? <><span role="status" style={{ color: "#8B5B00", fontSize: 11 }}>Recording {recordingSeconds}s / 60s</span><StableButton type="button" debugId="recorded-inspection.stop-recording" onClick={stopRecording}>Stop recording</StableButton></> : null}
-{previewUrl && recordingBlob ? <><video controls src={previewUrl} style={{ width: "100%", borderRadius: 10 }} /><PrimaryButton type="button" debugId="recorded-inspection.submit-recording" onClick={() => void submitRecording()} disabled={busy}>Submit Video Evidence</PrimaryButton></> : null}
+{recording ? <><span role="status" style={{ color: "#8B5B00", fontSize: 11 }}>Recording — {recordingSeconds} seconds remaining</span><StableButton type="button" debugId="recorded-inspection.stop-recording" onClick={stopRecording}>Stop now</StableButton></> : null}
+{previewUrl && recordingBlob ? <><video controls playsInline src={previewUrl} style={{ width: "100%", borderRadius: 10 }} /><div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 7 }}><SecondaryButton type="button" debugId="recorded-inspection.retake" onClick={retakeRecording} disabled={busy}>Retake</SecondaryButton><PrimaryButton type="button" debugId="recorded-inspection.submit-recording" onClick={() => void submitRecording()} disabled={busy}>Send</PrimaryButton></div></> : null}
         </div>
       ) : null}
       {!latestPending && currentUserId === requestOwnerId ? (
@@ -251,17 +379,10 @@ export default function RecordedProductInspectionPanel({
 <StableButton type="button" debugId="recorded-inspection.request" onClick={() => void requestInspection()} disabled={busy}>Request Video Evidence</StableButton>
         </div>
       ) : null}
-      {scopedItems.filter((item) => item.status === "submitted" || item.status === "accepted" || item.status === "rejected").map((item) => (
-        <div key={item.id} style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid rgba(11,78,125,0.12)" }}>
-          <span style={{ color: "#49677F", fontSize: 11 }}>Video evidence {item.status}. {item.expires_at ? `Available until ${new Date(item.expires_at).toLocaleDateString()}.` : ""}</span>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
-{item.media_status === "available" ? <><SecondaryButton type="button" debugId={`recorded-inspection.${item.id}.toggle-playback`} onClick={() => void togglePlayback(item)} disabled={busy}>{playingId === item.id ? "Hide recording" : "Play recording"}</SecondaryButton><SecondaryButton type="button" debugId={`recorded-inspection.${item.id}.download`} onClick={() => void downloadRecording(item)} disabled={busy}>Download</SecondaryButton></> : null}
-{item.status === "submitted" && currentUserId === requestOwnerId ? <><StableButton type="button" debugId={`recorded-inspection.${item.id}.approve`} onClick={() => void decide(item, true)} disabled={busy}>Approve evidence</StableButton><SecondaryButton type="button" debugId={`recorded-inspection.${item.id}.request-another`} onClick={() => void decide(item, false)} disabled={busy}>Request another recording</SecondaryButton></> : null}
-          </div>
-          {playingId === item.id && previewUrl ? <video controls autoPlay src={previewUrl} style={{ width: "100%", marginTop: 7, borderRadius: 10 }} /> : null}
-        </div>
-      ))}
+      {scopedItems.map((item) => <div key={item.id} style={{ marginTop: 10 }}>{renderInspectionCard(item, true)}</div>)}
       {notice ? <p role="status" style={{ margin: "8px 0 0", color: "#8B5B00", fontSize: 11 }}>{notice}</p> : null}
+      </> : null}
+      {persistent && notice ? <p role="status" style={{ margin: "8px 0 0", color: "#8B5B00", fontSize: 11 }}>{notice}</p> : null}
     </section>
   );
 }

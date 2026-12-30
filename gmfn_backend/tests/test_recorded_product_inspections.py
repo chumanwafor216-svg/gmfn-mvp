@@ -9,7 +9,11 @@ from sqlalchemy import inspect, text
 from app.api.routes import recorded_product_inspections as inspection_routes
 from app.core.auth import get_current_user
 from app.db.database import SessionLocal, engine
-from app.db.models import RecordedProductInspection, RecordedProductInspectionEvent
+from app.db.models import (
+    MarketplaceRequestResponse,
+    RecordedProductInspection,
+    RecordedProductInspectionEvent,
+)
 from app.db.notification_models import Notification
 from app.main import app
 from app.services.demand_media_service import (
@@ -162,6 +166,23 @@ def test_buyer_request_is_idempotent_and_outsider_cannot_read(client, acting_use
     )
     assert duplicate.status_code == 201, duplicate.text
     assert duplicate.json()["id"] == first.json()["id"]
+
+    with SessionLocal() as db:
+        request_cards = (
+            db.query(MarketplaceRequestResponse)
+            .filter(
+                MarketplaceRequestResponse.marketplace_request_id == 1,
+                MarketplaceRequestResponse.text.like("GSN_VIDEO_EVIDENCE_V1:%"),
+            )
+            .all()
+        )
+        assert len(request_cards) == 1
+        assert request_cards[0].author_user_id == 1
+        assert request_cards[0].recipient_user_id == 2
+
+    cancelled = client.post(f"/protected-sales/inspections/{first.json()['id']}/cancel")
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()["status"] == "cancelled"
 
     acting_user(3)
     denied = client.get(f"/protected-sales/inspections/{first.json()['id']}")
@@ -345,6 +366,19 @@ def test_inspection_lifecycle_preserves_evidence_and_routes_companion_notificati
     )
     assert submitted.status_code == 200, submitted.text
     assert submitted.json()["status"] == "submitted"
+
+    with SessionLocal() as db:
+        response_cards = (
+            db.query(MarketplaceRequestResponse)
+            .filter(
+                MarketplaceRequestResponse.marketplace_request_id == 1,
+                MarketplaceRequestResponse.text.like("GSN_VIDEO_EVIDENCE_V1:%"),
+                MarketplaceRequestResponse.author_user_id == 2,
+            )
+            .all()
+        )
+        assert len(response_cards) == 1
+        assert response_cards[0].recipient_user_id == 1
 
     with SessionLocal() as db:
         buyer_notice = (

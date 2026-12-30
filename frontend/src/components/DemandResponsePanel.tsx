@@ -53,6 +53,7 @@ import {
   parseIdentityCardConversationMessage,
   serializeIdentityCardConversationMessage,
 } from "../lib/identityCardConversationMessage";
+import { parseRecordedProductInspectionConversationMessage } from "../lib/recordedProductInspectionConversationMessage";
 import {
   parseLocationConversationMessage,
   serializeLocationConversationMessage,
@@ -3184,6 +3185,7 @@ export default function DemandResponsePanel({
             const sellerPaymentMessage = parseSellerPaymentMessage(row.text);
             const protectedTradeAgreement = parseProtectedTradeAgreementMessage(row.text);
             const identityCardMessage = parseIdentityCardConversationMessage(row.text);
+            const recordedInspectionMessage = parseRecordedProductInspectionConversationMessage(row.text);
             const locationMessage = parseLocationConversationMessage(row.text);
             const trustSlipMessage = parseTrustSlipConversationMessage(row.text);
             const agreementTrade = protectedTradeAgreement
@@ -3435,7 +3437,19 @@ export default function DemandResponsePanel({
                         ) : null}
                       </div>
                     ) : null}
-                    {sellerPaymentMessage ? (
+                    {recordedInspectionMessage ? (
+                      <RecordedProductInspectionPanel
+                        requestId={requestId}
+                        currentUserId={currentUserId}
+                        requestOwnerId={ownerUserId}
+                        persistent
+                        inspectionId={recordedInspectionMessage.inspectionId}
+                        requesterName={String(recordedInspectionMessage.kind === "request" ? row.author_display_name || "" : row.recipient_display_name || "").trim() || undefined}
+                        requesterReference={recordedInspectionMessage.kind === "request" ? String(row.author_gmfn_id || "").trim() || undefined : String(row.recipient_gmfn_id || "").trim() || undefined}
+                        recipientName={String(recordedInspectionMessage.kind === "request" ? row.recipient_display_name || "" : row.author_display_name || "").trim() || undefined}
+                        recipientReference={recordedInspectionMessage.kind === "request" ? String(row.recipient_gmfn_id || "").trim() || undefined : String(row.author_gmfn_id || "").trim() || undefined}
+                      />
+                    ) : sellerPaymentMessage ? (
                       <DemandPaymentDetailsCard details={sellerPaymentMessage} />
                     ) : protectedTradeAgreement ? (
                       <div
@@ -3909,6 +3923,7 @@ export default function DemandResponsePanel({
                     sourceResponseId={rows.length ? Number(rows[rows.length - 1]?.id || 0) || undefined : undefined}
                     productId={Number(supplyProductId || 0) || undefined}
                     protectedTradeId={Number(matchedProtectedTrade?.id || 0) || undefined}
+                    onRequestCreated={() => void load({ silent: false })}
                   />
                   </div>
                 ) : null}

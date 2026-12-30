@@ -6,6 +6,9 @@ export type IdentityCardConversationMessage = {
 };
 
 const IDENTITY_CARD_CONVERSATION_PREFIX = "GSN_ID_CARD_SHARE_V1:";
+const TRUSTED_LEGACY_PUBLIC_FRONTEND_ORIGINS = new Set([
+  "https://globalsupportnetwork.org",
+]);
 
 export function isBoundPublicIdentityUrl(url: string, memberId: string): boolean {
   const normalizedUrl = String(url || "").trim();
@@ -16,7 +19,10 @@ export function isBoundPublicIdentityUrl(url: string, memberId: string): boolean
     const parsed = new URL(normalizedUrl);
     const path = parsed.pathname.replace(/\/+$/, "");
     const expectedPath = `/id/${encodeURIComponent(normalizedMemberId)}`;
-    return parsed.origin === configuredPublicFrontendOrigin() && path === expectedPath;
+    const trustedOrigin =
+      parsed.origin === configuredPublicFrontendOrigin() ||
+      TRUSTED_LEGACY_PUBLIC_FRONTEND_ORIGINS.has(parsed.origin);
+    return trustedOrigin && path === expectedPath;
   } catch {
     return false;
   }

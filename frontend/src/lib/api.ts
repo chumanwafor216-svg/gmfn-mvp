@@ -12157,6 +12157,15 @@ export async function rejectRecordedProductInspection(
   );
 }
 
+export async function cancelRecordedProductInspection(
+  inspectionId: number,
+): Promise<RecordedProductInspectionItem> {
+  return httpJson(
+    `/protected-sales/inspections/${encodeURIComponent(String(inspectionId))}/cancel`,
+    "POST",
+  );
+}
+
 export async function fetchRecordedProductInspectionBlob(
   inspectionId: number,
 ): Promise<Blob> {
