@@ -4,13 +4,34 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/gsn-app-icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/gsn-app-icon-ios-180-v14.png" />
-    <link rel="manifest" href="/manifest.json" />
+    <link id="gsn-app-manifest" rel="manifest" href="/manifest.json" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#061827" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="GSN" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>GSN</title>
+    <script>
+      (function () {
+        try {
+          if (window.location.hostname.toLowerCase() !== "lite.globalsupportnetwork.org") return;
+          var manifest = document.getElementById("gsn-app-manifest");
+          var shopMatch = window.location.pathname.match(/^\/shop\/([^/]+)/i);
+          var key = "gsn.lite.initialShop";
+          var saved = window.localStorage.getItem(key) || "";
+          if (!saved && shopMatch && /^[A-Za-z0-9_-]{4,80}$/.test(shopMatch[1])) {
+            saved = shopMatch[1];
+            window.localStorage.setItem(key, saved);
+          }
+          manifest.href = "/lite-manifest.json" + (saved ? "?shop=" + encodeURIComponent(saved) : "");
+          document.title = "GSN Lite";
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", "#1379CF");
+          document.querySelector('meta[name="apple-mobile-web-app-title"]').setAttribute("content", "GSN Lite");
+          document.querySelector('link[rel="icon"]').setAttribute("href", "/gsn-lite-icon.svg");
+          document.querySelector('link[rel="apple-touch-icon"]').setAttribute("href", "/gsn-lite-icon.svg");
+        } catch (_) {}
+      })();
+    </script>
     <meta
       name="description"
       content="A GSN page has been shared with you."

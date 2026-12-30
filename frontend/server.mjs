@@ -32,6 +32,7 @@ const publicApiOrigin = firstOrigin(
   ],
   "https://gmfn-api.onrender.com"
 );
+const GSN_LITE_HOSTNAME = "lite.globalsupportnetwork.org";
 
 const mimeTypes = new Map([
   [".css", "text/css; charset=utf-8"],
@@ -85,9 +86,15 @@ function apiUrl(pathname) {
   return `${publicApiOrigin}${apiPath}`;
 }
 
-function frontendUrl(pathname, search = "", hash = "") {
+function frontendUrl(pathname, search = "", hash = "", origin = publicFrontendOrigin) {
   const cleanPath = pathname.startsWith("/") ? pathname : `/${pathname}`;
-  return `${publicFrontendOrigin}${cleanPath}${search}${hash}`;
+  return `${origin}${cleanPath}${search}${hash}`;
+}
+
+function requestOriginFromHeaders(req) {
+  const host = String(req?.headers?.host || "").trim().toLowerCase().replace(/:\d+$/, "");
+  if (host === GSN_LITE_HOSTNAME) return `https://${GSN_LITE_HOSTNAME}`;
+  return publicFrontendOrigin;
 }
 
 function firstText(...values) {
@@ -131,7 +138,7 @@ function shopMetaHash(productId, block) {
   return `#shop-block-${blockNumber}`;
 }
 
-function fallbackShopMeta(gmfnId, productId, block) {
+function fallbackShopMeta(gmfnId, productId, block, frontendOrigin = publicFrontendOrigin) {
   const ownerId = firstText(gmfnId, "GSN").toUpperCase();
   const hasProduct = Boolean(productId);
   const search = hasProduct ? `?product_id=${encodeURIComponent(String(productId))}` : "";
@@ -141,12 +148,12 @@ function fallbackShopMeta(gmfnId, productId, block) {
     description: hasProduct
       ? "Open this trusted GSN shop item and check the public shop details."
       : "Open this trusted GSN public shop link and check the shop details.",
-    imageUrl: frontendUrl("/gsn-share-poster.png"),
-    targetUrl: frontendUrl(`/shop/${encodeURIComponent(ownerId)}`, search, shopMetaHash(productId, block)),
+    imageUrl: frontendUrl("/gsn-share-poster.png", "", "", frontendOrigin),
+    targetUrl: frontendUrl(`/shop/${encodeURIComponent(ownerId)}`, search, shopMetaHash(productId, block), frontendOrigin),
   };
 }
 
-async function fetchShopMeta(gmfnId, productId, blockParam) {
+async function fetchShopMeta(gmfnId, productId, blockParam, frontendOrigin = publicFrontendOrigin) {
   const url = new URL(apiUrl(`/marketplace/public/shop/${encodeURIComponent(gmfnId)}`));
   if (productId) url.searchParams.set("product_id", productId);
   url.searchParams.set("product_limit", "100");
@@ -172,12 +179,14 @@ async function fetchShopMeta(gmfnId, productId, blockParam) {
   const targetBlock = requestedBlock || block || 1;
   const targetHash = product ? shopMetaHash(product.id, targetBlock) : "#shop-diaries";
   const targetSearch = product ? `?product_id=${encodeURIComponent(String(product.id))}` : "";
-  const targetUrl = frontendUrl(`/shop/${encodeURIComponent(ownerId)}`, targetSearch, targetHash);
+  const targetUrl = frontendUrl(`/shop/${encodeURIComponent(ownerId)}`, targetSearch, targetHash, frontendOrigin);
   const imageUrl = frontendUrl(
     `/shop/${encodeURIComponent(ownerId)}/share-card.png`,
     product
       ? `?product_id=${encodeURIComponent(String(product.id))}&block=${encodeURIComponent(String(targetBlock))}`
-      : ""
+      : "",
+    "",
+    frontendOrigin
   );
 
   return {
@@ -282,18 +291,23 @@ async function indexHtmlWithMeta(meta) {
   return cleaned.replace("</head>", `    ${metaTags(meta)}\n  </head>`);
 }
 
-async function serveShopHtml(res, gmfnId, searchParams) {
+async function serveShopHtml(res, gmfnId, searchParams, requestOrigin = publicFrontendOrigin) {
+  const frontendOrigin = new URL(requestOrigin).hostname.toLowerCase() === GSN_LITE_HOSTNAME
+    ? requestOrigin
+    : publicFrontendOrigin;
   let meta = fallbackShopMeta(
     gmfnId,
     searchParams.get("product_id") || "",
-    searchParams.get("block") || ""
+    searchParams.get("block") || "",
+    frontendOrigin
   );
 
   try {
     meta = await fetchShopMeta(
       gmfnId,
       searchParams.get("product_id") || "",
-      searchParams.get("block") || ""
+      searchParams.get("block") || "",
+      frontendOrigin
     );
   } catch {
     // Keep social previews shop-shaped even when the public API lookup times out.
@@ -399,6 +413,31 @@ async function serveShareCardProxy(res, gmfnId, searchParams) {
   }
 }
 
+function liteManifest(shopId = "") {
+  const safeShopId = /^[A-Za-z0-9_-]{4,80}$/.test(String(shopId || ""))
+    ? String(shopId)
+    : "";
+  const startUrl = safeShopId
+    ? `/shop/${encodeURIComponent(safeShopId)}?source=lite`
+    : "/lite-start.html";
+  return {
+    name: "GSN Lite",
+    short_name: "GSN Lite",
+    description: "Your shops, always within reach.",
+    id: "https://lite.globalsupportnetwork.org/gsn-lite",
+    start_url: startUrl,
+    scope: "/",
+    display: "standalone",
+    display_override: ["standalone", "minimal-ui", "browser"],
+    background_color: "#F4FAFF",
+    theme_color: "#1379CF",
+    orientation: "portrait",
+    categories: ["shopping", "business"],
+    icons: [{ src: "/gsn-lite-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }],
+    prefer_related_applications: false,
+  };
+}
+
 function writeHead(res, status, contentType, extraHeaders = {}) {
   res.writeHead(status, {
     "Content-Type": contentType,
@@ -452,7 +491,11 @@ async function serveStaticOrFallback(res, urlPathname) {
         : urlPathname === "/index.html" ||
             urlPathname === "/sw.js" ||
             urlPathname === "/manifest.json" ||
-            urlPathname === "/manifest.webmanifest"
+            urlPathname === "/manifest.webmanifest" ||
+            urlPathname === "/lite-manifest.json" ||
+            urlPathname === "/lite-manifest.webmanifest" ||
+            urlPathname === "/lite-sw.js" ||
+            urlPathname === "/lite-start.html"
           ? "no-store, max-age=0"
           : "public, max-age=300";
       createReadStream(target).pipe(writeHead(res, 200, contentType, {
@@ -470,7 +513,21 @@ async function serveStaticOrFallback(res, urlPathname) {
 
 createServer(async (req, res) => {
   try {
-    const url = new URL(req.url || "/", publicFrontendOrigin);
+    const url = new URL(req.url || "/", requestOriginFromHeaders(req));
+    if (
+      (url.pathname === "/lite-manifest.json" || url.pathname === "/lite-manifest.webmanifest") &&
+      url.hostname.toLowerCase() !== GSN_LITE_HOSTNAME
+    ) {
+      send(res, 404, "GSN Lite manifest is only available on the Lite origin", "text/plain; charset=utf-8");
+      return;
+    }
+    if (url.pathname === "/lite-manifest.json" || url.pathname === "/lite-manifest.webmanifest") {
+      send(res, 200, JSON.stringify(liteManifest(url.searchParams.get("shop")), null, 2), "application/manifest+json; charset=utf-8", {
+        "Cache-Control": "no-store, max-age=0",
+        "CDN-Cache-Control": "no-store",
+      });
+      return;
+    }
     if (welcomeShouldRedirectToCover(url)) {
       send(res, 302, "Redirecting to GSN Cover", "text/plain; charset=utf-8", {
         Location: coverRedirectLocation(url),
@@ -498,7 +555,7 @@ createServer(async (req, res) => {
       return;
     }
     if (match) {
-      await serveShopHtml(res, decodeURIComponent(match[1]), url.searchParams);
+      await serveShopHtml(res, decodeURIComponent(match[1]), url.searchParams, url.origin);
       return;
     }
     const joinCardMatch = url.pathname.match(

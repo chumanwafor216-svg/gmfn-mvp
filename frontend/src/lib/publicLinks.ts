@@ -1,6 +1,8 @@
 const DEFAULT_PUBLIC_FRONTEND_ORIGIN = "https://app.globalsupportnetwork.org";
 const DEFAULT_PUBLIC_API_ORIGIN = "https://gmfn-api.onrender.com";
 
+import { isGsnLiteHost } from "./gsnLite";
+
 export const PUBLIC_SHOP_DIARIES_ANCHOR = "shop-diaries";
 export const PUBLIC_SHOP_PRODUCTS_ANCHOR = "products-services";
 export const PUBLIC_SHOP_SPOTLIGHT_ANCHOR = "public-shop-spotlight";
@@ -205,7 +207,9 @@ export function canonicalPublicFrontendUrl(pathOrUrl: string): string {
   const raw = cleanText(pathOrUrl);
   if (!raw) return "";
 
-  const publicOrigin = configuredPublicFrontendOrigin();
+  const publicOrigin = isGsnLiteHost()
+    ? publicFrontendOrigin()
+    : configuredPublicFrontendOrigin();
 
   if (/^https?:\/\//i.test(raw)) {
     try {
