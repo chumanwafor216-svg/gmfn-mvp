@@ -12795,7 +12795,7 @@ export default function ShopGalleryPage() {
                       }}
                       minWidth={0}
                       stableHeight={isCompact ? 212 : 220}
-                      aria-label={productMediaAvailabilityLabel}
+                      aria-label={`${productMediaAvailabilityLabel}; tap to open the full product media`}
                       style={{
                         display: isProductOpen ? "none" : "grid",
                         width: "100%",
@@ -12829,9 +12829,9 @@ export default function ShopGalleryPage() {
                           style={{
                             width: "100%",
                             height: "100%",
-                            padding: isCompact ? 8 : 12,
+                            padding: 0,
                             boxSizing: "border-box",
-                            objectFit: "contain",
+                            objectFit: "cover",
                             objectPosition: "center",
                             display: "block",
                             background: "#F7F7F4",
@@ -12872,6 +12872,31 @@ export default function ShopGalleryPage() {
                           </span>
                         </div>
                       )}
+                      {productImageUrl ? (
+                        <span
+                          data-public-shop-product-open-hint="true"
+                          aria-hidden="true"
+                          style={{
+                            position: "absolute",
+                            top: 8,
+                            left: 8,
+                            zIndex: 3,
+                            padding: "4px 8px",
+                            borderRadius: 999,
+                            color: "#FFFFFF",
+                            background: "rgba(6,24,39,0.72)",
+                            border: "1px solid rgba(255,255,255,0.72)",
+                            boxShadow: "0 5px 12px rgba(2,12,27,0.22)",
+                            backdropFilter: "blur(5px)",
+                            fontSize: 10,
+                            fontWeight: 900,
+                            lineHeight: 1,
+                            pointerEvents: "none",
+                          }}
+                        >
+                          Open full image
+                        </span>
+                      ) : null}
                       {hasVideoStory || hasProductVoice ? (
                         <span
                           data-product-media-indicators="closed"
@@ -12949,19 +12974,22 @@ export default function ShopGalleryPage() {
                             padding: 0,
                             borderRadius: 999,
                             color: isProductLiked ? "#FFDB4D" : "#FFFFFF",
-                            background: "rgba(6,24,39,0.42)",
+                            background: "rgba(6,24,39,0.78)",
                             border: "1px solid rgba(255,255,255,0.7)",
+                            boxShadow: "0 5px 12px rgba(2,12,27,0.22)",
                             backdropFilter: "blur(5px)",
                             fontSize: 18,
+                            fontFamily: "Arial, sans-serif",
+                            fontWeight: 900,
                             lineHeight: 1,
                           }}
                         >
-                          {isProductLiked ? "â™¥" : "â™¡"}
+                          {isProductLiked ? "\u2665" : "\u2661"}
                         </SecondaryButton>
                         <SocialTagShareButton
                           target={buildProductSocialShareTarget(product)}
                           buttonLabel=""
-                          triggerIcon={<span style={{ fontSize: 18 }}>â†—</span>}
+                          triggerIcon={<span style={{ fontSize: 18, fontWeight: 900 }}>{"\u2197"}</span>}
                           minWidth={0}
                           stableHeight={32}
                           debugId={`shop-gallery.product.${productOpenId}.closed-share-overlay`}
@@ -12992,9 +13020,13 @@ export default function ShopGalleryPage() {
                             padding: 0,
                             borderRadius: 999,
                             color: "#FFFFFF",
-                            background: "rgba(6,24,39,0.42)",
+                            background: "rgba(6,24,39,0.78)",
                             border: "1px solid rgba(255,255,255,0.7)",
+                            boxShadow: "0 5px 12px rgba(2,12,27,0.22)",
                             backdropFilter: "blur(5px)",
+                            fontFamily: "Arial, sans-serif",
+                            fontWeight: 900,
+                            lineHeight: 1,
                           }}
                         />
                       </div>
