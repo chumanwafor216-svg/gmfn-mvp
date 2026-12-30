@@ -64,6 +64,18 @@ async function open(page, target) {
   assert.equal(page.url(), `${origin}${target}`, "the shared shop path, query and section must remain intact");
 }
 
+async function openAsOwner(page, target) {
+  const response = await page.goto(`${origin}${target}`, { waitUntil: "domcontentloaded" });
+  assert.ok(response, "the owner Shop Diary must return a document");
+  await page.getByText("Shop A", { exact: true }).first().waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "Save My GSN Shop" }).count(),
+    0,
+    "the shop owner must not see recipient-only shortcut guidance",
+  );
+  assert.equal(page.url(), `${origin}${target}`, "the owner view must retain the shared shop path");
+}
+
 async function stubPublicShopApi(page) {
   await page.route("**/marketplace/public/shop/**", async (route) => {
     const url = new URL(route.request().url());
@@ -114,6 +126,23 @@ try {
   assert.equal(await pageA.locator('link[rel="manifest"]').getAttribute("href"), "/manifest.json", "Full GSN must retain its own manifest");
   assert.equal((await fetch(`http://127.0.0.1:${frontendPort}/lite-manifest.json`)).status, 404, "the suspended Lite manifest must not be served");
   await contextA.close();
+
+  const ownerContext = await browser.newContext();
+  await ownerContext.addInitScript(() => {
+    window.localStorage.setItem("access_token", "owner-token");
+    window.localStorage.setItem("gmfn_current_id", "GMFN-U-A");
+  });
+  const ownerPage = await ownerContext.newPage();
+  await ownerPage.route("**/auth/me", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ gmfn_id: "GMFN-U-A" }),
+    });
+  });
+  await stubPublicShopApi(ownerPage);
+  await openAsOwner(ownerPage, targetA);
+  await ownerContext.close();
 
   const contextB = await browser.newContext();
   const pageB = await contextB.newPage();

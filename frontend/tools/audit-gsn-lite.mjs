@@ -22,6 +22,8 @@ const [prompt, shop, pwa, main, server, index, manifest] = await Promise.all([
 expect(shop.includes('import GsnInstallPrompt from "../components/GsnInstallPrompt"'), "Shop Diary must reuse the shared installation guide");
 expect(shop.includes('surface="public-shop"'), "Shop Diary must expose the shortcut action on the public shop surface");
 expect(shop.includes('title="Save My GSN Shop"'), "Shop Diary must label the save action clearly");
+expect(shop.includes("const showShopShortcutPrompt = !signedInOwnsShop"), "Shop Diary shortcut guidance must be hidden from the signed-in shop owner");
+expect(shop.includes("{showShopShortcutPrompt ? ("), "Shop Diary must render shortcut guidance only for visitors");
 expect(shop.includes("shortcutTarget={`${location.pathname}${location.search}${location.hash}`}"), "Shop Diary must preserve the exact shared path, query and section");
 expect(prompt.includes("shortcutTarget"), "Shared installation guidance must support a shop shortcut target");
 expect(prompt.includes("Create shortcut or Add to Home screen"), "Shop guidance must explain the native browser shortcut action");

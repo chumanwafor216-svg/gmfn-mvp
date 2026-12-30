@@ -6173,6 +6173,7 @@ export default function ShopGalleryPage() {
           shopFollowState.shopId === positiveNumber(effectiveShop?.id) &&
           shopFollowState.isOwner))
   );
+  const showShopShortcutPrompt = !signedInOwnsShop;
   const showMarketplaceReturn = Boolean(
     ownerSessionPresent && effectiveShop && !loading && !signedInOwnsShop
   );
@@ -8943,15 +8944,17 @@ export default function ShopGalleryPage() {
               }));
             }}
           />
-          <div style={{ margin: isCompact ? "10px 0 0" : "14px 0 0" }}>
-            <GsnInstallPrompt
-              surface="public-shop"
-              title="Save My GSN Shop"
-              shortcutName={`My GSN Shop – ${shopNameText}`}
-              shortcutTarget={`${location.pathname}${location.search}${location.hash}`}
-              compact={isCompact}
-            />
-          </div>
+          {showShopShortcutPrompt ? (
+            <div style={{ margin: isCompact ? "10px 0 0" : "14px 0 0" }}>
+              <GsnInstallPrompt
+                surface="public-shop"
+                title="Save My GSN Shop"
+                shortcutName={`My GSN Shop – ${shopNameText}`}
+                shortcutTarget={`${location.pathname}${location.search}${location.hash}`}
+                compact={isCompact}
+              />
+            </div>
+          ) : null}
           {false && shopCommunityText ? (
             shopCommunityMarketplacePath ? (
               <StableCtaLink
