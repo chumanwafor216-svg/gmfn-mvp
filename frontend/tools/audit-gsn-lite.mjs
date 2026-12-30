@@ -25,6 +25,9 @@ expect(shop.includes('title="Save My GSN Shop"'), "Shop Diary must label the sav
 expect(shop.includes("shortcutTarget={`${location.pathname}${location.search}${location.hash}`}"), "Shop Diary must preserve the exact shared path, query and section");
 expect(prompt.includes("shortcutTarget"), "Shared installation guidance must support a shop shortcut target");
 expect(prompt.includes("Create shortcut or Add to Home screen"), "Shop guidance must explain the native browser shortcut action");
+expect(prompt.includes("Add to Home Screen as a website shortcut"), "Shop iPhone guidance must identify a website shortcut");
+expect(prompt.includes("Create shortcut, then confirm this shop shortcut"), "Shop Android guidance must identify Create shortcut");
+expect(prompt.includes("Keep this shop shortcut alongside your main GSN icon"), "Shop guidance must preserve both valid shortcuts");
 expect(prompt.includes("isShopShortcutSurface"), "Shop guidance must remain on the current diary instead of redirecting");
 expect(pwa.includes('register("/sw.js"'), "Full GSN must retain the existing service worker");
 expect(!main.includes("restoreLiteInstallSection"), "Full GSN boot must not restore an independent Lite section");

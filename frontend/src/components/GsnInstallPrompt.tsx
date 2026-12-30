@@ -53,39 +53,64 @@ function installState() {
   };
 }
 
-function stepsFor(guide: Guide, environment: PwaInstallEnvironment): string[] {
+function stepsFor(
+  guide: Guide,
+  environment: PwaInstallEnvironment,
+  shopShortcut = false,
+): string[] {
   if (environment.inAppBrowser) {
     return guide === "iphone"
       ? [
           "Open this same page in Safari from the menu inside WhatsApp or the app you are using.",
           "In Safari, tap Share.",
-          "Tap Add to Home Screen, then tap Add.",
+          shopShortcut
+            ? "Choose Add to Home Screen as a website shortcut, then tap Add."
+            : "Tap Add to Home Screen, then tap Add.",
         ]
       : [
           "Open this same page in Chrome or Samsung Internet from the menu inside WhatsApp or the app you are using.",
           "Open the browser menu.",
-          "Choose Install app or Add to Home screen, then confirm.",
+          shopShortcut
+            ? "Choose Create shortcut, then confirm this shop shortcut."
+            : "Choose Install app or Add to Home screen, then confirm.",
         ];
   }
   if (guide === "iphone") {
     return [
       "Open this page in Safari.",
       "Tap the Share button.",
-      "Tap Add to Home Screen, then tap Add.",
+      shopShortcut
+        ? "Choose Add to Home Screen as a website shortcut, then tap Add."
+        : "Tap Add to Home Screen, then tap Add.",
     ];
   }
   if (environment.browser === "samsung") {
     return [
       "Open the Samsung Internet menu.",
-      "Tap Add page to, then choose Home screen.",
-      "Tap Add to confirm the GSN shortcut.",
+      shopShortcut
+        ? "Choose Create shortcut (Samsung may call this Add page to > Home screen)."
+        : "Tap Add page to, then choose Home screen.",
+      shopShortcut
+        ? "Confirm this shop shortcut; keep it alongside your main GSN icon."
+        : "Tap Add to confirm the GSN shortcut.",
     ];
   }
   if (environment.platform === "desktop") {
     return [
       "Look for the install icon in the address bar, or open the browser menu.",
-      "Choose Install GSN or Install app.",
-      "Confirm only if the browser shows GSN and this website address.",
+      shopShortcut
+        ? "Choose Create shortcut for this shop, not Install app."
+        : "Choose Install GSN or Install app.",
+      shopShortcut
+        ? "Confirm only if the browser shows this shop and this website address."
+        : "Confirm only if the browser shows GSN and this website address.",
+    ];
+  }
+  if (shopShortcut) {
+    return [
+      "Open the browser menu and choose Create shortcut.",
+      "Confirm the shop name and this exact shop address.",
+      "Keep this shop shortcut alongside your main GSN icon; both are valid.",
     ];
   }
   return [
@@ -467,7 +492,7 @@ export default function GsnInstallPrompt({
                     fontWeight: 760,
                   }}
                 >
-                  {stepsFor(guide, environment).map((step) => (
+                  {stepsFor(guide, environment, isShopShortcutSurface).map((step) => (
                     <li key={step}>{step}</li>
                   ))}
                 </ol>
@@ -501,8 +526,9 @@ export default function GsnInstallPrompt({
                 }}
               >
                 A browser shortcut appears on a home-screen page. It does not appear in All Apps.
-                Already have two GSN icons? Remove the older or wrong one. Removing a shortcut does
-                not remove your GSN account.
+                {isShopShortcutSurface
+                  ? " Keep this shop shortcut alongside your main GSN icon; both are valid and can open different saved destinations. Removing a shortcut does not remove your GSN account."
+                  : " Already have two GSN icons? Remove the older or wrong one. Removing a shortcut does not remove your GSN account."}
               </div>
               <SubtleButton
                 type="button"
