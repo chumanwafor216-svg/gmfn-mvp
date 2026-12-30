@@ -3,6 +3,7 @@
 from alembic import op
 import sqlalchemy as sa
 
+from app.alembic_execution import migration_preflight_enabled
 from app.alembic_guest_owner import grant_social_publication_runtime_access
 
 
