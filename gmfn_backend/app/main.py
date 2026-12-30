@@ -217,6 +217,7 @@ def _runtime_memory_sample_seconds() -> int:
 def _cors_settings() -> tuple[list[str], Optional[str]]:
     raw = str(os.getenv("GMFN_CORS_ORIGINS", "") or "").strip()
     public_frontend_origins = [
+        "https://app.globalsupportnetwork.org",
         "https://gmfn-frontend.onrender.com",
         "https://frontend.onrender.com",
     ]

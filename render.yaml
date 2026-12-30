@@ -136,6 +136,8 @@ services:
         generateValue: true
       - key: GMFN_CORS_ORIGINS
         sync: false
+      - key: PUBLIC_FRONTEND_URL
+        value: https://app.globalsupportnetwork.org
       - key: GMFN_WEBHOOK_SECRET
         sync: false
       - key: R2_ACCOUNT_ID
@@ -161,6 +163,10 @@ services:
     envVars:
       - key: VITE_API_BASE_URL
         sync: false
+      - key: VITE_PUBLIC_FRONTEND_URL
+        value: https://app.globalsupportnetwork.org
+      - key: PUBLIC_FRONTEND_URL
+        value: https://app.globalsupportnetwork.org
       - key: VITE_RECORDED_PRODUCT_INSPECTION_ENABLED
         value: "0"
 
