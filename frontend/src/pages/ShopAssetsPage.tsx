@@ -1702,8 +1702,8 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
     return {
       sourceKey: shopSharePosterUrl,
       caption: [
-        shopShareName,
-        "Open Shop: " + shopLink,
+        `My GSN Shop – ${shopShareName}`,
+        shopLink,
         target.url ? "Open this live Shop Update: " + target.url : "",
       ]
         .filter(Boolean)

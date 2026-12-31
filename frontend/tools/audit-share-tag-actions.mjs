@@ -225,8 +225,8 @@ function assertNotContains(file, pattern, message) {
   ],
   [
     "src/pages/ShopGalleryPage.tsx",
-    /const attributedShopSocialLink = useMemo[\s\S]*publicShopSocialPreviewUrl\(\{ gmfnId: ownerId \}\)[\s\S]*function renderShopShareButton\([\s\S]*debugId = "shop-gallery\.share-shop"[\s\S]*buttonLabel = "Share"[\s\S]*title: "Open Shop"[\s\S]*message: ""[\s\S]*socialMessage: ""[\s\S]*socialUrl: attributedShopSocialLink[\s\S]*url: attributedShopShareLink \|\| absoluteShopShareLink[\s\S]*buttonKind="secondary"[\s\S]*debugId=\{debugId\}[\s\S]*debugId="shop-gallery\.owner-contact\.choose"/,
-    "Public Shop Share must send only Open Shop plus the clean static-preview URL to social channels.",
+    /const attributedShopSocialLink = useMemo[\s\S]*publicShopSocialPreviewUrl\(\{ gmfnId: ownerId \}\)[\s\S]*const publicShopShareTitle = `My GSN Shop – \$\{shopNameText\}`[\s\S]*function renderShopShareButton\([\s\S]*debugId = "shop-gallery\.share-shop"[\s\S]*buttonLabel = "Share"[\s\S]*title: publicShopShareTitle[\s\S]*message: ""[\s\S]*socialMessage: ""[\s\S]*socialUrl: attributedShopSocialLink[\s\S]*url: attributedShopShareLink \|\| absoluteShopShareLink[\s\S]*buttonKind="secondary"[\s\S]*debugId=\{debugId\}[\s\S]*debugId="shop-gallery\.owner-contact\.choose"/,
+    "Public Shop Share must carry My GSN Shop and the clean static-preview URL to social channels.",
   ],
   [
     "src/lib/publicLinks.ts",
@@ -240,7 +240,7 @@ function assertNotContains(file, pattern, message) {
   ],
   [
     "src/pages/ShopGalleryPage.tsx",
-    /const publicShopShareCaption = \[[\s\S]*Open Shop: \$\{absoluteShopLink\}[\s\S]*statusLink: absoluteShopLink[\s\S]*mediaKind: "image"[\s\S]*label: "Share shop picture"[\s\S]*nativeFileShare=\{publicShopNativeFileShare\}/,
+    /const publicShopShareTitle = `My GSN Shop – \$\{shopNameText\}`[\s\S]*const publicShopShareCaption = \[[\s\S]*publicShopShareTitle[\s\S]*absoluteShopLink[\s\S]*statusLink: absoluteShopLink[\s\S]*mediaKind: "image"[\s\S]*label: "Share shop picture"[\s\S]*nativeFileShare=\{publicShopNativeFileShare\}/,
     "Ordinary Public Shop Share must carry one clean shop caption and the approved static storefront attachment.",
   ],
   [

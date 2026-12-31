@@ -330,13 +330,13 @@ def test_share_shop_preview_exposes_open_graph_card(client, monkeypatch):
 
     assert res.status_code == 200
     assert 'property="og:title"' in res.text
-    assert "Fresh rice bag | Ada Trust Shop | Open Shop" in res.text
+    assert "My GSN Shop – Ada Trust Shop | Fresh rice bag" in res.text
     assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/open?product_id=3&amp;block=1" in res.text
     assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/card.png?preview=open-shop-v4&amp;product_id=3&amp;block=1" in res.text
     assert 'property="og:image:type" content="image/png"' in res.text
-    assert "Tap Open Shop to view this item and current shop details." in res.text
+    assert "Open My GSN Shop – Ada Trust Shop to view this item and current shop details." in res.text
     assert '<meta http-equiv="refresh" content="0;url=' in res.text
-    assert ">Open Shop</a>" in res.text
+    assert ">Open My GSN Shop<" in res.text
     assert "Trusted GSN shop item. Tap to open product." not in res.text
     assert "Trusted GSN shop. Tap to open shop." not in res.text
     assert "https://pilot.gsn.example/shop/GMFN-U-SHARE?product_id=3&amp;gsn_share=share_product&amp;gsn_channel=facebook&amp;utm_source=gsn_shop_gallery#shop-block-1" in res.text
@@ -350,13 +350,13 @@ def test_share_shop_clean_open_preview_uses_single_action_and_default_attributio
     res = client.get("/share/shop/GMFN-U-SHARE/open?gsn_channel=whatsapp")
 
     assert res.status_code == 200
-    assert '<meta property="og:title" content="Ada Trust Shop | Open Shop" />' in res.text
-    assert '<meta property="og:description" content="Open Ada Trust Shop on GSN to see current products and services." />' in res.text
+    assert '<meta property="og:title" content="My GSN Shop – Ada Trust Shop" />' in res.text
+    assert '<meta property="og:description" content="Open My GSN Shop – Ada Trust Shop on GSN to see current products and services." />' in res.text
     assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/open" in res.text
     assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/card.png?preview=open-shop-v4" in res.text
     assert "https://pilot.gsn.example/shop/GMFN-U-SHARE?gsn_share=share_shop&amp;gsn_channel=whatsapp&amp;utm_source=gsn_shop_gallery" in res.text
     assert "gsn_shop_gallery#shop-diaries" not in res.text
-    assert "Ada Trust Shop | Open Shop" in res.text
+    assert "My GSN Shop – Ada Trust Shop" in res.text
 
 
 def test_share_shop_live_video_is_personalized_and_cached(
@@ -577,12 +577,12 @@ def test_public_shop_preview_uses_merchant_name_and_crawler_route(client, monkey
     response = client.get("/share/shop/GMFN-U-SHARE/open")
 
     assert response.status_code == 200
-    assert '<meta property="og:title" content="Ada Trust Shop | Open Shop" />' in response.text
+    assert '<meta property="og:title" content="My GSN Shop – Ada Trust Shop" />' in response.text
     assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/open" in response.text
     assert "https://api.gsn.example/share/shop/GMFN-U-SHARE/card.png?preview=open-shop-v4" in response.text
     assert '<meta property="og:image:alt" content="Ada Trust Shop shop preview" />' in response.text
     assert "Opening Ada Trust Shop on GSN..." in response.text
-    assert "Open Ada Trust Shop on GSN" in response.text
+    assert "Open My GSN Shop – Ada Trust Shop on GSN" in response.text
 
 
 def test_share_shop_card_svg_remains_as_fallback(client, monkeypatch):
@@ -595,8 +595,8 @@ def test_share_shop_card_svg_remains_as_fallback(client, monkeypatch):
     assert res.headers["content-type"].startswith("image/svg+xml")
     assert "GLOBAL SUPPORT NETWORK" in res.text
     assert "Ada Trust Shop" in res.text
-    assert "OPEN SHOP" in res.text
-    assert "TAP TO OPEN" in res.text
+    assert "VIEW MY GSN SHOP" in res.text
+    assert "TAP TO VIEW SHOP" in res.text
     assert "NGN 45000" in res.text
     assert "GMFN-U-SHARE" not in res.text
     assert "Trusted product" not in res.text

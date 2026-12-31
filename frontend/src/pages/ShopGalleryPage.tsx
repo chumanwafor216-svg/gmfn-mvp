@@ -6560,9 +6560,10 @@ export default function ShopGalleryPage() {
   const publicShopSharePosterUrl = publicShopShareStoryUrl(
     firstMeaningful(shopGmfnText, gmfnId)
   );
+  const publicShopShareTitle = `My GSN Shop – ${shopNameText}`;
   const publicShopShareCaption = [
-    shopNameText,
-    absoluteShopLink ? `Open Shop: ${absoluteShopLink}` : "",
+    publicShopShareTitle,
+    absoluteShopLink,
   ]
     .filter(Boolean)
     .join("\n");
@@ -8628,7 +8629,7 @@ export default function ShopGalleryPage() {
     return (
       <SocialTagShareButton
         target={{
-          title: "Open Shop",
+          title: publicShopShareTitle,
           message: "",
           socialMessage: "",
           socialUrl: attributedShopSocialLink,

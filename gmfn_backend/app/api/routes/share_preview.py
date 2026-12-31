@@ -886,11 +886,15 @@ def _preview_payload(
     if not shopfront_artwork_url and is_verified_blessed_satch:
         shopfront_artwork_url = BLESSED_SATCH_BILLBOARD_ARTWORK
 
-    title = f"{product_line} | {shop_name} | Open Shop" if product is not None else f"{shop_name} | Open Shop"
-    description = (
-        "Tap Open Shop to view this item and current shop details."
+    title = (
+        f"My GSN Shop – {shop_name} | {product_line}"
         if product is not None
-        else f"Open {shop_name} on GSN to see current products and services."
+        else f"My GSN Shop – {shop_name}"
+    )
+    description = (
+        f"Open My GSN Shop – {shop_name} to view this item and current shop details."
+        if product is not None
+        else f"Open My GSN Shop – {shop_name} on GSN to see current products and services."
     )
 
     return {
@@ -898,7 +902,7 @@ def _preview_payload(
         "owner_name": owner_name,
         "shop_name": shop_name,
         "product_line": product_line,
-        "trust_line": "Tap Open Shop to view items and contact details",
+        "trust_line": "My GSN Shop – current items and contact details",
         "title": title,
         "description": description,
         "price": _money_text(product),
@@ -1585,16 +1589,16 @@ def _draw_share_card_png(
 
 def _draw_public_shop_share_card_png(payload: dict[str, str]) -> bytes:
     card_payload = dict(payload)
-    card_payload["product_line"] = "Open this shop on GSN"
+    card_payload["product_line"] = "My GSN Shop"
     card_payload["trust_line"] = "Current shop, products and services"
     card_payload["suppress_owner_label"] = "1"
     return _draw_share_card_png(
         card_payload,
         target_url=card_payload.get("target_url", ""),
         block=None,
-        eyebrow="PUBLIC SHOP",
+        eyebrow="MY GSN SHOP",
         block_label_override="Current shop",
-        cta_label="OPEN SHOP",
+        cta_label="VIEW MY GSN SHOP",
         use_approved_shopfront=True,
     )
 
@@ -1604,7 +1608,7 @@ def _draw_public_shop_share_story_png(payload: dict[str, str]) -> bytes:
     draw = ImageDraw.Draw(image, "RGBA")
     draw.rounded_rectangle((52, 54, 300, 136), radius=40, fill="#F7FAFF")
     draw.text((112, 78), "GSN", font=_font(36, bold=True), fill="#B78321")
-    draw.text((72, 182), "PUBLIC SHOP", font=_font(28, bold=True), fill="#F2CF77")
+    draw.text((72, 182), "MY GSN SHOP", font=_font(28, bold=True), fill="#F2CF77")
 
     hero_box = (52, 254, STORY_WIDTH - 52, 1350)
     hero_size = (hero_box[2] - hero_box[0], hero_box[3] - hero_box[1])
@@ -1634,7 +1638,7 @@ def _draw_public_shop_share_story_png(payload: dict[str, str]) -> bytes:
         fill="#FFFFFF",
         gap=4,
     )
-    draw.text((80, min(after_name + 22, 1690)), "Open the current shop on GSN", font=_font(28, bold=True), fill="#F2CF77")
+    draw.text((80, min(after_name + 22, 1690)), "Open My GSN Shop on GSN", font=_font(28, bold=True), fill="#F2CF77")
     draw.text((80, 1776), "Products, services and shop updates", font=_font(24, bold=True), fill="#D8E7F5")
 
     out = BytesIO()
@@ -2393,7 +2397,7 @@ def public_shop_share_preview(
   <body>
     <main>
       <p>Opening {shop_name} on GSN...</p>
-      <p><a href="{target}">Open Shop</a></p>
+      <p><a href="{target}">Open My GSN Shop</a></p>
     </main>
   </body>
 </html>"""
@@ -2479,7 +2483,7 @@ def public_shop_share_card_png(
             card_payload,
             target_url=target_url,
             block=block,
-            cta_label="OPEN SHOP",
+            cta_label="VIEW MY GSN SHOP",
             use_approved_shopfront=True,
         )
     return Response(
@@ -2558,10 +2562,10 @@ def public_shop_share_card(
   {tspans(product_lines, x=94, y=382, size=34, color="#FFFFFF", weight=950)}
   {tspans(desc_lines, x=94, y=450, size=23, color="#D8E7F5", weight=750)}
   <rect x="94" y="504" width="330" height="68" rx="34" fill="url(#gold)"/>
-  <text x="132" y="548" fill="#07172C" font-size="26" font-weight="950" font-family="Arial, sans-serif">OPEN SHOP</text>
+  <text x="132" y="548" fill="#07172C" font-size="26" font-weight="950" font-family="Arial, sans-serif">VIEW MY GSN SHOP</text>
   <path d="M354 538 H386 M374 524 L390 538 L374 552" fill="none" stroke="#07172C" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
   <circle cx="954" cy="400" r="62" fill="url(#gold)"/>
-  <text x="860" y="510" fill="#FFFFFF" font-size="30" font-weight="950" font-family="Arial, sans-serif">TAP TO OPEN</text>
+  <text x="860" y="510" fill="#FFFFFF" font-size="30" font-weight="950" font-family="Arial, sans-serif">TAP TO VIEW SHOP</text>
   {f'<rect x="910" y="305" width="196" height="76" rx="38" fill="url(#gold)"/>' if price else ''}
   {f'<text x="934" y="356" fill="#07172C" font-size="24" font-weight="950" font-family="Arial, sans-serif">{escape(price)}</text>' if price else ''}
 </svg>"""

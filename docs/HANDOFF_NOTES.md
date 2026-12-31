@@ -12594,3 +12594,9 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   branch. The configured `origin` is a local repository mirror rather than a
   GitHub URL, so exact-SHA GitHub CI could not be queried or claimed. No
   production deployment or physical-device acceptance was performed.
+## 2026-12-31 - Merchant identity carried through Shop Share chooser and card (candidate-only)
+
+- Preserved the existing Share action, manual channel fallbacks, managed publishing controls, canonical shop URLs and shortcut guidance. No new button, link, app or publishing engine was added.
+- Updated the shared shop-aware chooser to show the GSN emblem and `My GSN Shop – [merchant]`, while generic non-shop shares retain their existing generic wording. Native shop-share captions now carry the same merchant-aware identity.
+- Updated the crawler-readable `/share/shop/{GSN ID}/open` metadata and fallback action to use `My GSN Shop – [merchant]`; existing product identity, query landing, preview card route and access behavior remain unchanged.
+- Focused share audit passed, frontend production build passed, and backend `test_share_preview.py` passed (`39 passed`) before this review commit. Deployment, payment, tariff and social activation remain pending.

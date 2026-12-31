@@ -8,6 +8,7 @@ import {
 import SocialPublicationControls, {
   type SocialPublicationSource,
 } from "./SocialPublicationControls";
+import GSNBrandMark from "./GSNBrandMark";
 import {
   buildFacebookShareUrl,
   buildLinkedInShareUrl,
@@ -192,6 +193,10 @@ export default function SocialTagShareButton({
     }),
     [target]
   );
+  const sharedShopName = String(managedPublishing?.shopName || "").trim();
+  const sharedShopTitle = sharedShopName
+    ? `My GSN Shop – ${sharedShopName}`
+    : "GSN Share";
   const canShare = Boolean(cleanTarget.url) && !disabled;
   const nativeFileIsImage = nativeFileShare?.mediaKind === "image";
   const nativeFileLabel = nativeFileIsImage ? "shop picture" : "live shop video";
@@ -434,7 +439,7 @@ export default function SocialTagShareButton({
       report(
         "success",
         statusLinkCopied
-          ? `${nativeFileLabelCapitalized} sharing opened and returned. The Open Shop link was copied for WhatsApp Status. GSN cannot confirm submission or publication.`
+          ? `${nativeFileLabelCapitalized} sharing opened and returned. The My GSN Shop link was copied for WhatsApp Status. GSN cannot confirm submission or publication.`
           : `${nativeFileLabelCapitalized} sharing opened and returned. GSN cannot confirm submission or publication.`,
         "native"
       );
@@ -474,13 +479,15 @@ export default function SocialTagShareButton({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Choose share channel"
+        aria-label={sharedShopName ? `Share ${sharedShopTitle}` : "Choose share channel"}
           style={overlayStyle}
           onClick={() => setOpen(false)}
         >
           <div style={modalStyle} onClick={(event) => event.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-              <div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                <GSNBrandMark width={30} height={38} />
+                <div style={{ minWidth: 0 }}>
                 <div
                   style={{
                     color: "#64748B",
@@ -490,10 +497,11 @@ export default function SocialTagShareButton({
                     textTransform: "uppercase",
                   }}
                 >
-                  Share
+                  {sharedShopName ? sharedShopTitle : "Share"}
                 </div>
                 <div style={{ marginTop: 3, fontSize: 20, fontWeight: 1000 }}>
-                  Choose channel
+                  {sharedShopName ? `Share ${sharedShopName}` : "Choose channel"}
+                </div>
                 </div>
               </div>
               <SubtleButton
@@ -634,7 +642,7 @@ export default function SocialTagShareButton({
                 <div style={{ ...noteStyle, marginTop: 7 }}>
                   {nativeFileState.status === "ready"
                     ? nativeFileShare.statusLink
-                      ? "For WhatsApp Status: share the picture, then paste the copied Open Shop link into the status text. The picture itself is not clickable."
+                      ? "For WhatsApp Status: share the picture, then paste the copied My GSN Shop link into the status text. The picture itself is not clickable."
                       : `Tap, choose WhatsApp, then choose who receives the ${nativeFileLabel}.`
                     : nativeFileState.status === "unsupported"
                       ? `This browser cannot attach the ${nativeFileLabel}. Use the WhatsApp link below.`
