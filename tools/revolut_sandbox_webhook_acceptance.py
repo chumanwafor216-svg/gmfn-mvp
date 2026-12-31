@@ -69,6 +69,7 @@ class _WebhookState:
         self.api_key = api_key
         self.signing_secret = signing_secret
         self.results: queue.Queue[dict[str, Any]] = queue.Queue()
+        self.callback_posts: queue.Queue[dict[str, Any]] = queue.Queue()
 
 
 def _utc_now() -> str:
@@ -90,17 +91,63 @@ class _WebhookHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _callback_id(self) -> Optional[str]:
+        value = str(self.headers.get("X-GSN-Acceptance-Callback-ID") or "").strip()
+        return value[:128] or None
+
+    def _record_callback(
+        self,
+        *,
+        callback_arrived_at: str,
+        callback_id: Optional[str],
+        http_status: int,
+        outcome: str,
+        error_type: Optional[str] = None,
+        transaction_id: Optional[str] = None,
+        processor_status: Optional[str] = None,
+        processor_reason: Optional[str] = None,
+    ) -> None:
+        observation = {
+            "callback_arrived_at": callback_arrived_at,
+            "callback_id": callback_id,
+            "path": self.path,
+            "http_status": int(http_status),
+            "outcome": outcome,
+        }
+        for key, value in (
+            ("error_type", error_type),
+            ("transaction_id", transaction_id),
+            ("processor_status", processor_status),
+            ("processor_reason", processor_reason),
+        ):
+            if value is not None:
+                observation[key] = value
+        self.server.state.callback_posts.put(observation)
+
     def do_GET(self) -> None:
         self._reply(404, {"detail": "not found"})
 
     def do_POST(self) -> None:
         callback_arrived_at = _utc_now()
+        callback_id = self._callback_id()
         if self.path != WEBHOOK_PATH:
+            self._record_callback(
+                callback_arrived_at=callback_arrived_at,
+                callback_id=callback_id,
+                http_status=404,
+                outcome="route_not_found",
+            )
             self._reply(404, {"detail": "not found"})
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
+            self._record_callback(
+                callback_arrived_at=callback_arrived_at,
+                callback_id=callback_id,
+                http_status=400,
+                outcome="invalid_content_length",
+            )
             self._reply(400, {"detail": "invalid content length"})
             return
         raw_body = self.rfile.read(max(0, length))
@@ -117,6 +164,12 @@ class _WebhookHandler(BaseHTTPRequestHandler):
             request_timestamp=request_timestamp,
             signing_secret=self.server.state.signing_secret,
         ):
+            self._record_callback(
+                callback_arrived_at=callback_arrived_at,
+                callback_id=callback_id,
+                http_status=401,
+                outcome="invalid_signature",
+            )
             self._reply(401, {"detail": "invalid signature"})
             return
         try:
@@ -163,10 +216,29 @@ class _WebhookHandler(BaseHTTPRequestHandler):
                 result["processing_started_at"] = processing_started_at
                 result["processing_completed_at"] = _utc_now()
                 result["ledger_commit_observed_at"] = _utc_now()
+                result["callback_id"] = callback_id
             self.server.state.results.put(result)
-            self._reply(200, {"ok": True, "status": result.get("status")})
+            self._record_callback(
+                callback_arrived_at=callback_arrived_at,
+                callback_id=callback_id,
+                http_status=200,
+                outcome="processed",
+                transaction_id=result.get("transaction_id"),
+                processor_status=result.get("status"),
+                processor_reason=result.get("reason"),
+            )
+            self._reply(200, {"ok": True, "status": result.get("status"), "callback_id": callback_id})
         except (ValueError, RevolutSandboxError) as exc:
-            self._reply(400 if isinstance(exc, ValueError) else 503, {"detail": str(exc)})
+            status = 400 if isinstance(exc, ValueError) else 503
+            outcome = "invalid_payload" if status == 400 else "provider_read_error"
+            self._record_callback(
+                callback_arrived_at=callback_arrived_at,
+                callback_id=callback_id,
+                http_status=status,
+                outcome=outcome,
+                error_type=type(exc).__name__,
+            )
+            self._reply(status, {"detail": str(exc), "callback_id": callback_id})
 
 
 class _WebhookServer(HTTPServer):
@@ -242,21 +314,63 @@ def _request_status(url: str, *, method: str = "GET") -> int:
         return int(exc.code)
 
 
-def _post_signed(url: str, payload: Mapping[str, Any], secret: str) -> tuple[int, dict[str, Any]]:
+def _post_signed(
+    url: str,
+    payload: Mapping[str, Any],
+    secret: str,
+    *,
+    callback_id: Optional[str] = None,
+    signature_override: Optional[str] = None,
+) -> tuple[int, dict[str, Any]]:
     raw_body = _safe_json(payload).encode("utf-8")
     timestamp = str(int(time.time() * 1000))
+    headers = {
+        "Content-Type": "application/json",
+        "Revolut-Request-Timestamp": timestamp,
+        "Revolut-Signature": signature_override or _signature(raw_body, timestamp, secret),
+    }
+    if callback_id:
+        headers["X-GSN-Acceptance-Callback-ID"] = callback_id
     request = urllib.request.Request(
         url,
         data=raw_body,
-        headers={
-            "Content-Type": "application/json",
-            "Revolut-Request-Timestamp": timestamp,
-            "Revolut-Signature": _signature(raw_body, timestamp, secret),
-        },
+        headers=headers,
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=15) as response:
-        return int(response.status), json.loads(response.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return int(response.status), json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raw_response = exc.read().decode("utf-8", errors="replace")
+        try:
+            response = json.loads(raw_response)
+        except ValueError:
+            response = {"detail": raw_response}
+        return int(exc.code), response if isinstance(response, dict) else {"detail": raw_response}
+
+
+def _take_matching(
+    items: queue.Queue[dict[str, Any]],
+    predicate: Any,
+    *,
+    timeout: float,
+    description: str,
+) -> dict[str, Any]:
+    deadline = time.monotonic() + max(0.1, timeout)
+    skipped: list[dict[str, Any]] = []
+    try:
+        while time.monotonic() < deadline:
+            try:
+                item = items.get(timeout=min(1.0, max(0.05, deadline - time.monotonic())))
+            except queue.Empty:
+                continue
+            if predicate(item):
+                return item
+            skipped.append(item)
+        raise SystemExit(f"Timed out waiting for correlated {description}")
+    finally:
+        for item in skipped:
+            items.put(item)
 
 
 def _safe_failed_event(event: Mapping[str, Any]) -> dict[str, Any]:
@@ -293,7 +407,7 @@ def main() -> int:
     sys.path.insert(0, repository_root)
     sys.path.insert(0, backend_root)
     os.environ["DATABASE_URL"] = args.database_url
-    from app.db.bank_models import ExpectedPayment
+    from app.db.bank_models import BankEvent, ExpectedPayment
     from app.db.database import SessionLocal
     from app.db.pipeline_credit_models import PipelineCreditAccount
     from app.services.pipeline_credit_service import pipeline_credit_balance
@@ -384,19 +498,49 @@ def main() -> int:
 
         callback_get_status = _request_status(callback_url)
         unrelated_route_status = _request_status(f"{tunnel_url}/not-the-gsn-webhook")
+        probe_callback_id = f"probe-{os.urandom(8).hex()}"
         probe_status, probe_response = _post_signed(
             callback_url,
             {"event": "GSNAcceptanceProbe", "data": {}},
             signing_secret,
+            callback_id=probe_callback_id,
         )
-        try:
-            probe_result = server.state.results.get(timeout=15)
-        except queue.Empty as exc:
-            raise SystemExit("The signed HTTPS callback probe did not reach the isolated listener") from exc
+        probe_result = _take_matching(
+            server.state.results,
+            lambda item: item.get("callback_id") == probe_callback_id,
+            timeout=15,
+            description="signed HTTPS callback probe",
+        )
+        probe_observation = _take_matching(
+            server.state.callback_posts,
+            lambda item: item.get("callback_id") == probe_callback_id,
+            timeout=15,
+            description="signed HTTPS callback diagnostic",
+        )
         if callback_get_status != 404 or unrelated_route_status != 404:
             raise SystemExit("The temporary tunnel exposed a route other than the narrow webhook listener")
-        if probe_status != 200 or probe_result.get("reason") != "unsupported_event":
+        if (
+            probe_status != 200
+            or probe_result.get("reason") != "unsupported_event"
+            or probe_observation.get("http_status") != 200
+        ):
             raise SystemExit("The signed HTTPS callback probe did not return the expected ignored result")
+        invalid_callback_id = f"invalid-signature-{os.urandom(8).hex()}"
+        invalid_status, invalid_response = _post_signed(
+            callback_url,
+            {"event": "GSNAcceptanceProbe", "data": {}},
+            signing_secret,
+            callback_id=invalid_callback_id,
+            signature_override="v1=invalid",
+        )
+        invalid_observation = _take_matching(
+            server.state.callback_posts,
+            lambda item: item.get("callback_id") == invalid_callback_id,
+            timeout=15,
+            description="invalid-signature callback diagnostic",
+        )
+        if invalid_status != 401 or invalid_observation.get("http_status") != 401:
+            raise SystemExit("The invalid-signature callback was not recorded with HTTP 401")
         print(
             _safe_json(
                 {
@@ -404,6 +548,12 @@ def main() -> int:
                         "post_status": probe_status,
                         "processor_result": probe_result,
                         "response": probe_response,
+                        "diagnostic": probe_observation,
+                    },
+                    "invalid_signature_probe": {
+                        "post_status": invalid_status,
+                        "response": invalid_response,
+                        "diagnostic": invalid_observation,
                     },
                     "callback_get_status": callback_get_status,
                     "unrelated_route_status": unrelated_route_status,
@@ -489,13 +639,36 @@ def main() -> int:
             )
         print(_safe_json({"webhook_delivery": first_result}))
 
+        duplicate_callback_id = f"duplicate-{os.urandom(8).hex()}"
         duplicate_status, duplicate_response = _post_signed(
             callback_url,
             {"event": "TransactionStateChanged", "data": {"id": transaction_id}},
             signing_secret,
+            callback_id=duplicate_callback_id,
         )
-        duplicate_result = server.state.results.get(timeout=15)
-        print(_safe_json({"duplicate_delivery_status": duplicate_status, "duplicate_delivery": duplicate_response, "duplicate_processing": duplicate_result}))
+        duplicate_result = _take_matching(
+            server.state.results,
+            lambda item: item.get("callback_id") == duplicate_callback_id
+            and item.get("transaction_id") == transaction_id,
+            timeout=15,
+            description="duplicate callback result",
+        )
+        duplicate_observation = _take_matching(
+            server.state.callback_posts,
+            lambda item: item.get("callback_id") == duplicate_callback_id,
+            timeout=15,
+            description="duplicate callback diagnostic",
+        )
+        print(
+            _safe_json(
+                {
+                    "duplicate_delivery_status": duplicate_status,
+                    "duplicate_delivery": duplicate_response,
+                    "duplicate_processing": duplicate_result,
+                    "duplicate_diagnostic": duplicate_observation,
+                }
+            )
+        )
         if duplicate_result.get("reason") != "duplicate_provider_transaction":
             raise SystemExit("Duplicate webhook did not fail closed")
 
@@ -515,6 +688,58 @@ def main() -> int:
                 .filter(PipelineCreditLedgerEntry.reference_id == str(order.id))
                 .all()
             )
+            expected_row = db.get(ExpectedPayment, expected_id)
+            bank_event = db.get(BankEvent, int(expected_row.bank_event_id)) if expected_row and expected_row.bank_event_id else None
+            if expected_row is None or bank_event is None:
+                raise SystemExit("The expected payment is not linked to its canonical bank event")
+            event_meta = json.loads(bank_event.meta_json or "{}")
+            destination = event_meta.get("destination") if isinstance(event_meta, dict) else {}
+            if not isinstance(destination, Mapping):
+                destination = {}
+            exact_bank_event = {
+                "id": int(bank_event.id),
+                "source_type": bank_event.source_type,
+                "bank_txn_id": bank_event.bank_txn_id,
+                "expected_payment_id": bank_event.expected_payment_id,
+                "account_id": destination.get("account_number"),
+                "amount": f"{Decimal(str(bank_event.amount)):.2f}",
+                "currency": bank_event.currency,
+                "reference": bank_event.reference_normalized,
+                "status": bank_event.status,
+                "canonical": bool(bank_event.canonical),
+            }
+            exact_ledger_entry = {
+                "id": int(allocation_entries[0].id) if allocation_entries else None,
+                "workflow_key": allocation_entries[0].workflow_key if allocation_entries else None,
+                "credit_amount": (
+                    f"{Decimal(str(allocation_entries[0].credit_amount)):.2f}"
+                    if allocation_entries
+                    else None
+                ),
+            }
+            if (
+                expected_row.status != "confirmed"
+                or Decimal(str(expected_row.paid_amount)) != Decimal("1.00")
+                or Decimal(str(expected_row.remaining_amount)) != Decimal("0.00")
+                or order.bank_event_id != bank_event.id
+                or bank_event.source_type != "webhook_api"
+                or bank_event.bank_txn_id != transaction_id
+                or bank_event.expected_payment_id != expected_id
+                or destination.get("account_number") != account.account_id
+                or Decimal(str(bank_event.amount)) != Decimal("1.00")
+                or bank_event.currency != "GBP"
+                or bank_event.reference_normalized != expected_row.reference_normalized
+                or bank_event.status != "confirmed"
+                or not bank_event.canonical
+            ):
+                raise SystemExit(f"Exact bank event binding failed: {exact_bank_event}")
+            if (
+                len(allocation_entries) != 1
+                or allocation_entries[0].id != order.allocation_ledger_entry_id
+                or allocation_entries[0].workflow_key != "pipeline_credit.acquisition.bank_confirmed"
+                or Decimal(str(allocation_entries[0].credit_amount)) != Decimal("50.00")
+            ):
+                raise SystemExit("The bank event is not linked to exactly one allocation ledger entry")
             print(
                 _safe_json(
                     {
@@ -522,6 +747,8 @@ def main() -> int:
                         "credited_pc": str(balance),
                         "allocation_status": order.status,
                         "allocation_ledger_entries": len(allocation_entries),
+                        "bank_event": exact_bank_event,
+                        "linked_ledger_entry": exact_ledger_entry,
                         "ledger_entry_created_at": (
                             allocation_entries[0].created_at.isoformat()
                             if allocation_entries

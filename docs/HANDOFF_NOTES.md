@@ -12784,3 +12784,24 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   never creates a second top-up.
 - This is runner preparation only. No fresh provider payment, genuine callback,
   live webhook or production change is claimed in this slice.
+
+## 2026-12-31 - Revolut webhook runner diagnostic correlation correction (review only)
+
+- The runnable command must omit the unsupported `--execute` flag; `--prepare`
+  already prepares the disposable database and continues into the controlled
+  acceptance flow.
+- Every callback `POST`, including wrong-route `404`, malformed request `400`,
+  invalid-signature `401`, provider-read `503` and successful processing `200`,
+  now records a sanitized arrival timestamp, callback ID, route, HTTP status and
+  outcome in the diagnostic queue. No secret, raw signature or credential is
+  recorded.
+- Synthetic probe and duplicate callbacks carry unique local correlation IDs.
+  Duplicate processing now consumes only the result and diagnostic observation
+  for its own callback ID and transaction ID; it cannot consume a later queued
+  provider event.
+- Final evidence now binds the exact canonical `webhook_api` bank event to the
+  expected payment, receiving Sandbox account, transaction ID, GBP £1 amount,
+  normalized GSN reference, confirmed status and the single linked allocation
+  ledger entry.
+- No new payment, top-up, provider registration, production change or webhook
+  delivery claim was made while applying this correction.
