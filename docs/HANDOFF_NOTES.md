@@ -12594,3 +12594,85 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   branch. The configured `origin` is a local repository mirror rather than a
   GitHub URL, so exact-SHA GitHub CI could not be queried or claimed. No
   production deployment or physical-device acceptance was performed.
+
+## 2026-12-31 - Revolut Business Sandbox Pipeline Credit bridge (review only)
+
+- Added `gmfn_backend/app/services/revolut_sandbox_service.py`, a sandbox-only
+  adapter that reads active GBP accounts, performs `/sandbox/topup`, independently
+  retrieves `/transactions/{id}`, and strictly verifies completed state, exact
+  designated account, GBP currency, £1 amount and the canonical GSN reference.
+- The verified receipt is handed to the existing `webhook_api` bank-event and
+  reconciliation engine. Existing expected-payment settlement binding and
+  Pipeline Credit allocation idempotency remain authoritative; duplicate provider
+  transaction IDs cannot allocate a second 50 PC award.
+- Added the local-only runner
+  `tools/revolut_sandbox_pipeline_credit_acceptance.py`. It rejects
+  production-looking databases and non-Sandbox hosts, requires local opt-in
+  flags, and prompts for the API key with hidden input. No secret is stored in
+  source, logs or deployment configuration.
+- Focused tests pass: `tests/test_revolut_sandbox_pipeline_credit.py` (3 passed).
+  They cover account/host guards, exact read-back, £1 -> 50 PC once-only award,
+  UK `gb-pilot` service spend, duplicate receipt, pending, wrong account,
+  wrong currency and wrong reference rejection. Python compile and repository
+  preflight pass.
+- No Revolut credentials were available in the process environment, so no claim
+  is made that the real Sandbox `/accounts` or `/sandbox/topup` call has run.
+  Actual provider acceptance remains the explicit next step using the local
+  hidden-input runner against an isolated database. No production changes,
+  activation, deployment, live funds or live credentials were used.
+
+### Local runner preparation update
+
+- Prepared the fresh disposable SQLite database at
+  `tmp/gsn-revolut-sandbox-acceptance-20261231.db` from the repository
+  migration head `20261230_social_community_publishing_hardening` and seeded
+  only the synthetic user, community, UK `gb-pilot` £1/50-PC pack, pricing
+  policy and a 5-PC existing service configuration.
+- The runner now supports `--prepare`, refuses to overwrite an existing local
+  database, lists active Sandbox GBP accounts by returned provider name, and
+  accepts only a numbered selection after the hidden API-key prompt. The key
+  remains process-local and is never printed or persisted.
+- The exact provider execution is intentionally not claimed until the owner
+  enters the new key locally and selects an account. No provider call, credit
+  award, service spend, production flag or deployment occurred in this step.
+- Added an optional `--clipboard-key` mode. It waits for the owner to copy the
+  key, reads it through hidden local PowerShell output, accepts only the
+  documented `sk_rev_test_` Sandbox secret prefix, and clears the clipboard in
+  a `finally` block. The key is not printed, logged, written to disk or passed
+  as a command-line argument.
+- The first physical run read the key but stopped because the PowerShell
+  `Set-Clipboard -Value ''` cleanup was not reliable. Replaced cleanup with
+  the native STA `System.Windows.Forms.Clipboard.Clear()` API with bounded
+  retries. The runner remains fail-closed and makes no provider request when
+  cleanup cannot be confirmed.
+- The next physical run created isolated order `1` with reference
+  `GSNGB79CE22637A22` for £1/50 UK PC, and selected Revolut Sandbox account
+  `a9110d6c-029a-e2db-0040-009e5d942a86`. The provider top-up request returned,
+  but transaction read-back via `GET /transactions/{id}` returned HTTP 401.
+  The disposable database remains safe: the order and expected payment are
+  `pending_payment`/`expected`, with no bank event, ledger entry or PC award.
+  The provider documentation indicates transaction read-back requires
+  transaction-analysis read permission; do not rerun the top-up. Use the
+  runner's recovery-only `--recover-existing-reference GSNGB79CE22637A22` mode
+  after granting that permission. It lists existing top-ups, requires one
+  exact account/amount/currency/reference match, and then reuses canonical
+  reconciliation; it never calls `/sandbox/topup`.
+- Recovery diagnostics now search all recent transactions for the selected
+  account rather than assuming the provider's `type=topup` filter, print only
+  safe transaction shapes, and identify a pending/failed exact receipt before
+  the completed-state settlement gate. This distinguishes a provider receipt
+  that has not appeared from one that appeared but is not yet payable.
+- The diagnostic read found the exact completed receipt for
+  `GSNGB79CE22637A22`, but its API shape used numeric `legs[].amount` with
+  sibling `legs[].currency`. The parser now accepts that documented shape;
+  the receipt remains uncredited until the recovery command is rerun through
+  the normal reconciliation gate.
+- Recovery acceptance passed against the real Revolut Business Sandbox:
+  transaction `05828784-cf07-e302-0040-002a7e5159f9` was independently read
+  back as completed, exact Main GBP account, £1.00 and reference
+  `GSNGB79CE22637A22`. Canonical reconciliation created one confirmed bank
+  event and allocated 50 UK PC exactly once. Existing service
+  `merchant_verification.period` then completed one 5-PC spend; the isolated
+  account ledger contains only the +50 allocation and -5 debit, leaving 45 PC.
+  Provider funds are simulated Sandbox funds, not revenue. No production
+  flags, credentials, database or deployment were changed.
