@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Dict, Optional
@@ -39,6 +40,15 @@ from app.services.reconciliation_service import (
     create_bank_event,
     reconcile_batch,
     reconcile_one_event,
+)
+from app.services.revolut_sandbox_service import (
+    RevolutSandboxClient,
+    RevolutSandboxError,
+    verify_revolut_webhook_signature,
+)
+from app.services.revolut_sandbox_webhook_service import (
+    process_revolut_sandbox_webhook_event,
+    sandbox_webhook_enabled,
 )
 from app.services.stripe_member_credit_service import (
     construct_verified_stripe_event,
@@ -484,6 +494,46 @@ async def provider_bank_webhook(
         confirm_non_canonical=True,
         canonical_only_match=False,
     )
+
+
+@router.post("/webhook/revolut/sandbox")
+async def revolut_sandbox_webhook(
+    request: Request,
+    payload: Dict[str, Any] = Body(...),
+    revolut_signature: Optional[str] = Header(default=None, alias="Revolut-Signature"),
+    revolut_request_timestamp: Optional[str] = Header(
+        default=None,
+        alias="Revolut-Request-Timestamp",
+    ),
+    db: Session = Depends(get_db),
+):
+    """Sandbox-only Revolut transaction callback using provider read-back."""
+    if not sandbox_webhook_enabled():
+        raise HTTPException(status_code=404, detail="Revolut Sandbox webhook is disabled")
+    signing_secret = str(os.getenv("GSN_REVOLUT_SANDBOX_WEBHOOK_SIGNING_SECRET", "") or "").strip()
+    if not signing_secret:
+        raise HTTPException(status_code=503, detail="Revolut Sandbox webhook signing secret is not configured")
+    raw_body = await request.body()
+    if not verify_revolut_webhook_signature(
+        raw_body=raw_body,
+        provided_signature=revolut_signature,
+        request_timestamp=revolut_request_timestamp,
+        signing_secret=signing_secret,
+    ):
+        raise HTTPException(status_code=401, detail="Invalid Revolut webhook signature")
+    api_key = str(os.getenv("GSN_REVOLUT_SANDBOX_API_KEY", "") or "").strip()
+    if not api_key:
+        raise HTTPException(status_code=503, detail="Revolut Sandbox API key is not configured")
+    try:
+        result = process_revolut_sandbox_webhook_event(
+            db,
+            payload=payload,
+            client=RevolutSandboxClient(api_key),
+        )
+    except RevolutSandboxError as exc:
+        db.rollback()
+        raise HTTPException(status_code=503, detail="Revolut Sandbox transaction read-back unavailable") from exc
+    return {"ok": True, **result}
 
 
 @router.get("/webhook/status")

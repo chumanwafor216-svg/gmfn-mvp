@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import hmac
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -23,9 +26,11 @@ from app.services.settlement_config_service import settlement_destination_finger
 
 
 SANDBOX_BASE_URL = "https://sandbox-b2b.revolut.com/api/1.0"
+SANDBOX_WEBHOOK_BASE_URL = "https://sandbox-b2b.revolut.com/api/2.0"
 SANDBOX_SOURCE_TYPE = "webhook_api"
 SANDBOX_PROVIDER_NAME = "revolut_business_sandbox"
 SANDBOX_ACCOUNT_SORT_CODE = "REVOLUT-SANDBOX"
+SANDBOX_WEBHOOK_EVENTS = ("TransactionCreated", "TransactionStateChanged")
 MONEY_QUANT = Decimal("0.01")
 
 
@@ -150,6 +155,41 @@ def _transaction_id(value: Mapping[str, Any]) -> str:
     return _text(value.get("id") or value.get("transaction_id"))
 
 
+def verify_revolut_webhook_signature(
+    *,
+    raw_body: bytes,
+    provided_signature: Optional[str],
+    request_timestamp: Optional[str],
+    signing_secret: str,
+    now_ms: Optional[int] = None,
+    tolerance_ms: int = 300_000,
+) -> bool:
+    """Verify Revolut Business webhook HMAC without parsing or rewriting the body."""
+    secret = _text(signing_secret)
+    timestamp = _text(request_timestamp)
+    signature_header = _text(provided_signature)
+    if not secret or not timestamp or not signature_header:
+        return False
+    try:
+        timestamp_ms = int(timestamp)
+    except ValueError:
+        return False
+    current_ms = int(now_ms if now_ms is not None else time.time() * 1000)
+    if abs(current_ms - timestamp_ms) > max(1, int(tolerance_ms)):
+        return False
+    payload_to_sign = b"v1." + timestamp.encode("utf-8") + b"." + raw_body
+    expected = hmac.new(
+        secret.encode("utf-8"),
+        payload_to_sign,
+        hashlib.sha256,
+    ).hexdigest()
+    for candidate in signature_header.split(","):
+        candidate = candidate.strip()
+        if candidate.startswith("v1=") and hmac.compare_digest(candidate[3:], expected):
+            return True
+    return False
+
+
 class RevolutSandboxClient:
     """Small, non-production Business API client for Revolut Sandbox only."""
 
@@ -161,10 +201,19 @@ class RevolutSandboxClient:
             raise RevolutSandboxError("Only the Revolut Business Sandbox host is permitted")
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
+        self.webhook_base_url = SANDBOX_WEBHOOK_BASE_URL
         self.timeout = int(timeout)
 
-    def _request(self, method: str, path: str, *, payload: Optional[Mapping[str, Any]] = None, query: Optional[Mapping[str, Any]] = None) -> Any:
-        url = f"{self.base_url}/{path.lstrip('/')}"
+    def _request_at_base(
+        self,
+        base_url: str,
+        method: str,
+        path: str,
+        *,
+        payload: Optional[Mapping[str, Any]] = None,
+        query: Optional[Mapping[str, Any]] = None,
+    ) -> Any:
+        url = f"{base_url.rstrip('/')}/{path.lstrip('/')}"
         if query:
             url = f"{url}?{urllib.parse.urlencode({key: value for key, value in query.items() if value is not None})}"
         body = None
@@ -175,7 +224,10 @@ class RevolutSandboxClient:
         request = urllib.request.Request(url, data=body, headers=headers, method=method.upper())
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                raw = response.read().decode("utf-8")
+                raw_bytes = response.read()
+                if not raw_bytes:
+                    return {}
+                raw = raw_bytes.decode("utf-8")
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:500]
             raise RevolutSandboxError(f"Revolut Sandbox HTTP {exc.code}: {detail}") from exc
@@ -185,6 +237,38 @@ class RevolutSandboxClient:
             return json.loads(raw) if raw else {}
         except json.JSONDecodeError as exc:
             raise RevolutSandboxError("Revolut Sandbox returned non-JSON data") from exc
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        payload: Optional[Mapping[str, Any]] = None,
+        query: Optional[Mapping[str, Any]] = None,
+    ) -> Any:
+        return self._request_at_base(
+            self.base_url,
+            method,
+            path,
+            payload=payload,
+            query=query,
+        )
+
+    def _webhook_request(
+        self,
+        method: str,
+        path: str,
+        *,
+        payload: Optional[Mapping[str, Any]] = None,
+        query: Optional[Mapping[str, Any]] = None,
+    ) -> Any:
+        return self._request_at_base(
+            self.webhook_base_url,
+            method,
+            path,
+            payload=payload,
+            query=query,
+        )
 
     def list_accounts(self) -> list[RevolutSandboxAccount]:
         payload = self._request("GET", "/accounts")
@@ -233,7 +317,7 @@ class RevolutSandboxClient:
         )
 
     def retrieve_transaction(self, transaction_id: str) -> Mapping[str, Any]:
-        transaction = self._request("GET", f"/transactions/{urllib.parse.quote(_text(transaction_id), safe='')}")
+        transaction = self._request("GET", f"/transaction/{urllib.parse.quote(_text(transaction_id), safe='')}")
         if not isinstance(transaction, Mapping):
             raise RevolutSandboxError("Revolut Sandbox transaction response was malformed")
         return transaction
@@ -266,6 +350,53 @@ class RevolutSandboxClient:
         if not transaction_id:
             raise RevolutSandboxError("Sandbox top-up did not return a transaction ID")
         return self.retrieve_transaction(transaction_id)
+
+    def list_webhooks(self) -> list[Mapping[str, Any]]:
+        return _items(self._webhook_request("GET", "/webhooks"), "webhooks", "data")
+
+    def create_transaction_webhook(self, *, webhook_url: str) -> Mapping[str, Any]:
+        parsed = urllib.parse.urlparse(_text(webhook_url))
+        if parsed.scheme != "https" or not parsed.netloc:
+            raise RevolutSandboxError("The Sandbox webhook URL must be HTTPS")
+        return self._webhook_request(
+            "POST",
+            "/webhooks",
+            payload={"url": _text(webhook_url), "events": list(SANDBOX_WEBHOOK_EVENTS)},
+        )
+
+    def delete_webhook(self, webhook_id: str) -> None:
+        identifier = _text(webhook_id)
+        if not identifier:
+            raise RevolutSandboxError("A webhook ID is required for deletion")
+        self._webhook_request(
+            "DELETE",
+            f"/webhooks/{urllib.parse.quote(identifier, safe='')}",
+        )
+
+    def list_failed_webhook_events(self, webhook_id: str, *, limit: int = 100) -> list[Mapping[str, Any]]:
+        identifier = _text(webhook_id)
+        if not identifier:
+            raise RevolutSandboxError("A webhook ID is required for failed-event diagnostics")
+        return _items(
+            self._webhook_request(
+                "GET",
+                f"/webhooks/{urllib.parse.quote(identifier, safe='')}/failed-events",
+                query={"limit": max(1, min(int(limit), 100)),},
+            ),
+            "events",
+            "failed_events",
+            "data",
+        )
+
+    def ensure_transaction_webhook(self, *, webhook_url: str) -> Mapping[str, Any]:
+        requested_url = _text(webhook_url)
+        for webhook in self.list_webhooks():
+            if (
+                _text(webhook.get("url")) == requested_url
+                and set(webhook.get("events") or []) == set(SANDBOX_WEBHOOK_EVENTS)
+            ):
+                return {"created": False, "webhook": webhook}
+        return {"created": True, "webhook": self.create_transaction_webhook(webhook_url=requested_url)}
 
 
 def _sandbox_settlement_snapshot(account_id: str) -> dict[str, Any]:

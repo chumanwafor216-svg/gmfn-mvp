@@ -41,6 +41,15 @@ def _parser() -> argparse.ArgumentParser:
         "--recover-existing-reference",
         help="recover one already-created provider receipt by its exact GSN reference; never creates a top-up",
     )
+    parser.add_argument(
+        "--register-webhook",
+        action="store_true",
+        help="register or reuse the Sandbox TransactionCreated/TransactionStateChanged webhook",
+    )
+    parser.add_argument(
+        "--webhook-url",
+        help="public HTTPS URL for --register-webhook; never use a localhost URL",
+    )
     parser.add_argument("--execute", action="store_true", help="perform the sandbox top-up and apply it locally")
     return parser
 
@@ -281,11 +290,11 @@ def main() -> int:
     from app.services.pipeline_credit_service import pipeline_credit_balance
     from app.services.revolut_sandbox_service import (
         RevolutSandboxClient,
-        apply_verified_revolut_sandbox_topup,
         create_revolut_sandbox_acquisition_instruction,
         find_matching_revolut_sandbox_transaction,
         verify_transaction_shape,
     )
+    from app.services.revolut_sandbox_webhook_service import process_revolut_sandbox_webhook_event
 
     if args.clipboard_key:
         api_key = _clipboard_api_key()
@@ -294,6 +303,26 @@ def main() -> int:
             getpass.getpass("Enter NEW Revolut Sandbox API key (hidden; never paste it into chat): ")
         )
     client = RevolutSandboxClient(api_key)
+    if args.register_webhook:
+        if not args.webhook_url:
+            raise SystemExit("--webhook-url is required with --register-webhook")
+        result = client.ensure_transaction_webhook(webhook_url=args.webhook_url)
+        webhook = result.get("webhook") if isinstance(result, dict) else {}
+        if not isinstance(webhook, dict):
+            webhook = {}
+        print(
+            json.dumps(
+                {
+                    "created": bool(result.get("created")),
+                    "webhook_id": webhook.get("id") or webhook.get("webhook_id"),
+                    "url": webhook.get("url"),
+                    "events": webhook.get("events") or [],
+                    "signing_secret_returned": bool(webhook.get("signing_secret")),
+                    "signing_secret": "not printed; store it only in the local webhook runtime environment",
+                }
+            )
+        )
+        return 0
     accounts = [account for account in client.list_accounts() if account.currency == "GBP" and account.state in {"active", "enabled", "open"}]
     if not accounts:
         raise SystemExit("No active GBP Revolut Sandbox account was returned")
@@ -351,14 +380,16 @@ def main() -> int:
             if transaction is None:
                 raise SystemExit("No exact provider receipt was found; no new top-up was created and no PC was awarded")
             print(json.dumps({"provider_readback": verify_transaction_shape(transaction)}))
-            result = apply_verified_revolut_sandbox_topup(
+            result = process_revolut_sandbox_webhook_event(
                 db,
-                expected_payment_id=int(expected.id),
-                transaction=transaction,
-                designated_account_id=account.account_id,
+                payload={
+                    "event": "TransactionStateChanged",
+                    "data": {"id": verify_transaction_shape(transaction)["transaction_id"]},
+                },
+                client=client,
             )
-            print(json.dumps({"reconciliation": result}))
-            if not result.get("applied"):
+            print(json.dumps({"webhook_processing": result}))
+            if result.get("status") != "credited":
                 raise SystemExit("Provider receipt was not applied; no Pipeline Credits were awarded")
             order = db.query(PipelineCreditAcquisitionOrder).filter_by(expected_payment_id=int(expected.id)).one()
         else:
@@ -401,14 +432,16 @@ def main() -> int:
                     f"Provider detail: {exc}"
                 ) from exc
             print(json.dumps({"provider_readback": verify_transaction_shape(transaction)}))
-            result = apply_verified_revolut_sandbox_topup(
+            result = process_revolut_sandbox_webhook_event(
                 db,
-                expected_payment_id=int(expected.id),
-                transaction=transaction,
-                designated_account_id=account.account_id,
+                payload={
+                    "event": "TransactionCreated",
+                    "data": {"id": verify_transaction_shape(transaction)["transaction_id"]},
+                },
+                client=client,
             )
-            print(json.dumps({"reconciliation": result}))
-            if not result.get("applied"):
+            print(json.dumps({"webhook_processing": result}))
+            if result.get("status") != "credited":
                 raise SystemExit("Provider read-back was not applied; no Pipeline Credits were awarded")
 
         pc_account = db.query(PipelineCreditAccount).filter_by(account_key=f"customer_service:user:{args.user_id}").one()

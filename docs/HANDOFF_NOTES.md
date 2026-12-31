@@ -12676,3 +12676,91 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   account ledger contains only the +50 allocation and -5 debit, leaving 45 PC.
   Provider funds are simulated Sandbox funds, not revenue. No production
   flags, credentials, database or deployment were changed.
+
+## 2026-12-31 - Revolut Sandbox webhook automation (review only)
+
+- Extended the accepted Sandbox adapter with v2 webhook registration/reuse for
+  exactly `TransactionCreated` and `TransactionStateChanged`, HTTPS-only URL
+  validation, and Revolut's `v1.<timestamp>.<raw-body>` HMAC-SHA256 signature
+  verification with timestamp replay protection. The signing secret and API
+  key remain process/runtime inputs and are never stored in source or notes.
+- Added the existing `/bank/webhook/revolut/sandbox` route. It is fail-closed
+  behind the existing local Sandbox/payment flags, verifies the raw callback,
+  independently retrieves the transaction, and sends only exact account,
+  amount, GBP currency and GSN reference matches into the existing bank-event,
+  reconciliation and Pipeline Credit idempotency machinery.
+- Added opt-in recovery polling in the existing application lifespan. It scans
+  pending bound acquisition instructions, reads provider transactions again,
+  and settles missed or out-of-order callbacks without creating a second top-up
+  or ledger allocation. Confirmed-receipt-to-wallet-credit latency is persisted
+  on the canonical bank event as `confirmed_to_wallet_credit_ms` and returned
+  by the processing result.
+- Focused isolated tests pass (`8 passed`), including signature replay
+  rejection, pending then completed out-of-order delivery, duplicate webhook
+  suppression, exact HTTPS registration scope, recovery of a missed event, and
+  the existing 50-PC/idempotent service-spend path. Compilation, route import
+  smoke check and repository preflight pass.
+- A new real Sandbox payment and external webhook registration were not run in
+  this slice: the previous API key was intentionally not retained, and no
+  approved public HTTPS callback URL was available for a new registration.
+  Therefore no real webhook latency or unaided provider-delivery result is
+  claimed yet. The local runner now has `--register-webhook` and its provider
+  execution invokes the same webhook processor rather than manual settlement.
+
+## 2026-12-31 - Revolut Sandbox Quick Tunnel acceptance runner (review only)
+
+- Added `tools/revolut_sandbox_webhook_acceptance.py`, a single local command
+  for one real Sandbox receipt. It starts only a stdlib listener on
+  `/bank/webhook/revolut/sandbox`; every other path returns `404`, so the full
+  GSN application is never exposed through the Cloudflare Quick Tunnel.
+- The runner prompts for the Sandbox key through the existing clipboard method,
+  creates one exact £1/50-PC order, registers a fresh HTTPS webhook for the two
+  transaction events, waits for Revolut's signed callback, processes the
+  provider read-back through the canonical reconciliation and PC ledger, sends
+  one signed duplicate callback to the local listener, and verifies no second
+  award. It removes the temporary webhook and terminates the tunnel in
+  `finally`.
+- Webhook deletion now accepts an empty HTTP response, making cleanup safe for
+  a provider `204 No Content` response.
+- Focused Revolut tests remain `8 passed`; compile, diff check and repository
+  preflight pass. The actual external run is not claimed: `cloudflared` is not
+  installed in this environment, and no new Sandbox API key or callback
+  registration was performed.
+
+## 2026-12-31 - Existing Revolut receipt recovery acceptance (review only)
+
+- Preserved the exact existing order reference `GSNGBC4124900925D` and provider
+  transaction `05828b37-6c45-e3c9-0040-0067b916e7a6`; no new payment path was
+  added or invoked. The isolated webhook database still showed the expected
+  payment as `expected` with zero matching Sandbox bank events before the
+  provider inspection.
+- Added `tools/revolut_sandbox_recovery_acceptance.py`. It independently reads
+  the specified provider transaction, checks the stored receiving-account
+  binding, exact GBP £1 amount and GSN reference, then invokes only the existing
+  automatic recovery poller. It reports recovery elapsed time separately and
+  explicitly marks `webhook_latency_claimed` false.
+- The actual provider inspection/recovery was not run in this session because
+  the Sandbox key is not present in the process environment and must be entered
+  privately through the local clipboard prompt. Revolut delivery/API logs and
+  Cloudflare tunnel diagnostics cannot be reconstructed after the temporary
+  webhook and tunnel were deleted; the failure cause remains unknown until the
+  read-back/recovery command is run.
+
+## 2026-12-31 - Revolut Sandbox recovery worker evidence (review only)
+
+- Corrected the recovery runner's final evidence query to bind the bank event
+  to the exact transaction, expected payment, normalized reference, amount and
+  currency. It now also requires the confirmed expected payment, linked
+  acquisition order, regional wallet and exactly one canonical allocation
+  ledger entry.
+- Read-only inspection of `tmp/gsn-revolut-webhook-20261231.db` confirmed bank
+  event `1`, expected payment `1` (`confirmed`), acquisition order `1`, wallet
+  `customer_service:user:1` at `50.00` UK PC, and linked ledger entry `1`.
+- Added a focused real-loop regression. Against the isolated per-process
+  fixture, the existing recovery worker ran two timer ticks; the first
+  discovered a completed matching receipt and allocated 50 PC, while the
+  second found no pending order and could not create another bank event or
+  ledger allocation. The fake provider was read once; no top-up was created.
+- Focused Revolut tests pass (`10 passed`), compilation, diff check and
+  repository preflight pass. This worker evidence is not a genuine provider
+  webhook-delivery result; that remains a separate acceptance item.

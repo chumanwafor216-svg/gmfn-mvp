@@ -60,6 +60,11 @@ from app.services.whatsapp_notification_service import dispatch_due_whatsapp_fal
 from app.services.social_publication_service import dispatch_due_social_publications_once
 from app.services.pipeline_credit_commerce_service import ensure_scoped_vault_pilot_service
 from app.services.storage_retention_service import expire_storage_leases
+from app.services.revolut_sandbox_service import RevolutSandboxClient
+from app.services.revolut_sandbox_webhook_service import (
+    recover_revolut_sandbox_pipeline_credit_payments,
+    sandbox_webhook_enabled,
+)
 
 from app.services.spotlight_commercial_service import (
     reconcile_due_bookings,
@@ -150,6 +155,21 @@ def _whatsapp_fallback_loop_enabled() -> bool:
 
 def _social_publication_loop_enabled() -> bool:
     return _truthy(os.getenv("GSN_ENABLE_SOCIAL_PUBLICATION_LOOP"))
+
+
+def _revolut_sandbox_webhook_loop_enabled() -> bool:
+    return sandbox_webhook_enabled() and _truthy(
+        os.getenv("GSN_ENABLE_REVOLUT_SANDBOX_WEBHOOK_RECOVERY_LOOP")
+    )
+
+
+def _revolut_sandbox_webhook_interval_seconds() -> int:
+    return _bounded_env_int(
+        "GSN_REVOLUT_SANDBOX_WEBHOOK_RECOVERY_INTERVAL_SECONDS",
+        default=30,
+        minimum=10,
+        maximum=3600,
+    )
 
 
 def _whatsapp_fallback_interval_seconds() -> int:
@@ -447,6 +467,28 @@ async def _social_publication_loop() -> None:
         await asyncio.sleep(60)
 
 
+async def _revolut_sandbox_webhook_recovery_loop() -> None:
+    await asyncio.sleep(5)
+    while True:
+        try:
+            api_key = str(os.getenv("GSN_REVOLUT_SANDBOX_API_KEY", "") or "").strip()
+            if api_key:
+                db = SessionLocal()
+                try:
+                    recover_revolut_sandbox_pipeline_credit_payments(
+                        db,
+                        client=RevolutSandboxClient(api_key),
+                        limit=100,
+                    )
+                finally:
+                    db.close()
+        except Exception:
+            if _dev_mode():
+                print("[GSN Revolut Sandbox webhook recovery] failed")
+                print(traceback.format_exc())
+        await asyncio.sleep(_revolut_sandbox_webhook_interval_seconds())
+
+
 async def lifespan(app: FastAPI):
     # ---- Startup ----
     if _auto_create_schema():
@@ -508,6 +550,20 @@ async def lifespan(app: FastAPI):
     else:
         app.state.social_publication_task = None
 
+    revolut_sandbox_webhook_recovery_task: Optional[asyncio.Task] = None
+    if _revolut_sandbox_webhook_loop_enabled():
+        try:
+            revolut_sandbox_webhook_recovery_task = asyncio.create_task(
+                _revolut_sandbox_webhook_recovery_loop()
+            )
+            app.state.revolut_sandbox_webhook_recovery_task = (
+                revolut_sandbox_webhook_recovery_task
+            )
+        except Exception:
+            app.state.revolut_sandbox_webhook_recovery_task = None
+    else:
+        app.state.revolut_sandbox_webhook_recovery_task = None
+
     if _runtime_memory_logging_enabled():
         log_runtime_event(
             "startup",
@@ -535,6 +591,7 @@ async def lifespan(app: FastAPI):
         "spotlight_commercial_reconciliation_task",
         "whatsapp_fallback_task",
         "social_publication_task",
+        "revolut_sandbox_webhook_recovery_task",
     ):
         task = getattr(app.state, task_name, None)
         if task is not None:
