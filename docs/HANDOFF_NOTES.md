@@ -12623,3 +12623,23 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   preflight passes, and the diff is whitespace-clean. External WhatsApp/X
   rendering and physical-device acceptance remain unverified here; no
   deployment or social activation has occurred.
+
+## 2026-12-31 - Merchant billboard artwork plate (review candidate)
+
+- Kept the existing universal signboard background asset, which already
+  contains the realistic trolley, sharp photographic globe and layered neon
+  border. Added only the reusable dynamic centre plate in
+  `UniversalShopSignboard.tsx`; the resolved business name remains
+  business-first with personal-name fallback.
+- The plate renders the current merchant name in the centre with a neutral
+  `SHOP` label. No AEU name or other merchant name is hardcoded, and the
+  existing GSN artwork, owner controls, identity metadata and Share routes are
+  unchanged.
+- The existing isolated 390px Shop Diary fixture rendered two merchants:
+  `Ardent Ebony Uplift LTD` and `CBUK Green Energy`. Screenshots are stored at
+  `frontend/screenshots/shop-diary-phase1/24-public-shop-long-owner-390.png`
+  and `frontend/screenshots/shop-diary-phase1/32-public-shop-cbuk-owner-390.png`.
+- Frontend production build, universal-hero audit, Share audit, repository
+  preflight and whitespace checks pass. The visual fixture stopped on an
+  unrelated existing install-prompt assertion after producing both captures;
+  no installation behavior was changed. Deployment remains pending approval.
