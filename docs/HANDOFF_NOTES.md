@@ -12600,3 +12600,26 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Updated the shared shop-aware chooser to show the GSN emblem and `My GSN Shop – [merchant]`, while generic non-shop shares retain their existing generic wording. Native shop-share captions now carry the same merchant-aware identity.
 - Updated the crawler-readable `/share/shop/{GSN ID}/open` metadata and fallback action to use `My GSN Shop – [merchant]`; existing product identity, query landing, preview card route and access behavior remain unchanged.
 - Focused share audit passed, frontend production build passed, and backend `test_share_preview.py` passed (`39 passed`) before this review commit. Deployment, payment, tariff and social activation remain pending.
+
+## 2026-12-31 - Merchant-first billboard and Shop Share identity (review candidate)
+
+- Reused the existing `MarketplaceShop.name` editor record as the authoritative
+  merchant business name. The public shop API now exposes the same value as
+  `business_name`; no second identity system or write path was introduced.
+- My Shop and public Shop Diary normalization now prefer the merchant business
+  name, while community marketplace text remains secondary context. The
+  existing universal GSN signboard and uploaded-artwork precedence are
+  preserved.
+- Root Shop Share cards now use the hierarchy `MY GSN SHOP` / merchant business
+  name / existing shop artwork / optional community label / `VIEW MY GSN SHOP`.
+  Product-share cards retain product identity. Canonical links, forwarding,
+  manual sharing, shortcut guidance and existing enquiry/order paths are
+  unchanged.
+- Two merchants in one community are covered by a focused regression: each
+  receives its own share title and card business name while retaining the same
+  community label, with no cross-merchant leakage.
+- Focused backend share-preview tests pass (`41 passed`), universal-hero and
+  share-action audits pass, frontend production build passes, repository
+  preflight passes, and the diff is whitespace-clean. External WhatsApp/X
+  rendering and physical-device acceptance remain unverified here; no
+  deployment or social activation has occurred.

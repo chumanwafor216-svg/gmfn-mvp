@@ -4667,6 +4667,7 @@ def _shop_out(
         "trust_band": trust_band,
         "trust_score": trust_score,
         "name": shop_display_name,
+        "business_name": shop_display_name,
         "shop_name": shop_display_name,
         "description": shop.description,
         "whatsapp_number": shop.whatsapp_number,

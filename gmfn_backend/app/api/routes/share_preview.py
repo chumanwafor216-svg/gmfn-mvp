@@ -852,6 +852,17 @@ def _preview_payload(
     owner_id = _safe_str(getattr(owner, "gmfn_id", None), _safe_str(gmfn_id).upper())
     shop_name = _safe_str(getattr(shop, "name", None), "GSN public shop")
     owner_name = _safe_str(getattr(owner, "display_name", None), "GSN member")
+    clan = (
+        db.query(Clan)
+        .filter(Clan.id == int(getattr(shop, "clan_id", 0) or 0))
+        .first()
+        if shop is not None and getattr(shop, "clan_id", None) is not None
+        else None
+    )
+    community_name = (
+        _safe_str(getattr(clan, "marketplace_name", None))
+        or _safe_str(getattr(clan, "name", None))
+    )
     shop_description = _safe_str(
         getattr(shop, "description", None),
         "Open this public shop on GSN.",
@@ -901,6 +912,8 @@ def _preview_payload(
         "gmfn_id": owner_id,
         "owner_name": owner_name,
         "shop_name": shop_name,
+        "business_name": shop_name,
+        "community_name": community_name,
         "product_line": product_line,
         "trust_line": "My GSN Shop – current items and contact details",
         "title": title,
@@ -1491,23 +1504,25 @@ def _draw_share_card_png(
         gap=8,
     )
 
-    font_market, market_lines = _fitted_png_text_lines(
-        payload["shop_name"],
-        draw=draw,
-        max_width=586,
-        max_lines=2,
-        initial_size=34,
-        minimum_size=20,
-    )
-    after_market = _draw_lines(
-        draw,
-        market_lines,
-        x=92,
-        y=after_title + 14,
-        font=font_market,
-        fill="#D8E7F5",
-        gap=4,
-    )
+    after_market = after_title
+    if payload.get("suppress_shop_name") != "1":
+        font_market, market_lines = _fitted_png_text_lines(
+            payload["shop_name"],
+            draw=draw,
+            max_width=586,
+            max_lines=2,
+            initial_size=34,
+            minimum_size=20,
+        )
+        after_market = _draw_lines(
+            draw,
+            market_lines,
+            x=92,
+            y=after_title + 14,
+            font=font_market,
+            fill="#D8E7F5",
+            gap=4,
+        )
 
     trust_lines = _png_text_lines(
         payload.get("trust_line", "Open the current public record"),
@@ -1589,9 +1604,13 @@ def _draw_share_card_png(
 
 def _draw_public_shop_share_card_png(payload: dict[str, str]) -> bytes:
     card_payload = dict(payload)
-    card_payload["product_line"] = "My GSN Shop"
-    card_payload["trust_line"] = "Current shop, products and services"
+    card_payload["product_line"] = card_payload.get("business_name") or card_payload["shop_name"]
+    card_payload["trust_line"] = (
+        card_payload.get("community_name")
+        or "Current shop, products and services"
+    )
     card_payload["suppress_owner_label"] = "1"
+    card_payload["suppress_shop_name"] = "1"
     return _draw_share_card_png(
         card_payload,
         target_url=card_payload.get("target_url", ""),

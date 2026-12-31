@@ -1218,9 +1218,18 @@ function normalizeShop(
     src?.user_name
   );
 
+  const businessName = publicShopName(
+    src?.business_name,
+    src?.shop_name,
+    src?.marketplace_shop_name,
+    src?.shop_display_name,
+    src?.name,
+    src?.display_name,
+    src?.title
+  );
   const shopName = publicShopName(
     src?.shop_name,
-    src?.business_name,
+    businessName,
     src?.marketplace_shop_name,
     src?.shop_display_name,
     src?.name,
@@ -1269,7 +1278,7 @@ function normalizeShop(
       positiveNumber(currentClan?.community_id) ||
       undefined,
     gmfnId: ownerGmfnId,
-    businessName: shopName,
+    businessName,
     ownerName,
     shopName,
     description,
@@ -3781,8 +3790,14 @@ export default function ShopGalleryPage() {
       broadcast?.authorName
     );
 
+    const effectiveBusinessName = publicShopName(
+      shop?.businessName,
+      shop?.shopName,
+      broadcast?.sourceShopName
+    );
     const effectiveShopName = publicShopName(
       shop?.shopName,
+      effectiveBusinessName,
       broadcast?.sourceShopName
     );
 
@@ -3801,7 +3816,7 @@ export default function ShopGalleryPage() {
       clanId: shop?.clanId,
       ownerUserId: shop?.ownerUserId,
       gmfnId: effectiveGmfnId,
-      businessName: effectiveShopName,
+      businessName: effectiveBusinessName,
       shopName: effectiveShopName,
       ownerName: effectiveOwnerName,
       description: effectiveDescription,
@@ -6537,11 +6552,12 @@ export default function ShopGalleryPage() {
     routeShopEnquiryRequested,
     signedInOwnsShop,
   ]);
-  const shopNameText = safeStr(
-    effectiveShop?.shopName ||
-      effectiveShop?.ownerName ||
-      signedInDisplayName ||
-      "Shop identity not set"
+  const shopNameText = publicShopName(
+    effectiveShop?.businessName,
+    effectiveShop?.shopName,
+    effectiveShop?.ownerName ||
+    signedInDisplayName ||
+    "Shop identity not set"
   );
   const shopCategoryText = publicShopCategory();
   const shopDescriptionText = safeStr(

@@ -478,6 +478,96 @@ def test_public_shop_card_prefers_uploaded_shop_artwork(client, monkeypatch, tmp
         assert card.convert("RGB").getpixel((900, 250)) == (255, 0, 255)
 
 
+def test_public_shop_card_uses_merchant_name_as_primary_and_community_as_secondary(
+    client, monkeypatch
+):
+    monkeypatch.setenv("PUBLIC_FRONTEND_URL", "https://pilot.gsn.example")
+    _seed_public_shop()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE clans SET marketplace_name = 'Blessed Satch Family Marketplace' "
+                "WHERE id = 1"
+            )
+        )
+    captured = {}
+
+    def capture_card(payload, **kwargs):
+        captured.update(payload)
+        return b"png"
+
+    monkeypatch.setattr(share_preview_route, "_draw_share_card_png", capture_card)
+
+    response = client.get("/share/shop/GMFN-U-SHARE/card.png")
+
+    assert response.status_code == 200
+    assert captured["business_name"] == "Ada Trust Shop"
+    assert captured["product_line"] == "Ada Trust Shop"
+    assert captured["community_name"] == "Blessed Satch Family Marketplace"
+    assert captured["suppress_shop_name"] == "1"
+
+
+def test_two_merchants_in_one_community_keep_distinct_share_identities(client, monkeypatch):
+    monkeypatch.setenv("PUBLIC_FRONTEND_URL", "https://pilot.gsn.example")
+    _seed_public_shop()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                UPDATE clans
+                SET marketplace_name = 'Blessed Satch Family Marketplace'
+                WHERE id = 1
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO users (
+                    id, email, hashed_password, display_name, role, gmfn_id
+                )
+                VALUES (2, 'second-owner@example.com', 'hashed', 'Bisi Seller', 'user', 'GMFN-U-SECOND')
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_shops (
+                    id, clan_id, owner_user_id, shop_name, description, is_active, created_at
+                )
+                VALUES (2, 1, 2, 'Bisi Home Goods', 'Home goods with visible trust.', 1, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+
+    first = client.get("/share/shop/GMFN-U-SHARE/open?gsn_channel=whatsapp")
+    second = client.get("/share/shop/GMFN-U-SECOND/open?gsn_channel=x")
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert "Ada Trust Shop" in first.text
+    assert "Bisi Home Goods" in second.text
+    assert "gsn_channel=whatsapp" in first.text
+    assert "gsn_channel=x" in second.text
+    assert "Ada Trust Shop" not in second.text
+    assert "Bisi Home Goods" not in first.text
+
+    captured = []
+
+    def capture_card(payload, **kwargs):
+        captured.append(payload)
+        return b"png"
+
+    monkeypatch.setattr(share_preview_route, "_draw_share_card_png", capture_card)
+    assert client.get("/share/shop/GMFN-U-SHARE/card.png").status_code == 200
+    assert client.get("/share/shop/GMFN-U-SECOND/card.png").status_code == 200
+    assert [(item["business_name"], item["community_name"]) for item in captured] == [
+        ("Ada Trust Shop", "Blessed Satch Family Marketplace"),
+        ("Bisi Home Goods", "Blessed Satch Family Marketplace"),
+    ]
+
+
 def test_share_shop_card_png_uses_approved_shopfront(client, monkeypatch):
     monkeypatch.setenv("PUBLIC_FRONTEND_URL", "https://pilot.gsn.example")
     _seed_public_shop()

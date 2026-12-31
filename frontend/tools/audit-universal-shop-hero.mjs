@@ -89,6 +89,7 @@ requireText("signboard", "src={GSN_UNIVERSAL_SIGNBOARD_ARTWORK}", "The universal
 requireText("signboard", 'data-shop-signboard-name="true"', "The universal signboard must bind the visible title to the current merchant name.");
 forbidText("signboard", 'background: "#041425"', "The signboard must not add an opaque mask over the clear centre globe artwork.");
 requireText("signboard", "businessName", "The universal signboard must accept an explicit business name.");
+requireText("gallery", "effectiveShop?.businessName", "Public Shop must resolve the merchant business name before community context.");
 requireText("signboard", "personalName", "The universal signboard must accept a personal-name fallback.");
 requireText("signboard", "resolveMerchantName", "The universal signboard must centralize business-first name resolution.");
 requireText("bright", 'data-bright-shopfront="true"', "The bright ordinary-shop storefront is missing.");

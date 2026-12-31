@@ -3892,11 +3892,11 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                   }}
                 >
                   <div>
-                    <div style={sectionLabel()}>Shop name</div>
+                    <div style={sectionLabel()}>Business name</div>
                     <input
                       value={shopName}
                       onChange={(e) => setShopName(e.target.value)}
-                      placeholder="Shop name"
+                      placeholder="Business name"
                       style={{ ...inputStyle(), marginTop: 8 }}
                     />
                   </div>
