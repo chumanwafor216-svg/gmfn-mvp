@@ -33,6 +33,10 @@ const realProductPhotoBodies = realProductPhotoFiles.map((filePath) => {
 const approvedShopEntranceVideo = readFileSync(
   join(frontendRoot, "public", "branding", "gsn-shop-entrance-approved.mp4")
 );
+const portraitSpotlightVideo = readFileSync(
+  join(frontendRoot, "tools", "fixtures", "shop-spotlight-portrait.mp4")
+);
+const portraitSpotlightVideoDataUrl = `data:video/mp4;base64,${portraitSpotlightVideo.toString("base64")}`;
 
 const mimeTypes = new Map([
   [".html", "text/html; charset=utf-8"],
@@ -153,6 +157,8 @@ const liveSpotlight = {
   source_product_price: "20",
   source_product_currency: "NGN",
   source_product_image_url: portraitDataUrl,
+  source_product_video_url: portraitSpotlightVideoDataUrl,
+  campaign_source_kind: "gsn_house",
   source_shop_name: "My Family My Pride",
   source_shop_whatsapp_number: "+447900000002",
   source_clan_name: "Diary Community",
@@ -486,6 +492,14 @@ async function installApiMocks(page) {
       await route.fulfill(json({ ok: true, items: products, products }));
       return;
     }
+    if (path === "/test-spotlight-portrait.mp4") {
+      await route.fulfill({
+        status: 200,
+        contentType: "video/mp4",
+        body: portraitSpotlightVideo,
+      });
+      return;
+    }
     if (path === "/marketplace/products/liked" && route.request().method() === "GET") {
       await route.fulfill(
         json({
@@ -566,7 +580,8 @@ async function preparePage(
 }
 
 async function capture(page, name) {
-  const file = join(screenshotDir, `${name}.png`);
+  const suffix = process.env.GSN_SHOP_VISUAL_SCREENSHOT_SUFFIX || "";
+  const file = join(screenshotDir, `${name}${suffix}.png`);
   await page.screenshot({
     path: file,
     fullPage: process.env.GSN_SHOP_VISUAL_FULL_PAGE === "true",
@@ -795,6 +810,7 @@ async function collectMetrics(page) {
       optionsOpen: options instanceof HTMLDetailsElement ? options.open : null,
       brandDisplay,
       hasPublicShopInstallPrompt: Boolean(installPrompt),
+      publicShopInstallPromptText: (installPrompt?.textContent || "").replace(/\s+/g, " ").trim(),
       secondaryFeaturesDisplay: secondaryFeatures ? getComputedStyle(secondaryFeatures).display : null,
       productToggleSymbol: productToggle?.getAttribute('data-product-card-toggle-symbol') || null,
       productToggleText: (productToggle?.textContent || '').trim() || null,
@@ -997,7 +1013,7 @@ async function run() {
       { name: "15-shop-control-share-update-390", scenario: "text", route: "/app/shop-control#shop-assets-diary", width: 390, expect: "My GSN Shop", openShare: true },
       { name: "16-public-shop-exact-update-390", scenario: "text", route: "/shop/GMFN-U-DIARY?diary_entry_id=704#shop-diaries", width: 390, expect: "Opened bookings" },
       { name: "17-public-shop-live-spotlight-360", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 360, height: 780, expect: "Baby skin care set.", spotlight: true },
-      { name: "17-public-shop-live-spotlight-390", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 390, height: 844, expect: "Baby skin care set.", spotlight: true },
+      { name: "17-public-shop-live-spotlight-390", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 390, height: 844, expect: "Baby skin care set.", spotlight: true, viewerGmfnId: "GMFN-U-BUYER" },
       { name: "17-public-shop-live-spotlight-430", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 430, height: 932, expect: "Baby skin care set.", spotlight: true },
       { name: "24-public-shop-long-owner-390", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Ardent Ebony Uplift LTD", shopName: "Ardent Ebony Uplift LTD" },
       { name: "25-public-shop-long-owner-430", scenario: "image", route: "/shop/GMFN-U-DIARY", width: 430, expect: "Ardent Ebony Uplift LTD", shopName: "Ardent Ebony Uplift LTD" },
@@ -1013,10 +1029,10 @@ async function run() {
       { name: "29-public-shop-voice-only-390", scenario: "voice-only", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Recorded message", shopDescription: "", shopVoiceAttachmentId: null, authenticated: false },
       { name: "30-public-shop-arinze-no-image-390", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Arinze's Shop", shopName: "Arinze's Shop", shopDescription: "Arinze's shop welcome", shopVoiceAttachmentId: null, shopImageUrl: null, authenticated: false },
       { name: "31-public-shop-same-name-broken-image-390", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Blessed Satch family Marketplace", shopName: "Blessed Satch family Marketplace", shopDescription: "Same display name, different verified shop", shopVoiceAttachmentId: null, shopImageUrl: "/broken-shop-image.jpg", authenticated: false },
-      { name: "32-public-shop-cbuk-owner-390", scenario: "none", route: "/shop/GMFN-U-250E5C03", width: 390, expect: "CBUK Green Energy", shopGmfnId: "GMFN-U-250E5C03", shopName: "CBUK Green Energy", shopDescription: "CBUK Green Energy welcome", shopVoiceAttachmentId: null, shopImageUrl: null },
+      { name: "32-public-shop-cbuk-owner-390", scenario: "none", route: "/shop/GMFN-U-250E5C03", width: 390, expect: "CBUK Green Energy", shopGmfnId: "GMFN-U-250E5C03", shopName: "CBUK Green Energy", shopDescription: "CBUK Green Energy welcome", shopVoiceAttachmentId: null, shopImageUrl: null, viewerGmfnId: "GMFN-U-250E5C03" },
       { name: "33-public-shop-cbuk-visitor-390", scenario: "none", route: "/shop/GMFN-U-250E5C03", width: 390, expect: "CBUK Green Energy", shopGmfnId: "GMFN-U-250E5C03", shopName: "CBUK Green Energy", shopDescription: "CBUK Green Energy welcome", shopVoiceAttachmentId: null, shopImageUrl: null, authenticated: false },
       { name: "34-public-shop-diary-action-four-points-390", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Diary Kitchen", shopName: "Diary Kitchen", shopImageUrl: null },
-      { name: "35-public-shop-aeu-owner-390", scenario: "none", route: "/shop/GMFN-U-AEU", width: 390, expect: "AEU LTD", shopGmfnId: "GMFN-U-AEU", shopName: "AEU LTD", shopDescription: "AEU LTD welcome", shopVoiceAttachmentId: null, shopImageUrl: null },
+      { name: "35-public-shop-aeu-owner-390", scenario: "none", route: "/shop/GMFN-U-AEU", width: 390, expect: "AEU LTD", shopGmfnId: "GMFN-U-AEU", shopName: "AEU LTD", shopDescription: "AEU LTD welcome", shopVoiceAttachmentId: null, shopImageUrl: null, viewerGmfnId: "GMFN-U-AEU" },
     ];
     const requestedCases = String(process.env.GSN_SHOP_VISUAL_CASES || "")
       .split(",")
@@ -1376,26 +1392,59 @@ async function run() {
           throw new Error("The open-by-default live Spotlight billboard did not render.");
         }
       }
+      if (item.name === "34-public-shop-diary-action-four-points-390") {
+        if (await page.locator('button[data-cta-id$=".closed-like-overlay"]:visible').count()) {
+          throw new Error(`${item.name} exposed a closed-card Like control to the authenticated owner.`);
+        }
+        await page.locator('[data-public-shop-product-image="true"]:visible').first().dblclick();
+        await page.waitForTimeout(250);
+        if (await page.locator('article[data-product-open="true"] button[data-cta-id$=".like"]:visible').count()) {
+          throw new Error(`${item.name} exposed an opened-card Like control to the authenticated owner.`);
+        }
+      }
       if (process.env.GSN_SHOP_VISUAL_LIKE_PROOF === "true" && item.name === "17-public-shop-live-spotlight-390") {
         const shopEnvironmentTab = page.locator('[data-shop-diary-environment-nav="true"] [role="tab"]').nth(0);
         await shopEnvironmentTab.click();
         await page.waitForTimeout(150);
-        const closedLike = page.locator('button[data-cta-id$=".closed-like-overlay"]').first();
+        const closedLike = page.locator('button[data-cta-id$=".closed-like-overlay"]:visible').first();
         await closedLike.scrollIntoViewIfNeeded();
         await closedLike.click();
-        const closedBlossom = page.locator('article.shop-diary-card').first().locator(".public-shop-like-blossom:visible").first();
-        await closedBlossom.waitFor({ state: "attached", timeout: 2_000 });
-        await page.waitForTimeout(120);
-        const closedBlossomState = await closedBlossom.evaluate((node) => {
+        const closedBlossomStateHandle = await page.waitForFunction(() => {
+          const like = Array.from(document.querySelectorAll('button[data-cta-id$=".closed-like-overlay"]'))
+            .find((node) => {
+              const rect = node.getBoundingClientRect();
+              return rect.width > 0 && rect.height > 0;
+            });
+          const node = like?.closest("article")?.querySelector(".public-shop-like-blossom");
+          if (!(node instanceof HTMLElement)) return false;
           const style = getComputedStyle(node);
-          return { opacity: style.opacity, transform: style.transform };
-        });
+          const matrix = new DOMMatrixReadOnly(style.transform);
+          if (style.opacity === "0" || style.transform === "none") return false;
+          return { opacity: style.opacity, transform: style.transform, scale: matrix.a };
+        }, undefined, { timeout: 3_000 });
+        const closedBlossomState = await closedBlossomStateHandle.jsonValue();
         await capture(page, "17-public-shop-like-closed-active-390");
         if (closedBlossomState.opacity === "0" || closedBlossomState.transform === "none") {
           throw new Error(`Closed product Like blossom was not visibly enlarged: ${JSON.stringify(closedBlossomState)}`);
         }
-        await page.waitForTimeout(900);
-        if ((await page.locator('article.shop-diary-card').first().locator(".public-shop-like-blossom:visible").count()) !== 0) {
+        await page.waitForTimeout(560);
+        const closedBlossomLateState = await page.evaluate(() => {
+          const like = Array.from(document.querySelectorAll('button[data-cta-id$=".closed-like-overlay"]'))
+            .find((node) => {
+              const rect = node.getBoundingClientRect();
+              return rect.width > 0 && rect.height > 0;
+            });
+          const node = like?.closest("article")?.querySelector(".public-shop-like-blossom");
+          if (!(node instanceof HTMLElement)) return { opacity: "0", transform: "none", scale: 0 };
+          const style = getComputedStyle(node);
+          const matrix = new DOMMatrixReadOnly(style.transform);
+          return { opacity: style.opacity, transform: style.transform, scale: matrix.a };
+        });
+        if (!(closedBlossomLateState.scale < closedBlossomState.scale)) {
+          throw new Error(`Closed product Like blossom faded without shrinking: ${JSON.stringify({ early: closedBlossomState, late: closedBlossomLateState })}`);
+        }
+        await page.waitForTimeout(400);
+        if (await page.locator('button[data-cta-id$=".closed-like-overlay"]:visible').first().evaluate((node) => Boolean(node.closest("article")?.querySelector(".public-shop-like-blossom")))) {
           throw new Error("Closed product Like blossom did not complete its return animation.");
         }
         await page.reload({ waitUntil: "networkidle", timeout: 60_000 });
@@ -1406,27 +1455,59 @@ async function run() {
         }
         await page.goto(`${baseUrl}${item.route}`, { waitUntil: "networkidle", timeout: 60_000 });
         await page.waitForTimeout(500);
-        const visibleClosedLike = page.locator('button[data-cta-id$=".closed-like-overlay"]:visible').first();
-        await visibleClosedLike.click();
-        await page.waitForTimeout(350);
-        const firstProductMedia = page.locator('button[data-public-shop-product-image="true"]:visible').first();
-        await firstProductMedia.dblclick();
+        const unlikedClosedLike = page.locator('button[data-cta-id$=".closed-like-overlay"][aria-label^="Like "]:visible').first();
+        const unlikedCard = unlikedClosedLike.locator("xpath=ancestor::article[1]");
+        await unlikedCard.locator('button[data-public-shop-product-image="true"]:visible').dblclick();
         await page.waitForTimeout(250);
         const openLike = page.locator('article[data-product-open="true"] button[data-cta-id$=".like"]').first();
+        if ((await openLike.getAttribute("aria-label"))?.startsWith("Unlike ")) {
+          await openLike.click();
+          await page.waitForFunction(() => {
+            const node = document.querySelector('article[data-product-open="true"] button[data-cta-id$=".like"]');
+            return node?.getAttribute("aria-label")?.startsWith("Like ") === true;
+          }, undefined, { timeout: 5_000 });
+        }
         await openLike.click();
-        await page.waitForTimeout(600);
-        const openBlossom = page.locator('article[data-product-open="true"]').locator(".public-shop-like-blossom:visible").first();
-        await openBlossom.waitFor({ state: "attached", timeout: 2_000 });
-        await page.waitForTimeout(120);
-        const openBlossomState = await openBlossom.evaluate((node) => {
-          const style = getComputedStyle(node);
-          return { opacity: style.opacity, transform: style.transform };
-        });
+        await page.waitForFunction(() => {
+          const node = document.querySelector('article[data-product-open="true"] button[data-cta-id$=".like"]');
+          return node?.getAttribute("aria-label")?.startsWith("Unlike ") === true;
+        }, undefined, { timeout: 5_000 });
+        let openBlossomState = null;
+        for (let attempt = 0; attempt < 100; attempt += 1) {
+          openBlossomState = await page.evaluate(() => {
+            const node = Array.from(document.querySelectorAll('.public-shop-like-blossom'))
+              .find((candidate) => {
+                const rect = candidate.getBoundingClientRect();
+                return rect.width > 0 && rect.height > 0;
+              });
+            if (!(node instanceof HTMLElement)) return null;
+            const style = getComputedStyle(node);
+            const matrix = new DOMMatrixReadOnly(style.transform);
+            return { opacity: style.opacity, transform: style.transform, scale: matrix.a };
+          });
+          if (openBlossomState && openBlossomState.opacity !== "0" && openBlossomState.transform !== "none") break;
+          await page.waitForTimeout(50);
+        }
         await capture(page, "17-public-shop-like-open-active-390");
-        if (openBlossomState.opacity === "0" || openBlossomState.transform === "none") {
+        if (!openBlossomState || openBlossomState.opacity === "0" || openBlossomState.transform === "none") {
           throw new Error(`Opened product Like blossom was not visibly enlarged: ${JSON.stringify(openBlossomState)}`);
         }
-        await page.waitForTimeout(900);
+        await page.waitForTimeout(560);
+        const openBlossomLateState = await page.evaluate(() => {
+          const node = Array.from(document.querySelectorAll('.public-shop-like-blossom'))
+            .find((candidate) => {
+              const rect = candidate.getBoundingClientRect();
+              return rect.width > 0 && rect.height > 0;
+            });
+          if (!(node instanceof HTMLElement)) return { opacity: "0", transform: "none", scale: 0 };
+          const style = getComputedStyle(node);
+          const matrix = new DOMMatrixReadOnly(style.transform);
+          return { opacity: style.opacity, transform: style.transform, scale: matrix.a };
+        });
+        if (!(openBlossomLateState.scale < openBlossomState.scale)) {
+          throw new Error(`Opened product Like blossom faded without shrinking: ${JSON.stringify({ early: openBlossomState, late: openBlossomLateState })}`);
+        }
+        await page.waitForTimeout(400);
         await page.reload({ waitUntil: "networkidle", timeout: 60_000 });
         await page.waitForTimeout(500);
         const openedAfterReload = page.locator('article[data-product-open="true"] button[data-cta-id$=".like"]:visible').first();
@@ -1436,16 +1517,64 @@ async function run() {
           throw new Error("Opened product Like state did not persist after reload.");
         }
       }
-      if (item.spotlight && process.env.GSN_SHOP_VISUAL_SCROLL_SPOTLIGHT === "true" && process.env.GSN_SHOP_VISUAL_LIKE_PROOF !== "true") {
+      let spotlightPlaybackEvidence = null;
+      if (item.spotlight && process.env.GSN_SHOP_VISUAL_SCROLL_SPOTLIGHT === "true") {
         const closeOpenProduct = page.locator('[data-product-media-close-controls="true"] button[title="Close"]:visible').first();
         if (await closeOpenProduct.count()) {
           await closeOpenProduct.click();
           await page.waitForTimeout(200);
         }
+        const spotlightEnvironmentTab = page.locator('[data-shop-diary-environment-nav="true"] [role="tab"]').nth(1);
+        if (await spotlightEnvironmentTab.count()) {
+          await spotlightEnvironmentTab.click();
+          await page.waitForTimeout(150);
+        }
         await page.locator(".public-shop-spotlight").scrollIntoViewIfNeeded();
         await page.waitForTimeout(250);
+        const spotlightVideo = page.locator('.public-shop-spotlight video').first();
+        await spotlightVideo.waitFor({ state: "visible", timeout: 10_000 });
+        await spotlightVideo.evaluate((video) => {
+          video.muted = true;
+          void video.play();
+        });
+        await page.waitForFunction(() => {
+          const video = document.querySelector('.public-shop-spotlight video');
+          return video instanceof HTMLVideoElement &&
+            video.readyState >= 3 &&
+            video.videoWidth === 320 &&
+            video.videoHeight === 568 &&
+            !video.paused &&
+            video.currentTime > 0;
+        }, undefined, { timeout: 15_000 });
+        const shopNow = page.getByRole("button", { name: "Shop now", exact: true });
+        if (await shopNow.count() !== 1 || !(await shopNow.isVisible())) {
+          throw new Error(`${item.name} did not show exactly one visible red Shop now action beside the playing portrait video.`);
+        }
+        spotlightPlaybackEvidence = await page.evaluate(() => {
+          const video = document.querySelector('.public-shop-spotlight video');
+          const action = document.querySelector('.public-shop-spotlight .spotlight-shop-now-button');
+          const videoRect = video?.getBoundingClientRect();
+          const actionRect = action?.getBoundingClientRect();
+          const actionStyle = action ? getComputedStyle(action) : null;
+          return {
+            videoWidth: video instanceof HTMLVideoElement ? video.videoWidth : null,
+            videoHeight: video instanceof HTMLVideoElement ? video.videoHeight : null,
+            currentTime: video instanceof HTMLVideoElement ? video.currentTime : null,
+            paused: video instanceof HTMLVideoElement ? video.paused : null,
+            videoRect: videoRect ? { width: Math.round(videoRect.width), height: Math.round(videoRect.height) } : null,
+            actionRect: actionRect ? { top: Math.round(actionRect.top), bottom: Math.round(actionRect.bottom) } : null,
+            actionBackground: actionStyle?.backgroundImage || actionStyle?.backgroundColor || null,
+          };
+        });
+        if (
+          spotlightPlaybackEvidence.videoRect?.height < 400 ||
+          !String(spotlightPlaybackEvidence.actionBackground || "").includes("rgb(242, 74, 79)")
+        ) {
+          throw new Error(`${item.name} did not keep the full portrait media and red Shop now together: ${JSON.stringify(spotlightPlaybackEvidence)}`);
+        }
       }
       const metrics = focusedMetrics || await collectMetrics(page);
+      if (spotlightPlaybackEvidence) metrics.spotlightPlaybackEvidence = spotlightPlaybackEvidence;
       let postPlaybackVoiceReplayable = false;
       if (item.name === "05-public-shop-normal-visitor-430") {
         const welcomeVoiceAction = page.locator(
@@ -1674,8 +1803,14 @@ async function run() {
               })
           );
         }
-        if (metrics.hasPublicShopInstallPrompt) {
-          throw new Error(`${item.name} restored the unrelated Public Shop install prompt.`);
+        const expectsRecipientShortcut =
+          item.authenticated === false ||
+          (item.viewerGmfnId && item.viewerGmfnId !== (item.shopGmfnId || "GMFN-U-DIARY"));
+        if (expectsRecipientShortcut && (!metrics.hasPublicShopInstallPrompt || !metrics.publicShopInstallPromptText.includes("Save My GSN Shop"))) {
+          throw new Error(`${item.name} did not preserve the recipient Save My GSN Shop shortcut guidance.`);
+        }
+        if (!expectsRecipientShortcut && metrics.hasPublicShopInstallPrompt) {
+          throw new Error(`${item.name} exposed recipient-only Save My GSN Shop guidance to the owner.`);
         }
         if (item.width <= 520 && metrics.brandDisplay !== "none") {
           throw new Error(`${item.name} restored the duplicate Public Shop phone brand bar.`);
@@ -2044,15 +2179,25 @@ async function run() {
         if (metrics.lowerDiaryBlockPresent) {
           throw new Error("The owner Public Shop still rendered the retired lower Shop Update block.");
         }
-        if (
-          metrics.ownerEnvironmentLabels.length !== 3 ||
-          !metrics.ownerEnvironmentLabels[0]?.startsWith("My Shop") ||
-          !metrics.ownerEnvironmentLabels[0]?.includes("Products and services") ||
-          !metrics.ownerEnvironmentLabels[1]?.startsWith("My Spotlight") ||
-          !metrics.ownerEnvironmentLabels[1]?.includes("What is being promoted") ||
-          !metrics.ownerEnvironmentLabels[2]?.startsWith("My Vault") ||
-          !metrics.ownerEnvironmentLabels[2]?.includes("Protected business space")
-        ) {
+        const isOwnerSpotlightFixture =
+          !item.viewerGmfnId ||
+          item.viewerGmfnId === (item.shopGmfnId || "GMFN-U-DIARY");
+        const environmentLabelsMatch = isOwnerSpotlightFixture
+          ? metrics.ownerEnvironmentLabels.length === 3 &&
+            metrics.ownerEnvironmentLabels[0]?.startsWith("My Shop") &&
+            metrics.ownerEnvironmentLabels[0]?.includes("Products and services") &&
+            metrics.ownerEnvironmentLabels[1]?.startsWith("My Spotlight") &&
+            metrics.ownerEnvironmentLabels[1]?.includes("What is being promoted") &&
+            metrics.ownerEnvironmentLabels[2]?.startsWith("My Vault") &&
+            metrics.ownerEnvironmentLabels[2]?.includes("Protected business space")
+          : metrics.ownerEnvironmentLabels.length === 3 &&
+            metrics.ownerEnvironmentLabels[0]?.startsWith("Shop") &&
+            metrics.ownerEnvironmentLabels[0]?.includes("Products and services") &&
+            metrics.ownerEnvironmentLabels[1]?.startsWith("Spotlight") &&
+            metrics.ownerEnvironmentLabels[1]?.includes("What is being promoted") &&
+            metrics.ownerEnvironmentLabels[2]?.startsWith("Vault") &&
+            metrics.ownerEnvironmentLabels[2]?.includes("Protected business space");
+        if (!environmentLabelsMatch) {
           throw new Error(
             `The owner environment navigation labels were not preserved: ${JSON.stringify(metrics.ownerEnvironmentLabels)}`
           );

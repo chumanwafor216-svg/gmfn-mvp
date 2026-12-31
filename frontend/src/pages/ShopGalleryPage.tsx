@@ -12727,6 +12727,7 @@ export default function ShopGalleryPage() {
                   !shopLoadFailed &&
                   positiveNumber(product.id) > 0;
                 const showPublicProductLikeAction =
+                  !signedInOwnsShop &&
                   isProductOpen &&
                   !shopLoadFailed &&
                   positiveNumber(product.id) > 0;
@@ -13008,6 +13009,7 @@ export default function ShopGalleryPage() {
                           pointerEvents: "auto",
                         }}
                       >
+                        {!signedInOwnsShop ? (
                         <SecondaryButton
                           onClick={(event) => {
                             event.stopPropagation();
@@ -13040,6 +13042,7 @@ export default function ShopGalleryPage() {
                         >
                           {isProductLiked ? "\u2665" : "\u2661"}
                         </SecondaryButton>
+                        ) : null}
                         <SocialTagShareButton
                           target={buildProductSocialShareTarget(product)}
                           managedPublishing={{

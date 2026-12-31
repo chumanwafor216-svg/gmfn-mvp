@@ -12689,3 +12689,20 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   marketplace endpoints, so it is engineering evidence rather than proof of
   production API behavior or physical-device acceptance. No deployment or
   social publication occurred.
+
+## 2026-12-31 - Focused correction continuation from a8dfb669
+
+- Added `frontend/tools/fixtures/shop-spotlight-portrait.mp4`, a portable H.264
+  320x568 portrait fixture, and verified actual playback dimensions, advancing
+  time and `paused: false` at both 360px and 390px. The red `Shop now` action
+  remains in the same mobile Spotlight stage.
+- The Like blossom now scales down before opacity reaches zero. The buyer proof
+  covers a closed card, an opened card, reload persistence and the existing
+  API-backed Like path. Owner fixture views hide visitor Like controls.
+- Corrected the focused AEU and CBUK fixture identities. The AEU owner has no
+  visitor Save shortcut; the CBUK visitor retains `Save My GSN Shop`. The
+  authenticated owner and visitor cases were captured separately.
+- Disposable backend Like tests passed (`2 passed`) for buyer idempotency and
+  owner denial. The Playwright browser runner still uses mocked API routes
+  against the built frontend, so it is not a live browser-to-backend session;
+  physical-device and deployed-backend acceptance remain outstanding.
