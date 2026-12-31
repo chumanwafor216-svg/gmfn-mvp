@@ -998,6 +998,7 @@ async function run() {
       { name: "32-public-shop-cbuk-owner-390", scenario: "none", route: "/shop/GMFN-U-250E5C03", width: 390, expect: "CBUK Green Energy", shopGmfnId: "GMFN-U-250E5C03", shopName: "CBUK Green Energy", shopDescription: "CBUK Green Energy welcome", shopVoiceAttachmentId: null, shopImageUrl: null },
       { name: "33-public-shop-cbuk-visitor-390", scenario: "none", route: "/shop/GMFN-U-250E5C03", width: 390, expect: "CBUK Green Energy", shopGmfnId: "GMFN-U-250E5C03", shopName: "CBUK Green Energy", shopDescription: "CBUK Green Energy welcome", shopVoiceAttachmentId: null, shopImageUrl: null, authenticated: false },
       { name: "34-public-shop-diary-action-four-points-390", scenario: "none", route: "/shop/GMFN-U-DIARY", width: 390, expect: "Diary Kitchen", shopName: "Diary Kitchen", shopImageUrl: null },
+      { name: "35-public-shop-aeu-owner-390", scenario: "none", route: "/shop/GMFN-U-AEU", width: 390, expect: "AEU LTD", shopGmfnId: "GMFN-U-AEU", shopName: "AEU LTD", shopDescription: "AEU LTD welcome", shopVoiceAttachmentId: null, shopImageUrl: null },
     ];
     const requestedCases = String(process.env.GSN_SHOP_VISUAL_CASES || "")
       .split(",")

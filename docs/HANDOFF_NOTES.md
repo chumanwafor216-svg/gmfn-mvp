@@ -12643,3 +12643,25 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   preflight and whitespace checks pass. The visual fixture stopped on an
   unrelated existing install-prompt assertion after producing both captures;
   no installation behavior was changed. Deployment remains pending approval.
+
+## 2026-12-31 - Universal shopfront master v3 (review candidate)
+
+- Replaced the canonical universal master at
+  `frontend/public/branding/gsn-blessed-satch-marketplace-billboard-master.png`
+  with the supplied `gsn-universal-shopfront-master-v3.png` bytes: 1536x1024,
+  SHA-256 `6B4246B65FE39E07FF68CA645EEB722B73C0CFF65A34B467C3BB1F2EFA518F3E`.
+- Removed the prior second nameplate overlay. The existing business-first
+  merchant name now renders directly inside the v3 artwork's blank centre
+  panel with sharp metallic lettering and a small `SHOP` label; no merchant is
+  hardcoded and uploaded custom artwork precedence is unchanged.
+- Focused 390px captures were produced for `AEU LTD` and `Ardent Ebony Uplift
+  LTD` at `frontend/screenshots/shop-diary-phase1/35-public-shop-aeu-owner-390.png`
+  and `frontend/screenshots/shop-diary-phase1/24-public-shop-long-owner-390.png`.
+  Both preserve the full GSN wordmark, photographic globe and natural trolley.
+- The existing Spotlight height correction (`5b120841`) and shared Like
+  correction (`af46e638`) are already ancestors of this branch; no duplicate
+  or unrelated changes were added.
+- Frontend production build, universal-hero audit, Share audit and repository
+  preflight pass. The focused visual fixture produced both captures but stops
+  afterward on its known unrelated public install-prompt assertion; no install
+  behavior was changed. Deployment remains pending approval.
