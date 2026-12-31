@@ -95,8 +95,20 @@ assertNotContains(
 
 assertContains(
   "src/pages/LoginPage.tsx",
-  /<form onSubmit=\{onSubmit\} autoComplete="on">[\s\S]*id="gsn-sign-in-identifier"[\s\S]*name="username"[\s\S]*autoComplete="username"[\s\S]*id="gsn-sign-in-password"[\s\S]*name="password"[\s\S]*autoComplete="current-password"/,
+  /<form[\s\S]*?onSubmit=\{onSubmit\}[\s\S]*?autoComplete="on"[\s\S]*?id="gsn-sign-in-identifier"[\s\S]*?name="username"[\s\S]*?autoComplete="username(?: webauthn)?"[\s\S]*?id="gsn-sign-in-password"[\s\S]*?name="password"[\s\S]*?autoComplete="current-password"/,
   "Sign in must expose stable password-manager fields without storing credentials in GSN."
+);
+
+assertContains(
+  "src/pages/LoginPage.tsx",
+  /getPasskeyAvailability\(\)[\s\S]*?await onPasskeySignIn\(\)[\s\S]*?debugId="login\.passkey\.sign-in"[\s\S]*?Sign in with passkey/,
+  "Passkey sign-in must offer one discoverable automatic attempt per login mount and retain a visible manual fallback."
+);
+
+assertNotContains(
+  "src/pages/LoginPage.tsx",
+  /PASSKEY_SIGN_IN_(?:ATTEMPT_KEY|DAILY_LIMIT)|localStorage\.setItem\([^\n]*passkey\.sign-in/,
+  "Passkey sign-in must not be permanently disabled after success or capped by a persistent daily counter."
 );
 
 assertContains(

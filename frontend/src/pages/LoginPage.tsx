@@ -43,8 +43,6 @@ const BACKGROUND_SESSION_NOTICE =
   "GSN secured your member session when the app left the screen. Sign in again to continue.";
 const LOGIN_SHORTCUT_REMINDER_MS = 10_000;
 const PASSKEY_COMPANION_SHOWN_KEY = "gsn.passkey.enrollment-companion-shown";
-const PASSKEY_SIGN_IN_ATTEMPT_KEY = "gsn.passkey.sign-in-attempt";
-const PASSKEY_SIGN_IN_DAILY_LIMIT = 2;
 
 function pageShell(compact = false): React.CSSProperties {
   return {
@@ -590,6 +588,7 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
   const [passkeyCompanionOpen, setPasskeyCompanionOpen] = useState(false);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [passkeyAutoChecking, setPasskeyAutoChecking] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [sessionNotice, setSessionNotice] = useState<string | null>(() =>
@@ -681,28 +680,21 @@ export default function LoginPage() {
       if (!active) return;
       setPasskeyAvailable(available);
       if (!available || recoveryRequested) return;
+      setPasskeyAutoChecking(true);
+      setPasskeyBusy(true);
       try {
-        const stored = JSON.parse(window.localStorage.getItem(PASSKEY_SIGN_IN_ATTEMPT_KEY) || "{}");
-        if (stored.completed === true) return;
-        const day = new Date().toISOString().slice(0, 10);
-        const count = stored.day === day ? Number(stored.count || 0) : 0;
-        if (count >= PASSKEY_SIGN_IN_DAILY_LIMIT) return;
-        window.localStorage.setItem(PASSKEY_SIGN_IN_ATTEMPT_KEY, JSON.stringify({ day, count: count + 1 }));
-        setPasskeyAutoChecking(true);
-        try {
-          await onPasskeySignIn();
-        } catch (error: any) {
-          if (!active) return;
-          const message = safeStr(error?.message || error).toLowerCase();
-          setErr(
-            message.includes("cancel")
-              ? "Passkey sign-in was cancelled. Use your password or recovery instead."
-              : "Passkey sign-in could not be completed on this device. Use your password or recovery instead."
-          );
-          setPasskeyAutoChecking(false);
-        }
-      } catch {
-        // A storage-restricted browser should simply keep the normal sign-in form.
+        await onPasskeySignIn();
+      } catch (error: any) {
+        if (!active) return;
+        const message = safeStr(error?.message || error).toLowerCase();
+        setErr(
+          message.includes("cancel")
+            ? "Passkey sign-in was cancelled. You can use your password instead."
+            : "Passkey sign-in could not be completed on this device. Use your password or recovery instead."
+        );
+        setPasskeyAutoChecking(false);
+      } finally {
+        if (active) setPasskeyBusy(false);
       }
     })();
     return () => { active = false; };
@@ -863,16 +855,32 @@ export default function LoginPage() {
     const token = safeStr(result?.access_token);
     const me = token ? await getMeWithTokenRetry(token) : null;
     if (!me?.id) throw new Error("Passkey sign-in could not open the GSN session.");
-    try {
-      window.localStorage.setItem(PASSKEY_SIGN_IN_ATTEMPT_KEY, JSON.stringify({ completed: true }));
-    } catch {
-      // The server session is still authoritative if browser storage is unavailable.
-    }
     setPasskeyAutoChecking(false);
     setMsg("Passkey sign-in successful. Opening your workspace...");
     setTimeout(() => {
       nav(publishRecoveryTarget() || redirectTarget, { replace: true });
     }, 500);
+  }
+
+  async function handlePasskeySignIn() {
+    if (passkeyBusy) return;
+    setErr(null);
+    setMsg(null);
+    setPasskeyBusy(true);
+    setPasskeyAutoChecking(true);
+    try {
+      await onPasskeySignIn();
+    } catch (error: any) {
+      const message = safeStr(error?.message || error).toLowerCase();
+      setErr(
+        message.includes("cancel")
+          ? "Passkey sign-in was cancelled. You can use your password instead."
+          : "Passkey sign-in could not be completed on this device. Use your password or recovery instead."
+      );
+      setPasskeyAutoChecking(false);
+    } finally {
+      setPasskeyBusy(false);
+    }
   }
 
   function openCreateRoute() {
@@ -1503,6 +1511,40 @@ export default function LoginPage() {
               }}
             >
               Checking for your GSN passkey. Confirm with your phone screen lock if your device asks.
+            </div>
+          ) : null}
+
+          {passkeyAvailable && !passkeyAutoChecking ? (
+            <div
+              style={{
+                marginBottom: 16,
+                borderRadius: 22,
+                border: "1px solid rgba(243,208,106,0.42)",
+                background: "linear-gradient(180deg, rgba(243,208,106,0.13) 0%, rgba(255,255,255,0.06) 100%)",
+                padding: "14px 16px 12px",
+                boxShadow: "0 18px 34px rgba(0,8,18,0.18)",
+              }}
+            >
+              <SecondaryButton
+                type="button"
+                onClick={handlePasskeySignIn}
+                disabled={busy || passkeyBusy || recoveryBusy}
+                stableHeight={54}
+                fullWidth
+                debugId="login.passkey.sign-in"
+                style={{
+                  borderColor: "rgba(243,208,106,0.72)",
+                  color: "#FFF7D6",
+                  background: "rgba(243,208,106,0.14)",
+                  fontWeight: 950,
+                  fontSize: 16,
+                }}
+              >
+                {passkeyBusy ? "Waiting for your device..." : "Sign in with passkey"}
+              </SecondaryButton>
+              <div style={{ marginTop: 8, textAlign: "center", color: "rgba(235,243,252,0.78)", fontSize: 12, lineHeight: 1.4 }}>
+                Use your device screen lock or security key. Password and recovery remain available.
+              </div>
             </div>
           ) : null}
 

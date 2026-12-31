@@ -60,6 +60,45 @@ async function companionOrDiagnostic(page) {
   }
 }
 
+async function signOut(page) {
+  await page.goto(`${baseUrl}/app/dashboard`, { waitUntil: "domcontentloaded" });
+  const navigationButton = page.getByRole("button", { name: /Open navigation/ });
+  await navigationButton.waitFor({ state: "visible", timeout: 20_000 });
+  if (await navigationButton.isVisible()) {
+    await navigationButton.click();
+  }
+  const logoutButtons = page.getByRole("button", { name: "Log out" });
+  let clickedLogout = false;
+  for (let index = 0; index < await logoutButtons.count(); index += 1) {
+    const button = logoutButtons.nth(index);
+    if (await button.isVisible()) {
+      await button.click();
+      clickedLogout = true;
+      break;
+    }
+  }
+  if (!clickedLogout) throw new Error("The authenticated app did not expose the existing Log out action.");
+  await page.waitForURL(/\/login/, { timeout: 20_000 });
+}
+
+async function signInWithPasskeyAndVerify(page) {
+  await page.goto(`${baseUrl}/login?force=1`, { waitUntil: "domcontentloaded" });
+  const meResponsePromise = page.waitForResponse(
+    (response) => response.url().includes("/auth/me") && response.status() === 200,
+    { timeout: 20_000 }
+  );
+  const meResponse = await meResponsePromise;
+  const meBody = await meResponse.json();
+  if (String(meBody?.email || "").toLowerCase() !== testEmail.toLowerCase()) {
+    throw new Error(`Passkey authenticated the wrong account: ${JSON.stringify({ email: meBody?.email, gmfn_id: meBody?.gmfn_id })}`);
+  }
+  if (!String(meBody?.gmfn_id || "").trim()) {
+    throw new Error("Passkey authenticated without the expected GSN identity.");
+  }
+  await page.waitForURL(/\/app\//, { timeout: 20_000 });
+  return { meResponse, meBody };
+}
+
 const dismissContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const dismissPage = await dismissContext.newPage();
 await addAuthenticator(dismissContext, dismissPage);
@@ -79,53 +118,27 @@ const enableCompanion = await companionOrDiagnostic(enablePage);
 await enableCompanion.getByRole("button", { name: "Enable passkey" }).click();
 await enablePage.waitForURL(/\/shop\//, { timeout: 20_000 });
 
-await enablePage.goto(`${baseUrl}/app/dashboard`, { waitUntil: "domcontentloaded" });
-const navigationButton = enablePage.getByRole("button", { name: /Open navigation/ });
-await navigationButton.waitFor({ state: "visible", timeout: 20_000 });
-if (await navigationButton.isVisible()) {
-  await navigationButton.click();
-}
-const logoutButtons = enablePage.getByRole("button", { name: "Log out" });
-let clickedLogout = false;
-for (let index = 0; index < await logoutButtons.count(); index += 1) {
-  const button = logoutButtons.nth(index);
-  if (await button.isVisible()) {
-    await button.click();
-    clickedLogout = true;
-    break;
-  }
-}
-if (!clickedLogout) throw new Error("The authenticated app did not expose the existing Log out action.");
-await enablePage.waitForURL(/\/login/, { timeout: 20_000 });
-
-await enablePage.goto(`${baseUrl}/login?force=1`, { waitUntil: "domcontentloaded" });
-const meResponsePromise = enablePage.waitForResponse(
-  (response) => response.url().includes("/auth/me") && response.status() === 200,
-  { timeout: 20_000 }
-);
-const meResponse = await meResponsePromise;
-const meBody = await meResponse.json();
-if (String(meBody?.email || "").toLowerCase() !== testEmail.toLowerCase()) {
-  throw new Error(`Passkey authenticated the wrong account: ${JSON.stringify({ email: meBody?.email, gmfn_id: meBody?.gmfn_id })}`);
-}
-if (!String(meBody?.gmfn_id || "").trim()) {
-  throw new Error("Passkey authenticated without the expected GSN identity.");
-}
-await enablePage.waitForURL(/\/app\//, { timeout: 20_000 });
+await signOut(enablePage);
+const firstPasskeyCycle = await signInWithPasskeyAndVerify(enablePage);
 await enablePage.screenshot({ path: "C:\\tmp\\ux08a-passkey-signin-390.png", fullPage: true });
+
+await signOut(enablePage);
+const secondPasskeyCycle = await signInWithPasskeyAndVerify(enablePage);
+await enablePage.screenshot({ path: "C:\\tmp\\ux08a-passkey-signin-cycle-2-390.png", fullPage: true });
 
 console.log(JSON.stringify({
   viewport: "390x844",
   dismissal: "passed",
   enrollment: "passed",
   native_device_consent: "passed",
-  ui_logout: "passed",
-  discoverable_sign_in: "passed",
-  auth_me_status: meResponse.status(),
-  auth_me_identity: { email: meBody.email, gmfn_id: meBody.gmfn_id },
+  ui_logout_cycles: 2,
+  discoverable_sign_in_cycles: 2,
+  auth_me_statuses: [firstPasskeyCycle.meResponse.status(), secondPasskeyCycle.meResponse.status()],
+  auth_me_identity: { email: secondPasskeyCycle.meBody.email, gmfn_id: secondPasskeyCycle.meBody.gmfn_id },
   screenshots: [
     "C:\\tmp\\ux08a-passkey-companion-390.png",
     "C:\\tmp\\ux08a-passkey-signin-390.png",
+    "C:\\tmp\\ux08a-passkey-signin-cycle-2-390.png",
   ],
 }));
 
