@@ -237,6 +237,7 @@
     "smoke:invitation-journey-review": "node tools/smoke-invitation-journey-review.mjs",
     "smoke:corrected-community-entry-pixel": "node tools/smoke-corrected-community-entry-pixel.mjs",
     "smoke:pwa-boot-recovery": "node tools/smoke-pwa-boot-recovery.mjs",
+    "audit:passkey-pwa-origin": "node tools/audit-passkey-pwa-origin.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "audit:dashboard-passport-hitboxes": "node tools/audit-dashboard-passport-hitboxes.mjs",

@@ -57,7 +57,8 @@
             coverWelcomeSession = "";
           }
 
-          if (window.location.hostname.toLowerCase() !== "frontend.onrender.com") {
+          var suspendedHosts = ["frontend.onrender.com", "gmfn-frontend.onrender.com"];
+          if (suspendedHosts.indexOf(window.location.hostname.toLowerCase()) === -1) {
             var openedFromCover =
               entryFrom === "cover" && coverWelcomeSession === "active";
             var openedFromLogin = entryFrom === "login";

@@ -5,7 +5,10 @@ export const PUBLIC_SHOP_DIARIES_ANCHOR = "shop-diaries";
 export const PUBLIC_SHOP_PRODUCTS_ANCHOR = "products-services";
 export const PUBLIC_SHOP_SPOTLIGHT_ANCHOR = "public-shop-spotlight";
 export const PUBLIC_SHOP_VAULT_ANCHOR = "private-vault";
-const SUSPENDED_PUBLIC_FRONTEND_HOSTS = new Set(["frontend.onrender.com"]);
+const SUSPENDED_PUBLIC_FRONTEND_HOSTS = new Set([
+  "frontend.onrender.com",
+  "gmfn-frontend.onrender.com",
+]);
 const UNREADY_PUBLIC_CREDENTIAL_KEYS = new Set([
   "awaiting issue",
   "not issued yet",
