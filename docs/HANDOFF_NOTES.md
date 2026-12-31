@@ -12805,3 +12805,24 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   ledger entry.
 - No new payment, top-up, provider registration, production change or webhook
   delivery claim was made while applying this correction.
+
+## 2026-12-31 - Revolut Sandbox Quick Tunnel evidence verification (review only)
+
+- Read-only inspection of `tmp/gsn-revolut-webhook-quick-tunnel-20261231.db`
+  confirmed one isolated acquisition order and one completed £1 receipt.
+- The stored Sandbox receiving account UUID in the expected-payment binding and
+  the bank-event destination metadata both equal
+  `a9110d6c-029a-e2db-0040-009e5d942a86`; the comparison was performed as UUIDs,
+  not string-prefix or display-name matching.
+- The database contains exactly one confirmed canonical `webhook_api` bank
+  event (ID `1`) for transaction
+  `0582a0cd-c66a-e3e6-0040-00d029d20be4`, reference `GSNGB595019C23DC`, GBP
+  amount `1.00`, linked to expected payment `1`.
+- The acquisition order is `allocated` with exactly one linked ledger entry
+  (ID `1`, workflow `pipeline_credit.acquisition.bank_confirmed`, credit `50`).
+  The regional PC wallet `customer_service:user:1` is `50` PC with zero reserved
+  balance. No additional credit or payment was created by this inspection.
+- The runner now waits for Quick Tunnel readiness before webhook registration;
+  the public callback must reach the isolated listener and return its expected
+  `404`. This check retries temporary DNS and connection failures for five
+  minutes.

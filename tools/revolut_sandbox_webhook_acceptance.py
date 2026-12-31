@@ -122,6 +122,7 @@ class _WebhookHandler(BaseHTTPRequestHandler):
         ):
             if value is not None:
                 observation[key] = value
+        print(_safe_json({"callback_observation": observation}), flush=True)
         self.server.state.callback_posts.put(observation)
 
     def do_GET(self) -> None:
@@ -314,6 +315,35 @@ def _request_status(url: str, *, method: str = "GET") -> int:
         return int(exc.code)
 
 
+def _wait_for_tunnel_readiness(tunnel_url: str, *, timeout_seconds: int = 300) -> dict[str, Any]:
+    """Wait until the public tunnel reaches this listener before registration."""
+    readiness_url = f"{tunnel_url}{WEBHOOK_PATH}"
+    deadline = time.monotonic() + max(1, int(timeout_seconds))
+    attempts = 0
+    last_error = "no response"
+    while time.monotonic() < deadline:
+        attempts += 1
+        try:
+            status = _request_status(readiness_url)
+            if status == 404:
+                result = {
+                    "url": readiness_url,
+                    "http_status": status,
+                    "attempts": attempts,
+                    "ready": True,
+                }
+                print(_safe_json({"quick_tunnel_ready": result}), flush=True)
+                return result
+            last_error = f"HTTP {status}"
+        except (OSError, TimeoutError, urllib.error.URLError) as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+        time.sleep(2)
+    raise SystemExit(
+        "Cloudflare Quick Tunnel did not reach the isolated webhook listener within "
+        f"{int(timeout_seconds)} seconds; last readiness error: {last_error}"
+    )
+
+
 def _post_signed(
     url: str,
     payload: Mapping[str, Any],
@@ -458,6 +488,7 @@ def main() -> int:
         )
         tunnel_url = _tunnel_url(tunnel, args.tunnel_timeout_seconds)
         callback_url = f"{tunnel_url}{WEBHOOK_PATH}"
+        _wait_for_tunnel_readiness(tunnel_url, timeout_seconds=300)
         registration = client.create_transaction_webhook(webhook_url=callback_url)
         registration_body = registration.get("webhook") if isinstance(registration.get("webhook"), Mapping) else registration
         webhook_id = str(registration_body.get("id") or registration_body.get("webhook_id") or "").strip()
@@ -608,6 +639,8 @@ def main() -> int:
                     first_result = candidate
                     break
         if first_result is None:
+            grace_started_at = _utc_now()
+            grace_started = time.monotonic()
             failed_event_diagnostics = [
                 _safe_failed_event(item)
                 for item in client.list_failed_webhook_events(webhook_id)
@@ -617,11 +650,12 @@ def main() -> int:
                     {
                         "initial_delivery_timeout": True,
                         "delivery_started_at": delivery_started_at,
+                        "grace_started_at": grace_started_at,
                         "failed_event_diagnostics": failed_event_diagnostics,
                     }
                 )
             )
-            grace_deadline = delivery_started + max(2100, int(args.delivery_grace_seconds))
+            grace_deadline = grace_started + max(2100, int(args.delivery_grace_seconds))
             while time.monotonic() < grace_deadline:
                 try:
                     candidate = server.state.results.get(timeout=1)
