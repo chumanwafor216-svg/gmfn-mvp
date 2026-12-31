@@ -12553,3 +12553,23 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Unrelated disposable-only API noise (`/trust-slips/me` 500 and no-community
   `/loans` 404) was not part of the passkey path and was not changed. No
   production, physical-device, payment, DNS or deployment claim is made.
+
+## 2026-12-31 - Frontend Like and passkey correction integration (review only)
+
+- Combined the validated Products & Services Like correction `af46e638` with
+  the passkey inline-recovery correction `9d435b13` on the shared current
+  frontend line. The resulting candidate is `41a7ff04`.
+- The Like correction remains scoped to the existing Shop Gallery journey: it
+  reuses private Like state, the existing Spotlight-style heart blossom,
+  visible success/removal feedback and per-product loading guards. No new Like
+  engine or backend change was added.
+- The passkey correction remains scoped to Identity Integrity: Add a passkey
+  opens the existing recovery verification inline, then the existing
+  session-bound WebAuthn enrollment path; ordinary passkey sign-in and fallback
+  remain unchanged.
+- Focused public-shop action and Identity Integrity package audits passed,
+  frontend production build passed, repository preflight passed, and the
+  combined diff is whitespace-clean. The unrelated newline-only PostgreSQL
+  test edit remains unstaged and is excluded.
+- No backend deployment, payment change, social activation, or physical-phone
+  acceptance was performed. Exact-SHA CI and release approval remain pending.
