@@ -12764,3 +12764,23 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Focused Revolut tests pass (`10 passed`), compilation, diff check and
   repository preflight pass. This worker evidence is not a genuine provider
   webhook-delivery result; that remains a separate acceptance item.
+
+## 2026-12-31 - Revolut Sandbox webhook runner hardening (review only)
+
+- The existing `tools/revolut_sandbox_webhook_acceptance.py` remains the only
+  real-webhook acceptance runner. It starts a narrow stdlib listener through a
+  temporary Cloudflare Quick Tunnel; every non-webhook route returns `404`.
+- The runner now forces the process-local recovery loop off, verifies the
+  callback route and an unrelated route before the payment, confirms the exact
+  two-event webhook registration is visible and active, and performs a signed
+  ignored-event probe before creating the one permitted Sandbox top-up.
+- Callback arrival, processing start/completion, persisted ledger-entry time
+  and post-commit observation time are emitted as sanitized timestamps. The
+  runner verifies one allocated 50-PC ledger entry and sends one signed
+  duplicate callback through the public tunnel, which must fail closed.
+- If the initial callback window expires, the runner inspects sanitized failed
+  event diagnostics and waits at least 35 minutes for provider retries before
+  inspecting diagnostics again and cleaning up the webhook and tunnel. It
+  never creates a second top-up.
+- This is runner preparation only. No fresh provider payment, genuine callback,
+  live webhook or production change is claimed in this slice.

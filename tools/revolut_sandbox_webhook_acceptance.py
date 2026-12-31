@@ -9,6 +9,7 @@ webhook signing secret remain process-local and are never printed or saved.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
@@ -44,6 +45,12 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--cloudflared-path", default="cloudflared", help="cloudflared executable or absolute path")
     parser.add_argument("--tunnel-timeout-seconds", type=int, default=45)
     parser.add_argument("--webhook-timeout-seconds", type=int, default=90)
+    parser.add_argument(
+        "--delivery-grace-seconds",
+        type=int,
+        default=2100,
+        help="minimum additional provider retry window after the initial callback timeout (default: 35 minutes)",
+    )
     return parser
 
 
@@ -62,6 +69,10 @@ class _WebhookState:
         self.api_key = api_key
         self.signing_secret = signing_secret
         self.results: queue.Queue[dict[str, Any]] = queue.Queue()
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
 class _WebhookHandler(BaseHTTPRequestHandler):
@@ -83,6 +94,7 @@ class _WebhookHandler(BaseHTTPRequestHandler):
         self._reply(404, {"detail": "not found"})
 
     def do_POST(self) -> None:
+        callback_arrived_at = _utc_now()
         if self.path != WEBHOOK_PATH:
             self._reply(404, {"detail": "not found"})
             return
@@ -112,17 +124,46 @@ class _WebhookHandler(BaseHTTPRequestHandler):
             if not isinstance(payload, Mapping):
                 raise ValueError("payload is not an object")
             from app.db.database import SessionLocal
+            from app.db.pipeline_credit_models import (
+                PipelineCreditAcquisitionOrder,
+                PipelineCreditLedgerEntry,
+            )
             from app.services.revolut_sandbox_webhook_service import (
                 process_revolut_sandbox_webhook_event,
             )
 
+            processing_started_at = _utc_now()
             with SessionLocal() as db:
                 result = process_revolut_sandbox_webhook_event(
                     db,
                     payload=payload,
                     client=RevolutSandboxClient(self.server.state.api_key),
                 )
-            self.server.state.results.put(dict(result))
+                result = dict(result)
+                expected_payment_id = result.get("expected_payment_id")
+                if expected_payment_id is not None:
+                    order = (
+                        db.query(PipelineCreditAcquisitionOrder)
+                        .filter(PipelineCreditAcquisitionOrder.expected_payment_id == int(expected_payment_id))
+                        .one_or_none()
+                    )
+                    if order is not None and order.allocation_ledger_entry_id is not None:
+                        ledger_entry = db.get(
+                            PipelineCreditLedgerEntry,
+                            int(order.allocation_ledger_entry_id),
+                        )
+                        if ledger_entry is not None:
+                            result["ledger_entry_id"] = int(ledger_entry.id)
+                            result["ledger_entry_created_at"] = (
+                                ledger_entry.created_at.isoformat()
+                                if ledger_entry.created_at
+                                else None
+                            )
+                result["callback_arrived_at"] = callback_arrived_at
+                result["processing_started_at"] = processing_started_at
+                result["processing_completed_at"] = _utc_now()
+                result["ledger_commit_observed_at"] = _utc_now()
+            self.server.state.results.put(result)
             self._reply(200, {"ok": True, "status": result.get("status")})
         except (ValueError, RevolutSandboxError) as exc:
             self._reply(400 if isinstance(exc, ValueError) else 503, {"detail": str(exc)})
@@ -192,11 +233,20 @@ def _safe_transaction_shape(transaction: Mapping[str, Any]) -> dict[str, Any]:
     return verify_transaction_shape(transaction)
 
 
-def _post_duplicate(local_port: int, payload: Mapping[str, Any], secret: str) -> dict[str, Any]:
+def _request_status(url: str, *, method: str = "GET") -> int:
+    request = urllib.request.Request(url, method=method)
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return int(response.status)
+    except urllib.error.HTTPError as exc:
+        return int(exc.code)
+
+
+def _post_signed(url: str, payload: Mapping[str, Any], secret: str) -> tuple[int, dict[str, Any]]:
     raw_body = _safe_json(payload).encode("utf-8")
     timestamp = str(int(time.time() * 1000))
     request = urllib.request.Request(
-        f"http://127.0.0.1:{local_port}{WEBHOOK_PATH}",
+        url,
         data=raw_body,
         headers={
             "Content-Type": "application/json",
@@ -206,7 +256,22 @@ def _post_duplicate(local_port: int, payload: Mapping[str, Any], secret: str) ->
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=15) as response:
-        return json.loads(response.read().decode("utf-8"))
+        return int(response.status), json.loads(response.read().decode("utf-8"))
+
+
+def _safe_failed_event(event: Mapping[str, Any]) -> dict[str, Any]:
+    safe_keys = (
+        "id",
+        "event",
+        "status",
+        "error",
+        "message",
+        "created_at",
+        "updated_at",
+        "attempts",
+        "last_attempt_at",
+    )
+    return {key: event.get(key) for key in safe_keys if event.get(key) is not None}
 
 
 def main() -> int:
@@ -216,6 +281,9 @@ def main() -> int:
         raise SystemExit("Set GSN_REVOLUT_SANDBOX_ENABLED=1 in this local shell only")
     if os.getenv("GSN_PAYMENT_OPERATIONS_ENABLED", "0").strip().lower() not in {"1", "true", "yes", "on"}:
         raise SystemExit("Set GSN_PAYMENT_OPERATIONS_ENABLED=1 in this isolated local shell only")
+    # This runner proves provider callbacks, not the separate missed-event
+    # recovery path. Keep the process-local application recovery loop off.
+    os.environ["GSN_ENABLE_REVOLUT_SANDBOX_WEBHOOK_RECOVERY_LOOP"] = "0"
     cloudflared = shutil.which(args.cloudflared_path) or (args.cloudflared_path if Path(args.cloudflared_path).exists() else None)
     if not cloudflared:
         raise SystemExit("cloudflared is required. Install the Cloudflare CLI locally, then rerun this command.")
@@ -265,6 +333,7 @@ def main() -> int:
     listener.start()
     tunnel: Optional[subprocess.Popen[str]] = None
     webhook_id = ""
+    failed_event_diagnostics: list[dict[str, Any]] = []
     try:
         tunnel = subprocess.Popen(
             [cloudflared, "tunnel", "--url", f"http://127.0.0.1:{server.server_port}", "--no-autoupdate"],
@@ -282,7 +351,65 @@ def main() -> int:
         if not webhook_id or not signing_secret:
             raise SystemExit("Revolut did not return a webhook ID and signing secret; refusing to continue")
         server.state.signing_secret = signing_secret
-        print(_safe_json({"callback_url": callback_url, "webhook_id": webhook_id, "events": ["TransactionCreated", "TransactionStateChanged"], "signing_secret_stored_in_memory": True}))
+        active_registration = next(
+            (
+                item
+                for item in client.list_webhooks()
+                if str(item.get("id") or item.get("webhook_id") or "").strip() == webhook_id
+            ),
+            None,
+        )
+        if not isinstance(active_registration, Mapping):
+            raise SystemExit("The registered Sandbox webhook was not visible in the active webhook list")
+        registered_status = str(active_registration.get("status") or "active").strip().lower()
+        if registered_status in {"inactive", "disabled", "deleted", "failed"}:
+            raise SystemExit(f"The registered Sandbox webhook is not active: {registered_status}")
+        if str(active_registration.get("url") or "").strip() != callback_url:
+            raise SystemExit("The active Sandbox webhook URL does not match the temporary callback")
+        registered_events = set(active_registration.get("events") or [])
+        if registered_events != {"TransactionCreated", "TransactionStateChanged"}:
+            raise SystemExit("The active Sandbox webhook event scope is not the two approved transaction events")
+        print(
+            _safe_json(
+                {
+                    "callback_url": callback_url,
+                    "webhook_id": webhook_id,
+                    "registration_active": True,
+                    "events": sorted(registered_events),
+                    "recovery_polling_enabled": False,
+                    "signing_secret_stored_in_memory": True,
+                }
+            )
+        )
+
+        callback_get_status = _request_status(callback_url)
+        unrelated_route_status = _request_status(f"{tunnel_url}/not-the-gsn-webhook")
+        probe_status, probe_response = _post_signed(
+            callback_url,
+            {"event": "GSNAcceptanceProbe", "data": {}},
+            signing_secret,
+        )
+        try:
+            probe_result = server.state.results.get(timeout=15)
+        except queue.Empty as exc:
+            raise SystemExit("The signed HTTPS callback probe did not reach the isolated listener") from exc
+        if callback_get_status != 404 or unrelated_route_status != 404:
+            raise SystemExit("The temporary tunnel exposed a route other than the narrow webhook listener")
+        if probe_status != 200 or probe_result.get("reason") != "unsupported_event":
+            raise SystemExit("The signed HTTPS callback probe did not return the expected ignored result")
+        print(
+            _safe_json(
+                {
+                    "callback_probe": {
+                        "post_status": probe_status,
+                        "processor_result": probe_result,
+                        "response": probe_response,
+                    },
+                    "callback_get_status": callback_get_status,
+                    "unrelated_route_status": unrelated_route_status,
+                }
+            )
+        )
 
         with SessionLocal() as db:
             pack = _find_pack(db, pack_id)
@@ -313,9 +440,11 @@ def main() -> int:
         transaction_id = str(created.get("id") or created.get("transaction_id") or "").strip()
         if not transaction_id:
             raise SystemExit("Sandbox top-up returned no transaction ID")
-        print(_safe_json({"provider_top_up_requested": True, "transaction_id": transaction_id}))
+        print(_safe_json({"provider_top_up_requested": True, "transaction_id": transaction_id, "requested_at": _utc_now()}))
 
-        deadline = time.monotonic() + max(15, int(args.webhook_timeout_seconds))
+        delivery_started_at = _utc_now()
+        delivery_started = time.monotonic()
+        deadline = delivery_started + max(15, int(args.webhook_timeout_seconds))
         first_result: Optional[dict[str, Any]] = None
         last_result: Optional[dict[str, Any]] = None
         while time.monotonic() < deadline:
@@ -328,28 +457,94 @@ def main() -> int:
                 if candidate.get("status") == "credited":
                     first_result = candidate
                     break
+        if first_result is None:
+            failed_event_diagnostics = [
+                _safe_failed_event(item)
+                for item in client.list_failed_webhook_events(webhook_id)
+            ]
+            print(
+                _safe_json(
+                    {
+                        "initial_delivery_timeout": True,
+                        "delivery_started_at": delivery_started_at,
+                        "failed_event_diagnostics": failed_event_diagnostics,
+                    }
+                )
+            )
+            grace_deadline = delivery_started + max(2100, int(args.delivery_grace_seconds))
+            while time.monotonic() < grace_deadline:
+                try:
+                    candidate = server.state.results.get(timeout=1)
+                except queue.Empty:
+                    continue
+                if candidate.get("transaction_id") == transaction_id:
+                    last_result = candidate
+                    if candidate.get("status") == "credited":
+                        first_result = candidate
+                        break
         if first_result is None or first_result.get("status") != "credited":
-            raise SystemExit(f"Revolut did not deliver a credited callback within the timeout: {last_result or 'no callback'}")
+            raise SystemExit(
+                "Revolut did not deliver a credited callback within the initial timeout plus 35-minute grace: "
+                f"{last_result or 'no callback'}"
+            )
         print(_safe_json({"webhook_delivery": first_result}))
 
-        duplicate_response = _post_duplicate(
-            server.server_port,
+        duplicate_status, duplicate_response = _post_signed(
+            callback_url,
             {"event": "TransactionStateChanged", "data": {"id": transaction_id}},
             signing_secret,
         )
         duplicate_result = server.state.results.get(timeout=15)
-        print(_safe_json({"duplicate_delivery": duplicate_response, "duplicate_processing": duplicate_result}))
+        print(_safe_json({"duplicate_delivery_status": duplicate_status, "duplicate_delivery": duplicate_response, "duplicate_processing": duplicate_result}))
         if duplicate_result.get("reason") != "duplicate_provider_transaction":
             raise SystemExit("Duplicate webhook did not fail closed")
 
         with SessionLocal() as db:
             account_row = db.query(PipelineCreditAccount).filter_by(account_key=f"customer_service:user:{args.user_id}").one()
             balance = pipeline_credit_balance(db, account_id=int(account_row.id))
-            print(_safe_json({"expected_payment_id": expected_id, "credited_pc": str(balance), "latency_ms": first_result.get("confirmed_to_wallet_credit_ms")}))
-            if Decimal(str(balance)) != Decimal("50.00"):
-                raise SystemExit("Expected exactly 50 UK PC after the first valid webhook")
+            from app.db.pipeline_credit_models import PipelineCreditAcquisitionOrder, PipelineCreditLedgerEntry
+
+            order = (
+                db.query(PipelineCreditAcquisitionOrder)
+                .filter(PipelineCreditAcquisitionOrder.expected_payment_id == expected_id)
+                .one()
+            )
+            allocation_entries = (
+                db.query(PipelineCreditLedgerEntry)
+                .filter(PipelineCreditLedgerEntry.workflow_key == "pipeline_credit.acquisition.bank_confirmed")
+                .filter(PipelineCreditLedgerEntry.reference_id == str(order.id))
+                .all()
+            )
+            print(
+                _safe_json(
+                    {
+                        "expected_payment_id": expected_id,
+                        "credited_pc": str(balance),
+                        "allocation_status": order.status,
+                        "allocation_ledger_entries": len(allocation_entries),
+                        "ledger_entry_created_at": (
+                            allocation_entries[0].created_at.isoformat()
+                            if allocation_entries
+                            else None
+                        ),
+                        "ledger_commit_observed_at": _utc_now(),
+                        "callback_processing_latency_ms": first_result.get("confirmed_to_wallet_credit_ms"),
+                    }
+                )
+            )
+            if Decimal(str(balance)) != Decimal("50.00") or order.status != "allocated" or len(allocation_entries) != 1:
+                raise SystemExit("Expected exactly one allocated 50 UK PC ledger entry after the first valid webhook")
         return 0
     finally:
+        if webhook_id:
+            try:
+                failed_event_diagnostics = [
+                    _safe_failed_event(item)
+                    for item in client.list_failed_webhook_events(webhook_id)
+                ]
+                print(_safe_json({"failed_event_diagnostics_before_cleanup": failed_event_diagnostics}))
+            except Exception as exc:
+                print(_safe_json({"failed_event_diagnostics_before_cleanup": "unavailable", "error_type": type(exc).__name__}))
         if webhook_id:
             try:
                 client.delete_webhook(webhook_id)
