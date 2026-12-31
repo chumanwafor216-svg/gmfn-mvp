@@ -12573,3 +12573,24 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   test edit remains unstaged and is excluded.
 - No backend deployment, payment change, social activation, or physical-phone
   acceptance was performed. Exact-SHA CI and release approval remain pending.
+
+## 2026-12-31 - Repeatable passkey sign-in correction (review only)
+
+- Removed the persistent success marker and daily two-attempt limit from the
+  login-page passkey flow. Each newly mounted compatible login page makes one
+  discoverable native attempt; cancellation leaves the password form and the
+  visible `Sign in with passkey` fallback available without retrying on the
+  same page.
+- Extended `frontend/tools/smoke-ux08a-passkey-enrollment.mjs` to verify
+  cancellation, manual enrollment, logout, and two consecutive passkey
+  sign-in cycles on the same Chromium virtual authenticator. Against a fresh
+  disposable SQLite/FastAPI fixture at 390x844, both cycles returned
+  `/auth/me` 200 for `admin@test.com` / `GMFN-U-PASSKEY02`.
+- Focused entry-auth audit and frontend production build passed. Evidence
+  screenshots: `C:\tmp\ux08a-passkey-companion-390.png`,
+  `C:\tmp\ux08a-passkey-signin-390.png`, and
+  `C:\tmp\ux08a-passkey-signin-cycle-2-390.png`.
+- Commit `05afe3d78f77d87828d22a023fe69426353fafbe` was pushed to the review
+  branch. The configured `origin` is a local repository mirror rather than a
+  GitHub URL, so exact-SHA GitHub CI could not be queried or claimed. No
+  production deployment or physical-device acceptance was performed.
