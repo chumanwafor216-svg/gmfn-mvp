@@ -635,9 +635,11 @@ def test_root_share_shop_card_keeps_current_storefront_as_primary_image(client, 
 
 def test_current_shopfront_artwork_is_packaged_with_frontend():
     assert share_preview_route.CURRENT_SHOPFRONT_DEFAULT_ARTWORK_PATH.is_file()
+    assert share_preview_route.CURRENT_SHOPFRONT_DEFAULT_ARTWORK_PATH.name == (
+        "gsn-blessed-satch-marketplace-billboard-master.png"
+    )
     with Image.open(share_preview_route.CURRENT_SHOPFRONT_DEFAULT_ARTWORK_PATH) as artwork:
-        assert artwork.width >= 400
-        assert artwork.height >= 400
+        assert artwork.size == (1536, 1024)
 
 
 def test_public_shop_story_png_is_framed_and_preserves_exact_merchant_name(client, monkeypatch):

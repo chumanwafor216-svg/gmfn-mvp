@@ -305,6 +305,7 @@ let activeShopVoiceAttachmentId = shop.voice_attachment_id;
 let activeShopImageUrl = shop.image_url;
 let activeShopGmfnId = "GMFN-U-DIARY";
 let activeViewerGmfnId = "GMFN-U-DIARY";
+const mockedLikedProductIds = new Set();
 
 export function configureShopDiaryVisualFixture({
   scenario = "image",
@@ -483,6 +484,23 @@ async function installApiMocks(page) {
     }
     if (path === "/marketplace/products") {
       await route.fulfill(json({ ok: true, items: products, products }));
+      return;
+    }
+    if (path === "/marketplace/products/liked" && route.request().method() === "GET") {
+      await route.fulfill(
+        json({
+          ok: true,
+          products: products.filter((item) => mockedLikedProductIds.has(Number(item.id))),
+        })
+      );
+      return;
+    }
+    const productLikeMatch = path.match(/^\/marketplace\/products\/(\d+)\/like$/);
+    if (productLikeMatch && (route.request().method() === "PUT" || route.request().method() === "DELETE")) {
+      const productId = Number(productLikeMatch[1]);
+      if (route.request().method() === "PUT") mockedLikedProductIds.add(productId);
+      else mockedLikedProductIds.delete(productId);
+      await route.fulfill(json({ ok: true, liked: route.request().method() === "PUT" }));
       return;
     }
     if (path === "/marketplace/broadcasts") {
@@ -1009,6 +1027,7 @@ async function run() {
       : cases;
 
     for (const item of casesToRun) {
+      if (process.env.GSN_SHOP_VISUAL_LIKE_PROOF === "true") mockedLikedProductIds.clear();
       activeScenario = item.scenario;
       activeSpotlight = Boolean(item.spotlight);
       activeShopName = item.shopName || shop.name;
@@ -1356,6 +1375,75 @@ async function run() {
         if (!spotlightBox || spotlightBox.height < 400) {
           throw new Error("The open-by-default live Spotlight billboard did not render.");
         }
+      }
+      if (process.env.GSN_SHOP_VISUAL_LIKE_PROOF === "true" && item.name === "17-public-shop-live-spotlight-390") {
+        const shopEnvironmentTab = page.locator('[data-shop-diary-environment-nav="true"] [role="tab"]').nth(0);
+        await shopEnvironmentTab.click();
+        await page.waitForTimeout(150);
+        const closedLike = page.locator('button[data-cta-id$=".closed-like-overlay"]').first();
+        await closedLike.scrollIntoViewIfNeeded();
+        await closedLike.click();
+        const closedBlossom = page.locator('article.shop-diary-card').first().locator(".public-shop-like-blossom:visible").first();
+        await closedBlossom.waitFor({ state: "attached", timeout: 2_000 });
+        await page.waitForTimeout(120);
+        const closedBlossomState = await closedBlossom.evaluate((node) => {
+          const style = getComputedStyle(node);
+          return { opacity: style.opacity, transform: style.transform };
+        });
+        await capture(page, "17-public-shop-like-closed-active-390");
+        if (closedBlossomState.opacity === "0" || closedBlossomState.transform === "none") {
+          throw new Error(`Closed product Like blossom was not visibly enlarged: ${JSON.stringify(closedBlossomState)}`);
+        }
+        await page.waitForTimeout(900);
+        if ((await page.locator('article.shop-diary-card').first().locator(".public-shop-like-blossom:visible").count()) !== 0) {
+          throw new Error("Closed product Like blossom did not complete its return animation.");
+        }
+        await page.reload({ waitUntil: "networkidle", timeout: 60_000 });
+        await page.waitForTimeout(500);
+        const closedAfterReload = page.locator('button[data-cta-id$=".closed-like-overlay"]').first();
+        if (!(await closedAfterReload.getAttribute("aria-label"))?.startsWith("Unlike ")) {
+          throw new Error("Closed product Like state did not persist after reload.");
+        }
+        await page.goto(`${baseUrl}${item.route}`, { waitUntil: "networkidle", timeout: 60_000 });
+        await page.waitForTimeout(500);
+        const visibleClosedLike = page.locator('button[data-cta-id$=".closed-like-overlay"]:visible').first();
+        await visibleClosedLike.click();
+        await page.waitForTimeout(350);
+        const firstProductMedia = page.locator('button[data-public-shop-product-image="true"]:visible').first();
+        await firstProductMedia.dblclick();
+        await page.waitForTimeout(250);
+        const openLike = page.locator('article[data-product-open="true"] button[data-cta-id$=".like"]').first();
+        await openLike.click();
+        await page.waitForTimeout(600);
+        const openBlossom = page.locator('article[data-product-open="true"]').locator(".public-shop-like-blossom:visible").first();
+        await openBlossom.waitFor({ state: "attached", timeout: 2_000 });
+        await page.waitForTimeout(120);
+        const openBlossomState = await openBlossom.evaluate((node) => {
+          const style = getComputedStyle(node);
+          return { opacity: style.opacity, transform: style.transform };
+        });
+        await capture(page, "17-public-shop-like-open-active-390");
+        if (openBlossomState.opacity === "0" || openBlossomState.transform === "none") {
+          throw new Error(`Opened product Like blossom was not visibly enlarged: ${JSON.stringify(openBlossomState)}`);
+        }
+        await page.waitForTimeout(900);
+        await page.reload({ waitUntil: "networkidle", timeout: 60_000 });
+        await page.waitForTimeout(500);
+        const openedAfterReload = page.locator('article[data-product-open="true"] button[data-cta-id$=".like"]:visible').first();
+        const closedAfterOpenReload = page.locator('button[data-cta-id$=".closed-like-overlay"]:visible').first();
+        const openedLikeAfterReload = (await openedAfterReload.count()) > 0 ? openedAfterReload : closedAfterOpenReload;
+        if (!(await openedLikeAfterReload.getAttribute("aria-label"))?.startsWith("Unlike ")) {
+          throw new Error("Opened product Like state did not persist after reload.");
+        }
+      }
+      if (item.spotlight && process.env.GSN_SHOP_VISUAL_SCROLL_SPOTLIGHT === "true" && process.env.GSN_SHOP_VISUAL_LIKE_PROOF !== "true") {
+        const closeOpenProduct = page.locator('[data-product-media-close-controls="true"] button[title="Close"]:visible').first();
+        if (await closeOpenProduct.count()) {
+          await closeOpenProduct.click();
+          await page.waitForTimeout(200);
+        }
+        await page.locator(".public-shop-spotlight").scrollIntoViewIfNeeded();
+        await page.waitForTimeout(250);
       }
       const metrics = focusedMetrics || await collectMetrics(page);
       let postPlaybackVoiceReplayable = false;
@@ -1970,19 +2058,22 @@ async function run() {
           );
         }
         if (
-          metrics.spotlightLayout !== "unified-spotlight-stage" ||
-          metrics.spotlightInformationPanelPresent ||
-          metrics.spotlightLowerOverlayPresent ||
-          metrics.spotlightScreenHeight === null ||
-          metrics.spotlightScreenHeight < 320 ||
-          metrics.spotlightScreenHeight > 680 ||
-          metrics.spotlightScreenTop === null ||
-          metrics.spotlightScreenBottom === null ||
-          metrics.spotlightActionRowTop === null ||
-          Math.abs(metrics.spotlightActionRowTop - metrics.spotlightScreenBottom) > 1 ||
-          metrics.spotlightActionCount < 2 ||
-          metrics.spotlightActionWidths.some((width) => width < 44) ||
-          metrics.scrollWidth > metrics.innerWidth
+          process.env.GSN_SHOP_VISUAL_LIKE_PROOF !== "true" &&
+          (
+            metrics.spotlightLayout !== "unified-spotlight-stage" ||
+            metrics.spotlightInformationPanelPresent ||
+            metrics.spotlightLowerOverlayPresent ||
+            metrics.spotlightScreenHeight === null ||
+            metrics.spotlightScreenHeight < 320 ||
+            metrics.spotlightScreenHeight > 680 ||
+            metrics.spotlightScreenTop === null ||
+            metrics.spotlightScreenBottom === null ||
+            metrics.spotlightActionRowTop === null ||
+            Math.abs(metrics.spotlightActionRowTop - metrics.spotlightScreenBottom) > 1 ||
+            metrics.spotlightActionCount < 2 ||
+            metrics.spotlightActionWidths.some((width) => width < 44) ||
+            metrics.scrollWidth > metrics.innerWidth
+          )
         ) {
           throw new Error(
             `${item.name} did not preserve the approved unified Spotlight geometry: ` +

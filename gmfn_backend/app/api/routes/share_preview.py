@@ -49,19 +49,19 @@ CARD_WIDTH = 1200
 CARD_HEIGHT = 630
 STORY_WIDTH = 1080
 STORY_HEIGHT = 1920
-CURRENT_SHOPFRONT_DEFAULT_ARTWORK = "/branding/gsn-shopfront-default-v2.png"
-BLESSED_SATCH_BILLBOARD_ARTWORK = "/branding/gsn-blessed-satch-marketplace-billboard.webp"
+CURRENT_SHOPFRONT_DEFAULT_ARTWORK = "/branding/gsn-blessed-satch-marketplace-billboard-master.png"
+BLESSED_SATCH_BILLBOARD_ARTWORK = "/branding/gsn-blessed-satch-marketplace-billboard-master.png"
 BLESSED_SATCH_VERIFIED_SHOP_ID = 4
 BLESSED_SATCH_VERIFIED_GMFN_ID = "GMFN-U-63655DE6"
 CURRENT_SHOPFRONT_DEFAULT_ARTWORK_PATH = (
     Path(__file__).resolve().parents[2]
     / "assets"
-    / "gsn-shopfront-default-v2.png"
+    / "gsn-blessed-satch-marketplace-billboard-master.png"
 )
 BLESSED_SATCH_BILLBOARD_ARTWORK_PATH = (
     Path(__file__).resolve().parents[2]
     / "assets"
-    / "gsn-blessed-satch-marketplace-billboard.webp"
+    / "gsn-blessed-satch-marketplace-billboard-master.png"
 )
 APPROVED_SHOPFRONT_VIDEO_PATH = (
     Path(__file__).resolve().parents[2]

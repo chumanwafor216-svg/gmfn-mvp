@@ -2404,11 +2404,14 @@ export default function ShopGalleryPage() {
     if (heartBlossomTimeoutRef.current !== null) {
       window.clearTimeout(heartBlossomTimeoutRef.current);
     }
-    setHeartBlossomTarget(target);
-    heartBlossomTimeoutRef.current = window.setTimeout(() => {
-      heartBlossomTimeoutRef.current = null;
-      setHeartBlossomTarget(null);
-    }, 850);
+    setHeartBlossomTarget(null);
+    window.requestAnimationFrame(() => {
+      setHeartBlossomTarget(target);
+      heartBlossomTimeoutRef.current = window.setTimeout(() => {
+        heartBlossomTimeoutRef.current = null;
+        setHeartBlossomTarget(null);
+      }, 850);
+    });
   }, []);
 
   useEffect(() => {
@@ -6041,24 +6044,11 @@ export default function ShopGalleryPage() {
   const spotlightScreenHeight = spotlightImmersiveOpen
     ? "100dvh"
     : isCompact
-    ? "clamp(510px, 64svh, 620px)"
-    : "clamp(500px, 64vh, 680px)";
-  const spotlightScreenUsesIntrinsicPortrait = Boolean(
-    !spotlightImmersiveOpen &&
-      spotlightMediaDimensions &&
-      spotlightMediaDimensions.width > 0 &&
-      spotlightMediaDimensions.height > 0 &&
-      spotlightMediaDimensions.height / spotlightMediaDimensions.width > 1.45
-  );
-  const spotlightScreenAspectRatio = spotlightScreenUsesIntrinsicPortrait
-    ? `${spotlightMediaDimensions!.width} / ${spotlightMediaDimensions!.height}`
-    : undefined;
-  const spotlightScreenResolvedHeight = spotlightScreenUsesIntrinsicPortrait
-    ? "auto"
-    : spotlightScreenHeight;
-  const spotlightScreenResolvedMinHeight = spotlightScreenUsesIntrinsicPortrait
-    ? 0
-    : spotlightScreenHeight;
+    ? "clamp(360px, 58svh, 500px)"
+    : "clamp(430px, 62vh, 580px)";
+  const spotlightScreenAspectRatio = undefined;
+  const spotlightScreenResolvedHeight = spotlightScreenHeight;
+  const spotlightScreenResolvedMinHeight = spotlightScreenHeight;
   const spotlightAdvertiserLabel = firstMeaningful(
     miniSpotlight?.sourceShopName,
     miniSpotlight?.authorName
@@ -11123,6 +11113,11 @@ export default function ShopGalleryPage() {
                       fullWidth={false}
                       stableHeight={isCompact ? 44 : 48}
                       debugId="shop-gallery.spotlight.primary-commercial-action"
+                      className={
+                        spotlightCommercialAction.kind === "shop_now"
+                          ? "spotlight-shop-now-button"
+                          : undefined
+                      }
                       data-spotlight-contact-action="shop-gallery.spotlight.contact-advertiser"
                       data-public-shop-neon-action="true"
                       data-spotlight-primary-action={
@@ -11232,9 +11227,10 @@ export default function ShopGalleryPage() {
                       padding: isCompact ? "6px 9px" : "8px 12px",
                       borderRadius: 12,
                       color: "#FFFFFF",
-                      background: "rgba(5,7,10,0.38)",
-                      border: "1px solid rgba(255,255,255,0.18)",
-                      backdropFilter: "blur(5px)",
+                      background: "rgba(5,7,10,0.14)",
+                      border: "1px solid rgba(255,255,255,0.10)",
+                      backdropFilter: "blur(2px)",
+                      textShadow: "0 1px 4px rgba(0,0,0,0.82)",
                     }}
                   >
                     <strong style={{ fontSize: isCompact ? 10 : 12 }}>
@@ -13094,7 +13090,7 @@ export default function ShopGalleryPage() {
                       </div>
                     ) : null}
                     <HeartBlossom
-                      active={heartBlossomTarget === `product:${String(product.id)}`}
+                      active={heartBlossomTarget === `product:${String(positiveNumber(product.id))}`}
                     />
                     </div>
                     {isProductOpen && isProductDescriptionExpanded && productDescription ? (
@@ -13618,7 +13614,7 @@ export default function ShopGalleryPage() {
                         </div>
                       ) : null}
                       <HeartBlossom
-                        active={heartBlossomTarget === `product:${String(product.id)}`}
+                        active={heartBlossomTarget === `product:${String(positiveNumber(product.id))}`}
                       />
                       {isProductOpen && productVideoUrl ? (
                         <SecondaryButton

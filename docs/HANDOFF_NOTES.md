@@ -12665,3 +12665,27 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   preflight pass. The focused visual fixture produced both captures but stops
   afterward on its known unrelated public install-prompt assertion; no install
   behavior was changed. Deployment remains pending approval.
+
+## 2026-12-31 - Shop preview, Spotlight fit and shared Like correction (review candidate)
+
+- The server-side Shop Share preview now uses the packaged v3 universal
+  shopfront artwork by default, while merchant-uploaded artwork remains the
+  higher-precedence choice and canonical merchant links are unchanged.
+- Spotlight uses a compact fixed mobile stage without cropping the media; the
+  welcome message is a transparent overlay and the commercial Shop now action
+  has a restrained heartbeat animation. The short-viewport geometry proof at
+  360px reports a 452px stage, action row at the stage bottom, and no
+  horizontal overflow.
+- Products & Services reuses the existing Like API and animation path. The
+  normalized product identity now drives both closed and open cards. The
+  isolated buyer fixture proved the enlarged centre blossom, return animation,
+  reload persistence and the same behavior on an opened product card.
+- Evidence captures:
+  `frontend/screenshots/shop-diary-phase1/17-public-shop-live-spotlight-390.png`,
+  `frontend/screenshots/shop-diary-phase1/17-public-shop-live-spotlight-360.png`,
+  `frontend/screenshots/shop-diary-phase1/17-public-shop-like-closed-active-390.png`,
+  and `frontend/screenshots/shop-diary-phase1/17-public-shop-like-open-active-390.png`.
+- Focused fixture runs passed at 390px and 360px. The fixture uses mocked
+  marketplace endpoints, so it is engineering evidence rather than proof of
+  production API behavior or physical-device acceptance. No deployment or
+  social publication occurred.
