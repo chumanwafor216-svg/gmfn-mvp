@@ -70,7 +70,7 @@ pytestmark = pytest.mark.skipif(
 
 
 MIGRATION_PREDECESSOR = "20261230_social_community_publishing"
-MIGRATION_HEAD = "20261230_social_community_publishing_hardening"
+MIGRATION_HEAD = "20270101_shop_business_identity"
 
 
 def _config(connection) -> Config:

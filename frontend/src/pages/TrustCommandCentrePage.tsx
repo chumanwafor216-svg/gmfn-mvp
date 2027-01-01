@@ -10,6 +10,7 @@ import {
 } from "../lib/institutionalSurface";
 import {
   adminRecentTrustEvents,
+  getCommunityCommandIntelligence,
   getAdminIdentityRisk,
   getAdminIncompleteLoans,
   getCurrentClan,
@@ -44,6 +45,7 @@ type ExecutiveReading = {
   bankRecent: any[];
   bankUnmatched: any[];
   expectedPayments: any[];
+  commandIntelligence: any | null;
   exposureError: string;
   incompleteError: string;
   bankError: string;
@@ -62,6 +64,7 @@ function defaultExecutiveReading(): ExecutiveReading {
     bankRecent: [],
     bankUnmatched: [],
     expectedPayments: [],
+    commandIntelligence: null,
     exposureError: "",
     incompleteError: "",
     bankError: "",
@@ -816,6 +819,10 @@ export default function TrustCommandCentrePage() {
               ),
             }))
           : Promise.resolve(null);
+      const commandIntelligencePromise =
+        selectedClanId > 0
+          ? getCommunityCommandIntelligence(selectedClanId).catch(() => null)
+          : Promise.resolve(null);
 
       const [
         systemHealthRes,
@@ -827,6 +834,7 @@ export default function TrustCommandCentrePage() {
         exposureRes,
         incompleteLoansRes,
         bankSummaryRes,
+        commandIntelligenceRes,
       ] = await Promise.all([
         systemHealthPromise,
         protocolStatusPromise,
@@ -837,6 +845,7 @@ export default function TrustCommandCentrePage() {
         exposurePromise,
         incompleteLoansPromise,
         bankSummaryPromise,
+        commandIntelligencePromise,
       ]);
 
       if (!alive || executiveLoadSeqRef.current !== loadSeq) return;
@@ -881,6 +890,7 @@ export default function TrustCommandCentrePage() {
         bankRecent: rowsOf(bankRecentRes),
         bankUnmatched: rowsOf(bankUnmatchedRes),
         expectedPayments: rowsOf(expectedPaymentsRes),
+        commandIntelligence: commandIntelligenceRes,
         exposureError,
         incompleteError,
         bankError,
@@ -983,6 +993,28 @@ export default function TrustCommandCentrePage() {
   const bankRecentRows = executiveReading.bankRecent;
   const bankUnmatchedRows = executiveReading.bankUnmatched;
   const expectedPaymentRows = executiveReading.expectedPayments;
+  const commerceSummary = executiveReading.commandIntelligence?.commerce_summary || {};
+  const commerceBreakdowns: Array<{
+    label: string;
+    rows: any[];
+    renderRow: (row: any) => string;
+  }> = [
+    {
+      label: "Business categories",
+      rows: rowsOf<any>(commerceSummary.category_owner_counts),
+      renderRow: (row) => `${firstTruthy(row.category, "Category not specified")} · ${formatNumber(row.owner_count)} owner${Number(row.owner_count) === 1 ? "" : "s"}`,
+    },
+    {
+      label: "Areas",
+      rows: rowsOf<any>(commerceSummary.area_owner_counts),
+      renderRow: (row) => `${firstTruthy(row.locality_name, row.region_name, row.country_code, row.scope_type === "remote" ? "Remote" : "Area not specified")} · ${formatNumber(row.owner_count)} owner${Number(row.owner_count) === 1 ? "" : "s"}`,
+    },
+    {
+      label: "Member declarations without shops",
+      rows: rowsOf<any>(commerceSummary.member_without_shop_role_owner_counts),
+      renderRow: (row) => `${firstTruthy(row.role_code, "Other activity")} · ${formatNumber(row.owner_count)} member${Number(row.owner_count) === 1 ? "" : "s"}`,
+    },
+  ];
 
   const trustEventMix = useMemo(() => {
     const summary = {
@@ -1636,6 +1668,85 @@ export default function TrustCommandCentrePage() {
             )}
           </div>
       </section>
+
+      {executiveReading.commandIntelligence ? (
+        <section
+          data-trust-command-economic-intelligence="true"
+          style={{ ...pageCard("#FFFFFF"), order: 2 }}
+        >
+          <div>{sectionLabelWithIcon("chart", "Community economic intelligence")}</div>
+          <div style={{ marginTop: 8, ...helperText() }}>
+            Privacy-safe aggregate view of owner-declared shop activity. Each shop owner counts once in the overall total, even when they declare several activities.
+          </div>
+          <div
+            style={{
+              marginTop: 14,
+              display: "grid",
+              gridTemplateColumns: isCompact ? "1fr 1fr" : "repeat(4, minmax(0, 1fr))",
+              gap: 10,
+            }}
+          >
+            {[
+              ["Unique shop owners", executiveReading.commandIntelligence.commerce_summary?.unique_shop_owner_count],
+              ["Manufacture", executiveReading.commandIntelligence.commerce_summary?.manufacturing_owner_count],
+              ["Sell", executiveReading.commandIntelligence.commerce_summary?.selling_owner_count],
+              ["Provide services", executiveReading.commandIntelligence.commerce_summary?.service_owner_count],
+            ].map(([label, value]) => (
+              <div key={String(label)} style={innerCard("#F8FBFF")}>
+                <div style={{ color: "#617085", fontSize: 11, fontWeight: 850 }}>{label}</div>
+                <div style={{ marginTop: 5, color: "#0B1F33", fontSize: 22, fontWeight: 950 }}>{formatNumber(value)}</div>
+              </div>
+            ))}
+          </div>
+          <div
+            style={{
+              marginTop: 14,
+              display: "grid",
+              gridTemplateColumns: isCompact ? "1fr" : "repeat(3, minmax(0, 1fr))",
+              gap: 10,
+            }}
+          >
+            {[
+              ["Classified shop owners", executiveReading.commandIntelligence.commerce_summary?.classified_shop_owner_count],
+              ["Unclassified shop owners", executiveReading.commandIntelligence.commerce_summary?.unclassified_shop_owner_count],
+              ["Members without shops", executiveReading.commandIntelligence.commerce_summary?.member_without_shop_count],
+            ].map(([label, value]) => (
+              <div key={String(label)} style={innerCard("#FFFDF5")}>
+                <div style={{ color: "#617085", fontSize: 11, fontWeight: 850 }}>{label}</div>
+                <div style={{ marginTop: 5, color: "#0B1F33", fontSize: 20, fontWeight: 950 }}>{formatNumber(value)}</div>
+              </div>
+            ))}
+          </div>
+          <div
+            style={{
+              marginTop: 14,
+              display: "grid",
+              gridTemplateColumns: isCompact ? "1fr" : "repeat(3, minmax(0, 1fr))",
+              gap: 12,
+            }}
+          >
+            {commerceBreakdowns.map(({ label, rows, renderRow }) => (
+              <div key={label} style={innerCard("#F8FBFF")}>
+                <div style={{ color: "#0B1F33", fontWeight: 900 }}>{label}</div>
+                <div style={{ marginTop: 9, display: "grid", gap: 6 }}>
+                  {rows.length === 0 ? (
+                    <div style={{ ...helperText(), fontSize: 12 }}>No stored aggregate entries yet.</div>
+                  ) : (
+                    rows.slice(0, 8).map((row: any, index: number) => (
+                      <div key={`${String(label)}-${index}`} style={{ color: "#304B63", fontSize: 12.5 }}>
+                        {renderRow(row)}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div style={{ marginTop: 12, ...helperText() }}>
+            {formatNumber(executiveReading.commandIntelligence.commerce_summary?.declared_member_without_shop_count)} members without shops have declarations; {formatNumber(executiveReading.commandIntelligence.commerce_summary?.unclassified_shop_owner_count)} shop owners remain unclassified. Encourage completion, but do not infer a category or area.
+          </div>
+        </section>
+      ) : null}
 
       <section
         data-trust-command-readiness="collapsed"

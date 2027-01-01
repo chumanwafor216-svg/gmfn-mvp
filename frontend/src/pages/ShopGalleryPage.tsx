@@ -1142,7 +1142,7 @@ function apiBase(): string {
       port !== "5173" &&
       ["localhost", "127.0.0.1", "0.0.0.0", "::1"].includes(hostname)
     ) {
-      return "http://127.0.0.1:8012";
+      return "http://127.0.0.1:5192";
     }
   }
 
@@ -1220,21 +1220,18 @@ function normalizeShop(
 
   const businessName = publicShopName(
     src?.business_name,
-    src?.shop_name,
     src?.marketplace_shop_name,
     src?.shop_display_name,
-    src?.name,
-    src?.display_name,
-    src?.title
+    src?.business_display_name
   );
   const shopName = publicShopName(
     src?.shop_name,
-    businessName,
     src?.marketplace_shop_name,
     src?.shop_display_name,
     src?.name,
     src?.display_name,
-    src?.title
+    src?.title,
+    businessName
   );
 
   const description = firstMeaningful(
@@ -6543,8 +6540,8 @@ export default function ShopGalleryPage() {
     signedInOwnsShop,
   ]);
   const shopNameText = publicShopName(
-    effectiveShop?.businessName,
     effectiveShop?.shopName,
+    effectiveShop?.businessName,
     effectiveShop?.ownerName ||
     signedInDisplayName ||
     "Shop identity not set"

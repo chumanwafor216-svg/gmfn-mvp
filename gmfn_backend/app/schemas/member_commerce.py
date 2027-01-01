@@ -41,6 +41,7 @@ class MemberCapabilityInput(BaseModel):
     role_code: str = Field(default="other", max_length=32)
     clan_id: Optional[int] = Field(default=None, gt=0)
     concept_id: Optional[int] = Field(default=None, gt=0)
+    concept_public_id: Optional[str] = Field(default=None, max_length=64)
     taxonomy_release_id: Optional[int] = Field(default=None, gt=0)
     availability_status: str = "unspecified"
     available_from: Optional[datetime] = None
@@ -119,4 +120,3 @@ class MemberCommerceProfilePatch(BaseModel):
 
 class SupplierSeekingOut(BaseModel):
     seeking_suppliers: bool
-

@@ -22,9 +22,9 @@ function resolveMerchantName(
   personalName: unknown
 ): string {
   return (
+    clean(shopName, "") ||
     clean(businessName, "") ||
     clean(personalName, "") ||
-    clean(shopName, "") ||
     "Shop identity not set"
   );
 }
@@ -39,7 +39,7 @@ export default function UniversalShopSignboard({
   const resolvedName = resolveMerchantName(businessName, shopName, personalName);
   const nameFontSize = compact
     ? Math.max(10, Math.min(16, 16 - Math.max(0, resolvedName.length - 22) * 0.15))
-    : Math.max(18, Math.min(52, 360 / Math.max(resolvedName.length, 1)));
+    : Math.max(18, Math.min(38, 240 / Math.max(resolvedName.length, 1)));
 
   return (
     <div

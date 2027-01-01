@@ -5,7 +5,9 @@ from sqlalchemy import text
 from app.db.database import SessionLocal, engine
 from app.db.models import MarketplaceMemberCapability, MarketplaceMemberRecurringNeed, User
 from app.schemas.member_commerce import MemberCapabilityInput, MemberCommerceProfilePatch, MemberRecurringNeedInput
-from app.services.demand_intelligence_service import build_command_centre_intelligence_for_community
+from app.services.demand_intelligence_service import (
+    build_command_centre_intelligence_for_community,
+)
 from app.services.demand_supply_intelligence_service import (
     find_capability_recipients_for_demand,
     find_suppliers_for_recurring_need,
@@ -104,6 +106,43 @@ def test_member_profile_supports_multiple_activities_and_separate_recurring_need
         assert result["demand_opportunity_alerts_enabled"] is True
         assert db.query(MarketplaceMemberRecurringNeed).count() == 1
         assert db.execute(text("SELECT COUNT(*) FROM marketplace_requests")).scalar_one() == 1
+
+
+def test_three_furniture_activities_count_one_declared_member():
+    _seed()
+    with SessionLocal() as db:
+        user = db.get(User, 2)
+        replace_member_commerce_profile(
+            db,
+            user=user,
+            payload=MemberCommerceProfilePatch(
+                capabilities=[
+                    MemberCapabilityInput(description="Making furniture", role_code="manufactures"),
+                    MemberCapabilityInput(description="Selling furniture", role_code="sells"),
+                    MemberCapabilityInput(description="Installing furniture", role_code="installs"),
+                ],
+                recurring_needs=[
+                    MemberRecurringNeedInput(
+                        title="Furniture hardware",
+                        category="inputs",
+                        area="Lagos",
+                        cadence="monthly",
+                        seeking_suppliers=True,
+                    )
+                ],
+                demand_opportunity_alerts_enabled=True,
+            ),
+        )
+        db.commit()
+
+        profile = get_member_commerce_profile(db, user_id=int(user.id))
+
+    assert [item["description"] for item in profile["capabilities"]] == [
+        "Making furniture",
+        "Selling furniture",
+        "Installing furniture",
+    ]
+    assert profile["recurring_needs"][0]["title"] == "Furniture hardware"
 
 
 def test_member_capability_matching_requires_consent_and_excludes_own_shop_duplicate():
@@ -266,6 +305,126 @@ def test_member_can_save_free_form_activity_and_classify_it_later_without_a_shop
     assert later["capabilities"][0]["taxonomy_release_id"] == 7
 
 
+def test_editing_and_clearing_one_community_preserves_needs_other_classifications_metadata_and_alerts():
+    _seed()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO clans (id, name, community_code, status, invite_code, invite_uses, created_at)
+                VALUES (2, 'Second Community', 'GMFN-C-000002', 'active', 'invite-2', 0, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO clan_memberships (id, clan_id, user_id, role, personal_pool_balance)
+                VALUES (3, 2, 2, 'member', 0)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO commerce_taxonomy_releases (
+                    id, public_id, version_number, status, languages_json, steward_user_id, created_at, updated_at
+                ) VALUES (7, 'GSN-TAX-R-7', 7, 'published', '["en"]', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO commerce_taxonomy_concepts (id, public_id, created_by_user_id, created_at)
+                VALUES (808, 'GSN-TAX-C-SOLAR', 1, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO commerce_taxonomy_concept_versions (
+                    id, release_id, concept_id, canonical_label, description, concept_kind,
+                    sensitivity, lifecycle_status, sort_order, created_by_user_id, created_at
+                ) VALUES (
+                    808, 7, 808, 'Solar services', 'Approved solar activity', 'service',
+                    'standard', 'active', 1, 1, CURRENT_TIMESTAMP
+                )
+                """
+            )
+        )
+
+    with SessionLocal() as db:
+        user = db.get(User, 2)
+        replace_member_commerce_profile(
+            db,
+            user=user,
+            payload=MemberCommerceProfilePatch(
+                capabilities=[
+                    MemberCapabilityInput(
+                        clan_id=1,
+                        description="Bookkeeping",
+                        role_code="professional_service",
+                        availability_status="available",
+                    ),
+                    MemberCapabilityInput(
+                        clan_id=2,
+                        description="Solar installation",
+                        role_code="installs",
+                        concept_id=808,
+                        taxonomy_release_id=7,
+                        availability_status="on_request",
+                    ),
+                ],
+                recurring_needs=[
+                    MemberRecurringNeedInput(clan_id=1, title="Packaging supplies", seeking_suppliers=True),
+                    MemberRecurringNeedInput(clan_id=2, title="Solar panels", seeking_suppliers=False),
+                ],
+                demand_opportunity_alerts_enabled=True,
+            ),
+        )
+        db.commit()
+
+        replace_member_commerce_profile(
+            db,
+            user=user,
+            payload=MemberCommerceProfilePatch(
+                capabilities=[
+                    MemberCapabilityInput(
+                        clan_id=2,
+                        description="Solar installation updated",
+                        role_code="installs",
+                        concept_id=808,
+                        taxonomy_release_id=7,
+                        availability_status="available",
+                    )
+                ],
+                recurring_needs=[
+                    MemberRecurringNeedInput(clan_id=1, title="Packaging supplies", seeking_suppliers=True),
+                    MemberRecurringNeedInput(clan_id=2, title="Solar panels", seeking_suppliers=False),
+                ],
+                demand_opportunity_alerts_enabled=True,
+            ),
+        )
+        db.commit()
+        profile = get_member_commerce_profile(db, user_id=int(user.id))
+        by_clan = {int(item["clan_id"]): item for item in profile["capabilities"]}
+        needs_by_clan = {int(item["clan_id"]): item for item in profile["recurring_needs"]}
+        aggregate_one = build_command_centre_intelligence_for_community(db, current_user_id=2, clan_id=1)
+        aggregate_two = build_command_centre_intelligence_for_community(db, current_user_id=2, clan_id=2)
+
+    assert 1 not in by_clan
+    assert by_clan[2]["description"] == "Solar installation updated"
+    assert by_clan[2]["concept_id"] == 808
+    assert by_clan[2]["taxonomy_release_id"] == 7
+    assert by_clan[2]["category_label"] == "Solar services"
+    assert set(needs_by_clan) == {1, 2}
+    assert profile["demand_opportunity_alerts_enabled"] is True
+    assert aggregate_one["capability_summary"]["active_member_capability_count"] == 0
+    assert aggregate_two["capability_summary"]["active_member_capability_count"] == 1
+
+
 def test_command_centre_counts_member_capabilities_without_exposing_identity():
     _seed()
     with SessionLocal() as db:
@@ -309,6 +468,95 @@ def test_command_centre_counts_member_capabilities_without_exposing_identity():
     }
     assert "member@example.com" not in str(result)
     assert "GSN-U-MEMBER" not in str(result)
+
+
+def test_command_centre_separates_shop_owners_from_member_aggregates():
+    _seed()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO users (id, email, hashed_password, role, gmfn_id, display_name, trust_score)
+                VALUES
+                    (3, 'arinze@example.com', 'hashed', 'member', 'GSN-U-ARINZE', 'Arinze Nnamani', 50),
+                    (4, 'no-business@example.com', 'hashed', 'member', 'GSN-U-NOBUSINESS', 'No Business Member', 50),
+                    (5, 'no-shop@example.com', 'hashed', 'member', 'GSN-U-NOSHOP', 'No Shop Member', 50)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO clan_memberships (id, clan_id, user_id, role, personal_pool_balance)
+                VALUES (3, 1, 3, 'member', 0), (4, 1, 4, 'member', 0), (5, 1, 5, 'member', 0)
+                """
+            )
+        )
+        conn.execute(text("UPDATE clans SET marketplace_name = 'Blessed Satch Family' WHERE id = 1"))
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_shops (
+                    id, clan_id, owner_user_id, shop_name, business_name, description, is_active, created_at
+                ) VALUES
+                    (10, 1, 2, 'AEU Ltd', 'Ardent Ebony Uplift Ltd', 'Member commerce shop', 1, CURRENT_TIMESTAMP),
+                    (11, 1, 3, "Arinze's shop", NULL, 'Legacy merchant shop', 1, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_shop_capabilities (
+                    id, public_id, shop_id, owner_description, normalized_description,
+                    role_code, mapping_status, claim_basis, is_active, created_by_user_id,
+                    created_at, updated_at
+                ) VALUES (
+                    10, 'SHOP-CAP-10', 10, 'Bookkeeping', 'bookkeeping',
+                    'professional_service', 'unmapped', 'owner_declared', 1, 2,
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+                )
+                """
+            )
+        )
+
+    with SessionLocal() as db:
+        for user_id, description in (
+            (2, 'Bookkeeping'),
+            (3, 'Tailoring'),
+            (4, 'Solar cold room repairs'),
+        ):
+            replace_member_commerce_profile(
+                db,
+                user=db.get(User, user_id),
+                payload=MemberCommerceProfilePatch(
+                    capabilities=[
+                        MemberCapabilityInput(
+                            description=description,
+                            role_code="professional_service" if user_id == 2 else "other",
+                            availability_status="on_request",
+                        )
+                    ],
+                    recurring_needs=[],
+                ),
+            )
+        db.commit()
+        result = build_command_centre_intelligence_for_community(
+            db,
+            current_user_id=1,
+            clan_id=1,
+        )
+
+    summary = result["commerce_summary"]
+    assert summary["unique_shop_owner_count"] == 2
+    assert summary["classified_shop_owner_count"] == 0
+    assert summary["unclassified_shop_owner_count"] == 2
+    assert summary["member_without_shop_count"] == 3
+    assert summary["declared_member_without_shop_count"] == 1
+    assert summary["unclassified_member_without_shop_count"] == 1
+    assert "arinze@example.com" not in str(result)
+    assert "no-business@example.com" not in str(result)
+    assert "AEU Ltd" not in str(result)
 
 
 def test_explicit_recurring_supplier_search_reuses_capability_resolver_and_deduplicates():

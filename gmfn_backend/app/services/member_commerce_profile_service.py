@@ -10,6 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.db.models import (
     ClanMembership,
+    CommerceTaxonomyConcept,
+    CommerceTaxonomyConceptVersion,
+    CommerceTaxonomyRelease,
     MarketplaceMemberCapability,
     MarketplaceMemberRecurringNeed,
     User,
@@ -71,7 +74,19 @@ def _settings(db: Session, *, user_id: int) -> UserSettings:
     return row
 
 
-def _capability_payload(row: MarketplaceMemberCapability) -> dict[str, Any]:
+def _capability_payload(db: Session, row: MarketplaceMemberCapability) -> dict[str, Any]:
+    concept = None
+    if row.concept_id:
+        concept = (
+            db.query(CommerceTaxonomyConcept, CommerceTaxonomyConceptVersion)
+            .join(
+                CommerceTaxonomyConceptVersion,
+                (CommerceTaxonomyConceptVersion.concept_id == CommerceTaxonomyConcept.id)
+                & (CommerceTaxonomyConceptVersion.release_id == int(row.taxonomy_release_id or 0)),
+            )
+            .filter(CommerceTaxonomyConcept.id == int(row.concept_id))
+            .first()
+        )
     return {
         "id": int(row.id),
         "public_id": row.public_id,
@@ -80,7 +95,10 @@ def _capability_payload(row: MarketplaceMemberCapability) -> dict[str, Any]:
         "description": row.owner_description,
         "role_code": row.role_code,
         "concept_id": row.concept_id,
+        "concept_public_id": concept[0].public_id if concept else None,
+        "category_label": concept[1].canonical_label if concept else None,
         "taxonomy_release_id": row.taxonomy_release_id,
+        "mapping_status": row.mapping_status,
         "availability_status": row.availability_status,
         "available_from": row.available_from.isoformat() if row.available_from else None,
         "available_until": row.available_until.isoformat() if row.available_until else None,
@@ -132,12 +150,47 @@ def replace_member_commerce_profile(
     needs_by_clan: dict[int, list[MemberRecurringNeedInput]] = {}
     for item in payload.capabilities:
         _validate_dates(item)
+        concept_id = item.concept_id
+        taxonomy_release_id = item.taxonomy_release_id
+        mapping_status = "unmapped"
+        if item.concept_public_id:
+            published_release = (
+                db.query(CommerceTaxonomyRelease)
+                .filter(CommerceTaxonomyRelease.status == "published")
+                .order_by(CommerceTaxonomyRelease.version_number.desc())
+                .first()
+            )
+            if published_release is None:
+                raise HTTPException(status_code=409, detail="No published commerce taxonomy is available.")
+            concept = (
+                db.query(CommerceTaxonomyConcept, CommerceTaxonomyConceptVersion)
+                .join(
+                    CommerceTaxonomyConceptVersion,
+                    (CommerceTaxonomyConceptVersion.concept_id == CommerceTaxonomyConcept.id)
+                    & (CommerceTaxonomyConceptVersion.release_id == int(published_release.id)),
+                )
+                .filter(CommerceTaxonomyConcept.public_id == str(item.concept_public_id).strip())
+                .filter(CommerceTaxonomyConceptVersion.lifecycle_status == "active")
+                .one_or_none()
+            )
+            if concept is None:
+                raise HTTPException(status_code=422, detail="Selected category is not published.")
+            concept_id = int(concept[0].id)
+            taxonomy_release_id = int(published_release.id)
+            mapping_status = "owner_selected"
         clan_id = (
             int(pending_clan_id)
             if lifecycle_status == "pending" and item.clan_id is None and pending_clan_id is not None
             else resolve_member_clan_id(db, user_id=int(user.id), requested=item.clan_id)
         )
-        capabilities_by_clan.setdefault(clan_id, []).append(item)
+        capabilities_by_clan.setdefault(clan_id, []).append(
+            item.model_copy(
+                update={
+                    "concept_id": concept_id,
+                    "taxonomy_release_id": taxonomy_release_id,
+                }
+            )
+        )
     for item in payload.recurring_needs:
         clan_id = (
             int(pending_clan_id)
@@ -178,6 +231,7 @@ def replace_member_commerce_profile(
                     owner_description=item.description,
                     normalized_description=normalized,
                     role_code=item.role_code,
+                    mapping_status=("owner_selected" if item.concept_public_id else "unmapped"),
                     lifecycle_status=lifecycle_status,
                     is_active=True,
                     availability_status=item.availability_status,
@@ -232,7 +286,7 @@ def replace_member_commerce_profile(
         .all()
     )
     return {
-        "capabilities": [_capability_payload(row) for row in capability_rows],
+        "capabilities": [_capability_payload(db, row) for row in capability_rows],
         "recurring_needs": [_need_payload(row) for row in need_rows],
         "demand_opportunity_alerts_enabled": bool(
             getattr(_settings(db, user_id=int(user.id)), "demand_opportunity_alerts_enabled", False)
@@ -268,7 +322,7 @@ def get_member_commerce_profile(db: Session, *, user_id: int) -> dict[str, Any]:
         .all()
     )
     return {
-        "capabilities": [_capability_payload(row) for row in capability_rows],
+        "capabilities": [_capability_payload(db, row) for row in capability_rows],
         "recurring_needs": [_need_payload(row) for row in need_rows],
         "demand_opportunity_alerts_enabled": bool(
             getattr(settings, "demand_opportunity_alerts_enabled", False)

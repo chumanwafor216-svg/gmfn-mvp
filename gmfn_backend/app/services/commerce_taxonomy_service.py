@@ -820,6 +820,24 @@ def resolve_approved_term(
     }
 
 
+def get_published_taxonomy(db: Session) -> Optional[dict[str, Any]]:
+    release = (
+        db.query(CommerceTaxonomyRelease)
+        .filter(CommerceTaxonomyRelease.status == "published")
+        .order_by(CommerceTaxonomyRelease.version_number.desc())
+        .first()
+    )
+    if release is None:
+        return None
+    if not verify_release_integrity(db, release=release):
+        raise CommerceTaxonomyError(
+            "taxonomy_release_integrity_failed",
+            "Published taxonomy integrity verification failed.",
+            status_code=409,
+        )
+    return _canonical_release_payload(db, release=release)
+
+
 def require_shop_owner(shop: MarketplaceShop, *, user_id: int) -> None:
     if int(shop.owner_user_id) != int(user_id):
         raise CommerceTaxonomyError(

@@ -2061,6 +2061,7 @@ def _publish_marketplace_shop_submission(
             clan_id=int(clan_id),
             owner_user_id=int(submitter_user_id),
             name=_safe_str(payload.get("name"), "GSN Shop"),
+            business_name=_safe_str(payload.get("business_name")) or None,
             description=_safe_str(payload.get("description")) or None,
             whatsapp_number=_safe_str(payload.get("whatsapp_number")) or None,
             telegram_handle=_safe_str(payload.get("telegram_handle")) or None,
@@ -2072,6 +2073,8 @@ def _publish_marketplace_shop_submission(
         shop.clan_id = int(clan_id)
         if _safe_str(payload.get("name")):
             shop.name = _safe_str(payload.get("name"))
+        if "business_name" in payload:
+            shop.business_name = _safe_str(payload.get("business_name")) or None
         if "description" in payload:
             shop.description = _safe_str(payload.get("description")) or None
         if "whatsapp_number" in payload:
@@ -4366,6 +4369,7 @@ def _public_product_capacity_detail(limit: int) -> str:
 class MarketplaceShopCreateIn(BaseModel):
     clan_id: Optional[int] = None
     name: str = Field(min_length=2, max_length=120)
+    business_name: Optional[str] = Field(default=None, max_length=160)
     description: Optional[str] = Field(default=None, max_length=2000)
     whatsapp_number: Optional[str] = Field(default=None, max_length=32)
     telegram_handle: Optional[str] = Field(default=None, max_length=64)
@@ -4375,6 +4379,7 @@ class MarketplaceShopCreateIn(BaseModel):
 class MarketplaceShopUpdateIn(BaseModel):
     clan_id: Optional[int] = None
     name: Optional[str] = Field(default=None, max_length=120)
+    business_name: Optional[str] = Field(default=None, max_length=160)
     description: Optional[str] = Field(default=None, max_length=2000)
     whatsapp_number: Optional[str] = Field(default=None, max_length=32)
     telegram_handle: Optional[str] = Field(default=None, max_length=64)
@@ -4641,6 +4646,7 @@ def _shop_out(
         or _safe_str(getattr(clan, "name", None))
         or None
     )
+    canonical_community_name = _safe_str(getattr(clan, "name", None)) or clan_name
 
     image_url = _get_shop_image_value(shop)
     public_slots_total = _shop_public_product_slots_total(db, shop=shop)
@@ -4667,7 +4673,7 @@ def _shop_out(
         "trust_band": trust_band,
         "trust_score": trust_score,
         "name": shop_display_name,
-        "business_name": shop_display_name,
+        "business_name": _safe_str(getattr(shop, "business_name", None)) or None,
         "shop_name": shop_display_name,
         "description": shop.description,
         "whatsapp_number": shop.whatsapp_number,
@@ -4681,6 +4687,8 @@ def _shop_out(
         "marketplace_name": clan_name,
         "clan_name": clan_name,
         "community_name": clan_name,
+        "canonical_community_name": canonical_community_name,
+        "marketplace_alias": clan_name,
         "is_active": bool(shop.is_active),
         "subscription": shop_subscription_context(db, shop=shop),
         "created_at": shop.created_at.isoformat() if shop.created_at else None,
@@ -6092,6 +6100,16 @@ def get_public_marketplace_shop_by_gmfn_id(
             or _safe_str(getattr(effective_clan, "name", None))
             or None
         ),
+        "canonical_community_name": (
+            _safe_str(getattr(effective_clan, "name", None))
+            or _safe_str(getattr(effective_clan, "marketplace_name", None))
+            or None
+        ),
+        "marketplace_alias": (
+            _safe_str(getattr(effective_clan, "marketplace_name", None))
+            or _safe_str(getattr(effective_clan, "name", None))
+            or None
+        ),
         "verification": _public_shop_verification_out(
             shop=shop,
             owner=owner,
@@ -6749,6 +6767,7 @@ def create_marketplace_shop(
             listing_type="shop",
             listing_payload={
                 "name": _safe_str(payload.name),
+                "business_name": _safe_str(payload.business_name) or None,
                 "description": _safe_str(payload.description) or None,
                 "whatsapp_number": _safe_str(payload.whatsapp_number) or None,
                 "telegram_handle": _safe_str(payload.telegram_handle) or None,
@@ -6788,6 +6807,12 @@ def create_marketplace_shop(
             new_description = _safe_str(payload.description) or None
             if existing_shop.description != new_description:
                 existing_shop.description = new_description
+                changed = True
+
+        if payload.business_name is not None:
+            new_business_name = _safe_str(payload.business_name) or None
+            if existing_shop.business_name != new_business_name:
+                existing_shop.business_name = new_business_name
                 changed = True
 
         if payload.whatsapp_number is not None:
@@ -6863,6 +6888,9 @@ def create_marketplace_shop(
         if payload.description is not None:
             dormant_shop.description = _safe_str(payload.description) or None
 
+        if payload.business_name is not None:
+            dormant_shop.business_name = _safe_str(payload.business_name) or None
+
         if payload.whatsapp_number is not None:
             dormant_shop.whatsapp_number = _safe_str(payload.whatsapp_number) or None
 
@@ -6918,6 +6946,7 @@ def create_marketplace_shop(
         clan_id=int(resolved_clan_id),
         owner_user_id=int(current_user.id),
         name=_safe_str(payload.name),
+        business_name=_safe_str(payload.business_name) or None,
         description=_safe_str(payload.description) or None,
         whatsapp_number=_safe_str(payload.whatsapp_number) or None,
         telegram_handle=_safe_str(payload.telegram_handle) or None,
@@ -7019,6 +7048,12 @@ def update_marketplace_shop(
         new_description = _safe_str(payload.description) or None
         if shop.description != new_description:
             shop.description = new_description
+            changed = True
+
+    if "business_name" in provided:
+        new_business_name = _safe_str(payload.business_name) or None
+        if shop.business_name != new_business_name:
+            shop.business_name = new_business_name
             changed = True
 
     if "whatsapp_number" in provided:

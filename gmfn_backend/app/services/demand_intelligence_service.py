@@ -12,12 +12,15 @@ from sqlalchemy.orm import Session
 
 from app.db.models import (
     ClanMembership,
+    CommerceTaxonomyConcept,
+    CommerceTaxonomyConceptVersion,
     MarketplaceMemberCapability,
     MarketplaceMemberRecurringNeed,
     MarketplaceRequest,
     MarketplaceRequestActivity,
     MarketplaceShop,
     MarketplaceShopCapability,
+    MarketplaceShopCapabilityCoverage,
     ProtectedTradeEvent,
     ProtectedTradeRecord,
 )
@@ -44,6 +47,17 @@ DEFAULT_WINDOW_DAYS = 90
 DEFAULT_MIN_REQUEST_COUNT = 3
 DEFAULT_MIN_DISTINCT_REQUESTERS = 2
 MAX_WINDOW_DAYS = 365
+SHOP_SERVICE_ROLES = frozenset(
+    {
+        "repairs",
+        "installs",
+        "delivers",
+        "rents",
+        "teaches_trains",
+        "professional_service",
+        "other",
+    }
+)
 
 _TOKEN_PATTERN = re.compile(r"[a-z0-9]+")
 _STOP_WORDS = {
@@ -392,6 +406,7 @@ def build_command_centre_intelligence_for_community(
             shop_count=0,
             activity_request_count=0,
             activity_actor_count=0,
+            commerce_summary=_empty_commerce_owner_summary(),
         )
 
     demand_intelligence = build_demand_intelligence_for_community(
@@ -473,6 +488,13 @@ def build_command_centre_intelligence_for_community(
         .first()
     )
 
+    commerce_summary = _build_commerce_owner_summary(
+        db,
+        clan_id=safe_clan_id,
+        member_capability_rows=member_capability_rows,
+        shop_capability_rows=capability_rows,
+    )
+
     return _command_centre_intelligence_result(
         clan_id=safe_clan_id,
         policy=active_policy,
@@ -487,7 +509,234 @@ def build_command_centre_intelligence_for_community(
         shop_count=int(shop_count),
         activity_request_count=int(activity_totals[0] or 0) if activity_totals else 0,
         activity_actor_count=int(activity_totals[1] or 0) if activity_totals else 0,
+        commerce_summary=commerce_summary,
     )
+
+
+def _empty_commerce_owner_summary() -> dict[str, Any]:
+    return {
+        "unique_shop_owner_count": 0,
+        "classified_shop_owner_count": 0,
+        "unclassified_shop_owner_count": 0,
+        "manufacturing_owner_count": 0,
+        "selling_owner_count": 0,
+        "service_owner_count": 0,
+        "role_owner_counts": [],
+        "category_owner_counts": [],
+        "area_owner_counts": [],
+        "member_without_shop_count": 0,
+        "declared_member_without_shop_count": 0,
+        "classified_member_without_shop_count": 0,
+        "unclassified_member_without_shop_count": 0,
+        "member_without_shop_role_owner_counts": [],
+        "member_without_shop_category_owner_counts": [],
+        "member_without_shop_area_owner_counts": [],
+        "boundary_note": (
+            "Counts are privacy-safe aggregates of active owner-declared capabilities. "
+            "Owners are deduplicated across activities; categories and areas are shown only when stored."
+        ),
+    }
+
+
+def _build_commerce_owner_summary(
+    db: Session,
+    *,
+    clan_id: int,
+    member_capability_rows: list[MarketplaceMemberCapability],
+    shop_capability_rows: list[MarketplaceShopCapability],
+) -> dict[str, Any]:
+    shops = (
+        db.query(MarketplaceShop)
+        .filter(
+            MarketplaceShop.clan_id == int(clan_id),
+            MarketplaceShop.is_active.is_(True),
+        )
+        .all()
+    )
+    shop_owner_by_shop_id = {int(row.id): int(row.owner_user_id) for row in shops}
+    shop_owner_ids = set(shop_owner_by_shop_id.values())
+    active_member_ids = {
+        int(row.user_id)
+        for row in db.query(ClanMembership.user_id).filter(
+            ClanMembership.clan_id == int(clan_id),
+            ClanMembership.left_at.is_(None),
+        ).all()
+    }
+    concept_ids = {
+        (int(row.concept_id), int(row.taxonomy_release_id))
+        for row in [*member_capability_rows, *shop_capability_rows]
+        if row.concept_id and row.taxonomy_release_id
+    }
+    concept_labels: dict[tuple[int, int], tuple[str, str]] = {}
+    if concept_ids:
+        concept_rows = (
+            db.query(CommerceTaxonomyConcept, CommerceTaxonomyConceptVersion)
+            .join(
+                CommerceTaxonomyConceptVersion,
+                CommerceTaxonomyConceptVersion.concept_id == CommerceTaxonomyConcept.id,
+            )
+            .filter(CommerceTaxonomyConcept.id.in_([item[0] for item in concept_ids]))
+            .all()
+        )
+        for concept, version in concept_rows:
+            key = (int(concept.id), int(version.release_id))
+            if key in concept_ids:
+                concept_labels[key] = (str(concept.public_id), str(version.canonical_label))
+
+    shop_capability_ids = [int(row.id) for row in shop_capability_rows]
+    coverage_rows = (
+        db.query(MarketplaceShopCapabilityCoverage)
+        .filter(MarketplaceShopCapabilityCoverage.capability_id.in_(shop_capability_ids))
+        .all()
+        if shop_capability_ids
+        else []
+    )
+    coverage_by_capability: dict[int, list[MarketplaceShopCapabilityCoverage]] = {}
+    for row in coverage_rows:
+        coverage_by_capability.setdefault(int(row.capability_id), []).append(row)
+
+    def category_key(row: Any) -> tuple[str, str] | None:
+        if not row.concept_id or not row.taxonomy_release_id:
+            return None
+        return concept_labels.get((int(row.concept_id), int(row.taxonomy_release_id)))
+
+    def area_key(row: Any) -> tuple[str, str | None, str | None, str | None]:
+        return (
+            _safe_str(getattr(row, "scope_type", None)) or "unspecified",
+            _safe_str(getattr(row, "country_code", None)) or None,
+            _safe_str(getattr(row, "region_name", None)) or None,
+            _safe_str(getattr(row, "locality_name", None)) or None,
+        )
+
+    def summarize_capabilities(
+        rows: list[Any],
+        owner_for_row: Any,
+        *,
+        include_shop_coverage: bool,
+    ) -> dict[str, Any]:
+        owner_ids: set[int] = set()
+        classified_owner_ids: set[int] = set()
+        role_owners: dict[str, set[int]] = {}
+        category_owners: dict[tuple[str, str], set[int]] = {}
+        area_owners: dict[tuple[str, str | None, str | None, str | None], set[int]] = {}
+        for row in rows:
+            if _safe_str(getattr(row, "mapping_status", None)).lower() == "rejected":
+                continue
+            owner_id = int(owner_for_row(row))
+            owner_ids.add(owner_id)
+            role = _safe_str(getattr(row, "role_code", None)) or "other"
+            role_owners.setdefault(role, set()).add(owner_id)
+            category = category_key(row)
+            if category:
+                classified_owner_ids.add(owner_id)
+                category_owners.setdefault(category, set()).add(owner_id)
+            if include_shop_coverage:
+                if getattr(row, "shop_id", None) is not None:
+                    for coverage in coverage_by_capability.get(int(row.id), []):
+                        area_owners.setdefault(area_key(coverage), set()).add(owner_id)
+                else:
+                    coverage_scope = _safe_str(getattr(row, "coverage_scope_type", None))
+                    if coverage_scope:
+                        area_owners.setdefault(
+                            (
+                                coverage_scope,
+                                _safe_str(getattr(row, "country_code", None)) or None,
+                                _safe_str(getattr(row, "region_name", None)) or None,
+                                _safe_str(getattr(row, "locality_name", None)) or None,
+                            ),
+                            set(),
+                        ).add(owner_id)
+        role_counts = [
+            {"role_code": role, "owner_count": len(owners)}
+            for role, owners in sorted(role_owners.items(), key=lambda item: item[0])
+        ]
+        category_counts = [
+            {
+                "category_public_id": key[0],
+                "category": key[1],
+                "owner_count": len(owners),
+            }
+            for key, owners in sorted(category_owners.items(), key=lambda item: item[0][1].lower())
+        ]
+        area_counts = [
+            {
+                "scope_type": key[0],
+                "country_code": key[1],
+                "region_name": key[2],
+                "locality_name": key[3],
+                "owner_count": len(owners),
+            }
+            for key, owners in sorted(
+                area_owners.items(),
+                key=lambda item: tuple(value or "" for value in item[0]),
+            )
+        ]
+        return {
+            "owner_ids": owner_ids,
+            "classified_owner_ids": classified_owner_ids,
+            "role_owners": role_owners,
+            "category_counts": category_counts,
+            "area_counts": area_counts,
+        }
+
+    shop_owner_member_rows = [
+        row for row in member_capability_rows if int(row.user_id) in shop_owner_ids
+    ]
+    shop_summary = summarize_capabilities(
+        [*shop_capability_rows, *shop_owner_member_rows],
+        lambda row: (
+            int(row.user_id)
+            if getattr(row, "user_id", None) is not None
+            else shop_owner_by_shop_id.get(int(row.shop_id), int(row.created_by_user_id or 0))
+        ),
+        include_shop_coverage=True,
+    )
+    member_rows_without_shop = [
+        row for row in member_capability_rows if int(row.user_id) not in shop_owner_ids
+    ]
+    member_summary = summarize_capabilities(
+        member_rows_without_shop,
+        lambda row: int(row.user_id),
+        include_shop_coverage=False,
+    )
+    no_shop_role_counts = [
+        {"role_code": role, "owner_count": len(owners)}
+        for role, owners in sorted(member_summary["role_owners"].items(), key=lambda item: item[0])
+    ]
+    shop_role_owners = shop_summary["role_owners"]
+    service_owner_ids = set().union(
+        *(owners for role, owners in shop_role_owners.items() if role in SHOP_SERVICE_ROLES)
+    ) if shop_role_owners else set()
+    unclassified_shop_owner_ids = shop_owner_ids - shop_summary["classified_owner_ids"]
+    declared_no_shop_ids = member_summary["owner_ids"]
+
+    result = _empty_commerce_owner_summary()
+    result.update(
+        {
+            "unique_shop_owner_count": len(shop_owner_ids),
+            "classified_shop_owner_count": len(shop_owner_ids & shop_summary["classified_owner_ids"]),
+            "unclassified_shop_owner_count": len(unclassified_shop_owner_ids),
+            "manufacturing_owner_count": len(shop_role_owners.get("manufactures", set())),
+            "selling_owner_count": len(shop_role_owners.get("sells", set())),
+            "service_owner_count": len(service_owner_ids),
+            "role_owner_counts": [
+                {"role_code": role, "owner_count": len(owners)}
+                for role, owners in sorted(shop_role_owners.items(), key=lambda item: item[0])
+            ],
+            "category_owner_counts": shop_summary["category_counts"],
+            "area_owner_counts": shop_summary["area_counts"],
+            "member_without_shop_count": len(active_member_ids - shop_owner_ids),
+            "declared_member_without_shop_count": len(declared_no_shop_ids),
+            "classified_member_without_shop_count": len(member_summary["classified_owner_ids"]),
+            "unclassified_member_without_shop_count": len(
+                declared_no_shop_ids - member_summary["classified_owner_ids"]
+            ),
+            "member_without_shop_role_owner_counts": no_shop_role_counts,
+            "member_without_shop_category_owner_counts": member_summary["category_counts"],
+            "member_without_shop_area_owner_counts": [],
+        }
+    )
+    return result
 
 
 def _command_centre_intelligence_result(
@@ -505,6 +754,7 @@ def _command_centre_intelligence_result(
     shop_count: int,
     activity_request_count: int,
     activity_actor_count: int,
+    commerce_summary: dict[str, Any],
 ) -> dict[str, Any]:
     role_counts: dict[str, int] = {}
     description_counts: dict[str, int] = {}
@@ -602,6 +852,7 @@ def _command_centre_intelligence_result(
                 "proof of stock, qualification, availability, or completed work."
             ),
         },
+        "commerce_summary": commerce_summary,
         "activity_summary": {
             "event_count": sum(item["event_count"] for item in activity_summary),
             "request_count": int(activity_request_count),

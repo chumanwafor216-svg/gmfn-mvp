@@ -1,3 +1,11 @@
+## 2027-01-01 - AEU shop-owner aggregate classification proof (local only)
+
+- Through the real Community Home editor in the isolated preview database, the AEU owner saved `Making furniture`, `Selling furniture`, and `Furniture installation service`. The existing `Packaging supplies` recurring need and supplier-alert preference remained intact.
+- Adding a duplicate `Selling furniture` activity and saving again read back three persisted capabilities; the member-profile dedupe prevented the duplicate from increasing any aggregate count.
+- The existing Command Centre aggregate now includes shop-owner member declarations without exposing identity rows. It reports 2 unique shop owners, 1 classified, 1 unclassified, manufacture 1, sell 1, and separate no-shop member counts. Existing shop-owner declarations remain preserved and contribute to the aggregate rather than being silently discarded.
+- Shop-owner member declarations now reuse the existing aggregate path, deduplicated by owner sets for roles, categories, and areas. Member declarations from owners with shops do not inflate the separate no-shop totals.
+- Focused backend regression suite passes `18 passed`; browser readback returned HTTP `200` for the profile and command-intelligence endpoints. No production write, deployment, commit, or billboard change occurred.
+
 ## 2026-12-30 - Video Evidence live-camera preview binding (candidate-only)
 
 - Continued from `e3e21493238bef9af51497a13ba1cb584ac3a785` on isolated branch `codex/protocol111-video-evidence-repair-20261230`; the mixed root worktree and production remain untouched.
@@ -12706,3 +12714,111 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   owner denial. The Playwright browser runner still uses mocked API routes
   against the built frontend, so it is not a live browser-to-backend session;
   physical-device and deployed-backend acceptance remain outstanding.
+
+## 2027-01-01 - Community Home commercial identity and member classification (local review candidate)
+
+- Implemented on the exact `15f3f9795018db4a82a875097960eff7fa6c02d2` D: checkout
+  `D:\GSN Development\worktrees\gmfn-community-home-15f3f979-20270101`.
+- Added nullable `marketplace_shops.business_name` through migration
+  `20270101_shop_business_identity`, preserving existing `shop_name` values and
+  shop IDs. Public shop payloads now keep `business_name` and `shop_name`
+  separate; review approval also preserves the business field.
+- Reused the existing member-commerce profile, DemandBox/intelligence service,
+  published taxonomy, Community Home, Shop Assets, shared signboard, and Trust
+  Command Centre. The aggregate Command Centre contract is unchanged.
+- Added the separate admin-authorised read contract
+  `GET /analytics/clans/{clan_id}/member-classifications`, bounded to active
+  community memberships. It includes members without declarations as
+  `Not yet classified`, reports unique members separately from declarations,
+  and deduplicates overlapping shop/member capability rows.
+- Added the Community Home `What do you do?` editor with existing activity
+  types, published category selection, unclassified-description retention,
+  availability/area fields, and existing recurring-needs/consent behavior.
+- Isolated backend tests pass: `17 passed` across member-commerce and demand
+  intelligence inspection suites, including the clear-one-community regression,
+  taxonomy/needs/alerts preservation, identity deduplication, and admin access
+  boundary checks. Repository preflight, Community Home billboard audit, button
+  inventory audit, and whitespace checks pass.
+- The lockfile matched the verified D: billboard backup, so the populated
+  frontend dependency tree was reused through a junction. Frontend typecheck
+  and production build pass with `VITE_API_BASE_URL=http://127.0.0.1:5192`.
+- Browser proof used the actual D: backend on `5192` and built frontend on
+  `4173`, not mocked API fixtures. Desktop and 390px Community Home, Shop
+  Assets billboard, and Trust Command Centre captures are under
+  `tmp/community-home-preview/browser/`; relevant API responses returned `200`.
+- The disposable read-only seed reports community ID `1`, canonical name
+  `Homeland isa Marketplace`, and marketplace alias `Blessed Satch Family`
+  separately. No production migration, live-data mutation, deployment, commit,
+  or push was performed.
+
+## 2027-01-01 - Furniture capability demonstration (local review evidence)
+
+- Created a separate disposable scenario database at
+  `tmp/community-home-preview/preview-furniture.db`; the original
+  `preview.db` and verified backup remain untouched.
+- Through the actual Community Home editor, the no-shop member retained the
+  saved `Making furniture` activity and `Furniture hardware` recurring need,
+  then added and reloaded `Selling furniture` and `Installing furniture`.
+  The post-reload editor contains exactly three activities and one recurring
+  need with supplier consent still enabled.
+- The actual admin Command Centre shows one `No Shop Member` row containing
+  all three declarations. The classification API reports unique members and
+  activity declarations separately; the aggregate Command Centre response
+  remains unchanged and contains no member identity rows.
+- Classification responses now expose canonical `community_name` and a
+  separate `marketplace_alias`. Public shop responses add
+  `canonical_community_name` and `marketplace_alias` while retaining the
+  legacy alias-valued `community_name`, `marketplace_name`, and `clan_name`
+  fields for existing consumers.
+- Focused backend and access-control tests pass: `18 passed`. Repository
+  preflight passed. No deployment or production write occurred.
+## 2027-01-01 — Command Centre aggregate commerce correction
+
+- Removed the named member classification directory and `/analytics/clans/{clan_id}/member-classifications` endpoint from the local D: worktree.
+- Kept `/analytics/clans/{clan_id}/command-intelligence` and its existing DemandBox aggregate fields intact.
+- Extended the existing aggregate response with `commerce_summary`: unique shop-owner totals, manufacture/sell/service owner counts, classified versus unclassified shop-owner counts, governed category counts, stored coverage-area counts, and separate no-shop member declaration aggregates.
+- Owner totals are deduplicated by the active shop owner's user ID across multiple activities and shops; category and area entries are derived only from stored taxonomy and coverage rows.
+- Updated Trust Command Centre to show aggregate economic intelligence only; no member names, emails, shop names, or identity-level rows are rendered.
+- Focused backend suite: `17 passed`; frontend `npx tsc -b` passed; repository engineering preflight passed; `git diff --check` passed.
+- No deployment, commit, push, production write, or billboard redesign was performed in this correction.
+
+## 2027-01-01 - Release checklist verification for points 2-4
+
+- Re-ran the isolated D: acceptance coverage for classified/unclassified shop
+  owners, owner deduplication, cross-community editing/clearing, privacy-safe
+  aggregate intelligence, and DemandBox capability routing.
+- The aggregate Command Centre reports unique shop owners once even when one
+  owner has three activities or duplicate declarations. Classified and
+  unclassified shop owners remain separate, and no-shop member declarations
+  remain in their own aggregate bucket.
+- The cross-community regression confirms that clearing one community's
+  activity preserves recurring needs, other-community classifications,
+  governed taxonomy metadata, and alert preferences.
+- Added an HTTP-level regression for `POST /marketplace/requests`: a declared,
+  available, consented supplier in the matching area receives exactly one
+  capability-match notification; the requester readback reports one matched
+  recipient. Existing self-match exclusion and notification deduplication
+  tests also pass.
+- Final focused backend sweep: `64 passed` across
+  `test_member_commerce_profile.py`, `test_demand_intelligence_inspection_api.py`,
+  and `test_demand_supply_intelligence_service.py`.
+- Earlier browser captures containing named classification rows are stale
+  evidence from before the aggregate-only correction. Current source and tests
+  keep the named endpoint removed and the Trust Command Centre aggregate-only.
+- No deployment, commit, push, production write, or billboard redesign was
+  performed. Billboard visual approval remains the next release gate.
+
+## 2027-01-01 - Billboard visual gate reopened for review
+
+- Corrected the shared signboard title sizing in
+  `frontend/src/components/shop/UniversalShopSignboard.tsx` so short names such
+  as `AEU Ltd` remain fully visible inside the narrow owner-preview nameplate;
+  the prior non-compact sizing could clip the second word in a 320px card.
+- Preserved the existing artwork, neon framing, globe, trolley, identity
+  fallback order, API contract, and separate business/shop fields.
+- Vite HMR applied the correction to the live D: preview. The existing
+  Community Home billboard audit passed and the TypeScript check passed.
+- Opened ordinary Chrome tabs for `/app/shop-control`, `/app/community/1`, and
+  `/app/trust-command-centre` on `127.0.0.1:5173` for visual review.
+- User visual approval is still required; no deployment, production write,
+  commit, push, or broad build was performed.

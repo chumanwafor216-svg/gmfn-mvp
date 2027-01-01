@@ -12,6 +12,7 @@ import { StableButton, StableDisclosureSummary } from "../components/StableButto
 import SimpleCommunityInviteCard from "../components/SimpleCommunityInviteCard";
 import SocialTagShareButton from "../components/SocialTagShareButton";
 import CommunityNoticeVoicePlayer from "../components/CommunityNoticeVoicePlayer";
+import MemberCommerceProfileCard from "../components/MemberCommerceProfileCard";
 import { brandClampLines } from "../styles/gmfnBrand";
 import {
   AUTHENTICATED_STATIC_NEON_STAGE,
@@ -394,7 +395,7 @@ function toBackendAssetUrl(path: string): string {
         origin = window.location.origin;
       }
     } else {
-      origin = window.location.origin.replace(/:\d+$/, ":8012");
+      origin = window.location.origin.replace(/:\d+$/, ":5192");
     }
   }
 
@@ -5216,6 +5217,28 @@ export default function CommunityHomePage() {
           />
             </>
           )}
+        </section>
+
+        <section
+          data-debug-id="community-home.member-commerce-profile"
+          style={{
+            marginTop: 14,
+            padding: isCompact ? 14 : 20,
+            borderRadius: 24,
+            background: "#FFFFFF",
+            border: "1px solid rgba(16,36,58,0.10)",
+            boxShadow: "0 14px 30px rgba(7,24,39,0.08)",
+          }}
+        >
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ color: "#0B1F33", fontSize: 17, fontWeight: 950 }}>
+              What do you do?
+            </div>
+            <div style={{ marginTop: 5, color: "#617085", fontSize: 13, lineHeight: 1.45 }}>
+              Describe your work and choose approved activity categories. A shop is not required.
+            </div>
+          </div>
+          <MemberCommerceProfileCard clanId={selectedClanId || undefined} compact={isCompact} />
         </section>
 
         <section id="community-home-bulletin" style={announcementBoardShellStyle(isCompact)} data-debug-id="community-home.bulletin" data-gsn-neon-surface="bulletin">

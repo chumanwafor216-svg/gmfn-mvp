@@ -524,6 +524,53 @@ def test_demandbox_creation_routes_only_to_capability_eligible_members():
     ]
 
 
+def test_demandbox_http_creation_matches_declared_capability_and_reads_outcome(
+    client,
+):
+    _seed_base()
+    _seed_capability(capability_id=305)
+
+    selected_user = {"value": Obj(id=1, email="member@example.com", role="member")}
+    app.dependency_overrides[get_current_user] = lambda: selected_user["value"]
+
+    try:
+        created = client.post(
+            "/marketplace/requests",
+            json={
+                "clan_id": 1,
+                "title": "Need urgent plumbing help",
+                "description": "Pipe leak near Ajah",
+                "category": "plumbing",
+                "area": "Ajah",
+            },
+        )
+        assert created.status_code == 200, created.text
+        request_id = int(created.json()["id"])
+
+        outcome = client.get(
+            f"/marketplace/requests/{request_id}/capability-match-outcome"
+        )
+        assert outcome.status_code == 200, outcome.text
+        assert outcome.json()["matched_recipient_count"] == 1
+
+        selected_user["value"] = Obj(
+            id=2,
+            email="seller@example.com",
+            role="member",
+        )
+        notifications = client.get("/notifications/me?limit=20")
+        assert notifications.status_code == 200, notifications.text
+        matches = [
+            item
+            for item in notifications.json()["items"]
+            if item["kind"] == "demand_capability_match"
+            and f"demand_id={request_id}" in item["action_url"]
+        ]
+        assert len(matches) == 1
+    finally:
+        app.dependency_overrides.pop(get_current_user, None)
+
+
 def test_same_community_demand_finds_active_category_supply_with_reason_codes():
     _seed_base()
     _seed_request(request_id=1)

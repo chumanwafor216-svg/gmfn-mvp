@@ -24,6 +24,7 @@ from app.services.commerce_taxonomy_service import (
     create_release,
     create_shop_capability,
     get_release,
+    get_published_taxonomy,
     list_shop_capabilities,
     moderate_taxonomy_proposal,
     publish_release,
@@ -306,6 +307,18 @@ def owner_resolve_term(
     try:
         require_owner_api_enabled()
         return {"item": resolve_approved_term(db, term=term, locale=locale, release_public_id=release_public_id)}
+    except CommerceTaxonomyError as exc:
+        _raise_taxonomy_error(exc)
+
+
+@router.get("/published")
+def published_taxonomy(
+    db: Session = Depends(get_db),
+    current_user: Any = Depends(get_current_user),
+):
+    del current_user
+    try:
+        return {"item": get_published_taxonomy(db)}
     except CommerceTaxonomyError as exc:
         _raise_taxonomy_error(exc)
 

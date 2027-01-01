@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   getMyMemberCommerceProfile,
+  getPublishedCommerceTaxonomy,
   updateMyMemberCommerceProfile,
   type MemberCommerceCapability,
   type MemberRecurringNeed,
@@ -16,7 +17,10 @@ type CapabilityDraft = Pick<
   | "country_code"
   | "region_name"
   | "locality_name"
-> & { clan_id?: number };
+> & {
+  clan_id?: number;
+  concept_public_id?: string | null;
+};
 
 type NeedDraft = Pick<
   MemberRecurringNeed,
@@ -54,13 +58,15 @@ export default function MemberCommerceProfileCard({ clanId, compact = false }: P
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
+  const [taxonomy, setTaxonomy] = useState<Awaited<ReturnType<typeof getPublishedCommerceTaxonomy>>>(null);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    getMyMemberCommerceProfile()
-      .then((profile) => {
+    Promise.all([getMyMemberCommerceProfile(), getPublishedCommerceTaxonomy().catch(() => null)])
+      .then(([profile, publishedTaxonomy]) => {
         if (!alive) return;
+        setTaxonomy(publishedTaxonomy);
         setCapabilities(profile.capabilities.map((item) => ({
           description: item.description,
           role_code: item.role_code,
@@ -70,6 +76,7 @@ export default function MemberCommerceProfileCard({ clanId, compact = false }: P
           region_name: item.region_name || "",
           locality_name: item.locality_name || "",
           clan_id: item.clan_id,
+          concept_public_id: item.concept_public_id || null,
         })));
         setNeeds(profile.recurring_needs.map((item) => ({
           title: item.title,
@@ -109,7 +116,7 @@ export default function MemberCommerceProfileCard({ clanId, compact = false }: P
     setSaving(true);
     setNotice("");
     try {
-      await updateMyMemberCommerceProfile({
+      const savedProfile = await updateMyMemberCommerceProfile({
         capabilities: capabilities
           .filter((item) => item.description.trim())
           .map((item) => ({ ...item, clan_id: item.clan_id || clanId })),
@@ -118,6 +125,27 @@ export default function MemberCommerceProfileCard({ clanId, compact = false }: P
           .map((item) => ({ ...item, clan_id: item.clan_id || clanId })),
         demand_opportunity_alerts_enabled: notify,
       });
+      setCapabilities(savedProfile.capabilities.map((item) => ({
+        description: item.description,
+        role_code: item.role_code,
+        availability_status: item.availability_status,
+        coverage_scope_type: item.coverage_scope_type,
+        country_code: item.country_code || "",
+        region_name: item.region_name || "",
+        locality_name: item.locality_name || "",
+        clan_id: item.clan_id,
+        concept_public_id: item.concept_public_id || null,
+      })));
+      setNeeds(savedProfile.recurring_needs.map((item) => ({
+        title: item.title,
+        description: item.description || "",
+        category: item.category || "",
+        area: item.area || "",
+        cadence: item.cadence || "",
+        seeking_suppliers: item.seeking_suppliers,
+        clan_id: item.clan_id,
+      })));
+      setNotify(Boolean(savedProfile.demand_opportunity_alerts_enabled));
       setNotice("Member capability profile saved.");
     } catch (error: any) {
       setNotice(String(error?.message || "The member capability profile could not be saved."));
@@ -159,12 +187,30 @@ export default function MemberCommerceProfileCard({ clanId, compact = false }: P
               <option value="teaches_trains">Teaching or training</option>
               <option value="manufactures">Manufacturing</option>
               <option value="sells">Selling</option>
+              <option value="rents">Renting</option>
             </select>
             <select value={item.availability_status} onChange={(event) => updateCapability(index, "availability_status", event.target.value)} style={inputStyle} aria-label="Availability">
               <option value="unspecified">Availability not set</option>
               <option value="available">Available</option>
               <option value="on_request">On request</option>
               <option value="unavailable">Unavailable</option>
+            </select>
+            <select
+              value={item.concept_public_id || ""}
+              onChange={(event) => updateCapability(index, "concept_public_id", event.target.value || undefined)}
+              style={inputStyle}
+              aria-label="Activity category"
+              disabled={!taxonomy?.concepts?.length}
+            >
+              <option value="">Unclassified — retain description for review</option>
+              {(taxonomy?.concepts || [])
+                .filter((concept) => concept.lifecycle_status !== "retired")
+                .sort((left, right) => (left.sort_order || 0) - (right.sort_order || 0) || left.canonical_label.localeCompare(right.canonical_label))
+                .map((concept) => (
+                  <option key={concept.public_id} value={concept.public_id}>
+                    {concept.canonical_label}
+                  </option>
+                ))}
             </select>
           </div>
           <select value={item.coverage_scope_type} onChange={(event) => updateCapability(index, "coverage_scope_type", event.target.value)} style={inputStyle} aria-label="Service area scope">

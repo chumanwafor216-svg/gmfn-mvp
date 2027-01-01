@@ -42,7 +42,7 @@ function localBackendOrigin(): string {
     hostname === "0.0.0.0" ||
     hostname === "::1"
   ) {
-    return "http://127.0.0.1:8012";
+    return "http://127.0.0.1:5192";
   }
 
   return "";
@@ -6702,6 +6702,11 @@ export type MemberCommerceCapability = {
   clan_id: number;
   description: string;
   role_code: string;
+  concept_id?: number | null;
+  concept_public_id?: string | null;
+  category_label?: string | null;
+  mapping_status?: string | null;
+  taxonomy_release_id?: number | null;
   availability_status: string;
   coverage_scope_type: string;
   country_code?: string | null;
@@ -6738,6 +6743,26 @@ export async function updateMyMemberCommerceProfile(
   payload: Record<string, unknown>
 ): Promise<MemberCommerceProfile> {
   return httpJson("/member-commerce-profile/me", "PATCH", payload);
+}
+
+export type PublishedCommerceTaxonomy = {
+  release_public_id: string;
+  version_number: number;
+  concepts: Array<{
+    public_id: string;
+    canonical_label: string;
+    description?: string | null;
+    concept_kind?: string | null;
+    sensitivity?: string | null;
+    credential_notice?: string | null;
+    lifecycle_status?: string | null;
+    sort_order?: number;
+  }>;
+};
+
+export async function getPublishedCommerceTaxonomy(): Promise<PublishedCommerceTaxonomy | null> {
+  const response = await httpJson("/commerce-taxonomy/published", "GET");
+  return response?.item || null;
 }
 
 export async function confirmRecurringNeedSupplierSearch(

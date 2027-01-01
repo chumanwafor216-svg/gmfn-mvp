@@ -1192,6 +1192,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
   const [products, setProducts] = useState<ProductRecord[]>([]);
 
   const [shopName, setShopName] = useState("");
+  const [businessName, setBusinessName] = useState("");
   const [shopDescription, setShopDescription] = useState("");
   const [shopWhatsApp, setShopWhatsApp] = useState("");
   const [shopTelegram, setShopTelegram] = useState("");
@@ -1450,6 +1451,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
   function fallbackShopName(): string {
     return (
       safeStr(shopName) ||
+      safeStr(businessName) ||
       firstTruthy(me?.display_name, me?.email).replace(/@.*$/, "").trim() ||
       firstTruthy(me?.gmfn_id) ||
       "My GSN Shop"
@@ -1604,6 +1606,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
 
       if (shopItem) {
         setShopName(firstTruthy(shopItem?.name));
+        setBusinessName(firstTruthy(shopItem?.business_name));
         setShopDescription(firstTruthy(shopItem?.description));
         setShopWhatsApp(firstTruthy(shopItem?.whatsapp_number));
         setShopTelegram(firstTruthy(shopItem?.telegram_handle));
@@ -1611,6 +1614,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
         setShopPreviewUrl(firstTruthy(shopItem?.image_url));
       } else {
         setShopName("");
+        setBusinessName("");
         setShopDescription("");
         setShopWhatsApp("");
         setShopTelegram("");
@@ -2494,6 +2498,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
       const body: any = {
         clan_id: Number(shop?.clan_id || selectedClanId || 0) || null,
         name: fallbackShopName(),
+        business_name: safeStr(businessName) || null,
         description: safeStr(shopDescription) || null,
         whatsapp_number: safeStr(shopWhatsApp) || null,
         telegram_handle: safeStr(shopTelegram) || null,
@@ -2522,6 +2527,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
       const updated = (res?.item || shop) as ShopRecord;
       setShop(updated);
       setShopName(firstTruthy(updated?.name));
+      setBusinessName(firstTruthy(updated?.business_name));
       setShopDescription(firstTruthy(updated?.description));
       setShopWhatsApp(firstTruthy(updated?.whatsapp_number));
       setShopTelegram(firstTruthy(updated?.telegram_handle));
@@ -2557,6 +2563,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
     const body = {
       clan_id: Number(selectedClanId || 0) || null,
       name: fallbackShopName(),
+      business_name: safeStr(businessName) || null,
       description: safeStr(shopDescription) || null,
       whatsapp_number: safeStr(shopWhatsApp) || null,
       telegram_handle: safeStr(shopTelegram) || null,
@@ -2582,6 +2589,7 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
 
     setShop(nextShop);
     setShopName(firstTruthy(nextShop?.name, body.name));
+    setBusinessName(firstTruthy(nextShop?.business_name, body.business_name));
     setShopDescription(firstTruthy(nextShop?.description, shopDescription));
     setShopWhatsApp(firstTruthy(nextShop?.whatsapp_number, shopWhatsApp));
     setShopTelegram(firstTruthy(nextShop?.telegram_handle, shopTelegram));
@@ -3686,8 +3694,8 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                 }}
               >
                 <UniversalShopSignboard
-                  shopName={firstTruthy(shopName, shop?.name, "My Shop")}
-                  businessName={firstTruthy(shop?.business_name, shop?.name, shopName, me?.business_name)}
+                  shopName={firstTruthy(shopName, shop?.name, businessName, "My Shop")}
+                  businessName={firstTruthy(businessName, shop?.business_name, me?.business_name)}
                   personalName={firstTruthy(shop?.owner_display_name, shop?.owner_name, me?.display_name, me?.name)}
                   shopImageUrl={shopPreviewUrl}
                   compact={isCompact}
@@ -3892,11 +3900,21 @@ export default function ShopAssetsPage(props: ShopAssetsPageProps = {}) {
                   }}
                 >
                   <div>
-                    <div style={sectionLabel()}>Business name</div>
+                    <div style={sectionLabel()}>Shop display name (optional short trading name)</div>
                     <input
                       value={shopName}
                       onChange={(e) => setShopName(e.target.value)}
-                      placeholder="Business name"
+                      placeholder="Optional short display name"
+                      style={{ ...inputStyle(), marginTop: 8 }}
+                    />
+                  </div>
+
+                  <div>
+                    <div style={sectionLabel()}>Business name (full name)</div>
+                    <input
+                      value={businessName}
+                      onChange={(e) => setBusinessName(e.target.value)}
+                      placeholder="Full business name, if applicable"
                       style={{ ...inputStyle(), marginTop: 8 }}
                     />
                   </div>

@@ -9,6 +9,7 @@ from app.db.database import engine
 
 
 ENDPOINT = "/analytics/clans/1/demand-intelligence"
+COMMAND_ENDPOINT = "/analytics/clans/1/command-intelligence"
 
 
 def _seed_inspection_base(*, user_one_membership_role: str = "admin", user_one_clan_id: int = 1) -> None:
@@ -188,6 +189,214 @@ def test_ordinary_member_cannot_inspect_demand_intelligence(client, override_cur
     response = client.get(ENDPOINT)
 
     assert response.status_code == 403
+
+
+def test_authorised_community_operator_can_read_aggregate_shop_owner_intelligence(
+    client,
+    override_current_user_user,
+):
+    _seed_inspection_base(user_one_membership_role="admin")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_shop_capabilities (
+                    id, public_id, shop_id, owner_description, normalized_description,
+                    role_code, mapping_status, claim_basis, is_active, created_by_user_id,
+                    created_at, updated_at
+                ) VALUES
+                    (10, 'MSCAP-10', 10, 'Furniture making', 'furniture making',
+                     'manufactures', 'unmapped', 'owner_declared', 1, 2,
+                     CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+                    (11, 'MSCAP-11', 10, 'Furniture sales', 'furniture sales',
+                     'sells', 'unmapped', 'owner_declared', 1, 2,
+                     CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO marketplace_shop_capability_coverage (
+                    capability_id, scope_type, country_code, region_name, locality_name, created_at
+                ) VALUES (10, 'locality', 'NG', 'Lagos', 'Ajah', CURRENT_TIMESTAMP)
+                """
+            )
+        )
+
+    response = client.get(COMMAND_ENDPOINT)
+
+    assert response.status_code == 200
+    payload = response.json()
+    summary = payload["commerce_summary"]
+    assert summary["unique_shop_owner_count"] == 1
+    assert summary["manufacturing_owner_count"] == 1
+    assert summary["selling_owner_count"] == 1
+    assert summary["service_owner_count"] == 0
+    assert summary["classified_shop_owner_count"] == 0
+    assert summary["unclassified_shop_owner_count"] == 1
+    assert summary["role_owner_counts"] == [
+        {"role_code": "manufactures", "owner_count": 1},
+        {"role_code": "sells", "owner_count": 1},
+    ]
+    assert summary["area_owner_counts"] == [
+        {
+            "scope_type": "locality",
+            "country_code": "NG",
+            "region_name": "Lagos",
+            "locality_name": "Ajah",
+            "owner_count": 1,
+        }
+    ]
+    assert "seller@example.com" not in json.dumps(payload)
+
+
+def test_shop_owner_member_declarations_are_aggregated_once_and_no_shop_members_stay_separate(
+    client,
+    override_current_user_user,
+):
+    _seed_inspection_base(user_one_membership_role="admin")
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO commerce_taxonomy_releases (
+                    id, public_id, version_number, status, languages_json, steward_user_id,
+                    created_at, updated_at
+                ) VALUES (7, 'GSN-TAX-R-7', 7, 'published', '["en"]', 1,
+                    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO commerce_taxonomy_concepts (id, public_id, created_by_user_id, created_at)
+                VALUES (808, 'GSN-TAX-C-FURNITURE-SERVICE', 1, CURRENT_TIMESTAMP)
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                INSERT INTO commerce_taxonomy_concept_versions (
+                    id, release_id, concept_id, canonical_label, description, concept_kind,
+                    sensitivity, lifecycle_status, sort_order, created_by_user_id, created_at
+                ) VALUES (
+                    808, 7, 808, 'Furniture services', 'Approved furniture service', 'service',
+                    'standard', 'active', 1, 1, CURRENT_TIMESTAMP
+                )
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                UPDATE marketplace_shops
+                SET owner_user_id = 1
+                WHERE id = 10
+                """
+            )
+        )
+
+    profile_save = client.patch(
+        "/member-commerce-profile/me",
+        json={
+            "capabilities": [
+                {
+                    "clan_id": 1,
+                    "description": "Making furniture",
+                    "role_code": "manufactures",
+                    "availability_status": "available",
+                    "coverage_scope_type": "locality",
+                    "country_code": "NG",
+                    "region_name": "Lagos",
+                    "locality_name": "Ikeja",
+                },
+                {
+                    "clan_id": 1,
+                    "description": "Selling furniture",
+                    "role_code": "sells",
+                    "availability_status": "available",
+                    "coverage_scope_type": "locality",
+                    "country_code": "NG",
+                    "region_name": "Lagos",
+                    "locality_name": "Ikeja",
+                },
+                {
+                    "clan_id": 1,
+                    "description": "Installing furniture",
+                    "role_code": "installs",
+                    "concept_public_id": "GSN-TAX-C-FURNITURE-SERVICE",
+                    "availability_status": "available",
+                    "coverage_scope_type": "locality",
+                    "country_code": "NG",
+                    "region_name": "Lagos",
+                    "locality_name": "Ikeja",
+                },
+                {
+                    "clan_id": 1,
+                    "description": "Selling furniture",
+                    "role_code": "sells",
+                    "availability_status": "available",
+                    "coverage_scope_type": "locality",
+                    "country_code": "NG",
+                    "region_name": "Lagos",
+                    "locality_name": "Ikeja",
+                },
+            ],
+            "recurring_needs": [],
+            "demand_opportunity_alerts_enabled": True,
+        },
+    )
+    assert profile_save.status_code == 200
+    assert len(profile_save.json()["capabilities"]) == 3
+
+    response = client.get(COMMAND_ENDPOINT)
+
+    assert response.status_code == 200
+    summary = response.json()["commerce_summary"]
+    assert summary["unique_shop_owner_count"] == 1
+    assert summary["classified_shop_owner_count"] == 1
+    assert summary["unclassified_shop_owner_count"] == 0
+    assert summary["manufacturing_owner_count"] == 1
+    assert summary["selling_owner_count"] == 1
+    assert summary["service_owner_count"] == 1
+    assert summary["role_owner_counts"] == [
+        {"role_code": "installs", "owner_count": 1},
+        {"role_code": "manufactures", "owner_count": 1},
+        {"role_code": "sells", "owner_count": 1},
+    ]
+    assert summary["category_owner_counts"] == [
+        {
+            "category_public_id": "GSN-TAX-C-FURNITURE-SERVICE",
+            "category": "Furniture services",
+            "owner_count": 1,
+        }
+    ]
+    assert summary["area_owner_counts"] == [
+        {
+            "scope_type": "locality",
+            "country_code": "NG",
+            "region_name": "Lagos",
+            "locality_name": "Ikeja",
+            "owner_count": 1,
+        }
+    ]
+    assert summary["declared_member_without_shop_count"] == 0
+    assert summary["member_without_shop_role_owner_counts"] == []
+    assert "seller@example.com" not in json.dumps(response.json())
+
+
+def test_removed_named_member_classification_endpoint_is_not_available(
+    client,
+    override_current_user_user,
+):
+    _seed_inspection_base(user_one_membership_role="member")
+
+    response = client.get("/analytics/clans/1/member-classifications")
+
+    assert response.status_code == 404
 
 
 def test_other_community_admin_cannot_inspect_demand_intelligence(
