@@ -1,3 +1,11 @@
+## 2027-01-01 - Public Shop dashboard-globe billboard correction (isolated preview)
+
+- Reused the exact dashboard asset `frontend/src/assets/dashboard/dashboard-network-globe.jpg` already used by `DashboardCompactIdentityHero`; the public `/shop/:gmfnId` signboard no longer exposes the previous bright centered globe.
+- Kept the existing storefront, trolley, neon frame, `My GSN Shop` context label, GSN ID, Connect action, owner menu, shortcut card, and Products & Services flow. Enlarged the existing shop-name layer so `AEU LTD` is readable at phone widths and desktop, with a soft cart crop seam and no old-globe sliver.
+- Read-only live API verification returned HTTP `200`: `shop_name=AEU LTD`, `business_name=null`, `owner_name=Chuma`, canonical community `Homeland isa`, marketplace alias `Homeland isa Marketplace`. The full-business subtitle remains correctly absent because it is not saved; no identity was invented or written.
+- Local FastAPI port `5192` is healthy (`/health` HTTP `200`) but its disposable local database does not contain `GMFN-U-63655DE6` (shop GET `404`), so it was not seeded or mutated. Visual proof used the real live GET through an isolated browser-only cross-origin allowance; no mock data, production write, or deployment occurred.
+- Final captures: `frontend/gmfn-billboard-dashboard-globe-360.png`, `frontend/gmfn-billboard-dashboard-globe-390.png`, and `frontend/gmfn-billboard-dashboard-globe-1440.png`. Repository preflight passed and `npm run build` passed after the correction.
+
 ## 2027-01-01 - Public Shop billboard fallback and responsive layout correction (approval preview only)
 
 - Corrected `ShopGalleryPage` normalization so an absent `business_name` remains absent instead of becoming the neutral `Public GSN Shop` fallback. The shop title still uses the saved `shop_name`, and a saved full business name remains eligible for its separate line.

@@ -1,4 +1,5 @@
 import React from "react";
+import dashboardNetworkGlobe from "../../assets/dashboard/dashboard-network-globe.jpg";
 import { GSN_UNIVERSAL_SIGNBOARD_ARTWORK } from "./BrightShopfrontHero";
 
 type UniversalShopSignboardProps = {
@@ -46,8 +47,8 @@ export default function UniversalShopSignboard({
   const resolvedName = resolveMerchantName(businessName, shopName, personalName);
   const businessSubtitle = resolveBusinessSubtitle(businessName, resolvedName);
   const nameFontSize = compact
-    ? Math.max(10, Math.min(16, 16 - Math.max(0, resolvedName.length - 22) * 0.15))
-    : Math.max(18, Math.min(38, 240 / Math.max(resolvedName.length, 1)));
+    ? Math.max(18, Math.min(32, 220 / Math.max(resolvedName.length, 1)))
+    : Math.max(28, Math.min(58, 380 / Math.max(resolvedName.length, 1)));
 
   return (
     <div
@@ -83,13 +84,58 @@ export default function UniversalShopSignboard({
         }}
       />
       <div
+        data-shop-signboard-dashboard-globe="true"
+        aria-hidden="true"
         style={{
           position: "absolute",
-          top: compact ? "12%" : "6.5%",
+          top: "1.3%",
+          left: "2.4%",
+          right: "2.4%",
+          height: "35.5%",
+          borderRadius: "1.2%",
+          overflow: "hidden",
+          border: "1px solid rgba(73,189,255,0.66)",
+          boxShadow: "0 0 12px rgba(31,203,255,0.30), inset 0 0 12px rgba(31,203,255,0.18)",
+          backgroundImage:
+            `linear-gradient(90deg, rgba(2,13,30,0.76) 0%, rgba(2,13,30,0.26) 48%, rgba(2,13,30,0.10) 100%), url(${dashboardNetworkGlobe})`,
+          backgroundPosition: "center center",
+          backgroundSize: "cover",
+          backgroundRepeat: "no-repeat",
+          filter: "saturate(1.08) contrast(1.06)",
+          zIndex: 1,
+          pointerEvents: "none",
+        }}
+      />
+      <img
+        src={GSN_UNIVERSAL_SIGNBOARD_ARTWORK}
+        alt=""
+        aria-hidden="true"
+        loading="eager"
+        decoding="async"
+        draggable={false}
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          display: "block",
+          objectFit: "cover",
+          objectPosition: "center",
+          clipPath: "inset(0 0 62% 76%)",
+          maskImage: "linear-gradient(90deg, transparent 74%, rgba(0,0,0,0.44) 77%, #000 82%)",
+          WebkitMaskImage: "linear-gradient(90deg, transparent 74%, rgba(0,0,0,0.44) 77%, #000 82%)",
+          zIndex: 2,
+          pointerEvents: "none",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          top: compact ? "10%" : "7%",
           left: "25%",
           right: "25%",
-          height: "15%",
-          zIndex: 1,
+          height: compact ? "18%" : "17%",
+          zIndex: 3,
           boxSizing: "border-box",
           overflow: "hidden",
           pointerEvents: "none",
@@ -104,8 +150,8 @@ export default function UniversalShopSignboard({
             flexDirection: "column",
             alignItems: "center",
             justifyContent: "center",
-            gap: compact ? 1 : 3,
-            padding: compact ? "1px 3px" : "3px 10px",
+            gap: compact ? 2 : 4,
+            padding: compact ? "2px 3px" : "4px 10px",
             boxSizing: "border-box",
             textAlign: "center",
             overflow: "hidden",
@@ -116,9 +162,9 @@ export default function UniversalShopSignboard({
               data-shop-signboard-context-label="true"
               style={{
                 alignSelf: "flex-start",
-                marginLeft: compact ? 4 : 10,
+                marginLeft: compact ? 2 : 8,
                 color: "rgba(255,255,255,0.9)",
-                fontSize: compact ? 7 : 12,
+                fontSize: compact ? 8 : 13,
                 fontStyle: "italic",
                 fontWeight: 700,
                 lineHeight: 1,
