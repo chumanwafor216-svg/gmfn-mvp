@@ -6,6 +6,13 @@
 - Shop-owner member declarations now reuse the existing aggregate path, deduplicated by owner sets for roles, categories, and areas. Member declarations from owners with shops do not inflate the separate no-shop totals.
 - Focused backend regression suite passes `18 passed`; browser readback returned HTTP `200` for the profile and command-intelligence endpoints. No production write, deployment, commit, or billboard change occurred.
 
+## 2027-01-01 - Member Vault learning presentation (candidate-only)
+
+- Applied only to the authenticated member/visitor `/vault/:token` route in `frontend/src/pages/ShopAccessPage.tsx`; owner management at `/app/vault-control` remains untouched.
+- Reused the existing learning category, selection, media preview, purchase, enquiry, download, refund, report, and navigation handlers. The presentation now shows six two-column learning areas with the requested lesson subtitles and availability labels while preserving all five pre-existing member action IDs.
+- This candidate is based on the current remote `main` (`adc77f9b`), including the intervening Community Home and backend batches. Exact D: dependency reuse plus `npm --prefix frontend run build` is required before promotion.
+- No production data, backend, deployment, or owner-management behavior is changed by this batch.
+
 ## 2026-12-30 - Video Evidence live-camera preview binding (candidate-only)
 
 - Continued from `e3e21493238bef9af51497a13ba1cb584ac3a785` on isolated branch `codex/protocol111-video-evidence-repair-20261230`; the mixed root worktree and production remain untouched.
