@@ -12961,3 +12961,9 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   cache-policy checks passed. Backend deployment was intentionally skipped:
   this batch changed no backend files or migrations and the workflow reported
   `Backend deploy needed: false`.
+- The earlier migration-guard work was then deployed separately from current
+  `main` with API-enabled backend-only workflow `53192995200` at exact SHA
+  `f945be9de9c172593301831c731e6dbe4dbaf4dc`. Render API deploy
+  `dep-dcs0gkvb9u1s73c0surg` reached live, and the workflow's live API
+  identity/public verification passed on attempt 1. No frontend redeploy was
+  needed for that backend-only follow-up.
