@@ -12822,3 +12822,27 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   `/app/trust-command-centre` on `127.0.0.1:5173` for visual review.
 - User visual approval is still required; no deployment, production write,
   commit, push, or broad build was performed.
+
+## 2027-01-01 - Release deployment status
+
+- The verified release batch was committed and pushed to `main` as
+  `937dcd24` and then `b99990fa`; the migration-role correction is pushed as
+  `ffcaed49`.
+- Frontend deployment succeeded for `937dcd24` and `b99990fa`; the exact
+  `gmfn-frontend` Render deploy passed its public URL and shell-cache checks.
+- API deployment failed at Render pre-deploy for both `937dcd24`
+  (`dep-dcrv2h5ckfvc73e7ad4g`) and `b99990fa`
+  (`dep-dcrv5p2jnfac73a6cj1g`). The GitHub workflow exposed only
+  `pre_deploy_failed`, not Render's underlying migration error; no live API
+  identity verification was claimed.
+- The concrete local defect found after those attempts was that the new shop
+  identity migration altered `marketplace_shops` directly as the migration
+  role. `ffcaed49` routes that column addition through the existing owner
+  connection and makes the Alembic step a no-op after owner preparation when
+  controlled preflight is enabled. Focused backend regression coverage passes
+  `83 passed`.
+- A final workflow dispatch for `ffcaed49` could not be created because the
+  local GitHub CLI session returned HTTP 401; the prior workflow list contains
+  no run for that commit. All works must therefore remain reported as
+  partially deployed until an authenticated owner reruns the approved Render
+  workflow and verifies the API deploy and live contracts.
