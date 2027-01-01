@@ -47,8 +47,8 @@ export default function UniversalShopSignboard({
   const resolvedName = resolveMerchantName(businessName, shopName, personalName);
   const businessSubtitle = resolveBusinessSubtitle(businessName, resolvedName);
   const nameFontSize = compact
-    ? Math.max(24, Math.min(44, 360 / Math.max(resolvedName.length, 1)))
-    : Math.max(36, Math.min(72, 560 / Math.max(resolvedName.length, 1)));
+    ? Math.max(16, Math.min(38, 300 / Math.max(resolvedName.length, 1)))
+    : Math.max(20, Math.min(56, 520 / Math.max(resolvedName.length, 1)));
 
   return (
     <div
@@ -154,8 +154,8 @@ export default function UniversalShopSignboard({
         style={{
           position: "absolute",
           top: compact ? "18%" : "12%",
-          left: compact ? "12%" : "17%",
-          right: compact ? "13%" : "16%",
+          left: compact ? "18%" : "23%",
+          right: compact ? "18%" : "23%",
           height: compact ? "20%" : "21%",
           zIndex: 3,
           boxSizing: "border-box",
@@ -189,7 +189,7 @@ export default function UniversalShopSignboard({
               fontWeight: 950,
               textTransform: context === "shop" ? "uppercase" : undefined,
               letterSpacing: compact ? "-0.035em" : "-0.045em",
-              overflowWrap: "anywhere",
+              overflowWrap: "break-word",
               display: "-webkit-box",
               WebkitBoxOrient: "vertical",
               WebkitLineClamp: 2,

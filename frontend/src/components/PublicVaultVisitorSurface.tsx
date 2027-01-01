@@ -302,14 +302,33 @@ export default function PublicVaultVisitorSurface({
         </section>
       </div>
       {!ownerPreview ? (
-        <div data-vault-visitor-need-action="true" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: isCompact ? "9px 10px" : "11px 12px", borderRadius: 14, border: "1px solid rgba(11,45,74,0.14)", background: "linear-gradient(135deg, #F7FBFF 0%, #EDF5FF 100%)" }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ color: "#07172C", fontSize: isCompact ? 12 : 13, fontWeight: 950 }}>Need something else?</div>
+        <PrimaryButton
+          type="button"
+          onClick={onNeed}
+          debugId="shop-gallery.vault.visitor.what-do-you-need"
+          aria-label="What do you need?"
+          data-public-shop-demand-entry="true"
+          data-vault-visitor-need-action="true"
+          className="public-shop-demand-entry"
+          style={{ width: "100%", display: "grid", textAlign: "left", font: "inherit", cursor: "pointer" }}
+        >
+          <span className="public-shop-demand-icon" aria-hidden="true">
+            <span className="public-shop-demand-headset" aria-hidden="true">
+              <span className="public-shop-demand-headset-band" />
+              <span className="public-shop-demand-headset-ear public-shop-demand-headset-ear-left" />
+              <span className="public-shop-demand-headset-ear public-shop-demand-headset-ear-right" />
+              <span className="public-shop-demand-headset-mic" />
+            </span>
+          </span>
+          <div className="public-shop-demand-copy">
+            <div className="public-shop-demand-title">Find something you need.</div>
+            <div className="public-shop-demand-helper">Open a private General Chat with this merchant.</div>
+            <div className="public-shop-demand-cta-label">What do you need?</div>
           </div>
-          <PrimaryButton type="button" onClick={onNeed} minWidth={0} stableHeight={isCompact ? 40 : 44} debugId="shop-gallery.vault.visitor.what-do-you-need" aria-label="What do you need?" style={{ flexShrink: 0, minWidth: isCompact ? 142 : 166, padding: "7px 12px", borderRadius: 999, fontSize: isCompact ? 11.5 : 13, whiteSpace: "nowrap", background: "linear-gradient(180deg, #0C5E9C 0%, #073B68 100%)", border: "1px solid rgba(7,59,104,0.78)" }}>
-            What do you need?
-          </PrimaryButton>
-        </div>
+          <span className="public-shop-demand-action" aria-hidden="true" style={{ flexShrink: 0, display: "grid", placeItems: "center" }}>
+            ›
+          </span>
+        </PrimaryButton>
       ) : null}
       {voiceNote ? <section aria-label="Creator voice note" data-vault-creator-voice="true" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 10, alignItems: "center", padding: isCompact ? 10 : 12, borderRadius: 16, background: "#FFFFFF", border: "1px solid rgba(13,95,168,0.14)" }}><div><div style={{ color: "#123B63", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>Message from the creator</div><div style={{ marginTop: 3, color: "#587087", fontSize: isCompact ? 10 : 11 }}>Listen to the owner's latest public voice note.</div></div>{voiceNote}</section> : null}
     </div>
