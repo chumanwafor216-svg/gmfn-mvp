@@ -53,7 +53,7 @@ const VAULT_VISITOR_CATEGORIES: VaultVisitorCategory[] = [
   {
     key: "production",
     label: "Production",
-    shortLabel: "Make and package",
+    shortLabel: "Make useful products",
     benefit: "See useful products made step by step.",
     expectation: "Practical demonstrations that help you understand the process before you decide whether the full lesson is right for you.",
     accent: "#5A35A5",
@@ -62,7 +62,7 @@ const VAULT_VISITOR_CATEGORIES: VaultVisitorCategory[] = [
   {
     key: "technical-services",
     label: "Technical Services",
-    shortLabel: "Solve practical problems",
+    shortLabel: "Repair and maintain",
     benefit: "Learn how skilled services are carried out.",
     expectation: "Clear demonstrations of tools, decisions and techniques you can follow at your own pace.",
     accent: "#0B4EA2",
@@ -71,7 +71,7 @@ const VAULT_VISITOR_CATEGORIES: VaultVisitorCategory[] = [
   {
     key: "teaching-education",
     label: "Teaching & Education",
-    shortLabel: "Understand the subject",
+    shortLabel: "Build your knowledge",
     benefit: "Build knowledge through guided teaching.",
     expectation: "Lessons designed to explain the subject clearly, with a short preview before full access is arranged.",
     accent: "#D28B00",
@@ -80,7 +80,7 @@ const VAULT_VISITOR_CATEGORIES: VaultVisitorCategory[] = [
   {
     key: "business",
     label: "Business",
-    shortLabel: "Grow a useful venture",
+    shortLabel: "Start and grow",
     benefit: "Learn practical ways to plan, sell and improve.",
     expectation: "Real-world guidance that connects ideas to decisions you can use in your own work.",
     accent: "#148A50",
@@ -98,7 +98,7 @@ const VAULT_VISITOR_CATEGORIES: VaultVisitorCategory[] = [
   {
     key: "demonstrations",
     label: "Demonstrations",
-    shortLabel: "See it in action",
+    shortLabel: "Watch each step",
     benefit: "See a product, service or process demonstrated clearly.",
     expectation: "Focused demonstrations that show how something works, performs or is used before you arrange the full lesson with the creator.",
     accent: "#B24A1B",
@@ -209,17 +209,6 @@ export default function PublicVaultVisitorSurface({
       <div style={{ color: "#123B63", fontSize: isCompact ? 12 : 15, fontWeight: 950 }}>
         Learn something useful, at your pace
       </div>
-      {!ownerPreview ? (
-        <div data-vault-visitor-need-action="true" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: isCompact ? "9px 10px" : "11px 12px", borderRadius: 14, border: "1px solid rgba(11,45,74,0.14)", background: "linear-gradient(135deg, #F7FBFF 0%, #EDF5FF 100%)" }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ color: "#07172C", fontSize: isCompact ? 12 : 13, fontWeight: 950 }}>Looking for something else?</div>
-            <div style={{ marginTop: 2, color: "#617085", fontSize: isCompact ? 10.5 : 12, fontWeight: 700 }}>Tell the shop owner what you need.</div>
-          </div>
-          <PrimaryButton type="button" onClick={onNeed} minWidth={0} stableHeight={isCompact ? 40 : 44} debugId="shop-gallery.vault.visitor.what-do-you-need" aria-label="What do you need?" style={{ flexShrink: 0, minWidth: isCompact ? 142 : 166, padding: "7px 12px", borderRadius: 999, fontSize: isCompact ? 11.5 : 13, whiteSpace: "nowrap", background: "linear-gradient(180deg, #0C5E9C 0%, #073B68 100%)", border: "1px solid rgba(7,59,104,0.78)" }}>
-            What do you need?
-          </PrimaryButton>
-        </div>
-      ) : null}
       <div style={{ display: "grid", gridTemplateColumns: isCompact ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))", gap: isCompact ? 12 : 16 }}>
         <section aria-label="Live streams" data-vault-live-stream="true" style={{ order: 2, display: "grid", gap: 9, padding: isCompact ? 10 : 14, borderRadius: 18, background: "linear-gradient(180deg, #FFF8F5 0%, #FFF1ED 100%)", border: "1px solid rgba(219,77,52,0.16)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
@@ -334,6 +323,17 @@ export default function PublicVaultVisitorSurface({
           )}
         </section>
       </div>
+      {!ownerPreview ? (
+        <div data-vault-visitor-need-action="true" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: isCompact ? "9px 10px" : "11px 12px", borderRadius: 14, border: "1px solid rgba(11,45,74,0.14)", background: "linear-gradient(135deg, #F7FBFF 0%, #EDF5FF 100%)" }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ color: "#07172C", fontSize: isCompact ? 12 : 13, fontWeight: 950 }}>Looking for something else?</div>
+            <div style={{ marginTop: 2, color: "#617085", fontSize: isCompact ? 10.5 : 12, fontWeight: 700 }}>Tell the shop owner what you need.</div>
+          </div>
+          <PrimaryButton type="button" onClick={onNeed} minWidth={0} stableHeight={isCompact ? 40 : 44} debugId="shop-gallery.vault.visitor.what-do-you-need" aria-label="What do you need?" style={{ flexShrink: 0, minWidth: isCompact ? 142 : 166, padding: "7px 12px", borderRadius: 999, fontSize: isCompact ? 11.5 : 13, whiteSpace: "nowrap", background: "linear-gradient(180deg, #0C5E9C 0%, #073B68 100%)", border: "1px solid rgba(7,59,104,0.78)" }}>
+            What do you need?
+          </PrimaryButton>
+        </div>
+      ) : null}
       {voiceNote ? <section aria-label="Creator voice note" data-vault-creator-voice="true" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 10, alignItems: "center", padding: isCompact ? 10 : 12, borderRadius: 16, background: "#FFFFFF", border: "1px solid rgba(13,95,168,0.14)" }}><div><div style={{ color: "#123B63", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>Message from the creator</div><div style={{ marginTop: 3, color: "#587087", fontSize: isCompact ? 10 : 11 }}>Listen to the owner's latest public voice note.</div></div>{voiceNote}</section> : null}
     </div>
   );

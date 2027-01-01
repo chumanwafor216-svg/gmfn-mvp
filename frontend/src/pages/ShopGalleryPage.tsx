@@ -12212,16 +12212,14 @@ export default function ShopGalleryPage() {
                 <span style={{ ...sectionLabel(), color: "#123B63" }}>
                   {signedInOwnsShop ? "MY VAULT" : "VAULT"}
                 </span>
-                {signedInOwnsShop ? (
-                  <>
-                    <span aria-hidden="true" style={{ color: "#8AA2BA", fontSize: 10 }}>
-                      |
-                    </span>
-                    <span style={{ color: "#526C84", fontSize: isCompact ? 10.5 : 12, fontWeight: 760 }}>
-                      Protected learning for authorised participants.
-                    </span>
-                  </>
-                ) : null}
+                <>
+                  <span aria-hidden="true" style={{ color: "#8AA2BA", fontSize: 10 }}>
+                    |
+                  </span>
+                  <span style={{ color: "#526C84", fontSize: isCompact ? 10.5 : 12, fontWeight: 760 }}>
+                    Protected learning for authorised participants.
+                  </span>
+                </>
                 {signedInOwnsShop ? (
                   <ExistingWorkflowPlusLink
                     to={ownerVaultControlPath}

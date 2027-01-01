@@ -1,3 +1,9 @@
+## 2027-01-01 - Visitor Vault presentation correction after live readback
+
+- Live Chromium readback of `https://gmfn-frontend.onrender.com/shop/GMFN-U-63655DE6` confirmed the previous visitor batch was present but initially hidden in Products & Services (`data-shop-diary-environment=0`); activating the real `Vault` tab changed it to `2` and rendered the six-card visitor surface.
+- The live rendered surface still differed from the supplied reference: the protected-learning line was owner-only, the needs prompt appeared before the lesson cards, and fallback subtitles used technical descriptions. The local correction keeps the existing action but moves it below Vault content, shows the protected-learning line to visitors, and aligns fallback subtitles to the approved simple copy.
+- Owner-only `Create Vault lesson` remains unchanged and no API, schema, permission or data contract changed. Local build, Vault visual-language audit and repository preflight pass. This correction is local and not deployed.
+
 ## 2027-01-01 - Visitor-facing Vault learning presentation
 
 - Updated only `frontend/src/components/PublicVaultVisitorSurface.tsx`, the existing public Shop Vault visitor surface. Owner Vault management and private access flows remain separate.
