@@ -21,7 +21,7 @@ services:
       - key: GSN_MIGRATION_DATABASE_URL
         sync: false
       - key: GSN_MIGRATION_EXPECTED_CURRENT_REVISION
-        value: 20261230_functional_passkeys
+        value: 20261230_social_community_publishing_hardening
       - key: GSN_MIGRATION_EXPECTED_HEAD
         value: 20270101_shop_business_identity
       - key: GSN_VAULT_PILOT_ENABLED
