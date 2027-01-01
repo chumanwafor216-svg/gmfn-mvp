@@ -1,3 +1,10 @@
+## 2027-01-01 - Public Shop billboard fallback and responsive layout correction (approval preview only)
+
+- Corrected `ShopGalleryPage` normalization so an absent `business_name` remains absent instead of becoming the neutral `Public GSN Shop` fallback. The shop title still uses the saved `shop_name`, and a saved full business name remains eligible for its separate line.
+- Reworked the existing `UniversalShopSignboard` nameplate hierarchy: `My GSN Shop` is a separate small label, the shop title uses the full nameplate width, and the globe, trolley, neon frame, Connect action, shortcut card, and owner controls remain intact. Removed only the decorative `SHOP` badge because it pushed the title outside the plaque at desktop scaling.
+- Isolated preview at `360px`, `390px`, and desktop rendered `My GSN Shop` plus `AEU LTD` with zero `data-shop-signboard-business-name` nodes for the current live record; this confirms the false subtitle is gone. Production was not changed or deployed.
+- `npm run build` passed. `audit:universal-shop-hero` still reports the two pre-existing owner-preview contract failures in `ShopAssetsPage.tsx`; that unrelated owner-management file remains untouched.
+
 ## 2027-01-01 - AEU shop-owner aggregate classification proof (local only)
 
 - Through the real Community Home editor in the isolated preview database, the AEU owner saved `Making furniture`, `Selling furniture`, and `Furniture installation service`. The existing `Packaging supplies` recurring need and supplier-alert preference remained intact.

@@ -85,10 +85,10 @@ export default function UniversalShopSignboard({
       <div
         style={{
           position: "absolute",
-          top: "15.5%",
+          top: compact ? "12%" : "6.5%",
           left: "25%",
           right: "25%",
-          height: "12%",
+          height: "15%",
           zIndex: 1,
           boxSizing: "border-box",
           overflow: "hidden",
@@ -100,9 +100,10 @@ export default function UniversalShopSignboard({
           style={{
             width: "100%",
             height: "100%",
-            display: "grid",
-            placeItems: "center",
-            alignContent: "center",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
             gap: compact ? 1 : 3,
             padding: compact ? "1px 3px" : "3px 10px",
             boxSizing: "border-box",
@@ -114,9 +115,8 @@ export default function UniversalShopSignboard({
             <span
               data-shop-signboard-context-label="true"
               style={{
-                position: "absolute",
-                top: compact ? 2 : 5,
-                left: compact ? 4 : 10,
+                alignSelf: "flex-start",
+                marginLeft: compact ? 4 : 10,
                 color: "rgba(255,255,255,0.9)",
                 fontSize: compact ? 7 : 12,
                 fontStyle: "italic",
@@ -131,7 +131,7 @@ export default function UniversalShopSignboard({
           <strong
             data-shop-signboard-name="true"
             style={{
-              width: compact ? "82%" : "100%",
+              width: "100%",
               color: "#F7F9FC",
               fontSize: nameFontSize,
               lineHeight: compact ? 0.78 : 0.94,
@@ -169,23 +169,6 @@ export default function UniversalShopSignboard({
               {businessSubtitle}
             </span>
           ) : null}
-          <span
-            aria-hidden="true"
-            style={{
-              padding: compact ? "1px 7px" : "2px 12px",
-              borderRadius: 999,
-              color: "#14213A",
-              background: "linear-gradient(180deg, #FFF5A6 0%, #EAAE2E 100%)",
-              border: "1px solid rgba(255,248,196,0.9)",
-              boxShadow: "0 2px 0 #8A4B10, 0 0 9px rgba(255,210,74,0.65)",
-              fontSize: compact ? 6.5 : 10,
-              lineHeight: 1.1,
-              fontWeight: 950,
-              letterSpacing: "0.16em",
-            }}
-          >
-            SHOP
-          </span>
         </div>
       </div>
     </div>

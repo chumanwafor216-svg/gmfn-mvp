@@ -1218,12 +1218,7 @@ function normalizeShop(
     src?.user_name
   );
 
-  const businessName = publicShopName(
-    src?.business_name,
-    src?.marketplace_shop_name,
-    src?.shop_display_name,
-    src?.business_display_name
-  );
+  const businessName = publicName(src?.business_name);
   const shopName = publicShopName(
     src?.shop_name,
     src?.marketplace_shop_name,
