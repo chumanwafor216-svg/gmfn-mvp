@@ -1,7 +1,28 @@
+## 2027-01-01 - Public signboard identity hierarchy correction
+
+- Updated `frontend/src/components/shop/UniversalShopSignboard.tsx` only: the saved shop/personal name is larger, centered and rendered with a stronger neon glow; `My GSN Shop` is now a separate upper-left context label.
+- Kept the existing storefront/trolley artwork and all identity fallback rules. The dashboard globe remains the same asset but is softened with lower saturation, contrast, brightness, opacity and overlay glow so it reads as background rather than competing with the name.
+- TypeScript and repository preflight pass. Broad shop audits still report pre-existing `ShopGalleryPage.tsx` action/hero-baseline failures and the shop-hero selector still reports the unrelated Blessed Satch artwork expectation; those files/contracts were not changed.
+- No API, schema, identity data, permissions, production write, commit or deployment was made. Visual approval remains pending local browser capture.
+
+## 2027-01-01 - Vault pager spacing simplification
+
+- Removed the duplicate `Learn something useful, at your pace` and `Swipe or select a page.` guidance from the existing visitor-facing Vault surface to reduce vertical waste on mobile.
+- Tightened the Recorded Lessons card padding/gaps, pager navigation row, numbered selectors, and category legend while retaining all six category controls, previous/next controls, lesson content, and existing request actions.
+- Focused TypeScript, Vault visual-language, control-inventory, access-integrity, repository preflight, and diff checks pass. No API, schema, permission, data, or deployment change was made.
+
+## 2027-01-01 - Vault Live Streams simplification against owner reference
+
+- Simplified the existing visitor-facing Live Streams card to the supplied compact presentation: `Coming soon` status pill, shorter teaching copy, `No sessions scheduled yet`, `Join link appears when published.`, `Request invite`, and a collapsed `Details` row.
+- Preserved the existing notification, invitation, live-link, owner-preview, and `What do you need?` actions. Dynamic session title, purpose, schedule and join-link data remain available through the same existing contract.
+- Updated the adjacent need prompt to `Need something else?` without removing its action. No API, schema, permission, identity, lesson, or deployment behavior changed.
+- Focused Vault visual-language, control-inventory, access-integrity audits and `git diff --check` pass. TypeScript checking passes and Vite transforms 418 modules; the managed checkout cannot clean/create Vite output directories because the reused dependency junction points to a protected D: cache. The isolated dev server serves the updated source at `127.0.0.1:5174` with HTTP 200. Browser visual capture was not available in this session, so deployment remains pending visual approval.
+
 ## 2027-01-01 - Vault single-card pager correction after owner reference review
 
 - The previous visitor implementation rendered all six learning areas as a two-column grid by default. The approved reference requires one large lesson card at a time with `1 of 6`, previous/next arrows, numbered selectors, and the category legend below it.
 - Updated the existing `PublicVaultVisitorSurface` so the pager is the default state, the selected lesson card fills the available width, and Live Streams follows below the recorded lesson section at desktop and mobile widths.
+- The selected lesson card now reuses the existing Products & Services card language: white `16px` card, flat image frame, compact media ratio, image badge, and the same tight title/info spacing. Vault-specific lesson/request behavior remains intact.
 - Preserved the existing notification, invitation, lesson-request, needs, voice-note, Vault tab, and owner-only management boundaries. No API, schema, permission, identity, or data changes were introduced.
 - Local browser verification at `390px` found one pager and one detail card, no rendered category grid, `Live Streams` below Recorded Lessons, and the existing `What do you need?` action. Frontend build, Vault visual-language audit, and repository preflight passed. Deployment remains pending.
 
