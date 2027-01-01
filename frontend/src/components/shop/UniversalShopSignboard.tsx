@@ -29,6 +29,13 @@ function resolveMerchantName(
   );
 }
 
+function resolveBusinessSubtitle(businessName: unknown, merchantName: string): string {
+  const business = clean(businessName, "");
+  return business && business.toLowerCase() !== merchantName.toLowerCase()
+    ? business
+    : "";
+}
+
 export default function UniversalShopSignboard({
   shopName,
   businessName,
@@ -37,6 +44,7 @@ export default function UniversalShopSignboard({
   context = "shop",
 }: UniversalShopSignboardProps) {
   const resolvedName = resolveMerchantName(businessName, shopName, personalName);
+  const businessSubtitle = resolveBusinessSubtitle(businessName, resolvedName);
   const nameFontSize = compact
     ? Math.max(10, Math.min(16, 16 - Math.max(0, resolvedName.length - 22) * 0.15))
     : Math.max(18, Math.min(38, 240 / Math.max(resolvedName.length, 1)));
@@ -102,6 +110,24 @@ export default function UniversalShopSignboard({
             overflow: "hidden",
           }}
         >
+          {context === "shop" ? (
+            <span
+              data-shop-signboard-context-label="true"
+              style={{
+                position: "absolute",
+                top: compact ? 2 : 5,
+                left: compact ? 4 : 10,
+                color: "rgba(255,255,255,0.9)",
+                fontSize: compact ? 7 : 12,
+                fontStyle: "italic",
+                fontWeight: 700,
+                lineHeight: 1,
+                textShadow: "0 1px 3px rgba(0,0,0,0.65)",
+              }}
+            >
+              My GSN Shop
+            </span>
+          ) : null}
           <strong
             data-shop-signboard-name="true"
             style={{
@@ -110,6 +136,7 @@ export default function UniversalShopSignboard({
               fontSize: nameFontSize,
               lineHeight: compact ? 0.78 : 0.94,
               fontWeight: 950,
+              textTransform: context === "shop" ? "uppercase" : undefined,
               letterSpacing: compact ? "-0.035em" : "-0.045em",
               overflowWrap: "anywhere",
               display: "-webkit-box",
@@ -123,6 +150,25 @@ export default function UniversalShopSignboard({
           >
             {resolvedName}
           </strong>
+          {businessSubtitle ? (
+            <span
+              data-shop-signboard-business-name="true"
+              style={{
+                width: "100%",
+                color: "#F7F9FC",
+                fontSize: compact ? 7.5 : 13,
+                lineHeight: 1,
+                fontWeight: 750,
+                letterSpacing: compact ? "-0.015em" : "-0.02em",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                textShadow: "0 1px 3px rgba(0,0,0,0.68)",
+              }}
+            >
+              {businessSubtitle}
+            </span>
+          ) : null}
           <span
             aria-hidden="true"
             style={{

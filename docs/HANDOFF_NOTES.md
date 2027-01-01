@@ -6,6 +6,13 @@
 - Shop-owner member declarations now reuse the existing aggregate path, deduplicated by owner sets for roles, categories, and areas. Member declarations from owners with shops do not inflate the separate no-shop totals.
 - Focused backend regression suite passes `18 passed`; browser readback returned HTTP `200` for the profile and command-intelligence endpoints. No production write, deployment, commit, or billboard change occurred.
 
+## 2027-01-01 - Public Shop billboard identity presentation (candidate-only)
+
+- Extended the existing reusable `UniversalShopSignboard` used by the public `/shop/:gmfnId` visitor/member surface. The public shop context now shows `My GSN Shop`, the selected short shop name as the bold title, and a distinct saved business name beneath it when the two values differ.
+- Preserved the existing identity fallback order, universal globe/trolley artwork, owner-only shortcut collapse, owner menu, and all existing shop actions. No owner-management route, data model, API, or production record changed.
+- Repository preflight and the exact frontend production build passed (`418 modules transformed`). The existing `audit:universal-shop-hero` still reports two unrelated owner-preview contract failures in `ShopAssetsPage.tsx`; that file was not changed.
+- No deployment or main promotion has occurred for this candidate yet.
+
 ## 2027-01-01 - Member Vault learning presentation (candidate-only)
 
 - Applied only to the authenticated member/visitor `/vault/:token` route in `frontend/src/pages/ShopAccessPage.tsx`; owner management at `/app/vault-control` remains untouched.
