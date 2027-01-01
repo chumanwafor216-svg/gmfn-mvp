@@ -44,6 +44,18 @@ OWNER_CONTROLLED_EXISTING_TABLES = (
     "support_cases",
 )
 OWNER_CONTROLLED_PAYOUT_TABLES = ("pool_events",)
+BUSINESS_IDENTITY_COLUMNS = {"business_name"}
+POOL_DISBURSEMENT_COLUMNS = {
+    "payout_destination_id",
+    "payout_destination_snapshot_json",
+    "approved_at",
+    "approved_by_user_id",
+    "cancelled_at",
+    "cancelled_by_user_id",
+    "disbursement_transaction_id",
+    "disbursement_evidence_json",
+    "disbursement_bank_event_id",
+}
 RPI_TABLES = {
     "recorded_product_inspections": {"SELECT", "INSERT", "UPDATE"},
     "recorded_product_inspection_events": {"SELECT", "INSERT"},
@@ -518,7 +530,8 @@ def _assert_migration_contract(admin_url: URL) -> None:
                       'merchant_stripe_accounts',
                       'protected_trade_payment_attempts',
                       'pipeline_credit_acquisition_payment_attempts',
-                      'pool_events'
+                      'pool_events',
+                      'marketplace_shops'
                   )
                 """
             )
@@ -532,7 +545,32 @@ def _assert_migration_contract(admin_url: URL) -> None:
             **{table_name: "gmfn" for table_name in GUEST_TABLE_PRIVILEGES},
             **{table_name: "gmfn" for table_name in MERCHANT_CHECKOUT_TABLES},
             "pool_events": "gmfn",
+            "marketplace_shops": "gmfn",
         }
+        business_columns = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'marketplace_shops'
+                """
+            )
+        }
+        assert BUSINESS_IDENTITY_COLUMNS <= business_columns
+        pool_columns = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'pool_events'
+                """
+            )
+        }
+        assert POOL_DISBURSEMENT_COLUMNS <= pool_columns
         hardened_tables = {
             row[0]
             for row in connection.execute(
@@ -636,6 +674,13 @@ def _assert_role_boundaries(migrator_url: str, application_url: str) -> None:
         ).fetchone()[0]
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             connection.execute("SET ROLE gsn_migrator")
+
+    with psycopg.connect(_psycopg_dsn(migrator_url), autocommit=True) as connection:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            connection.execute(
+                "ALTER TABLE public.marketplace_shops "
+                "ADD COLUMN migration_role_must_not_own INTEGER"
+            )
 
 
 def _assert_media_lineage_contract(application_url: URL) -> None:
@@ -806,6 +851,30 @@ def test_recorded_product_inspection_role_separation() -> None:
             )
         }
         assert not MEDIA_LINEAGE_COLUMNS & columns
+        shop_columns = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'marketplace_shops'
+                """
+            )
+        }
+        assert not BUSINESS_IDENTITY_COLUMNS & shop_columns
+        pool_columns = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'pool_events'
+                """
+            )
+        }
+        assert not POOL_DISBURSEMENT_COLUMNS & pool_columns
     with psycopg.connect(_psycopg_dsn(application_url)) as connection:
         assert connection.execute(
             "SELECT count(*) FROM recorded_product_inspections WHERE id = %s",

@@ -12846,3 +12846,17 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   no run for that commit. All works must therefore remain reported as
   partially deployed until an authenticated owner reruns the approved Render
   workflow and verifies the API deploy and live contracts.
+
+## 2027-01-01 - Migration preparation guards corrected
+
+- Added `20270101_shop_business_identity` to the existing final-head
+  preparation guards for social parent references, `pool_events`, private
+  conversations, and member-commerce parent references.
+- Added owner-controlled rollback for `marketplace_shops.business_name`; the
+  migration role still cannot alter that table directly.
+- Extended the disposable PostgreSQL role rehearsal to assert the business
+  identity column, all pool-disbursement columns, table ownership, migrator
+  DDL denial, downgrade removal, and re-upgrade restoration.
+- Local migration guard checks pass: `19 passed, 1 skipped`; the skipped test
+  requires the Docker-backed disposable PostgreSQL URL and was not claimed as
+  locally proven. No deployment was triggered.

@@ -221,6 +221,7 @@ def verify_migration_preflight(connection: Any, script_directory: Any) -> dict[s
         "20261228_public_product_video_lineage",
         "20261230_social_community_publishing",
         "20261230_social_community_publishing_hardening",
+        "20270101_shop_business_identity",
     }:
         application_role = _configured_application_role()
         if application_role == expected_role:

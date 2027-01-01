@@ -28,5 +28,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     bind = op.get_bind()
+    if bind.dialect.name == "postgresql" and migration_preflight_enabled():
+        return
     if _has_column(bind, "marketplace_shops", "business_name"):
         op.drop_column("marketplace_shops", "business_name")

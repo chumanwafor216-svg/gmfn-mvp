@@ -62,6 +62,7 @@ from app.alembic_guest_owner import (
     prepare_social_publication_parent_references,
     prepare_social_publication_parent_schema,
     drop_social_publication_parent_schema,
+    drop_shop_business_identity,
 )
 
 
@@ -158,7 +159,7 @@ def _run_migration_preflight(
                 or "gsn_migrator"
             ).strip()
         )
-        if expected_head in OWNER_MEDIATED_SOCIAL_REVISIONS:
+        if expected_head in OWNER_MEDIATED_SOCIAL_REVISIONS or expected_head == "20270101_shop_business_identity":
             prepare_social_publication_parent_references(
                 migration_role=str(
                     os.getenv("GSN_MIGRATION_EXPECTED_ROLE", "gsn_migrator")
@@ -221,6 +222,8 @@ def _run_migration_preflight(
             drop_passkey_schema()
         if is_downgrade and downgrade_revisions & OWNER_MEDIATED_SOCIAL_REVISIONS:
             drop_social_publication_parent_schema()
+        if is_downgrade and "20270101_shop_business_identity" in downgrade_revisions:
+            drop_shop_business_identity()
         elif not is_downgrade and expected_head in {
             "20261227_commerce_taxonomy_relationships",
             "20261227_public_discovery_retry_protection",
@@ -229,6 +232,7 @@ def _run_migration_preflight(
             "20261229_merchant_checkout",
             "20261230_functional_passkeys",
             "20261230_social_community_publishing_hardening",
+            "20270101_shop_business_identity",
         }:
             prepare_pool_disbursement_schema(
                 migration_role=preflight["current_user"],
@@ -245,6 +249,7 @@ def _run_migration_preflight(
             "20261229_merchant_checkout",
             "20261230_functional_passkeys",
             "20261230_social_community_publishing_hardening",
+            "20270101_shop_business_identity",
         }:
             if is_downgrade and "20261223_unified_private_conversations" in downgrade_revisions:
                 drop_private_conversation_schema()
@@ -265,6 +270,7 @@ def _run_migration_preflight(
             "20261229_merchant_checkout",
             "20261230_functional_passkeys",
             "20261230_social_community_publishing_hardening",
+            "20270101_shop_business_identity",
         } and not is_downgrade:
             run_alembic_preparation(
                 connection,

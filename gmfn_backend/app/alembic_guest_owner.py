@@ -789,6 +789,25 @@ def prepare_shop_business_identity() -> None:
         engine.dispose()
 
 
+def drop_shop_business_identity() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name="marketplace_shops",
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.marketplace_shops "
+                    "DROP COLUMN IF EXISTS business_name"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
 def prepare_vault_shop_voice_parent_kind() -> None:
     engine, owner_role = _owner_engine()
     try:
