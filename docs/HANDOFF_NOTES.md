@@ -12949,5 +12949,15 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   correctly deferred in that run rather than being falsely claimed as visibly
   shown.
 - Final checks passed: TypeScript no-emit, `git diff --check`, the three
-  Community Home audits, and repository engineering preflight. No deployment,
-  production write, commit, or push occurred.
+  Community Home audits, and repository engineering preflight. At the time of
+  local evidence capture, no deployment, production write, commit, or push had
+  yet occurred.
+- Deployment evidence: the completed product batch was committed as
+  `d720fb0360c03ecf575421510616c097244bac8d` and pushed to `origin/main`.
+  Exact-SHA preflight run `53192175759` passed. The manually dispatched
+  `Trigger Render Deploy` run `53192277320` targeted that exact SHA and
+  completed successfully with frontend Render deploy
+  `dep-dcs0e1eq1p3s739paubg` live. The public URL build-marker and shell
+  cache-policy checks passed. Backend deployment was intentionally skipped:
+  this batch changed no backend files or migrations and the workflow reported
+  `Backend deploy needed: false`.
