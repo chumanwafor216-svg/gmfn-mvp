@@ -3,6 +3,7 @@ import {
   getDailyInsight,
   getLoanGuarantorInbox,
   getMe,
+  getMyMemberCommerceProfile,
   getMyNotifications,
   getMySettings,
   getSelectedClanId,
@@ -107,6 +108,7 @@ export type GuidanceStats = {
 export type GuidanceSnapshot = {
   me: any | null;
   currentClan: any | null;
+  memberCommerceProfile: any | null;
   nextBestStep: GuidanceAction | null;
   todayTomorrow: { today: string; tomorrow: string } | null;
   trustJourneySummary: GuidanceTrustJourneySummary;
@@ -1857,6 +1859,7 @@ function buildNextBestStep(params: {
   recoveryPath: GuidanceAction | null;
   activeBorrowerLoan: any | null;
   currentClan: any | null;
+  memberCommerceProfile: any | null;
   openDemandCount: number;
   staleDemandCount: number;
   voice: GuidanceVoice;
@@ -1866,6 +1869,7 @@ function buildNextBestStep(params: {
     recoveryPath,
     activeBorrowerLoan,
     currentClan,
+    memberCommerceProfile,
     openDemandCount,
     voice,
   } = params;
@@ -2036,6 +2040,21 @@ function buildNextBestStep(params: {
         "next-loan-tomorrow",
         voice
       ),
+    };
+  }
+
+  const hasMemberCapability = Array.isArray(memberCommerceProfile?.capabilities)
+    && memberCommerceProfile.capabilities.some((item: any) => safeStr(item?.description));
+
+  if (memberCommerceProfile && !hasMemberCapability) {
+    return {
+      kind: "member-commerce-profile",
+      title: "Tell GSN what you do",
+      detail:
+        "Add what you make, sell, or provide so your community can understand how to connect with you. You can do this now or return later.",
+      ctaLabel: "Add what you do",
+      ctaTo: "/app/my-gmfn-and-i?tab=settings#member-capabilities",
+      severity: "important",
     };
   }
 
@@ -2555,10 +2574,11 @@ function buildWeeklyFocus(params: {
 export async function buildGuidanceSnapshot(): Promise<GuidanceSnapshot> {
   const selectedClanId = Number(getSelectedClanId() || 0);
 
-  const [me, currentClan, mySettingsRaw] = await Promise.all([
+  const [me, currentClan, mySettingsRaw, memberCommerceProfile] = await Promise.all([
     getMe().catch(() => null),
     getCurrentClan().catch(() => null),
     getMySettings().catch(() => null),
+    getMyMemberCommerceProfile().catch(() => null),
   ]);
 
   const trustEventsPromise = hasPlatformAdminAccess(me)
@@ -2637,6 +2657,7 @@ export async function buildGuidanceSnapshot(): Promise<GuidanceSnapshot> {
     recoveryPath,
     activeBorrowerLoan,
     currentClan,
+    memberCommerceProfile,
     openDemandCount: myDemands.length,
     staleDemandCount,
     voice,
@@ -2670,6 +2691,7 @@ export async function buildGuidanceSnapshot(): Promise<GuidanceSnapshot> {
   return {
     me,
     currentClan,
+    memberCommerceProfile,
     nextBestStep,
     todayTomorrow,
     trustJourneySummary,

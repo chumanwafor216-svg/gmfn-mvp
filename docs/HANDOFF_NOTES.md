@@ -12860,3 +12860,94 @@ The statuses below are acceptance results for this exact SHA, not claims that th
 - Local migration guard checks pass: `19 passed, 1 skipped`; the skipped test
   requires the Docker-backed disposable PostgreSQL URL and was not claimed as
   locally proven. No deployment was triggered.
+
+## 2027-01-01 - Community Home commerce profile simplification
+
+- Reworked `frontend/src/components/MemberCommerceProfileCard.tsx` as a
+  compact, tap-to-open Community Home card while keeping the existing
+  `/member-commerce-profile/me` contract, member declarations, recurring needs,
+  consent setting, and governed taxonomy.
+- The editor now starts with one activity only, offers four plain choices,
+  keeps detailed role/category fields underneath, filters categories by the
+  existing product/service taxonomy, and keeps an unclassified description
+  saveable for review.
+- Country entry now uses a searchable human-readable list backed by the
+  existing country data, followed by editable region and town fields. Raw
+  validation paths such as `body.capabilities.0.country_code` are converted to
+  friendly field messages and entered values remain in place after failure.
+- Recurring needs are optional and collapsed separately. Successful server
+  confirmation collapses the editor into a saved summary without leaving
+  Community Home; Bulletin order and the surrounding Community Home route were
+  not changed.
+- `npx tsc -p tsconfig.json --noEmit`, `git diff --check`,
+  `audit:community-home-billboard`, `audit:community-home-button-inventory`,
+  and `audit:community-home-phone-buttons` pass. The existing
+  `smoke:community-home-simple-phone` also passes and captured screenshots in
+  `C:\tmp\gmfn-community-home`.
+- The smoke fixture does not mock the real `5192` API, so its console contains
+  pre-existing CORS failures and cannot prove populated commerce readback;
+  no claim of populated browser acceptance or production readiness is made.
+- No deployment, production write, commit, or push occurred.
+
+### Real local journey evidence
+
+- The journey was driven in an ordinary Playwright browser against the running
+  D: frontend at `http://127.0.0.1:5173` and the real API on port `5192`, with
+  no route mocks. The API used only the disposable database
+  `tmp/community-home-journey.db`; the source fixture and production data were
+  not written.
+- In Community Home, the editor was opened with the existing declaration,
+  changed to `United Kingdom` (`GB`) → `Scotland` → `Aberdeen City`, and two
+  distinct activities were added: `I make bespoke wooden tables` and `I provide
+  furniture installation`. The save returned HTTP 200, the editor collapsed,
+  and a browser readback returned three capabilities (the existing declaration
+  plus the two new declarations) with the requested location values.
+- Reopening the editor showed the saved values. One activity was edited to
+  `I make bespoke oak tables` and the installation activity was deleted. The
+  second save returned HTTP 200 and readback returned exactly two capabilities:
+  the existing declaration and the edited declaration. The existing recurring
+  need `Existing timber supply` and notification consent `true` remained intact.
+- Bulletin was present and accessible at desktop and 390px. Evidence images:
+  `C:\tmp\community-home-real-journey-desktop.png`,
+  `C:\tmp\community-home-real-journey-390.png`, and
+  `C:\tmp\community-home-real-command-commerce.png`.
+- The compact Share button measured 38px high at 390px after the correction in
+  `frontend/src/pages/CommunityHomePage.tsx`; no route or API contract changed.
+- The real Command Centre aggregate response was HTTP 200 and contained no
+  named member directory fields. It showed `unique_shop_owner_count: 2`,
+  `classified_shop_owner_count: 0`, `unclassified_shop_owner_count: 2`, and
+  `member_without_shop_count: 2`. It retained the aggregate-only contract with
+  `individual_member_profiling: false`. The disposable taxonomy response had no
+  published concepts, so the new declarations correctly remained unclassified;
+  no category was invented.
+- The browser journey harness is retained at
+  `tmp/community-home-real-journey.mjs`; the aggregate panel capture harness is
+  `tmp/command-centre-panel-screenshot.mjs`. These are local evidence files,
+  not production tooling.
+
+## 2027-01-01 - Move member capability entry off Community Home
+
+- Removed the permanent Community Home member-commerce card. Community Home
+  now keeps its calm primary surface and Bulletin position without an extra
+  capability button or board card.
+- Reused the existing `MemberCommerceProfileCard` inside the existing My GSN
+  profile/settings surface at `#member-capabilities`, with the plain heading
+  `What do you do?`. No new identity, shop, taxonomy, or API engine was added.
+- The existing profile editor emits the established workspace-data event after
+  a confirmed save so Companion and other existing readers can refresh without
+  a second profile contract.
+- Extended the existing guidance/Companion decision path to recommend the
+  profile task only when the member has no saved capability description and
+  higher-priority urgent/support work does not take precedence. Its destination
+  is the existing profile page with the capability section hash. It remains a
+  soft reminder; normal GSN progress is not blocked.
+- Browser verification against the disposable D: database confirmed that the
+  Community Home commerce card is absent, the profile card is present at the
+  existing profile route, and the temporary local clear/restore preserved two
+  capabilities, one recurring need, and consent. The current fixture had a
+  higher-priority existing Companion identity reminder, so the new reminder was
+  correctly deferred in that run rather than being falsely claimed as visibly
+  shown.
+- Final checks passed: TypeScript no-emit, `git diff --check`, the three
+  Community Home audits, and repository engineering preflight. No deployment,
+  production write, commit, or push occurred.

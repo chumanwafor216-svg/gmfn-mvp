@@ -1677,14 +1677,14 @@ export default function MyGMFNAndIPage() {
     if (
       loading ||
       activeTab !== "settings" ||
-      location.hash !== "#public-professional-profile"
+      !["#public-professional-profile", "#member-capabilities"].includes(location.hash)
     ) {
       return;
     }
 
     const frame = window.requestAnimationFrame(() => {
       document
-        .getElementById("public-professional-profile")
+        .getElementById(location.hash.slice(1))
         ?.scrollIntoView({ behavior: "auto", block: "start" });
     });
 
@@ -5222,10 +5222,10 @@ export default function MyGMFNAndIPage() {
                   </div>
                 </div>
 
-                <div style={innerCard()}>
-                  <div style={sectionLabel()}>Member capabilities and recurring needs</div>
+                <div id="member-capabilities" data-my-gsn-member-capabilities="true" style={innerCard()}>
+                  <div style={sectionLabel()}>What do you do?</div>
                   <div style={{ marginTop: 8, ...helperText() }}>
-                    Tell GSN what you can offer and what you regularly need. A shop is not required, and recurring needs do not create a DemandBox request until you choose to seek suppliers.
+                    Tell GSN what you make, sell, or provide. A shop is not required. Add recurring needs only if they are useful to you.
                   </div>
                   <div style={{ marginTop: 14 }}>
                     <MemberCommerceProfileCard
