@@ -770,6 +770,25 @@ def prepare_product_media_lineage() -> None:
         engine.dispose()
 
 
+def prepare_shop_business_identity() -> None:
+    engine, owner_role = _owner_engine()
+    try:
+        with engine.begin() as connection:
+            _verify_owner_connection(
+                connection,
+                owner_role,
+                table_name="marketplace_shops",
+            )
+            connection.execute(
+                sa.text(
+                    "ALTER TABLE public.marketplace_shops "
+                    "ADD COLUMN IF NOT EXISTS business_name VARCHAR(160)"
+                )
+            )
+    finally:
+        engine.dispose()
+
+
 def prepare_vault_shop_voice_parent_kind() -> None:
     engine, owner_role = _owner_engine()
     try:

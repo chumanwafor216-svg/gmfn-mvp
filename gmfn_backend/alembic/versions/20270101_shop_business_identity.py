@@ -3,6 +3,7 @@
 from alembic import op
 import sqlalchemy as sa
 
+from app.alembic_execution import migration_preflight_enabled
 
 revision = "20270101_shop_business_identity"
 down_revision = "20261230_social_community_publishing_hardening"
@@ -16,6 +17,8 @@ def _has_column(bind, table_name: str, column_name: str) -> bool:
 
 def upgrade() -> None:
     bind = op.get_bind()
+    if bind.dialect.name == "postgresql" and migration_preflight_enabled():
+        return
     if not _has_column(bind, "marketplace_shops", "business_name"):
         op.add_column(
             "marketplace_shops",

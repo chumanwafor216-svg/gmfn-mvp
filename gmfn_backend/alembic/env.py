@@ -39,6 +39,7 @@ from app.alembic_guest_owner import (
     prepare_public_discovery_retry_protection,
     drop_public_discovery_retry_protection,
     prepare_product_media_lineage,
+    prepare_shop_business_identity,
     prepare_vault_logical_container,
     prepare_vault_welcome_message,
     prepare_vault_contextual_resources,
@@ -312,6 +313,8 @@ def _run_migration_preflight(
             drop_public_discovery_retry_protection()
         if pending_revisions & OWNER_MEDIATED_SHOP_REVISIONS:
             prepare_product_media_lineage()
+        if "20270101_shop_business_identity" in pending_revisions:
+            prepare_shop_business_identity()
         if pending_revisions & OWNER_MEDIATED_COMMERCE_REVISIONS:
             prepare_merchant_checkout_schema()
         if pending_revisions & OWNER_MEDIATED_PASSKEY_REVISIONS:
