@@ -163,7 +163,7 @@ export default function PublicVaultVisitorSurface({
   onNeed,
   onRequestAccess,
 }: PublicVaultVisitorSurfaceProps) {
-  const [selectedCategoryKey, setSelectedCategoryKey] = useState<VaultVisitorCategoryKey | null>(null);
+  const [selectedCategoryKey, setSelectedCategoryKey] = useState<VaultVisitorCategoryKey>("production");
   const [now, setNow] = useState(() => Date.now());
   const liveStatus = String(upcomingSession?.status || "").toLowerCase();
   const isLive = liveStatus === "live" || liveStatus === "in_progress" || liveStatus === "started";
@@ -183,12 +183,8 @@ export default function PublicVaultVisitorSurface({
     () => lessons.slice().sort((left, right) => Number(left.slot_number || 0) - Number(right.slot_number || 0)),
     [lessons],
   );
-  const selectedCategory = selectedCategoryKey
-    ? VAULT_VISITOR_CATEGORIES.find((category) => category.key === selectedCategoryKey) || null
-    : null;
-  const selectedCategoryIndex = selectedCategory
-    ? VAULT_VISITOR_CATEGORIES.findIndex((category) => category.key === selectedCategory.key)
-    : -1;
+  const selectedCategory = VAULT_VISITOR_CATEGORIES.find((category) => category.key === selectedCategoryKey) || VAULT_VISITOR_CATEGORIES[0];
+  const selectedCategoryIndex = VAULT_VISITOR_CATEGORIES.findIndex((category) => category.key === selectedCategory.key);
   const selectedLesson = selectedCategoryIndex >= 0
     ? sortedLessons.find((lesson) => Number(lesson.slot_number) === selectedCategoryIndex + 1) || null
     : null;
@@ -209,7 +205,7 @@ export default function PublicVaultVisitorSurface({
       <div style={{ color: "#123B63", fontSize: isCompact ? 12 : 15, fontWeight: 950 }}>
         Learn something useful, at your pace
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: isCompact ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))", gap: isCompact ? 12 : 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: isCompact ? 12 : 16 }}>
         <section aria-label="Live streams" data-vault-live-stream="true" style={{ order: 2, display: "grid", gap: 9, padding: isCompact ? 10 : 14, borderRadius: 18, background: "linear-gradient(180deg, #FFF8F5 0%, #FFF1ED 100%)", border: "1px solid rgba(219,77,52,0.16)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
             <span style={{ color: "#B12D1F", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>LIVE STREAMS</span>
@@ -255,31 +251,9 @@ export default function PublicVaultVisitorSurface({
 
         <section aria-label="Recorded lessons" data-vault-recorded-lessons="true" style={{ order: 1, display: "grid", gap: 10, padding: isCompact ? 10 : 14, borderRadius: 18, background: "linear-gradient(180deg, #F4FAFF 0%, #EAF3FF 100%)", border: "1px solid rgba(13,95,168,0.16)" }}>
           <div style={{ color: "#0B4EA2", fontSize: isCompact ? 11 : 13, fontWeight: 950 }}>RECORDED LESSONS</div>
-          <div style={{ color: "#07172C", fontSize: isCompact ? 18 : 24, lineHeight: 1.12, fontWeight: 950 }}>{selectedCategory ? "Choose a learning area" : "What would you like to learn?"}</div>
-          <div style={{ color: "#587087", fontSize: isCompact ? 11 : 13, lineHeight: 1.4 }}>{selectedCategory ? "Swipe or select a page." : "Explore six practical learning areas."}</div>
-          {!selectedCategory ? (
-            <div data-vault-recorded-category-grid="true" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: isCompact ? 9 : 12 }}>
-              {VAULT_VISITOR_CATEGORIES.map((category, categoryIndex) => {
-                const lesson = sortedLessons.find((item) => Number(item.slot_number) === categoryIndex + 1);
-                const image = lesson?.cover_url
-                  || (category.key === "production" || category.key === "demonstrations" ? placeholderImage : category.image)
-                  || placeholderImage;
-                return (
-                  <SubtleButton key={category.key} type="button" debugId={`shop-gallery.vault.visitor.category.${category.key}`} onClick={() => selectCategoryAt(categoryIndex)} data-vault-category={category.key} style={{ display: "grid", gap: 0, minWidth: 0, padding: 0, overflow: "hidden", border: "1px solid rgba(13,95,168,0.18)", borderRadius: 16, background: "rgba(255,255,255,0.94)", color: "inherit", textAlign: "left", cursor: "pointer", font: "inherit", boxShadow: "0 4px 12px rgba(8,38,67,0.08)" }}>
-                    <div style={{ position: "relative", height: isCompact ? 112 : 166, background: `linear-gradient(135deg, ${category.accent}, #07172C)` }}>
-                      <img src={image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", opacity: lesson?.cover_url || category.key === "production" || category.key === "demonstrations" ? 1 : 0.9 }} />
-                      <span style={{ position: "absolute", left: 7, bottom: 7, padding: "4px 7px", borderRadius: 999, background: "rgba(7,23,44,0.84)", color: "#FFFFFF", fontSize: isCompact ? 8.5 : 10, fontWeight: 950 }}>{lesson ? "LESSON AVAILABLE" : "COMING SOON"}</span>
-                    </div>
-                    <span style={{ display: "grid", gap: 2, padding: isCompact ? "7px 8px 9px" : "10px 12px 12px" }}>
-                      <strong style={{ color: "#07172C", fontSize: isCompact ? 11.5 : 14, lineHeight: 1.15 }}>{category.label}</strong>
-                      <span style={{ color: "#587087", fontSize: isCompact ? 10 : 11.5, lineHeight: 1.25 }}>{lesson ? lesson.title : category.shortLabel}</span>
-                    </span>
-                  </SubtleButton>
-                );
-              })}
-            </div>
-          ) : (
-            <>
+          <div style={{ color: "#07172C", fontSize: isCompact ? 18 : 24, lineHeight: 1.12, fontWeight: 950 }}>Choose a learning area</div>
+          <div style={{ color: "#587087", fontSize: isCompact ? 11 : 13, lineHeight: 1.4 }}>Swipe or select a page.</div>
+          <>
               <div data-vault-category-pager="true" style={{ display: "grid", gap: 10, padding: isCompact ? "8px 0 2px" : "10px 0 4px", borderBottom: "1px solid rgba(13,95,168,0.16)" }}>
                 <div style={{ display: "grid", gridTemplateColumns: "auto 1fr auto", gap: 8, alignItems: "center" }}>
                   <SubtleButton type="button" aria-label="Previous learning area" debugId="shop-gallery.vault.visitor.category.previous" onClick={() => selectCategoryAt((selectedCategoryIndex + VAULT_VISITOR_CATEGORIES.length - 1) % VAULT_VISITOR_CATEGORIES.length)} style={{ width: isCompact ? 38 : 44, height: isCompact ? 38 : 44, padding: 0, borderRadius: 12, border: "1px solid rgba(13,95,168,0.25)", background: "#FFFFFF", color: "#0B4EA2", fontSize: isCompact ? 22 : 25, lineHeight: 1, cursor: "pointer" }}>
@@ -301,26 +275,27 @@ export default function PublicVaultVisitorSurface({
                   {VAULT_VISITOR_CATEGORIES.map((category, categoryIndex) => <React.Fragment key={category.key}>{categoryIndex > 0 ? " · " : ""}<span style={{ fontWeight: categoryIndex === selectedCategoryIndex ? 950 : 700, color: categoryIndex === selectedCategoryIndex ? "#0B4EA2" : "inherit" }}>{categoryIndex + 1} {category.label}</span></React.Fragment>)}
                 </div>
               </div>
-              <article data-vault-category-detail={selectedCategory.key} style={{ display: "grid", gap: 9, padding: 10, borderRadius: 14, background: "rgba(255,255,255,0.86)", border: `1px solid ${selectedCategory.accent}33` }}>
-              <SubtleButton type="button" debugId="shop-gallery.vault.visitor.back-to-topics" onClick={() => setSelectedCategoryKey(null)} style={{ justifySelf: "start", border: 0, padding: 0, background: "transparent", color: "#0B4EA2", font: "inherit", fontSize: isCompact ? 10.5 : 12, fontWeight: 950, cursor: "pointer" }}>
-                Back to all six topics
-              </SubtleButton>
+              <article data-vault-category-detail={selectedCategory.key} style={{ display: "grid", gap: 0, overflow: "hidden", borderRadius: 16, background: "rgba(255,255,255,0.94)", border: `1px solid ${selectedCategory.accent}33`, boxShadow: "0 4px 12px rgba(8,38,67,0.08)" }}>
+              <div style={{ position: "relative", height: isCompact ? 220 : 320, background: `linear-gradient(135deg, ${selectedCategory.accent}, #07172C)` }}>
               {selectedLesson?.preview_video_url ? (
-                <video src={selectedLesson.preview_video_url} controls preload="metadata" playsInline style={{ width: "100%", maxHeight: 210, borderRadius: 11, background: "#07172C" }} />
+                <video src={selectedLesson.preview_video_url} controls preload="metadata" playsInline style={{ width: "100%", height: "100%", objectFit: "cover", background: "#07172C" }} />
               ) : (
-                <img src={selectedCategoryImage} alt={`${selectedCategory.label} preview`} style={{ width: "100%", height: isCompact ? 150 : 210, objectFit: "cover", borderRadius: 11, background: selectedCategory.accent }} />
+                <img src={selectedCategoryImage} alt={`${selectedCategory.label} preview`} style={{ width: "100%", height: "100%", objectFit: "cover", background: selectedCategory.accent }} />
               )}
-              <div style={{ color: "#07172C", fontSize: isCompact ? 15 : 19, lineHeight: 1.15, fontWeight: 950 }}>{selectedLesson?.title || `${selectedCategory.label} lessons are coming soon`}</div>
-              <div style={{ color: "#24415C", fontSize: isCompact ? 10.5 : 12, lineHeight: 1.45 }}>{selectedLesson?.description || selectedCategory.expectation}</div>
-              <div style={{ display: "grid", gap: 4, padding: 9, borderRadius: 11, background: "#F4FAFF", color: "#587087", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>
+              <span style={{ position: "absolute", left: 10, bottom: 10, padding: "6px 10px", borderRadius: 999, background: "rgba(7,23,44,0.88)", color: "#FFFFFF", fontSize: isCompact ? 10 : 11, fontWeight: 950 }}>{selectedLesson ? "LESSON AVAILABLE" : "COMING SOON"}</span>
+              </div>
+              <div style={{ display: "grid", gap: 4, padding: isCompact ? "12px 12px 14px" : "15px 16px 17px" }}>
+              <div style={{ color: "#07172C", fontSize: isCompact ? 18 : 23, lineHeight: 1.15, fontWeight: 950 }}>{selectedLesson?.title || selectedCategory.label}</div>
+              <div style={{ color: "#587087", fontSize: isCompact ? 13 : 15, lineHeight: 1.3 }}>{selectedLesson?.description || selectedCategory.shortLabel}</div>
+              <div style={{ display: selectedLesson ? "grid" : "none", gap: 4, padding: 9, borderRadius: 11, background: "#F4FAFF", color: "#587087", fontSize: isCompact ? 10 : 11, lineHeight: 1.35 }}>
                 <strong style={{ color: "#123B63" }}>What you can expect</strong>
                 <span>{selectedLesson ? "Watch the free preview first. Full lesson access is arranged directly with the creator." : selectedCategory.expectation}</span>
                 {selectedLesson ? <span>{lessonDuration(selectedLesson.duration_seconds)} · {lessonBuyerPrice(selectedLesson)}</span> : null}
               </div>
-              {selectedLesson ? <SubtleButton type="button" onClick={onRequestAccess} minWidth={0} fullWidth stableHeight={isCompact ? 40 : 44} debugId={`shop-gallery.vault.visitor.lesson.${selectedLesson.id}.request-access`}>Ask about the full lesson</SubtleButton> : <div style={{ padding: 9, borderRadius: 11, background: "#FFF8E8", color: "#7A5B25", fontSize: isCompact ? 10 : 11, fontWeight: 900 }}>This topic will show a free preview when a creator publishes a lesson here.</div>}
+              {selectedLesson ? <SubtleButton type="button" onClick={onRequestAccess} minWidth={0} fullWidth stableHeight={isCompact ? 40 : 44} debugId={`shop-gallery.vault.visitor.lesson.${selectedLesson.id}.request-access`}>Ask about the full lesson</SubtleButton> : null}
+              </div>
               </article>
-            </>
-          )}
+          </>
         </section>
       </div>
       {!ownerPreview ? (

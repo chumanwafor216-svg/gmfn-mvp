@@ -1,3 +1,10 @@
+## 2027-01-01 - Vault single-card pager correction after owner reference review
+
+- The previous visitor implementation rendered all six learning areas as a two-column grid by default. The approved reference requires one large lesson card at a time with `1 of 6`, previous/next arrows, numbered selectors, and the category legend below it.
+- Updated the existing `PublicVaultVisitorSurface` so the pager is the default state, the selected lesson card fills the available width, and Live Streams follows below the recorded lesson section at desktop and mobile widths.
+- Preserved the existing notification, invitation, lesson-request, needs, voice-note, Vault tab, and owner-only management boundaries. No API, schema, permission, identity, or data changes were introduced.
+- Local browser verification at `390px` found one pager and one detail card, no rendered category grid, `Live Streams` below Recorded Lessons, and the existing `What do you need?` action. Frontend build, Vault visual-language audit, and repository preflight passed. Deployment remains pending.
+
 ## 2027-01-01 - Visitor Vault presentation correction after live readback
 
 - Live Chromium readback of `https://gmfn-frontend.onrender.com/shop/GMFN-U-63655DE6` confirmed the previous visitor batch was present but initially hidden in Products & Services (`data-shop-diary-environment=0`); activating the real `Vault` tab changed it to `2` and rendered the six-card visitor surface.
