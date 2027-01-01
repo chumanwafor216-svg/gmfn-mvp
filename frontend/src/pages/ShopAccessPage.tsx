@@ -347,6 +347,7 @@ type VaultLearningCategory = {
   description: string;
   icon: GsnIconName;
   tint: string;
+  lessonSubtitle: string;
 };
 
 const VAULT_LEARNING_CATEGORIES: VaultLearningCategory[] = [
@@ -357,6 +358,7 @@ const VAULT_LEARNING_CATEGORIES: VaultLearningCategory[] = [
     description: "Practical demonstrations that show how a product is made from start to finish.",
     icon: "shop",
     tint: "#FFF3D6",
+    lessonSubtitle: "Make useful products",
   },
   {
     id: "technical-services",
@@ -365,6 +367,7 @@ const VAULT_LEARNING_CATEGORIES: VaultLearningCategory[] = [
     description: "Hands-on technical work, repairs, setup and service processes explained clearly.",
     icon: "briefcase",
     tint: "#E8F3FF",
+    lessonSubtitle: "Repair and maintain",
   },
   {
     id: "teaching-education",
@@ -373,6 +376,7 @@ const VAULT_LEARNING_CATEGORIES: VaultLearningCategory[] = [
     description: "Structured learning content for people who want to understand, practise and improve.",
     icon: "document",
     tint: "#F1E9FF",
+    lessonSubtitle: "Build your knowledge",
   },
   {
     id: "business",
@@ -381,6 +385,7 @@ const VAULT_LEARNING_CATEGORIES: VaultLearningCategory[] = [
     description: "Business processes, practical ideas and guidance for building useful, sustainable work.",
     icon: "chart",
     tint: "#E7F8EE",
+    lessonSubtitle: "Start and grow",
   },
   {
     id: "skill-acquisition",
@@ -389,6 +394,16 @@ const VAULT_LEARNING_CATEGORIES: VaultLearningCategory[] = [
     description: "Short demonstrations and mentoring-led content for developing a practical skill.",
     icon: "spark",
     tint: "#EAF2FF",
+    lessonSubtitle: "Learn by doing",
+  },
+  {
+    id: "demonstrations",
+    label: "Demonstrations",
+    shortLabel: "Watch a practical demonstration",
+    description: "Step-by-step demonstrations that make practical work easier to follow.",
+    icon: "video",
+    tint: "#FFF0F0",
+    lessonSubtitle: "Watch each step",
   },
 ];
 
@@ -1131,8 +1146,8 @@ export default function ShopAccessPage() {
               Learn through a free preview
             </div>
             <div style={{ marginTop: 8, ...helperText(), color: "#48657F" }}>
-              Explore the five learning areas, then open one offering to see its
-              short preview and what the full production video includes.
+              Explore six practical learning areas, then open one offering to see its
+                short preview and what the full production video includes.
             </div>
 
             {!recordedVideosOpen ? (
@@ -1147,7 +1162,7 @@ export default function ShopAccessPage() {
                   setSelectedLearningCategoryId(null);
                 }}
               >
-                {shopAccessIconText("video", "Open the five learning areas", 22)}
+                {shopAccessIconText("video", "Choose a learning area", 22)}
               </StableButton>
             ) : selectedLearningCategoryId ? (
               <div style={{ marginTop: 14 }}>
@@ -1200,9 +1215,11 @@ export default function ShopAccessPage() {
                 style={{
                   marginTop: 14,
                   display: "grid",
-                  gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
-                  gap: 8,
+                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                  gap: 10,
+                  maxWidth: 760,
                 }}
+                data-vault-learning-category-grid="true"
               >
                 {VAULT_LEARNING_CATEGORIES.map((category) => {
                   const hasOffering = products.some(
@@ -1212,26 +1229,41 @@ export default function ShopAccessPage() {
                     <StableButton
                       key={category.id}
                       kind="secondary"
-                      stableHeight={112}
+                      stableHeight={176}
                       fullWidth
                       debugId={`shop-access.learning-category.${category.id}`}
                       style={{
                         minWidth: 0,
-                        padding: "8px 5px",
+                        padding: 10,
                         flexDirection: "column",
-                        gap: 5,
+                        gap: 8,
                         background: category.tint,
                         color: "#0B1F33",
                         border: "1px solid rgba(11,31,51,0.10)",
-                        fontSize: 12,
+                        fontSize: 15,
                         fontWeight: 950,
                       }}
                       onClick={() => setSelectedLearningCategoryId(category.id)}
                     >
-                      <GsnLegacyIcon name={category.icon} size={34} />
+                      <span
+                        style={{
+                          width: "100%",
+                          minHeight: 76,
+                          borderRadius: 14,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          background: "linear-gradient(135deg, rgba(255,255,255,0.92), rgba(255,255,255,0.46))",
+                        }}
+                      >
+                        <GsnLegacyIcon name={category.icon} size={42} />
+                      </span>
                       <span>{category.label}</span>
+                      <span style={{ fontSize: 12, fontWeight: 750, color: "#48657F" }}>
+                        {category.lessonSubtitle}
+                      </span>
                       <span style={{ fontSize: 10, color: hasOffering ? "#176A3A" : "#6B7D90" }}>
-                        {hasOffering ? "Preview ready" : "Not published"}
+                        {hasOffering ? "LESSON AVAILABLE" : "COMING SOON"}
                       </span>
                     </StableButton>
                   );

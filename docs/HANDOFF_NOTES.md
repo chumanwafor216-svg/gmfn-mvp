@@ -1,3 +1,11 @@
+## 2027-01-01 - Member Vault learning presentation (candidate-only)
+
+- Applied only to the authenticated member/visitor `/vault/:token` route in `frontend/src/pages/ShopAccessPage.tsx`; owner management at `/app/vault-control` remains untouched.
+- Reused the existing learning category, selection, media preview, purchase, enquiry, download, refund, report, and navigation handlers. The presentation now shows six two-column learning areas with the requested lesson subtitles and availability labels while preserving all five pre-existing member action IDs.
+- Exact `origin/main` dependency install on D: and `npm --prefix frontend run build` passed (`417 modules transformed`, Vite exit 0). Repository engineering preflight, Vault access integrity, private Vault visual-language, and member action-ID checks passed.
+- The separate Public Shop inventory audit still fails on pre-existing `ShopGalleryPage` drift (unrelated to this member Vault batch); no Public Shop or owner-control code was changed to mask that failure.
+- This is a candidate-only batch. No production data, backend, deployment, or owner-management behavior was changed.
+
 ## 2026-12-30 - Video Evidence live-camera preview binding (candidate-only)
 
 - Continued from `e3e21493238bef9af51497a13ba1cb584ac3a785` on isolated branch `codex/protocol111-video-evidence-repair-20261230`; the mixed root worktree and production remain untouched.
