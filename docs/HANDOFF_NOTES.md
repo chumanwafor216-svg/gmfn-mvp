@@ -1,3 +1,10 @@
+## 2027-01-01 - Visitor-facing Vault learning presentation
+
+- Updated only `frontend/src/components/PublicVaultVisitorSurface.tsx`, the existing public Shop Vault visitor surface. Owner Vault management and private access flows remain separate.
+- Reused the existing lesson data, category taxonomy, cover URLs, notification, invitation, voice-note and lesson-request actions. The visitor view now presents the six learning areas as a screenshot-aligned two-column card grid with `RECORDED LESSONS`, `What would you like to learn?`, lesson availability badges, and a six-step pager with previous/next and numbered category controls.
+- No new endpoint, schema, data write, permission change, or parallel Vault engine was introduced. Existing `COMING SOON` states remain honest when no lesson exists; no artwork or lesson content is fabricated.
+- Local validation passed: frontend TypeScript/Vite build (`418 modules`), `audit:private-vault-visual-language`, and repository engineering preflight. Production deployment remains intentionally pending separate approval and visual acceptance.
+
 ## 2027-01-01 - Public Shop dashboard-globe billboard correction (isolated preview)
 
 - Reused the exact dashboard asset `frontend/src/assets/dashboard/dashboard-network-globe.jpg` already used by `DashboardCompactIdentityHero`; the public `/shop/:gmfnId` signboard no longer exposes the previous bright centered globe.
