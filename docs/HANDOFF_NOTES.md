@@ -1,3 +1,10 @@
+## 2027-01-02 - Invite notification lifecycle hardening (local only)
+
+- Kept the existing `Notification`, Web Push and WhatsApp fallback engines. Invite acceptance now creates the inviter's `community.invite.accepted` row inside the same transaction as membership approval, then dispatches optional channels after commit. A channel failure cannot erase the in-app notification or leave a committed membership without its inviter row.
+- Reused `ensure_notification` with a request-scoped action URL (`/app/community/{community_id}?join_request_id={id}`), so a retry is idempotent for one join request without suppressing a later invite in the same community. The approved invite, vote and admin-approval paths repair a missing inviter row when an already-approved request is revisited.
+- No schema, permission, identity, membership, notification service, or production data change was introduced. Existing reviewer/applicant notifications remain intact; search joins without an invite still do not notify an inviter.
+- Verification passed: full `test_join_requests.py` plus `test_web_push_notifications.py` (`100 passed`), Python syntax checks, repository engineering preflight, and `git diff --check`. The isolated checkout remains unpushed and undeployed; the three untracked billboard reference PNGs remain excluded.
+
 ## 2027-01-02 - Inviter notification routing correction (local only)
 
 - Reused the existing notification and Web Push engines. Reviewed invite requests still notify all active reviewers; when the inviter is not an active reviewer, the inviter now receives a deduplicated `community.invite.pending` notification linking to the same join-request review route.

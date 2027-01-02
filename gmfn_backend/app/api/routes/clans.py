@@ -18,6 +18,8 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, object_session
 from app.services.notification_service import (
     create_notification,
+    dispatch_notification_channels,
+    ensure_notification,
     retire_join_review_notifications,
 )
 from app.core.auth import get_current_user, is_user_activation_pending, oauth2_scheme
@@ -3574,6 +3576,45 @@ def _build_rejection_package(
     }
 
 
+def _ensure_invite_acceptance_notification(
+    db: Session,
+    *,
+    join_request: ClanJoinRequest,
+    applicant: User | None = None,
+    clan: Clan | None = None,
+    inviter: User | None = None,
+    commit: bool = False,
+    refresh: bool = False,
+) -> Notification | None:
+    if join_request.invite_id is None or join_request.invited_by_user_id is None:
+        return None
+
+    applicant = applicant or db.get(User, int(join_request.applicant_user_id))
+    clan = clan or db.get(Clan, int(join_request.clan_id))
+    inviter = inviter or db.get(User, int(join_request.invited_by_user_id))
+    if not applicant or not clan or not inviter:
+        return None
+    if int(inviter.id) == int(applicant.id):
+        return None
+
+    return ensure_notification(
+        db,
+        user_id=int(inviter.id),
+        kind="community.invite.accepted",
+        title="Your invite was accepted",
+        message=(
+            f"{_member_display(applicant)} joined {clan.name} through your invite."
+        ),
+        action_url=(
+            f"/app/community/{int(clan.id)}"
+            f"?join_request_id={int(join_request.id)}"
+        ),
+        action_label="Open community",
+        commit=commit,
+        refresh=refresh,
+    )
+
+
 def _approve_join_request(
     db: Session,
     *,
@@ -3591,6 +3632,15 @@ def _approve_join_request(
         raise HTTPException(status_code=404, detail="Join request not found")
     current_status = _safe_str(join_request.status, "pending").lower()
     if current_status != "pending":
+        if current_status == "approved":
+            repaired_notification = _ensure_invite_acceptance_notification(
+                db,
+                join_request=join_request,
+                commit=True,
+                refresh=True,
+            )
+            if repaired_notification is not None:
+                dispatch_notification_channels(db, repaired_notification)
         return {
             "ok": True,
             "status": current_status,
@@ -3624,6 +3674,7 @@ def _approve_join_request(
         if join_request.invited_by_user_id is not None
         else None
     )
+    inviter_acceptance_notification = None
 
     active_membership = (
         db.query(ClanMembership)
@@ -3700,6 +3751,16 @@ def _approve_join_request(
         join_request.activation_delivery_status = "recovery_required"
 
     db.add(join_request)
+
+    inviter_acceptance_notification = _ensure_invite_acceptance_notification(
+        db,
+        join_request=join_request,
+        applicant=applicant,
+        clan=clan,
+        inviter=inviter,
+        commit=False,
+        refresh=False,
+    )
 
     if existing_identity:
         create_notification(
@@ -3804,23 +3865,9 @@ def _approve_join_request(
     db.commit()
     db.refresh(join_request)
     db.refresh(membership)
-
-    if (
-        join_request.invite_id is not None
-        and inviter is not None
-        and int(inviter.id) != int(applicant.id)
-    ):
-        create_notification(
-            db,
-            user_id=int(inviter.id),
-            kind="community.invite.accepted",
-            title="Your invite was accepted",
-            message=(
-                f"{_member_display(applicant)} joined {clan.name} through your invite."
-            ),
-            action_url=f"/app/community/{int(clan.id)}",
-            action_label="Open community",
-        )
+    if inviter_acceptance_notification is not None:
+        db.refresh(inviter_acceptance_notification)
+        dispatch_notification_channels(db, inviter_acceptance_notification)
 
     return {
         "ok": True,
@@ -6571,6 +6618,15 @@ def vote_join_request(
 
     if str(req.status).lower() != "pending":
         status = _safe_str(req.status, "completed").lower()
+        if status == "approved":
+            repaired_notification = _ensure_invite_acceptance_notification(
+                db,
+                join_request=req,
+                commit=True,
+                refresh=True,
+            )
+            if repaired_notification is not None:
+                dispatch_notification_channels(db, repaired_notification)
         return {
             "ok": True,
             "status_already_final": True,
@@ -6761,6 +6817,15 @@ def pilot_approve_join_request(
 
     if str(req.status).lower() != "pending":
         status = _safe_str(req.status, "completed").lower()
+        if status == "approved":
+            repaired_notification = _ensure_invite_acceptance_notification(
+                db,
+                join_request=req,
+                commit=True,
+                refresh=True,
+            )
+            if repaired_notification is not None:
+                dispatch_notification_channels(db, repaired_notification)
         return {
             "ok": True,
             "admin_approval": True,

@@ -4691,7 +4691,7 @@ def test_instant_invite_acceptance_creates_membership_and_closes_single_use_link
             )
             .one()
         )
-        assert inviter_notice.action_url == "/app/community/1"
+        assert inviter_notice.action_url == "/app/community/1?join_request_id=1"
         assert "joined Aberdeen City ICA through your invite" in inviter_notice.message
 
     second_payload = _join_payload(invite["invite_code"])
@@ -4716,6 +4716,152 @@ def test_instant_invite_acceptance_creates_membership_and_closes_single_use_link
     assert preview_old["valid"] is False
     assert preview_old["status"] == "inactive"
     assert preview_old["invite_code"] == invite["invite_code"]
+
+
+def test_invite_acceptance_notification_is_idempotent_and_request_scoped():
+    _seed_join_context()
+
+    with SessionLocal() as db:
+        inviter = User(
+            id=2,
+            email="inviter@example.com",
+            hashed_password="hashed",
+            role="user",
+        )
+        applicant = User(
+            id=3,
+            email="applicant@example.com",
+            hashed_password="hashed",
+            role="user",
+        )
+        db.add_all([inviter, applicant])
+        db.flush()
+        db.add(
+            ClanInvite(
+                id=9,
+                clan_id=1,
+                created_by_user_id=2,
+                code="accepted-notification-code",
+                is_active=False,
+                max_uses=1,
+                uses=1,
+                created_at=datetime.now(timezone.utc),
+                expires_at=datetime.now(timezone.utc) + timedelta(days=7),
+            )
+        )
+        db.add(
+            ClanJoinRequest(
+                id=1,
+                clan_id=1,
+                applicant_user_id=3,
+                invite_id=9,
+                invited_by_user_id=2,
+                status="approved",
+                request_source="invite",
+                created_at=datetime.now(timezone.utc),
+                decided_at=datetime.now(timezone.utc),
+            )
+        )
+        db.commit()
+
+        first = clans_route._ensure_invite_acceptance_notification(
+            db,
+            join_request=db.get(ClanJoinRequest, 1),
+            commit=True,
+            refresh=True,
+        )
+        second = clans_route._ensure_invite_acceptance_notification(
+            db,
+            join_request=db.get(ClanJoinRequest, 1),
+            commit=True,
+            refresh=True,
+        )
+
+        assert first is not None
+        assert second is not None
+        assert second.id == first.id
+        notices = (
+            db.query(Notification)
+            .filter(
+                Notification.user_id == 2,
+                Notification.kind == "community.invite.accepted",
+            )
+            .all()
+        )
+        assert len(notices) == 1
+        assert notices[0].action_url == "/app/community/1?join_request_id=1"
+
+
+def test_admin_reapproval_repairs_missing_invite_acceptance_notification(
+    client,
+    override_clan_ctx_admin,
+):
+    _seed_join_context()
+    with SessionLocal() as db:
+        db.add(
+            ClanInvite(
+                clan_id=1,
+                created_by_user_id=1,
+                code="old-reviewed-link-for-repair",
+                is_active=True,
+                max_uses=0,
+                uses=0,
+                created_at=datetime.now(timezone.utc),
+                expires_at=datetime.now(timezone.utc) + timedelta(days=7),
+            )
+        )
+        db.commit()
+    policy_res = client.patch(
+        "/clans/1/admission-policy",
+        json={
+            "admission_mode": "community_vote",
+            "voting_admin_override": True,
+        },
+        headers={"X-Clan-Id": "1"},
+    )
+    assert policy_res.status_code == 200, policy_res.text
+
+    invite_res = client.post("/clans/1/invite", headers={"X-Clan-Id": "1"})
+    assert invite_res.status_code == 200, invite_res.text
+    join_res = client.post(
+        "/clans/join-requests",
+        json=_join_payload(invite_res.json()["invite_code"]),
+    )
+    assert join_res.status_code == 201, join_res.text
+    request_id = int(join_res.json()["request"]["id"])
+    approve_res = client.post(
+        f"/clans/1/join-requests/{request_id}/admin-approve",
+        headers={"X-Clan-Id": "1"},
+    )
+    assert approve_res.status_code == 200, approve_res.text
+
+    with SessionLocal() as db:
+        db.query(Notification).filter(
+            Notification.user_id == 1,
+            Notification.kind == "community.invite.accepted",
+        ).delete(synchronize_session=False)
+        db.commit()
+
+    repeat_res = client.post(
+        f"/clans/1/join-requests/{request_id}/admin-approve",
+        headers={"X-Clan-Id": "1"},
+    )
+    assert repeat_res.status_code == 200, repeat_res.text
+    assert repeat_res.json()["status_already_final"] is True
+
+    with SessionLocal() as db:
+        repaired = (
+            db.query(Notification)
+            .filter(
+                Notification.user_id == 1,
+                Notification.kind == "community.invite.accepted",
+            )
+            .all()
+        )
+        assert len(repaired) == 1
+        assert repaired[0].action_url == (
+            f"/app/community/1?join_request_id={request_id}"
+        )
 
 
 def test_instant_invite_accepts_one_part_name_and_returns_activation_handoff(
