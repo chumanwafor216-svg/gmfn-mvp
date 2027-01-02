@@ -1,3 +1,11 @@
+## 2027-01-02 - Inviter notification routing correction (local only)
+
+- Reused the existing notification and Web Push engines. Reviewed invite requests still notify all active reviewers; when the inviter is not an active reviewer, the inviter now receives a deduplicated `community.invite.pending` notification linking to the same join-request review route.
+- Invite-linked approvals now notify the inviter once with `community.invite.accepted`, naming the joined member and linking to that community's existing Community Home. Search joins without an invite do not create inviter notices, and the applicant/self case is excluded.
+- Added both invite outcome kinds to the existing Web Push allow-list. No new notification service, schema, migration, identity, membership, or permission path was created.
+- Verification passed: focused invite/Web Push tests, full `test_join_requests.py` plus `test_web_push_notifications.py` (`98 passed`), Python syntax checks, and `git diff --check`.
+- Isolated worktree only; no production data write, push, main promotion, or deployment was performed. Three previously untracked billboard reference PNGs remain excluded.
+
 ## 2027-01-01 - Public signboard identity hierarchy correction
 
 - Updated `frontend/src/components/shop/UniversalShopSignboard.tsx` only: the saved shop/personal name is larger, centered and rendered with a stronger neon glow; `My GSN Shop` is now a separate upper-left context label.

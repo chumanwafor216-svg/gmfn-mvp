@@ -3805,6 +3805,23 @@ def _approve_join_request(
     db.refresh(join_request)
     db.refresh(membership)
 
+    if (
+        join_request.invite_id is not None
+        and inviter is not None
+        and int(inviter.id) != int(applicant.id)
+    ):
+        create_notification(
+            db,
+            user_id=int(inviter.id),
+            kind="community.invite.accepted",
+            title="Your invite was accepted",
+            message=(
+                f"{_member_display(applicant)} joined {clan.name} through your invite."
+            ),
+            action_url=f"/app/community/{int(clan.id)}",
+            action_label="Open community",
+        )
+
     return {
         "ok": True,
         "status": "approved",
@@ -6051,6 +6068,27 @@ def create_join_request(
                 f"{applicant_label} wants to join {clan.name} "
                 f"({ _community_code(clan.id, clan=clan) })."
                 f"{reviewer_notification_policy_suffix}"
+            ),
+            action_url=(
+                f"/app/community/{clan.id}/join-requests"
+                f"?request_id={int(join_request.id)}"
+                f"&community_code={_community_code(clan.id, clan=clan)}"
+            ),
+            action_label="Review",
+        )
+
+    if (
+        invited_by_user_id is not None
+        and int(invited_by_user_id) != int(applicant_user.id)
+        and int(invited_by_user_id) not in notified_user_ids
+    ):
+        create_notification(
+            db,
+            user_id=int(invited_by_user_id),
+            kind="community.invite.pending",
+            title="Your invite has a pending join request",
+            message=(
+                f"{applicant_label} submitted a request to join {clan.name} through your invite."
             ),
             action_url=(
                 f"/app/community/{clan.id}/join-requests"

@@ -36,6 +36,8 @@ WEB_PUSH_NOTIFICATION_KINDS = {
     "marketplace.shop.product_created",
     "marketplace.shop.product_updated",
     "marketplace.shop.spotlight_created",
+    "community.invite.pending",
+    "community.invite.accepted",
 }
 
 

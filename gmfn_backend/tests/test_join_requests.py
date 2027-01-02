@@ -1091,6 +1091,58 @@ def test_public_join_request_notifies_all_active_reviewers_not_only_admins(clien
         assert all("GMFN-C-000001" in row.message for row in notifications)
 
 
+def test_public_join_request_notifies_inviter_when_not_an_active_reviewer(client):
+    _seed_join_context()
+
+    with SessionLocal() as db:
+        inviter = User(
+            id=2,
+            email="inviter@example.com",
+            hashed_password="hashed",
+            role="user",
+        )
+        db.add(inviter)
+        db.flush()
+        db.add(
+            ClanInvite(
+                id=1,
+                clan_id=1,
+                created_by_user_id=2,
+                code="inviter-notification-code",
+                is_active=True,
+                max_uses=3,
+                uses=0,
+                created_at=datetime.now(timezone.utc),
+                expires_at=datetime.now(timezone.utc) + timedelta(days=7),
+            )
+        )
+        db.commit()
+
+    res = client.post(
+        "/clans/join-requests",
+        json=_join_payload("inviter-notification-code"),
+    )
+
+    assert res.status_code == 201, res.text
+
+    with SessionLocal() as db:
+        notifications = (
+            db.query(Notification)
+            .order_by(Notification.user_id.asc(), Notification.id.asc())
+            .all()
+        )
+
+        assert [(int(row.user_id), row.kind) for row in notifications] == [
+            (1, "approval_request"),
+            (2, "community.invite.pending"),
+        ]
+        inviter_notice = notifications[1]
+        assert inviter_notice.action_url == (
+            "/app/community/1/join-requests?request_id=1&community_code=GMFN-C-000001"
+        )
+        assert "submitted a request" in inviter_notice.message
+
+
 def test_public_join_request_counts_only_activated_members_for_threshold_and_notifications(
     client,
 ):
@@ -4631,6 +4683,16 @@ def test_instant_invite_acceptance_creates_membership_and_closes_single_use_link
         assert membership.left_at is None
         assert link_row.uses == 1
         assert link_row.is_active is False
+        inviter_notice = (
+            db.query(Notification)
+            .filter(
+                Notification.user_id == 1,
+                Notification.kind == "community.invite.accepted",
+            )
+            .one()
+        )
+        assert inviter_notice.action_url == "/app/community/1"
+        assert "joined Aberdeen City ICA through your invite" in inviter_notice.message
 
     second_payload = _join_payload(invite["invite_code"])
     second_payload["first_name"] = "Chidinma"

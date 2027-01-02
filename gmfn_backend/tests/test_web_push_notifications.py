@@ -423,6 +423,13 @@ def test_shop_follower_notifications_are_web_push_allowed():
     }.issubset(WEB_PUSH_NOTIFICATION_KINDS)
 
 
+def test_invite_outcome_notifications_are_web_push_allowed():
+    assert {
+        "community.invite.pending",
+        "community.invite.accepted",
+    }.issubset(WEB_PUSH_NOTIFICATION_KINDS)
+
+
 def test_official_notice_dispatches_web_push_to_registered_member(
     client,
     monkeypatch,
