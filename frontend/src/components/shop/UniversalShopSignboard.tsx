@@ -137,12 +137,14 @@ export default function UniversalShopSignboard({
             top: compact ? "7%" : "5%",
             left: compact ? "5%" : "4%",
             zIndex: 4,
-            color: "#FFFFFF",
-            fontSize: compact ? 9 : 15,
-            fontStyle: "italic",
-            fontWeight: 850,
+            color: "#FFFDF0",
+            fontSize: compact ? 9.5 : 16,
+            fontStyle: "normal",
+            fontWeight: 900,
             lineHeight: 1,
-            textShadow: "0 0 5px rgba(255,255,255,0.72), 0 2px 5px rgba(0,0,0,0.88)",
+            letterSpacing: "0.015em",
+            WebkitTextStroke: compact ? "0.2px #FFD86A" : "0.35px #FFD86A",
+            textShadow: "none",
             whiteSpace: "nowrap",
           }}
         >
@@ -222,8 +224,7 @@ export default function UniversalShopSignboard({
                 WebkitLineClamp: 2,
                 overflow: "visible",
                 WebkitTextStroke: compact ? "1px #FFD86A" : "1.6px #FFD86A",
-                textShadow:
-                  "0 0 2px #FFFFFF, 0 0 5px #FFFFFF, 0 0 10px rgba(255,214,106,1), 0 0 18px rgba(255,143,34,0.94), 0 0 25px rgba(0,210,255,0.82)",
+                textShadow: "none",
               }}
             >
               {resolvedName}
