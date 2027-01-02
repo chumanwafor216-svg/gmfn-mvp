@@ -11426,7 +11426,7 @@ export default function ShopGalleryPage() {
                     mediaStyle={{
                       width: "100%",
                       height: "100%",
-                      objectFit: "contain",
+                      objectFit: "cover",
                       objectPosition: "center",
                     }}
                   />
@@ -11494,7 +11494,7 @@ export default function ShopGalleryPage() {
                       mediaStyle={{
                         width: '100%',
                         height: '100%',
-                        objectFit: 'contain',
+                        objectFit: 'cover',
                         objectPosition: 'center',
                       }}
                     />

@@ -98,10 +98,10 @@ export default function UniversalShopSignboard({
           boxShadow: "0 0 8px rgba(31,203,255,0.12), inset 0 0 12px rgba(31,203,255,0.08)",
           backgroundImage:
             `linear-gradient(90deg, rgba(2,13,30,0.18) 0%, rgba(2,13,30,0.10) 48%, rgba(2,13,30,0.08) 100%), url(${dashboardNetworkGlobe})`,
-          backgroundPosition: "center 52%",
-          backgroundSize: "cover",
+          backgroundPosition: "100% 52%",
+          backgroundSize: "126% auto",
           backgroundRepeat: "no-repeat",
-          filter: "saturate(0.92) contrast(0.98) brightness(0.92)",
+          filter: "saturate(1) contrast(1.02) brightness(1)",
           opacity: 1,
           zIndex: 1,
           pointerEvents: "none",
@@ -185,20 +185,20 @@ export default function UniversalShopSignboard({
               style={{
                 position: "absolute",
                 inset: 0,
-                color: "#8A4300",
+                color: "transparent",
+                display: "none",
                 fontSize: nameFontSize,
                 lineHeight: compact ? 0.88 : 0.96,
                 fontWeight: 950,
                 textTransform: context === "shop" ? "uppercase" : undefined,
                 letterSpacing: compact ? "-0.035em" : "-0.045em",
                 overflowWrap: "break-word",
-                display: "-webkit-box",
                 WebkitBoxOrient: "vertical",
                 WebkitLineClamp: 2,
                 overflow: "visible",
                 WebkitTextStroke: compact ? "2px #8A4300" : "3px #8A4300",
-                textShadow: "3px 4px 0 #4A2100, 0 0 8px rgba(255,118,0,0.82)",
-                transform: "translate(3px, 5px)",
+                textShadow: "none",
+                transform: "none",
                 zIndex: 0,
               }}
             >
@@ -223,7 +223,7 @@ export default function UniversalShopSignboard({
                 overflow: "visible",
                 WebkitTextStroke: compact ? "1px #FFD86A" : "1.6px #FFD86A",
                 textShadow:
-                  "0 0 2px #FFFFFF, 0 0 5px #FFFFFF, 0 0 9px rgba(255,214,106,1), 0 0 17px rgba(255,143,34,0.94), 0 0 24px rgba(0,210,255,0.82), 2px 2px 0 rgba(8,19,35,0.88)",
+                  "0 0 2px #FFFFFF, 0 0 5px #FFFFFF, 0 0 10px rgba(255,214,106,1), 0 0 18px rgba(255,143,34,0.94), 0 0 25px rgba(0,210,255,0.82)",
               }}
             >
               {resolvedName}

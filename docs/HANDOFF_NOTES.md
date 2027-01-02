@@ -13052,3 +13052,40 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   `dep-dcs0gkvb9u1s73c0surg` reached live, and the workflow's live API
   identity/public verification passed on attempt 1. No frontend redeploy was
   needed for that backend-only follow-up.
+
+## 2027-01-02 - Public Shop visual correction preview boundary
+
+- The isolated visual patch remains limited to
+  `frontend/src/components/shop/UniversalShopSignboard.tsx` and
+  `frontend/src/pages/ShopGalleryPage.tsx`. It shifts the existing dashboard
+  globe crop left, removes the dark name extrusion while retaining the neon
+  title treatment, and changes the existing Spotlight media frame from
+  `contain` to `cover` so portrait media no longer leaves side gutters.
+- `npm run build`, repository engineering preflight, Spotlight controls audit,
+  and `git diff --check` passed. The broader public-shop and universal-hero
+  audits still report pre-existing unrelated contract failures; no functional
+  button was removed by this patch.
+- A local Vite preview was reachable at `http://127.0.0.1:4174` only with
+  `--configLoader runner` because the isolated worktree cannot write Vite's
+  temporary bundled config. Opening `/shop/GMFN-U-63655DE6` rendered the real
+  reconnect/error state because no local API listener was available on port
+  `5192`; it did not show a populated billboard. No mock-only visual approval,
+  production read/write, commit, push, or deployment is claimed for this patch.
+- A second isolated browser run used exactly one credential-free read-only
+  response from the public shop endpoint for `GMFN-U-63655DE6`, with every
+  other API path blocked and all write methods blocked. At `390px` and desktop,
+  the actual page rendered `My GSN Shop`, `AEU LTD`, the real GSN ID, ten shop
+  items, and no `Public GSN Shop` fallback. Captures were written outside the
+  repository at `%TEMP%/gmfn-vault-preview-390.png` and
+  `%TEMP%/gmfn-vault-preview-desktop.png`.
+- The existing Spotlight opportunity endpoint returned HTTP `401` without an
+  authenticated Spotlight session. That control was not bypassed. The
+  Spotlight `cover` change is therefore source/build verified, but populated
+  Spotlight playback still requires an authorised session for final visual
+  acceptance.
+- The computed-style acceptance pass at both widths reported title opacity
+  `1`, no title `box-shadow`, and the intended neon text-shadow. The globe
+  layer reported `background-position: 100% 52%` and `background-size: 126%`.
+  Existing `Connect`, `Save My GSN Shop`, `Share`, `Shop now`, media controls,
+  and Shop/Spotlight/Vault navigation remained present; no functional button
+  was removed.
