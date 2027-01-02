@@ -137,12 +137,12 @@ export default function UniversalShopSignboard({
             top: compact ? "7%" : "5%",
             left: compact ? "5%" : "4%",
             zIndex: 4,
-            color: "rgba(255,255,255,0.92)",
+            color: "#FFFFFF",
             fontSize: compact ? 9 : 15,
             fontStyle: "italic",
-            fontWeight: 750,
+            fontWeight: 850,
             lineHeight: 1,
-            textShadow: "0 0 4px rgba(255,255,255,0.42), 0 1px 4px rgba(0,0,0,0.72)",
+            textShadow: "0 0 5px rgba(255,255,255,0.72), 0 2px 5px rgba(0,0,0,0.88)",
             whiteSpace: "nowrap",
           }}
         >
@@ -159,7 +159,7 @@ export default function UniversalShopSignboard({
           height: compact ? "20%" : "21%",
           zIndex: 3,
           boxSizing: "border-box",
-          overflow: "hidden",
+          overflow: "visible",
           pointerEvents: "none",
         }}
       >
@@ -176,31 +176,59 @@ export default function UniversalShopSignboard({
             padding: compact ? "2px 3px" : "4px 10px",
             boxSizing: "border-box",
             textAlign: "center",
-            overflow: "hidden",
+            overflow: "visible",
           }}
         >
-          <strong
-            data-shop-signboard-name="true"
-            style={{
-              width: "100%",
-              color: "#FFFDF0",
-              fontSize: nameFontSize,
-              lineHeight: compact ? 0.88 : 0.96,
-              fontWeight: 950,
-              textTransform: context === "shop" ? "uppercase" : undefined,
-              letterSpacing: compact ? "-0.035em" : "-0.045em",
-              overflowWrap: "break-word",
-              display: "-webkit-box",
-              WebkitBoxOrient: "vertical",
-              WebkitLineClamp: 2,
-              overflow: "hidden",
-              WebkitTextStroke: compact ? "1px #FFD86A" : "1.6px #FFD86A",
-              textShadow:
-                "0 0 2px #FFFFFF, 0 0 6px #FFFFFF, 0 0 12px rgba(255,214,106,1), 0 0 22px rgba(255,143,34,0.92), 0 0 30px rgba(0,210,255,0.84), 2px 2px 0 rgba(8,19,35,0.82)",
-            }}
-          >
-            {resolvedName}
-          </strong>
+          <div style={{ position: "relative", width: "100%", lineHeight: compact ? 0.88 : 0.96 }}>
+            <span
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                color: "#8A4300",
+                fontSize: nameFontSize,
+                lineHeight: compact ? 0.88 : 0.96,
+                fontWeight: 950,
+                textTransform: context === "shop" ? "uppercase" : undefined,
+                letterSpacing: compact ? "-0.035em" : "-0.045em",
+                overflowWrap: "break-word",
+                display: "-webkit-box",
+                WebkitBoxOrient: "vertical",
+                WebkitLineClamp: 2,
+                overflow: "visible",
+                WebkitTextStroke: compact ? "2px #8A4300" : "3px #8A4300",
+                textShadow: "3px 4px 0 #4A2100, 0 0 8px rgba(255,118,0,0.82)",
+                transform: "translate(3px, 5px)",
+                zIndex: 0,
+              }}
+            >
+              {resolvedName}
+            </span>
+            <strong
+              data-shop-signboard-name="true"
+              style={{
+                position: "relative",
+                zIndex: 1,
+                display: "-webkit-box",
+                width: "100%",
+                color: "#FFFDF0",
+                fontSize: nameFontSize,
+                lineHeight: compact ? 0.88 : 0.96,
+                fontWeight: 950,
+                textTransform: context === "shop" ? "uppercase" : undefined,
+                letterSpacing: compact ? "-0.035em" : "-0.045em",
+                overflowWrap: "break-word",
+                WebkitBoxOrient: "vertical",
+                WebkitLineClamp: 2,
+                overflow: "visible",
+                WebkitTextStroke: compact ? "1px #FFD86A" : "1.6px #FFD86A",
+                textShadow:
+                  "0 0 2px #FFFFFF, 0 0 5px #FFFFFF, 0 0 9px rgba(255,214,106,1), 0 0 17px rgba(255,143,34,0.94), 0 0 24px rgba(0,210,255,0.82), 2px 2px 0 rgba(8,19,35,0.88)",
+              }}
+            >
+              {resolvedName}
+            </strong>
+          </div>
           {businessSubtitle ? (
             <span
               data-shop-signboard-business-name="true"
