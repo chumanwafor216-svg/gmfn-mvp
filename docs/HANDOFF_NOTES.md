@@ -13089,3 +13089,25 @@ The statuses below are acceptance results for this exact SHA, not claims that th
   Existing `Connect`, `Save My GSN Shop`, `Share`, `Shop now`, media controls,
   and Shop/Spotlight/Vault navigation remained present; no functional button
   was removed.
+
+## 2027-01-02 - Public Shop shortcut identity distinction (approved frontend batch)
+
+- `GsnInstallPrompt` now keeps the regional GSN icon for the general app but
+  uses the new gold/burgundy `frontend/public/gsn-my-shop-icon.svg` on a public
+  `/shop/<id>` shortcut surface. The existing prompt still names the action
+  `Save My GSN Shop` and preserves the exact shop URL.
+- On the public shop route, the existing browser favicon, Apple touch icon, and
+  document title are temporarily scoped to the shop identity (`My GSN Shop -
+  <shop name>`), then restored when leaving the route. No second install or
+  shortcut engine was added.
+- Repository preflight, `audit:gsn-lite`, TypeScript no-emit, production Vite
+  build, and `git diff --check` passed. The existing Android shortcut audit
+  still fails on its unrelated `public/sw.js` offline-shell contract. The PWA
+  readiness wrapper also retains its older regional-icon-only expectation and
+  sees the pre-existing untracked billboard reference PNGs; those failures are
+  not being hidden or fixed as unrelated work.
+- Important limitation: the browser's native PWA install sheet reads the global
+  manifest and may continue showing the regional GSN icon. This patch improves
+  the shop prompt and route favicon/title; proving a per-shop native WebAPK
+  icon would require a separate route-aware manifest decision and device test.
+- This frontend-only batch does not alter production data or backend behavior.

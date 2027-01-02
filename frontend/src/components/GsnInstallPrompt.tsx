@@ -164,6 +164,42 @@ export default function GsnInstallPrompt({
     typeof shortcutTarget === "string" &&
     /^\/shop\/[^/]+(?:[?#].*)?$/i.test(shortcutTarget);
   const suggestedShortcutName = String(shortcutName || "GSN Shops").trim() || "GSN Shops";
+  const shortcutIconUrl = isShopShortcutSurface
+    ? "/gsn-my-shop-icon.svg"
+    : "/gsn-app-icon-ios-180-v14.png";
+
+  useEffect(() => {
+    if (!isShopShortcutSurface || typeof document === "undefined") return;
+
+    const appleTouchIcon = document.querySelector<HTMLLinkElement>(
+      'link[rel="apple-touch-icon"]',
+    );
+    const originalAppleTouchIcon = appleTouchIcon?.getAttribute("href") || null;
+    let favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    const createdFavicon = !favicon;
+    if (!favicon) {
+      favicon = document.createElement("link");
+      favicon.rel = "icon";
+      document.head.appendChild(favicon);
+    }
+    const originalFavicon = favicon.getAttribute("href");
+    const originalTitle = document.title;
+
+    favicon.href = shortcutIconUrl;
+    if (appleTouchIcon) appleTouchIcon.href = shortcutIconUrl;
+    document.title = suggestedShortcutName;
+
+    return () => {
+      if (createdFavicon) favicon?.remove();
+      else if (originalFavicon) favicon!.href = originalFavicon;
+      else favicon?.removeAttribute("href");
+      if (appleTouchIcon) {
+        if (originalAppleTouchIcon) appleTouchIcon.href = originalAppleTouchIcon;
+        else appleTouchIcon.removeAttribute("href");
+      }
+      document.title = originalTitle;
+    };
+  }, [isShopShortcutSurface, shortcutIconUrl, suggestedShortcutName]);
 
   useEffect(() => subscribePwaInstall(() => setState(installState())), []);
 
@@ -323,7 +359,7 @@ export default function GsnInstallPrompt({
                 }}
               >
                 <img
-                  src="/gsn-app-icon-ios-180-v14.png"
+                  src={shortcutIconUrl}
                   alt=""
                   style={{ width: 52, height: 52, objectFit: "contain" }}
                 />
@@ -577,7 +613,7 @@ export default function GsnInstallPrompt({
         style={launcher}
       >
         <img
-          src="/gsn-app-icon-ios-180-v14.png"
+          src={shortcutIconUrl}
           alt=""
           style={{ width: 42, height: 42, objectFit: "contain" }}
         />
