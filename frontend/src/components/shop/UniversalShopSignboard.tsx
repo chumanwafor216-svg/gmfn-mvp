@@ -97,12 +97,12 @@ export default function UniversalShopSignboard({
           border: "1px solid rgba(73,189,255,0.28)",
           boxShadow: "0 0 8px rgba(31,203,255,0.12), inset 0 0 12px rgba(31,203,255,0.08)",
           backgroundImage:
-            `linear-gradient(90deg, rgba(2,13,30,0.90) 0%, rgba(2,13,30,0.72) 48%, rgba(2,13,30,0.60) 100%), url(${dashboardNetworkGlobe})`,
-          backgroundPosition: "center center",
+            `linear-gradient(90deg, rgba(2,13,30,0.18) 0%, rgba(2,13,30,0.10) 48%, rgba(2,13,30,0.08) 100%), url(${dashboardNetworkGlobe})`,
+          backgroundPosition: "center 52%",
           backgroundSize: "cover",
           backgroundRepeat: "no-repeat",
-          filter: "saturate(0.72) contrast(0.90) brightness(0.72)",
-          opacity: 0.76,
+          filter: "saturate(0.92) contrast(0.98) brightness(0.92)",
+          opacity: 1,
           zIndex: 1,
           pointerEvents: "none",
         }}
@@ -183,7 +183,7 @@ export default function UniversalShopSignboard({
             data-shop-signboard-name="true"
             style={{
               width: "100%",
-              color: "#FFF9D6",
+              color: "#FFFDF0",
               fontSize: nameFontSize,
               lineHeight: compact ? 0.88 : 0.96,
               fontWeight: 950,
@@ -194,9 +194,9 @@ export default function UniversalShopSignboard({
               WebkitBoxOrient: "vertical",
               WebkitLineClamp: 2,
               overflow: "hidden",
-              WebkitTextStroke: compact ? "0.8px rgba(255,248,196,1)" : "1.2px rgba(255,248,196,1)",
+              WebkitTextStroke: compact ? "1px #FFD86A" : "1.6px #FFD86A",
               textShadow:
-                "0 0 2px #FFFFFF, 0 0 6px rgba(255,244,175,0.98), 0 0 12px rgba(255,196,67,0.96), 0 0 22px rgba(0,189,255,0.72), 2px 2px 0 rgba(32,42,58,0.75)",
+                "0 0 2px #FFFFFF, 0 0 6px #FFFFFF, 0 0 12px rgba(255,214,106,1), 0 0 22px rgba(255,143,34,0.92), 0 0 30px rgba(0,210,255,0.84), 2px 2px 0 rgba(8,19,35,0.82)",
             }}
           >
             {resolvedName}
